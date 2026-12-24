@@ -17,7 +17,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
-	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -114,12 +113,12 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 			}
 		}
 	}
-	const advice = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it"
+	const advice = "Name a corpus root with --root, relative to the current directory, or run the view inside one"
 	switch {
 	case !registered(regs[head]) && head > 0 && (registered(regs[0]) || unread != nil):
-		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the view shows the corpus at %s.\n%s", root, rev.Name, revs[0].Name, rev.Name, advice)
+		return nil, fmt.Errorf("no registry is in %s at %s, though some are at %s, and the view shows the corpus at %s.\n%s", registriesOf(root), rev.Name, revs[0].Name, rev.Name, advice)
 	case !registered(regs[head]):
-		return nil, fmt.Errorf("no registry records the corpus root %s at %s.\n%s", root, rev.Name, advice)
+		return nil, fmt.Errorf("no registry is in %s at %s.\n%s", registriesOf(root), rev.Name, advice)
 	}
 	if unread != nil {
 		// The base is left unread, and the view shows the revision alone.
@@ -335,7 +334,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 		return out
 	}
 	for _, g := range d.Regs {
-		lang := g.Registry.Lang
+		lang := g.Lang
 		tests := map[string]bool{}
 		for k := range s.cases {
 			if k.test.Lang() == lang {
@@ -381,12 +380,15 @@ func viewFlaws(s *snapshot, d *registry.Declared, text func(string) view.Text) [
 	return out
 }
 
-// pkgDirs returns the directories of packages, from the top of the
-// repository, in their order.
-func (s *snapshot) pkgDirs(pkgs []root.Pkg) []string {
+// pkgDirs returns the directories of registries' harnesses, from the top
+// of the repository, in their order, each once: the view gives packages by
+// directory, and packages of two languages may share one.
+func (s *snapshot) pkgDirs(regs []registry.Reg) []string {
 	out := []string{}
-	for _, p := range pkgs {
-		out = append(out, s.loc.at(p.Dir()))
+	for _, g := range regs {
+		if dir := s.loc.at(g.Package.Dir()); !slices.Contains(out, dir) {
+			out = append(out, dir)
+		}
 	}
 	return out
 }
@@ -582,7 +584,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 	owners := map[trKey]string{} // corpus, perturbation's variant → the package that owns its perturbation
 	for _, c := range d.Corpora {
 		for _, tr := range c.Perturbations {
-			owners[trKey{c.Dir, tr.ID}] = s.loc.at(tr.Owner.Dir())
+			owners[trKey{c.Dir, tr.ID}] = s.loc.at(tr.Owner.Package.Dir())
 		}
 	}
 	// typeOf is each corpus's type node: its corpus type, not the raw input

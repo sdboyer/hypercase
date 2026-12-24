@@ -12,16 +12,16 @@ use sha2::{Digest, Sha256};
 
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
-    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, find_fs,
-    has_test_file, one_match, parse, path_of, peek, read_set, variant_flaws,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
+    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite,
+    TempError, Type, has_test_file, one_match, parse, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
-use crate::internal::root::CorpusRoot;
+use crate::internal::root::{Harness, TestFilesError, parse_harness, repo_on_disk, root_harness};
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{diff, json, osfs};
-use crate::toolchain::LANG;
+use crate::internal::{diff, gitfs, gittest, json, osfs};
+use crate::toolchain::TEST_FILES;
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
 /// olderData.
@@ -46,11 +46,12 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// the nearest to the test first, writing none as [], sorts the corpus
 /// checks by name, keeps a cross-check's tests, by name or by pattern, in
 /// their order and sorts its files, and records whether each suite has a
-/// probe. A registry
-/// the update couldn't have written is refused: one whose paths it
-/// couldn't have planned, that records an Inputs registration refuses,
-/// that lists a corpus check twice, that names a corpus's directory
-/// registration refuses, or that doesn't say whether a suite has a probe.
+/// probe. A registry the update couldn't have written is refused: one that
+/// records no harness, or test file patterns the update couldn't have
+/// written, one whose paths it couldn't have planned, that records an
+/// Inputs registration refuses, that lists a corpus check twice, that names
+/// a corpus's directory registration refuses, or that doesn't say whether a
+/// suite has a probe.
 ///
 /// Go checks that the perturbation given no keeps reads back with a non-nil
 /// list: a Vec has no nil, so this checks that Marshal wrote it as `[]`.
@@ -190,6 +191,27 @@ fn test_parse() {
             ),
         }
     }
+    // A registry without "harness" is refused, as one whose harness is
+    // null is.
+    for null in [false, true] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&marshaled).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.remove("harness");
+        if null {
+            m.insert("harness".to_owned(), Value::Null);
+        }
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        assert_eq!(
+            parse(&data).err().map(|e| e.to_string()).as_deref(),
+            Some(
+                "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root"
+            ),
+            "a registry without a harness, null {null}"
+        );
+    }
     // A registry without "checks" is refused, as one whose checks are null
     // is: a registry with no checks lists none.
     let Value::Object(mut m) = serde_json::from_slice(&marshaled).expect("the registry is JSON")
@@ -220,11 +242,10 @@ fn test_parse() {
     }
 
     for bad in [
-        r#"{"format": 0}"#.to_owned(),
-        r#"{"updateVar": "X"}"#.to_owned(),
-        r#"{"format": "3"}"#.to_owned(),
-        format!(r#"{{"format": {FORMAT}, "a field this hypercase doesn't know": []}}"#),
-        "[]".to_owned(),
+        r#"{"format": 0}"#,
+        r#"{"updateVar": "X"}"#,
+        r#"{"format": "3"}"#,
+        "[]",
     ] {
         match parse(bad.as_bytes()) {
             Err(err)
@@ -236,43 +257,65 @@ fn test_parse() {
             ),
         }
     }
-    // These record a known gap, hypercase#222: parse reads the head as peek
-    // does, the format with the update variable, the corpus root and the
-    // root package, as Go's Parse does, so a registry with one of those of
-    // another type is no registry, whatever its format, a newer or an older
-    // one included. What is right is that the format is read alone first: a
-    // format other than this one is a FormatError whatever the types of the
-    // rest of the head, and one with no format is refused as having none.
-    // Once hypercase#222 is fixed, make these cases require that.
-    for bad in [
-        format!(
-            r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
-            FORMAT + 1
-        ),
-        format!(
-            r#"{{"format": {}, "updateVar": {{"go": "X"}}}}"#,
-            FORMAT + 1
-        ),
-        format!(r#"{{"format": {}, "rootPackage": "yes"}}"#, FORMAT + 1),
-        r#"{"format": 1, "corpusRoot": {"go": "."}}"#.to_owned(),
-        r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
-    ] {
-        match parse(bad.as_bytes()) {
-            Err(err)
-                if err.to_string().starts_with("it is not a registry")
-                    && format_error_of(&err).is_none() => {}
+    // A registry of today's format that has a key the format doesn't is no
+    // registry: its path gives its language and its corpus root, so one
+    // that records either, as older formats did, is refused. Go's message
+    // is encoding/json's, `json: unknown field "lang"`; serde's names the
+    // key and the fields it expected.
+    for key in ["lang", "corpusRoot", "a field this hypercase doesn't know"] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&marshaled).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.insert(key.to_owned(), Value::String(".".to_owned()));
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        let want = format!("it is not a registry: unknown field `{key}`, expected one of");
+        match parse(&data) {
+            Err(err) if err.to_string().starts_with(&want) => {}
             got => panic!(
-                "{bad}: got {:?}, where today it is refused as no registry (hypercase#222). If hypercase#222 is fixed, make this case require what it decides.",
+                "a registry with the key {key}: got {:?}, want it refused as no registry",
                 got.err().map(|e| e.to_string())
             ),
         }
     }
-    // A registry whose corpus root Peek reads, and that gives no format
-    // version, is no registry, and no FormatError.
+    // A registry of another format is a FormatError whatever the types of
+    // the rest of what it records, as the format is read alone first, and
+    // one that gives no format version is no registry, and no FormatError,
+    // whatever else it records. These were the known gap hypercase#222.
+    for (bad, want) in [
+        (
+            format!(
+                r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
+        (
+            format!(
+                r#"{{"format": {}, "updateVar": {{"go": "X"}}}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
+        (
+            format!(r#"{{"format": {}, "rootPackage": "yes"}}"#, FORMAT + 1),
+            FORMAT + 1,
+        ),
+        (r#"{"format": 1, "corpusRoot": {"go": "."}}"#.to_owned(), 1),
+    ] {
+        let err = parse(bad.as_bytes()).expect_err("another format is refused");
+        assert_eq!(
+            format_error_of(&err),
+            Some(want),
+            "{bad}: got {err}, want a FormatError"
+        );
+    }
     for bad in [
-        r#"{"format": 0, "corpusRoot": "."}"#,
-        r#"{"format": -1, "corpusRoot": "."}"#,
-        r#"{"corpusRoot": "."}"#,
+        r#"{"format": 0, "harness": "."}"#,
+        r#"{"format": -1, "harness": "."}"#,
+        r#"{"harness": "."}"#,
+        r#"{"format": 0, "corpusRoot": {"go": "."}}"#,
     ] {
         match parse(bad.as_bytes()) {
             Err(err) if err.to_string() == "it is not a registry: it holds no format version" => {}
@@ -313,9 +356,9 @@ fn test_marshal_indent() {
     );
 }
 
-/// A registry of today's format that the update could have written, with
-/// a test of each kind, and paths and output declarations of each kind
-/// [`parse`] checks. Go: parseNow.
+/// A registry of today's format that the update could have written, of the
+/// workspace's root package, with a test of each kind, and paths and output
+/// declarations of each kind [`parse`] checks. Go: parseNow.
 fn parse_now() -> Registry {
     let out = |pattern: &str, description: &str, inputs: &str| Output {
         pattern: pattern.to_owned(),
@@ -333,9 +376,9 @@ fn parse_now() -> Registry {
         ..Converter::default()
     };
     Registry {
-        lang: LANG.rust.to_owned(),
+        harness: root_harness(),
+        test_files: strs(TEST_FILES.rust),
         update_var: "X".to_owned(),
-        corpus_root: CorpusRoot::workspace_root(),
         positions: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -479,6 +522,12 @@ fn cross_check(r: &mut Registry) -> &mut CrossCheck {
         .expect("parseNow's cross-check")
 }
 
+/// The harness directory `dir`, which [`parse_harness`] accepts. Go:
+/// harnessAt.
+fn harness_at(dir: &str) -> Harness {
+    parse_harness(dir).unwrap_or_else(|err| panic!("{err}"))
+}
+
 /// An edit of [`parse_now`]'s registry, read back by [`parse`], that the
 /// update couldn't have written, with what [`parse`]'s error says.
 struct ByHand {
@@ -492,20 +541,16 @@ struct ByHand {
 /// converters read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
     ByHand {
-        edit: |r| r.lang = "Go".to_owned(),
-        want: r#"the registry records the language "Go", where the language of the hypercase that wrote it follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter"#,
-    },
-    ByHand {
-        edit: |r| r.lang = String::new(),
-        want: r#"the registry records the language "", where the language of the hypercase that wrote it follows the naming rule,"#,
-    },
-    ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
-        want: r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings"#,
+        want: r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the corpus root's registries"#,
     },
     ByHand {
         edit: |r| r.types[0].dir = "checks".to_owned(),
         want: r#"the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
+    },
+    ByHand {
+        edit: |r| r.types[0].dir = "hypercase".to_owned(),
+        want: r#"the corpus type example.com/m.Sheet declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
     },
     ByHand {
         edit: |r| {
@@ -754,12 +799,6 @@ const BY_HAND: &[ByHand] = &[
     },
 ];
 
-/// `s` with its first `old` replaced by `new`. Go: strings.Replace with n
-/// 1.
-fn replace1(s: &str, old: &str, new: &str) -> String {
-    s.replacen(old, new, 1)
-}
-
 /// The file of today's format's key paths: Go's testdata, read from the
 /// Go tree, as every golden of Go's is. Go: keysFile.
 fn keys_file() -> PathBuf {
@@ -772,7 +811,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "2a7390c0973e991d2caa7be7550efaf59f96049d6c9be51b91aedf5f89d42999";
+const KEYS_SUM: &str = "71a23d91aecfd277dbf655a0f1d2ea2c02bfcc126c54dae90986d85e3a110cdb";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -837,122 +876,190 @@ fn test_format_keys() {
     }
 }
 
-/// TestPeek: a registry's corpus root is read whatever its format, an older
-/// or a newer one's included, so a reader can leave another root's registry
-/// unread. Its update variable is read too, and is "" when it holds none.
+/// TestPeek: a registry's head, its harness and the patterns of its test
+/// files, is read once its format is today's, a harness outside the corpus
+/// root included. One that gives no format version is no registry, and one
+/// of another format, older or newer, is a FormatError that names it,
+/// whatever else it records, since its format may record its head
+/// otherwise. Of today's format, one that records no harness, a harness
+/// that isn't a clean slash path from the corpus root or that has a ~, or
+/// test file patterns the update couldn't have written, is refused as no
+/// registry, by Peek and Parse alike.
 #[test]
 fn test_peek() {
-    let newer = format!(
-        r#"{{"format": {}, "corpusRoot": "step09", "rootPackage": true, "a field of a later hypercase": {{}}}}"#,
-        FORMAT + 1
-    );
-    let today = Registry {
-        corpus_root: CorpusRoot::workspace_root(),
-        update_var: "Y".to_owned(),
-        ..Registry::default()
+    let mut rust = parse_now();
+    rust.harness = harness_at("../a/b");
+    rust.test_files = strs(&["tests/[^.]*.rs", "tests/[^.]*/main.rs"]);
+    match peek(&rust.marshal()) {
+        Ok(h) if h.harness == harness_at("../a/b") && h.test_files == rust.test_files => {}
+        got => panic!(
+            "Peek of a registry of ../a/b = {:?}; want the harness ../a/b and the test file patterns {:?}",
+            got.map_err(|e| e.to_string()),
+            rust.test_files
+        ),
     }
-    .marshal();
-    for (data, root, update_var) in [
-        (OLDER_DATA.as_bytes(), "step05", "X"),
-        (&today[..], ".", "Y"),
-        (newer.as_bytes(), "step09", ""),
+
+    for (data, format) in [
+        (OLDER_DATA.to_owned(), 1),
+        (
+            format!(
+                r#"{{"format": {}, "lang": "go", "harness": "a", "corpusRoot": "."}}"#,
+                FORMAT - 1
+            ),
+            FORMAT - 1,
+        ),
+        (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
+        (
+            format!(
+                r#"{{"format": {}, "harness": 7, "testFiles": "x"}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
+        (
+            format!(
+                r#"{{"format": {}, "harness": "./a", "a field of a later hypercase": {{}}}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
     ] {
-        let shown = String::from_utf8_lossy(data);
-        let h = peek(data).unwrap_or_else(|err| panic!("Peek({shown:.40}…): {}", err));
+        let got = peek(data.as_bytes());
         assert!(
-            h.corpus_root.as_str() == root && h.update_var == update_var,
-            "Peek({shown:.40}…) = {h:?}; want the corpus root {root} and the update variable {update_var:?}"
+            got.as_ref()
+                .is_err_and(|err| format_error_of(err) == Some(format)),
+            "Peek({data:.50}…): got {:?}, want a FormatError of format {format}",
+            got.map_err(|e| e.to_string())
         );
     }
-    let h = peek(newer.as_bytes()).expect("a newer format's head");
-    assert!(
-        h.format == FORMAT + 1 && h.root_package,
-        "Peek of a newer format = {h:?}"
-    );
-
-    let err = peek(format!(r#"{{"format": {}}}"#, FORMAT + 1).as_bytes())
-        .expect_err("a newer format that names no corpus root");
-    assert_eq!(
-        format_error_of(&err),
-        Some(FORMAT + 1),
-        "a newer format that names no corpus root: got {}, want a FormatError",
-        err
-    );
-    let null = format!(r#"{{"format": {FORMAT}, "corpusRoot": null}}"#);
     for bad in [
-        r#"{"format": 1}"#,
-        r#"{"format": 3, "corpusRoot": 7}"#,
-        null.as_str(),
-        "not json",
+        r#"{"format": 0, "harness": "."}"#,
+        r#"{"format": -1}"#,
+        r#"{"harness": "."}"#,
     ] {
         match peek(bad.as_bytes()) {
-            Err(err) if err.to_string().starts_with("it is not a registry") => {}
+            Err(err) if err.to_string() == "it is not a registry: it holds no format version" => {}
             got => panic!(
-                "{bad}: got {:?}, want it refused as no registry",
+                "Peek({bad}): got {:?}, want it refused as no registry, for no format version",
                 got.map_err(|e| e.to_string())
             ),
         }
     }
-}
+    for bad in ["not json", "[]", r#"{"format": "18"}"#] {
+        match peek(bad.as_bytes()) {
+            Err(err) if err.to_string().starts_with("it is not a registry: ") => {}
+            got => panic!(
+                "Peek({bad}): got {:?}, want it refused as no registry",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+    }
 
-/// TestCorpusRoot: a registry whose corpus root isn't a slash path relative
-/// to the workspace root that [`valid_path`](jenny::fs::valid_path) accepts,
-/// "" or "./" or "sheets/", is refused as no registry by Parse and Peek, so
-/// no reader takes it for another corpus root's (sdboyer/hypercase#105).
-/// So is one that names no corpus root (sdboyer/hypercase#106), and one of
-/// a newer format whose corpus root Peek can't read is a FormatError, as
-/// one that names none is.
-#[test]
-fn test_corpus_root() {
-    let now = String::from_utf8(parse_now().marshal()).expect("a registry is UTF-8");
-    for bad in ["", "./", "sheets/"] {
-        let data = replace1(
-            &now,
-            r#""corpusRoot": ".""#,
-            &format!(r#""corpusRoot": {}"#, quote(bad)),
-        );
-        let want = format!(
-            "it is not a registry: the corpus root {} isn't a slash path relative to the workspace root, such as walkthrough/step05",
-            quote(bad)
-        );
-        match parse(data.as_bytes()) {
-            Err(err) if err.to_string() == want => {}
-            got => panic!(
-                "Parse with the corpus root {bad:?}: got {:?}, want it refused: {want}",
-                got.map(|g| g.corpus_root).map_err(|e| e.to_string())
-            ),
+    // Each edit is of parse_now's registry, which parse reads: it sets a
+    // key of the head to a JSON value, or removes it where the value is "".
+    const PATTERN: &str = "where each is a slash path relative to the harness's directory, other than ., each of whose elements is a pattern in the syntax of path.Match";
+    const NO_HARNESS: &str = "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root";
+    const NO_FILES: &str = "it is not a registry: the registry records no test file patterns, where a registry records the patterns of its harness's test files";
+    let unclean = |h: &str| {
+        format!(
+            "it is not a registry: the harness {} is no clean slash path from the corpus root, such as cmd/sheet or ../go",
+            quote(h)
+        )
+    };
+    let pattern = |p: &str| {
+        format!(
+            "it is not a registry: the registry records the test file pattern {}, {PATTERN}",
+            quote(p)
+        )
+    };
+    for (key, value, want) in [
+        ("harness", "", NO_HARNESS.to_owned()),
+        ("harness", "null", NO_HARNESS.to_owned()),
+        ("harness", r#""""#, unclean("")),
+        ("harness", r#""./a""#, unclean("./a")),
+        ("harness", r#""a/""#, unclean("a/")),
+        ("harness", r#""/a""#, unclean("/a")),
+        ("harness", r#""a/../b""#, unclean("a/../b")),
+        (
+            "harness",
+            r#""a~b""#,
+            r#"it is not a registry: the harness "a~b" has a ~, which the name of a registry's file writes for each /"#.to_owned(),
+        ),
+        ("testFiles", "", NO_FILES.to_owned()),
+        ("testFiles", "null", NO_FILES.to_owned()),
+        ("testFiles", "[]", NO_FILES.to_owned()),
+        ("testFiles", r#"["../x.rs"]"#, pattern("../x.rs")),
+        ("testFiles", r#"["tests/"]"#, pattern("tests/")),
+        ("testFiles", r#"["."]"#, pattern(".")),
+        ("testFiles", r#"["tests/[a-.rs"]"#, pattern("tests/[a-.rs")),
+        // An element of a pattern is a pattern of its own, so an escaped
+        // slash is none.
+        ("testFiles", r#"["a\\/b.rs"]"#, pattern(r"a\/b.rs")),
+        (
+            "testFiles",
+            r#"["tests/x.rs", "tests/x.rs"]"#,
+            "it is not a registry: the registry records the test file pattern tests/x.rs twice, where it records each once".to_owned(),
+        ),
+    ] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&parse_now().marshal()).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.remove(key);
+        if !value.is_empty() {
+            m.insert(
+                key.to_owned(),
+                serde_json::from_str(value).expect("the test's value is JSON"),
+            );
         }
-        match peek(data.as_bytes()) {
-            Err(err) if err.to_string() == want => {}
-            got => panic!(
-                "Peek with the corpus root {bad:?}: got {:?}, want it refused: {want}",
-                got.map(|h| h.corpus_root).map_err(|e| e.to_string())
-            ),
-        }
-        let newer = format!(
-            r#"{{"format": {}, "corpusRoot": {}}}"#,
-            FORMAT + 1,
-            quote(bad)
-        );
-        let got = peek(newer.as_bytes());
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        let got = peek(&data).map(|_| ()).map_err(|e| e.to_string());
         assert!(
-            got.as_ref()
-                .is_err_and(|err| format_error_of(err) == Some(FORMAT + 1)),
-            "Peek of a newer format with the corpus root {bad:?}: got {:?}, want a FormatError",
-            got.map(|h| h.corpus_root).map_err(|e| e.to_string())
+            got.as_ref().is_err_and(|e| *e == want),
+            "Peek with {key} {value}: got {got:?}, want {want}"
+        );
+        let got = parse(&data).map(|_| ()).map_err(|e| e.to_string());
+        assert!(
+            got.as_ref().is_err_and(|e| *e == want),
+            "Parse with {key} {value}: got {got:?}, want {want}"
         );
     }
-    let rootless = replace1(&now, r#""corpusRoot": ".","#, "");
-    assert!(
-        rootless != now,
-        "the registry names no corpus root to remove"
-    );
-    match parse(rootless.as_bytes()) {
-        Err(err) if err.to_string() == "it is not a registry: it names no corpus root" => {}
-        got => panic!(
-            "Parse with no corpusRoot: got {:?}, want it refused",
-            got.map(|g| g.corpus_root).map_err(|e| e.to_string())
+}
+
+/// TestPeekHandEdited records how [`peek`] reads three heads a person might
+/// write by hand, which Go and Rust read differently, until hypercase#243
+/// settles how both read them. Rust refuses `"format": null` and a key
+/// given twice as no registry, where Go reads the first as no format
+/// version and the second as its last value, and reads a key that differs
+/// from a field's name only in case, `"Harness"`, as no field of the head,
+/// so that the registry records no harness, where Go reads it as that
+/// field.
+#[test]
+fn test_peek_hand_edited() {
+    let files = r#""testFiles": ["tests/[^.]*.rs"]"#;
+    for (name, data, want) in [
+        (
+            "a null format",
+            format!(r#"{{"format": null, "harness": "p", {files}}}"#),
+            "it is not a registry: invalid type: null, expected i64 at line 1 column 15",
         ),
+        (
+            "a key in another case",
+            format!(r#"{{"format": {FORMAT}, "Harness": "p", {files}}}"#),
+            "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root",
+        ),
+        (
+            "a key twice",
+            format!(r#"{{"format": {FORMAT}, "harness": "p", "harness": "q", {files}}}"#),
+            "it is not a registry: duplicate field `harness` at line 1 column 40",
+        ),
+    ] {
+        let got = peek(data.as_bytes()).map_err(|err| err.to_string());
+        assert!(
+            got.as_ref().is_err_and(|e| e == want),
+            "{name}: peek({data}) = {got:?}, want {want}"
+        );
     }
 }
 
@@ -1012,57 +1119,6 @@ fn test_declarations() {
     assert_eq!(got, ["csv (raw)", "loose (raw)", "sheet", "grid"]);
 }
 
-/// TestFindFS: registries are found in every directory a package of the
-/// workspace may be in, and nowhere else. Go's are where go list ./...
-/// looks, skipping vendor and the directories whose names start with . or
-/// _; here the walk skips target, and no directory by its name's start, and
-/// a manifest marks a nested workspace only with a workspace table, so a
-/// member package's directory is walked.
-#[test]
-fn test_find_fs() {
-    let reg = "{}\n";
-    let files = [
-        ("Cargo.toml", "[workspace]\nmembers = [\"member\"]\n"),
-        ("testdata/hypercase.json", reg),
-        ("a/testdata/hypercase.json", reg),
-        ("a/b/testdata/hypercase.json", reg),
-        ("testdata/c/testdata/hypercase.json", reg),
-        ("target/v/testdata/hypercase.json", reg),
-        (".hidden/testdata/hypercase.json", reg),
-        ("_skip/testdata/hypercase.json", reg),
-        ("nested/Cargo.toml", "[workspace]\n"),
-        ("nested/testdata/hypercase.json", reg),
-        ("member/Cargo.toml", "[package]\nname = \"member\"\n"),
-        ("member/testdata/hypercase.json", reg),
-        ("dir/testdata/hypercase.json/x", reg), // a directory, not a registry
-    ];
-    let fsys = View::new(
-        files
-            .iter()
-            .map(|(p, d)| ((*p).to_owned(), d.as_bytes().to_vec()))
-            .collect(),
-    );
-    let (pkgs, err) = find_fs(&fsys);
-    if let Some(err) = err {
-        panic!("{}", err.to_string());
-    }
-    let got: Vec<&str> = pkgs.iter().map(|p| p.dir()).collect();
-    assert_eq!(got, [".", ".hidden", "_skip", "a", "a/b", "member"]);
-    let paths: Vec<String> = pkgs.iter().map(path_of).collect();
-    assert_eq!(
-        paths,
-        [
-            "testdata/hypercase.json",
-            ".hidden/testdata/hypercase.json",
-            "_skip/testdata/hypercase.json",
-            "a/testdata/hypercase.json",
-            "a/b/testdata/hypercase.json",
-            "member/testdata/hypercase.json",
-        ],
-        "the registries' paths"
-    );
-}
-
 /// A view of `files`, each a slash path and its contents.
 fn view(files: &[(&str, &[u8])]) -> View {
     View::new(
@@ -1073,168 +1129,675 @@ fn view(files: &[(&str, &[u8])]) -> View {
     )
 }
 
-/// TestReadSet: a corpus root's set is its registries, each in a package
-/// with tests, read whole, in their packages' order, and the corpus roots
-/// of the others, read only by their heads, whatever their format, with or
-/// without tests. A registry the set can't take refuses the set, each with
-/// its reason, in their packages' order: one in a package with no tests,
-/// one whose head can't be read, so its corpus root can't be told, one of
-/// another format, and one Parse refuses. A package with tests is one with
-/// a manifest whose tests directory has a `.rs` file, where Go's has a
-/// `_test.go` file.
+/// A tree on disk of `files`, each a slash path and its contents, and of
+/// `links`, each a slash path and its target.
+fn disk(files: &[(&str, &[u8])], links: &[(&str, &str)]) -> TempDir {
+    let dir = TempDir::new();
+    for (p, data) in files {
+        write(&dir.join(p), data);
+    }
+    for (l, target) in links {
+        let link = dir.join(l);
+        std::fs::create_dir_all(jenny::fs::dir(&link)).expect("the link's directory");
+        std::os::unix::fs::symlink(target, &link)
+            .unwrap_or_else(|err| panic!("linking {l}: {err}"));
+    }
+    dir
+}
+
+/// The registry of [`parse_now`], as the harness `h` writes it, with the
+/// test file patterns given. Go: at.
+fn at(h: &str, test_files: &[&str]) -> Vec<u8> {
+    let mut r = parse_now();
+    r.harness = harness_at(h);
+    r.test_files = strs(test_files);
+    r.marshal()
+}
+
+/// The test file patterns of Go's harnesses, as Go's update writes them.
+/// Go: goTests.
+const GO_TESTS: &[&str] = &["[^._]*_test.go"];
+
+/// TestReadSet: a corpus root's set is the registries in its
+/// testdata/hypercase/, read whole, in their harnesses' order, and by
+/// language for one harness: every language's, in a directory named by the
+/// language, a language neither port writes among them, each in a file
+/// named by its harness, one of whose test file patterns matches a test
+/// file in the harness's directory, a harness above the corpus root too.
+/// read_set walks no tree: a registry elsewhere, in a nested corpus root or
+/// where an older format kept it, isn't read. A temp file a write left is
+/// passed over where writes may be in flight, as in an update, and refused
+/// as a write cut short, whatever harness it was of, where none may be. A
+/// corpus root with no testdata/hypercase/ has no registry.
 #[test]
 fn test_read_set() {
-    let now = parse_now().marshal();
-    let newer = format!(
-        r#"{{"format": {}, "corpusRoot": "step05", "a field of a later hypercase": {{}}}}"#,
-        FORMAT + 1
-    );
-    let s = read_set(
-        &view(&[
-            ("Cargo.toml", b"[workspace]\n"),
-            ("tests/x.rs", b""),
-            ("testdata/hypercase.json", &now),
-            ("a/Cargo.toml", b"[package]\n"),
-            ("a/tests/x.rs", b""),
-            ("a/testdata/hypercase.json", &now),
-            ("b/Cargo.toml", b"[package]\n"),
-            ("b/tests/x.rs", b""),
-            ("b/testdata/hypercase.json", newer.as_bytes()),
-            (
-                "c/testdata/hypercase.json",
-                br#"{"format": 1, "corpusRoot": "c"}"#,
-            ),
-            ("d/Cargo.toml", b"[package]\n"),
-            ("d/tests/x.rs", b""),
-            (
-                "d/testdata/hypercase.json",
-                br#"{"format": 1, "corpusRoot": "step05"}"#,
-            ),
-        ]),
-        &CorpusRoot::workspace_root(),
-    )
-    .unwrap_or_else(|f| panic!("{f:?}"));
-    let mut dirs = Vec::new();
+    let rust_tests: &[&str] = TEST_FILES.rust;
+    let test: &[u8] = b"package x\n";
+    let fsys = view(&[
+        ("c/x_test.go", test),
+        ("c/testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+        ("c/a/x_test.go", test),
+        ("c/testdata/hypercase/go/a.json", &at("a", GO_TESTS)),
+        ("c/a/b/x_test.go", test),
+        ("c/testdata/hypercase/go/a~b.json", &at("a/b", GO_TESTS)),
+        ("c/a/tests/t/main.rs", test),
+        ("c/testdata/hypercase/rust/a.json", &at("a", rust_tests)),
+        ("c/py/test_x.py", test),
+        ("c/testdata/hypercase/py/py.json", &at("py", &["test_*.py"])),
+        ("go/x_test.go", test),
+        ("c/testdata/hypercase/go/..~go.json", &at("../go", GO_TESTS)),
+        ("c/testdata/hypercase/go/.hypercase-tmp-1", b"{"),
+        ("c/n/testdata/hypercase/go/..json", b"not json\n"),
+        ("c/testdata/hypercase.json", b"not json\n"),
+        ("c/a/testdata/hypercase.json", b"not json\n"),
+    ]);
+    let s = read_set(&fsys, "c", true).unwrap_or_else(|f| panic!("{f:?}"));
+    let mut got = Vec::new();
     for g in &s.regs {
-        dirs.push(g.package.dir());
+        got.push(format!("{} {} {}", g.lang, g.package.dir(), g.path()));
         assert!(
-            g.registry.marshal() == now,
-            "the registry at {} reads as\n{}",
+            g.registry.harness == g.package,
+            "the registry at {} records the harness {}",
             g.path(),
-            String::from_utf8_lossy(&g.registry.marshal())
+            g.registry.harness
         );
     }
-    let others: Vec<&str> = s.others.iter().map(CorpusRoot::as_str).collect();
+    let want = [
+        "go . testdata/hypercase/go/..json",
+        "go ../go testdata/hypercase/go/..~go.json",
+        "go a testdata/hypercase/go/a.json",
+        "rust a testdata/hypercase/rust/a.json",
+        "go a/b testdata/hypercase/go/a~b.json",
+        "py py testdata/hypercase/py/py.json",
+    ];
     assert!(
-        dirs == [".", "a"] && s.root == CorpusRoot::workspace_root(),
-        "the set of {} has the registries of {dirs:?}, want [\".\", \"a\"]",
-        s.root.as_str()
+        got == want,
+        "the set of c is\n{}\nwant\n{}",
+        got.join("\n"),
+        want.join("\n")
     );
-    assert_eq!(others, ["c", "step05"], "the other corpus roots");
+    let temp = "testdata/hypercase/go/.hypercase-tmp-1: it is a temp file left by a write that was cut short";
+    match read_set(&fsys, "c", false) {
+        Err(SetFailure::Refused(errs))
+            if errs.len() == 1
+                && errs[0].to_string() == temp
+                && matches!(&errs[0].why, Refusal::Unowned(err) if err.find::<TempError>().is_some()) =>
+            {}
+        got => panic!(
+            "read_set with no write in flight gave {got:?}; want the temp file refused alone, as no registry's file:\n{temp}"
+        ),
+    }
+    match read_set(&fsys, "c/a", false) {
+        Ok(s) if s.regs.is_empty() => {}
+        got => panic!(
+            "read_set of a corpus root with no testdata/hypercase/ = {got:?}; want no registry"
+        ),
+    }
 
-    let mut edited = parse(&now).expect("parseNow's registry parses");
+    let mut edited = parse(&parse_now().marshal()).expect("parseNow's registry parses");
     (BY_HAND[0].edit)(&mut edited);
-    let data = json::marshal(&edited).expect("a Registry always encodes");
-    let got = read_set(
-        &view(&[
-            ("Cargo.toml", b"[workspace]\n"),
-            ("testdata/hypercase.json", &now),
-            ("a/Cargo.toml", b"[package]\n"),
-            ("a/tests/x.rs", b""),
-            ("a/testdata/hypercase.json", b"not json\n"),
-            ("b/Cargo.toml", b"[package]\n"),
-            ("b/tests/x.rs", b""),
+    edited.harness = harness_at("e");
+    edited.test_files = strs(GO_TESTS);
+    let parse_refuses = json::marshal(&edited).expect("a Registry always encodes");
+    // On disk, as a view has no symbolic link.
+    let dir = disk(
+        &[
+            ("x_test.go", test),
+            ("testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/notes.txt", test),
+            ("testdata/hypercase/Go/..json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/go/x.txt", test),
+            ("testdata/hypercase/go/a~~b.json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/go/d.json/x", test),
+            ("testdata/hypercase/go/n.json", b"not json\n"),
             (
-                "b/testdata/hypercase.json",
+                "testdata/hypercase/go/f.json",
                 br#"{"format": 1, "corpusRoot": "."}"#,
             ),
-            ("c/Cargo.toml", b"[package]\n"),
-            ("c/tests/x.rs", b""),
-            ("c/testdata/hypercase.json", &now),
-            ("d/Cargo.toml", b"[package]\n"),
-            ("d/tests/x.rs", b""),
-            ("d/testdata/hypercase.json", &data),
-        ]),
-        &CorpusRoot::workspace_root(),
+            ("testdata/hypercase/go/m.json", &at("a", GO_TESTS)),
+            ("testdata/hypercase/go/s.json", &at("s", GO_TESTS)),
+            ("t", test),
+            ("testdata/hypercase/go/t.json", &at("t", GO_TESTS)),
+            // Rust's test file is a directory, which matches no pattern.
+            ("r/tests/a.rs/x", test),
+            ("testdata/hypercase/rust/r.json", &at("r", rust_tests)),
+            ("e/x_test.go", test),
+            ("testdata/hypercase/go/e.json", &parse_refuses),
+            (
+                "testdata/hypercase/go/..~..~x.json",
+                &at("../../x", GO_TESTS),
+            ),
+        ],
+        &[("testdata/hypercase/go/l.json", "..json")],
     );
-    let errs = match got {
-        Err(SetFailure::Refused(errs)) if errs.len() == 4 => errs,
-        got => panic!("read_set of a tree with four registries it can't take gave {got:?}"),
+    let errs = match read_set(&osfs::dir_fs(dir.path()), ".", false) {
+        Err(SetFailure::Refused(errs)) => errs,
+        got => panic!("read_set of a corpus root with registries it can't take gave {got:?}"),
     };
+    fn stale(why: &Refusal, patterns: &[&str]) -> bool {
+        matches!(why, Refusal::Stale(e) if e.patterns == strs(patterns))
+    }
+    fn is(why: &Refusal, want: &str) -> bool {
+        why.to_string() == want
+    }
+    fn not_file(why: &Refusal) -> bool {
+        is(
+            why,
+            "it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json",
+        )
+    }
     type Is = fn(&Refusal) -> bool;
-    let cases: [(&str, Is); 4] = [
-        ("testdata/hypercase.json", |why| {
-            matches!(why, Refusal::NoTests)
-        }),
+    let want_errs: [(&str, Is, bool); 14] = [
         (
-            "a/testdata/hypercase.json",
-            |why| matches!(why, Refusal::Head(err) if err.to_string().starts_with("it is not a registry")),
+            "testdata/hypercase/Go",
+            |why| {
+                is(
+                    why,
+                    r#"its name, "Go", breaks the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, which a language's directory of registries follows"#,
+                )
+            },
+            true,
         ),
-        ("b/testdata/hypercase.json", |why| {
-            matches!(why, Refusal::Parse(_)) && why.format_error().is_some_and(|fe| fe.format == 1)
-        }),
         (
-            "d/testdata/hypercase.json",
-            |why| matches!(why, Refusal::Parse(err) if err.to_string().contains(BY_HAND[0].want)),
+            "testdata/hypercase/go/..~..~x.json",
+            |why| {
+                is(
+                    why,
+                    "its harness's directory, ../../x, is outside the tree it is read from",
+                )
+            },
+            true,
+        ),
+        ("testdata/hypercase/go/a~~b.json", not_file, true),
+        ("testdata/hypercase/go/d.json", not_file, true),
+        (
+            "testdata/hypercase/go/e.json",
+            |why| why.to_string().contains(BY_HAND[0].want),
+            false,
+        ),
+        (
+            "testdata/hypercase/go/f.json",
+            |why| why.format_error().is_some_and(|fe| fe.format == 1),
+            false,
+        ),
+        ("testdata/hypercase/go/l.json", not_file, true),
+        (
+            "testdata/hypercase/go/m.json",
+            |why| {
+                is(
+                    why,
+                    "it records the harness a, whose registry is testdata/hypercase/go/a.json, so its file's name isn't its harness's path",
+                )
+            },
+            true,
+        ),
+        (
+            "testdata/hypercase/go/n.json",
+            |why| why.to_string().starts_with("it is not a registry: "),
+            true,
+        ),
+        (
+            "testdata/hypercase/go/s.json",
+            |why| stale(why, GO_TESTS),
+            false,
+        ),
+        (
+            "testdata/hypercase/go/t.json",
+            |why| stale(why, GO_TESTS),
+            false,
+        ),
+        ("testdata/hypercase/go/x.txt", not_file, true),
+        (
+            "testdata/hypercase/notes.txt",
+            |why| {
+                is(
+                    why,
+                    "it is no registry's file: testdata/hypercase has a directory for each language, of its registries",
+                )
+            },
+            true,
+        ),
+        (
+            "testdata/hypercase/rust/r.json",
+            |why| stale(why, TEST_FILES.rust),
+            false,
         ),
     ];
-    for (i, (path, is)) in cases.iter().enumerate() {
+    assert!(
+        errs.len() == want_errs.len(),
+        "read_set refused {} files, want {}:\n{errs:?}",
+        errs.len(),
+        want_errs.len()
+    );
+    for (i, (path, is, unowned)) in want_errs.iter().enumerate() {
         let e = &errs[i];
-        let dir = jenny::fs::dir(&jenny::fs::dir(path)).to_owned();
         assert!(
-            e.path() == *path && e.package.dir() == dir && is(&e.why),
-            "refusal {i} is of {}, in {}, for {:?}; want one of {path}",
-            e.path(),
-            e.package.dir(),
-            e.why
+            e.path == *path && is(&e.why) && e.why.unowned() == *unowned,
+            "refusal {i} is of {}, for {}, unowned {}; want one of {path}, unowned {unowned}",
+            e.path,
+            e.why,
+            e.why.unowned()
         );
     }
+    assert_eq!(
+        errs[13].to_string(),
+        "testdata/hypercase/rust/r.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers",
+        "the stale registry's refusal"
+    );
 
-    // A registry, or a file of a package's that tells whether it has
-    // tests, that the tree can't read fails read_set at once, as no
-    // registry it refuses: the tree's reading is what is wrong. find_fs
-    // reads each first, as it finds the registries: it states each
-    // registry, and its walk lists each directory, and states and reads
-    // each manifest. So the read that fails is the one after those.
+    // A file, or a directory, the tree can't read fails read_set at once,
+    // as no registry it refuses: the tree's reading is what is wrong.
     let good = view(&[
-        ("Cargo.toml", b"[workspace]\n"),
-        ("tests/x.rs", b""),
-        ("testdata/hypercase.json", &now),
-        ("a/Cargo.toml", b"[package]\n"),
-        ("a/tests/x.rs", b""),
-        ("a/testdata/hypercase.json", &now),
+        ("x_test.go", test),
+        ("testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+        ("a/x_test.go", test),
+        ("testdata/hypercase/go/a.json", &at("a", GO_TESTS)),
     ]);
-    for (name, from, want) in [
+    for (name, want) in [
         (
-            "a/testdata/hypercase.json",
-            2,
-            "reading a/testdata/hypercase.json: open a/testdata/hypercase.json: permission denied",
+            "testdata/hypercase",
+            "reading testdata/hypercase: permission denied",
         ),
         (
-            "a/Cargo.toml",
-            3,
-            "reading a: open a/Cargo.toml: permission denied",
+            "testdata/hypercase/go",
+            "reading testdata/hypercase/go: permission denied",
         ),
-        ("a/tests", 2, "reading a: open a/tests: permission denied"),
+        (
+            "testdata/hypercase/go/a.json",
+            "reading testdata/hypercase/go/a.json: permission denied",
+        ),
+        ("a", "reading a: permission denied"),
     ] {
         let fsys = Failing {
             fs: &good,
             name,
-            from,
+            from: 1,
             reads: Cell::new(0),
         };
-        match read_set(&fsys, &CorpusRoot::workspace_root()) {
+        match read_set(&fsys, ".", false) {
             Err(SetFailure::Reading(err)) if err.to_string() == want => {}
             got => panic!(
                 "read_set of a tree that can't read {name} gave {got:?}, want {want:?} alone"
             ),
         }
     }
+    // What fails is named by its path from the corpus root, whatever tree
+    // it is read from: here a harness above the corpus root.
+    let above = view(&[
+        ("w/c/testdata/hypercase/go/..~g.json", &at("../g", GO_TESTS)),
+        ("w/g/x_test.go", test),
+    ]);
+    let fsys = Failing {
+        fs: &above,
+        name: "w/g",
+        from: 1,
+        reads: Cell::new(0),
+    };
+    match read_set(&fsys, "w/c", false) {
+        Err(SetFailure::Reading(err)) if err.to_string() == "reading ../g: permission denied" => {}
+        got => panic!("read_set of a tree that can't read the harness ../g gave {got:?}"),
+    }
+}
+
+/// TestReadSetLinks: read_set matches each harness's test files in the
+/// directory its own path reaches, the corpus root, or the directory above
+/// it that the harness's path starts at, so a symbolic link to a test file
+/// resolves alike whatever tree a reader reads the corpus root from, the
+/// corpus root's own or one above it, that has the harness under it, and
+/// whatever other harnesses the corpus root has. A link that leaves that
+/// directory counts for no test file, though another harness's path
+/// reaches where it leads. Each tree is on disk.
+#[test]
+fn test_read_set_links() {
+    let test: &[u8] = b"package x\n";
+    let root_reg = at(".", GO_TESTS);
+    let a_reg = at("a", GO_TESTS);
+    let b_reg = at("../b", GO_TESTS);
+    let g_reg = at("../g", GO_TESTS);
+    type Files<'a> = Vec<(&'a str, &'a [u8])>;
+    // reads are the trees a reader reads the corpus root w/c from, each by
+    // its path in the files and the corpus root's path in it.
+    let all: &[(&str, &str)] = &[(".", "w/c"), ("w", "c"), ("w/c", ".")];
+    let above: &[(&str, &str)] = &[(".", "w/c"), ("w", "c")];
+    // Each case's last is the one registry read_set refuses, as stale, or
+    // "" for none.
+    let cases: [(&str, Files<'_>, &[(&str, &str)], &[(&str, &str)], &str); 6] = [
+        (
+            "a link out of the corpus root",
+            vec![
+                ("w/c/testdata/hypercase/go/..json", &root_reg),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/x_test.go", "../shared/x_test.go")],
+            all,
+            "testdata/hypercase/go/..json",
+        ),
+        (
+            "a link out of the corpus root, beside a harness above it",
+            vec![
+                ("w/c/testdata/hypercase/go/..json", &root_reg),
+                ("w/c/testdata/hypercase/go/..~g.json", &g_reg),
+                ("w/g/x_test.go", test),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/x_test.go", "../shared/x_test.go")],
+            above,
+            "testdata/hypercase/go/..json",
+        ),
+        (
+            "a link out of the corpus root, from a harness in it",
+            vec![
+                ("w/c/testdata/hypercase/go/a.json", &a_reg),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/a/x_test.go", "../../shared/x_test.go")],
+            all,
+            "testdata/hypercase/go/a.json",
+        ),
+        (
+            "a link out of the corpus root, from a harness in it, beside a harness above it",
+            vec![
+                ("w/c/testdata/hypercase/go/a.json", &a_reg),
+                ("w/c/testdata/hypercase/go/..~b.json", &b_reg),
+                ("w/b/x_test.go", test),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/a/x_test.go", "../../shared/x_test.go")],
+            above,
+            "testdata/hypercase/go/a.json",
+        ),
+        (
+            "a link of a harness above the corpus root, within the directory its path reaches",
+            vec![
+                ("w/c/x_test.go", test),
+                ("w/c/testdata/hypercase/go/..json", &root_reg),
+                ("w/c/testdata/hypercase/go/..~g.json", &g_reg),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/g/x_test.go", "../shared/x_test.go")],
+            above,
+            "",
+        ),
+        (
+            "a link within the corpus root",
+            vec![
+                ("w/c/shared/x_test.go", test),
+                ("w/c/testdata/hypercase/go/..json", &root_reg),
+            ],
+            &[("w/c/x_test.go", "shared/x_test.go")],
+            all,
+            "",
+        ),
+    ];
+    for (name, files, links, reads, want_stale) in cases {
+        let dir = disk(&files, links);
+        for (from, at_dir) in reads {
+            let got = read_set(&osfs::dir_fs(&dir.join(from)), at_dir, false);
+            let stale = match &got {
+                Err(SetFailure::Refused(errs))
+                    if errs.len() == 1 && matches!(errs[0].why, Refusal::Stale(_)) =>
+                {
+                    errs[0].path.as_str()
+                }
+                _ => "",
+            };
+            assert!(
+                stale == want_stale && (!want_stale.is_empty() || got.is_ok()),
+                "{name}, read from {from}: got {got:?}; want stale {want_stale:?}"
+            );
+        }
+    }
+}
+
+/// TestReadSetOutsideRepository: a harness outside the git repository its
+/// corpus root is in is outside the tree every reader reads the corpus root
+/// from, the repository's working tree, and on disk, the repository's top,
+/// as [`repo_on_disk`] gives it. So each refuses its registry alike, as one
+/// it can't tell the owner of, and takes the registry of a harness above
+/// the corpus root but in the repository.
+#[test]
+fn test_read_set_outside_repository() {
+    let test: &[u8] = b"package x\n";
+    let dir = disk(
+        &[
+            ("r/.git/HEAD", b"ref: refs/heads/main\n"),
+            ("r/c/x_test.go", test),
+            ("r/c/testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("r/g/x_test.go", test),
+            ("r/c/testdata/hypercase/go/..~g.json", &at("../g", GO_TESTS)),
+            ("o/x_test.go", test),
+            (
+                "r/c/testdata/hypercase/go/..~..~o.json",
+                &at("../../o", GO_TESTS),
+            ),
+        ],
+        &[],
+    );
+    let (top, rel) = repo_on_disk(&dir.join("r/c")).unwrap_or_else(|err| panic!("{err}"));
+    let want = "testdata/hypercase/go/..~..~o.json: its harness's directory, ../../o, is outside the tree it is read from";
+    let trees: [(&str, &dyn Fs, &str); 2] = [
+        ("on disk", &osfs::dir_fs(&top), &rel),
+        (
+            "in the working tree",
+            &gitfs::work_tree(&dir.join("r")),
+            "c",
+        ),
+    ];
+    for (name, fsys, at_dir) in trees {
+        let got = read_set(fsys, at_dir, false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs)) if errs.len() == 1 && errs[0].why.unowned() => {
+                errs[0].to_string()
+            }
+            _ => String::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with a harness outside its repository gave {got:?}; want the harness's registry refused alone, as one no update writes:\n{want}"
+        );
+    }
+}
+
+/// TestReadSetHarnessLinks: a harness whose path from the corpus root goes
+/// through a symbolic link, its own directory or one above it, in the
+/// corpus root or beside it, has its test files under the link on disk,
+/// and none in a revision's tree, which has no files under a link. So
+/// every reader refuses its registry alike, on disk, in the working tree
+/// and in a commit, naming the link, as one no update writes. The registry
+/// of the harness by its real path, where the same test files are, each
+/// takes.
+#[test]
+fn test_read_set_harness_links() {
+    let g = gittest::Repo::new();
+    let reg = |h: &str| String::from_utf8(at(h, GO_TESTS)).expect("a registry is UTF-8");
+    g.write(
+        &[
+            ("c/real/x_test.go", "package x\n".to_owned()),
+            ("c/real/sub/x_test.go", "package x\n".to_owned()),
+            ("c/testdata/hypercase/go/real.json", reg("real")),
+            ("c/testdata/hypercase/go/link.json", reg("link")),
+            ("c/testdata/hypercase/go/link~sub.json", reg("link/sub")),
+            ("c/testdata/hypercase/go/..~g.json", reg("../g")),
+        ]
+        .into_iter()
+        .map(|(p, data)| (p.to_owned(), data))
+        .collect(),
+    );
+    for (link, target) in [("c/link", "real"), ("g", "c/real")] {
+        if let Err(err) = osfs::symlink(target, &jenny::fs::join(&[g.dir.as_str(), link])) {
+            eprintln!("skipped: no symbolic links here: {err}");
+            return;
+        }
+    }
+    let commit = g.commit("links");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    let why = ", and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files";
+    let want = [
+        format!(
+            "testdata/hypercase/go/..~g.json: its harness's path, ../g, goes through the symbolic link ../g{why}"
+        ),
+        format!(
+            "testdata/hypercase/go/link.json: its harness's path, link, goes through the symbolic link link{why}"
+        ),
+        format!(
+            "testdata/hypercase/go/link~sub.json: its harness's path, link/sub, goes through the symbolic link link{why}"
+        ),
+    ];
+    let trees: [(&str, &dyn Fs); 3] = [
+        ("on disk", &osfs::dir_fs(&g.dir)),
+        ("in the working tree", &gitfs::work_tree(&g.dir)),
+        ("in a commit", &tree),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, "c", false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs))
+                if errs.iter().all(|e| match &e.why {
+                    Refusal::Unowned(err) => err.find::<LinkError>().is_some(),
+                    _ => false,
+                }) =>
+            {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with harnesses through symbolic links gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
+            want.join("\n")
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// TestReadSetNestedRepository: a harness whose path from the corpus root
+/// goes into a git repository nested in the corpus root's, as a submodule
+/// is, its own directory or one above it, has its test files on disk and in
+/// the working tree, and none in a commit, which records only the nested
+/// repository's commit. So every reader refuses its registry alike, on
+/// disk, in the working tree and in a commit, naming the nested repository,
+/// as one no update writes. A symbolic link in the nested repository is in
+/// no commit either, and each reader names the repository, the first of
+/// the two on the harness's path.
+#[test]
+fn test_read_set_nested_repository() {
+    let g = gittest::Repo::new();
+    let reg = |h: &str| String::from_utf8(at(h, GO_TESTS)).expect("a registry is UTF-8");
+    g.write(
+        &[
+            ("x_test.go", "package x\n".to_owned()),
+            ("sub/x_test.go", "package x\n".to_owned()),
+            ("sub/pkg/x_test.go", "package x\n".to_owned()),
+            ("testdata/hypercase/go/..json", reg(".")),
+            ("testdata/hypercase/go/sub.json", reg("sub")),
+            ("testdata/hypercase/go/sub~pkg.json", reg("sub/pkg")),
+            ("testdata/hypercase/go/sub~link.json", reg("sub/link")),
+        ]
+        .into_iter()
+        .map(|(p, data)| (p.to_owned(), data))
+        .collect(),
+    );
+    if let Err(err) = osfs::symlink("pkg", &jenny::fs::join(&[g.dir.as_str(), "sub", "link"])) {
+        eprintln!("skipped: no symbolic links here: {err}");
+        return;
+    }
+    g.git(&[
+        "-C",
+        "sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sub", "add", "-A"]);
+    g.git(&["-C", "sub", "commit", "-q", "-m", "sub"]);
+    let commit = g.commit("a submodule");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    let why = ", is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files";
+    let want = [
+        format!("testdata/hypercase/go/sub.json: its harness's directory, sub{why}"),
+        format!("testdata/hypercase/go/sub~link.json: its harness's directory, sub/link{why}"),
+        format!("testdata/hypercase/go/sub~pkg.json: its harness's directory, sub/pkg{why}"),
+    ];
+    let trees: [(&str, &dyn Fs); 3] = [
+        ("on disk", &osfs::dir_fs(&g.dir)),
+        ("in the working tree", &gitfs::work_tree(&g.dir)),
+        ("in a commit", &tree),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, ".", false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs))
+                if errs.iter().all(|e| match &e.why {
+                    Refusal::Unowned(err) => err.find::<OutsideError>().is_some(),
+                    _ => false,
+                }) =>
+            {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with harnesses in a nested repository gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
+            want.join("\n")
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// TestReadSetFinderFiles records that a file the system leaves in a
+/// directory, as Finder leaves .DS_Store, is no registry's file, in the
+/// corpus root's testdata/hypercase/ and in a language's directory there,
+/// so read_set refuses the set, on disk and in the working tree alike, and
+/// every reader with it. A registry's file may start with a dot, as the
+/// corpus root's own, ..json, does, so read_set can't pass over a file for
+/// its dot. How a registry's file is named waits on hypercase#246.
+#[test]
+fn test_read_set_finder_files() {
+    let dir = disk(
+        &[
+            ("x_test.go", b"package x\n"),
+            ("testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/.DS_Store", b""),
+            ("testdata/hypercase/go/.DS_Store", b""),
+        ],
+        &[],
+    );
+    let want = [
+        "testdata/hypercase/.DS_Store: it is no registry's file: testdata/hypercase has a directory for each language, of its registries",
+        "testdata/hypercase/go/.DS_Store: it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json",
+    ];
+    let trees: [(&str, &dyn Fs); 2] = [
+        ("on disk", &osfs::dir_fs(dir.path())),
+        ("in the working tree", &gitfs::work_tree(dir.path())),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, ".", false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs)) if errs.iter().all(|e| e.why.unowned()) => {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with .DS_Store files gave {got:?}; want the files refused as no registry's\n{}",
+            want.join("\n")
+        );
+    }
 }
 
 /// A tree whose reads of `name`, by read_file, read_dir or stat, fail from
-/// its `from`th on, as permission denied. Go: failing, whose Open of name
-/// fails so; Go's fs.ReadFile, fs.ReadDir and fs.Stat each open the file.
+/// its `from`th on, as permission denied; its lstat is its stat. Go:
+/// failing, whose Open of name fails so; Go's fs.ReadFile, fs.ReadDir and
+/// fs.Stat each open the file, and fs.Lstat is fs.Stat of a tree that
+/// can't read a link.
 struct Failing<'a> {
     fs: &'a dyn Fs,
     name: &'a str,
@@ -1273,141 +1836,260 @@ impl Fs for Failing<'_> {
     }
 }
 
-/// [`has_test_file`]: a package has tests when it has a manifest, a
-/// regular file, and a test target: a file in its tests directory whose
-/// name ends in `.rs`, a directory there with a regular `main.rs`, or a
-/// regular file a `[[test]]` table's path names, relative to the package
-/// and inside the tree. These stand for Go's `_test.go` file beside the
-/// package's others. A name in the tests directory that starts with a dot
-/// is no test target, and one that starts with an underscore is one. A
-/// manifest, a tests directory or a target's file of the wrong kind makes
-/// no package with tests. Go has no test of its own of hasTestFile.
+/// TestHasTestFile: a test file pattern matches a test file under the
+/// package's directory, an element at a time, each by Go's path.Match,
+/// through directories, as the directories list each entry, so no symbolic
+/// link to a directory is followed on the way. A test file is a regular
+/// file, or a symbolic link that resolves to one in the tree, as each
+/// toolchain compiles it: not a link to a directory, to nothing, to an
+/// absolute path, out of the tree, or in a loop. A * matches no slash, and
+/// an escaped meta character matches itself. Go's patterns and Rust's are
+/// matched by the same rule, with no knowledge of either toolchain. The
+/// table is Go's. Each tree is on disk, and has the regular file shared/f
+/// and the directory shared/d, which has a.rs and main.rs; beside it,
+/// outside it, is the regular file f, which an absolute target names.
 #[test]
 fn test_has_test_file() {
-    const TABLED: &[u8] =
-        b"[package]\nname = \"t\"\n\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
-    let fsys = view(&[
-        ("tested/Cargo.toml", b"[package]\n"),
-        ("tested/tests/calc_test.rs", b""),
-        ("bare/Cargo.toml", b"[package]\n"),
-        ("bare/tests/calc.rs/x", b""),
-        ("bare/tests/notes.txt", b""),
-        ("bare/src/lib.rs", b""),
-        ("loose/tests/calc_test.rs", b""),
-        ("dirmanifest/Cargo.toml/x", b""),
-        ("dirmanifest/tests/calc_test.rs", b""),
-        ("filetests/Cargo.toml", b"[package]\n"),
-        ("filetests/tests", b""),
-        ("targetdir/Cargo.toml", b"[package]\n"),
-        ("targetdir/tests/it/main.rs", b""),
-        ("helpers/Cargo.toml", b"[package]\n"),
-        ("helpers/tests/sub/helper.rs", b""),
-        ("dotfile/Cargo.toml", b"[package]\n"),
-        ("dotfile/tests/.z.rs", b""),
-        ("dotmain/Cargo.toml", b"[package]\n"),
-        ("dotmain/tests/.y/main.rs", b""),
-        ("underfile/Cargo.toml", b"[package]\n"),
-        ("underfile/tests/_w.rs", b""),
-        ("undermain/Cargo.toml", b"[package]\n"),
-        ("undermain/tests/_x/main.rs", b""),
-        ("dirmain/Cargo.toml", b"[package]\n"),
-        ("dirmain/tests/it/main.rs/x", b""),
-        ("tabled/Cargo.toml", TABLED),
-        ("tabled/check/it.rs", b""),
-        ("tablemissing/Cargo.toml", TABLED),
-        ("tabledir/Cargo.toml", TABLED),
-        ("tabledir/check/it.rs/x", b""),
+    type Links = &'static [(&'static str, &'static str)];
+    let table: [(&str, &[&str], Links, bool); 24] = [
+        ("[^._]*_test.go", &["p/x_test.go"], &[], true),
         (
-            "tableup/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
-        ),
-        ("shared/it.rs", b""),
-        (
-            "tableout/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"../../it.rs\"\n",
+            "[^._]*_test.go",
+            &[
+                "p/_x_test.go",
+                "p/.x_test.go",
+                "p/x_test.go/a",
+                "p/a/x_test.go",
+                "p/x.go",
+            ],
+            &[],
+            false,
         ),
         (
-            "tableabs/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"/shared/it.rs\"\n",
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/f")],
+            true,
         ),
         (
-            "tableother/Cargo.toml",
-            b"[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "y"), ("p/y", "../shared/f")],
+            true,
         ),
-        ("tableother/check/it.rs", b""),
-    ]);
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../d/a.rs"), ("d", "shared/d")],
+            true,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/d")],
+            false,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/missing")],
+            false,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/f/")],
+            false,
+        ),
+        ("[^._]*_test.go", &[], &[("p/x_test.go", "../../f")], false),
+        ("[^._]*_test.go", &[], &[("p/x_test.go", "/f")], false),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "y"), ("p/y", "x_test.go")],
+            false,
+        ),
+        ("tests/[^.]*.rs", &["p/tests/a.rs"], &[], true),
+        (
+            "tests/[^.]*.rs",
+            &[
+                "p/tests/.a.rs",
+                "p/tests/a.rs/x",
+                "p/tests/b/a.rs",
+                "p/a.rs",
+            ],
+            &[],
+            false,
+        ),
+        (
+            "tests/[^.]*.rs",
+            &[],
+            &[("p/tests/a.rs", "../../shared/f")],
+            true,
+        ),
+        ("tests/[^.]*.rs", &[], &[("p/tests", "../shared/d")], false),
+        ("tests/[^.]*/main.rs", &["p/tests/a/main.rs"], &[], true),
+        (
+            "tests/[^.]*/main.rs",
+            &["p/tests/.a/main.rs", "p/tests/a/b/main.rs"],
+            &[],
+            false,
+        ),
+        (
+            "tests/[^.]*/main.rs",
+            &[],
+            &[("p/tests/a", "../../shared/d")],
+            false,
+        ),
+        ("*", &["p/a/b"], &[], false),
+        ("*/*", &["p/a/b"], &[], true),
+        ("src/t.rs", &["p/src/t.rs"], &[], true),
+        (r"a\*.rs", &["p/a*.rs"], &[], true),
+        (r"a\*.rs", &["p/ab.rs"], &[], false),
+        ("test_*.py", &["p/test_x.py"], &[], true),
+    ];
     let mut wrong = Vec::new();
-    for (dir, want) in [
-        ("tested", true),
-        ("bare", false),
-        ("loose", false),
-        ("missing", false),
-        ("dirmanifest", false),
-        ("filetests", false),
-        ("targetdir", true),
-        ("helpers", false),
-        ("dotfile", false),
-        ("dotmain", false),
-        ("underfile", true),
-        ("undermain", true),
-        ("dirmain", false),
-        ("tabled", true),
-        ("tablemissing", false),
-        ("tabledir", false),
-        ("tableup", true),
-        ("tableout", false),
-        ("tableabs", false),
-        ("tableother", false),
-    ] {
-        match has_test_file(&fsys, dir) {
+    for (pattern, files, links, want) in table {
+        let dir = TempDir::new();
+        for f in [
+            "f",
+            "tree/shared/f",
+            "tree/shared/d/a.rs",
+            "tree/shared/d/main.rs",
+        ] {
+            write(&dir.join(f), b"");
+        }
+        for f in files {
+            write(&dir.join(&format!("tree/{f}")), b"");
+        }
+        for (l, target) in links {
+            let link = dir.join(&format!("tree/{l}"));
+            let target = if target.starts_with('/') {
+                format!("{}{target}", dir.path())
+            } else {
+                (*target).to_owned()
+            };
+            std::fs::create_dir_all(jenny::fs::dir(&link)).expect("the link's directory");
+            std::os::unix::fs::symlink(&target, &link)
+                .unwrap_or_else(|err| panic!("linking {l}: {err}"));
+        }
+        let fsys = osfs::dir_fs(&dir.join("tree"));
+        match has_test_file(&fsys, "p", &strs(&[pattern])) {
             Ok(got) if got == want => {}
             got => wrong.push(format!(
-                "has_test_file({dir}): got {:?}, want {want}",
+                "{pattern} over {files:?} and the links {links:?}: got {:?}, want {want}",
                 got.map_err(|e| e.to_string())
             )),
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // One pattern that matches is enough.
+    let fsys = view(&[("p/tests/a/main.rs", b""), ("f", b"")]);
+    match has_test_file(&fsys, "p", &strs(TEST_FILES.rust)) {
+        Ok(true) => {}
+        got => panic!(
+            "Rust's patterns over tests/a/main.rs: got {:?}, want true",
+            got.map_err(|e| e.to_string())
+        ),
+    }
+    // A harness's directory that is gone, or is a file, has no test file.
+    for dir in ["gone", "f"] {
+        match has_test_file(&fsys, dir, &strs(&["*"])) {
+            Ok(false) => {}
+            got => panic!(
+                "the pattern * in {dir}: got {:?}, want false",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+    }
+    // A directory the tree can't read is the error.
+    let failing = Failing {
+        fs: &fsys,
+        name: "p/tests",
+        from: 1,
+        reads: Cell::new(0),
+    };
+    match has_test_file(&failing, "p", &strs(&["tests/[^.]*.rs"])) {
+        Err(err) if err.to_string() == "open p/tests: permission denied" => {}
+        got => panic!(
+            "a directory the tree can't read: got {:?}",
+            got.map_err(|e| e.to_string())
+        ),
+    }
+    // So is a link the tree can't read.
+    let dir = TempDir::new();
+    write(&dir.join("shared/f"), b"");
+    std::fs::create_dir_all(dir.join("p")).expect("p");
+    std::os::unix::fs::symlink("../shared/f", dir.join("p/x_test.go")).expect("the link");
+    let linked = osfs::dir_fs(dir.path());
+    let failing = Failing {
+        fs: &linked,
+        name: "p/x_test.go",
+        from: 1,
+        reads: Cell::new(0),
+    };
+    match has_test_file(&failing, "p", &strs(&["[^._]*_test.go"])) {
+        Err(err) if err.to_string() == "open p/x_test.go: permission denied" => {}
+        got => panic!(
+            "a link the tree can't read: got {:?}",
+            got.map_err(|e| e.to_string())
+        ),
+    }
 }
 
-/// [`has_test_file`] counts a test target where Cargo lists one, by the
-/// cargo that runs the test: `cargo metadata` of a workspace with a
-/// package of each layout. They part where Cargo lists a target whose file
-/// is missing or a directory, which it then fails to build, so no test of
-/// it runs, and where the manifest's `autotests` key turns off the targets
-/// of the tests directory, a key [`has_test_file`] doesn't read. Go has no
-/// counterpart: a Go package's tests are its `_test.go` files.
+/// The patterns a Rust run's registry records, by [`root::test_files`] of a
+/// package's manifest, match a regular file of a package that has tests
+/// where Cargo lists a test target of it, by the cargo that runs the test:
+/// `cargo metadata` of a workspace with a package of each layout, each
+/// with an edition of its own or the workspace's. They part where Cargo
+/// lists a target whose file is missing or a directory, which it then
+/// fails to build, so no test of it runs; and where a `[[test]]` path
+/// leaves the package's directory, under which a reader matches the
+/// patterns, or the package has no test target, so the run refuses the
+/// manifest and writes no registry. Where the tests directory's targets
+/// are off, by the `autotests` key or by a `[[test]]` table in the 2015
+/// edition, a file of the directory that Cargo makes no target of matches
+/// no pattern: of each package's files, those a pattern matches are the
+/// files of its test targets. Go has no counterpart: a Go package's tests
+/// are its `_test.go` files.
+///
+/// [`root::test_files`]: crate::internal::root::test_files
 #[test]
-fn test_has_test_file_as_cargo_finds_it() {
+fn test_test_files_as_cargo_finds_them() {
     let cargo = std::env::var("CARGO").expect("cargo sets CARGO for the tests it runs");
     const TABLE: &str = "\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
-    // Each package's name, what its manifest adds to its package table,
-    // its files, whether Cargo lists a test target of it, and whether
-    // has_test_file says it has tests.
-    let table: [(&str, &str, &[&str], bool, bool); 17] = [
-        ("none", "", &[], false, false),
-        ("rsfile", "", &["tests/a.rs"], true, true),
-        ("dotfile", "", &["tests/.z.rs"], false, false),
-        ("underfile", "", &["tests/_w.rs"], true, true),
-        ("main", "", &["tests/it/main.rs"], true, true),
-        ("dotmain", "", &["tests/.y/main.rs"], false, false),
-        ("undermain", "", &["tests/_x/main.rs"], true, true),
-        ("helpers", "", &["tests/sub/helper.rs"], false, false),
-        ("notrs", "", &["tests/notes.txt"], false, false),
-        ("dirrs", "", &["tests/a.rs/x"], false, false),
-        ("dirmain", "", &["tests/it/main.rs/x"], true, false),
-        ("tabled", TABLE, &["check/it.rs"], true, true),
-        ("tablemissing", TABLE, &[], true, false),
-        ("tabledir", TABLE, &["check/it.rs/x"], true, false),
+    const NAMED: &str = "\n[[test]]\nname = \"it\"\n";
+    const ED: &str = "edition = \"2021\"\n";
+    const INHERIT: &str = "edition.workspace = true\n";
+    // Each package's name, its edition key, what its manifest adds to its
+    // package table, its files, whether Cargo lists a test target of it,
+    // and whether one of the patterns its registry records matches a file.
+    let table: [(&str, &str, &str, &[&str], bool, bool); 25] = [
+        ("none", ED, "", &[], false, false),
+        ("rsfile", ED, "", &["tests/a.rs"], true, true),
+        ("dotfile", ED, "", &["tests/.z.rs"], false, false),
+        ("underfile", ED, "", &["tests/_w.rs"], true, true),
+        ("main", ED, "", &["tests/it/main.rs"], true, true),
+        ("dotmain", ED, "", &["tests/.y/main.rs"], false, false),
+        ("undermain", ED, "", &["tests/_x/main.rs"], true, true),
+        ("helpers", ED, "", &["tests/sub/helper.rs"], false, false),
+        ("notrs", ED, "", &["tests/notes.txt"], false, false),
+        ("dirrs", ED, "", &["tests/a.rs/x"], false, false),
+        ("dirmain", ED, "", &["tests/it/main.rs/x"], true, false),
+        ("tabled", ED, TABLE, &["check/it.rs"], true, true),
+        ("tablemissing", ED, TABLE, &[], true, false),
+        ("tabledir", ED, TABLE, &["check/it.rs/x"], true, false),
         (
             "tableup",
+            ED,
             "\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
             &[],
             true,
-            true,
+            false,
         ),
         (
             "tableother",
+            ED,
             "\n[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
             &["check/it.rs"],
             false,
@@ -1415,26 +2097,62 @@ fn test_has_test_file_as_cargo_finds_it() {
         ),
         (
             "autotests",
+            ED,
             "autotests = false\n",
             &["tests/a.rs"],
             false,
+            false,
+        ),
+        (
+            "autotabled",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+            &["tests/a.rs"],
+            true,
+            false,
+        ),
+        (
+            "autonamed",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\n",
+            &["tests/it.rs"],
+            true,
             true,
         ),
+        (
+            "autonamedmain",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\n",
+            &["tests/it/main.rs"],
+            true,
+            true,
+        ),
+        (
+            "ed2015",
+            "edition = \"2015\"\n",
+            TABLE,
+            &["tests/a.rs"],
+            true,
+            false,
+        ),
+        ("noedition", "", TABLE, &["tests/a.rs"], true, false),
+        ("noeditionnamed", "", NAMED, &["tests/it.rs"], true, true),
+        ("inherited", INHERIT, TABLE, &["tests/a.rs"], true, true),
+        ("inheritedalone", INHERIT, "", &["tests/a.rs"], true, true),
     ];
     let dir = TempDir::new();
     let members: Vec<String> = table.iter().map(|(n, ..)| quote(n)).collect();
-    write(
-        &dir.join("Cargo.toml"),
-        format!("[workspace]\nmembers = [{}]\n", members.join(", ")).as_bytes(),
+    let workspace = format!(
+        "[workspace]\nmembers = [{}]\n\n[workspace.package]\nedition = \"2021\"\n",
+        members.join(", ")
     );
+    write(&dir.join("Cargo.toml"), workspace.as_bytes());
     write(&dir.join("shared/it.rs"), b"");
-    for (name, extra, files, ..) in table {
+    for (name, edition, extra, files, ..) in table {
         write(
             &dir.join(&format!("{name}/Cargo.toml")),
-            format!(
-                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{extra}"
-            )
-            .as_bytes(),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n{edition}{extra}")
+                .as_bytes(),
         );
         write(&dir.join(&format!("{name}/src/lib.rs")), b"");
         for f in files {
@@ -1458,7 +2176,10 @@ fn test_has_test_file_as_cargo_finds_it() {
         String::from_utf8_lossy(&out.stderr)
     );
     let meta: Value = serde_json::from_slice(&out.stdout).expect("cargo metadata's JSON");
-    let listed = |name: &str| -> bool {
+    let top = std::fs::canonicalize(dir.path()).expect("the workspace's real path");
+    // The files of a package's test targets, by their paths from its
+    // directory.
+    let targets = |name: &str| -> Vec<String> {
         let pkg = meta["packages"]
             .as_array()
             .expect("cargo metadata's packages")
@@ -1469,27 +2190,73 @@ fn test_has_test_file_as_cargo_finds_it() {
             .as_array()
             .expect("the package's targets")
             .iter()
-            .any(|t| {
+            .filter(|t| {
                 t["kind"]
                     .as_array()
                     .is_some_and(|k| k.iter().any(|k| k == "test"))
             })
+            .map(|t| {
+                let src = PathBuf::from(t["src_path"].as_str().expect("a target's src_path"));
+                src.strip_prefix(top.join(name))
+                    .unwrap_or_else(|_| panic!("{name}'s target {src:?} is outside it"))
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect()
     };
     let fsys = osfs::dir_fs(dir.path());
     let mut wrong = Vec::new();
-    for (name, _, _, lists, has) in table {
-        if listed(name) != lists {
+    for (name, _, _, files, lists, has) in table {
+        let targets = targets(name);
+        if !targets.is_empty() != lists {
             wrong.push(format!(
                 "{name}: cargo lists a test target: {}, and the test expects {lists}",
                 !lists
             ));
         }
-        match has_test_file(&fsys, name) {
+        let manifest = fsys
+            .read_file(&format!("{name}/Cargo.toml"))
+            .unwrap_or_else(|err| panic!("{err}"));
+        // tableup's [[test]] path leaves its directory, and autotests has
+        // no test target, which the run refuses.
+        let patterns = match (
+            name,
+            crate::internal::root::test_files(&manifest, workspace.as_bytes()),
+        ) {
+            ("tableup", Err(TestFilesError::Outside(err))) if err.path == "../shared/it.rs" => {
+                continue;
+            }
+            ("autotests", Err(TestFilesError::NoTarget)) => continue,
+            (_, Ok(ps)) if name != "tableup" && name != "autotests" => ps,
+            (_, got) => {
+                wrong.push(format!("test_files({name}) = {got:?}"));
+                continue;
+            }
+        };
+        match has_test_file(&fsys, name, &patterns) {
             Ok(got) if got == has => {}
             got => wrong.push(format!(
-                "has_test_file({name}): got {:?}, want {has}",
+                "has_test_file({name}, {patterns:?}): got {:?}, want {has}",
                 got.map_err(|e| e.to_string())
             )),
+        }
+        // Each of the package's files is a test target's where a pattern
+        // matches its path.
+        for f in files {
+            let elems: Vec<&str> = f.split('/').collect();
+            let matched = patterns.iter().any(|p| {
+                let pe: Vec<&str> = p.split('/').collect();
+                pe.len() == elems.len()
+                    && pe
+                        .iter()
+                        .zip(&elems)
+                        .all(|(p, e)| jenny::fs::r#match(p, e).unwrap_or(false))
+            });
+            if matched != targets.iter().any(|t| t == f) {
+                wrong.push(format!(
+                    "{name}/{f}: a pattern of {patterns:?} matches it: {matched}, and cargo's test targets are {targets:?}"
+                ));
+            }
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

@@ -9,7 +9,7 @@ use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
-use crate::internal::root::CorpusRoot;
+use crate::internal::root::root_harness;
 use crate::toolchain::LANG;
 
 /// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
@@ -168,7 +168,6 @@ fn test_change_no_closed_gap() {
 /// with a test, parse, over it, and fails the test on a problem.
 fn closing_at(name: &str, negative: &str) -> Snapshot {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/sheets/issues/$1".to_owned(),
@@ -232,8 +231,8 @@ fn test_describe_outputs_of_one_pattern() {
         }
         let reg = registry::parse(
             &Registry {
-                corpus_root: CorpusRoot::workspace_root(),
-                lang: LANG.go.to_owned(),
+                harness: root_harness(),
+                test_files: vec!["tests/x.rs".to_owned()],
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),

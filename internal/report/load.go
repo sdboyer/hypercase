@@ -14,6 +14,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -314,15 +315,12 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 }
 
 // readRegistries reads the corpus root's registries at a revision, merged
-// as a registry.Declared of the revision's module, which a snapshot is
-// loaded from. Registries the set refuses, or that disagree, are an
-// *unreadSet, which says why, for cmd, the command.
+// as a registry.Declared, which a snapshot is loaded from. Registries the
+// set refuses, or that disagree, or of a language none of whose registries
+// records the root-package check, are an *unreadSet, which says why, for
+// cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
-	sub, err := fs.Sub(tree, loc.mod)
-	if err != nil {
-		return nil, err
-	}
-	d, err := registry.ReadDeclared(sub, loc.root)
+	d, err := registry.ReadDeclared(tree, loc.path, false)
 	var errs registry.SetErrors
 	var ds registry.Disagreements
 	switch {
@@ -333,28 +331,34 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Dec
 	case err != nil:
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
+	if u := d.Unchecked(); len(u) > 0 {
+		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, unchecked: u}
+	}
 	return d, nil
 }
 
 // registered reports whether d, a revision's registries merged, has a
-// registry, which records the corpus root.
+// registry of the corpus root.
 func registered(d *registry.Declared) bool {
 	return d != nil && len(d.Regs) > 0
 }
 
 // An unreadSet is a revision's registries that a registry.Set of the
-// corpus root refuses, errs, or that disagree, disagreements, as cmd, the
-// command, read them.
+// corpus root refuses, errs, or that disagree, disagreements, or of
+// languages none of whose registries records the root-package check,
+// unchecked, as cmd, the command, read them.
 type unreadSet struct {
 	cmd           string
 	rev           Rev
 	loc           located
 	errs          registry.SetErrors
 	disagreements registry.Disagreements
+	unchecked     []*registry.RootCheckError
 }
 
 // path is the first registry the set refuses, by its path from the top of
-// the repository, or "" for registries that disagree.
+// the repository, or "" for registries that disagree, or that lack a
+// root-package check.
 func (e *unreadSet) path() string {
 	if len(e.errs) == 0 {
 		return ""
@@ -370,13 +374,16 @@ func (e *unreadSet) Error() string {
 	for _, d := range e.disagreements {
 		msgs = append(msgs, fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, d.Fact, d.Fix))
 	}
+	for _, u := range e.unchecked {
+		msgs = append(msgs, fmt.Sprintf("at %s, %v.\n%s", e.rev.Name, u, u.Fix()))
+	}
 	return strings.Join(msgs, "\n")
 }
 
 // unreadBase returns what the command says of a base whose registries a
-// set refuses, or that disagree, e's: why of each, and that it shows no
-// change since the base, only the corpus at head. The base can't be
-// changed, so it gives no fix.
+// set refuses, or that disagree, or that lack a root-package check, e's:
+// why of each, and that it shows no change since the base, only the corpus
+// at head. The base can't be changed, so it gives no fix.
 func unreadBase(e *unreadSet, head Rev) string {
 	shows := fmt.Sprintf("The %s shows no change since %s, only the corpus at %s.", e.cmd, e.rev.Name, head.Name)
 	if len(e.disagreements) > 0 {
@@ -385,6 +392,13 @@ func unreadBase(e *unreadSet, head Rev) string {
 			facts[i] = d.Fact
 		}
 		return fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, strings.Join(facts, "\n"), shows)
+	}
+	if len(e.unchecked) > 0 {
+		whys := make([]string, len(e.unchecked))
+		for i, u := range e.unchecked {
+			whys[i] = fmt.Sprintf("at %s, %v.", e.rev.Name, u)
+		}
+		return fmt.Sprintf("%s\n%s", strings.Join(whys, "\n"), shows)
 	}
 	whats := make([]string, len(e.errs))
 	for i, se := range e.errs {
@@ -400,7 +414,7 @@ func refusal(p string, rev Rev, err error) string {
 	switch {
 	case errors.As(err, &fe):
 		return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d", p, rev.Name, fe.Format, registry.Format)
-	case errors.Is(err, registry.ErrNoTests):
+	case errors.As(err, new(*registry.StaleError)):
 		return fmt.Sprintf("%s at %s is a registry, and %v", p, rev.Name, err)
 	}
 	return fmt.Sprintf("%s at %s can't be read: %v", p, rev.Name, err)
@@ -436,7 +450,7 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
 		return fmt.Errorf("%s.\n%s", refusal(p, rev, err), advice)
-	case errors.As(err, &fe), errors.Is(err, registry.ErrNoTests):
+	case errors.As(err, &fe), errors.As(err, new(*registry.StaleError)):
 		return fmt.Errorf("%s.", refusal(p, rev, err))
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
@@ -532,7 +546,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	}
 	for _, c := range d.Corpora {
 		corpus := c.Dir
-		dir := loc.at(loc.root.Corpus(corpus))
+		dir := loc.at(introot.Corpus(corpus))
 		inputs, err := walk.Inputs(tree, dir, false)
 		var e *walk.EntryError
 		switch {
@@ -913,7 +927,7 @@ func (s *snapshot) unclaimedTests() {
 		if n := count[k]; n > 1 {
 			cases = fmt.Sprintf("%d cases", n)
 		}
-		s.problem(s.loc.at(s.loc.root.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
+		s.problem(s.loc.at(introot.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
 	}
 }
 
@@ -940,15 +954,4 @@ func andList(names []string) string {
 		return strings.Join(names, "")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-}
-
-// relTo returns p relative to dir, an ancestor of p or p itself.
-func relTo(dir, p string) string {
-	switch {
-	case dir == p:
-		return "."
-	case dir == ".":
-		return p
-	}
-	return strings.TrimPrefix(p, dir+"/")
 }

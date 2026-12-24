@@ -264,7 +264,7 @@ $ go test  # cross-check-unknown-test
 FAIL
 [exit 1]
 $ go test  # cross-check-no-cases
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "hypothesis": null,
                 "crossCheck": {
                   "tests": [

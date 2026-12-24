@@ -6,10 +6,11 @@ import (
 	"testing"
 )
 
-// TestFind: the corpus root is the module root found from the directory,
-// with the package's corpus root, relative to it, under it: Find returns
-// both, and the path as passed. A path that isn't a slash path relative
-// to the module root is refused, and so is a directory in no module.
+// TestFind: the corpus root is the package's corpus root, relative to the
+// module root found from the directory: Find returns both, and the path
+// as passed. The corpus root may lie outside the module, as ../corp does.
+// A path that isn't a clean slash path relative to the module root is
+// refused, and so is a directory in no module.
 func TestFind(t *testing.T) {
 	dir := t.TempDir()
 	deep := filepath.Join(dir, "a", "b")
@@ -19,7 +20,7 @@ func TestFind(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for rel, want := range map[string]string{".": dir, "corp": filepath.Join(dir, "corp"), "a/corp": filepath.Join(dir, "a", "corp")} {
+	for rel, want := range map[string]string{".": dir, "corp": filepath.Join(dir, "corp"), "a/corp": filepath.Join(dir, "a", "corp"), "../corp": filepath.Join(filepath.Dir(dir), "corp")} {
 		c, err := Find(deep, rel)
 		if err != nil {
 			t.Fatal(err)
@@ -34,7 +35,7 @@ func TestFind(t *testing.T) {
 			t.Errorf("Find(%s, %q).Rel() = %q", deep, rel, got)
 		}
 	}
-	for _, rel := range []string{"/corp", "../corp", "corp/", "./corp", ""} {
+	for _, rel := range []string{"/corp", "corp/", "./corp", "a/../corp", ""} {
 		if _, err := Find(deep, rel); err == nil {
 			t.Errorf("Find accepted the corpus root %q", rel)
 		}
@@ -44,9 +45,8 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// TestFindNested: a corpus root that lies inside a module nested in the
-// package's is refused, with the module it lies in, and so is one below
-// that module's root.
+// TestFindNested: a corpus root may lie inside a module nested in the
+// package's: Find returns it, relative to the package's module root.
 func TestFindNested(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"go.mod", "a/x_test.go", "sub/go.mod", "sub/c/testdata/sheet/x.txtar"} {
@@ -59,9 +59,15 @@ func TestFindNested(t *testing.T) {
 		}
 	}
 	for _, rel := range []string{"sub", "sub/c"} {
-		_, err := Find(filepath.Join(dir, "a"), rel)
-		if want := "the corpus root " + rel + " lies inside the module at sub, nested in the module the corpus root is relative to"; err == nil || err.Error() != want {
-			t.Errorf("Find(a, %s) = %v, want it refused: %s", rel, err, want)
+		c, err := Find(filepath.Join(dir, "a"), rel)
+		if err != nil {
+			t.Fatalf("Find(a, %s): %v", rel, err)
+		}
+		if got := c.Module(); mustEval(t, got) != mustEval(t, dir) {
+			t.Errorf("Find(a, %s).Module() = %s, want %s", rel, got, dir)
+		}
+		if got, want := mustEval(t, c.Dir()), mustEval(t, filepath.Join(dir, filepath.FromSlash(rel))); got != want {
+			t.Errorf("Find(a, %s).Dir() = %s, want %s", rel, got, want)
 		}
 	}
 }

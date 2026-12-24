@@ -1,11 +1,11 @@
 // Package walk walks a corpus root's testdata/ as the root-package check,
-// hypercase strip and an update read it. The check and strip find the same
-// files and refuse the same symbolic links, an update refuses those and
-// any under another corpus root, and a run those in the corpora it reads,
-// all in the same words. It lists a corpus's directory ([Inputs]) for
-// every reader of a corpus's inputs, and tells by its path which file is
-// an archive of the corpus root, so the check and strip agree on which
-// archives strip strips. It doesn't import testing.
+// hypercase strip and an update read it. The check and strip find the
+// same files and refuse the same symbolic links, an update refuses those
+// and any in the directories they pass over, and a run those in the
+// corpora it reads, all in the same words. It lists a corpus's directory
+// ([Inputs]) for every reader of a corpus's inputs, and tells by its path
+// which file is an archive of the corpus root, so the check and strip
+// agree on which archives strip strips. It doesn't import testing.
 package walk
 
 import (
@@ -22,14 +22,33 @@ import (
 )
 
 // Testdata calls file with each file under td, a corpus root's testdata/,
-// in lexical order. It skips each directory below td that is another
-// corpus root, as others has it by its path, or the root of a nested
-// module, by root.IsModule. It returns the walk's error, which ends it.
+// in lexical order. It knows no language. It passes over the corpus
+// root's registries, td's hypercase/, and over each directory below td
+// that is another corpus root, as root.IsCorpusRootDir tells one: one
+// with a testdata/hypercase/ of its own. It returns the walk's error,
+// which ends it.
 //
 // No file under a corpus root's testdata/, td included, is a symbolic
 // link. Testdata follows none: it returns, in links, each one it reaches,
 // whatever it names, and calls file with none of them.
-func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEntry)) (links []string, err error) {
+func Testdata(td string, file func(p string, d fs.DirEntry)) (links []string, err error) {
+	return walkTestdata(td, true, file)
+}
+
+// Links returns each symbolic link under dir, dir included, and the
+// walk's error, which ends it. It follows none, and passes over no
+// directory: an update writes in a corpus root's testdata/hypercase/ and
+// in each corpus's directory, which may be another corpus root, and a
+// run reads a corpus's directory whole, so each refuses a link anywhere
+// under the directory it writes in or reads.
+func Links(dir string) (links []string, err error) {
+	return walkTestdata(dir, false, func(string, fs.DirEntry) {})
+}
+
+// walkTestdata walks td for Testdata, or for Links, where pass is false
+// and it passes over no directory.
+func walkTestdata(td string, pass bool, file func(p string, d fs.DirEntry)) (links []string, err error) {
+	registries := filepath.Join(td, archive.RegistriesDir)
 	err = filepath.WalkDir(td, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -39,7 +58,7 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 			return nil
 		}
 		if d.IsDir() {
-			if p != td && (others[p] || root.IsModuleDir(p)) {
+			if pass && (p == registries || p != td && root.IsCorpusRootDir(p)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -59,8 +78,8 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 // It is the one rule of which archives lie outside a set of corpora,
 // which the root-package check, hypercase strip and a hypothesis's hint
 // share.
-func ArchivesOutside(td string, others, corpora map[string]bool) (archives, links []string, err error) {
-	links, err = Testdata(td, others, func(p string, d fs.DirEntry) {
+func ArchivesOutside(td string, corpora map[string]bool) (archives, links []string, err error) {
+	links, err = Testdata(td, func(p string, d fs.DirEntry) {
 		dir := path.Dir(root.Rel(td, p))
 		top, _, _ := strings.Cut(dir, "/")
 		if _, ok := root.ArchiveName(d.Name()); ok && (dir == "." || !corpora[top]) {
@@ -158,7 +177,7 @@ func ArchivePath(rel string) *PathError {
 	case !archive.ValidName(parts[0]):
 		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
 	case !archive.ValidCorpusDir(parts[0]):
-		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
+		return &PathError{fmt.Sprintf("testdata/%s/ holds %s, so no corpus has the directory", parts[0], archive.ReservedFor(parts[0])), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(name):
 		return &PathError{badName(name), renameArchive}
 	}

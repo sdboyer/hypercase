@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use jenny::fs::FileMode;
 
+use super::create_test::dirs;
 use super::helpers_test::{
     Temps, UPDATE_VAR, absent, corpus, corpus_in, fails, is_child, join, new_bare_module,
     new_corpus, project, read_file, rerun, same, sheet_type, twice, write_file,
@@ -474,8 +475,8 @@ const MODULE_VAR: &str = "HYPERCASE_SNAPSHOT_MODULE";
 
 /// While the variable the project's update variable names is set,
 /// rewrite_inputs fails, naming it, takes no lock, and leaves the archive
-/// byte-identical. With it unset, the same call replaces the section, with
-/// no registry under the corpus root. Setting the variable is the half
+/// byte-identical. With it unset, the same call replaces the section, and
+/// writes no registry. Setting the variable is the half
 /// run in a process of its own, on the corpus this process made. Go:
 /// TestRewriteDuringUpdate, which also refuses a project with no
 /// UpdateVar, which no UpdateVar is.
@@ -508,6 +509,7 @@ fn test_rewrite_during_update() {
     }
     let t = Temps::default();
     let (corp, path) = corpus(&t);
+    let registries = dirs(&join(&corp.dir(), "testdata/hypercase"));
     rerun(
         module_path!(),
         "test_rewrite_during_update",
@@ -516,9 +518,11 @@ fn test_rewrite_during_update() {
     rewrite_inputs(&corp, &project(), &path, "", &section("in/sheet/B1", "4\n"))
         .unwrap_or_else(|err| panic!("{err}"));
     same(&path, &replaced("in/sheet/B1", "3\n", "4\n"));
-    for reg in ["hypercase.json", "sheet/hypercase.json"] {
-        absent(&join(&corp.dir(), &format!("testdata/{reg}")));
-    }
+    assert_eq!(
+        dirs(&join(&corp.dir(), "testdata/hypercase")),
+        registries,
+        "the registries rewrite_inputs left"
+    );
 }
 
 /// rewrite_inputs reads no registry, so it rewrites an input in a workspace

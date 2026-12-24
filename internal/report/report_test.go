@@ -11,7 +11,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
-	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // TestChangeClosedGap: a changed case that a gap marks at A, and
@@ -95,7 +94,6 @@ func TestChangeNoClosedGap(t *testing.T) {
 func closingAt(t *testing.T, name, negative string) *snapshot {
 	t.Helper()
 	reg := &registry.Registry{
-		Lang:       lang.Go,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
@@ -130,12 +128,10 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 				described = append(described, p+": "+d)
 			}
 		}
-		reg, err := registry.Parse(registry.Registry{
-			Lang:       lang.Go,
-			CorpusRoot: introot.ModuleRoot(),
-			Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-			Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
-		}.Marshal())
+		reg, err := registry.Parse(atRoot(registry.Registry{
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+		}).Marshal())
 		if err != nil {
 			t.Fatal(err)
 		}

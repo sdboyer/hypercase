@@ -713,7 +713,7 @@ fn test_perturbations() {
         for a in ["twice", "errs", "garbled"] {
             s.cat(&format!("testdata/script/{a}.txtar"));
         }
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
         s.done();
@@ -1922,7 +1922,7 @@ fn test_perturbation_unowned_no_root_check() {
         // The root package gives up its perturbations and the root-package check.
         let r = s.update("tr-unowned-noroot", &[]);
         s.passes(&r);
-        let missing = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no test there owns.";
+        let missing = "no rust registry records a root-package check";
         let unowned = "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package";
         let r = s.normal("tr-unowned-noroot", &[]);
         s.fails(&r, &[unowned]);
@@ -1997,7 +1997,7 @@ fn test_perturbation_owner_untested() {
         s.passes(&r);
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let refused_b = untested_refusal("b/testdata/hypercase.json");
+        let refused_b = untested_refusal("testdata/hypercase/rust/b.json");
         let r = s.normal("tr-owns-looped", &[]);
         s.fails(&r, &[&refused_b]);
         s.lacks(&r, &["is owned by no package"]);
@@ -2006,7 +2006,8 @@ fn test_perturbation_owner_untested() {
             "edit upper's input by hand",
             set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
         );
-        let logged_b = update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]);
+        let logged_b =
+            update_refusal(&[&format!("testdata/hypercase/rust/b.json: {UNTESTED_WHY}")]);
         let r = s.update("tr-owns-looped", &[]);
         s.passes(&r);
         s.contains(&r, &[&logged_b]);
@@ -2025,7 +2026,10 @@ fn test_perturbation_owner_untested() {
         let r = s.normal("tr-owns-looped", &[]);
         s.fails(
             &r,
-            &[&refused_b, &untested_refusal("c/testdata/hypercase.json")],
+            &[
+                &refused_b,
+                &untested_refusal("testdata/hypercase/rust/c.json"),
+            ],
         );
         s.lacks(&r, &["is owned by no package"]);
         s.done();
@@ -2053,7 +2057,7 @@ fn test_perturbation_listed_untested() {
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
         s.lacks(
             &r,
             &[
@@ -2089,7 +2093,7 @@ fn test_perturbation_owner_dropped() {
         s.fails(
             &r,
             &[
-                "b/testdata/hypercase.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/b.json differs from what the package registers (-committed +registered):",
                 "-           \"owned\": true\n+           \"owned\": false",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.",
             ],
@@ -2166,7 +2170,7 @@ fn test_perturbation_owners() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
+            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
         );
         s.done();
     });

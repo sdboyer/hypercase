@@ -129,7 +129,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 `; got != want {
 		t.Errorf("circular-stated's findings are:\n%s\nwant:\n%s", got, want)
 	}
-	reg := string(s.read("testdata/hypercase.json"))
+	reg := string(s.read("testdata/hypercase/go/..json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
@@ -472,8 +472,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s := newSandbox(t, "hypotheses-shared")
 	s.write("testdata/rows/two.txtar", []byte("Two rows, and the input states rowed.\n-- in/rows/r1 --\n1\n-- in/rows/r2 --\n2\n-- properties --\nrowed\n"), "a corpus only ./b tests")
 	s.passes(s.run("b", "hyp-b-rows", true))
-	reg := s.read("b/testdata/hypercase.json")
-	s.remove("b/testdata/hypercase.json", "./b's update hasn't written its registry yet")
+	reg := s.read("testdata/hypercase/go/b.json")
+	s.remove("testdata/hypercase/go/b.json", "./b's update hasn't written its registry yet")
 	later := ".\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it."
 	noRows := "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry"
 	r := s.update("hyp-unsettled")
@@ -507,7 +507,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 		}
 		stale = bytes.ReplaceAll(stale, []byte(edit.old), []byte(edit.new))
 	}
-	s.write("b/testdata/hypercase.json", stale, "./b's registry from before show ran through parse, and count over testdata/rows/")
+	s.write("testdata/hypercase/go/b.json", stale, "./b's registry from before show ran through parse, and count over testdata/rows/")
 	r = s.update("hyp-unsettled")
 	s.passes(r)
 	s.contains(r,
@@ -635,8 +635,8 @@ func TestHypothesisShared(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- SKIP: TestCorpus/checks/loops")
 	s.same("b/testdata/checks/loops.txt", loops)
-	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.")
+	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b, each in a go registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements.")
 	s.passes(s.run("b", "hyp-b-other-description", true))
-	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"")
+	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  . in go: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"")
 	s.done()
 }

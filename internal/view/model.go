@@ -93,7 +93,7 @@ type Segment struct {
 	URL  string `json:"url,omitempty"`
 }
 
-// A Package is one whose registry records the corpus root.
+// A Package is a harness with a registry under the corpus root.
 type Package struct {
 	// Dir is the package's directory, and Registry its registry's path,
 	// each from the top of the repository.

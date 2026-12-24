@@ -264,13 +264,13 @@ func Build(opts Options) (*Report, error) {
 			}
 		}
 	}
-	const advice = "Name the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it"
+	const advice = "Name a corpus root with --root, relative to the current directory, or run the report inside one"
 	switch {
 	case registered(regs[1]):
 	case registered(regs[0]) || unread != nil:
-		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the report shows the corpus at its second revision.\n%s", root, revs[1].Name, revs[0].Name, advice)
+		return nil, fmt.Errorf("no registry is in %s at %s, though some are at %s, and the report shows the corpus at its second revision.\n%s", registriesOf(root), revs[1].Name, revs[0].Name, advice)
 	default:
-		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
+		return nil, fmt.Errorf("no registry is in %s, at %s or at %s.\n%s", registriesOf(root), revs[0].Name, revs[1].Name, advice)
 	}
 	var snaps [2]*snapshot
 	var refused *refusedEntry
@@ -338,15 +338,11 @@ func (s *snapshot) linker() *linker {
 
 // corpusRoot returns the corpus root, as a slash path from the top of the
 // repository. Given one, it is relative to the directory the command runs
-// in, whose path from the top is prefix. Without one, it is found as a test
-// finds it, at the last of revs, or at the one before it where that has no
-// module there, and so on: the corpus root that the registry of the
-// package in that directory records, or else the module root. A directory
-// that go test ./... skips is no package's, and has no registry: one with
-// a registry file in it is refused, as strip refuses it. A corpus
-// root that lies inside a module nested in the package's is refused, by
-// root.CorpusRoot.In. trees are the revisions' trees, and cmd names the
-// command, in what it says.
+// in, whose path from the top is prefix. Without one, it is found as every
+// command finds it, by root.FindCorpusRoot: the nearest directory, from
+// prefix upward, with a testdata/hypercase/ of its own, at the last of
+// revs, or at the one before it where that has none, and so on. trees are
+// the revisions' trees, and cmd names the command, in what it says.
 func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
@@ -359,82 +355,37 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, e
 		return root, nil
 	}
 	for i := len(revs) - 1; i >= 0; i-- {
-		mod, ok := introot.FindModule(trees[i], prefix)
-		if !ok {
-			continue
+		if root, ok := introot.FindCorpusRoot(trees[i], prefix); ok {
+			return root, nil
 		}
-		sub, err := fs.Sub(trees[i], mod)
-		if err != nil {
-			return "", err
-		}
-		pkg, err := introot.PackageOf(sub, relTo(mod, prefix))
-		var skipped *introot.SkippedError
-		switch {
-		case errors.As(err, &skipped):
-			stray, ok, err := registry.Stray(sub, skipped)
-			switch {
-			case err != nil:
-				return "", fmt.Errorf("reading %s at %s: %w", path.Join(mod, stray), revs[i].Name, err)
-			case ok:
-				return "", fmt.Errorf("%v, so the current directory is no package's, and %s at %s is no registry a run writes or the %s reads.\nName the corpus root with --root, relative to the current directory, or run the %s from the directory of a package that registers it.", skipped, path.Join(mod, stray), revs[i].Name, cmd, cmd)
-			}
-			return mod, nil
-		case err != nil:
-			return "", err
-		}
-		p := path.Join(mod, registry.PathOf(pkg))
-		if _, err := fs.Stat(trees[i], p); errors.Is(err, fs.ErrNotExist) {
-			return mod, nil
-		}
-		data, err := fs.ReadFile(trees[i], p)
-		if err != nil {
-			return "", fmt.Errorf("reading %s at %s: %w", p, revs[i].Name, err)
-		}
-		h, err := registry.Peek(data)
-		if err != nil {
-			return "", unreadable(cmd, p, revs[i], err)
-		}
-		var nested *introot.NestedError
-		if errors.As(h.CorpusRoot.In(sub), &nested) {
-			m := path.Join(mod, nested.Nested)
-			return "", fmt.Errorf("%s at %s records the corpus root %s, which lies inside the module at %s, and not in the module at %s, the package's, and the %s reads a corpus root's registries in the module it lies in.\nMove the corpus root out of the module at %s, or name it with --root, relative to the current directory, to show it as a corpus root of that module.", p, revs[i].Name, h.CorpusRoot, m, mod, cmd, m)
-		}
-		return path.Join(mod, h.CorpusRoot.String()), nil
 	}
 	var names []string
 	for _, r := range revs {
 		names = append(names, r.Name)
 	}
-	return "", fmt.Errorf("no go.mod is in %s or any directory above it, at %s", prefix, strings.Join(names, " or at "))
+	return "", fmt.Errorf("no directory, from %s upward, has a %s/ of its own, the directory of a corpus root's registries, at %s.\nName the corpus root with --root, relative to the current directory, or run the %s inside one.", prefix, introot.Registries, strings.Join(names, " or at "), cmd)
 }
 
-// A located corpus root is the corpus root of one revision, in the module
-// that revision has there.
+// registriesOf returns the directory of the registries of the corpus root
+// root, a slash path from the top of the repository, as the command says
+// it: its testdata/hypercase/.
+func registriesOf(root string) string { return path.Join(root, introot.Registries) + "/" }
+
+// A located corpus root is the corpus root of one revision.
 type located struct {
-	path string             // the corpus root, a slash path from the top of the repository
-	ok   bool               // whether the revision has a module there
-	mod  string             // the module root, a slash path from the top of the repository
-	root introot.CorpusRoot // the corpus root, relative to mod
+	path string // the corpus root, a slash path from the top of the repository
+	ok   bool   // whether the revision has its testdata/hypercase/
 }
 
 // locate locates the corpus root at p, a slash path from the top of the
-// repository, in tree: in the module the go command finds from it.
+// repository, in tree.
 func locate(tree fs.FS, p string) located {
-	l := located{path: p}
-	mod, ok := introot.FindModule(tree, p)
-	if !ok {
-		return l
-	}
-	root, err := introot.ParseCorpusRoot(relTo(mod, p))
-	if err != nil {
-		return l
-	}
-	return located{path: p, ok: true, mod: mod, root: root}
+	return located{path: p, ok: introot.IsCorpusRoot(tree, p)}
 }
 
-// at returns rel, a slash path from the module root, from the top of the
+// at returns rel, a slash path from the corpus root, from the top of the
 // repository.
-func (l located) at(rel string) string { return path.Join(l.mod, rel) }
+func (l located) at(rel string) string { return path.Join(l.path, rel) }
 
 // changes compares every case of the two snapshots, and ranks those that
 // changed. A case whose product either revision leaves out has no product

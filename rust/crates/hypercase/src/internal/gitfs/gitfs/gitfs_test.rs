@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use jenny::fs::{FileMode, Fs, Step, walk_dir};
 
-use super::{Eof, File, Repo, Tree, WorkTree, work_tree};
+use super::{Eof, File, MODE_SUBMODULE, Repo, Tree, WorkTree, work_tree};
 use crate::internal::{exec, gittest, osfs};
 
 // export_test.go's Blob, which reads an object as a tree's files do, is
@@ -262,7 +262,9 @@ fn test_tree_is_the_commit() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// TestSymlink: a symbolic link is listed with its mode, and not followed.
+/// TestSymlink: a symbolic link is listed with its mode, and not followed:
+/// reading it is refused, and read_link gives its target, which read_link
+/// of what is no link refuses.
 #[test]
 fn test_symlink() {
     let g = gittest::Repo::new();
@@ -282,6 +284,91 @@ fn test_symlink() {
     match tree.read_file("link.txt") {
         Err(err) if err.to_string().contains("symbolic link") => {}
         got => panic!("reading link.txt: got {got:?}, want a refusal"),
+    }
+    match tree.read_link("link.txt") {
+        Ok(target) if target == "target.txt" => {}
+        got => panic!("the target of link.txt: got {got:?}; want target.txt"),
+    }
+    match tree.lstat("link.txt") {
+        Ok(fi) if fi.mode() & FileMode::SYMLINK != FileMode(0) => {}
+        got => panic!("link.txt, not followed: got {got:?}; want a symbolic link"),
+    }
+    match tree.read_link("target.txt") {
+        Err(err) if err.to_string() == "readlink target.txt: invalid argument" => {}
+        got => panic!("the target of target.txt, which is no link: got {got:?}, want a refusal"),
+    }
+}
+
+/// TestSubmodule: a submodule is listed with its mode, [`MODE_SUBMODULE`],
+/// and size 0, and none of its files is in the tree: they are in another
+/// repository. Reading it is refused, and it is no directory.
+#[test]
+fn test_submodule() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[("a.txt", "a\n"), ("sub/b.txt", "b\n")]));
+    g.git(&[
+        "-C",
+        "sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sub", "add", "-A"]);
+    g.git(&["-C", "sub", "commit", "-q", "-m", "sub"]);
+    let c = g.commit("a submodule");
+    let r = open(&g.dir);
+    let tree = r.tree(&c).unwrap_or_else(|err| panic!("{err}"));
+    for (name, got) in [("stat", tree.stat("sub")), ("lstat", tree.lstat("sub"))] {
+        match got {
+            Ok(fi)
+                if fi.name() == "sub"
+                    && fi.mode() == MODE_SUBMODULE
+                    && fi.size() == 0
+                    && !fi.is_dir() => {}
+            got => panic!("{name} of sub: got {got:?}; want a submodule"),
+        }
+    }
+    let got: Vec<(String, FileMode, Option<FileMode>)> = tree
+        .read_dir_entries(".")
+        .unwrap_or_else(|err| panic!("{err}"))
+        .iter()
+        .map(|e| {
+            (
+                String::from_utf8_lossy(e.name()).into_owned(),
+                e.r#type(),
+                e.info().ok().map(|fi| fi.mode()),
+            )
+        })
+        .collect();
+    let want = vec![
+        ("a.txt".to_owned(), FileMode(0), Some(FileMode(0o444))),
+        ("sub".to_owned(), MODE_SUBMODULE, Some(MODE_SUBMODULE)),
+    ];
+    assert_eq!(got, want, "the tree's top");
+    match tree.read_file("sub") {
+        Err(err)
+            if err.to_string()
+                == "readfile sub: is a submodule, whose files are in another repository" => {}
+        got => panic!("reading sub: got {got:?}, want a refusal"),
+    }
+    match tree.open("sub") {
+        Err(err)
+            if err.to_string()
+                == "open sub: is a submodule, whose files are in another repository" => {}
+        Err(err) => panic!("opening sub: got {err}, want a refusal"),
+        Ok(_) => panic!("opening sub: got a file, want a refusal"),
+    }
+    for name in ["sub/b.txt", "sub/.git"] {
+        match tree.stat(name) {
+            Err(err) if err.is_not_exist() => {}
+            got => panic!("{name}: got {got:?}, want it not to exist"),
+        }
+    }
+    match tree.read_dir("sub") {
+        Err(err) if err.is_not_exist() => {}
+        got => panic!("listing sub: got {got:?}, want no directory"),
     }
 }
 
@@ -1034,14 +1121,22 @@ fn failure(err: &jenny::Error) -> &'static str {
     }
 }
 
-/// What the Fs gives for name: its mode type, its bytes, whether it opens,
-/// and a directory's entries, or how each fails. Go: TestWorkTreeAgrees'
-/// read.
+/// What the Fs gives for name: its mode type, by stat and by lstat, a
+/// link's target, its bytes, whether it opens, and a directory's entries,
+/// or how each fails. Go: TestWorkTreeAgrees' read.
 fn work_tree_read(fsys: &impl Opens, name: &str) -> String {
     let mut b = String::new();
     match fsys.stat(name) {
         Ok(fi) => b += &format!("stat: {}; ", mode_type(fi.mode().type_bits())),
         Err(err) => b += &format!("stat: {}; ", failure(&err)),
+    }
+    match fsys.lstat(name) {
+        Ok(fi) => b += &format!("lstat: {}; ", mode_type(fi.mode().type_bits())),
+        Err(err) => b += &format!("lstat: {}; ", failure(&err)),
+    }
+    match fsys.read_link(name) {
+        Ok(target) => b += &format!("readlink: {}; ", jenny::quote::quote(&target)),
+        Err(err) => b += &format!("readlink: {}; ", failure(&err)),
     }
     match fsys.read_file(name) {
         Ok(data) => b += &format!("read: {}; ", jenny::quote::quote_bytes(&data)),
@@ -1065,9 +1160,10 @@ fn work_tree_read(fsys: &impl Opens, name: &str) -> String {
 
 /// TestWorkTreeAgrees: a clean checkout's symbolic links read in its
 /// working tree as in its commit's tree: a link is a file of its mode,
-/// which open and read_file refuse and read_dir doesn't list into, and no
-/// path goes through one, to a file or to a directory. A top reached
-/// through a link is the tree's root all the same.
+/// which open and read_file refuse, read_dir doesn't list into, and
+/// read_link gives the target of, and no path goes through one, to a file
+/// or to a directory. A top reached through a link is the tree's root all
+/// the same.
 #[test]
 fn test_work_tree_agrees() {
     let g = gittest::Repo::new();
@@ -1112,6 +1208,12 @@ fn test_work_tree_agrees() {
     if !got.contains("up L---------") {
         failures.push(format!(
             "dir: the working tree gives {got}, want the link up listed as a link"
+        ));
+    }
+    let got = work_tree_read(&work, "dir/up");
+    if !got.contains(r#"readlink: "..""#) {
+        failures.push(format!(
+            "dir/up: the working tree gives {got}, want the link's target"
         ));
     }
     let outside = TempDir::new();

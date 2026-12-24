@@ -9,7 +9,7 @@
 use std::rc::Rc;
 
 use hypercase::archive::{Name, View};
-use hypercase::{RawSuite, Suite, root_package};
+use hypercase::{RawSuite, Suite, root, root_package};
 
 use super::{
     Other, Registered, circular, dangling, malformed, narrow_outputs, other_type, project,
@@ -135,6 +135,11 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("raw-pkg-a", || {
         register![project(), root_package(), raw_echo()]
     }),
+    // The Rust harness of the fixture langs-apart, in rust/, over the
+    // corpus root above it. Go: apart-go, the Go harness, in go/.
+    ("apart-rust", || {
+        register![project(), root(".."), root_package(), raw_echo()]
+    }),
     ("raw-pkg-b", || register![project(), raw_shout()]),
     // A suite over the raw input view beside a corpus type of another
     // directory, and a suite over a corpus type given to the registration
@@ -170,6 +175,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("raw-checks", || {
         register![project(), raw_suite("echo", "do").raw(Name::new("checks"))]
+    }),
+    ("raw-hypercase", || {
+        register![
+            project(),
+            raw_suite("echo", "do").raw(Name::new("hypercase"))
+        ]
     }),
     ("raw-of-type", || {
         register![project(), script_type(), raw_echo()]

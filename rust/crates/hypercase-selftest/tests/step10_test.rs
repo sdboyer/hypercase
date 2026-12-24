@@ -50,7 +50,7 @@ fn test_chain() {
         s.cat(PRICES);
         s.cat(NAMES);
         s.cat("testdata/export/empty.txtar");
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
 
         let (got, want) = (
             s.under(PRICES, "via/"),
@@ -164,8 +164,8 @@ fn test_chain() {
             ],
             &["via/"],
         );
-        s.has_sections("testdata/hypercase.json", &[], &[]);
-        let reg = String::from_utf8_lossy(&s.read("testdata/hypercase.json")).into_owned();
+        s.has_sections("testdata/hypercase/rust/..json", &[], &[]);
+        let reg = String::from_utf8_lossy(&s.read("testdata/hypercase/rust/..json")).into_owned();
         for want in [
             format!("\"format\": {},", registry::FORMAT),
             format!(
@@ -2373,7 +2373,7 @@ fn chain_check_paths(
     if got != findings {
         s.error(format!("the cases' paths are\n{got}\nwant\n{findings}"));
     }
-    s.want_paths("testdata/hypercase.json", paths);
+    s.want_paths("testdata/hypercase/rust/..json", paths);
     s.done();
 }
 
@@ -2513,7 +2513,10 @@ fn test_chain_shared_check_paths() {
         s.passes(&r);
         let r = s.run("b", "chain-b", false, &[]);
         s.passes(&r);
-        let (findings, reg) = ("testdata/checks/paths.txt", "b/testdata/hypercase.json");
+        let (findings, reg) = (
+            "testdata/checks/paths.txt",
+            "testdata/hypercase/rust/b.json",
+        );
         s.cat(findings);
         let want = "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no converter\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\n";
         let got = String::from_utf8_lossy(&s.read(findings)).into_owned();
@@ -2549,7 +2552,7 @@ fn test_chain_shared_check_paths() {
             s.fails(
                 &r,
                 &[
-                    &format!("b/testdata/hypercase.json can't be read: {why}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
+                    &format!("testdata/hypercase/rust/b.json can't be read: {why}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
                     &refused_check("paths"),
                 ],
             );
@@ -2573,7 +2576,7 @@ fn test_chain_shared_check_paths() {
             &up,
             &[
                 &update_refusal(&[&format!(
-                    "b/testdata/hypercase.json: {evaluate_runs}testdata/script/{rule}"
+                    "testdata/hypercase/rust/b.json: {evaluate_runs}testdata/script/{rule}"
                 )]),
                 &skipped_check("paths"),
             ],
@@ -2752,8 +2755,8 @@ fn test_chain_root_check_used_path() {
         s.passes(&r);
         s.cat("testdata/checks/paths.txt");
         let failures = [
-            "the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
-            "the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            "the converter parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            "the converter resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
         ];
         let r = s.normal("used-fewer-a", &[]);
         s.fails(&r, &failures);
@@ -2780,7 +2783,7 @@ fn test_chain_root_check_used_path() {
         // .'s registry, edited by hand so that . runs parse and resolve over
         // script alone, though it registers what it takes to reach them from
         // export as ./b does: the failures are back, and the update ends them.
-        let clean = s.read("testdata/hypercase.json");
+        let clean = s.read("testdata/hypercase/rust/..json");
         let mut g = registry::parse(&clean).unwrap_or_else(|e| panic!("{e}"));
         for l in &mut g.converters {
             if l.name == "parse" || l.name == "resolve" {
@@ -2789,7 +2792,7 @@ fn test_chain_root_check_used_path() {
             }
         }
         s.write(
-            "testdata/hypercase.json",
+            "testdata/hypercase/rust/..json",
             &g.marshal(),
             "drop export from the corpora and paths of parse and resolve in .'s registry, by hand",
         );
@@ -2797,7 +2800,7 @@ fn test_chain_root_check_used_path() {
         s.fails(&r, &failures);
         let r = s.update("used-fewer-a-fixed", &[]);
         s.passes(&r);
-        s.same("testdata/hypercase.json", &clean);
+        s.same("testdata/hypercase/rust/..json", &clean);
         let r = s.normal("used-fewer-a-fixed", &[]);
         s.passes(&r);
         let r = s.run("b", "used-fewer-b", false, &[]);
@@ -2824,9 +2827,9 @@ fn test_chain_root_check_used_unowned() {
         s.fails(
             &r,
             &[
-                "the converter import is used by ./b, and no package owns it, so its error is recorded nowhere.",
-                "the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
-                "the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the converter import/rust is used by ./b, and no package owns it, so its error is recorded nowhere.",
+                "the converter parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the converter resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             ],
         );
         let n = r.count(" is used by ");
@@ -2871,18 +2874,18 @@ fn test_update_unreadable_untested() {
             &format!("b/{PACKAGE_TEST_PATH}"),
             "remove b's tests, and leave its registry",
         );
-        let mut g =
-            registry::parse(&s.read("b/testdata/hypercase.json")).unwrap_or_else(|e| panic!("{e}"));
+        let mut g = registry::parse(&s.read("testdata/hypercase/rust/b.json"))
+            .unwrap_or_else(|e| panic!("{e}"));
         for l in &mut g.converters {
             l.paths = Vec::new();
         }
         s.write(
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             &g.marshal(),
             "drop the paths of b's converters, by hand",
         );
         let (refused, check) = (
-            untested_refusal("b/testdata/hypercase.json"),
+            untested_refusal("testdata/hypercase/rust/b.json"),
             refused_check("paths"),
         );
         let r = s.normal("ladder-a-paths", &[]);
@@ -2894,13 +2897,13 @@ fn test_update_unreadable_untested() {
             s.contains(
                 &up,
                 &[
-                    &update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]),
+                    &update_refusal(&[&format!("testdata/hypercase/rust/b.json: {UNTESTED_WHY}")]),
                     &skipped_check("paths"),
                 ],
             );
         }
         s.remove(
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             "delete b's registry, which no update writes",
         );
         let r = s.update("ladder-a-paths", &[]);
@@ -2947,7 +2950,10 @@ fn test_update_malformed_paths() {
     run("TestUpdateMalformedPaths", || {
         let mut s = sandbox("TestUpdateMalformedPaths", "strip");
         s.settle(&STRIP_MODULE);
-        let (reg_a, reg_b) = ("testdata/hypercase.json", "b/testdata/hypercase.json");
+        let (reg_a, reg_b) = (
+            "testdata/hypercase/rust/..json",
+            "testdata/hypercase/rust/b.json",
+        );
         let (clean_a, clean_b) = (s.read(reg_a), s.read(reg_b));
         for reg in [reg_a, reg_b] {
             let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
@@ -3521,7 +3527,7 @@ fn edit_converter(
     why: &str,
     change: impl FnOnce(&mut registry::Converter),
 ) -> Run {
-    let reg = "b/testdata/hypercase.json";
+    let reg = "testdata/hypercase/rust/b.json";
     let mut g = registry::parse(clean).unwrap_or_else(|e| panic!("{e}"));
     change(converter_of(&mut g, converter));
     s.write(reg, &g.marshal(), why);
@@ -3554,7 +3560,7 @@ fn test_chain_converter_entries_each_field() {
         update_b_first(&mut s);
         let r = s.normal("chain-a", &[]);
         s.passes(&r);
-        let reg = "b/testdata/hypercase.json";
+        let reg = "testdata/hypercase/rust/b.json";
         let clean = s.read(reg);
         let fix = converter_entries_fix();
         let description =
@@ -3685,7 +3691,7 @@ fn test_chain_converter_entries_an_untested_package() {
             "chain-shared",
         );
         all_pass(&mut s, &CHAIN_SHARED);
-        let reg = "b/testdata/hypercase.json";
+        let reg = "testdata/hypercase/rust/b.json";
         let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
         converter_of(&mut g, "import").description = "Imports the export.".to_owned();
         s.write(
@@ -3698,7 +3704,7 @@ fn test_chain_converter_entries_an_untested_package() {
             "remove b's tests, and leave its registry",
         );
         let r = s.normal("chain-a", &[]);
-        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
         s.lacks(&r, &["the registries that own or use the converter"]);
         s.done();
     });

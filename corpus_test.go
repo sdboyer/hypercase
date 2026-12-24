@@ -19,8 +19,6 @@ func registerCorpus() {
 		corpusProject,
 		hypercase.RootPackage(),
 		skippedPackage,
-		invalidCorpusRoot,
-		nestedCorpusRoot,
 		moduleTreeType,
 		hypercase.Own(underscored, inTestdata, nestedModule),
 		packagesSuite,

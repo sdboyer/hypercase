@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -203,10 +204,9 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 		return
 	}
 	var cases []Case
-	var others map[string]bool
 	err := regErr
 	if d != nil {
-		cases, others, err = r.readCases(d)
+		cases, err = r.readCases(d)
 	}
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
@@ -239,7 +239,7 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 					var findings []string
 					var err error
 					uncovered := func(property string) ([]string, []uncoveredInput, error) {
-						return r.uncoveredCorpora(others, cases, property)
+						return r.uncoveredCorpora(cases, property)
 					}
 					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(ownCases(cases)), uncovered) })
 					// The module's update runs packages at once, so another
@@ -379,17 +379,16 @@ type uncoveredInput struct{ dir, name string }
 // testdata/ whose archives are inputs of no case, since no registry read
 // has a test over their corpus, and the inputs there, as walk.Inputs lists
 // them, that state property, P or anti-P, in their properties sections.
-// others are the other corpus roots below it, by path, as readCases gives
-// them. An entry of such a directory that walk.Inputs refuses is a
+// An entry of such a directory that walk.Inputs refuses is a
 // *walk.EntryError.
-func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property string) (dirs []string, stating []uncoveredInput, err error) {
+func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string, stating []uncoveredInput, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {
 		covered[c.Type] = true
 	}
 	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
-	outside, _, err := walk.ArchivesOutside(td, others, covered)
+	outside, _, err := walk.ArchivesOutside(td, covered)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err
 	}
@@ -402,16 +401,16 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 		return slices.ContainsFunc(stmts, func(st archive.Statement) bool { return st.Property == property })
 	}
 	dirs = slices.Sorted(maps.Keys(found))
-	fsys := os.DirFS(r.moduleRoot)
+	fsys := r.rootFS()
 	for _, dir := range dirs {
-		inputs, err := walk.Inputs(fsys, r.root.Corpus(dir), r.update)
+		inputs, err := walk.Inputs(fsys, introot.Corpus(dir), r.update)
 		if err != nil {
 			return nil, nil, err
 		}
 		for _, in := range inputs {
-			data, err := os.ReadFile(r.abs(in.Path))
+			data, err := os.ReadFile(r.underRoot(in.Path))
 			if err != nil {
-				return nil, nil, fmt.Errorf("reading %s: %w", in.Path, err)
+				return nil, nil, fmt.Errorf("reading %s: %w", r.inRoot(in.Path), err)
 			}
 			a := archive.Parse(data)
 			if states(a.Properties()) {
@@ -438,9 +437,8 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 // unless the archive records the decline, holding the variant's declined
 // section and none of its inputs. A variant whose decline the archive
 // records has no cases. An entry of a corpus's directory that walk.Inputs
-// refuses is a *walk.EntryError. It gives too the other corpus roots below
-// this one, by path, which d's registries name.
-func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error) {
+// refuses is a *walk.EntryError.
+func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
@@ -449,10 +447,6 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 	}
 	byCorpus := map[string][]corpusTest{}                                   // corpus → its tests
 	perturbations := map[string]map[archive.InputID]registry.Perturbation{} // corpus → perturbation's variant → its declaration
-	others := map[string]bool{}                                             // the other corpus roots below this one, by path
-	for _, c := range d.Others {
-		others[r.abs(c.String())] = true
-	}
 	for _, c := range d.Corpora {
 		perturbations[c.Dir] = map[archive.InputID]registry.Perturbation{}
 		for _, tr := range c.Perturbations {
@@ -463,7 +457,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 		if test.Owner == nil {
 			continue
 		}
-		e := Entry{Kind: test.Kind(), Name: test.ID.Name(), Package: r.pkgName(r.abs(test.Owner.Package.Dir()))}
+		e := Entry{Kind: test.Kind(), Name: test.ID.Name(), Package: r.pkgName(r.underRoot(test.Owner.Package.Dir()))}
 		switch {
 		case test.Suite != nil:
 			e.Description = test.Suite.Description
@@ -488,19 +482,19 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
 		tests := byCorpus[corpus]
 		slices.SortStableFunc(tests, func(a, b corpusTest) int { return a.id.Compare(b.id) })
-		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(corpus), r.update)
+		inputs, err := walk.Inputs(r.rootFS(), introot.Corpus(corpus), r.update)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for _, in := range inputs {
-			name, p := in.Name, r.abs(in.Path)
+			name, p := in.Name, r.underRoot(in.Path)
 			data, err := os.ReadFile(p)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			a := archive.Parse(data)
 			if ps := a.Check(); len(ps) > 0 {
-				return nil, nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
+				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
 			type checkedInput struct {
 				id         archive.InputID
@@ -514,7 +508,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
 					tr, ok := perturbations[corpus][v.ID]
 					if !ok {
-						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s", r.rel(p), v.ID, corpus, v.ID.Lang(), name)
+						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s", r.rel(p), v.ID, corpus, v.ID.Lang(), name)
 					}
 					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
@@ -526,7 +520,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
 						}
-						return nil, nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.ID, name, andList(neither), name, unrecorded, name)
+						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.ID, name, andList(neither), name, unrecorded, name)
 					}
 				}
 				inputs = append(inputs, c)
@@ -546,7 +540,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
-							return nil, nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(test.id, archive.OutcomeFile), err)
+							return nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(test.id, archive.OutcomeFile), err)
 						}
 					}
 					cases = append(cases, kase)
@@ -554,7 +548,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error
 			}
 		}
 	}
-	return cases, others, nil
+	return cases, nil
 }
 
 // ownCases returns the cases of this hypercase's tests: those whose test is

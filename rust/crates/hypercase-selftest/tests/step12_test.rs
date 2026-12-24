@@ -127,7 +127,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
                 "circular-stated's findings are:\n{got}\nwant:\n{want}"
             ));
         }
-        let reg = text(s.read("testdata/hypercase.json"));
+        let reg = text(s.read("testdata/hypercase/rust/..json"));
         for want in [
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
             format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"{HYP_PARSED_TYPE}\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
@@ -730,9 +730,9 @@ fn test_hypothesis_unsettled() {
         );
         let r = s.run("b", "hyp-b-rows", true, &[]);
         s.passes(&r);
-        let reg = s.read("b/testdata/hypercase.json");
+        let reg = s.read("testdata/hypercase/rust/b.json");
         s.remove(
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             "./b's update hasn't written its registry yet",
         );
         let later = later();
@@ -779,7 +779,7 @@ fn test_hypothesis_unsettled() {
             stale = stale.replace(&old, &new);
         }
         s.write(
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             stale.as_bytes(),
             "./b's registry from before show ran through parse, and count over testdata/rows/",
         );
@@ -1050,14 +1050,14 @@ fn test_hypothesis_shared() {
         let r = s.normal("hyp", &[]);
         s.fails(
             &r,
-            &["the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements."],
+            &["the hypothesis circular in . and the hypothesis loops in ./b, each in a rust registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements."],
         );
         let r = s.run("b", "hyp-b-other-description", true, &[]);
         s.passes(&r);
         let r = s.normal("hyp", &[]);
         s.fails(
             &r,
-            &["the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\""],
+            &["the property circular has two different entries:\n  . in rust: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\""],
         );
         s.done();
     });

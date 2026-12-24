@@ -6,9 +6,11 @@
 //! crates/hypercase/walkthrough/sheets/tutorial/stepNN, every file under a
 //! testdata/ directory is the file of Go's toy at its path, under the Go
 //! tree's walkthrough/sheets/, as the rewrite table rewrites it, and the
-//! step has no other. So the toy's corpus tests, which compare what each
-//! case and each package gives with those files, pass on Go's goldens, and
-//! an update of the toy that changes one fails here.
+//! step has no other. A registry of the toy is in Rust's directory of them,
+//! where Go's toy has the registry of the same name in Go's. So the toy's
+//! corpus tests, which compare what each case and each package gives with
+//! those files, pass on Go's goldens, and an update of the toy that changes
+//! one fails here.
 //!
 //! Where one of Go's goldens records behavior the Rust framework doesn't
 //! have yet, [`WAITING`] lists it, with the catch-up part that brings the
@@ -20,6 +22,8 @@ use std::path::{Path, PathBuf};
 
 use hypercase::archive::LOCK_FILE;
 use hypercase::internal::diff;
+use hypercase::internal::root::REGISTRIES;
+use hypercase::toolchain::LANG;
 use hypercase_selftest::go_tree;
 use hypercase_selftest::rewrite::{RULES, apply};
 
@@ -72,6 +76,16 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         }
         let data = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         out.insert(rel.join("/"), data);
+    }
+}
+
+/// The path in the toy of the file of Go's toy at `path`, a slash path
+/// under a step: a registry in Go's directory of them, under the step's
+/// corpus root, is in Rust's, and any other file at `path`.
+fn toy_path(path: &str) -> String {
+    match path.strip_prefix(&format!("{REGISTRIES}/{}/", LANG.go)) {
+        Some(name) => format!("{REGISTRIES}/{}/{name}", LANG.rust),
+        None => path.to_string(),
     }
 }
 
@@ -235,13 +249,15 @@ fn compare(part: &str) {
         let mut got = testdata_files(&toy.join(step));
         let mut want = testdata_files(&gos.join(step));
         got.retain(|p, _| ours(p));
-        want.retain(|p, _| ours(p));
+        want.retain(|p, _| ours(&toy_path(p)));
         compared += want.len();
+        let mut gos_files = BTreeSet::new();
         for (p, data) in &want {
             let rel = format!("{TOY}/{step}/{p}");
             let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{rel} is not UTF-8"));
             let want = apply(RULES, &rel, text, &mut fired);
-            match got.get(p) {
+            let p = toy_path(p);
+            match got.get(&p) {
                 None => problems.push(format!("the toy has no {step}/{p}")),
                 Some(g) if g != want.as_bytes() => problems.push(format!(
                     "the toy's {step}/{p} differs from Go's, as the rewrite table rewrites it (-Go's +the toy's):\n{}",
@@ -249,9 +265,10 @@ fn compare(part: &str) {
                 )),
                 Some(_) => {}
             }
+            gos_files.insert(p);
         }
         for p in got.keys() {
-            if !want.contains_key(p) {
+            if !gos_files.contains(p) {
                 problems.push(format!("the toy's {step}/{p} is no golden of Go's toy"));
             }
         }

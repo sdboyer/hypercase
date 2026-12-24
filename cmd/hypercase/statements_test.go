@@ -71,28 +71,26 @@ func TestPageStatements(t *testing.T) {
 			wants = append(wants, want{"csv", converter.Name, archive.InputID{}.Via(archive.NewTestID(converter.Name, lang.Go), product).String(), statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
-			Lang:      lang.Go,
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: supplied, Positions: supplied,
+			UpdateVar: "M_UPDATE_GOLDEN", RootPackage: supplied, Positions: supplied,
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
-		dir := map[bool]string{true: "", false: "unsupplied/"}[supplied]
-		files[dir+"testdata/hypercase.json"] = string(reg.Marshal())
+		dir := map[bool]string{true: ".", false: "unsupplied"}[supplied]
+		files[regPath(dir)] = regAt(dir, reg)
 	}
 	// A test whose error.txt only A declares, where only A's registry
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
-		return string(registry.Registry{
-			Lang:      lang.Go,
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Positions: positions, Types: []registry.Type{sheet},
+		return regAt("moved", registry.Registry{
+			UpdateVar: "M_UPDATE_GOLDEN", Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
-		}.Marshal())
+		})
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}
 	atA := module(nil)
-	atA["testdata/hypercase.json"] = string(consuming(moduleRegistry(), sheet.GoType).Marshal())
+	atA[regPath(".")] = regAt(".", consuming(moduleRegistry(), sheet.GoType))
 	atA["moved/x_test.go"] = files["moved/x_test.go"]
-	atA["moved/testdata/hypercase.json"] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
-	files["moved/testdata/hypercase.json"] = moved(false, stay)
+	atA[regPath("moved")] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
+	files[regPath("moved")] = moved(false, stay)
 	wants = append(wants, want{"sheet", "moved", "error.txt", statementSentence(registry.InputsPositions, true)}, want{"sheet", "moved", "stay.txt", statementSentence(registry.InputsFunc, false)})
 
 	g := gittest.New(t)
@@ -153,13 +151,13 @@ func TestInputLinesKept(t *testing.T) {
 	var revs [2]map[string]string
 	for i, v := range []string{"1\n", "2\n"} {
 		revs[i] = map[string]string{
-			"go.mod":                    "module example.com/m\n\ngo 1.27\n",
-			"m_test.go":                 "package m\n",
-			"p/x_test.go":               "package p\n",
-			"q/x_test.go":               "package q\n",
-			"testdata/hypercase.json":   string(consuming(supplied, "example.com/m.Sheet").Marshal()),
-			"p/testdata/hypercase.json": string(consuming(unsupplied, "example.com/m.Sheet").Marshal()),
-			"q/testdata/hypercase.json": string(converter.Marshal()),
+			"go.mod":      "module example.com/m\n\ngo 1.27\n",
+			"m_test.go":   "package m\n",
+			"p/x_test.go": "package p\n",
+			"q/x_test.go": "package q\n",
+			regPath("."):  regAt(".", consuming(supplied, "example.com/m.Sheet")),
+			regPath("p"):  regAt("p", consuming(unsupplied, "example.com/m.Sheet")),
+			regPath("q"):  regAt("q", converter),
 			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
 				"-- via/import/go/sheet/A1 --\n" + v,
 		}

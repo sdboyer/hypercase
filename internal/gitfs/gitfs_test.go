@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -87,7 +88,9 @@ func TestTreeIsTheCommit(t *testing.T) {
 	}
 }
 
-// TestSymlink: a symbolic link is listed with its mode, and not followed.
+// TestSymlink: a symbolic link is listed with its mode, and not followed:
+// reading it is refused, and ReadLink gives its target, which ReadLink of
+// what is no link refuses.
 func TestSymlink(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -106,6 +109,66 @@ func TestSymlink(t *testing.T) {
 	}
 	if _, err := fs.ReadFile(tree, "link.txt"); err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Errorf("reading link.txt: got %v, want a refusal", err)
+	}
+	if target, err := fs.ReadLink(tree, "link.txt"); err != nil || target != "target.txt" {
+		t.Errorf("the target of link.txt: got %q, %v; want target.txt", target, err)
+	}
+	if fi, err := fs.Lstat(tree, "link.txt"); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		t.Errorf("link.txt, not followed: got %v, %v; want a symbolic link", fi, err)
+	}
+	if _, err := fs.ReadLink(tree, "target.txt"); !errors.Is(err, fs.ErrInvalid) || err.Error() != "readlink target.txt: invalid argument" {
+		t.Errorf("the target of target.txt, which is no link: got %v, want a refusal", err)
+	}
+}
+
+// TestSubmodule: a submodule is listed with its mode, gitfs.ModeSubmodule,
+// and size 0, and none of its files is in the tree: they are in another
+// repository. Reading it is refused, and it is no directory.
+func TestSubmodule(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"a.txt": "a\n", "sub/b.txt": "b\n"})
+	g.Git("-C", "sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sub", "add", "-A")
+	g.Git("-C", "sub", "commit", "-q", "-m", "sub")
+	c := g.Commit("a submodule")
+	tree, err := open(t, g.Dir).Tree(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stat := range []func(fs.FS, string) (fs.FileInfo, error){fs.Stat, fs.Lstat} {
+		if fi, err := stat(tree, "sub"); err != nil || fi.Name() != "sub" || fi.Mode() != gitfs.ModeSubmodule || fi.Size() != 0 || fi.IsDir() {
+			t.Errorf("sub: got %v, %v; want a submodule", fi, err)
+		}
+	}
+	entries, err := fs.ReadDir(tree, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil {
+			t.Fatalf("%s: %v", e.Name(), err)
+		}
+		got = append(got, fmt.Sprintf("%s %v %v", e.Name(), e.Type(), fi.Mode()))
+	}
+	if want := []string{"a.txt ---------- -r--r--r--", "sub ?--------- ?---------"}; !slices.Equal(got, want) {
+		t.Errorf("the tree's top lists %q, want %q", got, want)
+	}
+	if _, err := fs.ReadFile(tree, "sub"); err == nil || err.Error() != "readfile sub: is a submodule, whose files are in another repository" {
+		t.Errorf("reading sub: got %v, want a refusal", err)
+	}
+	if _, err := tree.Open("sub"); err == nil || err.Error() != "open sub: is a submodule, whose files are in another repository" {
+		t.Errorf("opening sub: got %v, want a refusal", err)
+	}
+	for _, name := range []string{"sub/b.txt", "sub/.git"} {
+		if _, err := fs.Stat(tree, name); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: got %v, want it not to exist", name, err)
+		}
+	}
+	if _, err := fs.ReadDir(tree, "sub"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("listing sub: got %v, want no directory", err)
 	}
 }
 
@@ -431,9 +494,10 @@ exec "$GIT" "$@"
 
 // TestWorkTreeAgrees: a clean checkout's symbolic links read in its
 // working tree as in its commit's tree: a link is a file of its mode,
-// which Open and ReadFile refuse and ReadDir doesn't list into, and no
-// path goes through one, to a file or to a directory. A top reached
-// through a link is the tree's root all the same.
+// which Open and ReadFile refuse, ReadDir doesn't list into, and ReadLink
+// gives the target of, and no path goes through one, to a file or to a
+// directory. A top reached through a link is the tree's root all the
+// same.
 func TestWorkTreeAgrees(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -448,14 +512,25 @@ func TestWorkTreeAgrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := gitfs.WorkTree(g.Dir)
-	// read says what the FS gives for name: its mode type, its bytes,
-	// whether it opens, and a directory's entries, or how each fails.
+	// read says what the FS gives for name: its mode type, by Stat and
+	// by Lstat, a link's target, its bytes, whether it opens, and a
+	// directory's entries, or how each fails.
 	read := func(fsys fs.FS, name string) string {
 		var b strings.Builder
 		if fi, err := fs.Stat(fsys, name); err != nil {
 			fmt.Fprintf(&b, "stat: %s; ", failure(err))
 		} else {
 			fmt.Fprintf(&b, "stat: %v; ", fi.Mode().Type())
+		}
+		if fi, err := fs.Lstat(fsys, name); err != nil {
+			fmt.Fprintf(&b, "lstat: %s; ", failure(err))
+		} else {
+			fmt.Fprintf(&b, "lstat: %v; ", fi.Mode().Type())
+		}
+		if target, err := fs.ReadLink(fsys, name); err != nil {
+			fmt.Fprintf(&b, "readlink: %s; ", failure(err))
+		} else {
+			fmt.Fprintf(&b, "readlink: %q; ", target)
 		}
 		if data, err := fs.ReadFile(fsys, name); err != nil {
 			fmt.Fprintf(&b, "read: %s; ", failure(err))
@@ -485,6 +560,9 @@ func TestWorkTreeAgrees(t *testing.T) {
 	}
 	if got := read(work, "dir"); !strings.Contains(got, "up L---------") {
 		t.Errorf("dir: the working tree gives %s, want the link up listed as a link", got)
+	}
+	if got := read(work, "dir/up"); !strings.Contains(got, `readlink: ".."`) {
+		t.Errorf("dir/up: the working tree gives %s, want the link's target", got)
 	}
 	top := filepath.Join(t.TempDir(), "top")
 	if err := os.Symlink(g.Dir, top); err != nil {

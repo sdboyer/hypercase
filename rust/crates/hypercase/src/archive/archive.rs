@@ -167,11 +167,27 @@ pub const PARAMS_TREE: &str = "params";
 /// directory has it.
 pub const CHECKS_DIR: &str = "checks";
 
+/// The directory name reserved for a corpus root's registries,
+/// testdata/hypercase/ under the corpus root, so no corpus directory has
+/// it. Go: RegistriesDir.
+pub const REGISTRIES_DIR: &str = "hypercase";
+
 /// Whether `s` is a name a corpus's directory may have: one the naming
-/// rule accepts, other than [`CHECKS_DIR`]. Registration refuses any other
-/// directory of a corpus type or of a suite's corpus. Go: ValidCorpusDir.
+/// rule accepts, other than [`CHECKS_DIR`] and [`REGISTRIES_DIR`].
+/// Registration refuses any other directory of a corpus type or of a
+/// suite's corpus. Go: ValidCorpusDir.
 pub fn valid_corpus_dir(s: &str) -> bool {
-    valid_name(s) && s != CHECKS_DIR
+    valid_name(s) && s != CHECKS_DIR && s != REGISTRIES_DIR
+}
+
+/// What a reserved directory name, [`CHECKS_DIR`] or [`REGISTRIES_DIR`],
+/// is reserved for, in a refusal of a corpus's directory of that name. Go:
+/// ReservedFor.
+pub fn reserved_for(dir: &str) -> &'static str {
+    if dir == REGISTRIES_DIR {
+        return "the corpus root's registries";
+    }
+    "corpus checks' findings"
 }
 
 /// The closed set. Go: topLevel.

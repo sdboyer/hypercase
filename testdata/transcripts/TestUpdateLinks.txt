@@ -130,7 +130,7 @@ FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
 $ edit testdata/export/prices.txtar  # the archive as the updates leave it
-$ edit testdata/hypercase.json  # the root package's registry, with a blank line its update removes
+$ edit testdata/hypercase/go/..json  # the root package's registry, with a blank line its update removes
 # testdata moves to shared/, and a symbolic link to shared/testdata.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none, so the update wrote nothing.
@@ -140,7 +140,7 @@ FAIL
 [exit 1]
 # testdata moves back, in place of the link
 $ edit testdata/export/prices.txtar  # evaluate's values, wrong, which ./b's update writes again
-$ edit testdata/hypercase.json  # the root package's registry as its update leaves it
+$ edit testdata/hypercase/go/..json  # the root package's registry as its update leaves it
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -150,7 +150,7 @@ FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
 $ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the root package's update puts it back
-$ edit testdata/hypercase.json  # the root package's registry, with a blank line its update removes
+$ edit testdata/hypercase/go/..json  # the root package's registry, with a blank line its update removes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:

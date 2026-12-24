@@ -8,6 +8,7 @@ use crate::archive::{
     Statement, TestId, VARIANT, VIA, parse_member, valid_name,
 };
 use crate::harness::NodeRun;
+use crate::internal::root as introot;
 use crate::internal::{cases, osfs, registry, walk};
 use crate::run::{Runner, and_list, problem_lines, problem_list};
 use crate::toolchain::ROOT;
@@ -17,35 +18,42 @@ impl Runner {
     /// `d`, and every archive in the directories they declare, it reports
     /// what no test owns, and the problems of an archive as a whole. It
     /// reads only files on disk and runs nothing, so its result doesn't
-    /// depend on which packages ran, or in what order. Go: rootCheck.
+    /// depend on which packages ran, or in what order. It reads the
+    /// registries of every language, and keys what it reports by name and
+    /// language: each language registers the check in one package, and
+    /// gives each property one predicate. Go: rootCheck.
     pub(crate) fn root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
-        let other_roots: BTreeSet<String> = d.others.iter().map(|c| self.abs(c.as_str())).collect();
-        let mut root_pkgs = Vec::new();
-        // property → the hypotheses whose predicates classify it, each as
-        // "the hypothesis <name> in <package>"
-        let mut predicates: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        // language → the packages whose registries of that language
+        // register the check
+        let mut root_pkgs: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        // (property, language) → the hypotheses whose predicates classify
+        // it, each as "the hypothesis <name> in <package>"
+        let mut predicates: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
         for g in &d.regs {
-            let pkg = self.pkg_name(&self.abs(g.package.dir()));
+            let pkg = self.pkg_name(&self.under_root(g.package.dir()));
+            let l = g.lang.as_str();
             if g.registry.root_package {
-                root_pkgs.push(pkg.clone());
+                root_pkgs.entry(l).or_default().push(pkg.clone());
             }
             for c in g.registry.checks.iter().flatten() {
                 if let Some(h) = &c.hypothesis
                     && h.predicate.is_some()
                 {
                     predicates
-                        .entry(h.property.clone())
+                        .entry((h.property.as_str(), l))
                         .or_default()
                         .push(format!("the hypothesis {} in {pkg}", c.name));
                 }
             }
         }
-        if root_pkgs.len() > 1 {
-            t.error(format_args!(
-                "{} register the root-package check for {}. It runs once per corpus root.\nRegister it in one package.",
-                and_list(&root_pkgs),
-                self.root_name()
-            ));
+        for (l, ps) in &root_pkgs {
+            if ps.len() > 1 {
+                t.error(format_args!(
+                    "{}, each in a {l} registry, register the root-package check for {}. It runs once per corpus root in each language.\nRegister it in one package of the language.",
+                    and_list(ps),
+                    self.root_name()
+                ));
+            }
         }
         for c in &d.tests {
             if c.owner.is_some() || c.uses.is_empty() {
@@ -54,18 +62,18 @@ impl Runner {
             let users: Vec<String> = c
                 .uses
                 .iter()
-                .map(|u| self.pkg_name(&self.abs(u.reg.package.dir())))
+                .map(|u| self.pkg_name(&self.under_root(u.reg.package.dir())))
                 .collect();
             t.error(format_args!(
                 "the converter {} is used by {}, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.",
-                c.id.name(),
+                c.id,
                 and_list(&users)
             ));
         }
-        for (name, hs) in &predicates {
+        for ((name, l), hs) in &predicates {
             if hs.len() > 1 {
                 t.error(format_args!(
-                    "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.",
+                    "{}, each in a {l} registry, classify inputs by a predicate for the property {name}. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements.",
                     and_list(hs)
                 ));
             }
@@ -86,7 +94,7 @@ impl Runner {
         let mut undeclared: BTreeSet<String> = BTreeSet::new();
         let mut linked = false;
         if !osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
-            let (outside, links, err) = walk::archives_outside(&td, &other_roots, &declared);
+            let (outside, links, err) = walk::archives_outside(&td, &declared);
             if let Some(err) = err {
                 t.error(format_args!("reading {}: {}", self.rel(&td), err));
             }
@@ -107,21 +115,24 @@ impl Runner {
             if linked {
                 break;
             }
-            let dir = self.root.corpus(&c.dir);
-            match walk::inputs(&walk::OsDir(&self.workspace_root), &dir, false) {
+            let dir = introot::corpus(&c.dir);
+            match walk::inputs(&self.root_fs(), &dir, false) {
                 Ok(inputs) => {
                     archives.insert(c.dir.clone(), inputs);
                 }
                 Err(err) => match err.find::<walk::EntryError>() {
                     Some(e) if e.reason.is_empty() => t.error(format_args!(
                         "{} is a temp file left by a write that was cut short.\n{}.",
-                        e.path, e.fix
+                        self.in_root(&e.path),
+                        e.fix
                     )),
                     Some(e) => t.error(format_args!(
                         "{} is no archive a run reads: {}.\n{}.",
-                        e.path, e.reason, e.fix
+                        self.in_root(&e.path),
+                        e.reason,
+                        e.fix
                     )),
-                    None => t.error(format_args!("reading {dir}: {err}")),
+                    None => t.error(format_args!("reading {}: {err}", self.in_root(&dir))),
                 },
             }
         }
@@ -162,7 +173,7 @@ impl Runner {
             for input in inputs {
                 self.check_archive(
                     t,
-                    &self.abs(&input.path),
+                    &self.under_root(&input.path),
                     &ArchiveContext {
                         corpus: &c.dir,
                         tests: &tests,
@@ -211,7 +222,7 @@ impl Runner {
                 continue;
             };
             let name = c.id.name();
-            let owner = self.pkg_name(&self.abs(owner.package.dir()));
+            let owner = self.pkg_name(&self.under_root(owner.package.dir()));
             // corpus → the owner's converters from it, from the corpus
             let owned: HashMap<&str, Vec<String>> = l
                 .paths
@@ -219,12 +230,13 @@ impl Runner {
                 .map(|p| (p.corpus.as_str(), reversed(&p.converters)))
                 .collect();
             for u in &c.uses {
-                let user = self.pkg_name(&self.abs(u.reg.package.dir()));
+                let user = self.pkg_name(&self.under_root(u.reg.package.dir()));
                 for p in &u.converter.paths {
                     let mine = reversed(&p.converters);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            c.id,
                             route(&p.corpus, &mine, name),
                             p.corpus,
                             p.corpus,
@@ -232,7 +244,8 @@ impl Runner {
                             self.update_cmd()
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            c.id,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),
                             p.corpus,
@@ -545,13 +558,14 @@ fn strip_keeps(
 
 impl Runner {
     /// Names a package by its directory, relative to the workspace root:
-    /// `.`, `./format`. Go: pkgName, which names it as go test does.
+    /// `.`, `./format`, and `../rust` for one outside the workspace. Go:
+    /// pkgName, which names it as go test does.
     pub(crate) fn pkg_name(&self, dir: &str) -> String {
         let rel = self.rel(dir);
-        if rel != "." {
-            return format!("./{rel}");
+        if rel == "." || rel == ".." || rel.starts_with("../") {
+            return rel;
         }
-        ".".to_owned()
+        format!("./{rel}")
     }
 }
 

@@ -12,7 +12,7 @@ fn step() -> Step {
         dir: "tutorial/step09",
         update_var: tutorial::project().update_var.as_str().to_owned(),
         read: &[
-            "tutorial/step09/testdata/hypercase.json",
+            "tutorial/step09/testdata/hypercase/rust/..json",
             "tutorial/step09/Cargo.toml",
             ":(glob)tutorial/step09/tests/*.rs",
             ":(glob)tutorial/step09/testdata/*/*.txtar",
@@ -83,10 +83,10 @@ fn test_commit() {
             "tutorial/project.rs",
             "tutorial/step09/Cargo.toml",
             "tutorial/step09/tests/evaluate_test.rs",
-            "tutorial/step09/testdata/hypercase.json",
+            "tutorial/step09/testdata/hypercase/rust/..json",
             "tutorial/step09/testdata/report.txt",
             "tutorial/step09/testdata/sheet/negative.txtar",
         ],
-        "Cargo.toml\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
+        "Cargo.toml\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/hypercase/rust/..json\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
     );
 }

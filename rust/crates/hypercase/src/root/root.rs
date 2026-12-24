@@ -4,7 +4,7 @@
 use crate::internal::root::{self, CorpusRoot, parse_corpus_root};
 
 /// A corpus root, as [`find`] finds it: the workspace root, and the corpus
-/// root's path under it. The default Corpus is none.
+/// root's path from there. The default Corpus is none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Corpus {
     /// The workspace root, an absolute path. Go: module.
@@ -14,18 +14,16 @@ pub struct Corpus {
 }
 
 /// The corpus root of a package in `dir` whose corpus root is `rel`: the
-/// path the package passes to [`root`](crate::root()), a slash path
+/// path the package passes to [`root`](crate::root()), a clean slash path
 /// relative to the workspace root, or "." for a package that passes none.
 /// The workspace root is found as
-/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) says. A corpus root
-/// that lies inside a workspace nested in that one is refused: the report,
-/// the view and hypercase strip read a corpus root's registries in the
-/// workspace it lies in, and the package's registry is in another. A
-/// command that writes an archive under the corpus root find returns
-/// writes where the package's tests read.
+/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) says. The corpus
+/// root may lie outside the workspace, as `..` does. A command that writes
+/// an archive under the corpus root find returns writes where the
+/// package's tests read. Go: Find.
 pub fn find(dir: &str, rel: &str) -> Result<Corpus, jenny::Error> {
     let c = parse_corpus_root(rel)?;
-    let workspace = root::find(dir, &c)?;
+    let workspace = root::workspace(dir)?;
     Ok(Corpus { workspace, rel: c })
 }
 

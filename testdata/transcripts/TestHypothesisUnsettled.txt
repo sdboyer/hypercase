@@ -14,7 +14,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-rows
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/loops
 PASS
-$ rm b/testdata/hypercase.json  # ./b's update hasn't written its registry yet
+$ rm testdata/hypercase/go/b.json  # ./b's update hasn't written its registry yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
@@ -49,7 +49,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- SKIP: TestCorpus/checks/shown
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
-$ edit b/testdata/hypercase.json  # ./b's registry from before show ran through parse, and count over testdata/rows/
+$ edit testdata/hypercase/go/b.json  # ./b's registry from before show ran through parse, and count over testdata/rows/
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.

@@ -16,6 +16,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -29,6 +30,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // TestClosings: every closing a run gives says what the update then does.
@@ -583,6 +585,18 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 // packedPrefix names the variant that holds a packed grid's scenario.
 func packedPrefix(scenario string) string { return "variant/" + scenario }
 
+// goRegistry is the path, from the module root, of the Go registry of the
+// package in dir, a path from the module root, where the module root is
+// the corpus root.
+func goRegistry(t *testing.T, dir string) string {
+	t.Helper()
+	h, err := introot.ParseHarness(path.Clean("./" + filepath.ToSlash(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return registry.PathOf(lang.Go, h)
+}
+
 // byInput returns records by their input.
 func byInput(obs []hypercase.Observed) map[string][]hypercase.Observed {
 	out := map[string][]hypercase.Observed{}
@@ -598,7 +612,7 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
 	for _, c := range g.pkgs {
-		reg, err := registry.Parse(s.read(filepath.Join(c.pkg, "testdata", registry.Name)))
+		reg, err := registry.Parse(s.read(goRegistry(t, c.pkg)))
 		if err != nil {
 			t.Fatalf("reading %s's registry: %v", c.registration, err)
 		}

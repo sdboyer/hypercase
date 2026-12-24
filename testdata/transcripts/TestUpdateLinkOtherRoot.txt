@@ -85,7 +85,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit c/testdata/hypercase.json  # a registry of another corpus root, testdata/export, in a package with no tests
+$ edit testdata/export/testdata/hypercase/go/..json  # a registry of testdata/export's own harness, which has no tests, so testdata/export is a corpus root
 $ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the update puts it back
 $ rm testdata/.hypercase.lock  # the lock, which the update takes to write an archive
 # testdata/export/prices.txtar moves to shared/, and a symbolic link to ../../shared/prices.txtar.d takes its place

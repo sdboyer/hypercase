@@ -12,7 +12,7 @@ use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, consuming, marshal, module, module_registry, must_root, ok, revisions, with_tests,
+    cases, consuming, module, module_registry, ok, reg_at, reg_path, revisions, with_tests,
 };
 
 /// The part of a page from the first occurrence of `start` to the next
@@ -295,7 +295,7 @@ fn test_page_ids() {
                 "An input.\n-- in/sheet/A1 --\n{value}\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"
             ),
         )]);
-        m.insert("testdata/hypercase.json".to_owned(), marshal(&r));
+        m.insert(reg_path("."), reg_at(".", &r));
         m
     };
     let g = Repo::new();
@@ -415,7 +415,7 @@ fn test_page_perturbation_flaws() {
             )];
             let reg = consuming(reg, "example.com/m.Sheet");
             let mut files = module(&[("x", ARCHIVE)]);
-            files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+            files.insert(reg_path("."), reg_at(".", &reg));
             let g = Repo::new();
             let c = revisions(&g, &[module(&[]), files]);
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -467,7 +467,7 @@ fn test_page_perturbation_flaws() {
             "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -656,7 +656,7 @@ fn test_page_two_trackers() {
             "-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -712,9 +712,7 @@ fn test_page_bad_link() {
         issue_link(r"calc-lib#(\d+", "https://example.com/calc-lib/pull/$1"),
     ];
     let other = Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
         issue_links: reg.issue_links[1..].to_vec(),
         ..Registry::default()
     };
@@ -722,9 +720,9 @@ fn test_page_bad_link() {
         "x",
         "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     with_tests(&mut files, "pkg");
-    files.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
+    files.insert(reg_path("pkg"), reg_at("pkg", &other));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -735,7 +733,7 @@ fn test_page_bad_link() {
         &[
             r#"<h2>Problems <span class="count">1</span></h2>"#,
             &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
-            r"<li>testdata/hypercase.json and pkg/testdata/hypercase.json give the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
+            r"<li>testdata/hypercase/go/..json and testdata/hypercase/go/pkg.json give the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
         ],
     );
     let (head, _) = matrix_row(&page, "sheet", "sheet/x");
@@ -763,7 +761,7 @@ fn test_page_bad_link() {
         "x",
         "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -773,7 +771,7 @@ fn test_page_bad_link() {
         ps,
         &[
             r#"<h2>Problems <span class="count">1</span></h2>"#,
-            r"<li>testdata/hypercase.json gives the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
+            r"<li>testdata/hypercase/go/..json gives the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
         ],
     );
 }

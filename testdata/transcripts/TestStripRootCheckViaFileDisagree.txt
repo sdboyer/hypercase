@@ -86,7 +86,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit b/testdata/hypercase.json  # a copy of b's registry, recording parse as a file converter
+$ edit testdata/hypercase/go/b.json  # a copy of b's registry, recording the harness its name gives and parse as a file converter
 $ edit testdata/export/prices.txtar  # a product parse doesn't make, in parse's case, which a gap marks
 $ go test  # strip-a
     the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in file:
@@ -135,7 +135,7 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip --test parse/go
-hypercase strip: the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in file:
+hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter parse/go differ in file:
   file:
     .: false
     ./b: true

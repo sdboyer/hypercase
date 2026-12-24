@@ -161,9 +161,10 @@ impl Repo {
     /// A commit's tree as a read-only file system, whose root is the top of
     /// the working tree. Its files are read from the object store when they
     /// are first read. A symbolic link is a file of mode
-    /// [`FileMode::SYMLINK`], which reading and
-    /// [`Tree::open`] refuse, and a submodule is left out. Go: Tree,
-    /// returning an `fs.FS`.
+    /// [`FileMode::SYMLINK`], which reading and [`Tree::open`] refuse, and
+    /// whose target [`Fs::read_link`] gives. A submodule is a file of mode
+    /// [`MODE_SUBMODULE`], which reading and [`Tree::open`] refuse, since
+    /// its files are in another repository. Go: Tree, returning an `fs.FS`.
     pub fn tree(&self, commit: &str) -> Result<Tree, jenny::Error> {
         let out = self
             .0
@@ -184,14 +185,12 @@ impl Repo {
                     quote_bytes(rec)
                 )));
             }
-            let (mode, typ, hash) = (fields[0], fields[1], fields[2]);
-            if typ != b"blob" {
-                continue; // a submodule's commit, which this object store doesn't hold
-            }
+            let (mode, hash) = (fields[0], fields[2]);
             let m = match mode {
                 b"100644" => FileMode(0o444),
                 b"100755" => FileMode(0o555),
                 b"120000" => FileMode::SYMLINK | FileMode(0o777),
+                b"160000" => MODE_SUBMODULE,
                 _ => {
                     return Err(jenny::Error::new(format!(
                         "git ls-tree gave {} the mode {}, which it doesn't document",
@@ -558,6 +557,12 @@ fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
+/// The mode of a submodule in a commit's tree, as [`Repo::tree`] gives it:
+/// the tree records only the submodule's commit, which is another
+/// repository's, so it is neither a file nor a directory of the tree. Go:
+/// ModeSubmodule.
+pub const MODE_SUBMODULE: FileMode = FileMode::IRREGULAR;
+
 /// A commit's tree, as [`Repo::tree`] gives it. Go: the unexported tree,
 /// which [`Repo::tree`] returns as an `fs.FS`.
 pub struct Tree {
@@ -575,6 +580,9 @@ struct Entry {
 
 static ERR_SYMLINK: LazyLock<jenny::Error> =
     LazyLock::new(|| jenny::Error::new("is a symbolic link, which hypercase doesn't follow"));
+
+static ERR_SUBMODULE: LazyLock<jenny::Error> =
+    LazyLock::new(|| jenny::Error::new("is a submodule, whose files are in another repository"));
 
 /// The description of a directory. Go: info, of a directory.
 fn dir_info(name: String) -> FileInfo {
@@ -612,13 +620,17 @@ impl Tree {
         if e.mode.0 & FileMode::SYMLINK.0 != 0 {
             return Err(PathError::new(op, name, ERR_SYMLINK.clone()).into());
         }
+        if e.mode.type_bits() == MODE_SUBMODULE {
+            return Err(PathError::new(op, name, ERR_SUBMODULE.clone()).into());
+        }
         self.repo
             .blob(&e.hash)
             .map_err(|err| PathError::new(op, name, err).into())
     }
 
     /// Describes a file. A regular file's size is its blob's, read from the
-    /// object store; a symbolic link's is that of its target's name. Go:
+    /// object store; a symbolic link's is that of its target's name; and a
+    /// submodule's is 0, since the tree has none of its files. Go:
     /// fileInfo.
     fn file_info(&self, name: &[u8], e: &Entry) -> Result<FileInfo, jenny::Error> {
         file_info(&self.repo, name, e)
@@ -653,6 +665,9 @@ impl Tree {
 
 /// Go: tree.fileInfo, which reads the blob through the tree's repository.
 fn file_info(repo: &Repo, name: &[u8], e: &Entry) -> Result<FileInfo, jenny::Error> {
+    if e.mode.type_bits() == MODE_SUBMODULE {
+        return Ok(FileInfo::new(text(bytepath::base(name)), 0, e.mode));
+    }
     let data = repo
         .blob(&e.hash)
         .map_err(|err| jenny::Error::from(PathError::new("stat", &text(name), err)))?;
@@ -698,6 +713,30 @@ impl Fs for Tree {
             return Ok(dir_info(jenny::fs::base(name).to_owned()));
         }
         Err(PathError::new("stat", name, jenny::Error::from(NotExist)).into())
+    }
+
+    /// The target of the symbolic link `name`, its blob, with U+FFFD in
+    /// place of bytes that aren't UTF-8; what is no link is refused with
+    /// [`Invalid`]. Its [`Fs::lstat`] is its stat, which follows no link.
+    /// Go: tree.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
+        if !valid_path(name) {
+            return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+        }
+        let e = match self.files.get(name.as_bytes()) {
+            None if !self.dirs.contains_key(name.as_bytes()) => {
+                return Err(PathError::new("readlink", name, jenny::Error::from(NotExist)).into());
+            }
+            Some(e) if e.mode.0 & FileMode::SYMLINK.0 != 0 => e,
+            _ => {
+                return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+            }
+        };
+        let data = self
+            .repo
+            .blob(&e.hash)
+            .map_err(|err| jenny::Error::from(PathError::new("readlink", name, err)))?;
+        Ok(text(&data))
     }
 
     /// A tree is no OS directory: Go's tree doesn't implement OSRootFS.
@@ -862,14 +901,14 @@ impl Dir {
 
 /// The working tree whose top is `top`, as a read-only file system, read as
 /// a revision's [`Tree`] is: a symbolic link is a file of mode
-/// [`FileMode::SYMLINK`], which reading and [`WorkTree::open`] refuse, no
-/// path in the tree goes through one, and reading finds no file at a
-/// directory. The top is the tree's root even when `top` is reached through
-/// a link. So a clean checkout's links read as its commit's do. Its files
-/// are read from disk when they are read, untracked ones included, and each
-/// path is checked for links before it is read, so a link put in its way
-/// between the two is followed, which no test shows. Go: WorkTree,
-/// returning an `fs.FS`.
+/// [`FileMode::SYMLINK`], which reading and [`WorkTree::open`] refuse, and
+/// whose target [`Fs::read_link`] gives, no path in the tree goes through
+/// one, and reading finds no file at a directory. The top is the tree's
+/// root even when `top` is reached through a link. So a clean checkout's
+/// links read as its commit's do. Its files are read from disk when they
+/// are read, untracked ones included, and each path is checked for links
+/// before it is read, so a link put in its way between the two is followed,
+/// which no test shows. Go: WorkTree, returning an `fs.FS`.
 pub fn work_tree(top: &str) -> WorkTree {
     WorkTree {
         top: top.to_owned(),
@@ -973,5 +1012,21 @@ impl Fs for WorkTree {
     /// Go: workTree.Stat.
     fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
         self.lstat("stat", name)
+    }
+
+    /// Go: workTree.Lstat.
+    fn lstat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        WorkTree::lstat(self, "lstat", name)
+    }
+
+    /// The target of the symbolic link `name`, with U+FFFD in place of
+    /// bytes that aren't UTF-8; what is no link is refused with
+    /// [`Invalid`]. Go: workTree.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
+        let fi = WorkTree::lstat(self, "readlink", name)?;
+        if fi.mode().0 & FileMode::SYMLINK.0 == 0 {
+            return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+        }
+        osfs::readlink(&self.path(name)).map_err(|err| on_name("readlink", name, err))
     }
 }

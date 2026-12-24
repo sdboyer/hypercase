@@ -48,14 +48,14 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 }
 
 // module returns a module whose corpus root is its root, with one
-// registry, over the corpus sheet, in a package with a _test.go file, as
-// the update writes one, and the archives given by name, each with the
-// inputs files of mapped.
+// registry, over the corpus sheet, of a package at the root with a _test.go
+// file, as the update writes one, and the archives given by name, each with
+// the inputs files of mapped.
 func module(archives map[string]string) map[string]string {
 	files := map[string]string{
-		"go.mod":                  "module example.com/m\n\ngo 1.27\n",
-		"m_test.go":               "package m\n",
-		"testdata/hypercase.json": string(moduleRegistry().Marshal()),
+		"go.mod":     "module example.com/m\n\ngo 1.27\n",
+		"m_test.go":  "package m\n",
+		regPath("."): regAt(".", moduleRegistry()),
 	}
 	for name, data := range archives {
 		files["testdata/sheet/"+name+".txtar"] = mapped(data)
@@ -122,10 +122,31 @@ func mapped(data string) string {
 	return data
 }
 
+// regAt returns g as the Go registry of the harness in dir, a slash path
+// from its corpus root, records it: with dir as its harness's directory,
+// and Go's test file pattern.
+func regAt(dir string, g registry.Registry) string {
+	g.Harness, g.TestFiles = harnessAt(dir), []string{root.TestFiles}
+	return string(g.Marshal())
+}
+
+// regPath returns the path of the Go registry of the harness in dir, a
+// slash path from its corpus root, from the corpus root.
+func regPath(dir string) string { return registry.PathOf(lang.Go, harnessAt(dir)) }
+
+// harnessAt is the harness directory dir, which root.ParseHarness
+// accepts.
+func harnessAt(dir string) root.Harness {
+	h, err := root.ParseHarness(dir)
+	if err != nil {
+		panic(err)
+	}
+	return h
+}
+
 func moduleRegistry() registry.Registry {
 	return registry.Registry{
-		Lang:      lang.Go,
-		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: true,
+		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
@@ -313,13 +334,4 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
 		"- `sheet/x` `calc/go`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
 		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.`+"\n")
-}
-
-// mustRoot is the corpus root s, which the test states.
-func mustRoot(s string) root.CorpusRoot {
-	c, err := root.ParseCorpusRoot(s)
-	if err != nil {
-		panic(err)
-	}
-	return c
 }

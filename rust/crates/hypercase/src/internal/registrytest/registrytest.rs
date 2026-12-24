@@ -16,7 +16,7 @@ use crate::internal::registry::{
     Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
     Perturbation, Predicate, Prediction, Property, Registry, Suite, Type,
 };
-use crate::internal::root::parse_corpus_root;
+use crate::internal::root::parse_harness;
 
 /// A registry type with a value whose every field is set: each string
 /// `"x"`, each value the encoding reads and writes as a string read from
@@ -71,9 +71,9 @@ impl Populated for Registry {
     fn populated() -> Registry {
         Registry {
             format: 1,
-            lang: "x".to_owned(),
+            harness: parse_harness("x").expect("x is a harness's directory"),
+            test_files: vec!["x".to_owned()],
             update_var: "x".to_owned(),
-            corpus_root: parse_corpus_root("x").expect("x is a corpus root"),
             root_package: true,
             codes: true,
             positions: true,

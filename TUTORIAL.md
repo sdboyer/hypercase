@@ -281,7 +281,9 @@ passed
 
 `table.txt` is the expected output, `outcome` records whether the case passed,
 and `inputs` records each output's declared inputs. hypercase also writes
-`hypercase.json` with everything the package registered.
+`testdata/hypercase/go/..json` with everything the package registered. Each
+package's file there is named by its path from the corpus root, the directory
+`testdata/` is in, and `..json` is the corpus root's own.
 
 hypercase writes these files during an **update**: a run of the tests with the
 project's update variable set to 1. `tutorial.Project` is a `decl.Project`,

@@ -20,27 +20,51 @@ import (
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
-// atModuleRoot is the module-root corpus of a module at the top of the
-// repository, which the tests that load a snapshot load.
-var atModuleRoot = located{path: ".", ok: true, mod: ".", root: introot.ModuleRoot()}
+// atModuleRoot is the corpus root at the top of the repository, which the
+// tests that load a snapshot load.
+var atModuleRoot = located{path: ".", ok: true}
 
-// declare merges the registries of packages, each by its directory, as
-// registry.Declare does, the packages in the order of their directories.
+// atRoot returns reg with the harness and the test file pattern the
+// registry of a Go package at the corpus root records.
+func atRoot(reg registry.Registry) registry.Registry {
+	reg.Harness, reg.TestFiles = introot.RootHarness(), []string{introot.TestFiles}
+	return reg
+}
+
+// rootRegistry is the path of the registry of a Go package at the corpus
+// root, from the corpus root.
+var rootRegistry = registry.PathOf(lang.Go, introot.RootHarness())
+
+// declare merges the Go registries of harnesses, each by its directory,
+// as registry.Declare does, in the order of their directories.
 func declare(t testing.TB, regs map[string]*registry.Registry) *registry.Declared {
 	t.Helper()
-	set := &registry.Set{Root: introot.ModuleRoot()}
+	var gs []registry.Reg
 	for _, dir := range slices.Sorted(maps.Keys(regs)) {
-		pkg, err := introot.PackageOf(fstest.MapFS{}, dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		set.Regs = append(set.Regs, registry.Reg{Package: pkg, Registry: regs[dir]})
+		gs = append(gs, registry.Reg{Lang: lang.Go, Package: harnessAt(t, dir), Registry: regs[dir]})
 	}
-	d, err := registry.Declare(set)
+	return declareRegs(t, gs...)
+}
+
+// declareRegs merges regs, in their order, as registry.Declare does.
+func declareRegs(t testing.TB, regs ...registry.Reg) *registry.Declared {
+	t.Helper()
+	d, err := registry.Declare(&registry.Set{Regs: regs})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return d
+}
+
+// harnessAt is the harness directory dir, which introot.ParseHarness
+// accepts.
+func harnessAt(t testing.TB, dir string) introot.Harness {
+	t.Helper()
+	h, err := introot.ParseHarness(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
 
 // endStateTests are tests of each kind a model holds: declared, as a suite
@@ -212,7 +236,6 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	reg := &registry.Registry{
 		Format:     registry.Format,
-		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
@@ -257,7 +280,6 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
 		Format:     registry.Format,
-		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{{Name: "format", Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)}},
@@ -298,7 +320,6 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
 		Format:     registry.Format,
-		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 	}
@@ -346,7 +367,6 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 	reg := &registry.Registry{
 		Format: registry.Format,
-		Lang:   lang.Go,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format"), suite("format-iterative")},
 		Checks: []registry.Check{
@@ -440,14 +460,13 @@ func TestViewCrossChecks(t *testing.T) {
 // has, make a group of Rust's twins, and none of Go's.
 func TestViewCrossChecksByLanguage(t *testing.T) {
 	sheet := []string{"sheet"}
-	reg := func(l string, tests ...string) *registry.Registry {
+	reg := func(tests ...string) *registry.Registry {
 		var suites []registry.Suite
 		for _, name := range tests {
 			suites = append(suites, registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 		}
 		return &registry.Registry{
 			Format: registry.Format,
-			Lang:   l,
 			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 			Suites: suites,
 			Checks: []registry.Check{
@@ -457,10 +476,10 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		}
 	}
 	const rust = "rust"
-	regs := declare(t, map[string]*registry.Registry{
-		".":      reg(lang.Go, "evaluate", "evaluate-iterative"),
-		"sheets": reg(rust, "evaluate", "evaluate-iterative", "format", "format-iterative"),
-	})
+	regs := declareRegs(t,
+		registry.Reg{Lang: lang.Go, Package: harnessAt(t, "."), Registry: reg("evaluate", "evaluate-iterative")},
+		registry.Reg{Lang: rust, Package: harnessAt(t, "sheets"), Registry: reg("evaluate", "evaluate-iterative", "format", "format-iterative")},
+	)
 	kase := func(l, test, values string) string {
 		id := archive.NewTestID(test, l)
 		in := archive.InputID{}
@@ -508,17 +527,19 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 // and writes both by name alone, with no language. Showing their languages
 // waits on hypercase#212.
 func TestViewPerturbationsByLanguage(t *testing.T) {
-	reg := func(l string) *registry.Registry {
+	reg := func() *registry.Registry {
 		return &registry.Registry{
 			Format: registry.Format,
-			Lang:   l,
 			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet", Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
 		}
 	}
 	const rust = "rust"
-	regs := declare(t, map[string]*registry.Registry{".": reg(lang.Go), "sheets": reg(rust)})
+	regs := declareRegs(t,
+		registry.Reg{Lang: lang.Go, Package: harnessAt(t, "."), Registry: reg()},
+		registry.Reg{Lang: rust, Package: harnessAt(t, "sheets"), Registry: reg()},
+	)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
 	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -585,14 +606,12 @@ func TestNoProbeAgrees(t *testing.T) {
 	}
 	a := &registry.Registry{
 		Format:     registry.Format,
-		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
 		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("ownedused", true), converter("usedtwice", false)},
 		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
 	}
 	b := &registry.Registry{
 		Format:     registry.Format,
-		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
 		Converters: []registry.Converter{converter("ownedused", false), converter("usedtwice", false)},
 	}
@@ -636,7 +655,6 @@ func TestViewClosedGap(t *testing.T) {
 	lint.Probe = new(false)
 	reg := &registry.Registry{
 		Format: registry.Format,
-		Lang:   lang.Go,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
@@ -685,14 +703,13 @@ func TestViewClosedGap(t *testing.T) {
 func TestViewBaseLinks(t *testing.T) {
 	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
 		reg := registry.Registry{
-			Lang:      lang.Go,
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true, IssueLinks: links, Checks: checks,
+			UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
 		files := map[string]string{
-			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
-			"m_test.go":               "package m\n",
-			"testdata/hypercase.json": string(reg.Marshal()),
+			"go.mod":     "module example.com/m\n\ngo 1.27\n",
+			"m_test.go":  "package m\n",
+			rootRegistry: string(atRoot(reg).Marshal()),
 			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go " + gap + "\n" +
 				"-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
 		}
@@ -756,7 +773,7 @@ func TestUnreadableAdvice(t *testing.T) {
 		{Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
 		{Rev{Name: "HEAD", Commit: "c0ffee"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
 	} {
-		err := unreadable(viewCommand, "step11/testdata/hypercase.json", tt.rev, newer)
+		err := unreadable(viewCommand, "step11/testdata/hypercase/go/..json", tt.rev, newer)
 		if _, advice, _ := strings.Cut(err.Error(), "\n"); advice != tt.want {
 			t.Errorf("at %s: the advice is %q, want %q", tt.rev.Name, advice, tt.want)
 		}
@@ -770,8 +787,7 @@ func TestUnreadableAdvice(t *testing.T) {
 // is a link has no archive.
 func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
-		Lang:      lang.Go,
-		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true,
+		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true,
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
@@ -781,15 +797,19 @@ func TestViewWorkTreeLinks(t *testing.T) {
 		files map[string]string
 		link  [2]string // the link, and its target
 	}{
-		{"registry", map[string]string{"go.mod": mod, "shared/hypercase.json": string(reg.Marshal()), "testdata/sheet/x.txtar": x},
-			[2]string{"testdata/hypercase.json", "../shared/hypercase.json"}},
-		{"corpus", map[string]string{"go.mod": mod, "testdata/hypercase.json": string(reg.Marshal()), "shared/x.txtar": x},
+		{"registry", map[string]string{"go.mod": mod, "m_test.go": "package m\n", "shared/..json": string(atRoot(reg).Marshal()), "testdata/sheet/x.txtar": x},
+			[2]string{rootRegistry, "../../../shared/..json"}},
+		{"corpus", map[string]string{"go.mod": mod, "m_test.go": "package m\n", rootRegistry: string(atRoot(reg).Marshal()), "shared/x.txtar": x},
 			[2]string{"testdata/sheet", "../shared"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g := gittest.New(t)
 			g.Write(c.files)
-			if err := os.Symlink(c.link[1], filepath.Join(g.Dir, filepath.FromSlash(c.link[0]))); err != nil {
+			link := filepath.Join(g.Dir, filepath.FromSlash(c.link[0]))
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(c.link[1], link); err != nil {
 				t.Skipf("no symbolic links here: %v", err)
 			}
 			g.Commit("a link")
@@ -814,14 +834,14 @@ func TestViewWorkTreeLinks(t *testing.T) {
 	}
 }
 
-// TestViewUnreadableDir records today's: the view of the working tree
-// looks for registries through the whole module, untracked directories
-// included, so one it can't read fails the view, where a commit's tree
-// has none (#123).
+// TestViewUnreadableDir: the view of the working tree reads one directory
+// of registries, the corpus root's testdata/hypercase/, and walks no tree,
+// so an untracked directory it can't read, which a commit's tree doesn't
+// have, fails it no more than it fails the view of the commit.
 func TestViewUnreadableDir(t *testing.T) {
-	reg := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true}
+	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true}
 	g := gittest.New(t)
-	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(reg.Marshal())})
+	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", rootRegistry: string(atRoot(reg).Marshal())})
 	g.Commit("a module")
 	locked := filepath.Join(g.Dir, "scratch")
 	if err := os.Mkdir(locked, 0); err != nil {
@@ -834,8 +854,7 @@ func TestViewUnreadableDir(t *testing.T) {
 	if _, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Rev: "HEAD"}); err != nil {
 		t.Fatalf("the view of HEAD: %v", err)
 	}
-	_, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env()})
-	if want := "finding the registries at the working tree: stat scratch/testdata/hypercase.json: permission denied"; err == nil || err.Error() != want {
-		t.Errorf("the view of the working tree: got %v, want today's %q", err, want)
+	if _, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env()}); err != nil {
+		t.Errorf("the view of the working tree: %v", err)
 	}
 }

@@ -86,12 +86,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit c/testdata/hypercase.json  # a copy of b's registry, recording parse as a file converter
+$ edit testdata/hypercase/go/c.json  # a copy of b's registry, recording the harness its name gives and parse as a file converter
 $ edit testdata/export/prices.txtar  # a product parse doesn't make, in parse's case, which a gap marks
 $ edit testdata/export/prices.txtar  # a product parse doesn't make, in the variant's parse case, which its gap marks
 $ go test  # strip-a
-    c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
-        Delete it, or restore the package's tests.
+    testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
+        Delete it, or restore its harness's tests.
     the corpus check cases can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -133,10 +133,10 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip --test parse/go
-hypercase strip: c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. Nothing was removed.
+hypercase strip: testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. Nothing was removed.
 Fix each registry, by the update that writes it, or delete it, then run hypercase strip --test parse/go again.
 [exit 1]
-$ rm c/testdata/hypercase.json  # delete c's registry, as its failure says
+$ rm testdata/hypercase/go/c.json  # delete c's registry, as its failure says
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.
         If a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.

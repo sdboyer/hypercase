@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"bytes"
+	"cmp"
 	"io/fs"
 	"os"
 	"path"
@@ -25,9 +26,10 @@ func TestFixtureRegistries(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
+		mod := cmp.Or(fixtureModules[e.Name()], ".")
 		for _, f := range []string{"go.mod", "corpus_test.go"} {
-			if fi, err := os.Stat(filepath.Join("testdata", "fixtures", e.Name(), f)); err != nil || !fi.Mode().IsRegular() {
-				t.Errorf("testdata/fixtures/%s commits no %s. A fixture is committed as the module it runs as. Copy go.mod and corpus_test.go from another fixture.", e.Name(), f)
+			if fi, err := os.Stat(filepath.Join("testdata", "fixtures", e.Name(), mod, f)); err != nil || !fi.Mode().IsRegular() {
+				t.Errorf("testdata/fixtures/%s commits no %s. A fixture is committed as the module it runs as. Copy go.mod and corpus_test.go from another fixture.", path.Join(e.Name(), mod), f)
 			}
 		}
 		pkgs, ok := fixturePackages[e.Name()]
@@ -39,14 +41,17 @@ func TestFixtureRegistries(t *testing.T) {
 			t.Run(e.Name()+"/"+p.dir, func(t *testing.T) {
 				t.Parallel()
 				s := newSandbox(t, e.Name())
-				reg := filepath.Join(p.dir, "testdata", "hypercase.json")
+				reg := goRegistry(t, p.dir)
 				if err := os.Remove(s.path(reg)); err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)
 				}
 				s.run(p.dir, p.registration, true)
 				got := s.read(reg)
-				committed := filepath.Join("testdata", "fixtures", e.Name(), reg)
+				committed := filepath.Join("testdata", "fixtures", e.Name(), filepath.FromSlash(reg))
 				if os.Getenv(transcriptsVar) == "1" {
+					if err := os.MkdirAll(filepath.Dir(committed), 0o755); err != nil {
+						t.Fatal(err)
+					}
 					if err := os.WriteFile(committed, got, 0o644); err != nil {
 						t.Fatal(err)
 					}

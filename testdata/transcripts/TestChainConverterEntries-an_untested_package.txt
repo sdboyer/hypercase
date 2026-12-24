@@ -41,11 +41,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
 PASS
-$ edit b/testdata/hypercase.json  # b's registry records another description for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another description for import
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # chain-a
-    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
-        Delete it, or restore the package's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
+        Delete it, or restore its harness's tests.
     what ran, in order:
         import ran
         parse ran on prices

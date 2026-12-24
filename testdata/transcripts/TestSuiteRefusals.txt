@@ -19,7 +19,7 @@ panic: hypercase: Register was given hypercase.Root a second time, with "b". A p
 [stack]
 [exit 2]
 $ go test  # bad-root
-panic: hypercase: hypercase.Root was given "/abs", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
+panic: hypercase: hypercase.Root was given "/abs", which is not a clean slash path relative to the module root, such as walkthrough/step05, or .. for the directory above it. Pass the corpus root's path.
 [stack]
 [exit 2]
 $ go test  # two-root-packages

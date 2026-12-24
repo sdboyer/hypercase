@@ -18,9 +18,9 @@ impl Runner {
     /// ownRegistry.
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
-            lang: LANG.rust.to_owned(),
+            harness: self.harness.clone(),
+            test_files: self.test_files.clone(),
             update_var: self.update_var.clone(),
-            corpus_root: self.root.clone(),
             root_package: self.root_package,
             codes: self.hooks.codes.is_some(),
             positions: self.hooks.positions.is_some(),
@@ -156,30 +156,36 @@ fn go_type_name(t: Ty) -> String {
 }
 
 impl Runner {
-    /// Compares the package's registry, testdata/hypercase.json, with what
-    /// it registered, like a golden, and an update writes it. A temp file
-    /// beside it, left by a write that was cut short, fails every run. Go:
-    /// checkRegistry.
+    /// Compares the package's registry, under the corpus root at
+    /// `testdata/hypercase/rust/`, named by the package's path from there,
+    /// with what it registered, like a golden, and an update writes it. In
+    /// an update, a temp file of its own registry beside it, left by a write
+    /// that was cut short, fails the run, and another harness's temp file
+    /// there is passed over, since it may be a write still running. A
+    /// normal run's reading of the registries refuses every temp file
+    /// there. Go: checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
-        let dir = self.abs(&self.pkg.testdata());
-        let entries = match osfs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(err) => {
-                if !err.is_not_exist() {
-                    t.error(format_args!("reading {}: {}", self.rel(&dir), err));
+        let p = self.under_root(&registry::path_of(LANG.rust, &self.harness));
+        let dir = jenny::fs::dir(&p);
+        if self.update {
+            let entries = match osfs::read_dir(&dir) {
+                Ok(entries) => entries,
+                Err(err) => {
+                    if !err.is_not_exist() {
+                        t.error(format_args!("reading {}: {}", self.rel(&dir), err));
+                    }
+                    Vec::new()
                 }
-                Vec::new()
-            }
-        };
-        for e in &entries {
-            if archive::is_temp(e.name()) {
-                t.error(format_args!(
-                    "{} is a temp file left by a write that was cut short.\nDelete it.",
-                    self.rel(&jenny::fs::join(&[dir.as_str(), e.name()]))
-                ));
+            };
+            for e in &entries {
+                if archive::is_temp_of(e.name(), &jenny::fs::base(&p)) {
+                    t.error(format_args!(
+                        "{} is a temp file left by a write that was cut short.\nDelete it.",
+                        self.rel(&jenny::fs::join(&[dir.as_str(), e.name()]))
+                    ));
+                }
             }
         }
-        let p = self.abs(&registry::path_of(&self.pkg));
         let want = self.own_registry().marshal();
         let got = match osfs::read_file(&p) {
             Ok(got) => Some(got),

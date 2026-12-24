@@ -65,6 +65,7 @@ var rawRegistrations = map[string]func(){
 		))
 	},
 	"raw-pkg-a": func() { hypercase.Register(project, rootPkg, rawEcho) },
+	"apart-go":  func() { hypercase.Register(project, hypercase.Root(".."), rootPkg, rawEcho) },
 	"raw-pkg-b": func() { hypercase.Register(project, rawShout) },
 
 	// A suite over the raw input view beside a corpus type of another
@@ -79,6 +80,7 @@ var rawRegistrations = map[string]func(){
 	"raw-no-corpus":  func() { hypercase.Register(project, withCorpus(rawEcho, "")) },
 	"raw-bad-corpus": func() { hypercase.Register(project, withCorpus(rawEcho, "Script")) },
 	"raw-checks":     func() { hypercase.Register(project, withCorpus(rawEcho, "checks")) },
+	"raw-hypercase":  func() { hypercase.Register(project, withCorpus(rawEcho, "hypercase")) },
 	"raw-of-type":    func() { hypercase.Register(project, scriptType, rawEcho) },
 	"raw-of-type-calls": func() {
 		hypercase.Register(project, rawEcho)

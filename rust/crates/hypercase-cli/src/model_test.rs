@@ -11,8 +11,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::sheets;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, marshal, module, module_registry,
-    must_root, ok, revisions, suite, with_tests,
+    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, module, module_registry, ok, reg_at,
+    reg_path, revisions, suite, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -38,7 +38,7 @@ fn test_page_states() {
             "-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -113,7 +113,7 @@ fn test_page_rows() {
         out(&InputId::BASE)
     );
     let mut files = module(&[("x", &x), ("x-and", &x_and)]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -150,7 +150,7 @@ fn test_two_corpora() {
         "x",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    a.insert(reg_path("."), reg_at(".", &reg));
     a.insert(
         "testdata/csv/x.txtar".to_owned(),
         mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n"),
@@ -159,10 +159,7 @@ fn test_two_corpora() {
         "x",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nfailed\n",
     )]);
-    b.insert(
-        "testdata/hypercase.json".to_owned(),
-        a["testdata/hypercase.json"].clone(),
-    );
+    b.insert(reg_path("."), a[&reg_path(".")].clone());
     b.insert(
         "testdata/csv/x.txtar".to_owned(),
         mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\nfailed\n"),
@@ -179,16 +176,16 @@ fn test_two_corpora() {
 }
 
 /// Go: TestTwoRoots. Two corpus roots in one workspace. Each root's report
-/// merges only the registries that record it, and shows only its own
-/// cases. --root names the second root, relative to the current directory.
+/// merges only the registries in its own testdata/hypercase/, and shows
+/// only its own cases. Run in a corpus root, the report finds it; --root
+/// names the second root, relative to the current directory.
 #[test]
 fn test_two_roots() {
     let root = |dir: &str, archive: &str, desc: &str| {
         let mut reg = module_registry();
-        reg.corpus_root = must_root(dir);
         reg.suites = vec![suite("calc", desc, "sheet")];
         let mut files = BTreeMap::from([
-            (format!("{dir}/testdata/hypercase.json"), marshal(&reg)),
+            (format!("{dir}/{}", reg_path(".")), reg_at(".", &reg)),
             (
                 format!("{dir}/testdata/sheet/{archive}"),
                 mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"),
@@ -299,7 +296,7 @@ fn test_corpus_missing() {
         1,
         &["report", &c[1], &c[0]],
         &[&format!(
-            "hypercase report: no registry records the corpus root . at {}, though some do at {}, and the report shows the corpus at its second revision.\n",
+            "hypercase report: no registry is in testdata/hypercase/ at {}, though some are at {}, and the report shows the corpus at its second revision.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n",
             c[0], c[1]
         )],
     );
@@ -317,7 +314,7 @@ fn test_corpus_missing() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: no registry records the corpus root . at {}, though some do at {},",
+            "hypercase report: no registry is in testdata/hypercase/ at {}, though some are at {},",
             c[1], c[0]
         )],
     );
@@ -354,7 +351,7 @@ fn test_problems() {
             "-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     let g = Repo::new();
     let mut c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -573,8 +570,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "0998bdde81c0b00670ec3d1147ae5868ef639a56";
-    const GO_B: &str = "d09313d32b7193359489d8a9109ac176b8bde79e";
+    const GO_A: &str = "d67dc5c2bdf16668bd416b79273c1783cb4602e6";
+    const GO_B: &str = "255782d18cb4230f6ce44377dbb31341d7240421";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -728,9 +725,9 @@ fn test_page_descriptions() {
             ),
         ),
     ]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
+    a.insert(reg_path("."), reg_at(".", &ra));
     let mut b = module(&[("kept", &kept("b"))]);
-    b.insert("testdata/hypercase.json".to_owned(), marshal(&rb));
+    b.insert(reg_path("."), reg_at(".", &rb));
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -829,7 +826,7 @@ fn test_page_products() {
         .product_files
         .push(output("notes/*", "A note, only at a.", INPUTS_FUNC));
     let mut a = product_module(&[("x", &X.replace('V', "4"))]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
+    a.insert(reg_path("."), reg_at(".", &ra));
     let mut b = product_module(&[("x", &X.replace('V', "5"))]);
     b.insert(
         "testdata/sheet/y.txtar".to_owned(),

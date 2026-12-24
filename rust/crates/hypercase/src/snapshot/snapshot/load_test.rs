@@ -17,9 +17,7 @@ use super::{create, extract, load, rewrite_inputs};
 use crate::archive::{self, Name};
 use crate::decl::{CorpusType, Type};
 use crate::internal::registry::{self, Registry};
-use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
-use crate::toolchain::LANG;
 
 /// Every file of a tree, by path. Go: files.
 #[track_caller]
@@ -140,9 +138,8 @@ fn test_testdata_corpus() {
     let module = new_bare_module(&t);
     write_registry_of(
         &module,
+        "corp",
         &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: typ.dir.as_str().to_owned(),
                 ..registry::Type::default()

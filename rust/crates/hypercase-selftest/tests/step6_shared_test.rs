@@ -109,7 +109,7 @@ fn test_root_check_converters() {
         let r = s.normal("ladder-a-useonly", &[]);
         s.fails(
             &r,
-            &["the converter parse is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use."],
+            &["the converter parse/rust is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use."],
         );
 
         // ., ./b and ./c own parse: one rename or removal leaves two owners.
@@ -176,7 +176,7 @@ fn test_root_check_used_path() {
             let r = s.normal("ladder-a-paths", &[]);
             s.fails(
                 &r,
-                &["the converter resolve is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."],
+                &["the converter resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."],
             );
             let n = r.count(" is used by ");
             if n != 1 {
@@ -238,7 +238,7 @@ fn test_root_check_converter_owner_untested() {
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let refused_b = untested_refusal("b/testdata/hypercase.json");
+        let refused_b = untested_refusal("testdata/hypercase/rust/b.json");
         let r = s.normal("ladder-a", &[]);
         s.fails(&r, &[&refused_b]);
         s.lacks(
@@ -247,7 +247,8 @@ fn test_root_check_converter_owner_untested() {
         );
 
         // The root package uses parse, which only b's registry owns.
-        let logged_b = update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]);
+        let logged_b =
+            update_refusal(&[&format!("testdata/hypercase/rust/b.json: {UNTESTED_WHY}")]);
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         s.contains(&r, &[&logged_b]);
@@ -255,7 +256,7 @@ fn test_root_check_converter_owner_untested() {
         s.fails(&r, &[&refused_b]);
         s.lacks(
             &r,
-            &["the converter parse is used by", "no registry claims"],
+            &["the converter parse/rust is used by", "no registry claims"],
         );
 
         // A second package's registry owns parse too, and loses its tests.
@@ -267,9 +268,12 @@ fn test_root_check_converter_owner_untested() {
         let r = s.normal("ladder-a-useonly", &[]);
         s.fails(
             &r,
-            &[&refused_b, &untested_refusal("c/testdata/hypercase.json")],
+            &[
+                &refused_b,
+                &untested_refusal("testdata/hypercase/rust/c.json"),
+            ],
         );
-        s.lacks(&r, &["the converter parse is used by"]);
+        s.lacks(&r, &["the converter parse/rust is used by"]);
         s.done();
     });
 }
@@ -294,12 +298,12 @@ fn test_root_check_converter_used_untested() {
         let r = s.normal("root-only", &[]);
         s.fails(
             &r,
-            &["the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere."],
+            &["the converter parse/rust is used by ./b, and no package owns it, so its error is recorded nowhere."],
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
         s.lacks(&r, &["the converter parse", "no registry claims"]);
         s.done();
     });
@@ -336,7 +340,7 @@ fn test_root_check_converter_suite_name() {
         s.lacks(
             &r,
             &[
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
                 "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
             ],
         );
@@ -353,7 +357,7 @@ fn test_root_check_converter_suite_name() {
                 "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.",
             )],
         );
-        s.lacks(&r, &["all but one", "the converter parse is used by"]);
+        s.lacks(&r, &["all but one", "the converter parse/rust is used by"]);
 
         // The root package owns parse, and its update fails on what b's suite
         // wrote under the same name.
@@ -370,7 +374,10 @@ fn test_root_check_converter_suite_name() {
                 "Rename the suite or the converter, or remove one.",
             )],
         );
-        s.lacks(&r, &["hypercase.Use", "the converter parse is used by"]);
+        s.lacks(
+            &r,
+            &["hypercase.Use", "the converter parse/rust is used by"],
+        );
         s.done();
     });
 }
@@ -389,13 +396,13 @@ fn test_root_check_converter_suite_name_untested() {
         let r = s.run("c", "ladder-b-owns", true, &[]);
         s.passes(&r);
         s.remove(&tests_of("c"), "remove c's tests, and leave its registry");
-        let refused_c = untested_refusal("c/testdata/hypercase.json");
+        let refused_c = untested_refusal("testdata/hypercase/rust/c.json");
         let r = s.run("b", "ladder-b-suite", true, &[]);
         s.passes(&r);
         s.contains(
             &r,
             &[&update_refusal(&[&format!(
-                "c/testdata/hypercase.json: {UNTESTED_WHY}"
+                "testdata/hypercase/rust/c.json: {UNTESTED_WHY}"
             )])],
         );
         let r = s.normal("ladder-a-useonly", &[]);
@@ -404,7 +411,7 @@ fn test_root_check_converter_suite_name_untested() {
             &r,
             &[
                 "Converters share the suites' test names",
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
             ],
         );
         s.done();
@@ -480,7 +487,7 @@ fn test_root_check_converter_suite_name_many() {
             &[
                 "Test names are unique per language per corpus root, and one package owns each test.",
                 "hypercase.Use in place of hypercase.Own",
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
             ],
         );
 
@@ -515,7 +522,11 @@ const STALE_REGISTRY: &str = " If they register one declaration already, a regis
 /// Two corpus types of one directory under one corpus root are registries
 /// that disagree, which fails the run. Once the package of one loses its
 /// tests, the run refuses its registry, and says nothing of the types.
-/// Under two roots, neither refuses.
+/// Under two roots, neither refuses: once b runs over the corpus root
+/// other, its update writes its registry there. The one it left under the
+/// workspace-root corpus is no update's to rewrite, and b still has tests,
+/// so it keeps the disagreement until it is deleted. What becomes of that
+/// registry waits on hypercase#245.
 #[test]
 fn test_root_check_corpus_types() {
     run("TestRootCheckCorpusTypes", || {
@@ -526,7 +537,7 @@ fn test_root_check_corpus_types() {
         s.passes(&r);
         let two_types = disagree(
             &format!(
-                "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {GRID_TYPE}: \"A grid, in the script directory.\"\nAn archive's directory gives its type."
+                "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {GRID_TYPE}: \"A grid, in the script directory.\"\nAn archive's directory gives its type."
             ),
             &format!(
                 "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
@@ -536,10 +547,22 @@ fn test_root_check_corpus_types() {
         s.fails(&r, &[&two_types]);
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("ladder-a", &[]);
-        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
         s.lacks(&r, &["two different corpus types"]);
         s.write_package_tests("b", "restore b's tests");
+        std::fs::create_dir(s.path("other"))
+            .unwrap_or_else(|e| panic!("making the directory other: {e}"));
+        s.note("other is a directory, the corpus root b's registration names");
         s.run("b", "ladder-b-grid-other", true, &[]);
+        if !s.exists("other/testdata/hypercase/rust/..~b.json") {
+            s.error("b's update wrote no registry under the corpus root other");
+        }
+        let r = s.normal("ladder-a", &[]);
+        s.fails(&r, &[&two_types]);
+        s.remove(
+            "testdata/hypercase/rust/b.json",
+            "the registry b left under the workspace-root corpus, which it no longer runs over",
+        );
         let r = s.normal("ladder-a", &[]);
         s.lacks(&r, &["two different corpus types"]);
         s.done();

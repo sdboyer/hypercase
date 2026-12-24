@@ -316,7 +316,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-errs
 FAIL
 [exit 1]
 $ go test  # hyp-predicate-panics
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -533,7 +533,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-panics
 FAIL
 [exit 1]
 $ go test  # hyp-predicate-no-polarity
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -720,7 +720,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity
 FAIL
 [exit 1]
 $ go test  # hyp-classifies-none
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
               {
                 "name": "circular",
                 "description": "Some cell refers back to itself, directly or through other cells."
@@ -941,7 +941,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-classifies-none
 FAIL
 [exit 1]
 $ go test  # hyp-stopped-off-path
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
               {
                 "name": "circular",
                 "description": "Some cell refers back to itself, directly or through other cells."
@@ -1152,7 +1152,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-stopped-off-path
 FAIL
 [exit 1]
 $ go test  # hyp-own-unknown
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                   }
                 ],
                 "classifier": null
@@ -1355,7 +1355,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-own-unknown
 FAIL
 [exit 1]
 $ go test  # hyp-mixed
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                   }
                 ],
                 "classifier": null
@@ -1555,7 +1555,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-mixed
 FAIL
 [exit 1]
 $ go test  # hyp-unknown-test
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                       "p": "passed",
                       "antiP": "",
                       "sameOutcome": false
@@ -1816,7 +1816,7 @@ FAIL
 [exit 1]
 $ edit testdata/cells/missing.txtar  # state circular of a sheet whose formulas make no cycle
 $ go test  # hyp
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {

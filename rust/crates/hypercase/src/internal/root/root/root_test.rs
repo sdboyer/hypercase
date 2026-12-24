@@ -5,13 +5,18 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, NestedError, SkippedError, archive_file, archive_name, cut_testdata, find,
-    find_workspace, has_workspace_table, ignored, is_testdata, is_workspace_dir, lock_in,
-    package_of, packages, parse_corpus_root, rel, test_paths, testdata_in, workspace,
+    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, OutsideTestError, REGISTRIES, REGISTRY_EXT,
+    SkippedError, TEST_STEM, TESTDATA, TestFilesError, TestTable, TestTargets, UnreadError,
+    archive_file, archive_name, compare_harness, corpus, corpus_root_of, cut_testdata,
+    find_corpus_root, find_workspace, harness_of_file, has_workspace_table, ignored,
+    is_corpus_root, is_corpus_root_dir, is_testdata, lock_in, on_disk, package_of,
+    parse_corpus_root, parse_harness, rel, repo_on_disk, root_harness, test_files, test_targets,
+    testdata_in, workspace, workspace_edition,
 };
+use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, eval, mkdir_all, write};
-use crate::toolchain::NESTED_WHY;
+use crate::toolchain::{NESTED_WHY, TEST_FILES};
 
 const WORKSPACE: &str = "[workspace]\nmembers = []\n";
 const PACKAGE: &str = "[package]\nname = \"x\"\n";
@@ -43,15 +48,6 @@ fn test_workspace() {
         rel(dir.path(), &jenny::fs::join(&[&deep, "x.txtar"])),
         "a/b/c/x.txtar",
         "rel"
-    );
-    let ab = dir.join("a/b");
-    let (top, ab) = (
-        is_workspace_dir(dir.path()).expect("the workspace root's manifest read"),
-        is_workspace_dir(&ab).expect("no manifest to read"),
-    );
-    assert!(
-        top && !ab,
-        "is_workspace_dir: got {top} for the workspace root and {ab} for a directory whose Cargo.toml is a directory; want true and false"
     );
 }
 
@@ -230,12 +226,11 @@ impl jenny::fs::Fs for Unreadable {
     }
 }
 
-/// A manifest that exists and can't be read is an error for each reader
+/// A manifest that exists and can't be read is an error for the reader
 /// that asks whether its directory is a workspace's root, not a directory
-/// that is none: packages, package_of and within fail with it, where taking
-/// it for no workspace would make a package of a nested workspace's
-/// directory and find the corpus root in the outer workspace. Go has no
-/// such error, as IsModule reads no go.mod.
+/// that is none: package_of fails with it, where taking it for no
+/// workspace would make a package of a nested workspace's directory. Go
+/// has no such error, as IsModule reads no go.mod.
 #[test]
 fn test_unreadable_manifest() {
     let fsys = Unreadable {
@@ -246,61 +241,154 @@ fn test_unreadable_manifest() {
         ]),
         unreadable: &["a/n/Cargo.toml"],
     };
-    let want = "open a/n/Cargo.toml: permission denied";
-    let (pkgs, err) = packages(&fsys);
-    assert_eq!(
-        (
-            pkgs.iter().map(|p| p.dir().to_owned()).collect::<Vec<_>>(),
-            err.map(|e| e.to_string())
-        ),
-        (vec![".".to_owned(), "a".to_owned()], Some(want.to_owned())),
-        "packages"
-    );
     assert_eq!(
         package_of(&fsys, "a/n/d").map_err(|e| e.to_string()),
-        Err(want.to_owned()),
+        Err("open a/n/Cargo.toml: permission denied".to_owned()),
         "package_of"
-    );
-    let root = parse_corpus_root("a/n/d").expect("a corpus root");
-    assert_eq!(
-        root.within(&fsys).map_err(|e| e.to_string()),
-        Err(want.to_owned()),
-        "within"
     );
 }
 
-/// The package directories are where hypercase reads registries, whether
-/// or not they have manifests, and nowhere else: not below a directory named
-/// testdata or target, nor in a nested workspace. A package's manifest under
-/// the workspace's is no nested workspace. package_of accepts each of them,
-/// and refuses each directory packages leaves out, saying which directory
-/// hypercase skips, and why. Go: TestPackages, whose directories
-/// named vendor are named target here, and whose directories whose names
-/// start with . or _, which Cargo doesn't skip, are packages here.
+/// A corpus root is a directory whose `testdata/hypercase/` is a
+/// directory, whatever language's registries are in it, and a directory's
+/// corpus root is the nearest one from it upward. A directory named
+/// hypercase anywhere else marks none, nor does a file at
+/// `testdata/hypercase`. A tree with none above a directory gives none.
+/// Go: TestFindCorpusRoot.
 #[test]
-fn test_packages() {
+fn test_find_corpus_root() {
+    let files = [
+        ("testdata/hypercase/go/..json", ""),
+        ("a/b/c/x.txt", ""),
+        ("go/testdata/hypercase/rust/x.json", ""),
+        ("go/sheet/x.txt", ""),
+        ("go/testdata/sheet/x.txtar", ""),
+        ("empty/testdata/hypercase/.keep", ""),
+        ("empty/p/x.txt", ""),
+        ("file/testdata/hypercase", ""), // a file, which marks no corpus root
+        ("file/p/x.txt", ""),
+        ("named/hypercase/go/..json", ""), // no testdata/ above it
+        ("named/p/x.txt", ""),
+        ("deep/testdata/x/testdata/hypercase/x", ""),
+    ];
+    let fsys = map_fs(&files);
+    for (dir, want) in [
+        (".", "."),
+        ("a/b/c", "."),
+        ("go", "go"),
+        ("go/sheet", "go"),
+        ("go/testdata/sheet", "go"),
+        ("empty/p", "empty"),
+        ("file/p", "."),
+        ("named/p", "."),
+        ("deep/testdata/x", "deep/testdata/x"),
+    ] {
+        assert_eq!(
+            find_corpus_root(&fsys, dir).as_deref(),
+            Some(want),
+            "find_corpus_root({dir})"
+        );
+    }
+    for d in [".", "go", "empty", "deep/testdata/x"] {
+        assert!(is_corpus_root(&fsys, d), "is_corpus_root({d}) = false");
+    }
+    for d in ["a", "file", "named", "deep", "missing"] {
+        assert!(!is_corpus_root(&fsys, d), "is_corpus_root({d}) = true");
+    }
+    // The tree less the corpus root's registries, the first file.
+    let fsys = map_fs(&files[1..]);
+    assert_eq!(
+        find_corpus_root(&fsys, "a/b/c"),
+        None,
+        "find_corpus_root with no corpus root above"
+    );
+}
+
+/// On disk, a directory's corpus root is the nearest one from it upward,
+/// as find_corpus_root finds it in a tree, and a directory with none above
+/// it has none. Go: TestCorpusRootOf.
+#[test]
+fn test_corpus_root_of() {
+    let dir = TempDir::new();
+    for d in [
+        "testdata/hypercase/go",
+        "a/b",
+        "go/testdata/hypercase",
+        "go/sheet",
+    ] {
+        mkdir_all(&dir.join(d));
+    }
+    for (from, want) in [("a/b", "."), (".", "."), ("go/sheet", "go"), ("go", "go")] {
+        let got = corpus_root_of(&dir.join(from))
+            .unwrap_or_else(|err| panic!("corpus_root_of({from}): {err}"))
+            .unwrap_or_else(|| panic!("corpus_root_of({from}) found none"));
+        assert_eq!(eval(&got), eval(&dir.join(want)), "corpus_root_of({from})");
+    }
+    assert!(
+        is_corpus_root_dir(&dir.join("go")) && !is_corpus_root_dir(&dir.join("a")),
+        "is_corpus_root_dir: want true for go and false for a"
+    );
+    let lone = TempDir::new();
+    assert_eq!(
+        corpus_root_of(lone.path()).map_err(|e| e.to_string()),
+        Ok(None),
+        "corpus_root_of of a temp dir with no corpus root above it"
+    );
+}
+
+/// On disk, a directory is read from the top of its git repository, the
+/// nearest directory from it upward with a .git, a directory or a file, as
+/// git finds a working tree's top, and its path is from there. A directory
+/// in no repository is read from its volume's root, as on_disk reads it.
+/// Go: TestRepoOnDisk.
+#[test]
+fn test_repo_on_disk() {
+    let dir = TempDir::new();
+    for d in ["r/.git", "r/a/b", "r/s/c"] {
+        mkdir_all(&dir.join(d));
+    }
+    write(&dir.join("r/s/.git"), b"gitdir: ../.git/modules/s\n");
+    for (from, top, want_rel) in [
+        ("r/a/b", "r", "a/b"),
+        ("r", "r", "."),
+        ("r/s/c", "r/s", "c"),
+        ("r/s", "r/s", "."),
+    ] {
+        let (got_top, got_rel) = repo_on_disk(&dir.join(from))
+            .unwrap_or_else(|err| panic!("repo_on_disk({from}): {err}"));
+        assert!(
+            eval(&got_top) == eval(&dir.join(top)) && got_rel == want_rel,
+            "repo_on_disk({from}) = {got_top}, {got_rel}; want {top}, {want_rel}"
+        );
+    }
+    let none = TempDir::new();
+    let got = repo_on_disk(none.path()).map_err(|e| e.to_string());
+    let want = on_disk(none.path()).map_err(|e| e.to_string());
+    assert!(
+        got.is_ok() && got == want,
+        "repo_on_disk of a temp dir in no repository = {got:?}; want on_disk's {want:?}"
+    );
+}
+
+/// A Rust run registers only in a package where the readers' walk goes,
+/// whether or not it has a manifest, and nowhere else: not below a
+/// directory named testdata, target or whose name starts with ., nor in a
+/// nested workspace. A package's manifest under the workspace's is no
+/// nested workspace. package_of refuses each of those, saying which
+/// directory hypercase registers no package in, and why. Go: TestPackageOf,
+/// whose directories named vendor are named target here, and whose
+/// directories whose names start with _, which Cargo doesn't skip, are
+/// packages here.
+#[test]
+fn test_package_of() {
     let fsys = map_fs(&[
         ("Cargo.toml", WORKSPACE),
         ("a/b/x.rs", ""),
-        ("a/empty/.keep", ""),
-        ("testdata/c/x.rs", ""),
-        ("target/v/x.rs", ""),
-        (".hidden/x.rs", ""),
-        ("_skip/x.rs", ""),
-        ("a/target/x.rs", ""),
         ("nested/Cargo.toml", WORKSPACE),
-        ("nested/p/x.rs", ""),
         ("member/Cargo.toml", PACKAGE),
         ("dirmod/Cargo.toml/x", ""), // a directory named Cargo.toml makes no workspace
     ]);
-    let (got, err) = packages(&fsys);
-    if let Some(err) = err {
-        panic!("{err}");
-    }
-    let dirs: Vec<&str> = got.iter().map(|p| p.dir()).collect();
-    let want = [
+    for d in [
         ".",
-        ".hidden",
         "_skip",
         "a",
         "a/b",
@@ -308,9 +396,7 @@ fn test_packages() {
         "dirmod",
         "dirmod/Cargo.toml",
         "member",
-    ];
-    assert_eq!(dirs, want, "packages");
-    for d in want {
+    ] {
         match package_of(&fsys, d) {
             Ok(p) if p.dir() == d => {}
             got => panic!(
@@ -320,11 +406,14 @@ fn test_packages() {
         }
     }
     let named = |n: &str| format!("it skips each directory named {n}");
+    let dot = "it skips each directory whose name starts with .".to_owned();
     for (dir, skip, why) in [
         ("testdata", "testdata", named("testdata")),
         ("testdata/c", "testdata", named("testdata")),
         ("target/v", "target", named("target")),
         ("a/target", "a/target", named("target")),
+        (".hidden", ".hidden", dot.clone()),
+        ("a/.x/p", "a/.x", dot),
         ("nested", "nested", NESTED_WHY.rust.to_owned()),
         ("nested/p", "nested", NESTED_WHY.rust.to_owned()),
     ] {
@@ -345,8 +434,8 @@ fn test_packages() {
     }
 }
 
-/// The refusal names the directory hypercase skips, and the
-/// package's, when it is below that one. Go: TestSkippedError.
+/// The refusal names the directory where hypercase registers no package,
+/// and the package's, when it is below that one. Go: TestSkippedError.
 #[test]
 fn test_skipped_error() {
     for (e, want) in [
@@ -356,7 +445,7 @@ fn test_skipped_error() {
                 skip: "target".to_owned(),
                 why: "it skips each directory named target".to_owned(),
             },
-            "hypercase reads no registry in target: it skips each directory named target",
+            "hypercase registers no package in target: it skips each directory named target",
         ),
         (
             SkippedError {
@@ -364,11 +453,149 @@ fn test_skipped_error() {
                 skip: "testdata".to_owned(),
                 why: "it skips each directory named testdata".to_owned(),
             },
-            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+            "hypercase registers no package in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
         assert_eq!(e.to_string(), want);
     }
+}
+
+/// A struct with a harness, as a registry has one.
+#[derive(Debug, Deserialize, Serialize)]
+struct WithHarness {
+    harness: Harness,
+}
+
+/// A harness is a clean slash path from its corpus root, which may start
+/// with `..`, and has no `~`, and nothing else is, whether parsed or
+/// decoded. It encodes as its path, and reads back as itself. Its
+/// registry's file is named by its path, each `/` written `~`, then
+/// `.json`, and the name reads back as the harness; a name that is no
+/// harness's file reads as none. Go: TestParseHarness.
+#[test]
+fn test_parse_harness() {
+    for (dir, file, up) in [
+        (".", "..json", 0),
+        ("a", "a.json", 0),
+        ("cmd/sheet", "cmd~sheet.json", 0),
+        ("..", "...json", 1),
+        ("../go", "..~go.json", 1),
+        ("../../go/sheet", "..~..~go~sheet.json", 2),
+        ("_x/.y/testdata", "_x~.y~testdata.json", 0),
+        ("a.json", "a.json.json", 0),
+    ] {
+        let h = parse_harness(dir).unwrap_or_else(|err| panic!("parse_harness({dir:?}): {err}"));
+        assert_eq!(
+            (h.dir(), h.to_string().as_str(), h.up()),
+            (dir, dir, up),
+            "parse_harness({dir:?})"
+        );
+        let data = serde_json::to_string(&WithHarness { harness: h.clone() })
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(
+            data,
+            format!(r#"{{"harness":"{dir}"}}"#),
+            "the harness {dir} encodes"
+        );
+        let back: WithHarness =
+            serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {dir:?}: {err}"));
+        assert_eq!(back.harness, h, "the harness {dir} read back");
+        assert_eq!(h.file(), file, "the harness {dir}'s registry's name");
+        assert_eq!(harness_of_file(file), Some(h), "harness_of_file({file})");
+    }
+    assert_eq!(root_harness().dir(), ".", "root_harness");
+    for s in ["", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b"] {
+        let want = format!(
+            "{s:?} is no clean slash path from the corpus root, such as cmd/sheet or ../go"
+        );
+        match parse_harness(s) {
+            Err(err) if err.to_string() == want => {}
+            got => panic!(
+                "parse_harness({s:?}) = {:?}; want it refused: {want}",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+        // serde_json adds where in the JSON it failed, where Go's
+        // encoding/json gives the error alone.
+        match serde_json::from_str::<WithHarness>(&format!(r#"{{"harness": "{s}"}}"#)) {
+            Err(err) if err.to_string().starts_with(&want) => {}
+            got => panic!("decoding {s:?} = {got:?}; want it refused: {want}"),
+        }
+    }
+    assert_eq!(
+        parse_harness("a~b/c").map_err(|e| e.to_string()),
+        Err(r#""a~b/c" has a ~, which the name of a registry's file writes for each /"#.to_owned()),
+        "parse_harness(a~b/c)"
+    );
+    for name in [
+        "a",
+        "a.txt",
+        ".json",
+        "~a.json",
+        "a~~b.json",
+        "a~.json",
+        "a~..~b.json",
+        "..~.json",
+        "README.md",
+    ] {
+        assert_eq!(harness_of_file(name), None, "harness_of_file({name})");
+    }
+    assert_eq!(
+        root_harness().findings(),
+        "testdata/checks",
+        "the root harness's findings"
+    );
+    let go = parse_harness("../go").unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        go.findings(),
+        "../go/testdata/checks",
+        "the harness ../go's findings"
+    );
+    let d: WithHarness =
+        serde_json::from_str(r#"{"harness": null}"#).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(d.harness, Harness::default(), "decoding null");
+    assert_eq!(
+        FILE_RULE,
+        format!(
+            "its harness's path from the corpus root, each / written {FILE_SEP}, then {REGISTRY_EXT}"
+        ),
+        "FILE_RULE"
+    );
+}
+
+/// Harnesses are ordered by their paths, a name at a time, as a walk of
+/// the tree meets them. Go: TestCompareHarness.
+#[test]
+fn test_compare_harness() {
+    let mut hs: Vec<Harness> = [
+        "cmd-x",
+        "cmd/sheet",
+        "..",
+        "cmd",
+        ".",
+        "../go",
+        "a/b/c",
+        "a/b",
+    ]
+    .into_iter()
+    .map(|s| parse_harness(s).unwrap_or_else(|err| panic!("{err}")))
+    .collect();
+    hs.sort_by(compare_harness);
+    let got: Vec<&str> = hs.iter().map(Harness::dir).collect();
+    assert_eq!(
+        got,
+        [
+            ".",
+            "..",
+            "../go",
+            "a/b",
+            "a/b/c",
+            "cmd",
+            "cmd/sheet",
+            "cmd-x"
+        ],
+        "sorted"
+    );
 }
 
 /// A package's testdata/ and findings directory, from the workspace root.
@@ -389,20 +616,21 @@ fn test_pkg_paths() {
     }
 }
 
-/// A struct with a corpus root, as a registry has one.
-#[derive(Debug, Deserialize, Serialize)]
-struct WithRoot {
-    root: CorpusRoot,
-}
-
-/// A corpus root is a slash path relative to the workspace root that
-/// [`valid_path`](jenny::fs::valid_path) accepts, and nothing else is,
-/// whether parsed or decoded. It gives back the path it was parsed from, and
-/// encodes as it. Null decodes as none, as Go's decoding leaves a
-/// CorpusRoot it reads null into. Go: TestParseCorpusRoot.
+/// A corpus root is a clean slash path relative to the workspace root,
+/// which may start with `..` for one outside the workspace, and nothing
+/// else is. It gives back the path it was parsed from. Go:
+/// TestParseCorpusRoot.
 #[test]
 fn test_parse_corpus_root() {
-    for s in [".", "sheets", "walkthrough/step05", "_x/.y/testdata"] {
+    for s in [
+        ".",
+        "sheets",
+        "walkthrough/step05",
+        "_x/.y/testdata",
+        "..",
+        "../sheets",
+        "../../a/b",
+    ] {
         let c =
             parse_corpus_root(s).unwrap_or_else(|err| panic!("parse_corpus_root({s:?}): {err}"));
         assert_eq!(
@@ -410,23 +638,12 @@ fn test_parse_corpus_root() {
             (s, s),
             "parse_corpus_root({s:?})"
         );
-        let d: WithRoot = serde_json::from_str(&format!(r#"{{"root": "{s}"}}"#))
-            .unwrap_or_else(|err| panic!("decoding {s:?}: {err}"));
-        assert_eq!(d.root, c, "decoding {s:?}");
-        let data = serde_json::to_string(&c).unwrap_or_else(|err| panic!("{err}"));
-        assert_eq!(data, format!("\"{s}\""), "encoding {s:?}");
     }
     for s in [
-        "",
-        "sheets/",
-        "./sheets",
-        "/sheets",
-        "../sheets",
-        "a//b",
-        "a/./b",
+        "", "sheets/", "./sheets", "/sheets", "a//b", "a/./b", "a/../b", "a/..",
     ] {
         let want = format!(
-            "the corpus root {s:?} isn't a slash path relative to the workspace root, such as walkthrough/step05"
+            "the corpus root {s:?} isn't a clean slash path relative to the workspace root, such as walkthrough/step05 or .."
         );
         match parse_corpus_root(s) {
             Err(err) if err.to_string() == want => {}
@@ -435,12 +652,7 @@ fn test_parse_corpus_root() {
                 got.map_err(|e| e.to_string())
             ),
         }
-        let got = serde_json::from_str::<WithRoot>(&format!(r#"{{"root": "{s}"}}"#));
-        assert!(got.is_err(), "decoding {s:?} = {got:?}; want it refused");
     }
-    let d: WithRoot =
-        serde_json::from_str(r#"{"root": null}"#).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(d.root, CorpusRoot::default(), "decoding null");
     assert_eq!(CorpusRoot::workspace_root().as_str(), ".", "workspace_root");
     assert!(
         CorpusRoot::default() != CorpusRoot::workspace_root(),
@@ -448,8 +660,9 @@ fn test_parse_corpus_root() {
     );
 }
 
-/// A corpus root's testdata/, lock, corpus directories and archives, from
-/// the workspace root, and its lock and testdata/ on disk. Go:
+/// A corpus root's testdata/, lock, corpus directories, archives and
+/// registries, from the workspace root, a corpus's directory from the
+/// corpus root, and its lock and testdata/ on disk. Go:
 /// TestCorpusRootPaths.
 #[test]
 fn test_corpus_root_paths() {
@@ -461,6 +674,7 @@ fn test_corpus_root_paths() {
                 "testdata/.hypercase.lock",
                 "testdata/sheet",
                 "testdata/sheet/twice.txtar",
+                "testdata/hypercase",
             ],
         ),
         (
@@ -470,6 +684,17 @@ fn test_corpus_root_paths() {
                 "walkthrough/step05/testdata/.hypercase.lock",
                 "walkthrough/step05/testdata/sheet",
                 "walkthrough/step05/testdata/sheet/twice.txtar",
+                "walkthrough/step05/testdata/hypercase",
+            ],
+        ),
+        (
+            "..",
+            [
+                "../testdata",
+                "../testdata/.hypercase.lock",
+                "../testdata/sheet",
+                "../testdata/sheet/twice.txtar",
+                "../testdata/hypercase",
             ],
         ),
     ] {
@@ -479,9 +704,16 @@ fn test_corpus_root_paths() {
             c.lock(),
             c.corpus("sheet"),
             c.archive("sheet", "twice"),
+            c.registries(),
         ];
         assert_eq!(got, want, "the corpus root {root}");
     }
+    assert_eq!(corpus("sheet"), "testdata/sheet", "corpus(sheet)");
+    assert_eq!(
+        REGISTRIES,
+        jenny::fs::join(&[TESTDATA, REGISTRIES_DIR]),
+        "REGISTRIES"
+    );
     assert_eq!(lock_in("x/y"), "x/y/testdata/.hypercase.lock", "lock_in");
     assert_eq!(testdata_in("x/y"), "x/y/testdata", "testdata_in");
 }
@@ -501,70 +733,16 @@ fn test_archive_file() {
     }
 }
 
-/// A corpus root lies in the workspace it is relative to, unless it lies
-/// inside a nested one, which the refusal names. A package's manifest is no
-/// nested workspace. find refuses it so on disk, after finding the
-/// package's workspace. Go: TestIn.
-#[test]
-fn test_within() {
-    let fsys = map_fs(&[
-        ("Cargo.toml", WORKSPACE),
-        ("sheets/x.txt", ""),
-        ("sub/Cargo.toml", WORKSPACE),
-        ("sub/c/testdata/x", ""),
-        ("dirmod/Cargo.toml/x", ""),
-        ("dirmod/c/testdata", ""),
-        ("member/Cargo.toml", PACKAGE),
-        ("member/c/testdata/x", ""),
-    ]);
-    for s in [".", "sheets", "missing/below", "dirmod/c", "member/c"] {
-        let c = parse_corpus_root(s).unwrap_or_else(|err| panic!("{err}"));
-        if let Err(err) = c.within(&fsys) {
-            panic!("the corpus root {s}: {err}; want it in the workspace");
-        }
-    }
-    for (root, nested) in [("sub", "sub"), ("sub/c", "sub"), ("sub/c/missing", "sub")] {
-        let c = parse_corpus_root(root).unwrap_or_else(|err| panic!("{err}"));
-        let err = c.within(&fsys).expect_err("a refusal");
-        assert!(
-            err.find::<NestedError>()
-                .is_some_and(|ne| ne.root == c && ne.nested == nested),
-            "the corpus root {root}: {err}; want it refused, inside the workspace at {nested}"
-        );
-    }
-    let c = parse_corpus_root("sub/c").unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(
-        c.within(&fsys).expect_err("a refusal").to_string(),
-        "the corpus root sub/c lies inside the workspace at sub, nested in the workspace the corpus root is relative to",
-        "the refusal"
-    );
-
-    let dir = TempDir::new();
-    for p in ["Cargo.toml", "sub/Cargo.toml"] {
-        write(&dir.join(p), WORKSPACE.as_bytes());
-    }
-    write(&dir.join("a/x.txt"), b"");
-    let a = dir.join("a");
-    let got = find(&a, &c);
-    assert!(
-        got.as_ref()
-            .is_err_and(|err| err.find::<NestedError>().is_some()),
-        "find with a corpus root in a nested workspace = {:?}; want it refused",
-        got.map_err(|e| e.to_string())
-    );
-    let ok = parse_corpus_root("a").unwrap_or_else(|err| panic!("{err}"));
-    let got = find(&a, &ok).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(eval(&got), eval(dir.path()), "find");
-}
-
-/// hypercase skips no directory by its name's first character when it looks
-/// for packages, as cargo test --workspace runs a member whatever its
-/// directory's name, and hypercase's directory in a package or a corpus
-/// root is testdata/, which a path relative to either is below or not. Go:
-/// TestNames, whose Go ignores a name that starts with . or _.
+/// A Rust run registers no package below a directory whose name starts
+/// with ., where the readers' walk doesn't go, and skips no other directory
+/// by its name's first character, as cargo test --workspace runs a member
+/// whatever its directory's name; and hypercase's directory in a package or
+/// a corpus root is testdata/, which a path relative to either is below or
+/// not. Go: TestNames, whose Go ignores a name that starts with . or _.
 #[test]
 fn test_names() {
-    for name in [".x", "_x", "x", "x_", "x.rs"] {
+    assert!(ignored(".x"), "ignored(.x)");
+    for name in ["_x", "x", "x_", "x.rs"] {
         assert!(!ignored(name), "ignored({name})");
     }
     assert!(
@@ -620,7 +798,9 @@ fn test_workspace_none() {
 }
 
 /// The manifests whose lines declare a workspace table, and those that
-/// don't.
+/// don't. A line inside a multi-line string, as a package's description
+/// may have, declares none, whatever it reads as, and a table after the
+/// string is read.
 #[test]
 fn test_has_workspace_table() {
     for m in [
@@ -639,6 +819,7 @@ fn test_has_workspace_table() {
         "\"workspace\" = {}",
         "[package]\nname = \"x\"\n[workspace]",
         "# a comment\nworkspace={}",
+        "[package]\ndescription = \"\"\"\nx\n\"\"\"\n[workspace]",
     ] {
         assert!(
             has_workspace_table(m.as_bytes()),
@@ -657,6 +838,8 @@ fn test_has_workspace_table() {
         "workspace_x = 1",
         "\"workspace.x\" = 1",
         "[dependencies]\nworkspace = \"1\"",
+        "[package]\nname = \"x\"\ndescription = \"\"\"\n[workspace]\nworkspace.members = []\n\"\"\"",
+        "[package]\nname = \"x\"\ndescription = '''\n[workspace]\n'''",
     ] {
         assert!(
             !has_workspace_table(m.as_bytes()),
@@ -665,42 +848,624 @@ fn test_has_workspace_table() {
     }
 }
 
-/// The paths that manifests' lines give their test targets, and those they
-/// don't give.
+/// A [`TestTable`] of `name` and `path`.
+fn table(name: Option<&str>, path: Option<&str>) -> TestTable {
+    TestTable {
+        name: name.map(str::to_owned),
+        path: path.map(str::to_owned),
+    }
+}
+
+/// What manifests' lines say of their test targets: the autotests and
+/// edition keys of the package table, the line of its workspace key, in any
+/// form, and the name and path of each `[[test]]` table, in the forms the
+/// scan reads, and nothing of other tables, or of a line inside a
+/// multi-line string, basic or literal, whatever it reads as. A key that
+/// decides the test targets in another form is refused, by its line.
 #[test]
-fn test_test_paths() {
+fn test_test_targets() {
+    let tables = |ts: Vec<TestTable>| TestTargets {
+        tables: ts,
+        ..TestTargets::default()
+    };
+    let package = |autotests: Option<bool>, edition: Edition| TestTargets {
+        autotests,
+        edition,
+        ..TestTargets::default()
+    };
+    let given = |e: &str| Edition::Given(e.to_owned());
+    let workspace_key = |edition: Edition, line: usize, text: &str| TestTargets {
+        edition,
+        workspace: Some(UnreadError {
+            line,
+            text: text.to_owned(),
+        }),
+        ..TestTargets::default()
+    };
     for (m, want) in [
-        ("", vec![]),
-        ("[package]\nname = \"x\"", vec![]),
-        ("[[test]]\nname = \"it\"", vec![]),
-        ("[[test]]\npath = \"check/it.rs\"", vec!["check/it.rs"]),
-        ("[[test]]\npath = 'check/it.rs'", vec!["check/it.rs"]),
-        ("[[test]]\npath=\"a.rs\" # a comment", vec!["a.rs"]),
-        ("  [[ test ]]\n\tpath = \"a.rs\"", vec!["a.rs"]),
-        ("[[\"test\"]]\npath = \"a.rs\"", vec!["a.rs"]),
+        ("", TestTargets::default()),
+        ("[package]\nname = \"x\"", TestTargets::default()),
+        ("[workspace]\n\n", TestTargets::default()),
+        (
+            "[[test]]\nname = \"it\"",
+            tables(vec![table(Some("it"), None)]),
+        ),
+        (
+            "[[test]]\npath = \"check/it.rs\"",
+            tables(vec![table(None, Some("check/it.rs"))]),
+        ),
+        (
+            "[[test]]\npath = 'check/it.rs'",
+            tables(vec![table(None, Some("check/it.rs"))]),
+        ),
+        (
+            "[[test]]\npath=\"a.rs\" # a comment",
+            tables(vec![table(None, Some("a.rs"))]),
+        ),
+        (
+            "  [[ test ]]\n\tpath = \"a.rs\"",
+            tables(vec![table(None, Some("a.rs"))]),
+        ),
+        (
+            "[[\"test\"]]\npath = \"a.rs\"",
+            tables(vec![table(None, Some("a.rs"))]),
+        ),
         (
             "[[test]]\npath = \"../shared/it.rs\"",
-            vec!["../shared/it.rs"],
+            tables(vec![table(None, Some("../shared/it.rs"))]),
         ),
         (
             "[[test]]\npath = \"a.rs\"\n\n[[test]]\nname = \"b\"\npath = \"b.rs\"",
-            vec!["a.rs", "b.rs"],
+            tables(vec![
+                table(None, Some("a.rs")),
+                table(Some("b"), Some("b.rs")),
+            ]),
         ),
         (
             "[[test]]\nname = \"a\"\n[dependencies]\npath = \"a.rs\"",
-            vec![],
+            tables(vec![table(Some("a"), None)]),
         ),
-        ("[[bench]]\npath = \"a.rs\"", vec![]),
-        ("[[example]]\npath = \"a.rs\"", vec![]),
-        ("[test]\npath = \"a.rs\"", vec![]),
-        ("[[test.x]]\npath = \"a.rs\"", vec![]),
-        ("[[tests]]\npath = \"a.rs\"", vec![]),
-        ("path = \"a.rs\"", vec![]),
-        ("[[test]]\n# path = \"a.rs\"", vec![]),
-        ("[[test]]\npaths = \"a.rs\"", vec![]),
-        ("[[test]]\npath = a.rs", vec![]),
-        ("[[test]]\npath = \"a.rs", vec![]),
+        ("[[bench]]\npath = \"a.rs\"", TestTargets::default()),
+        ("[[example]]\npath = \"a.rs\"", TestTargets::default()),
+        ("[test]\npath = \"a.rs\"", TestTargets::default()),
+        ("[[test.x]]\npath = \"a.rs\"", TestTargets::default()),
+        ("[[tests]]\npath = \"a.rs\"", TestTargets::default()),
+        ("path = \"a.rs\"", TestTargets::default()),
+        (
+            "[dependencies]\ntest = { path = \"x\" }",
+            TestTargets::default(),
+        ),
+        (
+            "[[test]]\n# path = \"a.rs\"",
+            tables(vec![table(None, None)]),
+        ),
+        (
+            "[[test]]\npaths = \"a.rs\"",
+            tables(vec![table(None, None)]),
+        ),
+        (
+            "cargo-features = [\n  \"test\",\n  'package',\n]\n[[test]]\nrequired-features = [\n  \"path\",\n]",
+            tables(vec![table(None, None)]),
+        ),
+        (
+            "[package]\nautotests = false",
+            package(Some(false), Edition::Absent),
+        ),
+        (
+            "[ package ]\nautotests=true # on",
+            package(Some(true), Edition::Absent),
+        ),
+        (
+            "[package.metadata]\nautotests = false",
+            TestTargets::default(),
+        ),
+        ("[lib]\nautotests = false", TestTargets::default()),
+        (
+            "[package]\nedition = \"2021\"",
+            package(None, given("2021")),
+        ),
+        ("[package]\nedition = '2015'", package(None, given("2015"))),
+        (
+            "[package]\nedition.workspace = true",
+            package(None, Edition::Workspace),
+        ),
+        (
+            "[package]\nedition = { workspace = true } # inherited",
+            package(None, Edition::Workspace),
+        ),
+        (
+            "[package]\ndescription = \"\"\"\n[[test]]\npath = \"x\"\n\"\"\"",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = '''\n[[test]]\npath = \"x\"\n'''",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = \"\"\"a\n\\\"\"\"\n'''\n[[test]]\npath = \"x\"\n\"\"\"\n[[test]]\npath = \"a.rs\"",
+            tables(vec![table(None, Some("a.rs"))]),
+        ),
+        (
+            "[package.metadata]\nx = [\"\"\"\n[[test]]\n\"\"\"\", \"\"\"\n[[test]]\npath = \"x\"\n\"\"\"]\n[[test]]\nname = \"it\"",
+            tables(vec![table(Some("it"), None)]),
+        ),
+        (
+            "[package]\ndescription = \"\"\"a\"\"\" # '''\nedition = \"2021\"\nkeywords = ['\"\"\"', \"'''\"]\nautotests = false",
+            package(Some(false), given("2021")),
+        ),
+        (
+            "[package.metadata]\nx = [\"\"\"\na\"\"\", '''\n[[test]]\npath = \"x\"\n''']\n[[test]]\nname = \"it\"",
+            tables(vec![table(Some("it"), None)]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"",
+            workspace_key(Edition::Absent, 2, "workspace = \"../ws\""),
+        ),
+        (
+            "[package]\nedition.workspace = true\n  workspace='../ws' # the workspace",
+            workspace_key(Edition::Workspace, 3, "workspace='../ws' # the workspace"),
+        ),
+        (
+            "[package]\nworkspace = 1\nedition = \"2021\"",
+            workspace_key(given("2021"), 2, "workspace = 1"),
+        ),
+        (
+            "[package]\n\"workspace\".x = \"\"\"\n../ws\"\"\"",
+            workspace_key(Edition::Absent, 2, "\"workspace\".x = \"\"\""),
+        ),
+        (
+            "[dependencies]\nworkspace = \"../ws\"",
+            TestTargets::default(),
+        ),
+        ("[workspace]\nworkspace = \"../ws\"", TestTargets::default()),
+        (
+            "[package.metadata]\nworkspace = \"../ws\"",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\nworkspaces = \"../ws\"\nworkspace-x = 1",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = '''\nworkspace = \"../ws\"\n'''",
+            TestTargets::default(),
+        ),
     ] {
-        assert_eq!(test_paths(m.as_bytes()), want, "{m:?}");
+        assert_eq!(test_targets(m.as_bytes()), Ok(want), "{m:?}");
+    }
+    for (m, line) in [
+        ("test = [{ name = \"it\", path = \"check/it.rs\" }]", 1),
+        ("\"test\" = []", 1),
+        ("name = \"x\"\ntest.path = \"a.rs\"", 2),
+        ("package.autotests = false", 1),
+        ("package = { name = \"x\" }", 1),
+        ("[package]\nautotests = \"false\"", 2),
+        ("[package]\nautotests = no", 2),
+        ("[package]\nautotests = false true", 2),
+        ("[package]\nedition = 2021", 2),
+        ("[package]\nedition.workspace = false", 2),
+        ("[package]\nedition = \"\"\"2021\"\"\"", 2),
+        ("[[test]]\npath = \"\"\"a.rs\"\"\"", 2),
+        ("[[test]]\npath = '''a.rs'''", 2),
+        ("[[test]]\npath = a.rs", 2),
+        ("[[test]]\npath = \"a.rs", 2),
+        ("[[test]]\npath = \"a\\\\b.rs\"", 2),
+        ("[[test]]\npath = \"a\\\"b.rs\"", 2),
+        ("[[test]]\npath = \"a.rs\" x", 2),
+        ("[[test]]\nname.x = \"a\"", 2),
+        ("[[test]]\nname = \"a\"\n\n  name = { x = 1 }", 4),
+        (
+            "[package]\ndescription = \"\"\"\n[[test]]\n\"\"\"\n[[test]]\npath = a.rs",
+            6,
+        ),
+    ] {
+        let text = m.lines().nth(line - 1).unwrap().trim_start().to_owned();
+        assert_eq!(
+            test_targets(m.as_bytes()),
+            Err(UnreadError { line, text }),
+            "{m:?}"
+        );
+    }
+    assert_eq!(
+        UnreadError {
+            line: 3,
+            text: "test = []".to_owned()
+        }
+        .to_string(),
+        "its line 3, \"test = []\", gives a key that decides the package's test targets in a form hypercase doesn't read"
+    );
+}
+
+/// A manifest written from what the scan reads of one, in the forms it
+/// reads, reads back as that: [`test_targets`] round-trips each, with its
+/// strings basic and literal. The workspace key is written as its line
+/// gives it, on the line it gives, the third.
+#[test]
+fn test_test_targets_round_trip() {
+    let render = |t: &TestTargets, quote: char| {
+        let mut m = String::from("[package]\nname = \"x\"\n");
+        if let Some(w) = &t.workspace {
+            assert_eq!(w.line, 3, "the workspace key's line");
+            m.push_str(&format!("{}\n", w.text));
+        }
+        if let Some(on) = t.autotests {
+            m.push_str(&format!("autotests = {on}\n"));
+        }
+        match &t.edition {
+            Edition::Absent => {}
+            Edition::Given(e) => m.push_str(&format!("edition = {quote}{e}{quote}\n")),
+            Edition::Workspace => m.push_str("edition.workspace = true\n"),
+        }
+        for table in &t.tables {
+            m.push_str("\n[[test]]\nharness = false\n");
+            for (key, v) in [("name", &table.name), ("path", &table.path)] {
+                if let Some(v) = v {
+                    m.push_str(&format!("{key} = {quote}{v}{quote}\n"));
+                }
+            }
+        }
+        m
+    };
+    for t in [
+        TestTargets::default(),
+        TestTargets {
+            autotests: Some(false),
+            edition: Edition::Given("2024".to_owned()),
+            workspace: None,
+            tables: vec![
+                table(Some("corpus"), None),
+                table(Some("it"), Some("check/it.rs")),
+                table(None, Some("tests/a b.rs")),
+                table(None, None),
+            ],
+        },
+        TestTargets {
+            autotests: Some(true),
+            edition: Edition::Workspace,
+            workspace: Some(UnreadError {
+                line: 3,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
+            tables: vec![table(Some("x"), Some(""))],
+        },
+        TestTargets {
+            autotests: None,
+            edition: Edition::Given("2015".to_owned()),
+            workspace: Some(UnreadError {
+                line: 3,
+                text: "workspace = '../a b'".to_owned(),
+            }),
+            tables: vec![table(Some("[x]*?"), Some("t/[x]*?.rs"))],
+        },
+    ] {
+        for quote in ['"', '\''] {
+            let m = render(&t, quote);
+            assert_eq!(test_targets(m.as_bytes()), Ok(t.clone()), "{m}");
+        }
+    }
+}
+
+/// The edition a workspace's manifest gives the packages that inherit it: a
+/// string on a line of its `[workspace.package]` table, and none in any
+/// other form. A line inside a multi-line string is neither a header nor a
+/// key.
+#[test]
+fn test_workspace_edition() {
+    for (m, want) in [
+        ("", None),
+        ("[workspace]\nmembers = []", None),
+        ("[workspace.package]\nedition = \"2024\"", Some("2024")),
+        (
+            "[ workspace . package ]\nedition='2021' # all",
+            Some("2021"),
+        ),
+        (
+            "[workspace.package]\nedition = \"2021\"\n[package]\nedition = \"2015\"",
+            Some("2021"),
+        ),
+        ("[workspace]\npackage.edition = \"2021\"", None),
+        ("workspace.package.edition = \"2021\"", None),
+        ("[workspace.package]\nedition.workspace = true", None),
+        ("[workspace.package.x]\nedition = \"2021\"", None),
+        ("[[workspace.package]]\nedition = \"2021\"", None),
+        ("[package]\nedition = \"2021\"", None),
+        (
+            "[workspace.package]\ndescription = \"\"\"\n[workspace]\n\"\"\"\nedition = \"2024\"",
+            Some("2024"),
+        ),
+        (
+            "[workspace]\ndescription = '''\n[workspace.package]\nedition = \"2015\"\n'''",
+            None,
+        ),
+    ] {
+        assert_eq!(
+            workspace_edition(m.as_bytes()),
+            want.map(str::to_owned),
+            "{m:?}"
+        );
+    }
+}
+
+/// A package's test file patterns: Rust's, where Cargo makes a target of
+/// each file of the tests directory, and the file of each `[[test]]` table,
+/// its path, or, with the tests directory's targets off, the files Cargo
+/// finds it at by its name, cleaned and with Go's path.Match meta
+/// characters escaped, sorted, each once. The tests directory's targets
+/// are off where autotests is false, and where it is absent, a `[[test]]`
+/// table is declared, and the edition, the package's or the workspace's,
+/// is 2015, as it is with no edition key. A path that is absolute, or
+/// leaves the package's directory, is refused, by the path as the manifest
+/// writes it, and one that names the directory itself is left out. A
+/// package with no pattern left, one that inherits an edition the
+/// workspace's manifest gives in no form the scan reads, and one that
+/// inherits its edition and gives its workspace's path, which may name
+/// another workspace than the manifest given, by the line of its workspace
+/// key, are refused where the edition counts. Each escaped path matches
+/// itself alone. Go has no counterpart: a Go package's are root.TestFiles
+/// alone.
+#[test]
+fn test_test_files() {
+    let rust: Vec<&str> = TEST_FILES.rust.to_vec();
+    let with = |more: &[&str]| {
+        let mut v: Vec<String> = rust.iter().chain(more).map(|p| p.to_string()).collect();
+        v.sort();
+        v
+    };
+    let only = |ps: &[&str]| ps.iter().map(|p| p.to_string()).collect::<Vec<String>>();
+    const ED: &str = "[package]\nedition = \"2021\"\n";
+    const WS_2015: &str = "[workspace.package]\nedition = \"2015\"\n";
+    const WS_2021: &str = "[workspace.package]\nedition = \"2021\"\n";
+    let ed = |rest: &str| format!("{ED}{rest}");
+    for (m, ws, want) in [
+        (String::new(), "", with(&[])),
+        (
+            ed("[[test]]\npath = \"check/it.rs\""),
+            "",
+            with(&["check/it.rs"]),
+        ),
+        (
+            ed("[[test]]\npath = \"./check//it.rs\""),
+            "",
+            with(&["check/it.rs"]),
+        ),
+        (
+            ed("[[test]]\npath = \"tests/a.rs\""),
+            "",
+            with(&["tests/a.rs"]),
+        ),
+        (
+            ed("[[test]]\npath = \"b.rs\"\n[[test]]\npath = \"a.rs\"\n[[test]]\npath = \"b.rs\""),
+            "",
+            with(&["a.rs", "b.rs"]),
+        ),
+        (
+            ed("[[test]]\npath = 't/[x]*?.rs'"),
+            "",
+            with(&[r"t/\[x]\*\?.rs"]),
+        ),
+        (ed("[[test]]\npath = 'a\\b.rs'"), "", with(&[r"a\\b.rs"])),
+        (ed("[[test]]\npath = \".\""), "", with(&[])),
+        (ed("[[test]]\nname = \"it\""), "", with(&[])),
+        (
+            ed("autotests = true\n[[test]]\nname = \"it\""),
+            "",
+            with(&[]),
+        ),
+        (
+            ed("autotests = false\n[[test]]\nname = \"it\""),
+            "",
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            ed("autotests = false\n[[test]]\nname = \"[x]\""),
+            "",
+            only(&[r"tests/\[x].rs", r"tests/\[x]/main.rs"]),
+        ),
+        (
+            ed("autotests = false\n[[test]]\nname = \"it\"\npath = \"check/it.rs\""),
+            "",
+            only(&["check/it.rs"]),
+        ),
+        (
+            ed(
+                "autotests = false\n[[test]]\nname = \"it\"\n[[test]]\nname = \"o\"\npath = \"o.rs\"",
+            ),
+            "",
+            only(&["o.rs", "tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            "[[test]]\nname = \"it\"".to_owned(),
+            "",
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            "[[test]]\npath = \"check/it.rs\"".to_owned(),
+            "",
+            only(&["check/it.rs"]),
+        ),
+        (
+            "[package]\nedition = \"2015\"\n[[test]]\nname = \"it\"".to_owned(),
+            "",
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            "[package]\nedition = \"2015\"\nautotests = true\n[[test]]\nname = \"it\"".to_owned(),
+            "",
+            with(&[]),
+        ),
+        ("[package]\nedition = \"2015\"".to_owned(), "", with(&[])),
+        (
+            "[package]\nedition.workspace = true\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2015,
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            "[package]\nedition.workspace = true\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2021,
+            with(&[]),
+        ),
+        (
+            "[package]\nedition.workspace = true".to_owned(),
+            "",
+            with(&[]),
+        ),
+        (
+            "[package]\nedition.workspace = true\nautotests = false\n[[test]]\nname = \"it\""
+                .to_owned(),
+            "",
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true".to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\nautotests = true\n[[test]]\nname = \"it\""
+                .to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition = \"2021\"\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2021,
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
+    ] {
+        assert_eq!(
+            test_files(m.as_bytes(), ws.as_bytes()),
+            Ok(want),
+            "{m:?} in {ws:?}"
+        );
+    }
+    for (m, path) in [
+        ("[[test]]\npath = \"../shared/it.rs\"", "../shared/it.rs"),
+        ("[[test]]\npath = \"a/../../it.rs\"", "a/../../it.rs"),
+        ("[[test]]\npath = \"/abs/it.rs\"", "/abs/it.rs"),
+        (
+            "[[test]]\npath = \"a.rs\"\n[[test]]\npath = \"../b.rs\"",
+            "../b.rs",
+        ),
+        (
+            "[package]\nautotests = false\n[[test]]\nname = \"../../x\"",
+            "tests/../../x.rs",
+        ),
+    ] {
+        let want = TestFilesError::Outside(OutsideTestError {
+            path: path.to_owned(),
+        });
+        assert_eq!(test_files(m.as_bytes(), b""), Err(want), "{m:?}");
+    }
+    for (m, ws, want) in [
+        ("[package]\nautotests = false", "", TestFilesError::NoTarget),
+        (
+            "[package]\nautotests = false\n[[test]]\npath = \".\"",
+            "",
+            TestFilesError::NoTarget,
+        ),
+        (
+            "[package]\nautotests = false\n[[test]]\nharness = false",
+            "",
+            TestFilesError::NoTarget,
+        ),
+        (
+            "[package]\nedition.workspace = true\n[[test]]\nname = \"it\"",
+            "[workspace]\npackage.edition = \"2021\"\n",
+            TestFilesError::NoWorkspaceEdition,
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\n[[test]]\nname = \"it\"",
+            WS_2021,
+            TestFilesError::Unread(UnreadError {
+                line: 2,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\n[[test]]\nname = \"it\"",
+            WS_2015,
+            TestFilesError::Unread(UnreadError {
+                line: 2,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
+        ),
+        (
+            "[package]\nedition = { workspace = true }\n workspace = '../ws'\n[[test]]\npath = \"check/it.rs\"",
+            "",
+            TestFilesError::Unread(UnreadError {
+                line: 3,
+                text: "workspace = '../ws'".to_owned(),
+            }),
+        ),
+        (
+            "test = [{ name = \"it\" }]",
+            "",
+            TestFilesError::Unread(UnreadError {
+                line: 1,
+                text: "test = [{ name = \"it\" }]".to_owned(),
+            }),
+        ),
+    ] {
+        assert_eq!(
+            test_files(m.as_bytes(), ws.as_bytes()),
+            Err(want),
+            "{m:?} in {ws:?}"
+        );
+    }
+    assert_eq!(
+        TestFilesError::Outside(OutsideTestError {
+            path: "../shared/it.rs".to_owned()
+        })
+        .to_string(),
+        "a [[test]] target's path is \"../shared/it.rs\", which is no relative path inside the package's directory"
+    );
+    assert_eq!(
+        TestFilesError::NoTarget.to_string(),
+        "it turns off the test targets of the package's tests directory, and no [[test]] table gives a test target's file, so no test file pattern could match one"
+    );
+    assert_eq!(
+        TestFilesError::NoWorkspaceEdition.to_string(),
+        "the package inherits its edition from the workspace, which decides whether Cargo makes a test target of each file of the tests directory, and the workspace's manifest gives none as a string on a line of its [workspace.package] table"
+    );
+    for p in TEST_FILES.rust {
+        assert_eq!(
+            p.matches(TEST_STEM).count(),
+            1,
+            "{p} has TEST_STEM, the name's place, once"
+        );
+    }
+    for name in ["t/[x]*?.rs", r"a\b.rs", "check/it.rs"] {
+        let m = format!("[[test]]\npath = '{name}'");
+        let ps = test_files(m.as_bytes(), b"").unwrap_or_else(|err| panic!("{m:?}: {err}"));
+        let p = ps
+            .iter()
+            .find(|p| !rust.contains(&p.as_str()))
+            .unwrap_or_else(|| panic!("{m:?} gave no pattern of its own"));
+        let elems: Vec<&str> = p.split('/').collect();
+        let names: Vec<&str> = name.split('/').collect();
+        assert_eq!(elems.len(), names.len(), "the pattern {p} of {name}");
+        for (e, n) in elems.iter().zip(&names) {
+            assert!(
+                jenny::fs::r#match(e, n).unwrap_or(false),
+                "the pattern {p} doesn't match {name}"
+            );
+        }
+        for other in ["t/xab.rs", "t/x.rs", "check/it2.rs", "ab.rs"] {
+            if other == name {
+                continue;
+            }
+            let on: Vec<&str> = other.split('/').collect();
+            let matched = on.len() == elems.len()
+                && elems
+                    .iter()
+                    .zip(&on)
+                    .all(|(e, n)| jenny::fs::r#match(e, n).unwrap_or(false));
+            assert!(!matched, "the pattern {p} of {name} matches {other} too");
+        }
     }
 }

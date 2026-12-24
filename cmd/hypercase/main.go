@@ -159,17 +159,16 @@
 // report or write it.
 //
 // It reads registries of each format from the oldest this hypercase reads
-// to its own, and refuses another at <b>: an older one giving its format and
-// the oldest this hypercase reads, and a newer one naming the hypercase that
-// reads it. At <a>, a registry whose head names the corpus root, of such a
-// format, leaves the whole of <a> unread past its registries, and report
-// says so in every format, in the changes' place, giving the format and
-// those this hypercase reads: it shows no change, only the corpus at <b>,
-// and exits 0. So a change that moves the hypercase a project requires to
-// one that no longer reads the base's format, or back to one that doesn't
-// read it yet, gets a report, not a failure. Any other registry at <a> it
-// refuses still fails the report, and so does one of a newer format that
-// names no corpus root, which may be another corpus root's.
+// to its own, and refuses another at <b>: an older one giving its format
+// and the oldest this hypercase reads, and a newer one naming the hypercase
+// that reads it. At <a>, a registry it refuses, for its format or for any
+// other reason, such as a file in the corpus root's testdata/hypercase/
+// that is no registry, leaves the whole of <a> unread past its registries,
+// and report says so in every format, in the changes' place, saying why of
+// each: it shows no change, only the corpus at <b>, and exits 0. So a
+// change that moves the hypercase a project requires to one that no longer
+// reads the base's format, or back to one that doesn't read it yet, gets a
+// report, not a failure.
 //
 // Registries of the corpus root that disagree, as a run fails on them,
 // fail the report at <b>: two entries of one flaw, property, corpus type
@@ -193,87 +192,83 @@
 //
 // report's --root names the corpus root, relative to the current directory
 // and inside the repository; it refuses an absolute path. Without --root,
-// the corpus root is the one the registry of the package in the current
-// directory records, at <b>, or at <a> where <b> has no module there, or,
-// with no registry there, the module root, from any directory of the
-// module. A directory go test ./... skips is no package's, and has no
-// registry. A registry's corpus root that lies inside a module nested in
-// the package's is refused: report reads a corpus root's registries in the
-// module it lies in.
+// the corpus root is the nearest directory, from the current one upward,
+// with a testdata/hypercase/ of its own, at <b>, or at <a> where <b> has
+// none. Its registries are the files in its testdata/hypercase/, one
+// directory for each language, each file named by its harness's path from
+// the corpus root, and report reads no other registry.
 //
 // strip removes update-written sections from the archives of a corpus root,
 // telling them from hand-written ones by name alone, and leaves every
 // hand-written section's bytes as they were. A person runs it, never an
 // update; the update that follows writes the sections again from the inputs
-// and the code. The archives are the inputs of each corpus the registries
-// that record the corpus root declare, as a run lists the corpus's
-// directory, and every other *.txtar file under the corpus root's
-// testdata/, as the root-package check finds them: directly in testdata/,
-// or in a directory of no declared corpus, at any depth, but not inside a
-// nested module or another corpus root. In a corpus's directory, an entry
-// whose name Go ignores, one starting with . or _, is passed over, but a
-// temp file a write left, and every other entry must be an archive, a
+// and the code. The archives are the inputs of each corpus the corpus
+// root's registries declare, as a run lists the corpus's directory, and
+// every other *.txtar file under the corpus root's testdata/, as the
+// root-package check finds them: directly in testdata/, or in a directory
+// of no declared corpus, at any depth, but not in testdata/hypercase/, the
+// registries' directory, or in another corpus root, a directory below
+// testdata/ with a testdata/hypercase/ of its own. In a corpus's directory,
+// an entry whose name Go ignores, one starting with . or _, is passed over,
+// but a temp file a write left, and every other entry must be an archive, a
 // regular file <name>.txtar whose name follows the naming rule, so strip
 // lists a corpus's directory whole, and a nested module's go.mod there
 // fails it. Nothing under testdata/ that strip reaches, testdata/ itself
 // included, is a symbolic link: strip refuses one, as the root-package
 // check does, and as a run and the report do in each corpus they read. With
-// no flags it strips every archive, and removes the registries that record
-// the corpus root and the findings files in their packages'
-// testdata/checks/. It keeps a package's registry while a findings file of
-// the package is left, so that strip run again finds it, and every registry
+// no flags it strips every archive, and removes the corpus root's
+// registries and the findings files in their harnesses' testdata/checks/.
+// It leaves testdata/hypercase/ itself, so that strip run again finds the
+// same corpus root. It keeps a harness's registry while a findings file of
+// the harness is left, so that strip run again finds it, and every registry
 // while it leaves a *.txtar file as it was, for a problem of form, a failed
 // write or a place that is no archive's, so that strip run again reads the
-// registries as this run did.
-// --test limits it to a test's sections, at every level, and
-// --perturbation to those under a perturbation's variant,
-// perturbation/<name>/<lang>/; given together, they limit it to the test's
-// sections under that variant. Either leaves the registries and findings
-// files as they are. It leaves the sections of a case a gap marks in
-// place, and lists the case; --gaps strips them too. It prints a line for
-// each archive it changed, each such case it left and each file it left
-// with a problem, then the update to run. The line it prints for each such
-// case gives the command that strips it: --test with its test,
-// --perturbation for a case of a perturbation's variant, and --gaps. No
-// flag limits strip to one archive or to a hand-written variant, so that
-// command strips the test's other marked cases too. A line that says to
-// run strip again gives the command, with --root unless strip ran at the
-// module root on the module-root corpus and the registry there, if there
-// is one, records that corpus. A command quotes the root's path where a
-// shell would read it as other than itself.
+// registries as this run did. It keeps each registry that records a
+// language's root-package check while it keeps another registry of the
+// language, so that strip run again finds the check.
+// --test limits it to a test's sections, at every level, and --perturbation
+// to those under a perturbation's variant, perturbation/<name>/<lang>/;
+// given together, they limit it to the test's sections under that variant.
+// Either leaves the registries and findings files as they are. It leaves
+// the sections of a case a gap marks in place, and lists the case; --gaps
+// strips them too. It prints a line for each archive it changed, each such
+// case it left and each file it left with a problem, then the update to
+// run. The line it prints for each such case gives the command that strips
+// it: --test with its test, --perturbation for a case of a perturbation's
+// variant, and --gaps. No flag limits strip to one archive or to a
+// hand-written variant, so that command strips the test's other marked
+// cases too. A line that says to run strip again gives the command, with
+// --root unless strip, run again from the same directory without it, finds
+// the same corpus root. A command quotes the root's path where a shell
+// would read it as other than itself.
 //
-// strip exits 1 having removed nothing when the testdata/ it reads first,
-// --root's or else the current directory's, is a symbolic link; when it
-// can't find the corpus root or the module root, or the corpus root holds
-// no testdata/; when a registry under the module can't be read, or the
-// registries that record the corpus root disagree, as report says they do;
-// when reading the corpus root's testdata/ fails, or testdata/, or anything
-// strip reaches under it, is a symbolic link; when a corpus's directory has
-// an entry that is no archive, or a temp file a write left; and when no
-// archive that strip strips has a section --test or --perturbation
-// selects, counting the sections of a case a gap marks, which it leaves.
-// It exits 1 too when it left an archive or a file in place for a problem,
-// a failed write or removal included. It exits 2 for a usage error: a flag
-// given twice, an unknown flag, a flag without its value, a value its type
-// refuses, an argument, an empty --root, or an empty or ill-formed --test
-// or --perturbation.
+// strip exits 1 having removed nothing when the testdata/ it looks at
+// first, --root's or else the current directory's, is a symbolic link; when
+// it can't find the corpus root, or the corpus root has no testdata/; when
+// a registry of the corpus root can't be read, its registries disagree, or
+// none of a language's registries records the root-package check, as report
+// says they do; when reading the corpus root's testdata/ fails, or
+// testdata/, or anything strip reaches under it, is a symbolic link; when a
+// corpus's directory has an entry that is no archive, or a temp file a
+// write left; and when no archive that strip strips has a section --test or
+// --perturbation selects, counting the sections of a case a gap marks,
+// which it leaves. It exits 1 too when it left an archive or a file in
+// place for a problem, a failed write or removal included. It exits 2 for a
+// usage error: a flag given twice, an unknown flag, a flag without its
+// value, a value its type refuses, an argument, an empty --root, or an
+// empty or ill-formed --test or --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
-// or by an absolute path. Without --root, the corpus root is the one the
-// registry of the package in the current directory records, or, at the
-// module root with no registry there, the module root. A directory go test
-// ./... skips is no package's, and has no registry. Anywhere else with
-// no registry, strip asks for --root, and so it does for a registry's corpus
-// root that lies inside a module nested in the package's. Before it reads
-// anything, strip fails when the testdata/ it reads first is a symbolic
-// link: --root's, or else the current directory's. Its line that says to run
-// strip again then gives --root where it was given, naming the same
-// directory, and, inside a module, away from its root, with no --root, says
-// to name the root with --root if the current directory then holds no
-// registry. Strip reads any other package's testdata/ through a link in its
-// place, the current directory's under --root included, and removes a
-// registry there that records the corpus root, and the package's findings
-// file, through the link (#57).
+// or by an absolute path. Without --root, the corpus root is the nearest
+// directory, from the current one upward, with a testdata/hypercase/ of its
+// own; with none, strip asks for --root. Before it reads anything, strip
+// fails when the testdata/ it looks at first is a symbolic link: --root's,
+// or else the current directory's. Its line that says to run strip again
+// then gives --root where it was given, naming the same directory. A link
+// in place of a testdata/ above the current directory it follows to find
+// the corpus root, and refuses as the corpus root's testdata/ once it finds
+// it there. Strip reads a harness's testdata/ through a link in its place,
+// and removes the harness's findings files through the link (#57).
 //
 // view writes one HTML page on stdout of what changed in a corpus root from
 // one revision to another: from --base, the commit a revision names, to the
@@ -454,18 +449,18 @@
 // usage error: an unknown flag, a flag without its value, a value its type
 // refuses, or an argument; and 1, with the cause on stderr, when it can't
 // build the model: when it runs outside a git repository, --rev or --base
-// names no commit, no registry records the corpus root at --rev, or in the
-// working tree without --rev, a registry there is of a format this
-// hypercase doesn't read, the registries there disagree, as report says
-// they do, a corpus's directory there has an entry that is no archive, as
-// report refuses it, or a file it reads can't be read or parsed, as an
-// archive whose outcome file has no outcome can't. A registry at --base
-// whose head names the corpus root, of a format this hypercase doesn't
-// read, fails nothing: view reads nothing else at --base and shows the
-// revision alone, with a problem that says so, as report does. So do
-// registries at --base that disagree, and an entry of a corpus's directory
-// at --base that is no archive. Any other registry at --base it refuses
-// fails as one at --rev does.
+// names no commit, no directory, from the current one upward, has a
+// testdata/hypercase/ of its own, the corpus root's testdata/hypercase/ has
+// no registry at --rev, or in the working tree without --rev, a registry
+// there can't be read or is of a format this hypercase doesn't read, the
+// registries there disagree, as report says they do, a corpus's directory
+// there has an entry that is no archive, as report refuses it, or a file it
+// reads can't be read or parsed, as an archive whose outcome file has no
+// outcome can't. A registry at --base that view refuses, for its format or
+// for any other reason, fails nothing: view reads nothing else at --base
+// and shows the revision alone, with a problem that says so, as report
+// does. So do registries at --base that disagree, and an entry of a
+// corpus's directory at --base that is no archive.
 package main
 
 import (

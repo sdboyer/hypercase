@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/root"
 	"github.com/sdboyer/hypercase/snapshot"
 )
@@ -65,14 +69,16 @@ func (s *sandbox) serialize(trees map[string]fs.FS) []archive.Section {
 	return ss
 }
 
-// registers runs the first update of a registration, which writes the
-// package's registry, and notes it. With no input yet, the update fails on
-// each suite, which applies to no input, and writes the registry still.
-func (s *sandbox) registers(registration string) {
+// registers runs the first update of a registration of the module's
+// root package over the corpus root rel, a slash path from the module
+// root, which writes the package's registry there, and notes it. With no
+// input yet, the update fails on each suite, which applies to no input,
+// and writes the registry still.
+func (s *sandbox) registers(registration, rel string) {
 	s.t.Helper()
-	s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet")
+	s.note("the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet")
 	s.fails(s.update(registration), "applies to no input: its corpus, ")
-	if !s.exists("testdata/hypercase.json") {
+	if !s.exists(path.Join(rel, registry.PathOf(lang.Go, s.harnessOf(introot.Rel(rel, "."))))) {
 		s.t.Fatal("the first update wrote no registry")
 	}
 }
@@ -86,7 +92,7 @@ func (s *sandbox) registers(registration string) {
 func TestSnapshotFlaws(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder")
+	s.registers("ladder", ".")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
@@ -113,7 +119,7 @@ func TestSnapshotFlaws(t *testing.T) {
 func TestSnapshotDescription(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder")
+	s.registers("ladder", ".")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.passes(s.update("ladder"))
 	s.cat(rel)
@@ -129,7 +135,7 @@ func TestSnapshotDescription(t *testing.T) {
 func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder")
+	s.registers("ladder", ".")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("calc gives 6.\n")
@@ -174,7 +180,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			s.registers(c.registration)
+			s.registers(c.registration, c.rel)
 			other, err := root.Find(cmd, c.other)
 			if err != nil {
 				t.Fatal(err)
@@ -207,9 +213,9 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 }
 
 // TestSnapshotFailedCreate: a Create that fails once its temp file is
-// written keeps the directories it made, corp/testdata/ and
-// corp/testdata/script/, and a normal run reads the empty corpus
-// directory as it read the missing one: its output is the same.
+// written keeps the directory it made, corp/testdata/script/, and a normal
+// run reads the empty corpus directory as it read the missing one: its
+// output is the same.
 func TestSnapshotFailedCreate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
@@ -219,11 +225,11 @@ func TestSnapshotFailedCreate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.registers("corp-a")
-	if s.exists("corp/testdata") {
-		t.Fatal("corp/testdata/ exists before any Create")
+	s.registers("corp-a", "corp")
+	if s.exists("corp/testdata/script") {
+		t.Fatal("corp/testdata/script/ exists before any Create")
 	}
-	s.note("a normal run, with no corp/testdata/")
+	s.note("a normal run, with no corp/testdata/script/")
 	missing := s.normal("corp-a")
 	corpus, err := root.Find(cmd, "corp")
 	if err != nil {
@@ -258,10 +264,10 @@ func TestSnapshotFailedCreate(t *testing.T) {
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder")
+	s.registers("ladder", ".")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
 	s.passes(s.run("b", "grid-converter", true))
-	if !s.exists("b/testdata/hypercase.json") {
+	if !s.exists("testdata/hypercase/go/b.json") {
 		t.Fatal("b's first update wrote no registry")
 	}
 	trees := map[string]fs.FS{"cells": fstest.MapFS{"A1": {Data: []byte("6\n")}}}
@@ -285,9 +291,9 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	s.unchanged(before)
 	undeclared := "testdata/grid/ holds archives, and no registry declares the directory"
 	r := s.normal("ladder")
-	s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
 	s.lacks(r, undeclared)
-	s.remove("b/testdata/hypercase.json", "delete b's registry")
+	s.remove("testdata/hypercase/go/b.json", "delete b's registry")
 	s.fails(s.normal("ladder"), undeclared)
 	s.done()
 }

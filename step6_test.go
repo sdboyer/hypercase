@@ -260,7 +260,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
 	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
-	s.cat("testdata/hypercase.json")
+	s.cat("testdata/hypercase/go/..json")
 	s.done()
 }
 
@@ -436,7 +436,8 @@ func TestConverterRefusals(t *testing.T) {
 		{"converter-no-run", "panic: hypercase: the converter parse has no Run. Give it the function that makes its product."},
 		{"converter-stdout", "panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"converter-bad-name", `panic: hypercase: the converter name "Parse" breaks the naming rule`},
-		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},
+		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory."},
+		{"hypercase-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
 		{"type-two-dirs", "panic: hypercase: the corpus type hypercase_test.Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration."},
 		{"dir-twice", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them."},
@@ -469,7 +470,7 @@ func TestConverterRelations(t *testing.T) {
 	s := newSandbox(t, "no-archive")
 	s.passes(s.normal("converter-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
-	s.cat("testdata/hypercase.json")
+	s.cat("testdata/hypercase/go/..json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("converter-only"))
 	s.fails(s.normal("converter-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")

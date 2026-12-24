@@ -2426,17 +2426,37 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
+        "Runner::find_root",
+        &[
+            (
+                "error",
+                "{reason}. Remove {}, or replace it with a copy of what it names, if it names anything.",
+                "a symbolic link in place of the corpus root's testdata/, through which a normal run finds no testdata/hypercase/, as walk::link_reason words it",
+            ),
+            (
+                "error",
+                "the run can't find {}, which the package passes to hypercase.Root: it looked for the directory {}, from the workspace root, and none is there, so it writes nothing. A package download has no files outside its package, so a run from one finds no corpus root outside it. Make the directory, or pass hypercase.Root the corpus root's path from the workspace root.",
+                "an update's corpus root, whose directory isn't there",
+            ),
+            (
+                "error",
+                "the run can't find {}: it looked for {}/, from the workspace root, the directory of the corpus root's registries, and none is there. A package download has no files outside its package, so a run from one finds no corpus root outside it. If the corpus root is new, run {} to write the package's registry there.",
+                "a normal run's corpus root, which has no testdata/hypercase/",
+            ),
+        ],
+    ),
+    (
         "Runner::check_registry",
         &[
             (
                 "error",
                 "reading {}: {}",
-                "the package's directory, which can't be read",
+                "the directory of the package's registry, which an update can't read",
             ),
             (
                 "error",
                 "{} is a temp file left by a write that was cut short. Delete it.",
-                "a registry's temp file a write left",
+                "a temp file of the package's registry a write left, in an update",
             ),
             (
                 "error",
@@ -2588,7 +2608,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "reading {dir}: {err}",
+                "reading {}: {err}",
                 "a corpus directory that can't be read, before any case runs",
             ),
             (
@@ -2669,8 +2689,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "finding the workspace's registries: {}",
-                "the workspace's registries that can't be found or read, before any case runs",
+                "reading the registries of {}: {}",
+                "the corpus root's registries, which can't be read, before any case runs",
             ),
             (
                 "log",
@@ -2679,13 +2699,23 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{reg} is a registry, and {}. Delete it, or restore the package's tests.",
-                "a registry of the corpus root in a package with no tests, before any case runs",
+                "{reg} is a registry, and {}. Delete it, or restore its harness's tests.",
+                "a registry of the corpus root whose harness has no tests, before any case runs",
             ),
             (
                 "error",
-                "{reg} can't be read: {err}, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.",
-                "a registry whose head can't be read, so its corpus root can't be told, before any case runs",
+                "{reg} is a temp file left by a write that was cut short. Delete it.",
+                "a temp file a write left among the corpus root's registries, of any harness, in a normal run, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} is a registry, and {err}. Delete it, and run its harness's tests by the harness's real path.",
+                "a registry of the corpus root whose harness's path goes through a symbolic link, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.",
+                "a registry no update writes, by its place, its name or its head, before any case runs",
             ),
             (
                 "error",
@@ -2698,8 +2728,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         "Runner::require_root_check",
         &[(
             "error",
-            "no registry records a root-package check for {}, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
-            "a corpus root no registry records the root-package check of",
+            "for {}, {e}. {}",
+            "a language of the corpus root's registries none of which records the root-package check, as registry::RootCheckError words it",
         )],
     ),
     (
@@ -2707,8 +2737,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{} register the root-package check for {}. It runs once per corpus root. Register it in one package.",
-                "a root-package check registered twice",
+                "{}, each in a {l} registry, register the root-package check for {}. It runs once per corpus root in each language. Register it in one package of the language.",
+                "a root-package check registered twice in one language",
             ),
             (
                 "error",
@@ -2717,8 +2747,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.",
-                "a property two packages' hypotheses each give a predicate, in the root-package check",
+                "{}, each in a {l} registry, classify inputs by a predicate for the property {name}. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each. Give the predicate to one hypothesis, and let the others classify by statements.",
+                "a property two packages' hypotheses of one language each give a predicate, in the root-package check",
             ),
             (
                 "error",
@@ -2732,7 +2762,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "reading {dir}: {err}",
+                "reading {}: {err}",
                 "a corpus's directory, which can't be read, in the root-package check",
             ),
             (
@@ -2908,12 +2938,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used by a path other than its owner's, in the root-package check",
             ),
         ],
@@ -3018,18 +3048,78 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry. Move the corpus root out of the workspace at {}, or move the package into that workspace.",
-                "a corpus root inside a workspace nested in the package's",
-            ),
-            (
-                "error",
                 "finding the workspace root: {}",
                 "the workspace root, which can't be found",
             ),
             (
                 "error",
-                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing. Move the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
-                "a package in a directory hypercase skips",
+                "{err}. The run writes nothing. Move the package to a directory hypercase registers packages in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
+                "a package in a directory where hypercase registers none",
+            ),
+            (
+                "error",
+                "reading {}: {}",
+                "the package's manifest, or the workspace's, which can't be read for the package's test files",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing. Move the test file into the package's directory, and give its path relative to it.",
+                "a test target of the package's manifest whose file is outside the package's directory",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's. Give each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string.",
+                "a line of the package's manifest that gives a key that decides its test targets in a form hypercase doesn't read",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. The run writes nothing. Run hypercase::main from a test target that a [[test]] table of the manifest gives.",
+                "a package's manifest that turns off its tests directory's test targets and gives none in a [[test]] table",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. The run writes nothing. Give the edition as a string on a line of the [package] table, or of the workspace's [workspace.package] table, in {}.",
+                "a package that inherits an edition the workspace's manifest gives in no form hypercase reads, where the edition decides its test targets",
+            ),
+            (
+                "error",
+                "the package's path from {} is {err}, so no registry is named for it. The run writes nothing. Rename the package's directory.",
+                "a package whose path from the corpus root names no registry's file",
+            ),
+            (
+                "error",
+                "finding the repository of {}: {}",
+                "the git repository of the corpus root, which can't be found",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
+                "a package outside its corpus root's git repository, as registry::OutsideError words it",
+            ),
+            (
+                "error",
+                "reading the package's path from {}: {}",
+                "the package's path from the corpus root, which can't be read for symbolic links",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Run the package's tests by its real path.",
+                "a package whose path from the corpus root goes through a symbolic link, as registry::LinkError words it",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
+                "a package in a git repository nested in its corpus root's, as registry::OutsideError words it",
+            ),
+            (
+                "error",
+                "reading the package's test files: {err}",
+                "the package's test files, which can't be read",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Run hypercase::main from a test file those patterns cover.",
+                "a package none of whose files its registry's test file patterns match, as registry::StaleError words it",
             ),
             (
                 "error",

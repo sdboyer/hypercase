@@ -15,14 +15,15 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // ownRegistry is what the package registered, as its registry records it.
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
-		Lang:        lang.Go,
+		Harness:     r.harness,
+		TestFiles:   []string{introot.TestFiles},
 		UpdateVar:   r.updateVar,
-		CorpusRoot:  r.root,
 		RootPackage: r.rootPackage,
 		Codes:       r.codes != nil,
 		Positions:   r.positions != nil,
@@ -138,22 +139,28 @@ func goTypeName(t reflect.Type) string {
 	return t.String()
 }
 
-// checkRegistry compares the package's registry, testdata/hypercase.json,
-// with what it registered, like a golden, and an update writes it. A temp
-// file beside it, left by a write that was cut short, fails every run.
+// checkRegistry compares the package's registry, under the corpus root at
+// testdata/hypercase/go/, named by the package's path from there, with
+// what it registered, like a golden, and an update writes it. In an
+// update, a temp file of its own registry beside it, left by a write that
+// was cut short, fails the run, and another harness's temp file there is
+// passed over, since it may be a write still running. A normal run's
+// reading of the registries refuses every temp file there.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
-	dir := r.abs(r.pkg.Testdata())
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("reading %s: %v", r.rel(dir), err)
-	}
-	for _, e := range entries {
-		if archive.IsTemp(e.Name()) {
-			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
+	p := filepath.Join(r.corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, r.harness)))
+	dir := filepath.Dir(p)
+	if r.update {
+		entries, err := os.ReadDir(dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("reading %s: %v", r.rel(dir), err)
+		}
+		for _, e := range entries {
+			if archive.IsTempOf(e.Name(), filepath.Base(p)) {
+				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
+			}
 		}
 	}
-	p := r.abs(registry.PathOf(r.pkg))
 	want := r.ownRegistry().Marshal()
 	got, err := os.ReadFile(p)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

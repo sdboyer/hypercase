@@ -2,8 +2,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # used-fewer-b
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the test import/go is owned by . and ./b, each as a converter. Test names are unique per language per corpus root, and one package owns each test.
           the corpus directory export has two different corpus types:
-            .: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
-            ./b: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."
+            . in go: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
+            ./b in go: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."
           An archive's directory gives its type.
           the perturbation louder/go, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
@@ -33,9 +33,9 @@ export evaluate/go: resolve/go has no case of export/prices
 export evaluate/go: through resolve/go, parse/go, import/go
 export import/go: through no converter
 $ go test  # used-fewer-a
-    the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+    the converter parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+    the converter resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -104,9 +104,9 @@ $ go test ./b  # used-fewer-b
             --- PASS: TestCorpus/export/prices/import
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase.json  # drop export from the corpora and paths of parse and resolve in .'s registry, by hand
+$ edit testdata/hypercase/go/..json  # drop export from the corpora and paths of parse and resolve in .'s registry, by hand
 $ go test  # used-fewer-a-fixed
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "owned": true,
                 "file": false,
                 "corpora": [
@@ -143,9 +143,9 @@ $ go test  # used-fewer-a-fixed
                     "corpus": "script",
                     "converters": [
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+    the converter parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+    the converter resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     testdata/export/prices.txtar: no registry claims out/parse/go/inputs and out/parse/go/outcome: no go test named parse runs over the corpus export.
         If a test should write them, register the test. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.

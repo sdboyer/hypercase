@@ -330,12 +330,14 @@ passed
 passed
 -- perturbation/louder/go/declined --
 the export makes no output of evaluate
-$ cat testdata/hypercase.json
+$ cat testdata/hypercase/go/..json
 {
-  "format": 17,
-  "lang": "go",
+  "format": 18,
+  "harness": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
-  "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,

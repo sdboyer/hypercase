@@ -61,7 +61,7 @@ $ go test  # chain-a
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
 PASS
-$ edit b/testdata/hypercase.json  # b's registry records another description for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another description for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in description:
           description:
@@ -88,7 +88,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another input for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another input for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in input:
           input:
@@ -115,7 +115,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another product for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another product for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in product:
           product:
@@ -142,7 +142,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another file for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another file for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in file:
           file:
@@ -169,7 +169,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another outputs for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another outputs for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in outputs:
           outputs:
@@ -196,7 +196,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another outputs for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another outputs for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in outputs:
           outputs:
@@ -223,7 +223,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another productFiles for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another productFiles for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in productFiles:
           productFiles:
@@ -250,7 +250,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another productFiles for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another productFiles for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in productFiles:
           productFiles:
@@ -277,7 +277,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another description and other outputs for import
+$ edit testdata/hypercase/go/b.json  # b's registry records another description and other outputs for import
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in description and outputs:
           description:
@@ -307,7 +307,7 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another description for parse
+$ edit testdata/hypercase/go/b.json  # b's registry records another description for parse
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in description:
           description:

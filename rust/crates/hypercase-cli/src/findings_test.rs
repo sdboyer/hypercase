@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::Check;
 
-use crate::main_test::{marshal, module, module_registry, ok, revisions, with_tests};
+use crate::main_test::{module, module_registry, ok, reg_at, reg_path, revisions, with_tests};
 use crate::page_test::{holds, lacks, section};
 
 /// A workspace as [`module`] makes one, with a registry listing the checks
@@ -19,7 +19,7 @@ pub(crate) fn findings_module(
     let mut reg = module_registry();
     reg.checks = Some(checks.to_vec());
     let mut files = module(&[]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert(reg_path("."), reg_at(".", &reg));
     for (name, data) in findings {
         files.insert(format!("testdata/checks/{name}.txt"), data.clone());
     }
@@ -210,7 +210,7 @@ fn test_findings_problems() {
     pkg.checks = Some(vec![check("shared")]);
     for (i, files) in [&mut a, &mut b].into_iter().enumerate() {
         with_tests(files, "p");
-        files.insert("p/testdata/hypercase.json".to_owned(), marshal(&pkg));
+        files.insert(reg_path("p"), reg_at("p", &pkg));
         files.insert(
             "p/testdata/checks/shared.txt".to_owned(),
             ["p\n", "p\np 2\n"][i].to_owned(),
@@ -220,9 +220,9 @@ fn test_findings_problems() {
     let c = revisions(&g, &[a, b]);
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
 
-    const MISSING: &str = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
-    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase.json lists, so the report leaves it out.";
-    const DIR: &str = "testdata/hypercase.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
+    const MISSING: &str = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
+    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase/go/..json lists, so the report leaves it out.";
+    const DIR: &str = "testdata/hypercase/go/..json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
     let mut problems: [Vec<(String, String)>; 2] = [
         owned(&[
             ("testdata/checks/missing.txt", MISSING),

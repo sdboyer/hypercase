@@ -120,7 +120,7 @@ pub fn holds(data: &[u8], what: &str) -> bool {
 /// workspace root, when its package has no tests. Go: untestedRefusal.
 #[allow(dead_code)]
 pub fn untested_refusal(reg: &str) -> String {
-    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore the package's tests.")
+    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore its harness's tests.")
 }
 
 /// What a normal run says of the workspace-root corpus's registries that
@@ -134,7 +134,7 @@ pub fn disagree(fact: &str, fix: &str) -> String {
 /// Why the run refuses a registry in a package with no tests. Go:
 /// untestedWhy.
 #[allow(dead_code)]
-pub const UNTESTED_WHY: &str = "its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers";
+pub const UNTESTED_WHY: &str = "its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers";
 
 /// What an update logs of the registries the run refuses, each given as
 /// its path, a colon and why. Go: updateRefusal.
@@ -143,6 +143,16 @@ pub fn update_refusal(regs: &[&str]) -> String {
     format!(
         "The update fails on none of the registries the run refuses:\n{}\nThe workspace's update runs packages one after another, and a later package's update may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
         regs.join("\n")
+    )
+}
+
+/// What a normal run says of the language `lang` of the registries of the
+/// corpus root it names `root`, none of which records the root-package
+/// check. Go: uncheckedRefusal.
+#[allow(dead_code)]
+pub fn unchecked_refusal(root: &str, lang: &str) -> String {
+    format!(
+        "for {root}, no {lang} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one {lang} package over the corpus root, then run that package's update, which records the check in its registry."
     )
 }
 

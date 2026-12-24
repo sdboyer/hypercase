@@ -168,7 +168,7 @@ func TestRootCheckFlawEntries(t *testing.T) {
 	// One flaw declared once and registered by both is one flaw.
 	s.passes(s.normal("pkg-a-circular"))
 	s.passes(s.run("b", "pkg-b-loop", true))
-	s.fails(s.normal("pkg-a-circular"), disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry))
+	s.fails(s.normal("pkg-a-circular"), disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry))
 	s.done()
 }
 
@@ -187,17 +187,24 @@ const staleRegistry = " If they register one declaration already, a registry is 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
 // from the module root, when its package holds no _test.go file.
 func untestedRefusal(reg string) string {
-	return reg + " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\nDelete it, or restore the package's tests."
+	return reg + " is a registry, and " + untestedWhy + ".\nDelete it, or restore its harness's tests."
 }
 
 // untestedWhy is why the run refuses a registry in a package with no
 // _test.go file.
-const untestedWhy = "its package holds no _test.go file, so no test compares it with what the package registers"
+const untestedWhy = "its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers"
 
 // updateRefusal is what an update logs of the registries the run refuses,
 // each given as its path, a colon and why.
 func updateRefusal(regs ...string) string {
 	return "The update fails on none of the registries the run refuses:\n" + strings.Join(regs, "\n") + "\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./..."
+}
+
+// uncheckedRefusal is what a normal run says of the language l of the
+// registries of the corpus root it names root, none of which records the
+// root-package check.
+func uncheckedRefusal(root, l string) string {
+	return "for " + root + ", no " + l + " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one " + l + " package over the corpus root, then run that package's update, which records the check in its registry."
 }
 
 // skippedCheck is what the module-root corpus's corpus check name says in
@@ -230,16 +237,16 @@ func TestRootCheckStaleEntries(t *testing.T) {
 	}
 	update()
 	s.passes(s.normal("pkg-a-circular"))
-	const reg = "b/testdata/hypercase.json"
+	const reg = "testdata/hypercase/go/b.json"
 	clean := s.read(reg)
 	for _, tt := range []struct {
 		what   string
 		change func(g *registry.Registry)
 		want   string
 	}{
-		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
-		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
-		{"update variable", func(g *registry.Registry) { g.UpdateVar = "B_UPDATE_GOLDEN" }, disagree("they record different update variables: B_UPDATE_GOLDEN, in b/testdata/hypercase.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase.json.", "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.")},
+		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  . in go: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"update variable", func(g *registry.Registry) { g.UpdateVar = "B_UPDATE_GOLDEN" }, disagree("they record different update variables: B_UPDATE_GOLDEN, in testdata/hypercase/go/b.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase/go/..json.", "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.")},
 	} {
 		g, err := registry.Parse(clean)
 		if err != nil {
@@ -328,7 +335,7 @@ func TestRootCheckRegistries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.remove("b/corpus_test.go", "b's tests are deleted, and its registry left behind")
-	untested := untestedRefusal("b/testdata/hypercase.json")
+	untested := untestedRefusal("testdata/hypercase/go/b.json")
 	s.fails(s.normal("pkg-a"), untested)
 	// Go ignores a file whose name starts with _ or ., so neither counts.
 	s.write("b/_corpus_test.go", []byte(packageTestFile), "a test file Go ignores, by its leading _")
@@ -342,8 +349,8 @@ func TestRootCheckRegistries(t *testing.T) {
 	s.passes(s.normal("pkg-a"))
 	s.remove("b/x_test.go", "remove the excluded file")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
-	s.write("b/testdata/hypercase.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
-	s.fails(s.normal("pkg-a"), fmt.Sprintf("b/testdata/hypercase.json can't be read: it holds format %d, and this hypercase reads format %d, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.", registry.Format+1, registry.Format))
+	s.write("testdata/hypercase/go/b.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
+	s.fails(s.normal("pkg-a"), fmt.Sprintf("testdata/hypercase/go/b.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", registry.Format+1, registry.Format))
 	s.done()
 }
 
@@ -358,9 +365,9 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	for _, tt := range []struct{ why, data string }{
 		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
 			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
-		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
+		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "harness": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
-		s.write("sib/testdata/hypercase.json", []byte(tt.data), tt.why)
+		s.write("sib/testdata/hypercase/go/..json", []byte(tt.data), tt.why)
 		s.passes(s.update("pkg-a"))
 		s.passes(s.normal("pkg-a"))
 		s.passes(s.run("b", "pkg-b", false))
@@ -369,11 +376,12 @@ func TestRootCheckOtherRoots(t *testing.T) {
 }
 
 // TestRootCheckRequired: every package's normal run over a corpus root
-// fails while no registry records a root-package check for it.
+// fails while no registry of its language records a root-package check
+// for it.
 func TestRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	want := "no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
+	want := uncheckedRefusal("the module-root corpus", lang.Go)
 	s.passes(s.update("pkg-a-noroot"))
 	s.fails(s.normal("pkg-a-noroot"), want)
 	s.fails(s.run("b", "pkg-b", false), want)
@@ -383,11 +391,14 @@ func TestRootCheckRequired(t *testing.T) {
 	s.write("other/testdata/script/twice.txtar", s.read(twice), "a corpus under the root other")
 	s.passes(s.update("pkg-a"))
 	s.passes(s.run("b", "pkg-b-other", true))
-	s.fails(s.run("b", "pkg-b-other", false), "no registry records a root-package check for the corpus root other")
-	// a's root has its check. What it reports is b's sections, which no test over it claims now.
+	s.fails(s.run("b", "pkg-b-other", false), uncheckedRefusal("the corpus root other", lang.Go))
+	// a's root has its check. What it reports is b's sections, which no
+	// test over it claims once the registry b left there is deleted. What
+	// becomes of that registry waits on hypercase#245.
+	s.remove("testdata/hypercase/go/b.json", "the registry b left under the module-root corpus, which it no longer runs over")
 	r := s.normal("pkg-a")
 	s.fails(r, "no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt")
-	s.lacks(r, "no registry records a root-package check")
+	s.lacks(r, "no go registry records a root-package check")
 	s.done()
 }
 
@@ -402,7 +413,7 @@ func TestRootCheckStale(t *testing.T) {
 	s.passes(s.run("b", "pkg-b", false))
 	s.remove("corpus_test.go", "the root package's tests are deleted, and its registry left behind")
 	r := s.run("b", "pkg-b", false)
-	s.fails(r, untestedRefusal("testdata/hypercase.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/..json"))
 	s.lacks(r, "root-package check")
 	s.done()
 }
@@ -413,6 +424,6 @@ func TestTwoRootPackages(t *testing.T) {
 	s.write("corp/testdata/script/twice.txtar", s.read(twice), "a corpus under the root corp")
 	s.passes(s.update("corp-a"))
 	s.passes(s.run("b", "corp-b", true))
-	s.fails(s.normal("corp-a"), ". and ./b register the root-package check for the corpus root corp. It runs once per corpus root.\nRegister it in one package.")
+	s.fails(s.normal("corp-a"), ". and ./b, each in a go registry, register the root-package check for the corpus root corp. It runs once per corpus root in each language.\nRegister it in one package of the language.")
 	s.done()
 }

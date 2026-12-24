@@ -456,7 +456,7 @@ func ParseCaseID(s string) (CaseID, error) {
 	corpus, rest, _ := strings.Cut(in, "/")
 	name, input, _ := strings.Cut(rest, "/")
 	if !ValidCorpusDir(corpus) || !ValidName(name) {
-		return CaseID{}, fmt.Errorf("%q is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s, and no corpus's directory is %s", s, NameRule, ChecksDir)
+		return CaseID{}, fmt.Errorf("%q is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s, and no corpus's directory is %s or %s", s, NameRule, ChecksDir, RegistriesDir)
 	}
 	var test TestID
 	if hasTest {

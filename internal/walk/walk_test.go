@@ -8,15 +8,30 @@ import (
 	"slices"
 	"testing"
 	"testing/fstest"
+
+	"github.com/sdboyer/hypercase/internal/gitfs"
+	"github.com/sdboyer/hypercase/internal/gittest"
 )
 
 // TestTestdata: Testdata calls file with each file under testdata/, in
-// lexical order, past each directory below it that holds a go.mod or is
-// another corpus root, but not testdata/ itself, and returns the walk's
-// error, as for a testdata/ that doesn't exist.
+// lexical order, past the corpus root's registries, testdata/hypercase/,
+// and past each directory below it that is another corpus root, one with
+// a testdata/hypercase/ of its own, in any language's layout, but not
+// testdata/ itself. It knows no language: a directory with a go.mod or a
+// Cargo.toml, and one whose testdata/hypercase is no directory, are read
+// like any other. It returns the walk's error, as for a testdata/ that
+// doesn't exist.
 func TestTestdata(t *testing.T) {
 	td := t.TempDir()
-	for _, f := range []string{"a/x.txtar", "a/y.txt", "b.txtar", "nested/go.mod", "nested/z.txtar", "other/w.txtar", "other-not/v.txtar"} {
+	for _, f := range []string{
+		"a/x.txtar", "a/y.txt", "b.txtar",
+		"hypercase/go/..json", "hypercase/go/h.txtar",
+		"nested/testdata/hypercase/go/..json", "nested/z.txtar",
+		"deep/x/testdata/hypercase/rust/a.json", "deep/x/y.txtar", "deep/w.txtar",
+		"mod/go.mod", "mod/m.txtar", "crate/Cargo.toml",
+		"not-root/testdata/hypercase", "not-root/u.txtar",
+		"other-not/v.txtar",
+	} {
 		p := filepath.Join(td, filepath.FromSlash(f))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -26,26 +41,28 @@ func TestTestdata(t *testing.T) {
 		}
 	}
 	var got []string
-	links, err := Testdata(td, map[string]bool{filepath.Join(td, "other"): true}, func(p string, d fs.DirEntry) {
+	links, err := Testdata(td, func(p string, d fs.DirEntry) {
 		rel, _ := filepath.Rel(td, p)
 		got = append(got, filepath.ToSlash(rel))
 	})
-	if want := []string{"a/x.txtar", "a/y.txt", "b.txtar", "other-not/v.txtar"}; err != nil || links != nil || !slices.Equal(got, want) {
+	want := []string{"a/x.txtar", "a/y.txt", "b.txtar", "crate/Cargo.toml", "deep/w.txtar", "mod/go.mod", "mod/m.txtar", "not-root/testdata/hypercase", "not-root/u.txtar", "other-not/v.txtar"}
+	if err != nil || links != nil || !slices.Equal(got, want) {
 		t.Errorf("Testdata visited %q, with the links %q and the error %v; want %q", got, links, err, want)
 	}
 
-	// A go.mod directly in testdata/ makes no nested module of testdata/
-	// itself, which the walk reads whole.
+	// testdata/ itself is read whole, though it has a testdata/hypercase/
+	// of its own: only its hypercase/ is the corpus root's registries.
 	got = nil
-	_, err = Testdata(filepath.Join(td, "nested"), nil, func(p string, d fs.DirEntry) {
-		got = append(got, filepath.Base(p))
+	_, err = Testdata(filepath.Join(td, "nested"), func(p string, d fs.DirEntry) {
+		rel, _ := filepath.Rel(filepath.Join(td, "nested"), p)
+		got = append(got, filepath.ToSlash(rel))
 	})
-	if want := []string{"go.mod", "z.txtar"}; err != nil || !slices.Equal(got, want) {
-		t.Errorf("Testdata of a testdata/ that holds a go.mod visited %q, with the error %v; want %q", got, err, want)
+	if want := []string{"testdata/hypercase/go/..json", "z.txtar"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Testdata of a testdata/ that has a testdata/hypercase/ visited %q, with the error %v; want %q", got, err, want)
 	}
 
 	got = nil
-	_, err = Testdata(filepath.Join(td, "missing"), nil, func(p string, d fs.DirEntry) { got = append(got, p) })
+	_, err = Testdata(filepath.Join(td, "missing"), func(p string, d fs.DirEntry) { got = append(got, p) })
 	if !errors.Is(err, fs.ErrNotExist) || got != nil {
 		t.Errorf("Testdata of a missing directory visited %q, with the error %v; want none, and an error that it doesn't exist", got, err)
 	}
@@ -59,7 +76,7 @@ func TestTestdata(t *testing.T) {
 // links and the error Testdata does.
 func TestArchivesOutside(t *testing.T) {
 	td := t.TempDir()
-	for _, f := range []string{"a.txtar", "grid/notes.md", "grid/z.txtar", "nested/go.mod", "nested/n.txtar", "other/o.txtar", "sheet/sub/y.txtar", "sheet/x.txtar", "sheetx/w.txtar", "x/y/v.txtar"} {
+	for _, f := range []string{"a.txtar", "grid/notes.md", "grid/z.txtar", "hypercase/h.txtar", "nested/testdata/hypercase/go/..json", "nested/n.txtar", "sheet/sub/y.txtar", "sheet/x.txtar", "sheetx/w.txtar", "x/y/v.txtar"} {
 		p := filepath.Join(td, filepath.FromSlash(f))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -71,7 +88,7 @@ func TestArchivesOutside(t *testing.T) {
 	if err := os.Symlink("sheet", filepath.Join(td, "link")); err != nil {
 		t.Fatal(err)
 	}
-	archives, links, err := ArchivesOutside(td, map[string]bool{filepath.Join(td, "other"): true}, map[string]bool{"sheet": true})
+	archives, links, err := ArchivesOutside(td, map[string]bool{"sheet": true})
 	var got []string
 	for _, p := range archives {
 		rel, _ := filepath.Rel(td, p)
@@ -80,7 +97,7 @@ func TestArchivesOutside(t *testing.T) {
 	if want := []string{"a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"}; err != nil || !slices.Equal(got, want) || !slices.Equal(links, []string{filepath.Join(td, "link")}) {
 		t.Errorf("ArchivesOutside gave %q, with the links %q and the error %v; want %q, and the link", got, links, err, want)
 	}
-	if _, _, err := ArchivesOutside(filepath.Join(td, "missing"), nil, nil); !errors.Is(err, fs.ErrNotExist) {
+	if _, _, err := ArchivesOutside(filepath.Join(td, "missing"), nil); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ArchivesOutside of a missing directory gave the error %v, want one that it doesn't exist", err)
 	}
 }
@@ -88,8 +105,9 @@ func TestArchivesOutside(t *testing.T) {
 // TestTestdataLinks: Testdata follows no symbolic link, and returns each
 // one under testdata/, whatever it names and wherever it sits: a link to
 // a directory, to a file, to another corpus root, under testdata/checks/,
-// below a corpus's directory, one that names nothing, a loop, and one in
-// place of testdata/. It calls file with none of them.
+// below a corpus's directory, one in place of testdata/hypercase/, one
+// that names nothing, a loop, and one in place of testdata/. It calls
+// file with none of them.
 func TestTestdataLinks(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"shared/sheet/x.txtar", "shared/other/w.txtar", "td/a/z.txtar", "td/b.txtar", "td/checks/found.txt"} {
@@ -106,6 +124,7 @@ func TestTestdataLinks(t *testing.T) {
 		{"td/sheet", "../shared/sheet"},
 		{"td/c.txtar", "b.txtar"},
 		{"td/other", "../shared/other"},
+		{"td/hypercase", "../shared/other"},
 		{"td/checks/linked.txt", "found.txt"},
 		{"td/a/old", "../../shared/sheet"},
 		{"td/dangling", "../shared/missing"},
@@ -117,7 +136,7 @@ func TestTestdataLinks(t *testing.T) {
 		}
 	}
 	var got []string
-	links, err := Testdata(td, map[string]bool{filepath.Join(td, "other"): true}, func(p string, d fs.DirEntry) {
+	links, err := Testdata(td, func(p string, d fs.DirEntry) {
 		rel, _ := filepath.Rel(td, p)
 		got = append(got, filepath.ToSlash(rel))
 	})
@@ -126,16 +145,70 @@ func TestTestdataLinks(t *testing.T) {
 		rel, _ := filepath.Rel(td, l)
 		rels = append(rels, filepath.ToSlash(rel))
 	}
-	want, wantLinks := []string{"a/z.txtar", "b.txtar", "checks/found.txt"}, []string{"a/old", "c.txtar", "checks/linked.txt", "dangling", "loop", "other", "sheet"}
+	want, wantLinks := []string{"a/z.txtar", "b.txtar", "checks/found.txt"}, []string{"a/old", "c.txtar", "checks/linked.txt", "dangling", "hypercase", "loop", "other", "sheet"}
 	if err != nil || !slices.Equal(got, want) || !slices.Equal(rels, wantLinks) {
 		t.Errorf("Testdata visited %q, with the links %q and the error %v; want %q, with the links %q", got, rels, err, want, wantLinks)
 	}
 
 	got = nil
 	linked := filepath.Join(dir, "linked")
-	links, err = Testdata(linked, nil, func(p string, d fs.DirEntry) { got = append(got, p) })
+	links, err = Testdata(linked, func(p string, d fs.DirEntry) { got = append(got, p) })
 	if err != nil || got != nil || !slices.Equal(links, []string{linked}) {
 		t.Errorf("Testdata of a link in place of testdata/ visited %q, with the links %q and the error %v; want none, with the link alone", got, links, err)
+	}
+}
+
+// TestLinks: Links returns each symbolic link under a directory, in
+// lexical order, and passes over no directory: it returns the links in the
+// corpus root's registries, testdata/hypercase/, and in another corpus
+// root below it, which Testdata passes over, besides the one Testdata
+// returns too. It returns a link in place of the directory alone, and the
+// walk's error, as for a directory that doesn't exist.
+func TestLinks(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"td/a/x.txtar", "td/hypercase/go/..json", "td/nested/testdata/hypercase/go/..json", "td/nested/m.txtar"} {
+		p := filepath.Join(dir, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	td := filepath.Join(dir, "td")
+	for _, l := range []struct{ link, target string }{
+		{"td/a/y.txtar", "x.txtar"},
+		{"td/hypercase/go/b.json", "..json"},
+		{"td/nested/n.txtar", "m.txtar"},
+		{"linked", "td"},
+	} {
+		if err := os.Symlink(filepath.FromSlash(l.target), filepath.Join(dir, filepath.FromSlash(l.link))); err != nil {
+			t.Skipf("making a symbolic link failed: %v", err)
+		}
+	}
+	rels := func(links []string) []string {
+		var rels []string
+		for _, l := range links {
+			rel, _ := filepath.Rel(td, l)
+			rels = append(rels, filepath.ToSlash(rel))
+		}
+		return rels
+	}
+	links, err := Links(td)
+	if want := []string{"a/y.txtar", "hypercase/go/b.json", "nested/n.txtar"}; err != nil || !slices.Equal(rels(links), want) {
+		t.Errorf("Links gave %q and the error %v; want %q", rels(links), err, want)
+	}
+	links, err = Testdata(td, func(string, fs.DirEntry) {})
+	if want := []string{"a/y.txtar"}; err != nil || !slices.Equal(rels(links), want) {
+		t.Errorf("Testdata gave the links %q and the error %v; want %q", rels(links), err, want)
+	}
+
+	linked := filepath.Join(dir, "linked")
+	if links, err := Links(linked); err != nil || !slices.Equal(links, []string{linked}) {
+		t.Errorf("Links of a link in place of the directory gave %q and the error %v; want the link alone", links, err)
+	}
+	if _, err := Links(filepath.Join(dir, "missing")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Links of a missing directory gave the error %v, want one that it doesn't exist", err)
 	}
 }
 
@@ -224,5 +297,50 @@ func TestInputsEntries(t *testing.T) {
 	var e *EntryError
 	if err == nil || errors.As(err, &e) {
 		t.Errorf("Inputs of a file in place of the directory gave the error %v; want the error of listing it", err)
+	}
+}
+
+// TestInputsSubmodule: a submodule in a corpus's directory is refused in a
+// commit's tree, as an entry that is no regular file, as it is on disk and
+// in the working tree, where it is a directory. The commit records only the
+// submodule's commit, whose files are in another repository, so a reader
+// of the commit can't read it as the readers of the disk can't.
+func TestInputsSubmodule(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"sheet/a.txtar": "", "sheet/sub/b.txtar": ""})
+	g.Git("-C", "sheet/sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sheet/sub", "add", "-A")
+	g.Git("-C", "sheet/sub", "commit", "-q", "-m", "sub")
+	commit := g.Commit("a submodule in a corpus's directory")
+	repo, err := gitfs.Open(g.Dir, gittest.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	tree, err := repo.Tree(commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const dir = "sheet/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it."
+	const irregular = "sheet/sub is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it."
+	for _, tt := range []struct {
+		what string
+		fsys fs.FS
+		want string
+	}{
+		{"on disk", os.DirFS(g.Dir), dir},
+		{"in the working tree", gitfs.WorkTree(g.Dir), dir},
+		{"in a commit", tree, irregular},
+	} {
+		got, err := Inputs(tt.fsys, "sheet", false)
+		var e *EntryError
+		if !errors.As(err, &e) || err.Error() != tt.want || got != nil {
+			t.Errorf("Inputs %s of a corpus's directory with a submodule listed %v, with the error %v; want none, and the error %q", tt.what, got, err, tt.want)
+		}
 	}
 }

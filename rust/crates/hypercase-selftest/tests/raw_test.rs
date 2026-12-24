@@ -10,6 +10,7 @@ mod common;
 use std::panic::{self, AssertUnwindSafe};
 
 use hypercase::internal::diff;
+use hypercase::internal::root::REGISTRIES;
 use hypercase_selftest::fixtures::{
     self, FIXTURE_PACKAGES, FIXTURE_UPDATE, FixturePkg, SCRIPT_TYPE, TEMP_DIR_PREFIX, raw::raw_form,
 };
@@ -167,7 +168,7 @@ fn raw_form_pair(p: &Pair) {
     let before = typed.snapshot();
     let after = raw.snapshot();
     for (f, data) in &before {
-        if f.rsplit('/').next() == Some("hypercase.json") {
+        if format!("/{f}").contains(&format!("/{REGISTRIES}/")) {
             continue;
         }
         match after.get(f) {
@@ -212,7 +213,7 @@ fn test_raw_registry() {
         let mut s = sandbox("TestRawRegistry", "basic");
         let r = s.update("raw-echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         let r = s.normal("raw-echo", &[]);
         s.passes(&r);
         s.write(
@@ -241,7 +242,7 @@ fn test_raw_corpus_of_type() {
         let r = s.run("b", "pkg-b", true, &[]);
         s.passes(&r);
         let fact = format!(
-            "the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  .: the raw input view, fs.FS, which a suite's Corpus names\n  ./b: {SCRIPT_TYPE}: "
+            "the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: the raw input view, fs.FS, which a suite's Corpus names\n  ./b in rust: {SCRIPT_TYPE}: "
         );
         const FIX: &str = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
         let r = s.normal("raw-pkg-a", &[]);
@@ -269,7 +270,11 @@ fn test_raw_refusals() {
             ),
             (
                 "raw-checks",
-                "hypercase: the suite echo names the corpus checks, a name reserved for the findings of corpus checks. Name another directory.",
+                "hypercase: the suite echo names the corpus checks, a name reserved for corpus checks' findings. Name another directory.",
+            ),
+            (
+                "raw-hypercase",
+                "hypercase: the suite echo names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.",
             ),
             (
                 "raw-of-type",

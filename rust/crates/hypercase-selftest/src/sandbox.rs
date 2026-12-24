@@ -44,6 +44,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use hypercase::archive::{self, Archive, Section};
+use hypercase::internal::root::{harness_of_file, parse_harness};
 use hypercase::internal::{diff, gittest, osfs, registry};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
@@ -118,6 +119,35 @@ pub const PACKAGE_TEST_PATH: &str = "tests/corpus.rs";
 /// package with tests, and what it holds: Go's packageTestFile. The
 /// sandbox writes [`PACKAGE_TEST_PATH`] and a manifest in its place.
 const GO_TEST_FILE: (&str, &str) = ("corpus_test.go", "package fixture\n");
+
+/// Where Go's fixtures commit the registries of their Go harnesses, below
+/// a fixture's root, its corpus root. The sandbox writes each as the
+/// registry of the Rust harness in its place, in [`RUST_REGISTRIES`].
+const GO_REGISTRIES: &str = "testdata/hypercase/go/";
+
+/// Where the sandbox writes the Rust registries of a fixture's harnesses,
+/// each named as Go's of its harness is.
+const RUST_REGISTRIES: &str = "testdata/hypercase/rust/";
+
+/// The fixtures with a harness of each language, each named with the
+/// directory of its Go harness, a module of its own, and that of its Rust
+/// harness, a package of its own. The sandbox copies the Go harness's
+/// files as they are, as the other language's harness, and Go's registry
+/// of it as Rust's of the Rust harness. It writes no manifest at its root,
+/// where such a fixture commits none, as it commits no go.mod there, so
+/// the Rust harness's directory is its workspace's root. Go:
+/// fixtureModules, which names the Go harness's directory.
+const APART: &[(&str, &str, &str)] = &[("langs-apart", "go", "rust")];
+
+/// The path, from the workspace root, of the Rust registry of the harness
+/// in `dir`, a path from the workspace root, where the workspace root is
+/// the corpus root: `""`, `.` and `./b` are paths as a package's directory
+/// is given. Go: goRegistry.
+pub fn rust_registry(dir: &str) -> String {
+    let h = parse_harness(&jenny::fs::clean(&format!("./{dir}")))
+        .unwrap_or_else(|e| panic!("{dir}: {e}"));
+    registry::path_of(toolchain::LANG.rust, &h)
+}
 
 /// A package's manifest, for a package of the workspace below its root.
 fn package_manifest(dir: &str) -> String {
@@ -310,6 +340,9 @@ impl Sandbox {
         if !fixture.is_empty() {
             s.copy_fixture(fixture);
         }
+        if APART.iter().any(|(f, _, _)| *f == fixture) {
+            return s;
+        }
         s.put(".", "Cargo.toml", ROOT_MANIFEST.as_bytes());
         // The root package's test file: the root-package check requires
         // one beside every registry. A fixture's other packages commit
@@ -319,17 +352,25 @@ impl Sandbox {
     }
 
     /// Copies Go's fixture into the sandbox, the rewrite table applied to
-    /// each file's text, and each of Go's package test files written as a
-    /// package's manifest and test file.
+    /// each file's text, each of Go's package test files written as a
+    /// package's manifest and test file, and each of Go's registries
+    /// written as Rust's, as [`GO_REGISTRIES`] and [`APART`] say.
     fn copy_fixture(&self, fixture: &str) {
         let rel = format!("testdata/fixtures/{fixture}");
         let src = crate::go_tree().join(&rel);
         let mut files = Vec::new();
         walk(&src, "", &mut files);
         assert!(!files.is_empty(), "the fixture {fixture} holds no file");
+        let apart = APART.iter().find(|(f, _, _)| *f == fixture);
         let mut fired = vec![0; RULES.len()];
         for f in files {
             let data = std::fs::read(src.join(&f)).unwrap_or_else(|e| panic!("{rel}/{f}: {e}"));
+            if let Some((_, go, _)) = apart
+                && f.starts_with(&format!("{go}/"))
+            {
+                self.put(".", &f, &data);
+                continue;
+            }
             let (dir, name) = f.rsplit_once('/').unwrap_or(("", &f));
             if name == GO_TEST_FILE.0 {
                 assert_eq!(
@@ -347,6 +388,19 @@ impl Sandbox {
                     rewrite::apply(RULES, &format!("{rel}/{f}"), &text, &mut fired).into_bytes()
                 }
                 Err(e) => e.into_bytes(),
+            };
+            let f = match f.strip_prefix(GO_REGISTRIES) {
+                Some(name) => {
+                    let mut h = harness_of_file(name)
+                        .unwrap_or_else(|| panic!("{rel}/{f} is no registry's file"));
+                    if let Some((_, go, rust)) = apart
+                        && h.dir() == *go
+                    {
+                        h = parse_harness(rust).unwrap_or_else(|e| panic!("{e}"));
+                    }
+                    format!("{RUST_REGISTRIES}{}", h.file())
+                }
+                None => f,
             };
             self.put(".", &f, &data);
         }

@@ -9,9 +9,9 @@ func TestIssueLinks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.passes(s.update("echo-links"))
-	s.cat("testdata/hypercase.json")
+	s.cat("testdata/hypercase/go/..json")
 	s.passes(s.normal("echo-links"))
-	s.fails(s.normal("echo"), "testdata/hypercase.json differs from what the package registers (-committed +registered):", `-       "pattern": "recipes#(\\d+)",`)
+	s.fails(s.normal("echo"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `-       "pattern": "recipes#(\\d+)",`)
 	s.done()
 }
 

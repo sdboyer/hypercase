@@ -17,7 +17,7 @@ func findingsModule(checks []registry.Check, findings map[string]string) map[str
 	reg := moduleRegistry()
 	reg.Checks = checks
 	files := module(nil)
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files[regPath(".")] = regAt(".", reg)
 	for name, data := range findings {
 		files["testdata/checks/"+name+".txt"] = data
 	}
@@ -147,16 +147,16 @@ func TestFindingsProblems(t *testing.T) {
 	pkg.Checks = []registry.Check{check("shared")}
 	for i, files := range []map[string]string{a, b} {
 		files["p/x_test.go"] = "package p\n"
-		files["p/testdata/hypercase.json"] = string(pkg.Marshal())
+		files[regPath("p")] = regAt("p", pkg)
 		files["p/testdata/checks/shared.txt"] = []string{"p\n", "p\np 2\n"}[i]
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 
-	const missing = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
-	const orphan = "the file is the findings of no corpus check testdata/hypercase.json lists, so the report leaves it out."
-	const dir = "testdata/hypercase.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
+	const missing = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
+	const orphan = "the file is the findings of no corpus check testdata/hypercase/go/..json lists, so the report leaves it out."
+	const dir = "testdata/hypercase/go/..json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
 	problems := [2][][2]string{
 		{{"testdata/checks/missing.txt", missing}, {"testdata/checks/dir.txt", dir}},
 		{{"testdata/checks/missing.txt", missing}, {"testdata/checks/dir.txt", dir}, {"testdata/checks/orphan.txt", orphan}, {"testdata/checks/README", orphan}},

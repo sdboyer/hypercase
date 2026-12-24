@@ -136,8 +136,7 @@ pub fn sub<'a>(fsys: impl Fs + 'a, dir: &str) -> Result<Box<dyn Fs + 'a>, Error>
 
 /// The subtree of a file system rooted at a directory. Go: `fs.subFS`.
 ///
-/// Go's subFS also implements Glob, ReadLink and Lstat, which [`Fs`] has no
-/// counterpart for.
+/// Go's subFS also implements Glob, which [`Fs`] has no counterpart for.
 struct SubFs<F> {
     fsys: F,
     dir: String,
@@ -193,6 +192,18 @@ impl<F: Fs> Fs for SubFs<F> {
     fn stat(&self, name: &str) -> Result<FileInfo, Error> {
         let full = self.full_name("open", name)?;
         self.fsys.stat(&full).map_err(|err| self.fix_err(err))
+    }
+
+    /// Go: subFS.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, Error> {
+        let full = self.full_name("readlink", name)?;
+        self.fsys.read_link(&full).map_err(|err| self.fix_err(err))
+    }
+
+    /// Go: subFS.Lstat.
+    fn lstat(&self, name: &str) -> Result<FileInfo, Error> {
+        let full = self.full_name("lstat", name)?;
+        self.fsys.lstat(&full).map_err(|err| self.fix_err(err))
     }
 
     /// A subFS has no OS root.

@@ -26,7 +26,7 @@ use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, Render
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
-use crate::internal::root::{self as introot, CorpusRoot, NestedError, Pkg};
+use crate::internal::root::{self as introot, CorpusRoot, Harness, Pkg};
 use crate::internal::{cases, diff, osfs, registry, shell, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
@@ -37,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    LATER_UPDATES, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND,
-    UPDATE_RUNS, WORKSPACE,
+    DOWNLOAD, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
+    ROOT_POSSESSIVE, TEST_COMMAND, UPDATE_RUNS,
 };
 use crate::{Registration, RunResult, records};
 
@@ -86,14 +86,32 @@ use crate::{Registration, RunResult, records};
 /// written. An update passes over a temp file too, since another package's
 /// write may be in flight there.
 ///
-/// The package's registry is `testdata/hypercase.json` in its directory,
-/// and the report, the view, hypercase strip and the root-package check
-/// skip some directories when they look for one. So it refuses, and writes
-/// nothing for, a package in a directory they skip: in or below a
-/// directory that [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names,
-/// inside the package's workspace. It refuses a corpus root inside a
-/// workspace nested in the package's too, as [`root`](crate::root())
-/// says.
+/// The package's registry is under its corpus root, at
+/// `testdata/hypercase/rust/<harness>.json`, named by the package's path
+/// from the corpus root, each `/` written `~`:
+/// `testdata/hypercase/rust/..json` for a package at the corpus root, and
+/// `testdata/hypercase/rust/cmd~sheet.json` for one at `cmd/sheet`. It
+/// records that path, and the patterns of the package's test files, so that
+/// the report, the view, hypercase strip and the root-package check, in any
+/// language, read the corpus root's registries from that one directory and
+/// tell whether each is stale without knowing Cargo. So it refuses, and
+/// writes nothing for, a package in a directory where it registers none: in
+/// or below a directory that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, or one whose
+/// name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES), or a nested
+/// workspace, inside the package's workspace. It reads the patterns from
+/// the package's Cargo.toml, line by line: the files of its tests
+/// directory, unless their test targets are off, by `autotests = false`, or
+/// by a `[[test]]` table in the 2015 edition, and the file of each
+/// `[[test]]` table. It refuses a manifest that gives these in a form it
+/// doesn't read, as an inline `test = [...]` array, and a test target's
+/// file outside the package's directory. And it refuses a package none of
+/// whose files the patterns match, as one whose registration runs from a
+/// unit test with no tests directory, whose registry every reader would
+/// refuse as stale. A normal run finds its corpus root by its
+/// `testdata/hypercase/`, and an update by its directory, and it fails
+/// where it finds none, saying where it looked.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -223,6 +241,12 @@ pub(crate) struct Runner {
     pub(crate) pkg: Pkg,
     /// The package's directory, on disk.
     pub(crate) pkg_dir: String,
+    /// The package's path from the corpus root, which names its registry.
+    pub(crate) harness: Harness,
+    /// The patterns of the package's test files, as its registry records
+    /// them, by [`introot::test_files`] of its manifest and the
+    /// workspace's. Go: the one pattern, root.TestFiles.
+    pub(crate) test_files: Vec<String>,
     pub(crate) root: CorpusRoot,
     /// The corpus root's directory, on disk.
     pub(crate) corpus_root: String,
@@ -317,7 +341,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
     // that can't be read, or that disagree, fail a normal run. They fail no
     // update, and stop none from writing what its cases make, so an update
     // can still write a registry that ends them.
-    let declared = registry::read_declared(&osfs::dir_fs(&r.workspace_root), &r.root);
+    let declared = r.read_declared();
     if let Err(err) = &declared {
         r.refuse_registries(t, err);
     }
@@ -360,27 +384,27 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
 
 impl Runner {
     /// Refuses to run an update, failing it, when a walk of the corpus
-    /// root's testdata/, as the root-package check walks it but into other
-    /// corpus roots too, finds a symbolic link there, testdata/ itself
-    /// included, or can't finish. Every write the update makes there, the
-    /// lock's included, would go through such a link, and the check runs
-    /// in normal runs alone, so the update walks before it writes anything.
-    /// A link made while the update runs is left to the next normal run's
-    /// check.
+    /// root's testdata/, as the root-package check walks it but into the
+    /// directories it passes over too, finds a symbolic link there,
+    /// testdata/ itself included, or can't finish. Every write the update
+    /// makes there, the lock's included, would go through such a link, and
+    /// the check runs in normal runs alone, so the update walks before it
+    /// writes anything. A link made while the update runs is left to the
+    /// next normal run's check.
     ///
-    /// The check leaves another corpus root to that root's check. A
-    /// registry that records one, in a package no test runs as well, would
-    /// hide its directory from a walk that skipped it, while the update
-    /// writes there. So the update refuses every link under this root's
-    /// testdata/ but in a nested workspace, some that no check reports
-    /// among them: one in another corpus root's directory, outside that
-    /// root's own testdata/. Go: refuseLinks.
+    /// The check passes over the corpus root's registries, and leaves
+    /// another corpus root to that root's check. The update writes in both:
+    /// the package's registry, and a corpus's directory that has a
+    /// testdata/hypercase/ of its own. So the update refuses every link
+    /// under this root's testdata/, some that no check reports among them:
+    /// one in another corpus root's directory, outside that root's own
+    /// testdata/. Go: refuseLinks.
     fn refuse_links(&self, t: &mut NodeRun<'_>) -> bool {
         let td = self.abs(&self.root.testdata());
         if osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
             return false;
         }
-        let (links, err) = walk::testdata(&td, &BTreeSet::new(), &mut |_, _| {});
+        let (links, err) = walk::links(&td);
         if let Some(err) = err {
             t.error(format_args!(
                 "reading {}: {}, so the update wrote nothing.\nFix what failed, then run {} again.",
@@ -472,17 +496,9 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     };
-    r.workspace_root = match introot::find(&wd, &r.root) {
+    r.workspace_root = match introot::workspace(&wd) {
         Ok(w) => w,
         Err(err) => {
-            if let Some(nested) = err.find::<NestedError>() {
-                t.error(format_args!(
-                    "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the {w} it lies in, so none of them would find the package's registry.\nMove the corpus root out of the {w} at {}, or move the package into that {w}.",
-                    nested.nested,
-                    w = WORKSPACE.rust
-                ));
-                return None;
-            }
             t.error(format_args!("finding the {}: {}", ROOT.rust, err));
             return None;
         }
@@ -492,13 +508,154 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         Ok(p) => p,
         Err(err) => {
             t.error(format_args!(
-                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory {}.",
+                "{err}. The run writes nothing.\nMove the package to a directory hypercase registers packages in, or make its directory {}.",
                 OWN_ROOT.rust
             ));
             return None;
         }
     };
     r.pkg_dir = r.abs(r.pkg.dir());
+    // The package's manifest, and the workspace's, whose edition the
+    // package may inherit.
+    let manifests = [&r.pkg_dir, &r.workspace_root].map(|d| jenny::fs::join(&[d, MANIFEST.rust]));
+    let mut data = Vec::new();
+    for m in &manifests {
+        match osfs::read_file(m) {
+            Ok(d) => data.push(d),
+            Err(err) if err.is_not_exist() => data.push(Vec::new()),
+            Err(err) => {
+                t.error(format_args!("reading {}: {}", r.rel(m), err));
+                return None;
+            }
+        }
+    }
+    let manifest = r.rel(&manifests[0]);
+    r.test_files = match introot::test_files(&data[0], &data[1]) {
+        Ok(ps) => ps,
+        Err(err @ introot::TestFilesError::Outside(_)) => {
+            t.error(format_args!(
+                "{manifest}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing.\nMove the test file into the package's directory, and give its path relative to it."
+            ));
+            return None;
+        }
+        Err(err @ introot::TestFilesError::Unread(_)) => {
+            t.error(format_args!(
+                "{manifest}: {err}. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string."
+            ));
+            return None;
+        }
+        Err(err @ introot::TestFilesError::NoTarget) => {
+            t.error(format_args!(
+                "{manifest}: {err}. The run writes nothing.\nRun hypercase::main from a test target that a [[test]] table of the manifest gives."
+            ));
+            return None;
+        }
+        Err(err @ introot::TestFilesError::NoWorkspaceEdition) => {
+            t.error(format_args!(
+                "{manifest}: {err}. The run writes nothing.\nGive the edition as a string on a line of the [package] table, or of the workspace's [workspace.package] table, in {}.",
+                r.rel(&manifests[1])
+            ));
+            return None;
+        }
+    };
+    if !r.find_root(t) {
+        return None;
+    }
+    r.harness = match introot::parse_harness(&introot::rel(&r.corpus_root, &r.pkg_dir)) {
+        Ok(h) => h,
+        Err(err) => {
+            t.error(format_args!(
+                "the package's path from {} is {err}, so no registry is named for it. The run writes nothing.\nRename the package's directory.",
+                r.root_name()
+            ));
+            return None;
+        }
+    };
+    // The run reads the package's path and test files as a reader of the
+    // corpus root's registries on disk reads them, from the top of the
+    // corpus root's repository. A package in another repository is above
+    // that top, or below a directory of its path with a .git in it, so the
+    // run refuses each package whose repository isn't the corpus root's, as
+    // every reader refuses its registry.
+    let (top, rel) = match introot::repo_on_disk(&r.corpus_root) {
+        Ok(found) => found,
+        Err(err) => {
+            t.error(format_args!(
+                "finding the repository of {}: {}",
+                r.root_name(),
+                err
+            ));
+            return None;
+        }
+    };
+    if !registry::harness_in_tree(&rel, &r.harness) {
+        t.error(format_args!(
+            "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.",
+            registry::OutsideError {
+                harness: r.harness.clone(),
+                repo: None
+            },
+            r.rel(&top)
+        ));
+        return None;
+    }
+    let fsys = osfs::dir_fs(&top);
+    let way = registry::harness_link(&fsys, &rel, &r.harness).and_then(|link| {
+        let repo = registry::harness_repo(&fsys, &rel, &r.harness)?;
+        Ok((link, repo))
+    });
+    match way {
+        Err(err) => {
+            t.error(format_args!(
+                "reading the package's path from {}: {}",
+                r.root_name(),
+                err
+            ));
+            return None;
+        }
+        Ok((link, _)) if !link.is_empty() => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {}. The run writes nothing.\nRun the package's tests by its real path.",
+                registry::LinkError {
+                    harness: r.harness.clone(),
+                    link
+                }
+            ));
+            return None;
+        }
+        Ok((_, repo)) if !repo.is_empty() => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.",
+                registry::OutsideError {
+                    harness: r.harness.clone(),
+                    repo: Some(repo)
+                }
+            ));
+            return None;
+        }
+        Ok(_) => {}
+    }
+    // A reader matches the patterns against the files of the package's
+    // directory, as this does, and not against the file the run starts
+    // from. So a run from a file they don't cover, as a unit test in
+    // src/lib.rs or an example with test = true, passes here where another
+    // file matches them, and the readers accept its registry all the same.
+    match registry::harness_tested(&fsys, &rel, &r.harness, &r.test_files) {
+        Err(err) => {
+            t.error(format_args!("reading the package's test files: {err}"));
+            return None;
+        }
+        Ok(false) => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {}. The run writes nothing.\nRun hypercase::main from a test file those patterns cover.",
+                registry::StaleError {
+                    patterns: r.test_files.clone()
+                }
+            ));
+            return None;
+        }
+        Ok(true) => {}
+    }
     if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
@@ -595,10 +752,10 @@ impl Runner {
     /// The hypercase strip command, run at the workspace root, that removes
     /// the sections the flag given selects under the corpus root, or, with
     /// no flag, every section an update writes there. It names the root
-    /// with -root, the workspace-root corpus too: without it, strip takes
-    /// the root the workspace root's registry records, which a stale one
-    /// may record otherwise. It quotes the root's path for a shell where
-    /// the path needs it. Go: stripCmd.
+    /// with --root, the workspace-root corpus too: without it, strip takes
+    /// the nearest directory at or above the workspace root with a
+    /// testdata/hypercase/, which needn't be the corpus root. It quotes the
+    /// root's path for a shell where the path needs it. Go: stripCmd.
     pub(crate) fn strip_cmd(&self, flag: &str) -> String {
         let mut cmd = format!(
             "hypercase strip --root {}",
@@ -621,6 +778,85 @@ impl Runner {
     pub(crate) fn abs(&self, rel: &str) -> String {
         // Go's filepath.FromSlash, the identity on Unix.
         jenny::fs::join(&[self.workspace_root.as_str(), rel])
+    }
+
+    /// `rel`, a slash path from the corpus root, on disk. Go: underRoot.
+    pub(crate) fn under_root(&self, rel: &str) -> String {
+        // Go's filepath.FromSlash, the identity on Unix.
+        jenny::fs::join(&[self.corpus_root.as_str(), rel])
+    }
+
+    /// `rel`, a slash path from the corpus root, relative to the workspace
+    /// root, as [`Runner::rel`] gives it. Go: inRoot.
+    pub(crate) fn in_root(&self, rel: &str) -> String {
+        self.rel(&self.under_root(rel))
+    }
+
+    /// The corpus root's directory as a file system, whose paths are slash
+    /// paths from the corpus root. Go: rootFS.
+    pub(crate) fn root_fs(&self) -> walk::OsDir<'_> {
+        walk::OsDir(&self.corpus_root)
+    }
+
+    /// Whether the run finds its corpus root, failing it, saying where it
+    /// looked, where it doesn't. A normal run reads the corpus root's
+    /// registries, so it finds the corpus root by its
+    /// `testdata/hypercase/`, as every command does. Where it finds none
+    /// through a symbolic link in place of testdata/, it fails on the link,
+    /// in the root-package check's words. An update writes the package's
+    /// registry there, so it finds the corpus root by its directory. A
+    /// download of the package has no files outside it, so a run from one
+    /// finds no corpus root outside it. Go: findRoot.
+    fn find_root(&self, t: &mut NodeRun<'_>) -> bool {
+        if self.update {
+            if !osfs::stat(&self.corpus_root).is_ok_and(|fi| fi.is_dir()) {
+                t.error(format_args!(
+                    "the run can't find {}, which the package passes to hypercase.Root: it looked for the directory {}, from the {}, and none is there, so it writes nothing. {}\nMake the directory, or pass hypercase.Root the corpus root's path from the {}.",
+                    self.root_name(),
+                    self.rel(&self.corpus_root),
+                    ROOT.rust,
+                    DOWNLOAD.rust,
+                    ROOT.rust
+                ));
+                return false;
+            }
+            return true;
+        }
+        let td = introot::testdata_in(&self.corpus_root);
+        if osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0)
+            && !introot::is_corpus_root_dir(&self.corpus_root)
+        {
+            let (reason, it) = walk::link_reason(&td, std::slice::from_ref(&td), &|p| self.rel(p));
+            t.error(format_args!(
+                "{reason}.\n{}.",
+                walk::LINK_FIX.replacen("%s", it, 1)
+            ));
+            return false;
+        }
+        if !introot::is_corpus_root_dir(&self.corpus_root) {
+            t.error(format_args!(
+                "the run can't find {}: it looked for {}/, from the {}, the directory of the corpus root's registries, and none is there. {}\nIf the corpus root is new, run {} to write the package's registry there.",
+                self.root_name(),
+                self.in_root(introot::REGISTRIES),
+                ROOT.rust,
+                DOWNLOAD.rust,
+                self.update_cmd()
+            ));
+            return false;
+        }
+        true
+    }
+
+    /// Reads the corpus root's registries, as [`registry::read_declared`]
+    /// does, from the top of the git repository the corpus root is in, as
+    /// [`introot::repo_on_disk`] finds it, so that a harness outside the
+    /// corpus root is read too, and one outside the repository is refused,
+    /// as a reader of the repository's tree refuses it. In an update, other
+    /// harnesses' writes may be in flight there. Go: readDeclared.
+    pub(crate) fn read_declared(&self) -> Result<registry::Declared, registry::DeclaredFailure> {
+        let (top, rel) = introot::repo_on_disk(&self.corpus_root)
+            .map_err(|err| registry::DeclaredFailure::Set(registry::SetFailure::Reading(err)))?;
+        registry::read_declared(&osfs::dir_fs(&top), &rel, self.update)
     }
 
     /// The corpus root, in a message. Go: rootName.
@@ -786,8 +1022,9 @@ impl Runner {
             }
             registry::DeclaredFailure::Set(registry::SetFailure::Reading(err)) => {
                 t.error(format_args!(
-                    "finding the {} registries: {}",
-                    ROOT_POSSESSIVE.rust, err
+                    "reading the registries of {}: {}",
+                    self.root_name(),
+                    err
                 ));
                 return;
             }
@@ -796,7 +1033,7 @@ impl Runner {
         if self.update {
             let whys: Vec<String> = errs
                 .iter()
-                .map(|e| format!("  {}: {}", e.path(), e.why))
+                .map(|e| format!("  {}: {}", self.in_root(&e.path), e.why))
                 .collect();
             t.log(format_args!(
                 "The update fails on none of the registries the run refuses:\n{}\nThe {} update {}, and {} may yet write some of them. The normal run after it fails on each still refused, and says how to end it: {}",
@@ -809,14 +1046,24 @@ impl Runner {
             return;
         }
         for e in errs {
-            let reg = e.path();
+            let reg = self.in_root(&e.path);
             match &e.why {
-                registry::Refusal::NoTests => t.error(format_args!(
-                    "{reg} is a registry, and {}.\nDelete it, or restore the package's tests.",
+                registry::Refusal::Stale(_) => t.error(format_args!(
+                    "{reg} is a registry, and {}.\nDelete it, or restore its harness's tests.",
                     e.why
                 )),
-                registry::Refusal::Head(err) => t.error(format_args!(
-                    "{reg} can't be read: {err}, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it."
+                registry::Refusal::Unowned(err) if err.find::<registry::TempError>().is_some() => {
+                    t.error(format_args!(
+                        "{reg} is a temp file left by a write that was cut short.\nDelete it."
+                    ))
+                }
+                registry::Refusal::Unowned(err) if err.find::<registry::LinkError>().is_some() => {
+                    t.error(format_args!(
+                        "{reg} is a registry, and {err}.\nDelete it, and run its harness's tests by the harness's real path."
+                    ))
+                }
+                registry::Refusal::Unowned(err) => t.error(format_args!(
+                    "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
                 )),
                 registry::Refusal::Parse(err) => t.error(format_args!(
                     "{reg} can't be read: {err}.\nRun {} to write it.",
@@ -826,19 +1073,19 @@ impl Runner {
         }
     }
 
-    /// Fails unless a registry of the corpus root's, merged as `d`, records
-    /// the root-package check, since nothing else reports what no test
-    /// owns. Updates write registries, so only a normal run checks. Go:
-    /// requireRootCheck.
+    /// Fails for each language of the corpus root's registries, merged as
+    /// `d`, none of whose registries records the root-package check, as
+    /// [`registry::Declared::unchecked`] finds them: nothing else reports
+    /// what no test of that language owns, and a corpus root has a root
+    /// package in each language whose tests run over it, so that each
+    /// language's runs check it as a whole. A run of any language fails for
+    /// each, as the report, the view, `hypercase strip` and
+    /// `snapshot::create` refuse the registries. Updates write registries,
+    /// so only a normal run checks. Go: requireRootCheck.
     fn require_root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
-        if d.regs.iter().any(|g| g.registry.root_package) {
-            return;
+        for e in d.unchecked() {
+            t.error(format_args!("for {}, {e}.\n{}", self.root_name(), e.fix()));
         }
-        t.error(format_args!(
-            "no registry records a root-package check for {}, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
-            self.root_name(),
-            self.update_cmd()
-        ));
     }
 }
 
@@ -906,7 +1153,7 @@ impl Runner {
             if osfs::lstat(&dir).is_err_and(|err| err.is_not_exist()) {
                 continue;
             }
-            let (found, err) = walk::testdata(&dir, &BTreeSet::new(), &mut |_, _| {});
+            let (found, err) = walk::links(&dir);
             if let Some(err) = err {
                 t.error(format_args!("reading {}: {}", self.rel(&dir), err));
                 return None;
@@ -921,9 +1168,9 @@ impl Runner {
             ));
             return None;
         }
-        let fsys = walk::OsDir(&self.workspace_root);
+        let fsys = self.root_fs();
         for p in &read {
-            let dir = self.root.corpus(&p.root.dir);
+            let dir = introot::corpus(&p.root.dir);
             match walk::inputs(&fsys, &dir, self.update) {
                 Ok(inputs) => {
                     listed.insert(p.root.dir.clone(), inputs);
@@ -932,13 +1179,16 @@ impl Runner {
                     match err.find::<walk::EntryError>() {
                         Some(e) if e.reason.is_empty() => t.error(format_args!(
                             "{} is a temp file left by a write that was cut short.\n{}.",
-                            e.path, e.fix
+                            self.in_root(&e.path),
+                            e.fix
                         )),
                         Some(e) => t.error(format_args!(
                             "{} is no archive a run reads: {}.\n{}.",
-                            e.path, e.reason, e.fix
+                            self.in_root(&e.path),
+                            e.reason,
+                            e.fix
                         )),
-                        None => t.error(format_args!("reading {dir}: {err}")),
+                        None => t.error(format_args!("reading {}: {err}", self.in_root(&dir))),
                     }
                     return None;
                 }
@@ -985,7 +1235,7 @@ impl Runner {
     ) -> Vec<PlannedArchive> {
         let mut archives = Vec::new();
         for input in inputs {
-            let (path, name) = (self.abs(&input.path), input.name.clone());
+            let (path, name) = (self.under_root(&input.path), input.name.clone());
             let data = match osfs::read_file(&path) {
                 Ok(data) => data,
                 Err(err) => {

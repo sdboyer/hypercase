@@ -140,7 +140,6 @@ fn line(kind: &str, text: &str) -> Line {
 #[test]
 fn test_view_changes() {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -333,7 +332,6 @@ fn plain_text(t: &[Segment]) -> String {
 #[test]
 fn test_view_compares() {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             dir: "sheet".to_owned(),

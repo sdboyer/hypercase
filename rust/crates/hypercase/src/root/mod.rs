@@ -2,8 +2,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The corpus root a package's tests read their inputs under, and the
-//! workspace root above it. The module uses nothing of the test harness, so
-//! a command finds them the same way a test does. Go:
+//! workspace root it is relative to. The module uses nothing of the test
+//! harness, so a command finds them the same way a test does. Go:
 //! `github.com/sdboyer/hypercase/root`.
 
 #[allow(clippy::module_inception)]
