@@ -39,7 +39,7 @@
   const typePaths = new Map(M.types.map(t => [t.id, t.paths]));
   // typeTitle is a type node's title: its path in each language, a line
   // each, or, for a type only the base revision has, which the model's
-  // types don't hold, its ID.
+  // types don't list, its ID.
   const typeTitle = t => (typePaths.get(t) || []).map(p => `${p.lang}: ${p.path}`).join('\n') || t;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const data = (name, v) => `data-${name}="${esc(JSON.stringify(v))}"`;
