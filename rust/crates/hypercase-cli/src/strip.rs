@@ -232,7 +232,7 @@ pub(crate) fn strip_root(
             );
         }
     };
-    let d = match registry::read_declared(&osfs::dir_fs(&top), &root_rel) {
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &root_rel, false) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let lines: Vec<String> = errs

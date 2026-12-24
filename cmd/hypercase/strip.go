@@ -189,7 +189,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	if err != nil {
 		return fail("finding the corpus root %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", corpusRoot, err, again)
 	}
-	d, err := registry.ReadDeclared(os.DirFS(top), rootRel)
+	d, err := registry.ReadDeclared(os.DirFS(top), rootRel, false)
 	var refused registry.SetErrors
 	var disagree registry.Disagreements
 	switch {

@@ -574,8 +574,9 @@ var rustTests = []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}
 // file in the harness's directory, a harness above the corpus root too.
 // ReadSet walks no tree: a registry elsewhere, in a nested corpus root or
 // where an older format kept it, isn't read. A temp file a write left is
-// passed over, and a corpus root with no testdata/hypercase/ has no
-// registry.
+// passed over where writes may be in flight, as in an update, and refused
+// as a write cut short, whatever harness it was of, where none may be. A
+// corpus root with no testdata/hypercase/ has no registry.
 func TestReadSet(t *testing.T) {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
 	fsys := fstest.MapFS{
@@ -596,7 +597,7 @@ func TestReadSet(t *testing.T) {
 		"c/testdata/hypercase.json":                {Data: []byte("not json\n")},
 		"c/a/testdata/hypercase.json":              {Data: []byte("not json\n")},
 	}
-	s, err := ReadSet(fsys, "c")
+	s, err := ReadSet(fsys, "c", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -618,7 +619,12 @@ func TestReadSet(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("the set of c is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if s, err := ReadSet(fsys, "c/a"); err != nil || len(s.Regs) != 0 {
+	const temp = "testdata/hypercase/go/.hypercase-tmp-1: it is a temp file left by a write that was cut short"
+	var temps SetErrors
+	if s, err := ReadSet(fsys, "c", false); s != nil || !errors.As(err, &temps) || err.Error() != temp || !temps[0].Unowned || !errors.As(temps[0], new(*TempError)) {
+		t.Errorf("ReadSet with no write in flight gave the set %v and the error %v; want the temp file refused alone, as no registry's file:\n%s", s, err, temp)
+	}
+	if s, err := ReadSet(fsys, "c/a", false); err != nil || len(s.Regs) != 0 {
 		t.Errorf("ReadSet of a corpus root with no testdata/hypercase/ = %+v, %v; want no registry", s, err)
 	}
 
@@ -653,7 +659,7 @@ func TestReadSet(t *testing.T) {
 		"e/x_test.go":                        test,
 		"testdata/hypercase/go/e.json":       {Data: parseRefuses},
 		"testdata/hypercase/go/..~..~x.json": at("../../x", goTests),
-	}, ".")
+	}, ".", false)
 	var errs SetErrors
 	if s != nil || !errors.As(err, &errs) {
 		t.Fatalf("ReadSet of a corpus root with registries it can't take gave the set %v and the error %v", s, err)
@@ -718,7 +724,7 @@ func TestReadSet(t *testing.T) {
 		{"testdata/hypercase/go/a.json", "reading testdata/hypercase/go/a.json: permission denied"},
 		{"a", "reading a: permission denied"},
 	} {
-		s, err := ReadSet(&failing{FS: good, name: tt.name, from: 1}, ".")
+		s, err := ReadSet(&failing{FS: good, name: tt.name, from: 1}, ".", false)
 		if s != nil || err == nil || errors.As(err, &errs) || err.Error() != tt.want {
 			t.Errorf("ReadSet of a tree that can't read %s gave the set %v and the error %v, want %q alone", tt.name, s, err, tt.want)
 		}
@@ -726,7 +732,7 @@ func TestReadSet(t *testing.T) {
 	// What fails is named by its path from the corpus root, whatever tree
 	// it is read from: here a harness above the corpus root.
 	above := fstest.MapFS{"w/c/testdata/hypercase/go/..~g.json": at("../g", goTests), "w/g/x_test.go": test}
-	if s, err := ReadSet(&failing{FS: above, name: "w/g", from: 1}, "w/c"); s != nil || err == nil || err.Error() != "reading ../g: permission denied" {
+	if s, err := ReadSet(&failing{FS: above, name: "w/g", from: 1}, "w/c", false); s != nil || err == nil || err.Error() != "reading ../g: permission denied" {
 		t.Errorf("ReadSet of a tree that can't read the harness ../g gave the set %v and the error %v", s, err)
 	}
 }
@@ -772,7 +778,7 @@ func TestReadSetLinks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s, err := ReadSet(fsys, r.dir)
+			s, err := ReadSet(fsys, r.dir, false)
 			var errs SetErrors
 			var se *StaleError
 			stale := errors.As(err, &errs) && len(errs) == 1 && errs[0].Path == "testdata/hypercase/go/..json" && errors.As(errs[0], &se)
@@ -816,7 +822,7 @@ func TestReadSetFinderFiles(t *testing.T) {
 		{"on disk", os.DirFS(dir)},
 		{"in the working tree", gitfs.WorkTree(dir)},
 	} {
-		s, err := ReadSet(tree.fsys, ".")
+		s, err := ReadSet(tree.fsys, ".", false)
 		var errs SetErrors
 		if s != nil || !errors.As(err, &errs) || err.Error() != want || !errs[0].Unowned || !errs[1].Unowned {
 			t.Errorf("ReadSet %s of a corpus root with .DS_Store files gave the set %v and the error\n%v\nwant the files refused as no registry's\n%s", tree.name, s, err, want)

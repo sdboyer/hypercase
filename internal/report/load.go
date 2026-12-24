@@ -319,7 +319,7 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 // set refuses, or that disagree, are an *unreadSet, which says why, for
 // cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
-	d, err := registry.ReadDeclared(tree, loc.path)
+	d, err := registry.ReadDeclared(tree, loc.path, false)
 	var errs registry.SetErrors
 	var ds registry.Disagreements
 	switch {

@@ -264,10 +264,11 @@ func (es Disagreements) Error() string {
 }
 
 // ReadDeclared reads the registries of the corpus root dir, a slash path
-// in fsys, as ReadSet does, and merges them, as Declare does. Its error is
-// ReadSet's, or the Disagreements Declare finds.
-func ReadDeclared(fsys fs.FS, dir string) (*Declared, error) {
-	s, err := ReadSet(fsys, dir)
+// in fsys, as ReadSet does, with writes in flight there or not, and merges
+// them, as Declare does. Its error is ReadSet's, or the Disagreements
+// Declare finds.
+func ReadDeclared(fsys fs.FS, dir string, inFlight bool) (*Declared, error) {
+	s, err := ReadSet(fsys, dir, inFlight)
 	if err != nil {
 		return nil, err
 	}

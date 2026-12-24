@@ -1348,7 +1348,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6262,
+        fires: 6264,
     },
     Rule {
         scope: "testdata/transcripts/",

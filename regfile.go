@@ -141,21 +141,24 @@ func goTypeName(t reflect.Type) string {
 
 // checkRegistry compares the package's registry, under the corpus root at
 // testdata/hypercase/go/, named by the package's path from there, with
-// what it registered, like a golden, and an update writes it. A temp file
-// of its own registry beside it, left by a write that was cut short, fails
-// every run of the package. Another harness's temp file there is that
-// harness's to report: in an update, it may be a write still running.
+// what it registered, like a golden, and an update writes it. In an
+// update, a temp file of its own registry beside it, left by a write that
+// was cut short, fails the run, and another harness's temp file there is
+// passed over, since it may be a write still running. A normal run's
+// reading of the registries refuses every temp file there.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
 	p := filepath.Join(r.corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, r.harness)))
 	dir := filepath.Dir(p)
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("reading %s: %v", r.rel(dir), err)
-	}
-	for _, e := range entries {
-		if archive.IsTempOf(e.Name(), filepath.Base(p)) {
-			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
+	if r.update {
+		entries, err := os.ReadDir(dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("reading %s: %v", r.rel(dir), err)
+		}
+		for _, e := range entries {
+			if archive.IsTempOf(e.Name(), filepath.Base(p)) {
+				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
+			}
 		}
 	}
 	want := r.ownRegistry().Marshal()

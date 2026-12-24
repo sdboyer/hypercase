@@ -120,7 +120,7 @@ func dirsOf(ps []root.Harness) []string {
 // takes its entry from its first user, and runs over every user's corpora,
 // by every user's paths.
 func TestDeclare(t *testing.T) {
-	d, err := ReadDeclared(newDeclaredTree().fsys(), ".")
+	d, err := ReadDeclared(newDeclaredTree().fsys(), ".", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
 			tr := newDeclaredTree()
 			tt.edit(tr)
-			d, err := ReadDeclared(tr.fsys(), ".")
+			d, err := ReadDeclared(tr.fsys(), ".", false)
 			var es Disagreements
 			if d != nil || !errors.As(err, &es) {
 				t.Fatalf("ReadDeclared gave %v and the error %v, want the disagreements alone", d, err)

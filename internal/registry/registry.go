@@ -968,16 +968,25 @@ func (e *StaleError) Error() string {
 	return fmt.Sprintf("its test file patterns, %s, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers", andList(e.Patterns))
 }
 
+// A TempError is why a [Set] refuses a temp file a write left in a
+// language's directory of registries, as archive.IsTemp tells one, where
+// no write is running: the write was cut short, so the file is no
+// registry's.
+type TempError struct{}
+
+func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
+
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the corpus root
-	// Err is why: a [*StaleError], a [*FormatError], why the file is no
-	// registry's, or why Peek or Parse refuses the registry.
+	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], why
+	// the file is no registry's, or why Peek or Parse refuses the
+	// registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
-	// its place or its name, or Peek refuses it, or it records another
-	// harness than its name gives, so a reader can't tell whose registry
-	// it is, or which update writes it.
+	// its place or its name, or a temp file a write left, or Peek refuses
+	// it, or it records another harness than its name gives, so a reader
+	// can't tell whose registry it is, or which update writes it.
 	Unowned bool
 }
 
@@ -1023,19 +1032,23 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 // record. Of each registry, it reads the head, by Peek. The harness it
 // records must be the one its file's name gives, one of its test file
 // patterns must match a test file in the harness's directory, and Parse
-// must accept the whole registry. It passes over a temp file a write left,
-// as archive.IsTemp tells one, which the run that writes there reports. A
-// corpus root with no testdata/hypercase/ has no registry.
+// must accept the whole registry. A temp file a write left in a
+// language's directory, as archive.IsTemp tells one, is a *TempError,
+// unless inFlight says that writes may be running there, as during an
+// update, where other packages write: it passes over a temp file then,
+// since it may be one of theirs. A corpus root with no
+// testdata/hypercase/ has no registry.
 //
 // It refuses the set with SetErrors, a *SetError for each file it can't
 // take, in their paths' order. One that is no registry's file, by its
-// place or its name, or whose head Peek refuses, or that records another
-// harness than its name gives, is marked Unowned, since no update writes
-// it. One none of whose patterns matches is a *StaleError, which it tells
-// before it parses the rest. One Parse refuses, a *FormatError among them,
-// is the error Parse gives. A directory or a file fsys can't read fails it
-// at once with another error, which names it by its path from the corpus
-// root, since then what is wrong is the tree's reading, not a registry.
+// place or its name, or a temp file, or whose head Peek refuses, or that
+// records another harness than its name gives, is marked Unowned, since
+// no update writes it. One none of whose patterns matches is a
+// *StaleError, which it tells before it parses the rest. One Parse
+// refuses, a *FormatError among them, is the error Parse gives. A
+// directory or a file fsys can't read fails it at once with another
+// error, which names it by its path from the corpus root, since then what
+// is wrong is the tree's reading, not a registry.
 //
 // A harness outside the corpus root, whose path starts with .., has its
 // test files in a directory above it. ReadSet matches the test files of
@@ -1043,7 +1056,7 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 // above it that the paths of its harnesses reach. So a symbolic link among
 // them resolves alike whatever tree a reader reads them from. A harness
 // whose path leaves fsys can't be matched, so it is refused.
-func ReadSet(fsys fs.FS, dir string) (*Set, error) {
+func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	langs, err := fs.ReadDir(fsys, path.Join(dir, root.Registries))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -1077,7 +1090,11 @@ func ReadSet(fsys fs.FS, dir string) (*Set, error) {
 		}
 		for _, f := range files {
 			fp := path.Join(lp, f.Name())
-			if archive.IsTemp(f.Name()) {
+			switch {
+			case archive.IsTemp(f.Name()) && inFlight:
+				continue
+			case archive.IsTemp(f.Name()):
+				unowned(fp, &TempError{})
 				continue
 			}
 			harness, ok := root.HarnessOfFile(f.Name())

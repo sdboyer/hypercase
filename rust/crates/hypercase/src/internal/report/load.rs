@@ -480,7 +480,7 @@ pub(super) fn read_registries(
     };
     // A located corpus root is one whose testdata/hypercase/ the tree
     // states, so its path is UTF-8.
-    match registry::read_declared(tree, &String::from_utf8_lossy(&loc.path)) {
+    match registry::read_declared(tree, &String::from_utf8_lossy(&loc.path), false) {
         Ok(d) => Ok(d),
         Err(DeclaredFailure::Set(SetFailure::Refused(errs))) => Err(unread(errs, Vec::new())),
         Err(DeclaredFailure::Disagree(ds)) => Err(unread(Vec::new(), ds.0)),

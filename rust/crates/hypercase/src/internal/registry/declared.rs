@@ -303,10 +303,14 @@ pub enum DeclaredFailure {
 }
 
 /// Reads the registries of the corpus root `dir`, a slash path in `fsys`,
-/// as [`read_set`] does, and merges them, as [`declare`] does. Go:
-/// ReadDeclared.
-pub fn read_declared(fsys: &dyn Fs, dir: &str) -> Result<Declared, DeclaredFailure> {
-    let s = read_set(fsys, dir).map_err(DeclaredFailure::Set)?;
+/// as [`read_set`] does, with writes in flight there or not, and merges
+/// them, as [`declare`] does. Go: ReadDeclared.
+pub fn read_declared(
+    fsys: &dyn Fs,
+    dir: &str,
+    in_flight: bool,
+) -> Result<Declared, DeclaredFailure> {
+    let s = read_set(fsys, dir, in_flight).map_err(DeclaredFailure::Set)?;
     declare(s).map_err(DeclaredFailure::Disagree)
 }
 

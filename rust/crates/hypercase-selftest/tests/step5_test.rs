@@ -358,16 +358,19 @@ fn test_registry() {
         s.passes(&r);
         s.same("testdata/hypercase/rust/..json", &full);
 
-        // Another harness's temp file beside the registry is that
-        // harness's to report: in an update, it may be a write still
-        // running.
+        // A temp file beside the registry, of a harness that is gone, fails
+        // a normal run, where no write runs. An update passes over it,
+        // since it may be another harness's write still running.
         s.write(
             "testdata/hypercase/rust/.hypercase-tmp-b.json-99",
             b"{\n",
-            "a write of b's registry, still running or killed",
+            "a write of b's registry, killed after b was removed",
         );
         let r = s.normal("echo-shout", &[]);
-        s.passes(&r);
+        s.fails(
+            &r,
+            &["testdata/hypercase/rust/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.\nDelete it."],
+        );
         let r = s.update("echo-shout", &[]);
         s.passes(&r);
         s.write(

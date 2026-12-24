@@ -196,14 +196,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/twice/shout  # echo-sho
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ edit testdata/hypercase/go/.hypercase-tmp-b.json-99  # a write of b's registry, still running or killed
+$ edit testdata/hypercase/go/.hypercase-tmp-b.json-99  # a write of b's registry, killed after b was removed
 $ go test  # echo-shout
---- PASS: TestCorpus
+    testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.
+        Delete it.
+--- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
-PASS
+FAIL
+[exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -215,6 +218,8 @@ PASS
 $ edit testdata/hypercase/go/.hypercase-tmp-..json-99  # a write of the registry was killed
 $ go test  # echo-shout
     testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.
+        Delete it.
+    testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.
         Delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

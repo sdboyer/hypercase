@@ -1260,6 +1260,28 @@ impl fmt::Display for StaleError {
 
 impl StdError for StaleError {}
 
+/// Why a [`Set`] refuses a temp file a write left in a language's
+/// directory of registries, as [`is_temp`] tells one, where no write is
+/// running: the write was cut short, so the file is no registry's. Go:
+/// TempError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TempError;
+
+/// Go: `*TempError`'s Error method.
+impl fmt::Display for TempError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("it is a temp file left by a write that was cut short")
+    }
+}
+
+impl StdError for TempError {}
+
+impl From<TempError> for jenny::Error {
+    fn from(e: TempError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// A file [`read_set`] can't take into a corpus root's set. Go: SetError.
 #[derive(Clone, Debug)]
 pub struct SetError {
@@ -1279,9 +1301,10 @@ impl fmt::Display for SetError {
 #[derive(Clone, Debug)]
 pub enum Refusal {
     /// No update writes the file: it is no registry's file, by its place or
-    /// its name, or [`peek`] refuses it, or it records another harness than
-    /// its name gives, so a reader can't tell whose registry it is, or
-    /// which update writes it. Go: Unowned, with its Err.
+    /// its name, or a temp file a write left, a [`TempError`], or [`peek`]
+    /// refuses it, or it records another harness than its name gives, so a
+    /// reader can't tell whose registry it is, or which update writes it.
+    /// Go: Unowned, with its Err.
     Unowned(jenny::Error),
     /// None of the registry's test file patterns matches a test file, by
     /// [`has_test_file`]. Go: a `*StaleError`.
@@ -1363,15 +1386,18 @@ impl Reg {
 /// record. Of each registry, it reads the head, by [`peek`]. The harness it
 /// records must be the one its file's name gives, one of its test file
 /// patterns must match a test file in the harness's directory, and
-/// [`parse`] must accept the whole registry. It passes over a temp file a
-/// write left, as [`is_temp`] tells one, which the run that writes there
-/// reports. A corpus root with no `testdata/hypercase/` has no registry.
+/// [`parse`] must accept the whole registry. A temp file a write left in a
+/// language's directory, as [`is_temp`] tells one, is a [`TempError`],
+/// unless `in_flight` says that writes may be running there, as during an
+/// update, where other packages write: it passes over a temp file then,
+/// since it may be one of theirs. A corpus root with no
+/// `testdata/hypercase/` has no registry.
 ///
 /// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for
 /// each file it can't take, in their paths' order. One that is no
-/// registry's file, by its place or its name, or whose head peek refuses,
-/// or that records another harness than its name gives, is
-/// [`Refusal::Unowned`], since no update writes it. One none of whose
+/// registry's file, by its place or its name, or a temp file, or whose
+/// head peek refuses, or that records another harness than its name gives,
+/// is [`Refusal::Unowned`], since no update writes it. One none of whose
 /// patterns matches is [`Refusal::Stale`], which it tells before it parses
 /// the rest. One parse refuses, a [`FormatError`] among them, is
 /// [`Refusal::Parse`]. A directory or a file `fsys` can't read fails it at
@@ -1386,7 +1412,7 @@ impl Reg {
 /// among them resolves alike whatever tree a reader reads them from. A
 /// harness whose path leaves `fsys` can't be matched, so it is refused. Go:
 /// ReadSet.
-pub fn read_set(fsys: &dyn Fs, dir: &str) -> Result<Set, SetFailure> {
+pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFailure> {
     let langs = match fsys.read_dir(&jenny::fs::join(&[dir, REGISTRIES])) {
         Err(err) if err.is_not_exist() => return Ok(Set::default()),
         Err(err) => return Err(SetFailure::Reading(read_err(REGISTRIES, err))),
@@ -1436,6 +1462,9 @@ pub fn read_set(fsys: &dyn Fs, dir: &str) -> Result<Set, SetFailure> {
         for f in files {
             let fp = jenny::fs::join(&[&lp, f.name()]);
             if is_temp(f.name()) {
+                if !in_flight {
+                    unowned(&mut errs, fp, TempError.into());
+                }
                 continue;
             }
             let harness = match harness_of_file(f.name()) {

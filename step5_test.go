@@ -208,10 +208,11 @@ func TestRegistry(t *testing.T) {
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
 	s.same("testdata/hypercase/go/..json", full)
 
-	// Another harness's temp file beside the registry is that harness's to
-	// report: in an update, it may be a write still running.
-	s.write("testdata/hypercase/go/.hypercase-tmp-b.json-99", []byte("{\n"), "a write of b's registry, still running or killed")
-	s.passes(s.normal("echo-shout"))
+	// A temp file beside the registry, of a harness that is gone, fails a
+	// normal run, where no write runs. An update passes over it, since it
+	// may be another harness's write still running.
+	s.write("testdata/hypercase/go/.hypercase-tmp-b.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.\nDelete it.")
 	s.passes(s.update("echo-shout"))
 	s.write("testdata/hypercase/go/.hypercase-tmp-..json-99", []byte("{\n"), "a write of the registry was killed")
 	want := "testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.\nDelete it."

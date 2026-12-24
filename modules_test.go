@@ -223,7 +223,7 @@ func compareDirs(a, b string) int {
 // path in fsys, take its registry p, a slash path from c, and says what
 // they make of it: that they take it, or why they refuse it.
 func readersTake(fsys fs.FS, c, p string) (bool, string) {
-	_, err := registry.ReadSet(fsys, c)
+	_, err := registry.ReadSet(fsys, c, false)
 	var errs registry.SetErrors
 	switch {
 	case err == nil:

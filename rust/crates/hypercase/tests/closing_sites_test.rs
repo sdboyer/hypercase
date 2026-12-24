@@ -2451,12 +2451,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "reading {}: {}",
-                "the package's directory, which can't be read",
+                "the directory of the package's registry, which an update can't read",
             ),
             (
                 "error",
                 "{} is a temp file left by a write that was cut short. Delete it.",
-                "a registry's temp file a write left",
+                "a temp file of the package's registry a write left, in an update",
             ),
             (
                 "error",
@@ -2701,6 +2701,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{reg} is a registry, and {}. Delete it, or restore its harness's tests.",
                 "a registry of the corpus root whose harness has no tests, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} is a temp file left by a write that was cut short. Delete it.",
+                "a temp file a write left among the corpus root's registries, of any harness, in a normal run, before any case runs",
             ),
             (
                 "error",

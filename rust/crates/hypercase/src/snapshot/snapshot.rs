@@ -312,7 +312,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             c.dir()
         ))
     })?;
-    let d = match registry::read_declared(&osfs::dir_fs(&top), &rel) {
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &rel, false) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let mut lines = Vec::new();

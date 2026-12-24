@@ -146,6 +146,8 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 		switch {
 		case errors.As(e.Err, new(*registry.StaleError)):
 			t.Errorf("%s is a registry, and %v.\nDelete it, or restore its harness's tests.", reg, e.Err)
+		case errors.As(e.Err, new(*registry.TempError)):
+			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
 		case e.Unowned:
 			t.Errorf("%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
 		default:
@@ -445,13 +447,14 @@ func (r *runner) findRoot(t *testing.T) bool {
 
 // readDeclared reads the corpus root's registries, as
 // registry.ReadDeclared does, from the volume the corpus root is on, so
-// that a harness outside the corpus root is read too.
+// that a harness outside the corpus root is read too. In an update, other
+// packages' writes may be in flight there.
 func (r *runner) readDeclared() (*registry.Declared, error) {
 	top, rel, err := introot.OnDisk(r.corpusRoot)
 	if err != nil {
 		return nil, err
 	}
-	return registry.ReadDeclared(os.DirFS(top), rel)
+	return registry.ReadDeclared(os.DirFS(top), rel, r.update)
 }
 
 // abs returns rel, a slash path from the module root, on disk.

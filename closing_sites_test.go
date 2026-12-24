@@ -678,8 +678,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the run can't find %s: it looked for %s/, from the module root, the directory of the corpus root's registries, and none is there. %s If the corpus root is new, run %s to write the package's registry there.", "a normal run's corpus root, which has no testdata/hypercase/"},
 	},
 	"runner.checkRegistry": {
-		{"Errorf", "reading %s: %v", "the package's directory, which can't be read"},
-		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a registry's temp file a write left"},
+		{"Errorf", "reading %s: %v", "the directory of the package's registry, which an update can't read"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file of the package's registry a write left, in an update"},
 		{"Errorf", "reading %s: %v", "the registry, which can't be read"},
 		{"Errorf", "writing %s: %v", "the registry, which an update can't write"},
 		{"Errorf", "writing %s: %v", "the registry, which an update can't write"},
@@ -741,6 +741,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading the registries of %s: %v", "the corpus root's registries, which can't be read, before any case runs"},
 		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
 		{"Errorf", "%s is a registry, and %v. Delete it, or restore its harness's tests.", "a registry of the corpus root whose harness has no tests, before any case runs"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left among the corpus root's registries, of any harness, in a normal run, before any case runs"},
 		{"Errorf", "%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.", "a registry no update writes, by its place, its name or its head, before any case runs"},
 		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
 	},

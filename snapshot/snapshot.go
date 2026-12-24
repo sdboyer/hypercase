@@ -270,7 +270,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	if err != nil {
 		return fmt.Errorf("finding the corpus root %s: %v.\nFix what stopped it, and create the input again.", c.Dir(), err)
 	}
-	d, err := registry.ReadDeclared(os.DirFS(top), rel)
+	d, err := registry.ReadDeclared(os.DirFS(top), rel, false)
 	var errs registry.SetErrors
 	var disagree registry.Disagreements
 	switch {

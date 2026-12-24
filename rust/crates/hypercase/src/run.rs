@@ -731,11 +731,12 @@ impl Runner {
 
     /// Reads the corpus root's registries, as [`registry::read_declared`]
     /// does, from the volume the corpus root is on, so that a harness
-    /// outside the corpus root is read too. Go: readDeclared.
+    /// outside the corpus root is read too. In an update, other harnesses'
+    /// writes may be in flight there. Go: readDeclared.
     pub(crate) fn read_declared(&self) -> Result<registry::Declared, registry::DeclaredFailure> {
         let (top, rel) = introot::on_disk(&self.corpus_root)
             .map_err(|err| registry::DeclaredFailure::Set(registry::SetFailure::Reading(err)))?;
-        registry::read_declared(&osfs::dir_fs(&top), &rel)
+        registry::read_declared(&osfs::dir_fs(&top), &rel, self.update)
     }
 
     /// The corpus root, in a message. Go: rootName.
@@ -931,6 +932,11 @@ impl Runner {
                     "{reg} is a registry, and {}.\nDelete it, or restore its harness's tests.",
                     e.why
                 )),
+                registry::Refusal::Unowned(err) if err.find::<registry::TempError>().is_some() => {
+                    t.error(format_args!(
+                        "{reg} is a temp file left by a write that was cut short.\nDelete it."
+                    ))
+                }
                 registry::Refusal::Unowned(err) => t.error(format_args!(
                     "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
                 )),

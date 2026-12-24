@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
-    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, has_test_file,
-    one_match, parse, peek, read_set, variant_flaws,
+    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, TempError, Type,
+    has_test_file, one_match, parse, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
@@ -1166,8 +1166,9 @@ const GO_TESTS: &[&str] = &["[^._]*_test.go"];
 /// file in the harness's directory, a harness above the corpus root too.
 /// read_set walks no tree: a registry elsewhere, in a nested corpus root or
 /// where an older format kept it, isn't read. A temp file a write left is
-/// passed over, and a corpus root with no testdata/hypercase/ has no
-/// registry.
+/// passed over where writes may be in flight, as in an update, and refused
+/// as a write cut short, whatever harness it was of, where none may be. A
+/// corpus root with no testdata/hypercase/ has no registry.
 #[test]
 fn test_read_set() {
     let rust_tests: &[&str] = TEST_FILES.rust;
@@ -1190,7 +1191,7 @@ fn test_read_set() {
         ("c/testdata/hypercase.json", b"not json\n"),
         ("c/a/testdata/hypercase.json", b"not json\n"),
     ]);
-    let s = read_set(&fsys, "c").unwrap_or_else(|f| panic!("{f:?}"));
+    let s = read_set(&fsys, "c", true).unwrap_or_else(|f| panic!("{f:?}"));
     let mut got = Vec::new();
     for g in &s.regs {
         got.push(format!("{} {} {}", g.lang, g.package.dir(), g.path()));
@@ -1215,7 +1216,18 @@ fn test_read_set() {
         got.join("\n"),
         want.join("\n")
     );
-    match read_set(&fsys, "c/a") {
+    let temp = "testdata/hypercase/go/.hypercase-tmp-1: it is a temp file left by a write that was cut short";
+    match read_set(&fsys, "c", false) {
+        Err(SetFailure::Refused(errs))
+            if errs.len() == 1
+                && errs[0].to_string() == temp
+                && matches!(&errs[0].why, Refusal::Unowned(err) if err.find::<TempError>().is_some()) =>
+            {}
+        got => panic!(
+            "read_set with no write in flight gave {got:?}; want the temp file refused alone, as no registry's file:\n{temp}"
+        ),
+    }
+    match read_set(&fsys, "c/a", false) {
         Ok(s) if s.regs.is_empty() => {}
         got => panic!(
             "read_set of a corpus root with no testdata/hypercase/ = {got:?}; want no registry"
@@ -1258,7 +1270,7 @@ fn test_read_set() {
         ],
         &[("testdata/hypercase/go/l.json", "..json")],
     );
-    let errs = match read_set(&osfs::dir_fs(dir.path()), ".") {
+    let errs = match read_set(&osfs::dir_fs(dir.path()), ".", false) {
         Err(SetFailure::Refused(errs)) => errs,
         got => panic!("read_set of a corpus root with registries it can't take gave {got:?}"),
     };
@@ -1402,7 +1414,7 @@ fn test_read_set() {
             from: 1,
             reads: Cell::new(0),
         };
-        match read_set(&fsys, ".") {
+        match read_set(&fsys, ".", false) {
             Err(SetFailure::Reading(err)) if err.to_string() == want => {}
             got => panic!(
                 "read_set of a tree that can't read {name} gave {got:?}, want {want:?} alone"
@@ -1421,7 +1433,7 @@ fn test_read_set() {
         from: 1,
         reads: Cell::new(0),
     };
-    match read_set(&fsys, "w/c") {
+    match read_set(&fsys, "w/c", false) {
         Err(SetFailure::Reading(err)) if err.to_string() == "reading ../g: permission denied" => {}
         got => panic!("read_set of a tree that can't read the harness ../g gave {got:?}"),
     }
@@ -1478,7 +1490,7 @@ fn test_read_set_links() {
     for (name, files, links, reads, want_stale) in cases {
         let dir = disk(&files, links);
         for (from, at_dir) in reads {
-            let got = read_set(&osfs::dir_fs(&dir.join(from)), at_dir);
+            let got = read_set(&osfs::dir_fs(&dir.join(from)), at_dir, false);
             let stale = matches!(&got, Err(SetFailure::Refused(errs))
                 if errs.len() == 1
                     && errs[0].path == "testdata/hypercase/go/..json"
@@ -1518,7 +1530,7 @@ fn test_read_set_finder_files() {
         ("in the working tree", &gitfs::work_tree(dir.path())),
     ];
     for (name, fsys) in trees {
-        let got = read_set(fsys, ".");
+        let got = read_set(fsys, ".", false);
         let refused = match &got {
             Err(SetFailure::Refused(errs)) if errs.iter().all(|e| e.why.unowned()) => {
                 errs.iter().map(ToString::to_string).collect::<Vec<_>>()

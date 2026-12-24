@@ -227,7 +227,7 @@ impl DeclaredTree {
 
     /// The tree's registries, merged, or what refuses them.
     fn declared(&self) -> Result<Declared, DeclaredFailure> {
-        read_declared(&self.fsys(), ".")
+        read_declared(&self.fsys(), ".", false)
     }
 }
 
