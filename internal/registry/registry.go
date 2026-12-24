@@ -976,17 +976,35 @@ type TempError struct{}
 
 func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
 
+// A LinkError is why a [Set] refuses a registry whose harness's path from
+// the corpus root goes through a symbolic link, as [HarnessLink] finds
+// one: a reader of the files on disk follows the link to the harness's
+// test files, and a revision's tree has no files under a link, so a
+// reader of a revision finds none. Each language's run refuses to write
+// such a registry, so no update writes it.
+type LinkError struct {
+	Harness root.Harness // the registry's harness
+	// Link is the symbolic link, by its path from the corpus root, as the
+	// harness's path names it.
+	Link string
+}
+
+func (e *LinkError) Error() string {
+	return fmt.Sprintf("its harness's path, %s, goes through the symbolic link %s, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files", e.Harness, e.Link)
+}
+
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the corpus root
-	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], why
-	// the file is no registry's, or why Peek or Parse refuses the
-	// registry.
+	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
+	// [*LinkError], why the file is no registry's, or why Peek or Parse
+	// refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
 	// it, or it records another harness than its name gives, so a reader
-	// can't tell whose registry it is, or which update writes it.
+	// can't tell whose registry it is, or which update writes it, or its
+	// harness's path goes through a symbolic link.
 	Unowned bool
 }
 
@@ -1028,27 +1046,28 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 // fsys, from its testdata/hypercase/: every language's, in a directory
 // there named by the language, each in a file named by its harness, as
 // root.HarnessOfFile reads the name. It walks no tree, and knows no
-// language: what it needs of a registry, the registry and its path
-// record. Of each registry, it reads the head, by Peek. The harness it
-// records must be the one its file's name gives, one of its test file
-// patterns must match a test file in the harness's directory, and Parse
-// must accept the whole registry. A temp file a write left in a
-// language's directory, as archive.IsTemp tells one, is a *TempError,
-// unless inFlight says that writes may be running there, as during an
-// update, where other packages write: it passes over a temp file then,
-// since it may be one of theirs. A corpus root with no
+// language: what it needs of a registry, the registry and its path record.
+// Of each registry, it reads the head, by Peek. The harness it records must
+// be the one its file's name gives, one of its test file patterns must
+// match a test file in the harness's directory, and Parse must accept the
+// whole registry. A harness whose path goes through a symbolic link, as
+// HarnessLink finds one, is a *LinkError, whatever tree fsys is. A temp
+// file a write left in a language's directory, as archive.IsTemp tells one,
+// is a *TempError, unless inFlight says that writes may be running there,
+// as during an update, where other packages write: it passes over a temp
+// file then, since it may be one of theirs. A corpus root with no
 // testdata/hypercase/ has no registry.
 //
 // It refuses the set with SetErrors, a *SetError for each file it can't
-// take, in their paths' order. One that is no registry's file, by its
-// place or its name, or a temp file, or whose head Peek refuses, or that
-// records another harness than its name gives, is marked Unowned, since
-// no update writes it. One none of whose patterns matches is a
-// *StaleError, which it tells before it parses the rest. One Parse
-// refuses, a *FormatError among them, is the error Parse gives. A
-// directory or a file fsys can't read fails it at once with another
-// error, which names it by its path from the corpus root, since then what
-// is wrong is the tree's reading, not a registry.
+// take, in their paths' order. One that is no registry's file, by its place
+// or its name, or a temp file, or whose head Peek refuses, or that records
+// another harness than its name gives, or whose harness's path goes through
+// a link, is marked Unowned, since no update writes it. One none of whose
+// patterns matches is a *StaleError, which it tells, as it tells a link,
+// before it parses the rest. One Parse refuses, a *FormatError among them,
+// is the error Parse gives. A directory or a file fsys can't read fails it
+// at once with another error, which names it by its path from the corpus
+// root, since then what is wrong is the tree's reading, not a registry.
 //
 // A harness outside the corpus root, whose path starts with .., has its
 // test files in a directory above it. ReadSet matches the test files of
@@ -1138,6 +1157,13 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 			unowned(p, fmt.Errorf("its harness's directory, %s, is outside the tree it is read from", hd.h.Harness))
 			continue
 		}
+		switch link, err := HarnessLink(fsys, dir, hd.h.Harness); {
+		case err != nil:
+			return nil, readErr(hd.h.Harness.Dir(), err)
+		case link != "":
+			unowned(p, &LinkError{Harness: hd.h.Harness, Link: link})
+			continue
+		}
 		tree, err := fs.Sub(fsys, top)
 		if err != nil {
 			return nil, err
@@ -1165,6 +1191,38 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 		return cmp.Or(root.CompareHarness(a.Package, b.Package), strings.Compare(a.Lang, b.Lang))
 	})
 	return s, nil
+}
+
+// HarnessLink returns the first directory of the harness h's path, from
+// the corpus root dir, a slash path in fsys, that is a symbolic link, by
+// its path from dir, as h's path names it, or "" where none is. Each ..
+// of the path is a directory above dir, as path.Join takes it, which it
+// passes over, and a directory of the path that is gone, or is no
+// directory, ends it. It reads each by fs.Lstat, which follows no link,
+// so it finds a link alike in every tree: on disk, where a reader follows
+// the link, and in a revision's tree, which has no files under it. A
+// language's run asks it of the package it writes the registry of, and
+// [ReadSet] of each registry's harness. What fsys can't read is the
+// error.
+func HarnessLink(fsys fs.FS, dir string, h root.Harness) (string, error) {
+	p := "."
+	for _, e := range strings.Split(h.Dir(), "/") {
+		if p = path.Join(p, e); e == "." || e == ".." {
+			continue
+		}
+		fi, err := fs.Lstat(fsys, path.Join(dir, p))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return "", nil
+		case err != nil:
+			return "", err
+		case fi.Mode()&fs.ModeSymlink != 0:
+			return p, nil
+		case !fi.IsDir():
+			return "", nil
+		}
+	}
+	return "", nil
 }
 
 // readErr is the error fsys gave reading p, or a file under it, a slash

@@ -9,6 +9,7 @@
 mod common;
 
 use common::*;
+use hypercase::internal::registry;
 
 /// The refusal of a package in a directory where hypercase registers none,
 /// after why it skips it.
@@ -192,6 +193,66 @@ fn test_run_other_repository() {
         s.remove("sub/.git", "sub is a repository no more");
         let r = s.normal("layout-nested", &[]);
         s.passes(&r);
+        s.finish();
+    });
+}
+
+/// A package reached through a symbolic link, as a run from a link to its
+/// directory reaches it, would have its registry named by the link's path,
+/// which every reader refuses: a revision's tree has no files under a link.
+/// So the run refuses the package, in an update and a normal run, writes
+/// nothing, and says to run it by its real path. By its real path, its
+/// update writes its registry, and a normal run passes. A registry named
+/// by the link's path, as another hypercase may have written it, fails the
+/// normal run, which says what every reader says of it. Go:
+/// TestRunLinkedPackage.
+#[test]
+fn test_run_linked_package() {
+    run("TestRunLinkedPackage", || {
+        let mut s = sandbox("TestRunLinkedPackage", "basic");
+        s.write_package_tests("real", "a package with tests");
+        if let Err(err) = std::os::unix::fs::symlink("real", s.path("link")) {
+            eprintln!("skipped: making a symbolic link failed: {err}");
+            return;
+        }
+        s.note("link is a symbolic link to real");
+        // The child's working directory is the link's target, unless PWD
+        // names the link, as a shell in the link sets it.
+        let pwd = format!("PWD={}", s.path("link").display());
+        let why = "its harness's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files";
+        let refusal = format!(
+            "every reader would refuse the package's registry: {why}. The run writes nothing.\nRun the package's tests by its real path."
+        );
+        let r = s.run_env("link", "pkg-b", &[&pwd, "FIXTURE_UPDATE_GOLDEN=1"], &[]);
+        s.fails(&r, &[&refusal]);
+        if s.exists("testdata/hypercase/rust/link.json") {
+            s.error("the refused update wrote the registry named by the link's path");
+        }
+        let r = s.run_env("link", "pkg-b", &[&pwd], &[]);
+        s.fails(&r, &[&refusal]);
+        let r = s.run("real", "pkg-b", true, &[]);
+        s.passes(&r);
+        if !s.exists("testdata/hypercase/rust/real.json") {
+            s.error("the update by the package's real path wrote no registry");
+        }
+        let r = s.run("real", "pkg-b", false, &[]);
+        s.passes(&r);
+        s.write(
+            "testdata/hypercase/rust/link.json",
+            format!(
+                "{{\"format\": {}, \"harness\": \"link\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::FORMAT
+            )
+            .as_bytes(),
+            "a registry named by the link's path",
+        );
+        let r = s.run("real", "pkg-b", false, &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "testdata/hypercase/rust/link.json is a registry, and {why}.\nDelete it, and run its harness's tests by the harness's real path."
+            )],
+        );
         s.finish();
     });
 }

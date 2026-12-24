@@ -296,11 +296,12 @@ fn under(c: &Corpus, rel: &str) -> String {
 ///
 /// It reads the corpus root's registries as a [`registry::Declared`], from
 /// the top of the git repository the corpus root is in, as a reader of the
-/// repository's tree reads them, and each file the set refuses fails
-/// create before it writes anything: one whose harness can't be told, one
-/// [`registry::parse`] refuses, and a stale one, whose test file patterns
-/// match no file. So do registries that disagree, and a registry, or a
-/// directory, that can't be read. Go: recorded.
+/// repository's tree reads them, and each file the set refuses fails create
+/// before it writes anything: one whose harness can't be told, one
+/// [`registry::parse`] refuses, a stale one, whose test file patterns match
+/// no file, and one whose harness's path goes through a symbolic link. So
+/// do registries that disagree, and a registry, or a directory, that can't
+/// be read. Go: recorded.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
@@ -317,13 +318,19 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let mut lines = Vec::new();
-            let (mut unread, mut unowned, mut untested) = (false, false, false);
+            let (mut unread, mut unowned, mut untested, mut linked) = (false, false, false, false);
             for e in &errs {
                 let p = introot::rel(workspace, &from_root(&e.path));
                 match &e.why {
                     registry::Refusal::Stale(_) => {
                         lines.push(format!("{p} is a registry, and {}.", e.why));
                         untested = true;
+                    }
+                    registry::Refusal::Unowned(err)
+                        if err.find::<registry::LinkError>().is_some() =>
+                    {
+                        lines.push(format!("{p} is a registry, and {err}."));
+                        linked = true;
                     }
                     registry::Refusal::Unowned(err) => {
                         lines.push(format!(
@@ -350,6 +357,12 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             if untested {
                 fixes.push(
                     "Delete each registry whose test file patterns match no file, or restore its harness's tests."
+                        .to_owned(),
+                );
+            }
+            if linked {
+                fixes.push(
+                    "Delete each registry whose harness's path goes through a symbolic link, and run the harness's tests by its real path."
                         .to_owned(),
                 );
             }

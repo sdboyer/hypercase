@@ -538,6 +538,29 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     };
+    let link = introot::on_disk(&r.corpus_root)
+        .and_then(|(vol, rel)| registry::harness_link(&osfs::dir_fs(&vol), &rel, &r.harness));
+    match link {
+        Err(err) => {
+            t.error(format_args!(
+                "reading the package's path from {}: {}",
+                r.root_name(),
+                err
+            ));
+            return None;
+        }
+        Ok(link) if !link.is_empty() => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {}. The run writes nothing.\nRun the package's tests by its real path.",
+                registry::LinkError {
+                    harness: r.harness.clone(),
+                    link
+                }
+            ));
+            return None;
+        }
+        Ok(_) => {}
+    }
     if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
@@ -937,6 +960,11 @@ impl Runner {
                 registry::Refusal::Unowned(err) if err.find::<registry::TempError>().is_some() => {
                     t.error(format_args!(
                         "{reg} is a temp file left by a write that was cut short.\nDelete it."
+                    ))
+                }
+                registry::Refusal::Unowned(err) if err.find::<registry::LinkError>().is_some() => {
+                    t.error(format_args!(
+                        "{reg} is a registry, and {err}.\nDelete it, and run its harness's tests by the harness's real path."
                     ))
                 }
                 registry::Refusal::Unowned(err) => t.error(format_args!(

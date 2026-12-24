@@ -12,15 +12,15 @@ use sha2::{Digest, Sha256};
 
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
-    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, TempError, Type,
-    has_test_file, one_match, parse, peek, read_set, variant_flaws,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, PARSE_CHECKS, Path, Perturbation,
+    Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, TempError,
+    Type, has_test_file, one_match, parse, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::{Harness, parse_harness, repo_on_disk, root_harness};
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{diff, gitfs, json, osfs};
+use crate::internal::{diff, gitfs, gittest, json, osfs};
 use crate::toolchain::TEST_FILES;
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
@@ -1596,6 +1596,80 @@ fn test_read_set_outside_repository() {
             "read_set {name} of a corpus root with a harness outside its repository gave {got:?}; want the harness's registry refused alone, as one no update writes:\n{want}"
         );
     }
+}
+
+/// TestReadSetHarnessLinks: a harness whose path from the corpus root goes
+/// through a symbolic link, its own directory or one above it, in the
+/// corpus root or beside it, has its test files under the link on disk,
+/// and none in a revision's tree, which has no files under a link. So
+/// every reader refuses its registry alike, on disk, in the working tree
+/// and in a commit, naming the link, as one no update writes. The registry
+/// of the harness by its real path, where the same test files are, each
+/// takes.
+#[test]
+fn test_read_set_harness_links() {
+    let g = gittest::Repo::new();
+    let reg = |h: &str| String::from_utf8(at(h, GO_TESTS)).expect("a registry is UTF-8");
+    g.write(
+        &[
+            ("c/real/x_test.go", "package x\n".to_owned()),
+            ("c/real/sub/x_test.go", "package x\n".to_owned()),
+            ("c/testdata/hypercase/go/real.json", reg("real")),
+            ("c/testdata/hypercase/go/link.json", reg("link")),
+            ("c/testdata/hypercase/go/link~sub.json", reg("link/sub")),
+            ("c/testdata/hypercase/go/..~g.json", reg("../g")),
+        ]
+        .into_iter()
+        .map(|(p, data)| (p.to_owned(), data))
+        .collect(),
+    );
+    for (link, target) in [("c/link", "real"), ("g", "c/real")] {
+        if let Err(err) = osfs::symlink(target, &jenny::fs::join(&[g.dir.as_str(), link])) {
+            eprintln!("skipped: no symbolic links here: {err}");
+            return;
+        }
+    }
+    let commit = g.commit("links");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    let why = ", and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files";
+    let want = [
+        format!(
+            "testdata/hypercase/go/..~g.json: its harness's path, ../g, goes through the symbolic link ../g{why}"
+        ),
+        format!(
+            "testdata/hypercase/go/link.json: its harness's path, link, goes through the symbolic link link{why}"
+        ),
+        format!(
+            "testdata/hypercase/go/link~sub.json: its harness's path, link/sub, goes through the symbolic link link{why}"
+        ),
+    ];
+    let trees: [(&str, &dyn Fs); 3] = [
+        ("on disk", &osfs::dir_fs(&g.dir)),
+        ("in the working tree", &gitfs::work_tree(&g.dir)),
+        ("in a commit", &tree),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, "c", false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs))
+                if errs.iter().all(|e| match &e.why {
+                    Refusal::Unowned(err) => err.find::<LinkError>().is_some(),
+                    _ => false,
+                }) =>
+            {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with harnesses through symbolic links gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
+            want.join("\n")
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
 }
 
 /// TestReadSetFinderFiles records that a file the system leaves in a

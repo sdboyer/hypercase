@@ -1282,6 +1282,40 @@ impl From<TempError> for jenny::Error {
     }
 }
 
+/// Why a [`Set`] refuses a registry whose harness's path from the corpus
+/// root goes through a symbolic link, as [`harness_link`] finds one: a
+/// reader of the files on disk follows the link to the harness's test
+/// files, and a revision's tree has no files under a link, so a reader of a
+/// revision finds none. Each language's run refuses to write such a
+/// registry, so no update writes it. Go: LinkError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkError {
+    /// The registry's harness.
+    pub harness: Harness,
+    /// The symbolic link, by its path from the corpus root, as the
+    /// harness's path names it.
+    pub link: String,
+}
+
+/// Go: `*LinkError`'s Error method.
+impl fmt::Display for LinkError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "its harness's path, {}, goes through the symbolic link {}, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files",
+            self.harness, self.link
+        )
+    }
+}
+
+impl StdError for LinkError {}
+
+impl From<LinkError> for jenny::Error {
+    fn from(e: LinkError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// A file [`read_set`] can't take into a corpus root's set. Go: SetError.
 #[derive(Clone, Debug)]
 pub struct SetError {
@@ -1303,7 +1337,8 @@ pub enum Refusal {
     /// No update writes the file: it is no registry's file, by its place or
     /// its name, or a temp file a write left, a [`TempError`], or [`peek`]
     /// refuses it, or it records another harness than its name gives, so a
-    /// reader can't tell whose registry it is, or which update writes it.
+    /// reader can't tell whose registry it is, or which update writes it,
+    /// or its harness's path goes through a symbolic link, a [`LinkError`].
     /// Go: Unowned, with its Err.
     Unowned(jenny::Error),
     /// None of the registry's test file patterns matches a test file, by
@@ -1382,23 +1417,25 @@ impl Reg {
 /// from its `testdata/hypercase/`: every language's, in a directory there
 /// named by the language, each in a file named by its harness, as
 /// [`harness_of_file`] reads the name. It walks no tree, and knows no
-/// language: what it needs of a registry, the registry and its path
-/// record. Of each registry, it reads the head, by [`peek`]. The harness it
-/// records must be the one its file's name gives, one of its test file
-/// patterns must match a test file in the harness's directory, and
-/// [`parse`] must accept the whole registry. A temp file a write left in a
-/// language's directory, as [`is_temp`] tells one, is a [`TempError`],
-/// unless `in_flight` says that writes may be running there, as during an
-/// update, where other packages write: it passes over a temp file then,
-/// since it may be one of theirs. A corpus root with no
-/// `testdata/hypercase/` has no registry.
+/// language: what it needs of a registry, the registry and its path record.
+/// Of each registry, it reads the head, by [`peek`]. The harness it records
+/// must be the one its file's name gives, one of its test file patterns
+/// must match a test file in the harness's directory, and [`parse`] must
+/// accept the whole registry. A harness whose path goes through a symbolic
+/// link, as [`harness_link`] finds one, is a [`LinkError`], whatever tree
+/// `fsys` is. A temp file a write left in a language's directory, as
+/// [`is_temp`] tells one, is a [`TempError`], unless `in_flight` says that
+/// writes may be running there, as during an update, where other packages
+/// write: it passes over a temp file then, since it may be one of theirs. A
+/// corpus root with no `testdata/hypercase/` has no registry.
 ///
-/// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for
-/// each file it can't take, in their paths' order. One that is no
-/// registry's file, by its place or its name, or a temp file, or whose
-/// head peek refuses, or that records another harness than its name gives,
-/// is [`Refusal::Unowned`], since no update writes it. One none of whose
-/// patterns matches is [`Refusal::Stale`], which it tells before it parses
+/// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for each
+/// file it can't take, in their paths' order. One that is no registry's
+/// file, by its place or its name, or a temp file, or whose head peek
+/// refuses, or that records another harness than its name gives, or whose
+/// harness's path goes through a link, is [`Refusal::Unowned`], since no
+/// update writes it. One none of whose patterns matches is
+/// [`Refusal::Stale`], which it tells, as it tells a link, before it parses
 /// the rest. One parse refuses, a [`FormatError`] among them, is
 /// [`Refusal::Parse`]. A directory or a file `fsys` can't read fails it at
 /// once with [`SetFailure::Reading`], which names it by its path from the
@@ -1535,6 +1572,16 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             unowned(&mut errs, p, err);
             continue;
         }
+        let link = harness_link(fsys, dir, &hd.h.harness)
+            .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
+        if !link.is_empty() {
+            let err = LinkError {
+                harness: hd.h.harness,
+                link,
+            };
+            unowned(&mut errs, p, err.into());
+            continue;
+        }
         let tree = jenny::fs::sub(fsys, &top).map_err(SetFailure::Reading)?;
         let tested = has_test_file(&*tree, &hdir, &hd.h.test_files)
             .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
@@ -1566,6 +1613,39 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
     s.regs
         .sort_by(|a, b| compare_harness(&a.package, &b.package).then_with(|| a.lang.cmp(&b.lang)));
     Ok(s)
+}
+
+/// The first directory of the harness `h`'s path, from the corpus root
+/// `dir`, a slash path in `fsys`, that is a symbolic link, by its path from
+/// `dir`, as `h`'s path names it, or "" where none is. Each `..` of the
+/// path is a directory above `dir`, as Go's path.Join takes it, which it
+/// passes over, and a directory of the path that is gone, or is no
+/// directory, ends it. It reads each by [`Fs::lstat`], which follows no
+/// link, so it finds a link alike in every tree: on disk, where a reader
+/// follows the link, and in a revision's tree, which has no files under
+/// it. A language's run asks it of the package it writes the registry of,
+/// and [`read_set`] of each registry's harness. What `fsys` can't read is
+/// the error. Go: HarnessLink.
+pub fn harness_link(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<String, jenny::Error> {
+    let mut p = ".".to_owned();
+    for e in h.dir().split('/') {
+        p = jenny::fs::join(&[&p, e]);
+        if e == "." || e == ".." {
+            continue;
+        }
+        let fi = match fsys.lstat(&jenny::fs::join(&[dir, &p])) {
+            Err(err) if err.is_not_exist() => return Ok(String::new()),
+            Err(err) => return Err(err),
+            Ok(fi) => fi,
+        };
+        if fi.mode().0 & FileMode::SYMLINK.0 != 0 {
+            return Ok(p);
+        }
+        if !fi.is_dir() {
+            return Ok(String::new());
+        }
+    }
+    Ok(String::new())
 }
 
 /// The error `fsys` gave reading `p`, or a file under it, a slash path

@@ -19,6 +19,7 @@ import (
 
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gitfs"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
 )
@@ -862,6 +863,67 @@ func TestReadSetOutsideRepository(t *testing.T) {
 		var errs SetErrors
 		if s != nil || !errors.As(err, &errs) || err.Error() != want || !errs[0].Unowned {
 			t.Errorf("ReadSet %s of a corpus root with a harness outside its repository gave the set %v and the error\n%v\nwant the harness's registry refused alone, as one no update writes:\n%s", tree.name, s, err, want)
+		}
+	}
+}
+
+// TestReadSetHarnessLinks: a harness whose path from the corpus root goes
+// through a symbolic link, its own directory or one above it, in the
+// corpus root or beside it, has its test files under the link on disk,
+// and none in a revision's tree, which has no files under a link. So every
+// reader refuses its registry alike, on disk, in the working tree and in a
+// commit, naming the link, as one no update writes. The registry of the
+// harness by its real path, where the same test files are, each takes.
+func TestReadSetHarnessLinks(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{
+		"c/real/x_test.go":                      "package x\n",
+		"c/real/sub/x_test.go":                  "package x\n",
+		"c/testdata/hypercase/go/real.json":     string(at("real", goTests).Data),
+		"c/testdata/hypercase/go/link.json":     string(at("link", goTests).Data),
+		"c/testdata/hypercase/go/link~sub.json": string(at("link/sub", goTests).Data),
+		"c/testdata/hypercase/go/..~g.json":     string(at("../g", goTests).Data),
+	})
+	for _, l := range [][2]string{{"c/link", "real"}, {"g", "c/real"}} {
+		if err := os.Symlink(l[1], filepath.Join(g.Dir, filepath.FromSlash(l[0]))); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+	}
+	commit := g.Commit("links")
+	repo, err := gitfs.Open(g.Dir, gittest.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	tree, err := repo.Tree(commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const why = ", and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files"
+	const want = "testdata/hypercase/go/..~g.json: its harness's path, ../g, goes through the symbolic link ../g" + why + "\n" +
+		"testdata/hypercase/go/link.json: its harness's path, link, goes through the symbolic link link" + why + "\n" +
+		"testdata/hypercase/go/link~sub.json: its harness's path, link/sub, goes through the symbolic link link" + why
+	for _, tree := range []struct {
+		name string
+		fsys fs.FS
+	}{
+		{"on disk", os.DirFS(g.Dir)},
+		{"in the working tree", gitfs.WorkTree(g.Dir)},
+		{"in a commit", tree},
+	} {
+		s, err := ReadSet(tree.fsys, "c", false)
+		var errs SetErrors
+		ok := s == nil && errors.As(err, &errs) && err.Error() == want
+		for _, e := range errs {
+			ok = ok && e.Unowned && errors.As(e.Err, new(*LinkError))
+		}
+		if !ok {
+			t.Errorf("ReadSet %s of a corpus root with harnesses through symbolic links gave the set %+v and the error\n%v\nwant their registries refused alone, as ones no update writes:\n%s", tree.name, s, err, want)
 		}
 	}
 }

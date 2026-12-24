@@ -2709,6 +2709,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{reg} is a registry, and {err}. Delete it, and run its harness's tests by the harness's real path.",
+                "a registry of the corpus root whose harness's path goes through a symbolic link, before any case runs",
+            ),
+            (
+                "error",
                 "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.",
                 "a registry no update writes, by its place, its name or its head, before any case runs",
             ),
@@ -3065,6 +3070,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "the package's path from {} is {err}, so no registry is named for it. The run writes nothing. Rename the package's directory.",
                 "a package whose path from the corpus root names no registry's file",
+            ),
+            (
+                "error",
+                "reading the package's path from {}: {}",
+                "the package's path from the corpus root, which can't be read for symbolic links",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Run the package's tests by its real path.",
+                "a package whose path from the corpus root goes through a symbolic link, as registry::LinkError words it",
             ),
             (
                 "error",

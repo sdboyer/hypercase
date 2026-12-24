@@ -422,6 +422,44 @@ fn test_create_stale_registry() {
     }
 }
 
+/// A registry of the corpus root whose harness's path goes through a
+/// symbolic link fails create, which says why, as every reader of the
+/// registries does, though the harness's test files are there through the
+/// link, and says to run the harness's tests by its real path. Nothing is
+/// written. Go: TestCreateLinkedRegistry.
+#[test]
+fn test_create_linked_registry() {
+    let t = Temps::default();
+    let module = new_module(&t);
+    write_test_file(&join(&module, "real"));
+    if let Err(err) = osfs::symlink("real", &join(&module, "pkg")) {
+        eprintln!("skipped: no symbolic links here: {err}");
+        return;
+    }
+    let sheet = Registry {
+        types: vec![registry::Type {
+            dir: "sheet".to_owned(),
+            ..registry::Type::default()
+        }],
+        ..Registry::default()
+    };
+    write_registry_of(&join(&module, "pkg"), "corp", &sheet, false);
+    let before = dirs(&module);
+    is(
+        &create(
+            &corpus_in(&module, "corp"),
+            &project(),
+            &sheet_type(),
+            "twice",
+            &cells_sections(),
+        ),
+        &format!(
+            "corp/testdata/hypercase/rust/..~pkg.json is a registry, and its harness's path, ../pkg, goes through the symbolic link ../pkg, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files.\nCreate writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry whose harness's path goes through a symbolic link, and run the harness's tests by its real path."
+        ),
+    );
+    assert_eq!(dirs(&module), before, "what a refused create left");
+}
+
 /// Registries of the corpus root that disagree, here on a flaw's
 /// description, fail create, saying the disagreement and how to end it,
 /// and nothing is written. Each harness is named by its path from the

@@ -1,9 +1,12 @@
 package hypercase_test
 
 import (
+	"fmt"
+	"os"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // layoutRegistrations are the declaration sets of the tests of where a
@@ -96,6 +99,41 @@ func TestRunOtherRepository(t *testing.T) {
 	s.fails(s.normal("layout-nested"), outside+" can't be read: "+why+", so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.normal("layout-nested"))
+}
+
+// TestRunLinkedPackage: a package reached through a symbolic link, as go
+// test ./link runs a package whose directory link is one, would have its
+// registry named by the link's path, which every reader refuses: a
+// revision's tree has no files under a link. So the run refuses the
+// package, in an update and a normal run, writes nothing, and says to run
+// it by its real path. By its real path, its update writes its registry,
+// and a normal run passes. A registry named by the link's path, as another
+// hypercase may have written it, fails the normal run, which says what
+// every reader says of it.
+func TestRunLinkedPackage(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("real/corpus_test.go", []byte(packageTestFile), "a package with tests")
+	if err := os.Symlink("real", s.path("link")); err != nil {
+		t.Skipf("making a symbolic link failed: %v", err)
+	}
+	s.note("link is a symbolic link to real")
+	// The child's working directory is the link's target, unless PWD names
+	// the link, as go test sets it.
+	pwd := "PWD=" + s.path("link")
+	const why = "its harness's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files"
+	const refusal = "every reader would refuse the package's registry: " + why + ". The run writes nothing.\nRun the package's tests by its real path."
+	s.fails(s.runEnv("link", "pkg-b", []string{pwd, fixtureUpdate + "=1"}), refusal)
+	if s.exists("testdata/hypercase/go/link.json") {
+		t.Error("the refused update wrote the registry named by the link's path")
+	}
+	s.fails(s.runEnv("link", "pkg-b", []string{pwd}), refusal)
+	s.passes(s.run("real", "pkg-b", true))
+	if !s.exists("testdata/hypercase/go/real.json") {
+		t.Error("the update by the package's real path wrote no registry")
+	}
+	s.passes(s.run("real", "pkg-b", false))
+	s.write("testdata/hypercase/go/link.json", fmt.Appendf(nil, `{"format": %d, "harness": "link", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry named by the link's path")
+	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link.json is a registry, and "+why+".\nDelete it, and run its harness's tests by the harness's real path.")
 }
 
 // TestRunNoCorpusRoot: a run that can't find its corpus root fails,

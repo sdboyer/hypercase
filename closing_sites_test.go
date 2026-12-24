@@ -637,6 +637,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
 		{"Errorf", "%v, so no run of it would compare the package's registry with what the package registers. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
 		{"Errorf", "the package's path from %s is %v, so no registry is named for it. The run writes nothing. Rename the package's directory.", "a package whose path from the corpus root names no registry's file"},
+		{"Errorf", "reading the package's path from %s: %v", "the package's path from the corpus root, which can't be read for symbolic links"},
+		{"Errorf", "every reader would refuse the package's registry: %v. The run writes nothing. Run the package's tests by its real path.", "a package whose path from the corpus root goes through a symbolic link, as registry.LinkError words it"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {
@@ -742,6 +744,7 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
 		{"Errorf", "%s is a registry, and %v. Delete it, or restore its harness's tests.", "a registry of the corpus root whose harness has no tests, before any case runs"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left among the corpus root's registries, of any harness, in a normal run, before any case runs"},
+		{"Errorf", "%s is a registry, and %v. Delete it, and run its harness's tests by the harness's real path.", "a registry of the corpus root whose harness's path goes through a symbolic link, before any case runs"},
 		{"Errorf", "%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.", "a registry no update writes, by its place, its name or its head, before any case runs"},
 		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
 	},

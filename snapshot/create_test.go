@@ -245,6 +245,28 @@ func TestCreateStaleRegistry(t *testing.T) {
 	}
 }
 
+// TestCreateLinkedRegistry: a registry of the corpus root whose harness's
+// path goes through a symbolic link fails Create, which says why, as every
+// reader of the registries does, though the harness's test files are
+// there through the link, and says to run the harness's tests by its real
+// path. Nothing is written.
+func TestCreateLinkedRegistry(t *testing.T) {
+	mod := newModule(t)
+	writeFile(t, filepath.Join(mod, "real", testFile), []byte("package corpus\n"))
+	if err := os.Symlink("real", filepath.Join(mod, "pkg")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, false)
+	before := dirs(t, mod)
+	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
+	is(t, err, "corp/testdata/hypercase/go/..~pkg.json is a registry, and its harness's path, ../pkg, goes through the symbolic link ../pkg, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files.\n"+
+		"Create writes nothing until each is fixed. Each path is from the module root, "+mod+".\n"+
+		"Delete each registry whose harness's path goes through a symbolic link, and run the harness's tests by its real path.")
+	if got := dirs(t, mod); !slices.Equal(got, before) {
+		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+}
+
 // TestCreateRegistriesDisagree: registries of the corpus root that
 // disagree, here on a flaw's description, fail Create, saying the
 // disagreement and how to end it, and nothing is written. Each harness is

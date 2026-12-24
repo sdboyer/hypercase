@@ -259,11 +259,12 @@ func under(c root.Corpus, rel string) string {
 //
 // It reads the corpus root's registries as a registry.Declared, from the
 // top of the git repository the corpus root is in, as a reader of the
-// repository's tree reads them, and each file the set refuses fails
-// Create before it writes anything: one whose harness can't be told, one
-// registry.Parse refuses, and a stale one, whose test file patterns match
-// no file. So do registries that disagree, and a registry, or a
-// directory, that can't be read.
+// repository's tree reads them, and each file the set refuses fails Create
+// before it writes anything: one whose harness can't be told, one
+// registry.Parse refuses, a stale one, whose test file patterns match no
+// file, and one whose harness's path goes through a symbolic link. So do
+// registries that disagree, and a registry, or a directory, that can't be
+// read.
 func recorded(c root.Corpus, dir, updateVar string) error {
 	// fromModule says the paths a refusal names are from the module root.
 	fromModule := " Each path is from the module root, " + c.Module() + "."
@@ -278,13 +279,16 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	switch {
 	case errors.As(err, &errs):
 		var lines []string
-		var unread, unowned, untested bool
+		var unread, unowned, untested, linked bool
 		for _, e := range errs {
 			p := introot.Rel(c.Module(), fromRoot(e.Path))
 			switch {
 			case errors.As(e.Err, new(*registry.StaleError)):
 				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
 				untested = true
+			case errors.As(e.Err, new(*registry.LinkError)):
+				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
+				linked = true
 			case e.Unowned:
 				lines = append(lines, fmt.Sprintf("%s can't be read: %v, so Create can't tell whose registry it is.", p, e.Err))
 				unowned = true
@@ -302,6 +306,9 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 		}
 		if untested {
 			fixes = append(fixes, "Delete each registry whose test file patterns match no file, or restore its harness's tests.")
+		}
+		if linked {
+			fixes = append(fixes, "Delete each registry whose harness's path goes through a symbolic link, and run the harness's tests by its real path.")
 		}
 		return fmt.Errorf("%s\nCreate writes nothing until each is fixed.%s\n%s", strings.Join(lines, "\n"), fromModule, strings.Join(fixes, " "))
 	case errors.As(err, &disagree):

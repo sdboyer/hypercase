@@ -148,6 +148,8 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 			t.Errorf("%s is a registry, and %v.\nDelete it, or restore its harness's tests.", reg, e.Err)
 		case errors.As(e.Err, new(*registry.TempError)):
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
+		case errors.As(e.Err, new(*registry.LinkError)):
+			t.Errorf("%s is a registry, and %v.\nDelete it, and run its harness's tests by the harness's real path.", reg, e.Err)
 		case e.Unowned:
 			t.Errorf("%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
 		default:
@@ -306,6 +308,19 @@ func newRunner(t *testing.T) (*runner, bool) {
 	}
 	if r.harness, err = introot.ParseHarness(introot.Rel(r.corpusRoot, r.pkgDir)); err != nil {
 		t.Errorf("the package's path from %s is %v, so no registry is named for it. The run writes nothing.\nRename the package's directory.", r.rootName(), err)
+		return nil, false
+	}
+	vol, rel, err := introot.OnDisk(r.corpusRoot)
+	var link string
+	if err == nil {
+		link, err = registry.HarnessLink(os.DirFS(vol), rel, r.harness)
+	}
+	switch {
+	case err != nil:
+		t.Errorf("reading the package's path from %s: %v", r.rootName(), err)
+		return nil, false
+	case link != "":
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Harness: r.harness, Link: link})
 		return nil, false
 	}
 	if rootPackage && r.root == introot.ModuleRoot() && r.pkg.Dir() != "." {
