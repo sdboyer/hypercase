@@ -79,6 +79,25 @@ func TestRoot(t *testing.T) {
 	fails(t, g, "step09", 1, []string{"report", "--root", "../..", a, b}, "--root ../.. is outside the repository")
 }
 
+// TestRootOtherTop: a directory below the top with a testdata/hypercase/
+// of its own, in a revision's tree, is the top of another repository, or
+// of a copy of one, as each of hypercase's fixtures is. report run in it,
+// or below it, refuses there, though the registry at the top names the top
+// as a corpus root, which would have the directory in it, and the view
+// does the same with the working tree.
+func TestRootOtherTop(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	fx := maps.Clone(module(nil))
+	fx["fx/x_test.go"] = "package fx\n"
+	fx["fx/"+regPath(".")] = regIn(".", moduleRegistry())
+	c := revisions(t, g, fx, fx)
+	for _, dir := range []string{"fx", "fx/testdata"} {
+		fails(t, g, dir, 1, []string{"report", c[0], c[1]}, "hypercase report: fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it, at "+c[1]+".\nRun the report in that repository, or name a corpus root of this one with --root, relative to the current directory.\n")
+		fails(t, g, dir, 1, []string{"view"}, "hypercase view: fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it, at the working tree.\nRun the view in that repository, or name a corpus root of this one with --root, relative to the current directory.\n")
+	}
+}
+
 // TestNestedModule: a corpus root in a module below the top of the
 // repository is found as any is, from a directory in it or by --root, and
 // from the top, which no registry names as its corpus root, none is.

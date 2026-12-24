@@ -150,7 +150,11 @@ func TestFindModule(t *testing.T) {
 // TestNearestRoot: a directory's corpus root is the nearest one from it
 // upward among the corpus roots a repository's registries name, the
 // directory itself among them, and a directory with none above it has
-// none.
+// none. Climbing, it stops at a directory below the top with a
+// testdata/hypercase/ of its own, the top of another repository or of a
+// copy of one, and refuses, as it does from that directory itself, though
+// the top above it is a corpus root. A testdata/hypercase that is a file
+// is none, and the top's own is the repository's.
 func TestNearestRoot(t *testing.T) {
 	var roots []RepoDir
 	for _, s := range []string{".", "go", "deep/testdata/x", "a~b"} {
@@ -160,29 +164,51 @@ func TestNearestRoot(t *testing.T) {
 		}
 		roots = append(roots, d)
 	}
-	for _, tt := range []struct{ dir, want string }{
-		{".", "."},
-		{"a/b/c", "."},
-		{"go", "go"},
-		{"go/sheet", "go"},
-		{"gone", "."},
-		{"deep/testdata/x/y", "deep/testdata/x"},
-		{"deep/testdata", "."},
-		{"a~b/c", "a~b"},
+	fsys := fstest.MapFS{
+		"testdata/hypercase/go/..json":             {Data: []byte("{}")},
+		"fx/testdata/hypercase/go/..json":          {Data: []byte("{}")},
+		"fx/a/b/x_test.go":                         {Data: []byte("package b\n")},
+		"go/testdata/hypercase":                    {Data: []byte("a file\n")},
+		"deep/testdata/x/y/testdata/sheet/a.txtar": {Data: []byte("A sheet.\n")},
+	}
+	for _, tt := range []struct{ dir, want, other string }{
+		{".", ".", ""},
+		{"a/b/c", ".", ""},
+		{"go", "go", ""},
+		{"go/sheet", "go", ""},
+		{"gone", ".", ""},
+		{"deep/testdata/x/y", "deep/testdata/x", ""},
+		{"deep/testdata", ".", ""},
+		{"a~b/c", "a~b", ""},
+		{"fx", "", "fx"},
+		{"fx/a/b", "", "fx"},
 	} {
 		d, err := ParseRepoDir(tt.dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, ok := NearestRoot(roots, d); !ok || got.Dir() != tt.want {
-			t.Errorf("NearestRoot(%s) = %q, %v; want %q", tt.dir, got, ok, tt.want)
+		got, ok, err := NearestRoot(fsys, roots, d)
+		var other *OtherTopError
+		switch {
+		case tt.other != "" && (!errors.As(err, &other) || other.Dir.Dir() != tt.other || ok):
+			t.Errorf("NearestRoot(%s) = %q, %v, %v; want an *OtherTopError of %s", tt.dir, got, ok, err, tt.other)
+		case tt.other == "" && (err != nil || !ok || got.Dir() != tt.want):
+			t.Errorf("NearestRoot(%s) = %q, %v, %v; want %q", tt.dir, got, ok, err, tt.want)
 		}
 	}
-	if got, ok := NearestRoot(roots[1:], TopDir()); ok {
-		t.Errorf("NearestRoot of the top, which no registry names = %q, want none", got)
+	fx, err := ParseRepoDir("fx")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got, ok := NearestRoot(nil, roots[1]); ok {
-		t.Errorf("NearestRoot with no corpus root = %q, want none", got)
+	const want = "fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it"
+	if err := (&OtherTopError{Dir: fx}).Error(); err != want {
+		t.Errorf("an *OtherTopError of fx says %q, want %q", err, want)
+	}
+	if got, ok, err := NearestRoot(fsys, roots[1:], TopDir()); ok || err != nil {
+		t.Errorf("NearestRoot of the top, which no registry names = %q, %v, %v; want none", got, ok, err)
+	}
+	if got, ok, err := NearestRoot(fsys, nil, roots[1]); ok || err != nil {
+		t.Errorf("NearestRoot with no corpus root = %q, %v, %v; want none", got, ok, err)
 	}
 }
 

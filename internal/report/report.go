@@ -338,14 +338,15 @@ func (s *snapshot) linker() *linker {
 // corpusRoot returns the corpus root, as a directory of the repository.
 // Given one, it is relative to the directory the command runs in, whose
 // path from the top is prefix. Without one, it is found as every command
-// finds it, by root.NearestRoot: the nearest directory, from prefix
-// upward, that a registry at the last of revs names as its corpus root,
-// or at the one before it where none there does, and so on. The
-// registries are read and checked by registry.ReadRoots, so that a file
-// at the last revision that no reader takes fails the command, as an
-// *unreadSet, and an earlier revision with such a file names no corpus
-// root. trees are the revisions' trees, and cmd names the command, in
-// what it says.
+// finds it, by root.NearestRoot: the nearest directory, from prefix upward,
+// that a registry at the last of revs names as its corpus root, or at the
+// one before it where none there does, and so on, refusing a directory on
+// the way, below the top, that is another repository's top in that
+// revision's tree. The registries are read and checked by
+// registry.ReadRoots, so that a file at the last revision that no reader
+// takes fails the command, as an *unreadSet, and an earlier revision with
+// such a file names no corpus root. trees are the revisions' trees, and cmd
+// names the command, in what it says.
 func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (introot.RepoDir, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
@@ -372,7 +373,11 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (introot.R
 		case err != nil:
 			return introot.RepoDir{}, fmt.Errorf("finding the registries at %s: %w", revs[i].Name, err)
 		}
-		if root, ok := introot.NearestRoot(roots, here); ok {
+		root, ok, err := introot.NearestRoot(trees[i], roots, here)
+		if err != nil {
+			return introot.RepoDir{}, fmt.Errorf("%v, at %s.\nRun the %s in that repository, or name a corpus root of this one with --root, relative to the current directory.", err, revs[i].Name, cmd)
+		}
+		if ok {
 			return root, nil
 		}
 	}

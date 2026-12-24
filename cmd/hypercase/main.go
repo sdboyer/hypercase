@@ -201,11 +201,13 @@
 // and inside the repository; it refuses an absolute path. Without --root,
 // the corpus root is the nearest directory, from the current one upward,
 // that a registry at <b> names as its corpus root, or one at <a> where none
-// at <b> does. A package's registry is in the repository's
-// testdata/hypercase/, in a directory for each language, named by the
-// package's path from the repository's top, each / written ~, and records
-// the package's corpus root. The corpus root's registries are those that
-// name it.
+// at <b> does; it refuses a directory on the way, below the repository's
+// top, with a testdata/hypercase/ of its own, the top of another repository
+// or of a copy of one, as each of hypercase's fixtures is. A package's
+// registry is in the repository's testdata/hypercase/, in a directory for
+// each language, named by the package's path from the repository's top,
+// each / written ~, and records the package's corpus root. The corpus
+// root's registries are those that name it.
 //
 // strip removes update-written sections from the archives of a corpus root,
 // telling them from hand-written ones by name alone, and leaves every
@@ -272,14 +274,16 @@
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the nearest
 // directory, from the current one upward, that a registry of the repository
-// names as its corpus root; with none, strip asks for --root. The
-// repository is the one the corpus root is in, whose top is the nearest
-// directory, from it upward, with a .git, a directory or a file, as git
-// finds the top of a working tree. strip reads the repository's registries
-// through no symbolic link: a testdata/ or testdata/hypercase/ at the top
-// that is one fails it. Strip reads a harness's testdata/ through a link in
-// its place, and removes the harness's findings files through the link
-// (#57).
+// names as its corpus root; with none, strip asks for --root. It refuses a
+// directory on the way, below the repository's top, with a
+// testdata/hypercase/ of its own, the top of another repository or of a
+// copy of one, and removes nothing. The repository is the one the corpus
+// root is in, whose top is the nearest directory, from it upward, with a
+// .git, a directory or a file, as git finds the top of a working tree.
+// strip reads the repository's registries through no symbolic link: a
+// testdata/ or testdata/hypercase/ at the top that is one fails it. Strip
+// reads a harness's testdata/ through a link in its place, and removes the
+// harness's findings files through the link (#57).
 //
 // view writes one HTML page on stdout of what changed in a corpus root from
 // one revision to another: from --base, the commit a revision names, to the

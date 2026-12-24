@@ -382,8 +382,9 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 // findCorpusRoot returns the corpus root, from dir, an absolute path:
 // given, relative to dir; or else the nearest directory, from dir upward,
 // that a registry of dir's repository names as its corpus root, as every
-// command finds it. again is the command that runs strip again, as an
-// error that fixes what failed says to.
+// command finds it, refusing a directory on the way, below the top, that is
+// another repository's top. again is the command that runs strip again, as
+// an error that fixes what failed says to.
 func findCorpusRoot(dir, given, again string) (string, error) {
 	if given != "" {
 		p := given
@@ -408,7 +409,10 @@ func findCorpusRoot(dir, given, again string) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("reading the repository's registries failed: %v. Nothing was removed.\nFix what failed, then run %s again.", err, again)
 	}
-	c, ok := root.NearestRoot(roots, at)
+	c, ok, err := root.NearestRoot(os.DirFS(top), roots, at)
+	if err != nil {
+		return "", fmt.Errorf("finding the corpus root failed: %v. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path.", err)
+	}
 	if !ok {
 		return "", fmt.Errorf("no registry in %s/, at the top of the repository, names a directory from the current one upward as its corpus root.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.", root.Registries)
 	}

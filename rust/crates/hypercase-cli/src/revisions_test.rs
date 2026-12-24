@@ -123,6 +123,45 @@ fn test_root() {
     );
 }
 
+/// Go: TestRootOtherTop. A directory below the top with a
+/// testdata/hypercase/ of its own, in a revision's tree, is the top of
+/// another repository, or of a copy of one, as each of hypercase's fixtures
+/// is. report run in it, or below it, refuses there, though the registry at
+/// the top names the top as a corpus root, which would have the directory in
+/// it, and the view does the same with the working tree.
+#[test]
+fn test_root_other_top() {
+    let g = Repo::new();
+    let mut fx = module(&[]);
+    with_tests(&mut fx, "fx");
+    fx.insert(
+        format!("fx/{}", reg_path(".")),
+        reg_in(".", &module_registry()),
+    );
+    let c = revisions(&g, &[fx.clone(), fx]);
+    for dir in ["fx", "fx/testdata"] {
+        fails(
+            &g,
+            dir,
+            1,
+            &["report", &c[0], &c[1]],
+            &[&format!(
+                "hypercase report: fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it, at {}.\nRun the report in that repository, or name a corpus root of this one with --root, relative to the current directory.\n",
+                c[1]
+            )],
+        );
+        fails(
+            &g,
+            dir,
+            1,
+            &["view"],
+            &[
+                "hypercase view: fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it, at the working tree.\nRun the view in that repository, or name a corpus root of this one with --root, relative to the current directory.\n",
+            ],
+        );
+    }
+}
+
 /// Go: TestNestedModule. A corpus root in a workspace below the top of the
 /// repository is found as any is, from a directory in it or by --root, and
 /// from the top, which no registry names as its corpus root, none is.

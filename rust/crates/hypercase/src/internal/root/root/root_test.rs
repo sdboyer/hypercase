@@ -5,13 +5,13 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, NoRepoError, OutsideTestError, REGISTRIES,
-    REGISTRY_EXT, RepoDir, SkippedError, TEST_STEM, TESTDATA, TestFilesError, TestTable,
-    TestTargets, UnreadError, archive_file, archive_name, compare_harness, corpus, cut_testdata,
-    find_workspace, harness_of, has_registries, has_workspace_table, ignored, is_testdata, lock_in,
-    nearest_root, package_of, package_of_file, parse_corpus_root, parse_package, parse_repo_dir,
-    rel, repo_on_disk, test_files, test_targets, testdata_in, top_dir, workspace,
-    workspace_edition,
+    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, NoRepoError, OtherTopError,
+    OutsideTestError, REGISTRIES, REGISTRY_EXT, RepoDir, SkippedError, TEST_STEM, TESTDATA,
+    TestFilesError, TestTable, TestTargets, UnreadError, archive_file, archive_name,
+    compare_harness, corpus, cut_testdata, find_workspace, harness_of, has_registries,
+    has_workspace_table, ignored, is_testdata, lock_in, nearest_root, package_of, package_of_file,
+    parse_corpus_root, parse_package, parse_repo_dir, rel, repo_on_disk, test_files, test_targets,
+    testdata_in, top_dir, workspace, workspace_edition,
 };
 use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
@@ -250,8 +250,12 @@ fn test_unreadable_manifest() {
 
 /// A directory's corpus root is the nearest one from it upward among the
 /// corpus roots a repository's registries name, the directory itself
-/// among them, and a directory with none above it has none. Go:
-/// TestNearestRoot.
+/// among them, and a directory with none above it has none. Climbing, it
+/// stops at a directory below the top with a testdata/hypercase/ of its
+/// own, the top of another repository or of a copy of one, and refuses, as
+/// it does from that directory itself, though the top above it is a corpus
+/// root. A testdata/hypercase that is a file is none, and the top's own is
+/// the repository's. Go: TestNearestRoot.
 #[test]
 fn test_nearest_root() {
     let dir = |s: &str| parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}"));
@@ -259,30 +263,46 @@ fn test_nearest_root() {
         .into_iter()
         .map(dir)
         .collect();
+    let fsys = map_fs(&[
+        ("testdata/hypercase/go/..json", "{}"),
+        ("fx/testdata/hypercase/go/..json", "{}"),
+        ("fx/a/b/x_test.go", "package b\n"),
+        ("go/testdata/hypercase", "a file\n"),
+        ("deep/testdata/x/y/testdata/sheet/a.txtar", "A sheet.\n"),
+    ]);
     for (from, want) in [
-        (".", "."),
-        ("a/b/c", "."),
-        ("go", "go"),
-        ("go/sheet", "go"),
-        ("gone", "."),
-        ("deep/testdata/x/y", "deep/testdata/x"),
-        ("deep/testdata", "."),
-        ("a~b/c", "a~b"),
+        (".", Ok(".")),
+        ("a/b/c", Ok(".")),
+        ("go", Ok("go")),
+        ("go/sheet", Ok("go")),
+        ("gone", Ok(".")),
+        ("deep/testdata/x/y", Ok("deep/testdata/x")),
+        ("deep/testdata", Ok(".")),
+        ("a~b/c", Ok("a~b")),
+        ("fx", Err("fx")),
+        ("fx/a/b", Err("fx")),
     ] {
+        let got = nearest_root(&fsys, &roots, &dir(from));
         assert_eq!(
-            nearest_root(&roots, &dir(from)).as_ref().map(RepoDir::dir),
-            Some(want),
+            got.as_ref()
+                .map(|c| c.as_ref().map(RepoDir::dir))
+                .map_err(|e| e.dir.dir()),
+            want.map(Some),
             "nearest_root({from})"
         );
     }
     assert_eq!(
-        nearest_root(&roots[1..], &top_dir()),
-        None,
+        OtherTopError { dir: dir("fx") }.to_string(),
+        "fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it"
+    );
+    assert_eq!(
+        nearest_root(&fsys, &roots[1..], &top_dir()),
+        Ok(None),
         "nearest_root of the top, which no registry names"
     );
     assert_eq!(
-        nearest_root(&[], &roots[1]),
-        None,
+        nearest_root(&fsys, &[], &roots[1]),
+        Ok(None),
         "nearest_root with no corpus root"
     );
 }

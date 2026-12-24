@@ -388,7 +388,9 @@ var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 			}
 			if findErr != nil {
 				fmt.Fprintf(&b, "  a command run at %s finds no corpus root: the readers refuse a registry of the tree\n", d)
-			} else if cr, ok := introot.NearestRoot(found, pkg); ok {
+			} else if cr, ok, err := introot.NearestRoot(tree, found, pkg); err != nil {
+				fmt.Fprintf(&b, "  a command run at %s finds no corpus root: %v\n", d, err)
+			} else if ok {
 				fmt.Fprintf(&b, "  a command run at %s finds the corpus root %s\n", d, cr)
 			} else {
 				fmt.Fprintf(&b, "  a command run at %s finds no corpus root\n", d)

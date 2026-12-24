@@ -1177,6 +1177,31 @@ func TestStripRoot(t *testing.T) {
 	stripFails(t, out, "", 1, []string{"--root", "."}, "hypercase strip: finding the corpus root "+out+" failed: "+noRepo+". Nothing was removed.\nFix what failed, then run hypercase strip --root . again.\n")
 }
 
+// TestStripOtherTop: a directory below the top with a testdata/hypercase/
+// of its own is the top of another repository, or of a copy of one, as
+// each of hypercase's fixtures is in place. strip run in it, or below it,
+// finds no corpus root: it refuses there, though the registry at the
+// outer top names the top as a corpus root, and removes nothing, of the
+// copy's archives or of the outer corpus root's.
+func TestStripOtherTop(t *testing.T) {
+	t.Parallel()
+	files := with(stripModule(), map[string]string{
+		"testdata/fx/go.mod":                     "module example.com/fx\n\ngo 1.27\n",
+		"testdata/fx/x_test.go":                  "package fx\n",
+		"testdata/fx/" + regPath("."):            stripRegistry(".", ".", sheetsVar),
+		"testdata/fx/testdata/sheet/twice.txtar": twiceFull,
+	})
+	const want = "hypercase strip: finding the corpus root failed: testdata/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path.\n"
+	top := writeTree(t, files)
+	for _, dir := range []string{"testdata/fx", "testdata/fx/testdata/sheet"} {
+		r := stripIn(t, top, dir)
+		if r.code != 1 || r.stdout != "" || r.stderr != want {
+			t.Errorf("strip from %s exited %d, printing %q, with stderr (-want +got):\n%s", dir, r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
+		}
+	}
+	sameTree(t, top, files)
+}
+
 // TestStripRerun: strip's line for a marked case gives the command to
 // strip the case, and that command, run from the same directory, strips the
 // same corpus root, and no other. It names the root with --root unless

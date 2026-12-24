@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -12,7 +13,9 @@ import (
 
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // TestFixtureRegistries checks that each fixture commits the module it runs
@@ -75,9 +78,11 @@ func TestFixtureRegistries(t *testing.T) {
 // testdata/hypercase/. hypercase view runs in a fixture that is a
 // repository of its own, as each fixture's sandbox is, and shows the
 // fixture's corpus root. In place, inside an outer repository as
-// hypercase's fixtures are, the view reads the outer repository's
-// registries, at its top, and none of them names the fixture's directory,
-// so the view fails, and says so.
+// hypercase's fixtures are, the fixture's directory is the top of another
+// repository's copy, so the view, climbing from it toward the outer
+// repository's corpus roots, refuses there and says so: whether or not a
+// registry at the outer top names the top, which would have the fixture's
+// directory in it, as hypercase's own does.
 func TestFixtureView(t *testing.T) {
 	t.Parallel()
 	const at = "testdata/fixtures/basic"
@@ -103,15 +108,32 @@ func TestFixtureView(t *testing.T) {
 		t.Errorf("hypercase view in the fixture's own repository shows the corpus root %q with %d corpora, want . with its corpora", m.Root, len(m.Corpora))
 	}
 
-	files := map[string]string{"go.mod": "module example.com/outer\n\ngo 1.27\n"}
-	for p, data := range fixture {
-		files[path.Join(at, p)] = data
-	}
-	outer := gittest.New(t)
-	outer.Write(files)
-	_, err = report.BuildView(report.ViewOptions{Dir: filepath.Join(outer.Dir, filepath.FromSlash(at)), Env: gittest.Env()})
-	const want = "no registry in testdata/hypercase/ names a directory from " + at + " upward as its corpus root"
-	if err == nil || !strings.Contains(err.Error(), want) {
-		t.Errorf("hypercase view in %s, in place: %v, want an error saying %s", at, err, want)
+	const want = at + " has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it, at the working tree.\nRun the view in that repository, or name a corpus root of this one with --root, relative to the current directory."
+	for _, tt := range []struct {
+		name  string
+		outer map[string]string
+	}{
+		{"no registry at the outer top", map[string]string{}},
+		{"a registry at the outer top naming the top", map[string]string{
+			"outer_test.go":                "package outer_test\n",
+			"testdata/hypercase/go/..json": string(registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}}.Marshal()),
+		}},
+	} {
+		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"go.mod": "module example.com/outer\n\ngo 1.27\n"}
+			maps.Copy(files, tt.outer)
+			for p, data := range fixture {
+				files[path.Join(at, p)] = data
+			}
+			outer := gittest.New(t)
+			outer.Write(files)
+			for _, dir := range []string{at, at + "/testdata/script"} {
+				_, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(outer.Dir, filepath.FromSlash(dir)), Env: gittest.Env()})
+				if err == nil || err.Error() != want {
+					t.Errorf("hypercase view in %s, in place: %v, want the error %q", dir, err, want)
+				}
+			}
+		})
 	}
 }

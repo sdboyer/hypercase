@@ -2039,6 +2039,39 @@ fn test_strip_root() {
     );
 }
 
+/// Go: TestStripOtherTop. A directory below the top with a
+/// testdata/hypercase/ of its own is the top of another repository, or of a
+/// copy of one, as each of hypercase's fixtures is in place. strip run in it,
+/// or below it, finds no corpus root: it refuses there, though the registry
+/// at the outer top names the top as a corpus root, and removes nothing, of
+/// the copy's archives or of the outer corpus root's.
+#[test]
+fn test_strip_other_top() {
+    let mut files = strip_module();
+    with_tests(&mut files, "testdata/fx");
+    files.insert(
+        format!("testdata/fx/{}", reg_path(".")),
+        strip_registry(".", ".", SHEETS_VAR),
+    );
+    files.insert(
+        "testdata/fx/testdata/sheet/twice.txtar".to_owned(),
+        TWICE_FULL.to_owned(),
+    );
+    const WANT: &str = "hypercase strip: finding the corpus root failed: testdata/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path.\n";
+    let top = write_tree(&files);
+    for dir in ["testdata/fx", "testdata/fx/testdata/sheet"] {
+        let r = strip_in(&top.path, dir, &[]);
+        assert!(
+            r.code == 1 && r.stdout.is_empty() && r.stderr == WANT,
+            "strip from {dir} exited {}, printing {:?}, with stderr (-want +got):\n{}",
+            r.code,
+            r.stdout,
+            diff::lines(WANT.as_bytes(), r.stderr.as_bytes())
+        );
+    }
+    same_tree(&top.path, &files);
+}
+
 /// Go: TestStripRerun. Strip's line for a marked case gives the command to
 /// strip the case, and that command, run from the same directory, strips
 /// the same corpus root, and no other. It names the root with --root

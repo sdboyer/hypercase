@@ -168,26 +168,73 @@ pub const REGISTRIES: &str = "testdata/hypercase";
 /// of a copy of one, as each of hypercase's fixtures is, so the archive
 /// walk passes over it. Go: HasRegistries.
 pub fn has_registries(dir: &str) -> bool {
-    osfs::dir_fs(dir)
-        .stat(REGISTRIES)
+    registries_in(&osfs::dir_fs(dir), ".")
+}
+
+/// Whether `dir`, a slash path in `fsys`, has a `testdata/hypercase/` of its
+/// own, a directory, as [`Fs::stat`] tells one. Go: hasRegistries.
+fn registries_in(fsys: &dyn Fs, dir: &str) -> bool {
+    fsys.stat(&jenny::fs::join(&[dir, REGISTRIES]))
         .is_ok_and(|fi| fi.is_dir())
 }
 
 /// The corpus root of `dir`, a directory's path from the repository's
 /// top: the nearest directory, from `dir` upward, among `roots`, the
 /// corpus roots the repository's registries name, as every command finds
-/// its corpus root. It is `None` where none is. Go: NearestRoot, whose
-/// `ok` is false where this is `None`.
-pub fn nearest_root(roots: &[RepoDir], dir: &RepoDir) -> Option<RepoDir> {
+/// its corpus root. It is `None` where none is. `fsys` is the repository's
+/// tree, from its top. Climbing, it stops at a directory below the top with
+/// a `testdata/hypercase/` of its own in `fsys`, the top of another
+/// repository or of a copy of one, which the archive walk passes over, and
+/// returns an [`OtherTopError`] naming it. Go: NearestRoot, whose `ok` is
+/// false where this is `None`.
+pub fn nearest_root(
+    fsys: &dyn Fs,
+    roots: &[RepoDir],
+    dir: &RepoDir,
+) -> Result<Option<RepoDir>, OtherTopError> {
     let mut d = dir.dir.clone();
     loop {
+        if d != "." && registries_in(fsys, &d) {
+            return Err(OtherTopError {
+                dir: RepoDir { dir: d },
+            });
+        }
         if let Some(c) = roots.iter().find(|c| c.dir == d) {
-            return Some(c.clone());
+            return Ok(Some(c.clone()));
         }
         if d == "." {
-            return None;
+            return Ok(None);
         }
         d = jenny::fs::dir(&d);
+    }
+}
+
+/// A directory below a repository's top with a `testdata/hypercase/` of its
+/// own, as [`nearest_root`] meets one: the top of another repository, or of
+/// a copy of one, as each of hypercase's fixtures is, which no corpus root of
+/// the repository has in it. Go: OtherTopError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OtherTopError {
+    /// The directory, from the repository's top.
+    pub dir: RepoDir,
+}
+
+/// Go: `*OtherTopError`'s Error method.
+impl fmt::Display for OtherTopError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} has a {REGISTRIES}/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it",
+            self.dir
+        )
+    }
+}
+
+impl StdError for OtherTopError {}
+
+impl From<OtherTopError> for jenny::Error {
+    fn from(e: OtherTopError) -> jenny::Error {
+        jenny::Error::typed(e)
     }
 }
 

@@ -130,24 +130,47 @@ const Registries = testdata + "/" + archive.RegistriesDir
 // its own, a directory, as [fs.Stat] tells one: it is the top of a
 // repository, or of a copy of one, as each of hypercase's fixtures is, so
 // the archive walk passes over it.
-func HasRegistries(dir string) bool {
-	fi, err := fs.Stat(os.DirFS(dir), Registries)
+func HasRegistries(dir string) bool { return hasRegistries(os.DirFS(dir), ".") }
+
+// hasRegistries reports whether dir, a slash path in fsys, has a
+// testdata/hypercase/ of its own, a directory, as [fs.Stat] tells one.
+func hasRegistries(fsys fs.FS, dir string) bool {
+	fi, err := fs.Stat(fsys, path.Join(dir, Registries))
 	return err == nil && fi.IsDir()
 }
 
 // NearestRoot returns the corpus root of dir, a directory's path from the
 // repository's top: the nearest directory, from dir upward, among roots,
 // the corpus roots the repository's registries name, as every command
-// finds its corpus root. It reports false where none is.
-func NearestRoot(roots []RepoDir, dir RepoDir) (RepoDir, bool) {
+// finds its corpus root. It reports false where none is. fsys is the
+// repository's tree, from its top. Climbing, it stops at a directory
+// below the top with a testdata/hypercase/ of its own in fsys, the top of
+// another repository or of a copy of one, which the archive walk passes
+// over, and returns an [*OtherTopError] naming it.
+func NearestRoot(fsys fs.FS, roots []RepoDir, dir RepoDir) (RepoDir, bool, error) {
 	for d := dir.dir; ; d = path.Dir(d) {
+		if d != "." && hasRegistries(fsys, d) {
+			return RepoDir{}, false, &OtherTopError{Dir: RepoDir{dir: d}}
+		}
 		if slices.Contains(roots, RepoDir{dir: d}) {
-			return RepoDir{dir: d}, true
+			return RepoDir{dir: d}, true, nil
 		}
 		if d == "." {
-			return RepoDir{}, false
+			return RepoDir{}, false, nil
 		}
 	}
+}
+
+// An OtherTopError is a directory below a repository's top with a
+// testdata/hypercase/ of its own, as [NearestRoot] meets one: the top of
+// another repository, or of a copy of one, as each of hypercase's fixtures
+// is, which no corpus root of the repository has in it.
+type OtherTopError struct {
+	Dir RepoDir // the directory, from the repository's top
+}
+
+func (e *OtherTopError) Error() string {
+	return fmt.Sprintf("%s has a %s/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it", e.Dir, Registries)
 }
 
 // relPath reports whether s is a clean slash path relative to a

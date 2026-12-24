@@ -384,17 +384,18 @@ impl Snapshot {
     }
 }
 
-/// The corpus root, as a directory of the repository. Given one, it is
-/// relative to the directory the command runs in, whose path from the top
-/// is `prefix`. Without one, it is found as every command finds it, by
-/// [`introot::nearest_root`]: the nearest directory, from `prefix` upward,
-/// that a registry at the last of `revs` names as its corpus root, or at
-/// the one before it where none there does, and so on, each read from its
-/// tree in `trees`. The registries are read and checked by
-/// [`registry::read_roots`], so that a file at the last revision that no
-/// reader takes fails the command, as an [`UnreadSet`], and an earlier
-/// revision with such a file names no corpus root. `cmd` names the
-/// command, in what it says.
+/// The corpus root, as a directory of the repository. Given one, it is relative
+/// to the directory the command runs in, whose path from the top is `prefix`.
+/// Without one, it is found as every command finds it, by
+/// [`introot::nearest_root`]: the nearest directory, from `prefix` upward, that
+/// a registry at the last of `revs` names as its corpus root, or at the one
+/// before it where none there does, and so on, each read from its tree in
+/// `trees`, refusing a directory on the way, below the top, that is another
+/// repository's top in that revision's tree. The registries are read and
+/// checked by [`registry::read_roots`], so that a file at the last revision
+/// that no reader takes fails the command, as an [`UnreadSet`], and an earlier
+/// revision with such a file names no corpus root. `cmd` names the command, in
+/// what it says.
 ///
 /// `prefix` is bytes, as git names directories. A registry names its corpus
 /// root in JSON, which is UTF-8, so the search starts at the nearest
@@ -455,8 +456,15 @@ pub(super) fn corpus_root(
                 ));
             }
         };
-        if let Some(root) = introot::nearest_root(&roots, &here) {
-            return Ok(root);
+        match introot::nearest_root(trees[i], &roots, &here) {
+            Err(err) => {
+                return Err(jenny::Error::new(format!(
+                    "{err}, at {}.\nRun the {cmd} in that repository, or name a corpus root of this one with --root, relative to the current directory.",
+                    revs[i].name
+                )));
+            }
+            Ok(Some(root)) => return Ok(root),
+            Ok(None) => {}
         }
     }
     let names: Vec<&str> = revs.iter().map(|r| r.name.as_str()).collect();

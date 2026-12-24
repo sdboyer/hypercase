@@ -544,11 +544,12 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
     cmd.join(" ")
 }
 
-/// The corpus root, from `dir`, an absolute path: `given`, relative to
-/// `dir`; or else the nearest directory, from `dir` upward, that a registry
-/// of `dir`'s repository names as its corpus root, as every command finds
-/// it. `again` is the command that runs strip again, as an error that fixes
-/// what failed says to. Go: findCorpusRoot.
+/// The corpus root, from `dir`, an absolute path: `given`, relative to `dir`;
+/// or else the nearest directory, from `dir` upward, that a registry of `dir`'s
+/// repository names as its corpus root, as every command finds it, refusing a
+/// directory on the way, below the top, that is another repository's top.
+/// `again` is the command that runs strip again, as an error that fixes what
+/// failed says to. Go: findCorpusRoot.
 pub(crate) fn find_corpus_root(dir: &str, given: &str, again: &str) -> Result<String, Error> {
     if !given.is_empty() {
         let mut p = given.to_owned();
@@ -579,9 +580,12 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str, again: &str) -> Result<St
             )));
         }
     };
-    match root::nearest_root(&roots, &at) {
-        Some(c) => Ok(join(&[top.as_str(), c.dir()])),
-        None => Err(Error::new(format!(
+    match root::nearest_root(&osfs::dir_fs(&top), &roots, &at) {
+        Err(err) => Err(Error::new(format!(
+            "finding the corpus root failed: {err}. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path."
+        ))),
+        Ok(Some(c)) => Ok(join(&[top.as_str(), c.dir()])),
+        Ok(None) => Err(Error::new(format!(
             "no registry in {}/, at the top of the repository, names a directory from the current one upward as its corpus root.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.",
             root::REGISTRIES
         ))),
