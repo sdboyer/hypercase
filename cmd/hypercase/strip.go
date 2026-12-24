@@ -182,10 +182,11 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 
 	// The corpus root's registries, read and merged before anything is
-	// removed. A file the set can't take fails strip, since strip can't
-	// tell which of the tests it registers are file converters, and so do
-	// registries that disagree.
-	top, rootRel, err := root.OnDisk(corpusRoot)
+	// removed, from the top of the git repository the corpus root is in,
+	// as a reader of the repository's tree reads them. A file the set
+	// can't take fails strip, since strip can't tell which of the tests it
+	// registers are file converters, and so do registries that disagree.
+	top, rootRel, err := root.RepoOnDisk(corpusRoot)
 	if err != nil {
 		return fail("finding the corpus root %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", corpusRoot, err, again)
 	}

@@ -18,7 +18,7 @@ use super::{
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
-use crate::internal::root::{Harness, parse_harness, root_harness};
+use crate::internal::root::{Harness, parse_harness, repo_on_disk, root_harness};
 use crate::internal::testutil::{TempDir, write};
 use crate::internal::{diff, gitfs, json, osfs};
 use crate::toolchain::TEST_FILES;
@@ -1439,21 +1439,29 @@ fn test_read_set() {
     }
 }
 
-/// TestReadSetLinks: read_set matches the test files of every harness in
-/// one directory, the corpus root, or the directory above it that its
-/// harnesses' paths reach, so a symbolic link to a test file resolves alike
-/// whatever tree a reader reads the corpus root from, the corpus root's own
-/// or one above it, that has every harness under it. A link that leaves
-/// that directory counts for no test file. Each tree is on disk.
+/// TestReadSetLinks: read_set matches each harness's test files in the
+/// directory its own path reaches, the corpus root, or the directory above
+/// it that the harness's path starts at, so a symbolic link to a test file
+/// resolves alike whatever tree a reader reads the corpus root from, the
+/// corpus root's own or one above it, that has the harness under it, and
+/// whatever other harnesses the corpus root has. A link that leaves that
+/// directory counts for no test file, though another harness's path
+/// reaches where it leads. Each tree is on disk.
 #[test]
 fn test_read_set_links() {
     let test: &[u8] = b"package x\n";
     let root_reg = at(".", GO_TESTS);
+    let a_reg = at("a", GO_TESTS);
+    let b_reg = at("../b", GO_TESTS);
     let g_reg = at("../g", GO_TESTS);
     type Files<'a> = Vec<(&'a str, &'a [u8])>;
     // reads are the trees a reader reads the corpus root w/c from, each by
     // its path in the files and the corpus root's path in it.
-    let cases: [(&str, Files<'_>, &[(&str, &str)], &[(&str, &str)], bool); 3] = [
+    let all: &[(&str, &str)] = &[(".", "w/c"), ("w", "c"), ("w/c", ".")];
+    let above: &[(&str, &str)] = &[(".", "w/c"), ("w", "c")];
+    // Each case's last is the one registry read_set refuses, as stale, or
+    // "" for none.
+    let cases: [(&str, Files<'_>, &[(&str, &str)], &[(&str, &str)], &str); 6] = [
         (
             "a link out of the corpus root",
             vec![
@@ -1461,11 +1469,11 @@ fn test_read_set_links() {
                 ("w/shared/x_test.go", test),
             ],
             &[("w/c/x_test.go", "../shared/x_test.go")],
-            &[(".", "w/c"), ("w", "c"), ("w/c", ".")],
-            true,
+            all,
+            "testdata/hypercase/go/..json",
         ),
         (
-            "a link out of the corpus root, to the directory a harness above it reaches",
+            "a link out of the corpus root, beside a harness above it",
             vec![
                 ("w/c/testdata/hypercase/go/..json", &root_reg),
                 ("w/c/testdata/hypercase/go/..~g.json", &g_reg),
@@ -1473,8 +1481,42 @@ fn test_read_set_links() {
                 ("w/shared/x_test.go", test),
             ],
             &[("w/c/x_test.go", "../shared/x_test.go")],
-            &[(".", "w/c"), ("w", "c")],
-            false,
+            above,
+            "testdata/hypercase/go/..json",
+        ),
+        (
+            "a link out of the corpus root, from a harness in it",
+            vec![
+                ("w/c/testdata/hypercase/go/a.json", &a_reg),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/a/x_test.go", "../../shared/x_test.go")],
+            all,
+            "testdata/hypercase/go/a.json",
+        ),
+        (
+            "a link out of the corpus root, from a harness in it, beside a harness above it",
+            vec![
+                ("w/c/testdata/hypercase/go/a.json", &a_reg),
+                ("w/c/testdata/hypercase/go/..~b.json", &b_reg),
+                ("w/b/x_test.go", test),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/c/a/x_test.go", "../../shared/x_test.go")],
+            above,
+            "testdata/hypercase/go/a.json",
+        ),
+        (
+            "a link of a harness above the corpus root, within the directory its path reaches",
+            vec![
+                ("w/c/x_test.go", test),
+                ("w/c/testdata/hypercase/go/..json", &root_reg),
+                ("w/c/testdata/hypercase/go/..~g.json", &g_reg),
+                ("w/shared/x_test.go", test),
+            ],
+            &[("w/g/x_test.go", "../shared/x_test.go")],
+            above,
+            "",
         ),
         (
             "a link within the corpus root",
@@ -1483,23 +1525,76 @@ fn test_read_set_links() {
                 ("w/c/testdata/hypercase/go/..json", &root_reg),
             ],
             &[("w/c/x_test.go", "shared/x_test.go")],
-            &[(".", "w/c"), ("w", "c"), ("w/c", ".")],
-            false,
+            all,
+            "",
         ),
     ];
     for (name, files, links, reads, want_stale) in cases {
         let dir = disk(&files, links);
         for (from, at_dir) in reads {
             let got = read_set(&osfs::dir_fs(&dir.join(from)), at_dir, false);
-            let stale = matches!(&got, Err(SetFailure::Refused(errs))
-                if errs.len() == 1
-                    && errs[0].path == "testdata/hypercase/go/..json"
-                    && matches!(errs[0].why, Refusal::Stale(_)));
+            let stale = match &got {
+                Err(SetFailure::Refused(errs))
+                    if errs.len() == 1 && matches!(errs[0].why, Refusal::Stale(_)) =>
+                {
+                    errs[0].path.as_str()
+                }
+                _ => "",
+            };
             assert!(
-                stale == want_stale && (want_stale || got.is_ok()),
-                "{name}, read from {from}: got {got:?}; want it stale {want_stale}"
+                stale == want_stale && (!want_stale.is_empty() || got.is_ok()),
+                "{name}, read from {from}: got {got:?}; want stale {want_stale:?}"
             );
         }
+    }
+}
+
+/// TestReadSetOutsideRepository: a harness outside the git repository its
+/// corpus root is in is outside the tree every reader reads the corpus root
+/// from, the repository's working tree, and on disk, the repository's top,
+/// as [`repo_on_disk`] gives it. So each refuses its registry alike, as one
+/// it can't tell the owner of, and takes the registry of a harness above
+/// the corpus root but in the repository.
+#[test]
+fn test_read_set_outside_repository() {
+    let test: &[u8] = b"package x\n";
+    let dir = disk(
+        &[
+            ("r/.git/HEAD", b"ref: refs/heads/main\n"),
+            ("r/c/x_test.go", test),
+            ("r/c/testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("r/g/x_test.go", test),
+            ("r/c/testdata/hypercase/go/..~g.json", &at("../g", GO_TESTS)),
+            ("o/x_test.go", test),
+            (
+                "r/c/testdata/hypercase/go/..~..~o.json",
+                &at("../../o", GO_TESTS),
+            ),
+        ],
+        &[],
+    );
+    let (top, rel) = repo_on_disk(&dir.join("r/c")).unwrap_or_else(|err| panic!("{err}"));
+    let want = "testdata/hypercase/go/..~..~o.json: its harness's directory, ../../o, is outside the tree it is read from";
+    let trees: [(&str, &dyn Fs, &str); 2] = [
+        ("on disk", &osfs::dir_fs(&top), &rel),
+        (
+            "in the working tree",
+            &gitfs::work_tree(&dir.join("r")),
+            "c",
+        ),
+    ];
+    for (name, fsys, at_dir) in trees {
+        let got = read_set(fsys, at_dir, false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs)) if errs.len() == 1 && errs[0].why.unowned() => {
+                errs[0].to_string()
+            }
+            _ => String::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with a harness outside its repository gave {got:?}; want the harness's registry refused alone, as one no update writes:\n{want}"
+        );
     }
 }
 

@@ -151,6 +151,51 @@ fn test_run_nested_corpus_root() {
     });
 }
 
+/// A corpus root may lie in a git repository nested in the package's, as a
+/// submodule does. Every reader of the corpus root's registries reads them
+/// from the top of that repository, on disk as in the repository's tree,
+/// so the package, outside it, is outside the tree each reads. The normal
+/// run refuses the package's registry, as one it can't tell the owner of,
+/// and the update logs it, and writes the registry still. With the corpus
+/// root in the package's repository, the normal run passes. Go:
+/// TestRunOtherRepository.
+#[test]
+fn test_run_other_repository() {
+    run("TestRunOtherRepository", || {
+        let mut s = sandbox("TestRunOtherRepository", "basic");
+        s.write(
+            "sub/.git",
+            b"gitdir: ../.git/modules/sub\n",
+            "a git repository at sub, nested in the fixture's, as a submodule is",
+        );
+        let twice = s.read("testdata/script/twice.txtar");
+        s.write(
+            "sub/testdata/script/twice.txtar",
+            &twice,
+            "an archive under the corpus root sub",
+        );
+        let outside = "sub/testdata/hypercase/rust/...json";
+        let why = "its harness's directory, .., is outside the tree it is read from";
+        let r = s.update("layout-nested", &[]);
+        s.passes(&r);
+        s.contains(&r, &[&update_refusal(&[&format!("  {outside}: {why}")])]);
+        if !s.exists(outside) {
+            s.error("the update wrote no registry under the corpus root sub");
+        }
+        let r = s.normal("layout-nested", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "{outside} can't be read: {why}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
+            )],
+        );
+        s.remove("sub/.git", "sub is a repository no more");
+        let r = s.normal("layout-nested", &[]);
+        s.passes(&r);
+        s.finish();
+    });
+}
+
 /// A run that can't find its corpus root fails, saying where it looked,
 /// and writes nothing. An update looks for the directory the package passes
 /// to hypercase::root. A normal run reads the corpus root's registries, so

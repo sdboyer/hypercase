@@ -227,6 +227,40 @@ func TestCorpusRootOf(t *testing.T) {
 	}
 }
 
+// TestRepoOnDisk: on disk, a directory is read from the top of its git
+// repository, the nearest directory from it upward with a .git, a
+// directory or a file, as git finds a working tree's top, and its path is
+// from there. A directory in no repository is read from its volume's
+// root, as OnDisk reads it.
+func TestRepoOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	for _, d := range []string{"r/.git", "r/a/b", "r/s/c"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "r", "s", ".git"), []byte("gitdir: ../.git/modules/s\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ from, top, rel string }{
+		{"r/a/b", "r", "a/b"},
+		{"r", "r", "."},
+		{"r/s/c", "r/s", "c"},
+		{"r/s", "r/s", "."},
+	} {
+		top, rel, err := RepoOnDisk(filepath.Join(dir, filepath.FromSlash(tt.from)))
+		if err != nil || mustEval(t, top) != mustEval(t, filepath.Join(dir, filepath.FromSlash(tt.top))) || rel != tt.rel {
+			t.Errorf("RepoOnDisk(%s) = %s, %s, %v; want %s, %s", tt.from, top, rel, err, tt.top, tt.rel)
+		}
+	}
+	none := t.TempDir()
+	top, rel, err := RepoOnDisk(none)
+	wantTop, wantRel, wantErr := OnDisk(none)
+	if top != wantTop || rel != wantRel || err != nil || wantErr != nil {
+		t.Errorf("RepoOnDisk of a temp dir in no repository = %s, %s, %v; want OnDisk's %s, %s, %v", top, rel, err, wantTop, wantRel, wantErr)
+	}
+}
+
 // TestPackageOf: a Go run registers only in a package where go test ./...
 // looks, whether or not it has Go files, and nowhere else: not below a
 // directory named testdata or vendor, or one whose name starts with . or

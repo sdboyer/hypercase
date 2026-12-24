@@ -737,41 +737,68 @@ func TestReadSet(t *testing.T) {
 	}
 }
 
-// TestReadSetLinks: ReadSet matches the test files of every harness in one
-// directory, the corpus root, or the directory above it that its
-// harnesses' paths reach, so a symbolic link to a test file resolves alike
-// whatever tree a reader reads the corpus root from, the corpus root's own
-// or one above it, that has every harness under it. A link that leaves that
-// directory counts for no test file.
+// TestReadSetLinks: ReadSet matches each harness's test files in the
+// directory its own path reaches, the corpus root, or the directory above
+// it that the harness's path starts at, so a symbolic link to a test file
+// resolves alike whatever tree a reader reads the corpus root from, the
+// corpus root's own or one above it, that has the harness under it, and
+// whatever other harnesses the corpus root has. A link that leaves that
+// directory counts for no test file, though another harness's path reaches
+// where it leads.
 func TestReadSetLinks(t *testing.T) {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
-	link := &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte("../shared/x_test.go")}
+	link := func(target string) *fstest.MapFile {
+		return &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte(target)}
+	}
 	// reads are the trees a reader reads the corpus root w/c from, each by
 	// its path in the files and the corpus root's path in it.
 	type read struct{ from, dir string }
+	all := []read{{".", "w/c"}, {"w", "c"}, {"w/c", "."}}
+	above := []read{{".", "w/c"}, {"w", "c"}}
 	for _, tt := range []struct {
 		name  string
 		files fstest.MapFS
 		reads []read
-		stale bool
+		// stale is the one registry ReadSet refuses, as stale, or "" for
+		// none.
+		stale string
 	}{
 		{"a link out of the corpus root", fstest.MapFS{
-			"w/c/x_test.go":                    link,
+			"w/c/x_test.go":                    link("../shared/x_test.go"),
 			"w/c/testdata/hypercase/go/..json": at(".", goTests),
 			"w/shared/x_test.go":               test,
-		}, []read{{".", "w/c"}, {"w", "c"}, {"w/c", "."}}, true},
-		{"a link out of the corpus root, to the directory a harness above it reaches", fstest.MapFS{
-			"w/c/x_test.go":                       link,
+		}, all, "testdata/hypercase/go/..json"},
+		{"a link out of the corpus root, beside a harness above it", fstest.MapFS{
+			"w/c/x_test.go":                       link("../shared/x_test.go"),
 			"w/c/testdata/hypercase/go/..json":    at(".", goTests),
 			"w/c/testdata/hypercase/go/..~g.json": at("../g", goTests),
 			"w/g/x_test.go":                       test,
 			"w/shared/x_test.go":                  test,
-		}, []read{{".", "w/c"}, {"w", "c"}}, false},
+		}, above, "testdata/hypercase/go/..json"},
+		{"a link out of the corpus root, from a harness in it", fstest.MapFS{
+			"w/c/a/x_test.go":                  link("../../shared/x_test.go"),
+			"w/c/testdata/hypercase/go/a.json": at("a", goTests),
+			"w/shared/x_test.go":               test,
+		}, all, "testdata/hypercase/go/a.json"},
+		{"a link out of the corpus root, from a harness in it, beside a harness above it", fstest.MapFS{
+			"w/c/a/x_test.go":                     link("../../shared/x_test.go"),
+			"w/c/testdata/hypercase/go/a.json":    at("a", goTests),
+			"w/c/testdata/hypercase/go/..~b.json": at("../b", goTests),
+			"w/b/x_test.go":                       test,
+			"w/shared/x_test.go":                  test,
+		}, above, "testdata/hypercase/go/a.json"},
+		{"a link of a harness above the corpus root, within the directory its path reaches", fstest.MapFS{
+			"w/c/x_test.go":                       test,
+			"w/c/testdata/hypercase/go/..json":    at(".", goTests),
+			"w/g/x_test.go":                       link("../shared/x_test.go"),
+			"w/c/testdata/hypercase/go/..~g.json": at("../g", goTests),
+			"w/shared/x_test.go":                  test,
+		}, above, ""},
 		{"a link within the corpus root", fstest.MapFS{
-			"w/c/x_test.go":                    {Mode: fs.ModeSymlink, Data: []byte("shared/x_test.go")},
+			"w/c/x_test.go":                    link("shared/x_test.go"),
 			"w/c/shared/x_test.go":             test,
 			"w/c/testdata/hypercase/go/..json": at(".", goTests),
-		}, []read{{".", "w/c"}, {"w", "c"}, {"w/c", "."}}, false},
+		}, all, ""},
 	} {
 		for _, r := range tt.reads {
 			fsys, err := fs.Sub(tt.files, r.from)
@@ -781,10 +808,60 @@ func TestReadSetLinks(t *testing.T) {
 			s, err := ReadSet(fsys, r.dir, false)
 			var errs SetErrors
 			var se *StaleError
-			stale := errors.As(err, &errs) && len(errs) == 1 && errs[0].Path == "testdata/hypercase/go/..json" && errors.As(errs[0], &se)
-			if stale != tt.stale || !tt.stale && err != nil {
-				t.Errorf("%s, read from %s: got %+v, %v; want it stale %t", tt.name, r.from, s, err, tt.stale)
+			stale := ""
+			if errors.As(err, &errs) && len(errs) == 1 && errors.As(errs[0], &se) {
+				stale = errs[0].Path
 			}
+			if stale != tt.stale || tt.stale == "" && err != nil {
+				t.Errorf("%s, read from %s: got %+v, %v; want stale %q", tt.name, r.from, s, err, tt.stale)
+			}
+		}
+	}
+}
+
+// TestReadSetOutsideRepository: a harness outside the git repository its
+// corpus root is in is outside the tree every reader reads the corpus root
+// from, the repository's working tree, and on disk, the repository's top,
+// as root.RepoOnDisk gives it. So each refuses its registry alike, as one
+// it can't tell the owner of, and takes the registry of a harness above
+// the corpus root but in the repository.
+func TestReadSetOutsideRepository(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, f := range []struct{ name, data string }{
+		{"r/.git/HEAD", "ref: refs/heads/main\n"},
+		{"r/c/x_test.go", "package x\n"},
+		{"r/c/testdata/hypercase/go/..json", string(at(".", goTests).Data)},
+		{"r/g/x_test.go", "package x\n"},
+		{"r/c/testdata/hypercase/go/..~g.json", string(at("../g", goTests).Data)},
+		{"o/x_test.go", "package x\n"},
+		{"r/c/testdata/hypercase/go/..~..~o.json", string(at("../../o", goTests).Data)},
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(f.name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(f.data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	top, rel, err := root.RepoOnDisk(filepath.Join(dir, "r", "c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "testdata/hypercase/go/..~..~o.json: its harness's directory, ../../o, is outside the tree it is read from"
+	for _, tree := range []struct {
+		name string
+		fsys fs.FS
+		dir  string
+	}{
+		{"on disk", os.DirFS(top), rel},
+		{"in the working tree", gitfs.WorkTree(filepath.Join(dir, "r")), "c"},
+	} {
+		s, err := ReadSet(tree.fsys, tree.dir, false)
+		var errs SetErrors
+		if s != nil || !errors.As(err, &errs) || err.Error() != want || !errs[0].Unowned {
+			t.Errorf("ReadSet %s of a corpus root with a harness outside its repository gave the set %v and the error\n%v\nwant the harness's registry refused alone, as one no update writes:\n%s", tree.name, s, err, want)
 		}
 	}
 }

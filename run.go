@@ -446,11 +446,13 @@ func (r *runner) findRoot(t *testing.T) bool {
 }
 
 // readDeclared reads the corpus root's registries, as
-// registry.ReadDeclared does, from the volume the corpus root is on, so
-// that a harness outside the corpus root is read too. In an update, other
-// packages' writes may be in flight there.
+// registry.ReadDeclared does, from the top of the git repository the
+// corpus root is in, as introot.RepoOnDisk finds it, so that a harness
+// outside the corpus root is read too, and one outside the repository is
+// refused, as a reader of the repository's tree refuses it. In an update,
+// other packages' writes may be in flight there.
 func (r *runner) readDeclared() (*registry.Declared, error) {
-	top, rel, err := introot.OnDisk(r.corpusRoot)
+	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
 	if err != nil {
 		return nil, err
 	}

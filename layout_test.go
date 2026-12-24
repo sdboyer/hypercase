@@ -73,6 +73,31 @@ func TestRunNestedCorpusRoot(t *testing.T) {
 	s.passes(s.normal("layout-nested"))
 }
 
+// TestRunOtherRepository: a corpus root may lie in a git repository nested
+// in the package's, as a submodule does. Every reader of the corpus root's
+// registries reads them from the top of that repository, on disk as in the
+// repository's tree, so the package, outside it, is outside the tree each
+// reads. The normal run refuses the package's registry, as one it can't
+// tell the owner of, and the update logs it, and writes the registry
+// still. With the corpus root in the package's repository, the normal run
+// passes.
+func TestRunOtherRepository(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("sub/.git", []byte("gitdir: ../.git/modules/sub\n"), "a git repository at sub, nested in the fixture's, as a submodule is")
+	s.write("sub/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root sub")
+	const outside = "sub/testdata/hypercase/go/...json"
+	const why = "its harness's directory, .., is outside the tree it is read from"
+	r := s.update("layout-nested")
+	s.passes(r)
+	s.contains(r, updateRefusal("  "+outside+": "+why))
+	if !s.exists(outside) {
+		t.Error("the update wrote no registry under the corpus root sub")
+	}
+	s.fails(s.normal("layout-nested"), outside+" can't be read: "+why+", so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
+	s.remove("sub/.git", "sub is a repository no more")
+	s.passes(s.normal("layout-nested"))
+}
+
 // TestRunNoCorpusRoot: a run that can't find its corpus root fails,
 // saying where it looked, and writes nothing. An update looks for the
 // directory the package passes to hypercase.Root. A normal run reads the

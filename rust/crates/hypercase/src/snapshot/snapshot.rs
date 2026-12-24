@@ -294,19 +294,20 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// registry so, and a directory so in its refusal of an undeclared
 /// directory.
 ///
-/// It reads the corpus root's registries as a [`registry::Declared`], and
-/// each file the set refuses fails create before it writes anything: one
-/// whose harness can't be told, one [`registry::parse`] refuses, and a
-/// stale one, whose test file patterns match no file. So do registries
-/// that disagree, and a registry, or a directory, that can't be read. Go:
-/// recorded.
+/// It reads the corpus root's registries as a [`registry::Declared`], from
+/// the top of the git repository the corpus root is in, as a reader of the
+/// repository's tree reads them, and each file the set refuses fails
+/// create before it writes anything: one whose harness can't be told, one
+/// [`registry::parse`] refuses, and a stale one, whose test file patterns
+/// match no file. So do registries that disagree, and a registry, or a
+/// directory, that can't be read. Go: recorded.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
     let from_module = format!(" Each path is from the {}, {workspace}.", ROOT.rust);
     // A slash path from the corpus root, on disk.
     let from_root = |p: &str| under(c, &jenny::fs::join(&[c.rel(), p]));
-    let (top, rel) = introot::on_disk(&c.dir()).map_err(|err| {
+    let (top, rel) = introot::repo_on_disk(&c.dir()).map_err(|err| {
         jenny::Error::new(format!(
             "finding the corpus root {}: {err}.\nFix what stopped it, and create the input again.",
             c.dir()

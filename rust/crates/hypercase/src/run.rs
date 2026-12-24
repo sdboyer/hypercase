@@ -730,11 +730,13 @@ impl Runner {
     }
 
     /// Reads the corpus root's registries, as [`registry::read_declared`]
-    /// does, from the volume the corpus root is on, so that a harness
-    /// outside the corpus root is read too. In an update, other harnesses'
-    /// writes may be in flight there. Go: readDeclared.
+    /// does, from the top of the git repository the corpus root is in, as
+    /// [`introot::repo_on_disk`] finds it, so that a harness outside the
+    /// corpus root is read too, and one outside the repository is refused,
+    /// as a reader of the repository's tree refuses it. In an update, other
+    /// harnesses' writes may be in flight there. Go: readDeclared.
     pub(crate) fn read_declared(&self) -> Result<registry::Declared, registry::DeclaredFailure> {
-        let (top, rel) = introot::on_disk(&self.corpus_root)
+        let (top, rel) = introot::repo_on_disk(&self.corpus_root)
             .map_err(|err| registry::DeclaredFailure::Set(registry::SetFailure::Reading(err)))?;
         registry::read_declared(&osfs::dir_fs(&top), &rel, self.update)
     }

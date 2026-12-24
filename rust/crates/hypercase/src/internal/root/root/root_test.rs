@@ -8,8 +8,9 @@ use super::{
     CorpusRoot, FILE_RULE, FILE_SEP, Harness, OutsideTestError, REGISTRIES, REGISTRY_EXT,
     SkippedError, TESTDATA, archive_file, archive_name, compare_harness, corpus, corpus_root_of,
     cut_testdata, find_corpus_root, find_workspace, harness_of_file, has_workspace_table, ignored,
-    is_corpus_root, is_corpus_root_dir, is_testdata, lock_in, package_of, parse_corpus_root,
-    parse_harness, rel, root_harness, test_files, test_paths, testdata_in, workspace,
+    is_corpus_root, is_corpus_root_dir, is_testdata, lock_in, on_disk, package_of,
+    parse_corpus_root, parse_harness, rel, repo_on_disk, root_harness, test_files, test_paths,
+    testdata_in, workspace,
 };
 use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
@@ -330,6 +331,40 @@ fn test_corpus_root_of() {
         corpus_root_of(lone.path()).map_err(|e| e.to_string()),
         Ok(None),
         "corpus_root_of of a temp dir with no corpus root above it"
+    );
+}
+
+/// On disk, a directory is read from the top of its git repository, the
+/// nearest directory from it upward with a .git, a directory or a file, as
+/// git finds a working tree's top, and its path is from there. A directory
+/// in no repository is read from its volume's root, as on_disk reads it.
+/// Go: TestRepoOnDisk.
+#[test]
+fn test_repo_on_disk() {
+    let dir = TempDir::new();
+    for d in ["r/.git", "r/a/b", "r/s/c"] {
+        mkdir_all(&dir.join(d));
+    }
+    write(&dir.join("r/s/.git"), b"gitdir: ../.git/modules/s\n");
+    for (from, top, want_rel) in [
+        ("r/a/b", "r", "a/b"),
+        ("r", "r", "."),
+        ("r/s/c", "r/s", "c"),
+        ("r/s", "r/s", "."),
+    ] {
+        let (got_top, got_rel) = repo_on_disk(&dir.join(from))
+            .unwrap_or_else(|err| panic!("repo_on_disk({from}): {err}"));
+        assert!(
+            eval(&got_top) == eval(&dir.join(top)) && got_rel == want_rel,
+            "repo_on_disk({from}) = {got_top}, {got_rel}; want {top}, {want_rel}"
+        );
+    }
+    let none = TempDir::new();
+    let got = repo_on_disk(none.path()).map_err(|e| e.to_string());
+    let want = on_disk(none.path()).map_err(|e| e.to_string());
+    assert!(
+        got.is_ok() && got == want,
+        "repo_on_disk of a temp dir in no repository = {got:?}; want on_disk's {want:?}"
     );
 }
 

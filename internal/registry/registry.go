@@ -1052,9 +1052,10 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 //
 // A harness outside the corpus root, whose path starts with .., has its
 // test files in a directory above it. ReadSet matches the test files of
-// every harness within one directory: the corpus root, or the directory
-// above it that the paths of its harnesses reach. So a symbolic link among
-// them resolves alike whatever tree a reader reads them from. A harness
+// each harness within the directory its own path reaches: the corpus root,
+// or the directory above it that the harness's path starts at. So a
+// symbolic link among them resolves alike whatever tree a reader reads
+// them from, and whatever other harnesses the corpus root has. A harness
 // whose path leaves fsys can't be matched, so it is refused.
 func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	langs, err := fs.ReadDir(fsys, path.Join(dir, root.Registries))
@@ -1121,29 +1122,25 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 			heads = append(heads, head{lang: l.Name(), h: h, data: data})
 		}
 	}
-	// The directory every harness's test files are matched in, top, and the
-	// corpus root's path from there.
-	up := 0
-	for _, hd := range heads {
-		up = max(up, hd.h.Harness.Up())
-	}
-	top, rel := dir, "."
-	for ; up > 0 && top != "."; up-- {
-		rel = path.Join(path.Base(top), rel)
-		top = path.Dir(top)
-	}
-	tree, err := fs.Sub(fsys, top)
-	if err != nil {
-		return nil, err
-	}
 	s := &Set{}
 	for _, hd := range heads {
 		p := PathOf(hd.lang, hd.h.Harness)
 		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err}) }
+		// The directory the harness's test files are matched in, top, the
+		// one its path reaches, and the corpus root's path from there.
+		top, rel := dir, "."
+		for up := hd.h.Harness.Up(); up > 0 && top != "."; up-- {
+			rel = path.Join(path.Base(top), rel)
+			top = path.Dir(top)
+		}
 		hdir := path.Join(rel, hd.h.Harness.Dir())
 		if !fs.ValidPath(hdir) {
 			unowned(p, fmt.Errorf("its harness's directory, %s, is outside the tree it is read from", hd.h.Harness))
 			continue
+		}
+		tree, err := fs.Sub(fsys, top)
+		if err != nil {
+			return nil, err
 		}
 		tested, err := hasTestFile(tree, hdir, hd.h.TestFiles)
 		switch {

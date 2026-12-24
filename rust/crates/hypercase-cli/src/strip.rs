@@ -218,10 +218,11 @@ pub(crate) fn strip_root(
     }
 
     // The corpus root's registries, read and merged before anything is
-    // removed. A file the set can't take fails strip, since strip can't
-    // tell which of the tests it registers are file converters, and so do
-    // registries that disagree.
-    let (top, root_rel) = match root::on_disk(&corpus_root) {
+    // removed, from the top of the git repository the corpus root is in,
+    // as a reader of the repository's tree reads them. A file the set
+    // can't take fails strip, since strip can't tell which of the tests it
+    // registers are file converters, and so do registries that disagree.
+    let (top, root_rel) = match root::repo_on_disk(&corpus_root) {
         Ok(found) => found,
         Err(err) => {
             return fail(

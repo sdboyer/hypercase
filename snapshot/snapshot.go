@@ -257,16 +257,18 @@ func under(c root.Corpus, rel string) string {
 // there: the root-package check names a registry so, and a directory so in
 // its refusal of an undeclared directory.
 //
-// It reads the corpus root's registries as a registry.Declared, and each
-// file the set refuses fails Create before it writes anything: one whose
-// harness can't be told, one registry.Parse refuses, and a stale one,
-// whose test file patterns match no file. So do registries that disagree,
-// and a registry, or a directory, that can't be read.
+// It reads the corpus root's registries as a registry.Declared, from the
+// top of the git repository the corpus root is in, as a reader of the
+// repository's tree reads them, and each file the set refuses fails
+// Create before it writes anything: one whose harness can't be told, one
+// registry.Parse refuses, and a stale one, whose test file patterns match
+// no file. So do registries that disagree, and a registry, or a
+// directory, that can't be read.
 func recorded(c root.Corpus, dir, updateVar string) error {
 	// fromModule says the paths a refusal names are from the module root.
 	fromModule := " Each path is from the module root, " + c.Module() + "."
 	fromRoot := func(p string) string { return under(c, path.Join(c.Rel(), p)) }
-	top, rel, err := introot.OnDisk(c.Dir())
+	top, rel, err := introot.RepoOnDisk(c.Dir())
 	if err != nil {
 		return fmt.Errorf("finding the corpus root %s: %v.\nFix what stopped it, and create the input again.", c.Dir(), err)
 	}

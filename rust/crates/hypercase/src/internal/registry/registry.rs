@@ -1407,10 +1407,11 @@ impl Reg {
 ///
 /// A harness outside the corpus root, whose path starts with `..`, has its
 /// test files in a directory above it. read_set matches the test files of
-/// every harness within one directory: the corpus root, or the directory
-/// above it that the paths of its harnesses reach. So a symbolic link
-/// among them resolves alike whatever tree a reader reads them from. A
-/// harness whose path leaves `fsys` can't be matched, so it is refused. Go:
+/// each harness within the directory its own path reaches: the corpus
+/// root, or the directory above it that the harness's path starts at. So a
+/// symbolic link among them resolves alike whatever tree a reader reads
+/// them from, and whatever other harnesses the corpus root has. A harness
+/// whose path leaves `fsys` can't be matched, so it is refused. Go:
 /// ReadSet.
 pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFailure> {
     let langs = match fsys.read_dir(&jenny::fs::join(&[dir, REGISTRIES])) {
@@ -1513,19 +1514,18 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             });
         }
     }
-    // The directory every harness's test files are matched in, top, and
-    // the corpus root's path from there.
-    let mut up = heads.iter().map(|hd| hd.h.harness.up()).max().unwrap_or(0);
-    let (mut top, mut rel) = (dir.to_owned(), ".".to_owned());
-    while up > 0 && top != "." {
-        rel = jenny::fs::join(&[&jenny::fs::base(&top), &rel]);
-        top = jenny::fs::dir(&top);
-        up -= 1;
-    }
-    let tree = jenny::fs::sub(fsys, &top).map_err(SetFailure::Reading)?;
     let mut s = Set::default();
     for hd in heads {
         let p = path_of(&hd.lang, &hd.h.harness);
+        // The directory the harness's test files are matched in, top, the
+        // one its path reaches, and the corpus root's path from there.
+        let mut up = hd.h.harness.up();
+        let (mut top, mut rel) = (dir.to_owned(), ".".to_owned());
+        while up > 0 && top != "." {
+            rel = jenny::fs::join(&[&jenny::fs::base(&top), &rel]);
+            top = jenny::fs::dir(&top);
+            up -= 1;
+        }
         let hdir = jenny::fs::join(&[&rel, hd.h.harness.dir()]);
         if !jenny::fs::valid_path(&hdir) {
             let err = jenny::Error::new(format!(
@@ -1535,6 +1535,7 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             unowned(&mut errs, p, err);
             continue;
         }
+        let tree = jenny::fs::sub(fsys, &top).map_err(SetFailure::Reading)?;
         let tested = has_test_file(&*tree, &hdir, &hd.h.test_files)
             .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
         if !tested {
