@@ -1347,19 +1347,19 @@ impl Declared {
         es
     }
 
-    /// Lists the type graph's nodes: each type the registries name as a
-    /// corpus directory's type, a test's input or a converter's product, as
-    /// one node with the types of other languages that names the project
-    /// gives relate to it. A corpus directory relates its type in each
-    /// language that declares it; a test's name relates its input in each
-    /// language, and a converter's its product too; and the raw input view
-    /// of a directory is one in every language. Relations chain: the types
-    /// related to one type are one node. A test that is a suite in one
-    /// language and a converter in another relates nothing, as
-    /// [`Declared::test_kinds`] refuses it. It refuses each node that would
-    /// have two types of one language, the raw input view being a type of
-    /// every language. `update` is the update's command, or the update
-    /// named. Go: relateTypes.
+    /// Lists the type graph's nodes: each type the registries name as a corpus
+    /// directory's type, a test's input or a converter's product, as one node
+    /// with the types of other languages that names the project gives relate to
+    /// it. A corpus directory relates its type in each language that declares
+    /// it; a test's name relates its input in each language, and a converter's
+    /// its product too; and the raw input view of a directory is one in every
+    /// language, by its directory alone, so a test's name whose inputs are all
+    /// raw input views relates none of them. Relations chain: the types related
+    /// to one type are one node. A test that is a suite in one language and a
+    /// converter in another relates nothing, as [`Declared::test_kinds`]
+    /// refuses it. It refuses each node that would have two types of one
+    /// language, the raw input view being a type of every language. `update` is
+    /// the update's command, or the update named. Go: relateTypes.
     fn relate_types(&mut self, update: &str) -> Vec<Disagreement> {
         /// A name the project gives that relates types of more than one
         /// language: what it is, as a disagreement says, and its type in each
@@ -1453,11 +1453,13 @@ impl Declared {
                     outs.push((t.id.lang().to_owned(), k));
                 }
             }
-            relate(
-                &mut parent,
-                format!("the {} {name}'s input", ts[0].kind()),
-                ins,
-            );
+            if ins.iter().any(|(_, k)| !k.raw) {
+                relate(
+                    &mut parent,
+                    format!("the {} {name}'s input", ts[0].kind()),
+                    ins,
+                );
+            }
             relate(&mut parent, format!("the converter {name}'s product"), outs);
         }
         // Names a type of a language, or a raw input view.
@@ -1522,7 +1524,7 @@ impl Declared {
                     .collect();
                 es.push(Disagreement {
                     fact: format!(
-                        "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
+                        "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
                         two.join("; "),
                         lines.join("\n")
                     ),

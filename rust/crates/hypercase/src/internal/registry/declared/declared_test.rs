@@ -683,6 +683,55 @@ fn test_declare_relates() {
     }
 }
 
+/// TestDeclareRawInputs: the raw input view of a corpus directory is one
+/// type in every language, which no test's name relates to the raw input
+/// view of another directory, or of other than one. A suite of one name may
+/// run over the raw input views of different corpora in each language, and
+/// each language's suite consumes the node of the views it runs over. Go's
+/// tally runs over loose.
+#[test]
+fn test_declare_raw_inputs() {
+    for (corpora, want) in [
+        (
+            &["loose", "more"][..],
+            r#"raw, raw of "", rust raw (hypercase::archive::fs::View)"#,
+        ),
+        (
+            &["heap"],
+            r#"raw:heap, raw of "heap", rust raw (hypercase::archive::fs::View)"#,
+        ),
+    ] {
+        let mut tr = new_declared_tree();
+        tr.r.suites.push(Suite {
+            name: own("tally"),
+            description: own("Tallies."),
+            consumes: raw_rust(),
+            corpora: strs(corpora),
+            paths: corpora.iter().flat_map(|c| from(c)).collect(),
+            probe: Some(false),
+            outputs: Vec::new(),
+            classifier: None,
+        });
+        let d = tr
+            .declared()
+            .unwrap_or_else(|f| panic!("over {corpora:?}: {f:?}"));
+        let test = |lang: &str| {
+            d.test(&TestId::new("tally", lang))
+                .unwrap_or_else(|| panic!("the test tally/{lang}"))
+        };
+        assert_eq!(
+            node_of(d.input_type(test(LANG.go))),
+            r#"raw:loose, raw of "loose", go raw (io/fs.FS)"#,
+            "over {corpora:?}, tally/go consumes the node"
+        );
+        assert_eq!(
+            node_of(d.input_type(test(RUST))),
+            want,
+            "over {corpora:?}, tally/rust consumes the node"
+        );
+    }
+}
+
 /// TestDeclareOneHarness: a Go and a Rust package of one harness, ., are
 /// two packages. Where both list a flaw, a property or a corpus alike, here
 /// loose, of suites over the raw input view, the entry gives both, each by
@@ -932,7 +981,7 @@ fn test_declare_disagreements() {
                 tr.r.types.push(sheet);
             },
             want: vec![own(
-                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
         // The directory grid relates Go's m.Grid to Rust's m::Grid, which
@@ -979,6 +1028,21 @@ fn test_declare_disagreements() {
             },
             want: vec![own(
                 "names the project gives relate more than one type of one language: in go, the raw input view of testdata/loose/ and m.Sheet (example.com/m.Sheet); in rust, the raw input view of testdata/loose/ and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of testdata/loose/ in go, m::Grid (m::Grid) in rust\n",
+            )],
+        },
+        // Go's tally runs over the raw input view of two corpora, which the
+        // name tally relates to Rust's m::Grid.
+        DisagreementCase {
+            name: "a suite over the raw input view of two corpora in one language and a type in another",
+            edit: |tr| {
+                tr.z.suites[0].corpora = strs(&["loose", "more"]);
+                tr.z.suites[0].paths.extend(from("more"));
+                let mut tally = tr.r.suites[0].clone();
+                tally.name = own("tally");
+                tr.r.suites.push(tally);
+            },
+            want: vec![own(
+                "names the project gives relate more than one type of one language: in go, the raw input view of other than one corpus and m.Sheet (example.com/m.Sheet); in rust, the raw input view of other than one corpus and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of other than one corpus in go, m::Grid (m::Grid) in rust\n",
             )],
         },
         DisagreementCase {

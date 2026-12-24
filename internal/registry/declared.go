@@ -1031,18 +1031,18 @@ func (d *Declared) testKinds(update string) Disagreements {
 	return es
 }
 
-// relateTypes lists the type graph's nodes: each type the registries name
-// as a corpus directory's type, a test's input or a converter's product,
-// as one node with the types of other languages that names the project
-// gives relate to it. A corpus directory relates its type in each language
-// that declares it; a test's name relates its input in each language, and
-// a converter's its product too; and the raw input view of a directory is
-// one in every language. Relations chain: the types related to one type
-// are one node. A test that is a suite in one language and a converter in
-// another relates nothing, as testKinds refuses it. relateTypes refuses
-// each node that would have two types of one language, the raw input view
-// being a type of every language. update is the update's command, or the
-// update named.
+// relateTypes lists the type graph's nodes: each type the registries name as a
+// corpus directory's type, a test's input or a converter's product, as one node
+// with the types of other languages that names the project gives relate to it.
+// A corpus directory relates its type in each language that declares it; a
+// test's name relates its input in each language, and a converter's its product
+// too; and the raw input view of a directory is one in every language, by its
+// directory alone, so a test's name whose inputs are all raw input views
+// relates none of them. Relations chain: the types related to one type are one
+// node. A test that is a suite in one language and a converter in another
+// relates nothing, as testKinds refuses it. relateTypes refuses each node that
+// would have two types of one language, the raw input view being a type of
+// every language. update is the update's command, or the update named.
 func (d *Declared) relateTypes(update string) Disagreements {
 	// Each type, by its key, with its type in each language: one for a
 	// language's type, and each language's spelling of a raw input view.
@@ -1119,7 +1119,9 @@ func (d *Declared) relateTypes(update string) Disagreements {
 				out = append(out, member{t.ID.Lang(), typeKey{lang: t.ID.Lang(), path: t.Converter.Product.Path}})
 			}
 		}
-		relate(fmt.Sprintf("the %s %s's input", ts[0].Kind(), name), in)
+		if slices.ContainsFunc(in, func(m member) bool { return !m.key.raw }) {
+			relate(fmt.Sprintf("the %s %s's input", ts[0].Kind(), name), in)
+		}
 		relate(fmt.Sprintf("the converter %s's product", name), out)
 	}
 	// typeOf names a type of a language, or a raw input view.
@@ -1183,7 +1185,7 @@ func (d *Declared) relateTypes(update string) Disagreements {
 				lines = append(lines, fmt.Sprintf("  %s: %s", rel.what, strings.Join(each, ", ")))
 			}
 			es = append(es, &Disagreement{
-				Fact: fmt.Sprintf("names the project gives relate more than one type of one language: %s.\n%s\nA corpus directory relates its type in each language, a test's name its input in each language, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.", strings.Join(two, "; "), strings.Join(lines, "\n")),
+				Fact: fmt.Sprintf("names the project gives relate more than one type of one language: %s.\n%s\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.", strings.Join(two, "; "), strings.Join(lines, "\n")),
 				Fix:  fmt.Sprintf("Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
 			})
 			continue
