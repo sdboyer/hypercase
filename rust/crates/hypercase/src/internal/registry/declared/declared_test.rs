@@ -595,9 +595,9 @@ fn test_declare_disagreements() {
         },
         DisagreementCase {
             name: "a corpus type's descriptions across languages",
-            edit: |tr| tr.r.types[1].description = own("A sheet of cells."),
+            edit: |tr| tr.r.types[1].description = own("A sheet of formulas."),
             want: vec![own(
-                "the corpus type Sheet, of testdata/sheet/, has different descriptions in different languages:\n  . and ./a, in go registries, as example.com/m.Sheet: \"A sheet.\"\n  ./r, in a rust registry, as m::Sheet: \"A sheet of cells.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the corpus type Sheet, of testdata/sheet/, has different descriptions in different languages:\n  . and ./a, in go registries, as example.com/m.Sheet: \"A sheet.\"\n  ./r, in a rust registry, as m::Sheet: \"A sheet of formulas.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
         DisagreementCase {

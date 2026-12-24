@@ -363,9 +363,9 @@ func TestDeclareDisagreements(t *testing.T) {
 			"the corpus directory sheet has corpus types of different names in different languages:\n  . and ./a, in go registries: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Sheets (m::Sheets)\nAn archive's directory gives its type, which every language names alike.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		{"a corpus type's descriptions across languages", func(tr *declaredTree) {
-			tr.r.Types[1].Description = "A sheet of cells."
+			tr.r.Types[1].Description = "A sheet of formulas."
 		}, []string{
-			"the corpus type Sheet, of testdata/sheet/, has different descriptions in different languages:\n  . and ./a, in go registries, as example.com/m.Sheet: \"A sheet.\"\n  ./r, in a rust registry, as m::Sheet: \"A sheet of cells.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the corpus type Sheet, of testdata/sheet/, has different descriptions in different languages:\n  . and ./a, in go registries, as example.com/m.Sheet: \"A sheet.\"\n  ./r, in a rust registry, as m::Sheet: \"A sheet of formulas.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		{"a corpus type and the raw input view across languages", func(tr *declaredTree) {
 			tr.r.Types = tr.r.Types[:1]
