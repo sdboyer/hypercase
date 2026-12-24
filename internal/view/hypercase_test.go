@@ -474,9 +474,9 @@ func TestNewMatrixReadsIDs(t *testing.T) {
 // TestNewMatrixVariants: an input's variant axis is its base, its
 // hand-written variants, then every perturbation of its type, by name,
 // made, declined with the reason its declined section gives, or missing
-// where the archive has neither; each variant's input view is the base's
-// with its own in/ laid over it and its delete applied. The input's
-// address is its base's.
+// where the archive has neither, each with its perturbation's language;
+// each variant's input view is the base's with its own in/ laid over it
+// and its delete applied. The input's address is its base's.
 func TestNewMatrixVariants(t *testing.T) {
 	m := NewMatrix(sheets())
 	divide := input(t, m, divideA)
@@ -484,9 +484,9 @@ func TestNewMatrixVariants(t *testing.T) {
 	want := []Variant{
 		{Input: "sheet/divide", id: address("sheet/divide"), Kind: Base, Files: base, Deleted: []string{}},
 		{Input: "sheet/divide/variant/broken", id: address("sheet/divide/variant/broken"), ID: "variant/broken", Kind: HandVariant, Name: "broken", Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/looped/go", id: address("sheet/divide/perturbation/looped/go"), ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/go/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
-		{Input: "sheet/divide/perturbation/renamed/go", id: address("sheet/divide/perturbation/renamed/go"), ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/spill/go", id: address("sheet/divide/perturbation/spill/go"), ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Missing: true, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/looped/go", id: address("sheet/divide/perturbation/looped/go"), ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Lang: lang.Go, Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/go/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Input: "sheet/divide/perturbation/renamed/go", id: address("sheet/divide/perturbation/renamed/go"), ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/spill/go", id: address("sheet/divide/perturbation/spill/go"), ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go, Missing: true, Files: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)

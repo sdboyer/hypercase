@@ -1024,9 +1024,9 @@ fn file(path: &str, section: &str) -> InputFile {
 /// Go: TestNewMatrixVariants. An input's variant axis is its base, its
 /// hand-written variants, then every perturbation of its type, by name,
 /// made, declined with the reason its declined section gives, or missing
-/// where the archive has neither; each variant's input view is the base's
-/// with its own in/ laid over it and its delete applied. The input's
-/// address is its base's.
+/// where the archive has neither, each with its perturbation's language;
+/// each variant's input view is the base's with its own in/ laid over it
+/// and its delete applied. The input's address is its base's.
 #[test]
 fn test_new_matrix_variants() {
     let m = new_matrix(&sheets());
@@ -1058,14 +1058,18 @@ fn test_new_matrix_variants() {
             broken_files,
             &[],
         ),
-        variant(
-            "sheet/divide/perturbation/looped/go",
-            PERTURBATION_VARIANT,
-            "looped",
-            vec![file("sheet/A1", "perturbation/looped/go/in/sheet/A1")],
-            &["sheet/B1"],
-        ),
         Variant {
+            lang: LANG.go.to_owned(),
+            ..variant(
+                "sheet/divide/perturbation/looped/go",
+                PERTURBATION_VARIANT,
+                "looped",
+                vec![file("sheet/A1", "perturbation/looped/go/in/sheet/A1")],
+                &["sheet/B1"],
+            )
+        },
+        Variant {
+            lang: LANG.go.to_owned(),
             declined: Some(Declined {
                 reason: "A1048576 is on the last row, so it can't move down".to_owned(),
             }),
@@ -1078,6 +1082,7 @@ fn test_new_matrix_variants() {
             )
         },
         Variant {
+            lang: LANG.go.to_owned(),
             missing: true,
             ..variant(
                 "sheet/divide/perturbation/spill/go",

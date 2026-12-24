@@ -800,18 +800,21 @@ fn test_view_cross_checks_by_language() {
 }
 
 /// Go: TestViewPerturbationsByLanguage. Where the registries of two
-/// languages list a perturbation of one name, the model has the
-/// perturbation of each, and writes both by name alone, with no language.
-/// Showing their languages waits on hypercase#212.
+/// languages list a perturbation of one name, each with its own
+/// description and owner, the model has the perturbation of each, and
+/// writes each with its language, so a page finds the perturbation of a
+/// variant by its name and language. Each variant of the input that a
+/// perturbation of the name made, the Go one here, or would make, the Rust
+/// one, has its perturbation's language.
 #[test]
 fn test_view_perturbations_by_language() {
-    let reg = || Registry {
+    let reg = |description: &str| Registry {
         format: registry::FORMAT,
         types: vec![Type {
             r#type: named("a.Sheet"),
             perturbations: vec![registry::Perturbation {
                 name: "looped".to_owned(),
-                description: "Puts A1 on a cycle.".to_owned(),
+                description: description.to_owned(),
                 owned: true,
                 ..registry::Perturbation::default()
             }],
@@ -820,38 +823,61 @@ fn test_view_perturbations_by_language() {
         ..Registry::default()
     };
     let d = declare_regs(vec![
-        reg_at(LANG.go, ".", reg()),
-        reg_at(LANG.rust, "sheets", reg()),
+        reg_at(LANG.go, ".", reg("Puts A1 on a cycle.")),
+        reg_at(LANG.rust, "sheets", reg("Makes A1 refer to itself.")),
     ]);
+    let looped = InputId::perturbation("looped", LANG.go);
+    let archive = format!(
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- {} --\n=A1\n",
+        looped.r#in("sheet/A1")
+    );
     let mut s = load_at(
         VIEW_COMMAND,
         false,
         &d,
-        &[("testdata/sheet/a.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
+        &[("testdata/sheet/a.txtar", archive.as_str())],
     );
     let links = s.linker();
     let m = new_model(&s, &links);
     assert_eq!(m.corpora.len(), 1, "the model's corpora");
-    let langs: Vec<&str> = m.corpora[0]
-        .perturbations
-        .iter()
-        .map(|p| p.lang.as_str())
-        .collect();
-    assert_eq!(
-        langs,
-        [LANG.go, LANG.rust],
-        "the model's perturbations' languages"
-    );
     let got = json::marshal(&m.corpora[0].perturbations).expect("the perturbations' JSON");
-    let one = |owner: &str| {
+    let one = |lang: &str, description: &str, owner: &str| {
         format!(
-            r#"{{"name":"looped","description":[{{"text":"Puts A1 on a cycle."}}],"gives":[],"keeps":[],"probe":false,"owner":"{owner}"}}"#
+            r#"{{"name":"looped","lang":"{lang}","description":[{{"text":"{description}"}}],"gives":[],"keeps":[],"probe":false,"owner":"{owner}"}}"#
         )
     };
     assert_eq!(
         String::from_utf8_lossy(&got),
-        format!("[{},{}]", one("."), one("sheets")),
+        format!(
+            "[{},{}]",
+            one(LANG.go, "Puts A1 on a cycle.", "."),
+            one(LANG.rust, "Makes A1 refer to itself.", "sheets")
+        ),
         "the model writes the perturbations"
+    );
+    let variants: Vec<String> = m
+        .matrix
+        .as_ref()
+        .expect("the model has a matrix")
+        .rows
+        .iter()
+        .flat_map(|g| &g.inputs)
+        .flat_map(|input| &input.variants)
+        .map(|v| {
+            format!(
+                "{} {} {:?} {:?}, made {}",
+                v.kind, v.id, v.name, v.lang, !v.missing
+            )
+        })
+        .collect();
+    assert_eq!(
+        variants,
+        [
+            r#"base  "" "", made true"#,
+            r#"perturbation perturbation/looped/go "looped" "go", made true"#,
+            r#"perturbation perturbation/looped/rust "looped" "rust", made false"#,
+        ],
+        "the input's variants"
     );
 }
 
