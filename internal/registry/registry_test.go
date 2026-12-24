@@ -494,6 +494,25 @@ func TestPeekHandEdited(t *testing.T) {
 	}
 }
 
+// TestParseHandEdited records how Parse reads a registry a person might
+// edit by hand, with a key that differs from a field's name only in case,
+// "NAME" for a type's name, which Go and Rust read differently, until
+// hypercase#243 settles how both read it. Go reads it as that field.
+func TestParseHandEdited(t *testing.T) {
+	now := parseNow()
+	data := strings.Replace(string(now.Marshal()), `"name": "Sheet"`, `"NAME": "Sheet"`, 1)
+	if !strings.Contains(data, `"NAME": "Sheet"`) {
+		t.Fatalf("parseNow's registry names no type Sheet:\n%s", data)
+	}
+	got, err := Parse([]byte(data))
+	if err != nil {
+		t.Fatalf("Parse gave %v, want the registry read as parseNow's", err)
+	}
+	if !bytes.Equal(got.Marshal(), now.Marshal()) {
+		t.Errorf("read as\n%s\nwant\n%s", got.Marshal(), now.Marshal())
+	}
+}
+
 // TestCorpusRoot: a registry whose corpus root isn't a slash path
 // relative to the module root that fs.ValidPath accepts, "" or "./" or
 // "sheets/", is refused as no registry by Parse and Peek, so no reader

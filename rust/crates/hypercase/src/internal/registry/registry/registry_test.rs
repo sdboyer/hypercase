@@ -1133,6 +1133,28 @@ fn test_peek_hand_edited() {
     }
 }
 
+/// TestParseHandEdited records how [`parse`] reads a registry a person
+/// might edit by hand, with a key that differs from a field's name only in
+/// case, `"NAME"` for a type's name, which Go and Rust read differently,
+/// until hypercase#243 settles how both read it. Rust refuses it as no
+/// registry.
+#[test]
+fn test_parse_hand_edited() {
+    let marshaled = String::from_utf8(parse_now().marshal()).expect("a registry is UTF-8");
+    let data = marshaled.replacen(r#""name": "Sheet""#, r#""NAME": "Sheet""#, 1);
+    assert!(
+        data.contains(r#""NAME": "Sheet""#),
+        "parseNow's registry names no type Sheet:\n{data}"
+    );
+    assert_eq!(
+        parse(data.as_bytes()).map(|_| ()).map_err(|err| err.to_string()),
+        Err(
+            "it is not a registry: unknown field `NAME`, expected `name` or `path` at line 32 column 14"
+                .to_owned()
+        )
+    );
+}
+
 /// TestCorpusRoot: a registry whose corpus root isn't a slash path relative
 /// to the workspace root that [`valid_path`](jenny::fs::valid_path) accepts,
 /// "" or "./" or "sheets/", is refused as no registry by Parse and Peek, so
