@@ -16,9 +16,10 @@ mod common;
 
 use common::*;
 use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
-use hypercase::internal::registry::{self, Registry};
+use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
 use hypercase::internal::root::{RepoDir, parse_package};
-use hypercase::toolchain::{LANG, TEST_FILES};
+use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
+use hypercase_selftest::fixtures::FIXTURE_UPDATE;
 use hypercase_selftest::fixtures::raw::raw_shout;
 use hypercase_selftest::sandbox::{PACKAGE_TEST_FILE, PACKAGE_TEST_PATH, rust_registry, set};
 
@@ -29,6 +30,12 @@ const OTHER_LANG: &str = LANG.go;
 /// A file of the other language's harness that the first of its test file
 /// patterns, [`TEST_FILES`]' Go side, matches. Go: otherTestFile.
 const OTHER_TEST_FILE: &str = "corpus_test.go";
+
+/// The command of the other port's update, which its registries record.
+/// Go: otherUpdate.
+fn other_update() -> String {
+    format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.go)
+}
 
 /// The fixture's one input. Go: langsArchive.
 const LANGS_ARCHIVE: &str = "testdata/script/twice.txtar";
@@ -58,6 +65,7 @@ fn harness_registry(s: &Sandbox, test_files: &[&str], root: bool) -> Registry {
     let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
     g.test_files = patterns(test_files);
     g.root_package = root;
+    g.update.command = other_update();
     let shout = raw_shout().suite;
     g.suites[0].name = shout.name.to_string();
     g.suites[0].description = shout.description;
@@ -424,10 +432,12 @@ fn test_langs_root_packages() {
 /// the Rust harness is in rust/, a workspace of its own, and the other
 /// language's in go/, and each passes the directory above it, the
 /// fixture's root, as its corpus root. Rust's update writes its registry,
-/// named by its package's path from the fixture's top, rust. Until the
+/// named by its package's path from the fixture's top, rust, which records
+/// the update that writes it, run in rust, the workspace's root. Until the
 /// other language's registry is there too, its sections are no registry's.
-/// With it, named go, a normal run takes both, and passes. Go:
-/// TestLangsApart.
+/// With it, named go, a normal run takes both, and passes. Where the two
+/// disagree, the fix names each registry's own update: the other
+/// language's, in go, and Rust's, in rust. Go: TestLangsApart.
 #[test]
 fn test_langs_apart() {
     run("TestLangsApart", || {
@@ -448,7 +458,20 @@ fn test_langs_apart() {
             ],
         );
         let mut g = registry::parse(&s.read(&reg)).unwrap_or_else(|err| panic!("{err}"));
+        let want = Update {
+            dir: repo_dir("rust"),
+            command: format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.rust),
+        };
+        assert_eq!(
+            g.update, want,
+            "Rust's registry records the update {:?}, want {want:?}",
+            g.update
+        );
         g.test_files = patterns(TEST_FILES.go);
+        g.update = Update {
+            dir: repo_dir("go"),
+            command: other_update(),
+        };
         let shout = raw_shout().suite;
         g.suites[0].name = shout.name.to_string();
         g.suites[0].description = shout.description;
@@ -459,6 +482,31 @@ fn test_langs_apart() {
         );
         let r = s.run("rust", "apart-rust", false, &[]);
         s.passes(&r);
+        let script = TypeName {
+            spelling: "hypercase_test.Script".to_owned(),
+            path: "github.com/sdboyer/hypercase_test.Script".to_owned(),
+        };
+        g.types = vec![Type {
+            dir: "script".to_owned(),
+            description: "Scripts.".to_owned(),
+            r#type: script.clone(),
+            perturbations: Vec::new(),
+        }];
+        g.suites[0].consumes = script;
+        s.write(
+            &registry_of(OTHER_LANG, "go"),
+            &g.marshal(),
+            "the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
+        );
+        let r = s.run("rust", "apart-rust", false, &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "If the code does one of these already, a registry is stale. Each registry's update rewrites it: run {} in go and {FIXTURE_UPDATE}=1 {} in rust.",
+                other_update(),
+                TEST_COMMAND.rust
+            )],
+        );
         s.done();
     });
 }

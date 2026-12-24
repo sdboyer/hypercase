@@ -218,11 +218,11 @@ impl Runner {
     /// usedPaths.
     fn used_paths(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
         for c in &d.tests {
-            let (Some(owner), Some(l)) = (&c.owner, c.converter()) else {
+            let (Some(owner_reg), Some(l)) = (&c.owner, c.converter()) else {
                 continue;
             };
             let name = c.id.name();
-            let owner = self.pkg_name(&self.under_root(owner.package.dir()));
+            let owner = self.pkg_name(&self.under_root(owner_reg.package.dir()));
             // corpus → the owner's converters from it, from the corpus
             let owned: HashMap<&str, Vec<String>> = l
                 .paths
@@ -235,21 +235,21 @@ impl Runner {
                     let mine = reversed(&p.converters);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             p.corpus,
                             p.corpus,
                             p.corpus,
-                            self.update_cmd()
+                            registry::rewrite(&[owner_reg.clone(), u.reg.clone()])
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),
                             p.corpus,
-                            self.update_cmd()
+                            registry::rewrite(&[owner_reg.clone(), u.reg.clone()])
                         )),
                         Some(_) => {}
                     }
@@ -504,13 +504,13 @@ impl Runner {
             let ls = kept.get(c).unwrap_or(&none);
             if c.strip.is_empty() {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                     c.why,
                     self.update_cmd(),
                     self.strip_cmd(""),
                     ROOT.rust,
                     self.root_name(),
-                    self.update_cmd()
+                    self.root_updates(cx.declared)
                 ));
                 continue;
             }
@@ -525,15 +525,29 @@ impl Runner {
                 ),
             };
             t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 c.why,
                 self.strip_cmd(&c.strip),
                 ROOT.rust,
                 c.whose,
                 self.root_name(),
-                self.update_cmd()
+                self.root_updates(cx.declared)
             ));
         }
+    }
+
+    /// Says to run the updates that write the registries of the corpus
+    /// root, `d`'s, after hypercase strip removes them: the package's own
+    /// update, whose registry a normal run may not have yet, then each other
+    /// update `d`'s registries record. Go: rootUpdates.
+    fn root_updates(&self, d: &registry::Declared) -> String {
+        let mut us = vec![self.own_update()];
+        for u in registry::updates(&d.regs) {
+            if !us.contains(&u) {
+                us.push(u);
+            }
+        }
+        registry::run_updates(&us)
     }
 }
 

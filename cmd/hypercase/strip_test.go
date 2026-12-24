@@ -144,11 +144,15 @@ A1,6
 
 const sheetsVar = "SHEETS_UPDATE_GOLDEN"
 
+// sheetsUpdate is the update the strip fixture's registries record, of the
+// module at the repository's top.
+var sheetsUpdate = registry.Update{Dir: root.TopDir(), Command: sheetsVar + "=1 go test ./..."}
+
 // stripRegistry returns the registry of the package in pkg over the
 // corpus root c, slash paths from the repository's top, that records the
-// update variable updateVar, and the root-package check where pkg is c.
-func stripRegistry(pkg, c, updateVar string) string {
-	return regIn(c, registry.Registry{UpdateVar: updateVar, RootPackage: pkg == c})
+// update u, and the root-package check where pkg is c.
+func stripRegistry(pkg, c string, u registry.Update) string {
+	return regIn(c, registry.Registry{Update: u, RootPackage: pkg == c})
 }
 
 // stripModule returns the strip fixture's files, by slash path: the
@@ -162,15 +166,15 @@ func stripModule() map[string]string {
 		"format/x_test.go":                    "package format\n",
 		"a/b/c/x_test.go":                     "package c\n",
 		"step09/x_test.go":                    "package step09\n",
-		regPath("."):                          stripRegistry(".", ".", sheetsVar),
+		regPath("."):                          stripRegistry(".", ".", sheetsUpdate),
 		"testdata/checks/located.txt":         "sheet/twice evaluate\n",
 		"testdata/sheet/twice.txtar":          twiceFull,
 		"testdata/csv/prices.txtar":           pricesFull,
-		regPath("format"):                     stripRegistry("format", ".", sheetsVar),
+		regPath("format"):                     stripRegistry("format", ".", sheetsUpdate),
 		"format/testdata/checks/formulas.txt": "sheet/twice A1 =B1*2\n",
 		"format/testdata/checks/notes.md":     "Not a check's findings.\n",
-		regPath("a/b/c"):                      stripRegistry("a/b/c", ".", sheetsVar),
-		regPath("step09"):                     stripRegistry("step09", "step09", sheetsVar),
+		regPath("a/b/c"):                      stripRegistry("a/b/c", ".", sheetsUpdate),
+		regPath("step09"):                     stripRegistry("step09", "step09", sheetsUpdate),
 		"step09/testdata/sheet/twice.txtar":   twiceFull,
 	}
 }
@@ -306,7 +310,7 @@ func filtered(data, re string) string {
 
 func sectionCount(data string) int { return len(archive.Parse([]byte(data)).Sections) }
 
-const nextLine = "Next, run SHEETS_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.\n"
+const nextLine = "Next, run SHEETS_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.\n"
 
 // TestStripAll: with no flags, strip removes every update-written section
 // of every archive under the corpus root, base, variants and perturbations'
@@ -338,13 +342,13 @@ func TestStripAll(t *testing.T) {
 	// corpus root or the update: strip finds no corpus root, and with
 	// --root, it strips nothing.
 	stripFails(t, top, "", 1, nil, noRootFound)
-	stripOK(t, top, "", noVarLine("."), "--root", ".")
+	stripOK(t, top, "", noRegistryLine("."), "--root", ".")
 }
 
-// noVarLine is strip's last line when no registry of the corpus root at
-// rel, from where strip runs, records the update variable.
-func noVarLine(rel string) string {
-	return "Next, run the project's update over the whole module, at its root, and again until it changes nothing: no registry of the corpus root " + rel + " records the update variable, so strip can't name it.\n"
+// noRegistryLine is strip's last line when no registry names the corpus
+// root at rel, from where strip runs.
+func noRegistryLine(rel string) string {
+	return "Next, run the update of each package whose tests run over the corpus root " + rel + ", and again until nothing changes: no registry names the corpus root " + rel + ", so strip can't name the updates.\n"
 }
 
 // noRootFound is what strip says where no registry names a directory from
@@ -366,7 +370,7 @@ func TestStripNoRegistry(t *testing.T) {
 	top := writeTree(t, files)
 	stripFails(t, top, "", 1, nil, noRootFound)
 	sameTree(t, top, files)
-	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+noVarLine("."), "--root", ".")
+	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+noRegistryLine("."), "--root", ".")
 	sameTree(t, top, with(files, map[string]string{
 		"testdata/sheet/twice.txtar": twiceHand,
 		"testdata/csv/prices.txtar":  pricesHand,
@@ -516,12 +520,12 @@ func TestStripWalk(t *testing.T) {
 	files := with(stripModule(), map[string]string{
 		"testdata/nested/go.mod":                  "module example.com/nested\n\ngo 1.27\n",
 		"testdata/nested/sheet/b.txtar":           stray,
-		"testdata/inner/" + regPath("."):          stripRegistry(".", ".", sheetsVar),
+		"testdata/inner/" + regPath("."):          stripRegistry(".", ".", sheetsUpdate),
 		"testdata/inner/testdata/sheet/c.txtar":   stray,
 		"testdata/inner/testdata/sheet/d/e.txtar": stray,
 		"testdata/inner/sheet/f.txtar":            stray,
 		"named/x_test.go":                         "package named\n",
-		regPath("named"):                          stripRegistry("named", "testdata/named", sheetsVar),
+		regPath("named"):                          stripRegistry("named", "testdata/named", sheetsUpdate),
 		"testdata/named/testdata/sheet/g.txtar":   stray,
 		"testdata/named/sheet/h.txtar":            stray,
 	})
@@ -542,13 +546,28 @@ func TestStripWalk(t *testing.T) {
 	}))
 }
 
-// TestStripNoVariable: a registry that records no update variable counts
-// toward none, so the variable the others record names the update.
-func TestStripNoVariable(t *testing.T) {
+// TestStripUpdates: strip's last line names the update that each registry
+// of the corpus root records, each once, in the registries' order: the
+// root package's, which a/b/c's records too; format's, as a package of a
+// module of its own in format records it; and that of r's Rust registry,
+// of a workspace of its own in r. Strip removes every one of the
+// registries, so each update writes its own again.
+func TestStripUpdates(t *testing.T) {
 	t.Parallel()
-	files := with(stripModule(), map[string]string{regPath("format"): stripRegistry("format", ".", "")})
+	r, err := root.ParsePackage("r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rust := registry.Registry{Update: registry.Update{Dir: dirAt("r"), Command: sheetsVar + "=1 cargo test --workspace"}, RootPackage: true, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"}}
+	rustAt := registry.PathOf("rust", r)
+	files := with(stripModule(), map[string]string{
+		regPath("format"):   stripRegistry("format", ".", registry.Update{Dir: dirAt("format"), Command: "FORMAT_UPDATE_GOLDEN=1 go test ./..."}),
+		"r/tests/corpus.rs": "// A rust harness.\n",
+		rustAt:              string(rust.Marshal()),
+	})
 	top := writeTree(t, files)
-	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+nextLine)
+	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+
+		"Next, run SHEETS_UPDATE_GOLDEN=1 go test ./... at the repository's top, FORMAT_UPDATE_GOLDEN=1 go test ./... in format and SHEETS_UPDATE_GOLDEN=1 cargo test --workspace in r, and again until nothing changes.\n")
 	sameTree(t, top, with(files, map[string]string{
 		"testdata/sheet/twice.txtar":          twiceHand,
 		"testdata/csv/prices.txtar":           pricesHand,
@@ -557,6 +576,7 @@ func TestStripNoVariable(t *testing.T) {
 		regPath("format"):                     "",
 		"format/testdata/checks/formulas.txt": "",
 		regPath("a/b/c"):                      "",
+		rustAt:                                "",
 	}))
 }
 
@@ -684,7 +704,7 @@ A1,6
 	// --gaps strips the marked cases too, and leaves every gaps section.
 	// The strip of every section removed the registries, so --root names
 	// the corpus root.
-	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n"+noVarLine("."), "--root", ".", "--gaps")
+	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n"+noRegistryLine("."), "--root", ".", "--gaps")
 	got = tree(t, top)
 	for path, gaps := range map[string][]string{
 		"testdata/sheet/twice.txtar": {"gaps", twiceGaps, "variant/cycle/gaps", cycleGaps},
@@ -772,7 +792,7 @@ var (
 // the corpora: resolve, which makes no bytes, and import, a file
 // converter, and the root-package check where pkg is the corpus root.
 func convertersRegistry(pkg string) string {
-	return regIn(".", registry.Registry{UpdateVar: sheetsVar, RootPackage: pkg == ".", Converters: []registry.Converter{
+	return regIn(".", registry.Registry{Update: sheetsUpdate, RootPackage: pkg == ".", Converters: []registry.Converter{
 		{Name: "resolve", Input: stripSheet, Product: stripGraph, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
 		{Name: "import", Input: stripCSV, Product: stripSheet, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
 	}})
@@ -797,7 +817,7 @@ func TestStripGapsVia(t *testing.T) {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
 	bytesResolve := func(pkg string) string {
-		return regIn(".", registry.Registry{UpdateVar: sheetsVar, RootPackage: pkg == ".", Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}})
+		return regIn(".", registry.Registry{Update: sheetsUpdate, RootPackage: pkg == ".", Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}})
 	}
 	const left = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"
 	for _, tt := range []struct {
@@ -806,7 +826,7 @@ func TestStripGapsVia(t *testing.T) {
 		removed                []string
 	}{
 		{"known", converters, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/go/sheet/A1"}},
-		{"unknown", stripRegistry(".", ".", sheetsVar), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"unknown", stripRegistry(".", ".", sheetsUpdate), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -852,7 +872,7 @@ func TestStripGapsVia(t *testing.T) {
 	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, fmt.Sprintf("hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it holds format %d, and this hypercase reads format %d. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n", registry.Format-1, registry.Format))
 	sameTree(t, top, files)
 
-	noPaths := regIn(".", registry.Registry{UpdateVar: sheetsVar, Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, Corpora: []string{"sheet"}}}})
+	noPaths := regIn(".", registry.Registry{Update: sheetsUpdate, Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, Corpora: []string{"sheet"}}}})
 	files = with(stripModule(), map[string]string{regPath("."): noPaths, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
 	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n")
@@ -915,7 +935,7 @@ func keptRegs(kept string) string {
 // name breaks the naming rule.
 func TestStripCorpusEntries(t *testing.T) {
 	t.Parallel()
-	declares := regIn(".", registry.Registry{UpdateVar: sheetsVar, RootPackage: true, Types: []registry.Type{
+	declares := regIn(".", registry.Registry{Update: sheetsUpdate, RootPackage: true, Types: []registry.Type{
 		{Dir: "csv", Description: "A CSV export of a sheet.", Type: registry.TypeName{Spelling: "sheets.CSV", Path: "example.com/sheets.CSV"}, Perturbations: []registry.Perturbation{}},
 		{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "sheets.Sheet", Path: "example.com/sheets.Sheet"}, Perturbations: []registry.Perturbation{}},
 	}})
@@ -987,19 +1007,19 @@ func TestViaOfUnnamedTest(t *testing.T) {
 
 // TestStripRegistries: strip reads every registry in the repository's
 // testdata/hypercase/ before it removes anything. Registries of the corpus
-// root that disagree, here on the update variable, or on a test two
-// packages own, fail it, and so does each registry that can't be read,
-// such as one that records a field no registry has, and each whose package
-// has no _test.go file, another corpus root's as well. So does each
-// language none of whose registries of the corpus root records the
-// root-package check, here rust's beside a go root package that records
-// it, and go's and rust's both, in language order, as every reader but an
-// update refuses them. It names each, and nothing is written.
+// root that disagree, here on a test two packages own, fail it, and so
+// does each registry that can't be read, such as one that records a field
+// no registry has, and each whose package has no _test.go file, another
+// corpus root's as well. So does each language none of whose registries of
+// the corpus root records the root-package check, here rust's beside a go
+// root package that records it, and go's and rust's both, in language
+// order, as every reader but an update refuses them. It names each, and
+// nothing is written.
 func TestStripRegistries(t *testing.T) {
 	t.Parallel()
-	calc := registry.Registry{UpdateVar: sheetsVar,
+	calc := registry.Registry{Update: sheetsUpdate,
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}}}
-	rust := registry.Registry{UpdateVar: sheetsVar, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	rust := registry.Registry{Update: sheetsUpdate, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
 	r, err := root.ParsePackage("r")
 	if err != nil {
 		t.Fatal(err)
@@ -1014,11 +1034,6 @@ func TestStripRegistries(t *testing.T) {
 		changes map[string]string
 		want    []string
 	}{
-		{"two variables", map[string]string{regPath("format"): stripRegistry("format", ".", "FORMAT_UPDATE_GOLDEN")}, []string{
-			"hypercase strip: the registries of the corpus root . disagree: they record different update variables: FORMAT_UPDATE_GOLDEN, in testdata/hypercase/go/format.json; SHEETS_UPDATE_GOLDEN, in testdata/hypercase/go/..json and testdata/hypercase/go/a~b~c.json.\n" +
-				"One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.\n" +
-				"Nothing was removed. End each disagreement as it says, then run hypercase strip again.\n",
-		}},
 		{"a test twice", map[string]string{regPath("format"): regIn(".", calc), regPath("a/b/c"): regIn(".", calc)}, []string{
 			"hypercase strip: the registries of the corpus root . disagree: the test calc/go is owned by ./a/b/c and ./format, each as a suite. Test names are unique per language per corpus root, and one package owns each test.\n" +
 				"Rename one of the suites, or remove one.\n" +
@@ -1028,7 +1043,7 @@ func TestStripRegistries(t *testing.T) {
 			"hypercase strip: testdata/hypercase/go/a~b~c.json can't be read as a registry: it is not a registry: unexpected end of JSON input. Nothing was removed.\n" +
 				"Fix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
 		}},
-		{"a harness", map[string]string{regPath("a/b/c"): strings.Replace(stripRegistry("a/b/c", ".", sheetsVar), "{\n", "{\n  \"harness\": \"a/b/c\",\n", 1)}, []string{
+		{"a harness", map[string]string{regPath("a/b/c"): strings.Replace(stripRegistry("a/b/c", ".", sheetsUpdate), "{\n", "{\n  \"harness\": \"a/b/c\",\n", 1)}, []string{
 			"hypercase strip: testdata/hypercase/go/a~b~c.json can't be read as a registry: it is not a registry: json: unknown field \"harness\". Nothing was removed.\n",
 		}},
 		{"several", map[string]string{regPath("a/b/c"): "{\n", "format/x_test.go": "", "step09/x_test.go": ""}, []string{
@@ -1041,7 +1056,7 @@ func TestStripRegistries(t *testing.T) {
 			"hypercase strip: " + unchecked("rust") +
 				"Nothing was removed. Register each check as it says, then run hypercase strip again.\n",
 		}},
-		{"each language unchecked", map[string]string{regPath("."): regIn(".", registry.Registry{UpdateVar: sheetsVar}), "r/tests/corpus.rs": "// A rust harness.\n", rustAt: string(rust.Marshal())}, []string{
+		{"each language unchecked", map[string]string{regPath("."): regIn(".", registry.Registry{Update: sheetsUpdate}), "r/tests/corpus.rs": "// A rust harness.\n", rustAt: string(rust.Marshal())}, []string{
 			"hypercase strip: " + unchecked("go") + unchecked("rust") +
 				"Nothing was removed. Register each check as it says, then run hypercase strip again.\n",
 		}},
@@ -1140,7 +1155,7 @@ func TestStripRoot(t *testing.T) {
 
 	// A registry whose corpus root can't be told, one above the
 	// repository's top, is refused, and nothing is written.
-	files = with(stripModule(), map[string]string{regPath("format"): stripRegistry("format", ".", sheetsVar)})
+	files = with(stripModule(), map[string]string{regPath("format"): stripRegistry("format", ".", sheetsUpdate)})
 	files[regPath("format")] = strings.Replace(files[regPath("format")], `"corpusRoot": "."`, `"corpusRoot": ".."`, 1)
 	top = writeTree(t, files)
 	stripFails(t, top, "", 1, nil, "hypercase strip: testdata/hypercase/go/format.json can't be read as a registry: it is not a registry: the corpus root \"..\" is no clean slash path from the repository's top, such as walkthrough/sheets or .. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n")
@@ -1151,7 +1166,7 @@ func TestStripRoot(t *testing.T) {
 	files = with(stripModule(), map[string]string{
 		"sub/go.mod":                          "module example.com/sub\n\ngo 1.27\n",
 		"sub/corp/x_test.go":                  "package corp\n",
-		regPath("sub/corp"):                   stripRegistry("sub/corp", "sub/corp", sheetsVar),
+		regPath("sub/corp"):                   stripRegistry("sub/corp", "sub/corp", sheetsUpdate),
 		"sub/corp/testdata/sheet/twice.txtar": twiceFull,
 	})
 	top = writeTree(t, files)
@@ -1163,7 +1178,7 @@ func TestStripRoot(t *testing.T) {
 	// --root is stripped as a corpus root with no registries.
 	bare := writeTree(t, map[string]string{"testdata/sheet/twice.txtar": twiceHand})
 	stripFails(t, bare, "", 1, nil, noRootFound)
-	stripOK(t, bare, "", noVarLine("."), "--root", ".")
+	stripOK(t, bare, "", noRegistryLine("."), "--root", ".")
 
 	// A directory in no git repository, none from it upward with a .git,
 	// has no registries, so strip refuses it, run from it or named with
@@ -1188,7 +1203,7 @@ func TestStripOtherTop(t *testing.T) {
 	files := with(stripModule(), map[string]string{
 		"testdata/fx/go.mod":                     "module example.com/fx\n\ngo 1.27\n",
 		"testdata/fx/x_test.go":                  "package fx\n",
-		"testdata/fx/" + regPath("."):            stripRegistry(".", ".", sheetsVar),
+		"testdata/fx/" + regPath("."):            stripRegistry(".", ".", sheetsUpdate),
 		"testdata/fx/testdata/sheet/twice.txtar": twiceFull,
 	})
 	const want = "hypercase strip: finding the corpus root failed: testdata/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path.\n"
@@ -1260,7 +1275,7 @@ func TestStripRerunQuoted(t *testing.T) {
 	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --", 1)
 	files := with(stripModule(), map[string]string{
 		"my corp/x_test.go":                  "package corp\n",
-		regPath("my corp"):                   stripRegistry("my corp", "my corp", sheetsVar),
+		regPath("my corp"):                   stripRegistry("my corp", "my corp", sheetsUpdate),
 		"my corp/testdata/sheet/twice.txtar": twice,
 	})
 	top := writeTree(t, files)
@@ -1278,7 +1293,7 @@ func TestStripRerunQuoted(t *testing.T) {
 		t.Fatalf("sh reads %s as %q, not %q", m[1], args, want)
 	}
 	after := tree(t, top)
-	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+noVarLine("my corp"), args...)
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+noRegistryLine("my corp"), args...)
 	const p = "my corp/testdata/sheet/twice.txtar"
 	sameTree(t, top, with(after, map[string]string{p: filtered(after[p], "^out/evaluate/")}))
 }
@@ -2191,7 +2206,7 @@ func stripToy(t *testing.T, dir string, roots []string) {
 	t.Helper()
 	for _, r := range roots {
 		res := stripIn(t, dir, "", "--root", r)
-		if res.code != 0 || res.stderr != "" || !strings.HasSuffix(res.stdout, "Next, run "+sheetsVar+"=1 go test ./... at the module root, and again until it changes nothing.\n") {
+		if res.code != 0 || res.stderr != "" || !strings.HasSuffix(res.stdout, "Next, run SHEETS_UPDATE_GOLDEN=1 go test ./... in "+toyAt+", and again until nothing changes.\n") {
 			t.Fatalf("strip --root %s exited %d, printing:\n%s%s", r, res.code, res.stdout, res.stderr)
 		}
 	}

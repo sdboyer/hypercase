@@ -291,7 +291,10 @@ root, the directory `testdata/` is in.
 hypercase writes these files during an **update**: a run of the tests with the
 project's update variable set to 1. `tutorial.Project` is a `decl.Project`,
 and its `UpdateVar` field names that variable, so here an update is
-`SHEETS_UPDATE_GOLDEN=1 go test ./...`. A normal run, `go test ./...`, writes
+`SHEETS_UPDATE_GOLDEN=1 go test ./...`, run in the module's root. Each
+registry records its update: the command, and the directory to run it in, from
+the top of the repository, here `walkthrough/sheets`. A message that finds a
+registry stale names its update. A normal run, `go test ./...`, writes
 nothing. It compares what the tests produce, and what the package registers,
 with the committed files, and fails when they differ. Both kinds of run also
 fail when the committed files have an output that the tests no longer produce.

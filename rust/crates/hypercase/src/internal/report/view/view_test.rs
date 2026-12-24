@@ -21,7 +21,7 @@ use crate::archive::{
 use crate::internal::gittest;
 use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
-    Suite, Type, TypeName,
+    Suite, Type, TypeName, Update,
 };
 use crate::internal::root::top_dir;
 use crate::internal::view::{
@@ -1194,7 +1194,6 @@ fn base_links_rev(
     checks: Vec<Check>,
 ) -> BTreeMap<String, String> {
     let reg = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
         root_package: true,
         issue_links: links,
         checks: Some(checks.clone()),
@@ -1514,7 +1513,6 @@ fn root_registry_path() -> String {
 /// the suites given.
 fn root_registry(suites: Vec<Suite>) -> String {
     let reg = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
         root_package: true,
         suites,
         ..Registry::default()
@@ -1528,6 +1526,10 @@ fn root_registry(suites: Vec<Suite>) -> String {
 fn at_root(mut reg: Registry) -> Registry {
     reg.corpus_root = top_dir();
     reg.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+    reg.update = Update {
+        dir: top_dir(),
+        command: "M_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+    };
     reg
 }
 

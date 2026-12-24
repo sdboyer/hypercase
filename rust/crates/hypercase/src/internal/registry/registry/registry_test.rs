@@ -14,11 +14,12 @@ use sha2::{Digest, Sha256};
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
-    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, RootError,
-    SetFailure, Suite, TempError, Type, TypeName, has_test_file, one_match, parse, peek,
+    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Reg, Registry, RootError,
+    SetFailure, Suite, TempError, Type, TypeName, Update, has_test_file, one_match, parse, peek,
     read_roots, read_set, variant_flaws,
 };
 use crate::archive::View;
+use crate::internal::registry::{rewrite, run_updates, updates};
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::{RepoDir, TestFilesError, harness_of, parse_repo_dir, top_dir};
 use crate::internal::testutil::{TempDir, write};
@@ -50,10 +51,11 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// their order and sorts its files, and records whether each suite has a
 /// probe. A registry the update couldn't have written is refused: one that
 /// records no corpus root, or test file patterns the update couldn't have
-/// written, one whose paths it couldn't have planned, that records an
-/// Inputs registration refuses, that lists a corpus check twice, that names
-/// a corpus's directory registration refuses, or that doesn't say whether a
-/// suite has a probe.
+/// written, one that records no update, or one with no directory, no
+/// command or a command of more than one line, one whose paths it couldn't
+/// have planned, that records an Inputs registration refuses, that lists a
+/// corpus check twice, that names a corpus's directory registration
+/// refuses, or that doesn't say whether a suite has a probe.
 ///
 /// Go checks that the perturbation given no keeps reads back with a non-nil
 /// list: a Vec has no nil, so this checks that Marshal wrote it as `[]`.
@@ -212,6 +214,76 @@ fn test_parse() {
             "a registry without a corpus root, null {null}"
         );
     }
+    // A registry without "update" is refused, as one whose update is null
+    // or records nothing is, and one whose update lacks its directory, or
+    // its command, is refused for that, each key absent or null alike. One
+    // whose update's directory isn't a clean slash path from the
+    // repository's top is no registry.
+    const NO_UPDATE: &str = "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    const NO_DIR: &str = "the registry records its update with no directory, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    const NO_COMMAND: &str = "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    for (update, want) in [
+        (None, NO_UPDATE),
+        (Some(Value::Null), NO_UPDATE),
+        (Some(serde_json::json!({})), NO_UPDATE),
+        (
+            Some(serde_json::json!({"dir": null, "command": null})),
+            NO_UPDATE,
+        ),
+        (
+            Some(serde_json::json!({"command": "X=1 cargo test --workspace"})),
+            NO_DIR,
+        ),
+        (
+            Some(serde_json::json!({"dir": null, "command": "X=1 cargo test --workspace"})),
+            NO_DIR,
+        ),
+        (Some(serde_json::json!({"dir": "m"})), NO_COMMAND),
+        (
+            Some(serde_json::json!({"dir": "m", "command": null})),
+            NO_COMMAND,
+        ),
+    ] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&marshaled).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.remove("update");
+        if let Some(u) = &update {
+            m.insert("update".to_owned(), u.clone());
+        }
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        assert_eq!(
+            parse(&data).err().map(|e| e.to_string()).as_deref(),
+            Some(want),
+            "a registry whose update is {update:?}"
+        );
+    }
+    for dir in ["", "../m", "/m", "m/"] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&marshaled).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.insert(
+            "update".to_owned(),
+            serde_json::json!({"dir": dir, "command": "X=1 cargo test --workspace"}),
+        );
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        match parse(&data) {
+            Err(err)
+                if err.to_string().starts_with("it is not a registry: ")
+                    && err
+                        .to_string()
+                        .contains("is no clean slash path from the repository's top") => {}
+            got => panic!(
+                "a registry whose update's directory is {}: got {:?}, want it refused as no registry",
+                quote(dir),
+                got.err().map(|e| e.to_string())
+            ),
+        }
+    }
     // A registry without "checks" is refused, as one whose checks are null
     // is: a registry with no checks lists none.
     let Value::Object(mut m) = serde_json::from_slice(&marshaled).expect("the registry is JSON")
@@ -259,10 +331,16 @@ fn test_parse() {
     }
     // A registry of today's format that has a key the format doesn't is no
     // registry: its path gives its language and its package, so one that
-    // records either, as older formats did, is refused. Go's message is
-    // encoding/json's, `json: unknown field "lang"`; serde's names the key
-    // and the fields it expected.
-    for key in ["lang", "harness", "a field this hypercase doesn't know"] {
+    // records either, as older formats did, is refused, and so is one that
+    // records an update variable, as older formats did in place of the
+    // update. Go's message is encoding/json's, `json: unknown field "lang"`;
+    // serde's names the key and the fields it expected.
+    for key in [
+        "lang",
+        "harness",
+        "updateVar",
+        "a field this hypercase doesn't know",
+    ] {
         let Value::Object(mut m) =
             serde_json::from_slice(&marshaled).expect("the registry is JSON")
         else {
@@ -391,7 +469,10 @@ fn parse_now() -> Registry {
     Registry {
         corpus_root: top_dir(),
         test_files: strs(TEST_FILES.rust),
-        update_var: "X".to_owned(),
+        update: Update {
+            dir: dir_at("m"),
+            command: "X=1 cargo test --workspace".to_owned(),
+        },
         positions: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -568,6 +649,14 @@ struct ByHand {
 /// Each is written by hand, as Marshal, which sorts, doesn't write it. The
 /// converters read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
+    ByHand {
+        edit: |r| r.update.command = String::new(),
+        want: "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command",
+    },
+    ByHand {
+        edit: |r| r.update.command = "X=1 cargo test --workspace\ncargo clippy".to_owned(),
+        want: r#"the registry records its update with the command "X=1 cargo test --workspace\ncargo clippy", of more than one line, where an update's command is one line"#,
+    },
     ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
         want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries"#,
@@ -835,6 +924,74 @@ const BY_HAND: &[ByHand] = &[
     },
 ];
 
+/// TestUpdates: an update is named by its command, then the directory it
+/// runs in, from the repository's top, or the top named as such.
+/// [`updates`] gives each update registries record once, in the order of
+/// the first registry that records it, and [`run_updates`] says to run
+/// them, in their order. [`rewrite`] says to run each registry's own
+/// update, to rewrite a stale one.
+#[test]
+fn test_updates() {
+    let update = |dir: RepoDir, command: &str| Update {
+        dir,
+        command: command.to_owned(),
+    };
+    let top = update(top_dir(), "M_UPDATE_GOLDEN=1 go test ./...");
+    let rust = update(top_dir(), "M_UPDATE_GOLDEN=1 cargo test --workspace");
+    let toy = update(
+        dir_at("walkthrough/sheets"),
+        "SHEETS_UPDATE_GOLDEN=1 go test ./...",
+    );
+    for (u, want) in [
+        (
+            &top,
+            "M_UPDATE_GOLDEN=1 go test ./... at the repository's top",
+        ),
+        (
+            &toy,
+            "SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets",
+        ),
+    ] {
+        assert_eq!(u.to_string(), want, "{u:?} names itself");
+    }
+    let reg = |u: &Update| Reg {
+        lang: "go".to_owned(),
+        dir: top_dir(),
+        package: Default::default(),
+        registry: std::rc::Rc::new(Registry {
+            update: u.clone(),
+            ..Registry::default()
+        }),
+    };
+    let regs = [reg(&toy), reg(&top), reg(&toy), reg(&rust), reg(&top)];
+    assert_eq!(
+        updates(&regs),
+        [toy.clone(), top.clone(), rust.clone()],
+        "updates"
+    );
+    for (n, want) in [
+        (
+            1,
+            "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets",
+        ),
+        (
+            3,
+            "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets and M_UPDATE_GOLDEN=1 go test ./... at the repository's top",
+        ),
+        (
+            5,
+            "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets, M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top",
+        ),
+    ] {
+        assert_eq!(run_updates(&updates(&regs[..n])), want, "run_updates");
+    }
+    assert_eq!(
+        rewrite(&regs[1..2]),
+        "Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
+        "rewrite"
+    );
+}
+
 /// The file of today's format's key paths: Go's testdata, read from the
 /// Go tree, as every golden of Go's is. Go: keysFile.
 fn keys_file() -> PathBuf {
@@ -847,7 +1004,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "e22c2d8212cf30e2f7148742b773f945e9d3670ac56e87ac97ca73c09241afba";
+const KEYS_SUM: &str = "0bfac0d292627fcfeb94e994fc1c0d7216541e14636e53f2a98bcaa779f0381c";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum

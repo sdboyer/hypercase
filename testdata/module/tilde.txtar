@@ -6,7 +6,7 @@ module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/a~b/ab_test.go --
 package ab_test
 -- out/corpus-roots/go/inputs --
@@ -47,12 +47,15 @@ passed
 package ab_test
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -118,12 +121,15 @@ module example.com/sheets/inner
 package sheets_test
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -182,12 +188,15 @@ package ab_test
 package sheets_test
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,

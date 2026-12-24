@@ -260,6 +260,9 @@ pub(crate) struct Runner {
     /// The corpus root's directory, from the top of the package's
     /// repository, which its registry records. Go: rootAt.
     pub(crate) root_at: RepoDir,
+    /// The directory, from the top of the package's repository, that the
+    /// package's registry records its update is run in. Go: updateAt.
+    pub(crate) update_at: RepoDir,
     /// The other corpus roots the repository's registries name, on disk,
     /// which the archive walk of the corpus root's testdata/ passes over,
     /// as [`Runner::read_declared`] reads them.
@@ -744,6 +747,15 @@ impl Runner {
         format!("{}=1 {}", self.update_var, TEST_COMMAND.rust)
     }
 
+    /// The update the package's registry records: [`Runner::update_cmd`],
+    /// run in `update_at`. Go: ownUpdate.
+    pub(crate) fn own_update(&self) -> registry::Update {
+        registry::Update {
+            dir: self.update_at.clone(),
+            command: self.update_cmd(),
+        }
+    }
+
     /// The hypercase strip command, run at the workspace root, that removes
     /// the sections the flag given selects under the corpus root, or, with
     /// no flag, every section an update writes there. It names the root
@@ -804,7 +816,11 @@ impl Runner {
     /// the other's, so that no reader of the corpus root reads the
     /// package's registry. So no directory of the package's path from the
     /// top is the top of another repository, as every reader requires. It
-    /// sets `top`, `pkg_at` and `root_at`. Go: findRepo.
+    /// sets `top`, `pkg_at` and `root_at`, and `update_at`: the workspace
+    /// root, where the workspace root is in the package's repository, and
+    /// else, where the workspace root is above the top, the top, where the
+    /// tests of the workspace's packages in the repository run. Go:
+    /// findRepo.
     fn find_repo(&mut self, t: &mut NodeRun<'_>) -> bool {
         let (top, rel) = match introot::repo_on_disk(&self.pkg_dir) {
             Ok(found) => found,
@@ -856,6 +872,27 @@ impl Runner {
                 t.error(format_args!(
                     "finding {} in the package's repository: {err}",
                     self.root_name()
+                ));
+                return false;
+            }
+        };
+        self.update_at = match introot::repo_on_disk(&self.workspace_root) {
+            Ok((wtop, wrel)) if wtop == self.top => match introot::parse_repo_dir(&wrel) {
+                Ok(w) => w,
+                Err(err) => {
+                    t.error(format_args!(
+                        "finding the {} in the package's repository: {err}",
+                        ROOT.rust
+                    ));
+                    return false;
+                }
+            },
+            Ok(_) => introot::top_dir(),
+            Err(err) if err.find::<introot::NoRepoError>().is_some() => introot::top_dir(),
+            Err(err) => {
+                t.error(format_args!(
+                    "finding the repository of the {}: {err}",
+                    ROOT.rust
                 ));
                 return false;
             }

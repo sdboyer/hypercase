@@ -565,8 +565,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "36ee637b029aff98a7f39d087e5b445bdf279a7d";
-    const GO_B: &str = "9892cdf535cbc1d74254ebfd414d184dbf53a8a0";
+    const GO_A: &str = "978fb5dcb1c48a6ecba37d3f8b7400b56eb90407";
+    const GO_B: &str = "081ee0d6e5df523058e5efda94248e71902c5e99";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])

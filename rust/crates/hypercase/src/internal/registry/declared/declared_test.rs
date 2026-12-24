@@ -12,7 +12,7 @@ use super::{
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, Output, Path, Perturbation, Property,
-    RAW_INPUT, Reg, Registry, Suite, Type, TypeName, path_of,
+    RAW_INPUT, Reg, Registry, Suite, Type, TypeName, Update, path_of, updates,
 };
 use crate::internal::root::{harness_of, parse_repo_dir, top_dir};
 use crate::toolchain::LANG;
@@ -38,8 +38,9 @@ const RUST: &str = LANG.rust;
 ///     perturbation upper.
 ///   - z declares the corpus loose, of a suite over the raw input view.
 ///
-/// `dot_rust`, where a test gives one, is a Rust registry of ., beside
-/// Go's. Go: dotRust.
+/// Each Go registry records [`go_update`], and r's records
+/// [`rust_update`]. `dot_rust`, where a test gives one, is a Rust registry
+/// of ., beside Go's. Go: dotRust.
 struct DeclaredTree {
     dot: Registry,
     a: Registry,
@@ -47,6 +48,24 @@ struct DeclaredTree {
     r: Registry,
     z: Registry,
     dot_rust: Option<Registry>,
+}
+
+/// The update the tree's Go registries record, run at the repository's
+/// top, where the module root is. Go: goUpdate.
+fn go_update() -> Update {
+    Update {
+        dir: top_dir(),
+        command: "M_UPDATE_GOLDEN=1 go test ./...".to_owned(),
+    }
+}
+
+/// The update the tree's Rust registries record, run at the repository's
+/// top, where the workspace root is. Go: rustUpdate.
+fn rust_update() -> Update {
+    Update {
+        dir: top_dir(),
+        command: "M_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+    }
 }
 
 /// Strings of `s`.
@@ -162,7 +181,7 @@ fn new_declared_tree() -> DeclaredTree {
     let base = || Registry {
         corpus_root: top_dir(),
         test_files: vec!["tests/x.rs".to_owned()],
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: go_update(),
         checks: Some(Vec::<Check>::new()),
         ..Registry::default()
     };
@@ -174,6 +193,7 @@ fn new_declared_tree() -> DeclaredTree {
         z: base(),
         dot_rust: None,
     };
+    tr.r.update = rust_update();
     tr.dot.root_package = true;
     tr.dot.flaws = vec![flaw("circular", "A loop.")];
     tr.dot.properties = vec![Property {
@@ -295,7 +315,11 @@ fn test_declare() {
         ["go .", "go a", "go a-b", "rust r", "go z"],
         "the registries"
     );
-    assert_eq!(d.update_var, "M_UPDATE_GOLDEN", "the update variable");
+    assert_eq!(
+        updates(&d.regs),
+        [go_update(), rust_update()],
+        "the updates the registries record"
+    );
 
     let flaws: Vec<String> = d
         .flaws
@@ -758,7 +782,7 @@ fn test_declare_one_harness() {
     tr.dot_rust = Some(Registry {
         corpus_root: top_dir(),
         test_files: vec![own("tests/x.rs")],
-        update_var: own("M_UPDATE_GOLDEN"),
+        update: rust_update(),
         checks: Some(Vec::new()),
         root_package: true,
         flaws: tr.dot.flaws.clone(),
@@ -801,9 +825,16 @@ fn test_declare_one_harness() {
     );
 }
 
-/// The fix of two entries that differ in the tree, whose registries record
-/// the update variable M_UPDATE_GOLDEN.
-const STALE: &str = "If they register one declaration already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
+/// The start of the fix of two entries that differ in the tree, before the
+/// updates it names. Go: stale, in TestDeclareDisagreements.
+const STALE: &str = "If they register one declaration already, a registry is stale. Each registry's update rewrites it: ";
+
+/// The update of the tree's Go registries, as a fix names it. Go: goRun.
+const GO_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's top.";
+
+/// The updates of the tree's Go and Rust registries, as a fix names them.
+/// Go: bothRun.
+const BOTH_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
 
 /// TestUnchecked: a language whose registries over the corpus root record
 /// no root-package check is unchecked, whatever other languages' record,
@@ -871,52 +902,75 @@ struct DisagreementCase {
 }
 
 /// TestDeclareDisagreements: declare refuses registries that disagree, with
-/// each disagreement, in the order it checks them, and what ends it: two update
-/// variables, alone; a test, by its name and language, that more than one
-/// package registers; a corpus directory with two types in one language, the
-/// raw input view in one language and a type in another, or a type with two
-/// descriptions; a perturbation, in one language, that no package of that
-/// language owns, or that two do; a flaw's, or a property's, two entries; a
-/// converter's entries that differ; a type of one language spelled two ways; a
-/// test that is a suite in one language and a converter in another; and names
-/// the project gives that relate two types of one language. Registries of two
-/// languages disagree on none of their tests, which are keyed by language. Each
-/// line of a flaw's, a property's or a corpus directory's entries names its
-/// packages' languages, and where the entries are of more than one language, as
-/// a Go and a Rust package of one harness give them, the fix declares the entry
-/// alike in each language.
+/// each disagreement, in the order it checks them, and what ends it: the
+/// registries of one language whose updates run in one directory but record
+/// two commands, which are then its only disagreements; a test,
+/// by its name and language, that more than one package registers; a corpus
+/// directory with two types in one language, the raw input view in one
+/// language and a type in another, or a type with two descriptions; a
+/// perturbation, in one language, that no package of that language owns, or
+/// that two do; a flaw's, or a property's, two entries; a converter's entries
+/// that differ; a type of one language spelled two ways; a test that is a
+/// suite in one language and a converter in another; and names the project
+/// gives that relate two types of one language. Registries of two languages
+/// disagree on none of their tests, which are keyed by language. Each line of
+/// a flaw's, a property's or a corpus directory's entries names its packages'
+/// languages, and where the entries are of more than one language, as a Go and
+/// a Rust package of one harness give them, the fix declares the entry alike
+/// in each language. Each fix that says to run an update names the update of
+/// each registry the disagreement names, once: Go's and Rust's, of a
+/// disagreement between the two languages, and each of two Go modules'.
+/// Registries whose updates run in different directories, or are of
+/// different languages, disagree on nothing for it.
 #[test]
 fn test_declare_disagreements() {
     let cases = vec![
+        // a and z record updates of other modules, which differ from each
+        // other's and from the rest, and the flaw's fix names each once.
         DisagreementCase {
-            name: "update variables",
+            name: "updates of other modules",
             edit: |tr| {
-                tr.a.update_var = own("A_UPDATE");
-                tr.z.update_var = own("A_UPDATE");
-                tr.dot.flaws[0].description = own("Another loop.");
+                tr.a.update = Update {
+                    dir: parse_repo_dir("a").expect("a is a directory of a repository"),
+                    command: own("A_UPDATE=1 go test ./..."),
+                };
+                tr.z.update = Update {
+                    dir: parse_repo_dir("z/y").expect("z/y is a directory of a repository"),
+                    command: own("M_UPDATE_GOLDEN=1 go test ./..."),
+                };
+                tr.z.flaws = vec![flaw("circular", "Another loop.")];
             },
-            want: vec![own(
-                "they record different update variables: A_UPDATE, in testdata/hypercase/go/a.json and testdata/hypercase/go/z.json; M_UPDATE_GOLDEN, in testdata/hypercase/go/..json, testdata/hypercase/go/a-b.json and testdata/hypercase/rust/r.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
+            want: vec![format!(
+                "the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  ./z in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. {STALE}run M_UPDATE_GOLDEN=1 go test ./... at the repository's top, A_UPDATE=1 go test ./... in a and M_UPDATE_GOLDEN=1 go test ./... in z/y."
             )],
         },
-        // Where no registry records an update variable, the fix names the
-        // project's update, with no command, as strip does.
+        // a's update runs where .'s does, and a-b's where z's does, each
+        // pair with two commands, and those are the only disagreements:
+        // z's flaw goes unreported. r's Rust update runs where .'s Go one
+        // does, with another command, as an update of each language does.
         DisagreementCase {
-            name: "no update variable",
+            name: "two commands of one directory",
             edit: |tr| {
-                for r in [&mut tr.dot, &mut tr.a, &mut tr.ab, &mut tr.r, &mut tr.z] {
-                    r.update_var = String::new();
-                }
-                tr.z.suites[0].corpora = vec![own("csv")];
-                tr.z.suites[0].paths = from("csv");
-                tr.a.flaws[0].description = own("Another loop.");
+                tr.a.update = Update {
+                    dir: top_dir(),
+                    command: own("A_UPDATE=1 go test ./..."),
+                };
+                tr.ab.update = Update {
+                    dir: parse_repo_dir("a").expect("a is a directory of a repository"),
+                    command: own("B_UPDATE=1 go test ./..."),
+                };
+                tr.z.update = Update {
+                    dir: parse_repo_dir("a").expect("a is a directory of a repository"),
+                    command: own("Z_UPDATE=1 go test ./..."),
+                };
+                tr.z.flaws = vec![flaw("circular", "Another loop.")];
             },
             want: vec![
                 own(
-                    "the corpus directory csv has two different corpus types:\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole workspace, which rewrites the registry of every package with tests.",
+                    "the go registries whose updates run at the repository's top record different commands: A_UPDATE=1 go test ./..., in testdata/hypercase/go/a.json; M_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
                 ),
                 own(
-                    "the flaw circular has two different entries:\n  . in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole workspace, which rewrites the registry of every package with tests.",
+                    "the go registries whose updates run in a record different commands: B_UPDATE=1 go test ./..., in testdata/hypercase/go/a-b.json; Z_UPDATE=1 go test ./..., in testdata/hypercase/go/z.json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
                 ),
             ],
         },
@@ -958,7 +1012,7 @@ fn test_declare_disagreements() {
                 tr.ab.converters[0].paths = from("sheet");
             },
             want: vec![format!(
-                "the corpus directory sheet has two different corpus types:\n  . and ./a in go: m.Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}"
+                "the corpus directory sheet has two different corpus types:\n  . and ./a in go: m.Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
             )],
         },
         DisagreementCase {
@@ -967,8 +1021,8 @@ fn test_declare_disagreements() {
                 tr.z.suites[0].corpora = vec![own("csv")];
                 tr.z.suites[0].paths = from("csv");
             },
-            want: vec![own(
-                "the corpus directory csv has two different corpus types:\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            want: vec![format!(
+                "the corpus directory csv has two different corpus types:\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {GO_RUN}",
             )],
         },
         // The directory sheet relates its Rust type to Go's m.Sheet, which
@@ -980,8 +1034,8 @@ fn test_declare_disagreements() {
                 sheet.r#type = type_name("m::Sheet", "m::Sheet");
                 tr.r.types.push(sheet);
             },
-            want: vec![own(
-                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            want: vec![format!(
+                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         // The directory grid relates Go's m.Grid to Rust's m::Grid, which
@@ -1069,8 +1123,8 @@ fn test_declare_disagreements() {
                     perturbations: Vec::new(),
                 });
             },
-            want: vec![own(
-                "the corpus type of testdata/csv/ has different descriptions in different languages:\n  ./a-b in go, as m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./r in rust, as m::CSV (m::CSV): \"A Rust CSV.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            want: vec![format!(
+                "the corpus type of testdata/csv/ has different descriptions in different languages:\n  ./a-b in go, as m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./r in rust, as m::CSV (m::CSV): \"A Rust CSV.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {
@@ -1081,8 +1135,8 @@ fn test_declare_disagreements() {
                 sum.consumes = type_name("n.Sheet", "example.com/m.Sheet");
                 tr.z.suites.push(sum);
             },
-            want: vec![own(
-                "the go type example.com/m.Sheet has different spellings:\n  ., ./a and ./a-b in go: m.Sheet\n  ./z in go: n.Sheet\nA language spells each of its types one way.\nA registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            want: vec![format!(
+                "the go type example.com/m.Sheet has different spellings:\n  ., ./a and ./a-b in go: m.Sheet\n  ./z in go: n.Sheet\nA language spells each of its types one way.\nA registry is stale. Each registry's update rewrites it: {GO_RUN}",
             )],
         },
         DisagreementCase {
@@ -1100,8 +1154,8 @@ fn test_declare_disagreements() {
                     ..Converter::default()
                 }];
             },
-            want: vec![own(
-                "the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            want: vec![format!(
+                "the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {
@@ -1125,7 +1179,7 @@ fn test_declare_disagreements() {
                 tr.z.flaws = vec![flaw("circular", "A loop.")];
             },
             want: vec![format!(
-                "the flaw circular has two different entries:\n  . and ./z in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. {STALE}"
+                "the flaw circular has two different entries:\n  . and ./z in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
             )],
         },
         DisagreementCase {
@@ -1137,7 +1191,7 @@ fn test_declare_disagreements() {
                 }];
             },
             want: vec![format!(
-                "the property loops has two different entries:\n  . in go: \"It loops.\"\n  ./r in rust: \"It cycles.\"\nDeclare the property alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {STALE}"
+                "the property loops has two different entries:\n  . in go: \"It loops.\"\n  ./r in rust: \"It cycles.\"\nDeclare the property alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {STALE}{BOTH_RUN}"
             )],
         },
         DisagreementCase {
@@ -1146,7 +1200,7 @@ fn test_declare_disagreements() {
                 tr.dot_rust = Some(Registry {
                     corpus_root: top_dir(),
                     test_files: vec![own("tests/x.rs")],
-                    update_var: own("M_UPDATE_GOLDEN"),
+                    update: rust_update(),
                     checks: Some(Vec::new()),
                     root_package: true,
                     flaws: vec![flaw("circular", "Rust's loop.")],
@@ -1154,7 +1208,7 @@ fn test_declare_disagreements() {
                 });
             },
             want: vec![format!(
-                "the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  . in rust: \"Rust's loop.\"\nDeclare the flaw alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {STALE}"
+                "the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  . in rust: \"Rust's loop.\"\nDeclare the flaw alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {STALE}{BOTH_RUN}"
             )],
         },
         DisagreementCase {
@@ -1166,10 +1220,10 @@ fn test_declare_disagreements() {
             },
             want: vec![
                 format!(
-                    "the registries that own or use the converter import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. {STALE}"
+                    "the registries that own or use the converter import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
                 format!(
-                    "the registries that own or use the converter parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration. {STALE}"
+                    "the registries that own or use the converter parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
             ],
         },

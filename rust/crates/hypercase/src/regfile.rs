@@ -20,7 +20,7 @@ impl Runner {
         let mut g = registry::Registry {
             corpus_root: self.root_at.clone(),
             test_files: self.test_files.clone(),
-            update_var: self.update_var.clone(),
+            update: self.own_update(),
             root_package: self.root_package,
             codes: self.hooks.codes.is_some(),
             positions: self.hooks.positions.is_some(),

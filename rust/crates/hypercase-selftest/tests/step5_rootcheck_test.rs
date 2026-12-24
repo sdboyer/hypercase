@@ -10,11 +10,11 @@
 mod common;
 
 use common::*;
-use hypercase::internal::registry::{self, Registry};
-use hypercase::internal::root::{RepoDir, parse_repo_dir, top_dir};
-use hypercase::toolchain::{LANG, TEST_FILES};
+use hypercase::internal::registry::{self, Registry, Update};
+use hypercase::internal::root::top_dir;
+use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
+use hypercase_selftest::fixtures::{FIXTURE_UPDATE, SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert};
 
 const TWICE: &str = "testdata/script/twice.txtar";
@@ -44,7 +44,7 @@ fn test_root_check_removed_suite() {
         let before = s.read(TWICE);
         let r = s.run("b", "pkg-b-gone", true, &[]);
         s.passes(&r);
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[want]);
         let r = s.update("pkg-a", &[]);
@@ -61,6 +61,35 @@ fn test_root_check_removed_suite() {
         s.has_sections(TWICE, &[], &["out/shout/rust/"]);
         let r = s.normal("pkg-a", &[]);
         s.passes(&r);
+        s.done();
+    });
+}
+
+/// The message names the update of each registry of the corpus root, after
+/// the root package's own, where they differ: here b's registry records the
+/// update of a workspace of its own in b.
+#[test]
+fn test_root_check_removed_suite_updates() {
+    run("TestRootCheckRemovedSuiteUpdates", || {
+        let mut s = sandbox("TestRootCheckRemovedSuiteUpdates", "shared");
+        let r = s.run("b", "pkg-b-gone", true, &[]);
+        s.passes(&r);
+        let reg = "testdata/hypercase/rust/b.json";
+        let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{reg}: {e}"));
+        g.update = Update {
+            dir: repo_dir("b"),
+            command: format!("B_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
+        };
+        s.write(
+            reg,
+            &g.marshal(),
+            "b's registry records another update, run in b",
+        );
+        let r = s.normal("pkg-a", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and B_UPDATE_GOLDEN=1 cargo test --workspace in b until nothing changes, and read what each run reports."],
+        );
         s.done();
     });
 }
@@ -144,7 +173,7 @@ fn test_root_check_removed_suite_marked() {
             ),
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names shout/rust, and no rust registry has a test named shout over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", &rust_test("shout").to_string()]);
@@ -276,7 +305,7 @@ fn test_root_check_test_twice() {
 /// What a disagreement adds to the fix of two registries' entries that
 /// differ: they may differ where the packages' code agrees, in a registry
 /// that is stale.
-const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
+const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
 
 #[test]
 fn test_root_check_flaw_entries() {
@@ -303,11 +332,14 @@ fn test_root_check_flaw_entries() {
     });
 }
 
-/// Two registries whose entries of a corpus type or a flaw differ, or that
-/// record different update variables, disagree, which fails a normal run,
-/// though the packages register one declaration, or one project, when one
-/// registry is stale, as after a hand edit. The fix says so, and the
-/// workspace's update, which rewrites the registries, ends it.
+/// Two registries whose entries of a corpus type or a flaw differ disagree,
+/// which fails a normal run, though the packages register one declaration,
+/// when one registry is stale, as after a hand edit. The fix says so, and
+/// names the update of each registry, which differ where one registry
+/// records another workspace's update, and the workspace's update, which
+/// rewrites the registries, ends it. Two registries whose updates run in one
+/// directory but record different commands disagree too, and the
+/// workspace's update ends that as well.
 #[test]
 fn test_root_check_stale_entries() {
     run("TestRootCheckStaleEntries", || {
@@ -328,7 +360,7 @@ fn test_root_check_stale_entries() {
         let reg = "testdata/hypercase/rust/b.json";
         let clean = s.read(reg);
         type Change = fn(&mut registry::Registry);
-        let cases: [(&str, Change, String); 3] = [
+        let cases: [(&str, Change, String); 4] = [
             (
                 "the corpus type script's description",
                 |g| g.types[0].description = "Scripts.".to_owned(),
@@ -351,12 +383,38 @@ fn test_root_check_stale_entries() {
                     ),
                 ),
             ),
+            // b's registry records another update, as a package of a
+            // workspace of its own in b would, which the fix names beside
+            // the root package's.
             (
-                "update variable",
-                |g| g.update_var = "B_UPDATE_GOLDEN".to_owned(),
+                "update, and flaw circular's description",
+                |g| {
+                    g.update = Update {
+                        dir: repo_dir("b"),
+                        command: "B_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+                    };
+                    g.flaws[0].description = "A loop.".to_owned();
+                },
                 disagree(
-                    "they record different update variables: B_UPDATE_GOLDEN, in testdata/hypercase/rust/b.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase/rust/..json.",
-                    "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
+                    "the flaw circular has two different entries:\n  . in rust: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\"",
+                    "Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and B_UPDATE_GOLDEN=1 cargo test --workspace in b.",
+                ),
+            ),
+            // b's registry records another command for the update that runs
+            // where the root package's does, as a package of the workspace
+            // given another decl.Project would: each command's update would
+            // rewrite only the registries that record it.
+            (
+                "update command, run where the root package's is",
+                |g| {
+                    g.update = Update {
+                        dir: top_dir(),
+                        command: "B_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+                    };
+                },
+                disagree(
+                    "the rust registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/b.json; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/..json.",
+                    "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
                 ),
             ),
         ];
@@ -574,12 +632,6 @@ fn test_root_check_registries() {
     });
 }
 
-/// The directory `dir`, a slash path from the sandbox's top, as a
-/// directory of the repository. Go: repoDir.
-fn repo_dir(dir: &str) -> RepoDir {
-    parse_repo_dir(dir).unwrap_or_else(|err| panic!("{err}"))
-}
-
 /// The archives under another corpus root are that root's check's to
 /// read, so the root-package check of a corpus root passes over each
 /// directory below its testdata/ that a registry names as another corpus
@@ -596,9 +648,14 @@ fn test_root_check_other_roots() {
         let mut s = sandbox("TestRootCheckOtherRoots", "shared");
         s.write_package_tests("sib", "a package over the corpus root testdata/sib");
         let test_files: Vec<String> = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+        let update = Update {
+            dir: top_dir(),
+            command: format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.rust),
+        };
         let sib = Registry {
             corpus_root: repo_dir("testdata/sib"),
             test_files: test_files.clone(),
+            update: update.clone(),
             ..Registry::default()
         };
         s.write(
@@ -615,6 +672,7 @@ fn test_root_check_other_roots() {
         let fx = Registry {
             corpus_root: top_dir(),
             test_files,
+            update,
             ..Registry::default()
         };
         s.write(

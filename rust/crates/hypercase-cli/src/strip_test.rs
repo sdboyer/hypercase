@@ -19,12 +19,12 @@ use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{self, Converter, Path, Registry, TypeName};
+use hypercase::internal::registry::{self, Converter, Path, Registry, TypeName, Update};
 use hypercase::internal::root::{self, REGISTRIES};
 use hypercase::internal::view::Problem;
 use hypercase::internal::{diff, hooks, osfs, walk};
 use hypercase::records;
-use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
+use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
 use jenny::Error;
 use jenny::fs::{self, FileMode, Step};
 use regex::Regex;
@@ -162,15 +162,23 @@ const SHEETS_VAR: &str = "SHEETS_UPDATE_GOLDEN";
 /// Go's go runs do.
 const GOLDEN_VAR: &str = "HYPERCASE_UPDATE_GOLDEN";
 
+/// The update the strip fixture's registries record, of the workspace at
+/// the repository's top. Go: sheetsUpdate.
+pub(crate) fn sheets_update() -> Update {
+    Update {
+        dir: root::top_dir(),
+        command: format!("{SHEETS_VAR}=1 {}", TEST_COMMAND.rust),
+    }
+}
+
 /// The registry of the package in `pkg` over the corpus root `c`, slash
-/// paths from the repository's top, that records the update variable
-/// `update_var`, and the root-package check where `pkg` is `c`. Go:
-/// stripRegistry.
-fn strip_registry(pkg: &str, c: &str, update_var: &str) -> String {
+/// paths from the repository's top, that records the update `u`, and the
+/// root-package check where `pkg` is `c`. Go: stripRegistry.
+fn strip_registry(pkg: &str, c: &str, u: &Update) -> String {
     reg_in(
         c,
         &Registry {
-            update_var: update_var.to_owned(),
+            update: u.clone(),
             root_package: pkg == c,
             ..Registry::default()
         },
@@ -194,11 +202,11 @@ fn strip_module() -> BTreeMap<String, String> {
     let step09 = reg_path("step09");
     let mut files = files(&[
         (MANIFEST.rust, WORKSPACE_MANIFEST),
-        (&root, &strip_registry(".", ".", SHEETS_VAR)),
+        (&root, &strip_registry(".", ".", &sheets_update())),
         ("testdata/checks/located.txt", "sheet/twice evaluate\n"),
         ("testdata/sheet/twice.txtar", TWICE_FULL),
         ("testdata/csv/prices.txtar", PRICES_FULL),
-        (&format, &strip_registry("format", ".", SHEETS_VAR)),
+        (&format, &strip_registry("format", ".", &sheets_update())),
         (
             "format/testdata/checks/formulas.txt",
             "sheet/twice A1 =B1*2\n",
@@ -207,8 +215,11 @@ fn strip_module() -> BTreeMap<String, String> {
             "format/testdata/checks/notes.md",
             "Not a check's findings.\n",
         ),
-        (&abc, &strip_registry("a/b/c", ".", SHEETS_VAR)),
-        (&step09, &strip_registry("step09", "step09", SHEETS_VAR)),
+        (&abc, &strip_registry("a/b/c", ".", &sheets_update())),
+        (
+            &step09,
+            &strip_registry("step09", "step09", &sheets_update()),
+        ),
         ("step09/testdata/sheet/twice.txtar", TWICE_FULL),
     ]);
     for dir in [".", "format", "a/b/c", "step09"] {
@@ -461,7 +472,7 @@ fn both_removed() -> String {
     )
 }
 
-const NEXT_LINE: &str = "Next, run SHEETS_UPDATE_GOLDEN=1 cargo test --workspace at the workspace root, and again until it changes nothing.\n";
+const NEXT_LINE: &str = "Next, run SHEETS_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and again until nothing changes.\n";
 
 /// Go: TestStripAll. With no flags, strip removes every update-written
 /// section of every archive under the corpus root, base, variants and
@@ -487,14 +498,14 @@ fn test_strip_all() {
     // corpus root or the update: strip finds no corpus root, and with
     // --root, it strips nothing.
     strip_fails(&top.path, "", 1, &[], &[NO_ROOT]);
-    strip_ok(&top.path, "", &no_var_line("."), &["--root", "."]);
+    strip_ok(&top.path, "", &no_registry_line("."), &["--root", "."]);
 }
 
-/// Strip's last line when no registry of the corpus root at `rel`, from
-/// where strip runs, records the update variable. Go: noVarLine.
-fn no_var_line(rel: &str) -> String {
+/// Strip's last line when no registry names the corpus root at `rel`,
+/// from where strip runs. Go: noRegistryLine.
+fn no_registry_line(rel: &str) -> String {
     format!(
-        "Next, run the project's update over the whole workspace, at its root, and again until it changes nothing: no registry of the corpus root {rel} records the update variable, so strip can't name it.\n"
+        "Next, run the update of each package whose tests run over the corpus root {rel}, and again until nothing changes: no registry names the corpus root {rel}, so strip can't name the updates.\n"
     )
 }
 
@@ -519,7 +530,7 @@ fn test_strip_no_registry() {
     strip_ok(
         &top.path,
         "",
-        &(both_removed() + &no_var_line(".")),
+        &(both_removed() + &no_registry_line(".")),
         &["--root", "."],
     );
     same_tree(
@@ -543,7 +554,7 @@ pub(crate) fn go_module() -> BTreeMap<String, String> {
     let reg = Registry {
         corpus_root: dir_at("."),
         test_files: strings(TEST_FILES.go),
-        update_var: SHEETS_VAR.to_owned(),
+        update: sheets_update(),
         root_package: true,
         ..Registry::default()
     };
@@ -843,13 +854,13 @@ fn test_strip_walk() {
         &[
             (&nested, WORKSPACE_MANIFEST),
             ("testdata/nested/sheet/b.txtar", STRAY),
-            (&inner, &strip_registry(".", ".", SHEETS_VAR)),
+            (&inner, &strip_registry(".", ".", &sheets_update())),
             ("testdata/inner/testdata/sheet/c.txtar", STRAY),
             ("testdata/inner/testdata/sheet/d/e.txtar", STRAY),
             ("testdata/inner/sheet/f.txtar", STRAY),
             (
                 &reg_path("named"),
-                &strip_registry("named", "testdata/named", SHEETS_VAR),
+                &strip_registry("named", "testdata/named", &sheets_update()),
             ),
             ("testdata/named/testdata/sheet/g.txtar", STRAY),
             ("testdata/named/sheet/h.txtar", STRAY),
@@ -885,15 +896,55 @@ fn test_strip_walk() {
     );
 }
 
-/// Go: TestStripNoVariable. A registry that records no update variable
-/// counts toward none, so the variable the others record names the update.
+/// Go: TestStripUpdates. Strip's last line names the update that each
+/// registry of the corpus root records, each once, in the registries'
+/// order: the root package's, which a/b/c's records too; format's, as a
+/// package of a workspace of its own in format records it; and that of
+/// r's Rust registry, of a workspace of its own in r. Strip removes every
+/// one of the registries, so each update writes its own again.
 #[test]
-fn test_strip_no_variable() {
-    let none = strip_registry("format", ".", "");
-    let files = with(&strip_module(), &[(FORMAT_REG, &none)]);
+fn test_strip_updates() {
+    let format = strip_registry(
+        "format",
+        ".",
+        &Update {
+            dir: dir_at("format"),
+            command: format!("FORMAT_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
+        },
+    );
+    let rust_reg = registry::path_of(
+        LANG.rust,
+        &root::parse_package("r").unwrap_or_else(|err| panic!("{err}")),
+    );
+    let rust = marshal(&Registry {
+        update: Update {
+            dir: dir_at("r"),
+            command: format!("{SHEETS_VAR}=1 {}", TEST_COMMAND.rust),
+        },
+        root_package: true,
+        corpus_root: dir_at("."),
+        test_files: vec!["tests/[^.]*.rs".to_owned()],
+        ..Registry::default()
+    });
+    let files = with(
+        &strip_module(),
+        &[
+            (FORMAT_REG, &format),
+            ("r/tests/corpus.rs", "// A rust harness.\n"),
+            (&rust_reg, &rust),
+        ],
+    );
     let top = write_tree(&files);
-    strip_ok(&top.path, "", &(both_removed() + NEXT_LINE), &[]);
-    same_tree(&top.path, &with(&files, STRIPPED));
+    strip_ok(
+        &top.path,
+        "",
+        &(both_removed()
+            + "Next, run SHEETS_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, FORMAT_UPDATE_GOLDEN=1 cargo test --workspace in format and SHEETS_UPDATE_GOLDEN=1 cargo test --workspace in r, and again until nothing changes.\n"),
+        &[],
+    );
+    let mut stripped: Vec<(&str, &str)> = STRIPPED.to_vec();
+    stripped.push((&rust_reg, ""));
+    same_tree(&top.path, &with(&files, &stripped));
 }
 
 /// Go: TestStripUsage. A repeated flag, an unknown flag, an argument and an
@@ -1125,7 +1176,7 @@ A1,6
     strip_ok(
         &top.path,
         "",
-        &("testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n".to_owned() + &no_var_line(".")),
+        &("testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n".to_owned() + &no_registry_line(".")),
         &["--root", ".", "--gaps"],
     );
     let got = tree(&top.path);
@@ -1302,7 +1353,7 @@ fn converters_registry(pkg: &str) -> String {
     reg_in(
         ".",
         &Registry {
-            update_var: SHEETS_VAR.to_owned(),
+            update: sheets_update(),
             root_package: pkg == ".",
             converters: vec![
                 converter("resolve", (strip_sheet(), strip_graph()), false, "sheet"),
@@ -1340,7 +1391,7 @@ fn test_strip_gaps_via() {
         reg_in(
             ".",
             &Registry {
-                update_var: SHEETS_VAR.to_owned(),
+                update: sheets_update(),
                 root_package: pkg == ".",
                 converters: vec![converter(
                     "resolve",
@@ -1353,7 +1404,7 @@ fn test_strip_gaps_via() {
         )
     };
     const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n";
-    let unknown = strip_registry(".", ".", SHEETS_VAR);
+    let unknown = strip_registry(".", ".", &sheets_update());
     let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
     let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
     let table: [(&str, &str, &str, &str, &[&str]); 2] = [
@@ -1452,7 +1503,7 @@ fn test_strip_gaps_via() {
             1,
             &["--test", &go_test("resolve")],
             &[
-                "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `corpusRoot`, `testFiles`, `updateVar`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
+                "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `corpusRoot`, `testFiles`, `update`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
             ],
         );
         same_tree(&top.path, &files);
@@ -1479,7 +1530,7 @@ fn test_strip_gaps_via() {
     let no_paths = reg_in(
         ".",
         &Registry {
-            update_var: SHEETS_VAR.to_owned(),
+            update: sheets_update(),
             converters: vec![Converter {
                 name: "resolve".to_owned(),
                 input: strip_sheet(),
@@ -1593,7 +1644,7 @@ fn test_strip_corpus_entries() {
     let declares = reg_in(
         ".",
         &Registry {
-            update_var: SHEETS_VAR.to_owned(),
+            update: sheets_update(),
             root_package: true,
             types: vec![
                 registry::Type {
@@ -1714,19 +1765,18 @@ fn test_via_of_unnamed_test() {
 
 /// Go: TestStripRegistries. Strip reads every registry in the repository's
 /// testdata/hypercase/ before it removes anything. Registries of the corpus
-/// root that disagree, here on the update variable, or on a test two
-/// packages own, fail it, and so does each registry that can't be read,
-/// such as one that records a field no registry has, and each whose
-/// package has no tests, another corpus root's as well. So does each
-/// language none of whose registries of the corpus root records the
-/// root-package check, here rust's beside a go root package that records
-/// it, and go's and rust's both, in language order, as every reader but an
-/// update refuses them. It names each, and nothing is written.
+/// root that disagree, here on a test two packages own, fail it, and so
+/// does each registry that can't be read, such as one that records a field
+/// no registry has, and each whose package has no tests, another corpus
+/// root's as well. So does each language none of whose registries of the
+/// corpus root records the root-package check, here rust's beside a go
+/// root package that records it, and go's and rust's both, in language
+/// order, as every reader but an update refuses them. It names each, and
+/// nothing is written.
 #[test]
 fn test_strip_registries() {
-    let format_var = strip_registry("format", ".", "FORMAT_UPDATE_GOLDEN");
     let calc = Registry {
-        update_var: SHEETS_VAR.to_owned(),
+        update: sheets_update(),
         suites: vec![registry::Suite {
             probe: Some(true),
             ..suite("calc", "Runs calc.", "sheet")
@@ -1734,7 +1784,7 @@ fn test_strip_registries() {
         ..Registry::default()
     };
     let (format_calc, abc_calc) = (reg_in(".", &calc), reg_in(".", &calc));
-    let recorded = strip_registry("a/b/c", ".", SHEETS_VAR).replacen(
+    let recorded = strip_registry("a/b/c", ".", &sheets_update()).replacen(
         "{\n",
         "{\n  \"harness\": \"a/b/c\",\n",
         1,
@@ -1757,14 +1807,14 @@ fn test_strip_registries() {
     let rust = reg_in(
         ".",
         &Registry {
-            update_var: SHEETS_VAR.to_owned(),
+            update: sheets_update(),
             ..Registry::default()
         },
     );
     let go_unchecked = reg_in(
         ".",
         &Registry {
-            update_var: SHEETS_VAR.to_owned(),
+            update: sheets_update(),
             ..Registry::default()
         },
     );
@@ -1783,14 +1833,7 @@ fn test_strip_registries() {
     );
     // Each case's name, the files it writes, and what strip says.
     type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
-    let table: [Case; 7] = [
-        (
-            "two variables",
-            &[(FORMAT_REG, &format_var)],
-            &[
-                "hypercase strip: the registries of the corpus root . disagree: they record different update variables: FORMAT_UPDATE_GOLDEN, in testdata/hypercase/go/format.json; SHEETS_UPDATE_GOLDEN, in testdata/hypercase/go/..json and testdata/hypercase/go/a~b~c.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.\nNothing was removed. End each disagreement as it says, then run hypercase strip again.\n",
-            ],
-        ),
+    let table: [Case; 6] = [
         (
             "a test twice",
             &[(FORMAT_REG, &format_calc), (ABC_REG, &abc_calc)],
@@ -1803,7 +1846,7 @@ fn test_strip_registries() {
             "a harness",
             &[(ABC_REG, &recorded)],
             &[
-                "hypercase strip: testdata/hypercase/go/a~b~c.json can't be read as a registry: it is not a registry: unknown field `harness`, expected one of `format`, `corpusRoot`, `testFiles`, `updateVar`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 11. Nothing was removed.\n",
+                "hypercase strip: testdata/hypercase/go/a~b~c.json can't be read as a registry: it is not a registry: unknown field `harness`, expected one of `format`, `corpusRoot`, `testFiles`, `update`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 11. Nothing was removed.\n",
             ],
         ),
         (
@@ -1947,7 +1990,7 @@ fn test_strip_root() {
 
     // A registry whose corpus root can't be told, one above the
     // repository's top, is refused, and nothing is written.
-    let above = strip_registry("format", ".", SHEETS_VAR).replacen(
+    let above = strip_registry("format", ".", &sheets_update()).replacen(
         r#""corpusRoot": ".""#,
         r#""corpusRoot": "..""#,
         1,
@@ -1976,7 +2019,7 @@ fn test_strip_root() {
             (&sub_manifest, WORKSPACE_MANIFEST),
             (
                 &corp_reg,
-                &strip_registry("sub/corp", "sub/corp", SHEETS_VAR),
+                &strip_registry("sub/corp", "sub/corp", &sheets_update()),
             ),
             ("sub/corp/testdata/sheet/twice.txtar", TWICE_FULL),
         ],
@@ -2003,7 +2046,7 @@ fn test_strip_root() {
         TWICE_HAND.to_owned(),
     )]));
     strip_fails(&bare.path, "", 1, &[], &[NO_ROOT]);
-    strip_ok(&bare.path, "", &no_var_line("."), &["--root", "."]);
+    strip_ok(&bare.path, "", &no_registry_line("."), &["--root", "."]);
 
     // A directory in no git repository, none from it upward with a .git,
     // has no registries, so strip refuses it, run from it or named with
@@ -2051,7 +2094,7 @@ fn test_strip_other_top() {
     with_tests(&mut files, "testdata/fx");
     files.insert(
         format!("testdata/fx/{}", reg_path(".")),
-        strip_registry(".", ".", SHEETS_VAR),
+        strip_registry(".", ".", &sheets_update()),
     );
     files.insert(
         "testdata/fx/testdata/sheet/twice.txtar".to_owned(),
@@ -2204,7 +2247,7 @@ fn test_strip_rerun_quoted() {
         "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --",
         1,
     );
-    let reg = strip_registry("my corp", "my corp", SHEETS_VAR);
+    let reg = strip_registry("my corp", "my corp", &sheets_update());
     let my_reg = reg_path("my corp");
     let mut files = with(
         &strip_module(),
@@ -2251,7 +2294,8 @@ fn test_strip_rerun_quoted() {
     strip_ok(
         &top.path,
         "",
-        &("testdata/sheet/twice.txtar: removed 2 sections\n".to_owned() + &no_var_line("my corp")),
+        &("testdata/sheet/twice.txtar: removed 2 sections\n".to_owned()
+            + &no_registry_line("my corp")),
         &args,
     );
     const P: &str = "my corp/testdata/sheet/twice.txtar";
@@ -3650,8 +3694,12 @@ fn corpus_roots(top: &str) -> Vec<String> {
 fn strip_toy(dir: &str, roots: &[String]) {
     for r in roots {
         let res = strip_in(dir, "", &["--root", r]);
+        let next = format!(
+            "Next, run {SHEETS_VAR}=1 {} in {TOY_AT}, and again until nothing changes.\n",
+            TEST_COMMAND.rust
+        );
         assert!(
-            res.code == 0 && res.stderr.is_empty() && res.stdout.ends_with(NEXT_LINE),
+            res.code == 0 && res.stderr.is_empty() && res.stdout.ends_with(&next),
             "strip --root {r} exited {}, printing:\n{}{}",
             res.code,
             res.stdout,

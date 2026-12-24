@@ -15,8 +15,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path,
-    revisions, type_name, with_tests,
+    WORKSPACE_MANIFEST, consuming, m_sheet, m_update, module, module_registry, ok, reg_in,
+    reg_path, revisions, type_name, with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
@@ -145,7 +145,7 @@ fn test_page_statements() {
             });
         }
         let reg = Registry {
-            update_var: "M_UPDATE_GOLDEN".to_owned(),
+            update: m_update(),
             root_package: supplied,
             positions: supplied,
             types: vec![csv.clone(), sheet.clone()],
@@ -162,7 +162,7 @@ fn test_page_statements() {
         reg_in(
             ".",
             &Registry {
-                update_var: "M_UPDATE_GOLDEN".to_owned(),
+                update: m_update(),
                 positions,
                 types: vec![sheet.clone()],
                 suites: vec![sheet_suite(

@@ -166,6 +166,10 @@ func regPath(dir string) string {
 	return registry.PathOf(lang.Go, pkg)
 }
 
+// mUpdate is the update the tests' registries record, of a module
+// example.com/m at the repository's top.
+var mUpdate = registry.Update{Dir: root.TopDir(), Command: "M_UPDATE_GOLDEN=1 go test ./..."}
+
 // dirAt is the directory dir of the repository, which root.ParseRepoDir
 // accepts.
 func dirAt(dir string) root.RepoDir {
@@ -178,7 +182,7 @@ func dirAt(dir string) root.RepoDir {
 
 func moduleRegistry() registry.Registry {
 	return registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true,
+		Update: mUpdate, RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{

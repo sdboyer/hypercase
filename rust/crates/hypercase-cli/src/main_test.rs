@@ -17,10 +17,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry;
-use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName};
-use hypercase::internal::root::{self, RepoDir, package_of_file, parse_package, parse_repo_dir};
+use hypercase::internal::registry::{
+    Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName, Update,
+};
+use hypercase::internal::root::{
+    self, RepoDir, package_of_file, parse_package, parse_repo_dir, top_dir,
+};
 use hypercase::internal::{diff, osfs, revmap};
-use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
+use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
 use jenny::fs;
 
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
@@ -155,6 +159,15 @@ pub(crate) fn reg_path(dir: &str) -> String {
     )
 }
 
+/// The update the tests' registries record, of a workspace at the
+/// repository's top. Go: mUpdate.
+pub(crate) fn m_update() -> Update {
+    Update {
+        dir: top_dir(),
+        command: format!("M_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
+    }
+}
+
 /// The directory `dir` of the repository, which parse_repo_dir accepts. Go:
 /// dirAt.
 pub(crate) fn dir_at(dir: &str) -> RepoDir {
@@ -274,7 +287,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
 /// The registry of [`module`]. Go: moduleRegistry.
 pub(crate) fn module_registry() -> Registry {
     Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         root_package: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -570,8 +583,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "732f23b9717c")
-            .replace(&c[1][..12], "437f3809a20e"),
+        &md.replace(&c[0][..12], "1a961fd5c135")
+            .replace(&c[1][..12], "62d5a47a3437"),
     );
 }
 

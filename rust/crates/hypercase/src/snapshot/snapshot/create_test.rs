@@ -506,7 +506,6 @@ fn test_create_registries_disagree() {
     let t = Temps::default();
     let module = new_bare_module(&t);
     let reg = |description: &str| Registry {
-        update_var: UPDATE_VAR.to_owned(),
         flaws: vec![registry::Flaw {
             name: "circular".to_owned(),
             description: description.to_owned(),
@@ -525,7 +524,7 @@ fn test_create_registries_disagree() {
             &cells_sections(),
         ),
         &format!(
-            "the registries of the corpus root \"corp\" disagree: the flaw circular has two different entries:\n  .. in rust: \"A loop.\"\n  ../pkg in rust: \"A cycle.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run {UPDATE_VAR}=1 cargo test --workspace, which rewrites the registry of every package with tests.\nCreate writes nothing until each disagreement is ended, as it says. Each path is from the workspace root, {module}."
+            "the registries of the corpus root \"corp\" disagree: the flaw circular has two different entries:\n  .. in rust: \"A loop.\"\n  ../pkg in rust: \"A cycle.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run {UPDATE_VAR}=1 cargo test --workspace at the repository's top.\nCreate writes nothing until each disagreement is ended, as it says. Each path is from the workspace root, {module}."
         ),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
@@ -545,6 +544,10 @@ fn test_create_root_unchecked() {
     let mut go = Registry {
         corpus_root: introot::parse_repo_dir("corp").unwrap_or_else(|err| panic!("{err}")),
         test_files: TEST_FILES.go.iter().map(|p| p.to_string()).collect(),
+        update: registry::Update {
+            dir: introot::top_dir(),
+            command: format!("{UPDATE_VAR}=1 go test ./..."),
+        },
         ..Registry::default()
     };
     let pkg = introot::parse_package("g").unwrap_or_else(|err| panic!("{err}"));

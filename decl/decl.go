@@ -14,9 +14,12 @@ import (
 // registers with hypercase registers its project.
 type Project struct {
 	// UpdateVar names the environment variable that runs an update. Set to
-	// 1, it makes go test write the goldens instead of comparing them. One
-	// variable covers every corpus in the project, and an update is the
-	// whole module's: UpdateVar=1 go test ./..., at the module root.
+	// 1, it makes go test write the goldens instead of comparing them. An
+	// update is the whole module's, UpdateVar=1 go test ./..., and each
+	// package's registry records where it runs: in the module root, or at
+	// the top of the package's repository where the module root is outside
+	// it. The packages whose updates run in one directory give their
+	// projects one variable, as their registries record one command.
 	UpdateVar string
 	// RenderError renders an error that a test wrote with T.WriteError, or
 	// that a converter's Run returned, for the case's error.txt. It

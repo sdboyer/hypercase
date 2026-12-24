@@ -354,10 +354,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			code = 1
 		}
 	}
-	if d.UpdateVar != "" {
-		fmt.Fprintf(stdout, "Next, run %s=1 go test ./... at the module root, and again until it changes nothing.\n", d.UpdateVar)
+	if len(d.Regs) > 0 {
+		fmt.Fprintf(stdout, "Next, %s, and again until nothing changes.\n", registry.RunUpdates(registry.Updates(d.Regs)))
 	} else {
-		fmt.Fprintf(stdout, "Next, run the project's update over the whole module, at its root, and again until it changes nothing: no registry of %s records the update variable, so strip can't name it.\n", rootName)
+		fmt.Fprintf(stdout, "Next, run the update of each package whose tests run over %s, and again until nothing changes: no registry names %s, so strip can't name the updates.\n", rootName, rootName)
 	}
 	return code
 }

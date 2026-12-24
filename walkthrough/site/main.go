@@ -120,6 +120,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view/page"
+	sheetstutorial "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	gmhtml "github.com/yuin/goldmark/renderer/html"
@@ -1621,7 +1622,7 @@ func (g *gen) renderView(s *step) (view, error) {
 		if err := os.WriteFile(filepath.Join(g.out, filepath.FromSlash(v.report)), report, 0o644); err != nil {
 			return view{}, err
 		}
-		if page, err = g.changeView(rel, r.UpdateVar); err != nil {
+		if page, err = g.changeView(rel, sheetstutorial.Project.UpdateVar); err != nil {
 			return view{}, err
 		}
 		v.how = "two revisions, made as report_test.go makes them: main, then the branch change"

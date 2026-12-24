@@ -190,7 +190,7 @@ func productRegistry() registry.Registry {
 	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
 	return registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, Codes: true,
+		Update: mUpdate, RootPackage: true, Codes: true,
 		Types: []registry.Type{csv, sheet},
 		Converters: []registry.Converter{{
 			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.Type, Product: sheet.Type,

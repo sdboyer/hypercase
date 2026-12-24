@@ -672,7 +672,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 func TestViewFlawTwoLanguages(t *testing.T) {
 	t.Parallel()
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"}, Flaws: moduleRegistry().Flaws}
+	other := registry.Registry{Update: mUpdate, RootPackage: true, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"}, Flaws: moduleRegistry().Flaws}
 	files["tests/corpus.rs"] = "// A rust package.\n"
 	files[registry.PathOf("rust", dirAt("."))] = string(other.Marshal())
 	g := gittest.New(t)

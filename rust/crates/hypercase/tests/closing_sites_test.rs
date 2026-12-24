@@ -1311,7 +1311,7 @@ const PASSTHROUGH: &[&str] = &[
 /// bytes into a string, where Go's flows read only a call's arguments: what
 /// a call of one returns is what its arguments give at that call, and not
 /// what every call's give.
-const CONVERSIONS: &[&str] = &["internal::utf8::to_string"];
+const CONVERSIONS: &[&str] = &["internal::utf8::to_string", "perturbations::trim_newline"];
 
 /// The crates outside hypercase a path may name.
 fn external(first: &str) -> bool {
@@ -2360,12 +2360,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],
@@ -2457,6 +2457,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "finding {} in the package's repository: {err}",
                 "the corpus root's path from the top of the package's repository, which can't be read",
+            ),
+            (
+                "error",
+                "finding the repository of the workspace root: {err}",
+                "the git repository of the workspace root, which can't be found",
+            ),
+            (
+                "error",
+                "finding the workspace root in the package's repository: {err}",
+                "the workspace root's path from the top of the package's repository, which can't be read",
             ),
         ],
     ),
@@ -2976,12 +2986,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
                 "a converter used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
                 "a converter used by a path other than its owner's, in the root-package check",
             ),
         ],

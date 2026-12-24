@@ -67,7 +67,7 @@ $ go test  # chain-a
           description:
             .: "Imports the export as a script, as its import/ tree says."
             ./b: "Imports the export."
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -94,7 +94,7 @@ $ go test  # chain-a
           input:
             .: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export)
             ./b: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -121,7 +121,7 @@ $ go test  # chain-a
           product:
             .: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)
             ./b: *hypercase_test.Parsed (*github.com/sdboyer/hypercase_test.Parsed)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -148,7 +148,7 @@ $ go test  # chain-a
           file:
             .: true
             ./b: false
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -175,7 +175,7 @@ $ go test  # chain-a
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why." (inputs: positions)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -202,7 +202,7 @@ $ go test  # chain-a
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why the importer errs on the export." (inputs: all)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -229,7 +229,7 @@ $ go test  # chain-a
           productFiles:
             .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
             ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -256,7 +256,7 @@ $ go test  # chain-a
           productFiles:
             .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
             ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: all), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -286,7 +286,7 @@ $ go test  # chain-a
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why." (inputs: positions)
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices
@@ -313,7 +313,7 @@ $ go test  # chain-a
           description:
             .: "Parses the script, as its parse/ tree says."
             ./b: "Parses."
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     what ran, in order:
         import ran
         parse ran on prices

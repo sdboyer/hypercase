@@ -116,7 +116,7 @@ func TestFixtureView(t *testing.T) {
 		{"no registry at the outer top", map[string]string{}},
 		{"a registry at the outer top naming the top", map[string]string{
 			"outer_test.go":                "package outer_test\n",
-			"testdata/hypercase/go/..json": string(registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}}.Marshal()),
+			"testdata/hypercase/go/..json": string(registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal()),
 		}},
 	} {
 		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {

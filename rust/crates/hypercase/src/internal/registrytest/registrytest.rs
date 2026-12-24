@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::internal::json;
 use crate::internal::registry::{
     Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
-    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type, TypeName,
+    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type, TypeName, Update,
 };
 use crate::internal::root::parse_repo_dir;
 
@@ -73,7 +73,7 @@ impl Populated for Registry {
             format: 1,
             corpus_root: parse_repo_dir("x").expect("x is a directory of a repository"),
             test_files: vec!["x".to_owned()],
-            update_var: "x".to_owned(),
+            update: Update::populated(),
             root_package: true,
             codes: true,
             positions: true,
@@ -84,6 +84,15 @@ impl Populated for Registry {
             converters: vec![Converter::populated()],
             suites: vec![Suite::populated()],
             checks: Some(vec![Check::populated()]),
+        }
+    }
+}
+
+impl Populated for Update {
+    fn populated() -> Update {
+        Update {
+            dir: parse_repo_dir("x").expect("x is a directory of a repository"),
+            command: "x".to_owned(),
         }
     }
 }

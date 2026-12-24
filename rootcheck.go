@@ -175,13 +175,13 @@ func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 				theirs, ok := owned[p.Corpus]
 				switch {
 				case !ok:
-					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, p.Corpus, user,
-						owner, name, p.Corpus, user, name, p.Corpus, r.updateCmd())
+						owner, name, p.Corpus, user, name, p.Corpus, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				case !slices.Equal(mine, theirs):
-					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, user,
-						user, name, p.Corpus, owner, owner, user, r.updateCmd())
+						user, name, p.Corpus, owner, owner, user, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				}
 			}
 		}
@@ -335,7 +335,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
 			continue
 		}
 		first := ""
@@ -344,8 +344,22 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		} else if len(ls) > 1 {
 			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
 	}
+}
+
+// rootUpdates says to run the updates that write the registries of the
+// corpus root, d's, after hypercase strip removes them: the package's own
+// update, whose registry a normal run may not have yet, then each other
+// update d's registries record.
+func (r *runner) rootUpdates(d *registry.Declared) string {
+	us := []registry.Update{r.ownUpdate()}
+	for _, u := range registry.Updates(d.Regs) {
+		if !slices.Contains(us, u) {
+			us = append(us, u)
+		}
+	}
+	return registry.RunUpdates(us)
 }
 
 // stripKeeps returns the gap that keeps hypercase strip, run without

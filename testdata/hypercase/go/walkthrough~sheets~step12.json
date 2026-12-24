@@ -1,10 +1,13 @@
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "walkthrough/sheets/step12",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "update": {
+    "dir": "walkthrough/sheets",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": true,
   "codes": true,
   "positions": true,

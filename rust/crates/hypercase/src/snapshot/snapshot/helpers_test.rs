@@ -20,7 +20,7 @@ use crate::internal::root as introot;
 use crate::internal::testutil::TempDir;
 use crate::internal::txtar;
 use crate::root::{self, Corpus};
-use crate::toolchain::{LANG, TEST_FILES};
+use crate::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
 
 /// The tests' update variable, which none of them sets but
 /// test_create_during_update and test_rewrite_during_update, each in a
@@ -161,9 +161,10 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
 /// Writes `g` as the Rust registry of the package directory `pkg` over the
 /// corpus root `rel`, a slash path from the package's workspace root, which
 /// it makes, where the package's run writes it, at the top of the
-/// workspace's repository, recording the corpus root's path from there and
-/// Rust's test file patterns, and gives the package its tests when `tested`
-/// is set. It returns the registry's path. Go: writeRegistryOf.
+/// workspace's repository, recording the corpus root's path from there,
+/// Rust's test file patterns and the update of the package's workspace, and
+/// gives the package its tests when `tested` is set. It returns the
+/// registry's path. Go: writeRegistryOf.
 pub(super) fn write_registry_of(pkg: &str, rel: &str, g: &Registry, tested: bool) -> String {
     let mut g = g.clone();
     let module = introot::workspace(pkg).unwrap_or_else(|err| panic!("{err}"));
@@ -174,6 +175,11 @@ pub(super) fn write_registry_of(pkg: &str, rel: &str, g: &Registry, tested: bool
         .unwrap_or_else(|err| panic!("{err}"));
     let at = introot::parse_package(&introot::rel(&top, pkg)).unwrap_or_else(|err| panic!("{err}"));
     g.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+    g.update = registry::Update {
+        dir: introot::parse_repo_dir(&introot::rel(&top, &module))
+            .unwrap_or_else(|err| panic!("{err}")),
+        command: format!("{UPDATE_VAR}=1 {}", TEST_COMMAND.rust),
+    };
     let p = join(&top, &registry::path_of(LANG.rust, &at));
     write_file(&p, &g.marshal());
     if tested {

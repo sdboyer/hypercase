@@ -1,5 +1,5 @@
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/tutorial/step09",
   "testFiles": [
     "tests/evaluate_test.rs",
@@ -7,7 +7,10 @@
     "tests/report_test.rs",
     "tests/report_test/main.rs"
   ],
-  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "update": {
+    "dir": "rust/crates/hypercase/walkthrough/sheets",
+    "command": "SHEETS_UPDATE_GOLDEN=1 cargo test --workspace"
+  },
   "rootPackage": true,
   "codes": false,
   "positions": false,

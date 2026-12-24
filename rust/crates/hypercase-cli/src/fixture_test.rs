@@ -11,6 +11,7 @@ use hypercase::internal::registry::{
 use hypercase::toolchain::MANIFEST;
 
 use crate::main_test::{mapped, reg_in, reg_path, with_tests};
+use crate::strip_test::sheets_update;
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -174,7 +175,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             reg_in(
                 "step09",
                 &Registry {
-                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    update: sheets_update(),
                     root_package: true,
                     codes: true,
                     positions: true,
@@ -203,7 +204,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             reg_in(
                 "step09",
                 &Registry {
-                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    update: sheets_update(),
                     codes: true,
                     positions: true,
                     issue_links: links.clone(),
@@ -220,7 +221,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             reg_in(
                 "step09",
                 &Registry {
-                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    update: sheets_update(),
                     codes: true,
                     positions: true,
                     issue_links: links,

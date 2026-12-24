@@ -9,11 +9,10 @@ use jenny::quote::quote;
 
 use super::{
     Converter, Flaw, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
-    SetFailure, Suite, Type, TypeName, read_set,
+    SetFailure, Suite, Type, TypeName, Update, read_set,
 };
 use crate::archive::{InputId, TestId};
-use crate::internal::root::{Harness, RepoDir};
-use crate::toolchain::{TEST_COMMAND, WORKSPACE};
+use crate::internal::root::{Harness, RepoDir, top_dir};
 
 /// What the registries of one corpus root declare, merged once. Every rule
 /// of which registry's entry applies is decided here, and every reader of
@@ -31,9 +30,6 @@ use crate::toolchain::{TEST_COMMAND, WORKSPACE};
 /// Declared.
 #[derive(Clone, Debug, Default)]
 pub struct Declared {
-    /// The project's update variable, which every registry that records
-    /// one records alike, or "" where none records one.
-    pub update_var: String,
     /// The registries, in their packages' order.
     pub regs: Vec<Reg>,
     /// The corpus roots the repository's registries name, as [`Set::roots`]
@@ -525,9 +521,10 @@ pub fn read_declared(
 
 /// Merges a set's registries, and refuses them with [`Disagreements`] where
 /// they disagree. It checks, in this order:
-///   - that every registry records one update variable. Where they record
-///     two or more, that is the one disagreement it gives, since the fix of
-///     every other names the update;
+///   - that the registries of one language whose updates run in one
+///     directory record one command, as [`update_commands`] words it. Where
+///     they record two or more, those are the only disagreements it gives,
+///     since the fix of every other says to run each registry's update;
 ///   - that each test, by its name and language, belongs to one package:
 ///     as a suite or a converter it owns, or, to every package that uses it
 ///     together, as a converter no package owns;
@@ -547,35 +544,18 @@ pub fn read_declared(
 ///
 /// Go: Declare.
 pub fn declare(s: Set) -> Result<Declared, Disagreements> {
-    if let Some(e) = update_vars(&s.regs) {
-        return Err(Disagreements(vec![e]));
+    let es = update_commands(&s.regs);
+    if !es.is_empty() {
+        return Err(Disagreements(es));
     }
-    let update_var = s
-        .regs
-        .iter()
-        .map(|g| g.registry.update_var.as_str())
-        .find(|v| !v.is_empty())
-        .unwrap_or_default()
-        .to_owned();
     let mut d = Declared {
-        update_var,
         regs: s.regs,
         roots: s.roots,
         ..Declared::default()
     };
-    // The update's command, or, where no registry records the update
-    // variable, the update named with none, as strip names it.
-    let update = if d.update_var.is_empty() {
-        format!("the project's update over the whole {}", WORKSPACE.rust)
-    } else {
-        format!("{}=1 {}", d.update_var, TEST_COMMAND.rust)
-    };
-    let stale = format!(
-        "If they register one declaration already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
-    );
     let mut es = Vec::new();
     es.extend(d.declare_tests());
-    es.extend(d.declare_corpora(&update, &stale));
+    es.extend(d.declare_corpora());
     let differ;
     (d.flaws, differ) = alike(&d.regs, |r| &r.flaws, |f| &f.name);
     for name in &differ {
@@ -585,7 +565,6 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
             &d.flaws,
             |f| &f.name,
             |f| &f.description,
-            &stale,
         ));
     }
     let differ;
@@ -597,45 +576,97 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
             &d.properties,
             |p| &p.name,
             |p| &p.description,
-            &stale,
         ));
     }
-    es.extend(d.converter_entries(&stale));
-    es.extend(d.declare_spellings(&update));
-    es.extend(d.test_kinds(&update));
-    es.extend(d.relate_types(&update));
+    es.extend(d.converter_entries());
+    es.extend(d.declare_spellings());
+    es.extend(d.test_kinds());
+    es.extend(d.relate_types());
     if !es.is_empty() {
         return Err(Disagreements(es));
     }
     Ok(d)
 }
 
-/// Refuses registries that record different update variables. A registry
-/// that records none, which no update writes, differs from none. Go:
-/// updateVars.
-fn update_vars(regs: &[Reg]) -> Option<Disagreement> {
-    // update variable → the registries that record it
-    let mut vars: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+/// Refuses the registries of one language whose updates run in one
+/// directory but record different commands. The packages there are of one
+/// module, or one workspace, which has one update, rewriting each of their
+/// registries: with two, each rewrites only the registries that record it,
+/// and the tests of the others fail. Go: updateCommands.
+fn update_commands(regs: &[Reg]) -> Vec<Disagreement> {
+    // where updates run → each command → the registries that record it
+    let mut commands: BTreeMap<(&str, &RepoDir), BTreeMap<&str, Vec<String>>> = BTreeMap::new();
     for g in regs {
-        let v = g.registry.update_var.as_str();
-        if !v.is_empty() {
-            vars.entry(v).or_default().push(g.path());
+        let u = &g.registry.update;
+        commands
+            .entry((g.lang.as_str(), &u.dir))
+            .or_default()
+            .entry(u.command.as_str())
+            .or_default()
+            .push(g.path());
+    }
+    let mut es = Vec::new();
+    for ((lang, dir), cs) in &commands {
+        if cs.len() < 2 {
+            continue;
+        }
+        let each: Vec<String> = cs
+            .iter()
+            .map(|(c, paths)| format!("{c}, in {}", and_list(paths)))
+            .collect();
+        let at = if **dir == top_dir() {
+            "at the repository's top".to_owned()
+        } else {
+            format!("in {dir}")
+        };
+        es.push(Disagreement {
+            fact: format!(
+                "the {lang} registries whose updates run {at} record different commands: {}.",
+                each.join("; ")
+            ),
+            fix: "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.".to_owned(),
+        });
+    }
+    es
+}
+
+/// The updates `regs` record, each once, in the order of the first
+/// registry that records it. Each registry records the update its
+/// language's run works out, so registries of other languages, or of other
+/// modules, record other updates. Go: Updates.
+pub fn updates(regs: &[Reg]) -> Vec<Update> {
+    let mut us: Vec<Update> = Vec::new();
+    for g in regs {
+        if !us.contains(&g.registry.update) {
+            us.push(g.registry.update.clone());
         }
     }
-    if vars.len() < 2 {
-        return None;
-    }
-    let each: Vec<String> = vars
-        .iter()
-        .map(|(v, paths)| format!("{v}, in {}", and_list(paths)))
-        .collect();
-    Some(Disagreement {
-        fact: format!(
-            "they record different update variables: {}.",
-            each.join("; ")
-        ),
-        fix: "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.".to_owned(),
-    })
+    us
+}
+
+/// Says to run updates, as a fix says it: run, then each update, as
+/// [`Update`]'s Display names it, in their order. Go: RunUpdates.
+pub fn run_updates(us: &[Update]) -> String {
+    let each: Vec<String> = us.iter().map(Update::to_string).collect();
+    format!("run {}", and_list(&each))
+}
+
+/// Says how to rewrite `regs`, the registries a fix names, where one of
+/// them is stale: by each registry's own update. Go: Rewrite.
+pub fn rewrite(regs: &[Reg]) -> String {
+    format!(
+        "Each registry's update rewrites it: {}.",
+        run_updates(&updates(regs))
+    )
+}
+
+/// The fix of two entries that differ, of `regs`, the registries that list
+/// them, where one of the registries is stale. Go: stale.
+fn stale(regs: &[Reg]) -> String {
+    format!(
+        "If they register one declaration already, a registry is stale. {}",
+        rewrite(regs)
+    )
 }
 
 impl Declared {
@@ -807,11 +838,9 @@ impl Declared {
     /// the corpus of suites over the raw input view in some languages and
     /// not in others, and each whose type has different descriptions in
     /// different languages; and each perturbation, in a language, that no
-    /// package of that language owns, or that more than one does. `update`
-    /// is the update's command, or the update named, and `stale` what the
-    /// fix of two entries that differ says of a registry that is stale. Go:
+    /// package of that language owns, or that more than one does. Go:
     /// declareCorpora.
-    fn declare_corpora(&mut self, update: &str, stale: &str) -> Vec<Disagreement> {
+    fn declare_corpora(&mut self) -> Vec<Disagreement> {
         /// One way the registries of a language declare a directory: its
         /// words, as the disagreement shows them, its type, `None` for the
         /// raw input view, and the registries that declare it so, each a
@@ -875,18 +904,22 @@ impl Declared {
         // The disagreement of a directory's entries that differ.
         let two_types = |dir: &str, entries: &[&DirEntry]| {
             let mut lines = Vec::new();
+            let mut regs = Vec::new();
             let mut raw = false;
             for e in entries {
                 lines.push(format!("  {}: {}", reg_names(&e.pkgs), e.words));
+                regs.extend(e.pkgs.iter().cloned());
                 raw = raw || e.r#type.is_none();
             }
             let fix = if raw {
                 format!(
-                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. {}",
+                    rewrite(&regs)
                 )
             } else {
                 format!(
-                    "Declare the type once, in a package the others import, and register that declaration. {stale}"
+                    "Declare the type once, in a package the others import, and register that declaration. {}",
+                    stale(&regs)
                 )
             };
             Disagreement {
@@ -943,7 +976,13 @@ impl Declared {
                         lines.join("\n")
                     ),
                     fix: format!(
-                        "Describe the type alike in every language. If the code describes it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                        "Describe the type alike in every language. If the code describes it alike already, a registry is stale. {}",
+                        rewrite(
+                            &typed
+                                .iter()
+                                .flat_map(|(e, _)| e.pkgs.iter().cloned())
+                                .collect::<Vec<_>>()
+                        )
                     ),
                 });
                 continue;
@@ -1081,9 +1120,9 @@ fn entries_differ<T>(
     listed: &[Listed<T>],
     name_of: impl Fn(&T) -> &String,
     description: impl Fn(&T) -> &String,
-    stale: &str,
 ) -> Disagreement {
     let mut lines = Vec::new();
+    let mut regs = Vec::new();
     let mut langs = BTreeSet::new();
     for l in listed.iter().filter(|l| name_of(&l.entry) == name) {
         lines.push(format!(
@@ -1091,8 +1130,10 @@ fn entries_differ<T>(
             reg_names(&l.packages),
             quote(description(&l.entry))
         ));
+        regs.extend(l.packages.iter().cloned());
         langs.extend(l.packages.iter().map(|g| g.lang.as_str()));
     }
+    let stale = stale(&regs);
     let fix = if langs.len() > 1 {
         format!(
             "Declare the {kind} alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {stale}"
@@ -1115,16 +1156,16 @@ impl Declared {
     /// Refuses each converter, by its name and language, that the
     /// registries that own or use it list otherwise, in one of
     /// [`CONVERTER_FIELDS`]. Go: converterEntries.
-    fn converter_entries(&self, stale: &str) -> Vec<Disagreement> {
-        // test → each registry's entry, and its package, in the packages'
+    fn converter_entries(&self) -> Vec<Disagreement> {
+        // test → each registry's entry, and its registry, in the packages'
         // order
-        let mut by_id: BTreeMap<TestId, Vec<(&Harness, &Converter)>> = BTreeMap::new();
+        let mut by_id: BTreeMap<TestId, Vec<(&Reg, &Converter)>> = BTreeMap::new();
         for g in &self.regs {
             for l in &g.registry.converters {
                 by_id
                     .entry(TestId::new(&l.name, &g.lang))
                     .or_default()
-                    .push((&g.package, l));
+                    .push((g, l));
             }
         }
         let mut es = Vec::new();
@@ -1136,11 +1177,11 @@ impl Declared {
                 // each value, in the order the packages first give it, with
                 // the packages that give it
                 let mut values: Vec<(String, Vec<String>)> = Vec::new();
-                for (pkg, l) in entries {
+                for (g, l) in entries {
                     let v = (f.value)(l);
                     match values.iter_mut().find(|(w, _)| *w == v) {
-                        Some((_, pkgs)) => pkgs.push(pkg_name(pkg)),
-                        None => values.push((v, vec![pkg_name(pkg)])),
+                        Some((_, pkgs)) => pkgs.push(pkg_name(&g.package)),
+                        None => values.push((v, vec![pkg_name(&g.package)])),
                     }
                 }
                 if values.len() < 2 {
@@ -1167,7 +1208,13 @@ impl Declared {
                     blocks.join("\n")
                 ),
                 fix: format!(
-                    "Every package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {stale}"
+                    "Every package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {}",
+                    stale(
+                        &entries
+                            .iter()
+                            .map(|(g, _)| (*g).clone())
+                            .collect::<Vec<_>>()
+                    )
                 ),
             });
         }
@@ -1240,9 +1287,9 @@ impl Declared {
     /// Refuses each type of a language, by its path, that the language's
     /// registries spell more than one way: a language spells each of its
     /// types one way, as its registries record it, but for the raw input
-    /// view, which a suite's input records as [`RAW_INPUT`]. `update` is the
-    /// update's command, or the update named. Go: declareSpellings.
-    fn declare_spellings(&self, update: &str) -> Vec<Disagreement> {
+    /// view, which a suite's input records as [`RAW_INPUT`]. Go:
+    /// declareSpellings.
+    fn declare_spellings(&self) -> Vec<Disagreement> {
         /// One spelling of a type, and the registries that spell it so.
         struct Spelled<'a> {
             spelling: &'a str,
@@ -1292,7 +1339,12 @@ impl Declared {
                     lines.join("\n")
                 ),
                 fix: format!(
-                    "A registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    "A registry is stale. {}",
+                    rewrite(
+                        &sps.iter()
+                            .flat_map(|sp| sp.regs.iter().cloned())
+                            .collect::<Vec<_>>()
+                    )
                 ),
             });
         }
@@ -1324,9 +1376,8 @@ impl Declared {
     /// suite in some and a converter in others: a test of one name is one
     /// test, which each language runs. A disagreement lists the languages in
     /// the order of the registries of the tests' owners, or of their first
-    /// users. `update` is the update's command, or the update named. Go:
-    /// testKinds.
-    fn test_kinds(&self, update: &str) -> Vec<Disagreement> {
+    /// users. Go: testKinds.
+    fn test_kinds(&self) -> Vec<Disagreement> {
         let mut es = Vec::new();
         for (name, ts) in self.by_name() {
             if ts.iter().all(|t| t.kind() == ts[0].kind()) {
@@ -1345,7 +1396,12 @@ impl Declared {
                     lines.join("\n")
                 ),
                 fix: format!(
-                    "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. {}",
+                    rewrite(
+                        &ts.iter()
+                            .flat_map(|t| t.regs().into_iter().cloned())
+                            .collect::<Vec<_>>()
+                    )
                 ),
             });
         }
@@ -1363,15 +1419,17 @@ impl Declared {
     /// to one type are one node. A test that is a suite in one language and a
     /// converter in another relates nothing, as [`Declared::test_kinds`]
     /// refuses it. It refuses each node that would have two types of one
-    /// language, the raw input view being a type of every language. `update` is
-    /// the update's command, or the update named. Go: relateTypes.
-    fn relate_types(&mut self, update: &str) -> Vec<Disagreement> {
+    /// language, the raw input view being a type of every language. The fix
+    /// of a node it refuses names the updates of the registries whose
+    /// directories and tests relate its types. Go: relateTypes.
+    fn relate_types(&mut self) -> Vec<Disagreement> {
         /// A name the project gives that relates types of more than one
-        /// language: what it is, as a disagreement says, and its type in each
-        /// language, by language.
+        /// language: what it is, as a disagreement says, its type in each
+        /// language, by language, and the registries that give it.
         struct Relation {
             what: String,
             members: Vec<(String, TypeKey)>,
+            regs: Vec<Reg>,
         }
         // Each type, by its key, in the order first named, with its type in
         // each language: one for a language's type, and each language's
@@ -1409,7 +1467,8 @@ impl Declared {
         let mut rels: Vec<Relation> = Vec::new();
         let mut relate = |parent: &mut BTreeMap<TypeKey, TypeKey>,
                           what: String,
-                          members: Vec<(String, TypeKey)>| {
+                          members: Vec<(String, TypeKey)>,
+                          regs: Vec<Reg>| {
             if members.len() < 2 {
                 return;
             }
@@ -1419,7 +1478,11 @@ impl Declared {
                     parent.insert(b, a);
                 }
             }
-            rels.push(Relation { what, members });
+            rels.push(Relation {
+                what,
+                members,
+                regs,
+            });
         };
         for c in &self.corpora {
             let mut ms = Vec::new();
@@ -1435,7 +1498,12 @@ impl Declared {
                 );
                 ms.push((lt.lang.clone(), k));
             }
-            relate(&mut parent, format!("the corpus directory {}", c.dir), ms);
+            relate(
+                &mut parent,
+                format!("the corpus directory {}", c.dir),
+                ms,
+                c.packages.clone(),
+            );
         }
         for t in &self.tests {
             let (k, n) = input_key(t);
@@ -1452,20 +1520,28 @@ impl Declared {
             ts.sort_by(|a, b| a.id.lang().cmp(b.id.lang()));
             let mut ins = Vec::new();
             let mut outs = Vec::new();
+            let mut regs: Vec<Reg> = Vec::new();
             for t in &ts {
                 ins.push((t.id.lang().to_owned(), input_key(t).0));
                 if let Some((k, _)) = product_key(t) {
                     outs.push((t.id.lang().to_owned(), k));
                 }
+                regs.extend(t.regs().into_iter().cloned());
             }
             if ins.iter().any(|(_, k)| !k.raw) {
                 relate(
                     &mut parent,
                     format!("the {} {name}'s input", ts[0].kind()),
                     ins,
+                    regs.clone(),
                 );
             }
-            relate(&mut parent, format!("the converter {name}'s product"), outs);
+            relate(
+                &mut parent,
+                format!("the converter {name}'s product"),
+                outs,
+                regs,
+            );
         }
         // Names a type of a language, or a raw input view.
         let type_of = |k: &TypeKey| -> String {
@@ -1515,9 +1591,12 @@ impl Declared {
                 two.push(format!("in {l}, {}", and_list(&names)));
             }
             if !two.is_empty() {
-                let lines: Vec<String> = rels
+                let node: Vec<&Relation> = rels
                     .iter()
                     .filter(|rel| find(&parent, &rel.members[0].1) == *r)
+                    .collect();
+                let lines: Vec<String> = node
+                    .iter()
                     .map(|rel| {
                         let each: Vec<String> = rel
                             .members
@@ -1527,6 +1606,10 @@ impl Declared {
                         format!("  {}: {}", rel.what, each.join(", "))
                     })
                     .collect();
+                let regs: Vec<Reg> = node
+                    .iter()
+                    .flat_map(|rel| rel.regs.iter().cloned())
+                    .collect();
                 es.push(Disagreement {
                     fact: format!(
                         "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
@@ -1534,7 +1617,8 @@ impl Declared {
                         lines.join("\n")
                     ),
                     fix: format!(
-                        "Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                        "Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. {}",
+                        rewrite(&regs)
                     ),
                 });
                 continue;

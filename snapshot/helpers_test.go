@@ -86,9 +86,10 @@ func writeRegistry(t *testing.T, pkg, rel string) {
 // writeRegistryOf writes g as the Go registry of the package directory
 // pkg over the corpus root rel, a slash path from the package's module
 // root, which it makes, where the package's run writes it, at the top of
-// the module's repository, recording the corpus root's path from there
-// and Go's test file pattern, with the package's _test.go file when
-// tested is set. It returns the registry's path.
+// the module's repository, recording the corpus root's path from there,
+// Go's test file pattern and the update of the package's module, with the
+// package's _test.go file when tested is set. It returns the registry's
+// path.
 func writeRegistryOf(t *testing.T, pkg, rel string, g registry.Registry, tested bool) string {
 	t.Helper()
 	mod, err := introot.Module(pkg)
@@ -111,6 +112,10 @@ func writeRegistryOf(t *testing.T, pkg, rel string, g registry.Registry, tested 
 		t.Fatal(err)
 	}
 	g.TestFiles = []string{introot.TestFiles}
+	if g.Update.Dir, err = introot.ParseRepoDir(introot.Rel(top, mod)); err != nil {
+		t.Fatal(err)
+	}
+	g.Update.Command = updateVar + "=1 go test ./..."
 	p := filepath.Join(top, filepath.FromSlash(registry.PathOf(lang.Go, at)))
 	writeFile(t, p, g.Marshal())
 	if tested {

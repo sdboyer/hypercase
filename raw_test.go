@@ -118,7 +118,7 @@ func TestRawCorpusOfType(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.passes(s.update("raw-pkg-a"))
 	s.passes(s.run("b", "pkg-b", true))
-	const fix = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
+	const fix = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top."
 	const fact = "the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:\n  . in go: the raw input view, raw, which a suite's Corpus names\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "
 	s.fails(s.normal("raw-pkg-a"), fact, fix)
 	s.fails(s.run("b", "pkg-b", false), fact, fix)
