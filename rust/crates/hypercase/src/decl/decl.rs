@@ -65,10 +65,13 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 #[derive(Clone)]
 pub struct Project {
     /// The environment variable that runs an update. Set to 1, it makes
-    /// the corpus tests write the goldens instead of comparing them. One
-    /// variable covers every corpus in the project, and an update is the
-    /// whole workspace's: `<UpdateVar>=1 cargo test`, at the workspace
-    /// root.
+    /// the corpus tests write the goldens instead of comparing them. An
+    /// update is the whole workspace's, `<UpdateVar>=1 cargo test
+    /// --workspace`, and each package's registry records where it runs: in
+    /// the workspace root, or at the top of the package's repository where
+    /// the workspace root is outside it. The packages whose updates run in
+    /// one directory give their projects one variable, as their registries
+    /// record one command.
     pub update_var: UpdateVar,
     /// Renders an error that a test wrote with
     /// [`T::write_error`](crate::T::write_error), or that a converter's run

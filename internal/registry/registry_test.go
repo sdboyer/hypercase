@@ -38,10 +38,10 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // checks by name, keeps a cross-check's tests, by name or by pattern, in
 // their order and sorts its files, and records whether each suite has a
 // probe. A registry the update couldn't have written is refused: one
-// that records no corpus root, or test file patterns the update couldn't have
-// written, one that records no update, or one with no command or a command
-// of more than one line, one whose paths it couldn't have planned, that records an
-// Inputs registration refuses, that lists a corpus check twice, that
+// that records no corpus root, or test file patterns the update couldn't
+// have written, one that records no update, or one with no directory, no
+// command or a command of more than one line, one whose paths it couldn't
+// have planned, that records an Inputs registration refuses, that lists a corpus check twice, that
 // names a corpus's directory registration refuses, or that doesn't say
 // whether a suite has a probe.
 func TestParse(t *testing.T) {
@@ -152,22 +152,40 @@ func TestParse(t *testing.T) {
 		}
 	}
 	// A registry without "update" is refused, as one whose update is null
-	// or records nothing is, and one whose update's directory isn't a clean
-	// slash path from the repository's top is no registry.
-	for _, update := range []any{nil, map[string]any{}, map[string]any{"command": "X=1 go test ./..."}, "absent"} {
+	// or records nothing is, and one whose update lacks its directory, or
+	// its command, is refused for that, each key absent or null alike. One
+	// whose update's directory isn't a clean slash path from the
+	// repository's top is no registry.
+	const (
+		noUpdate  = "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
+		noDir     = "the registry records its update with no directory, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
+		noCommand = "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
+	)
+	for _, tt := range []struct {
+		update any
+		want   string
+	}{
+		{"absent", noUpdate},
+		{nil, noUpdate},
+		{map[string]any{}, noUpdate},
+		{map[string]any{"dir": nil, "command": nil}, noUpdate},
+		{map[string]any{"command": "X=1 go test ./..."}, noDir},
+		{map[string]any{"dir": nil, "command": "X=1 go test ./..."}, noDir},
+		{map[string]any{"dir": "m"}, noCommand},
+		{map[string]any{"dir": "m", "command": nil}, noCommand},
+	} {
 		var m map[string]any
 		if err := json.Unmarshal(now.Marshal(), &m); err != nil {
 			t.Fatal(err)
 		}
 		delete(m, "update")
-		if update != "absent" {
-			m["update"] = update
+		if tt.update != "absent" {
+			m["update"] = tt.update
 		}
-		const want = "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
 		if data, err := json.Marshal(m); err != nil {
 			t.Fatal(err)
-		} else if _, err := Parse(data); err == nil || err.Error() != want {
-			t.Errorf("a registry whose update is %v: got %v, want %q", update, err, want)
+		} else if _, err := Parse(data); err == nil || err.Error() != tt.want {
+			t.Errorf("a registry whose update is %v: got %v, want %q", tt.update, err, tt.want)
 		}
 	}
 	for _, dir := range []string{"", "../m", "/m", "m/"} {

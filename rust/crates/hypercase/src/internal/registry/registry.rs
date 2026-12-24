@@ -112,12 +112,13 @@ pub struct Update {
 }
 
 /// What an update's JSON records, as serde's derive decodes it: each key
-/// absent leaves its field at its default.
+/// absent, or null, leaves its field at its default, as Go's decoding
+/// leaves a field it reads null into.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct UpdateFields {
-    dir: RepoDir,
-    command: String,
+    dir: Option<RepoDir>,
+    command: Option<String>,
 }
 
 /// Null decodes as no update, the default Update, as Go's decoding leaves
@@ -126,8 +127,8 @@ impl<'de> Deserialize<'de> for Update {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Update, D::Error> {
         let f = Option::<UpdateFields>::deserialize(d)?.unwrap_or_default();
         Ok(Update {
-            dir: f.dir,
-            command: f.command,
+            dir: f.dir.unwrap_or_default(),
+            command: f.command.unwrap_or_default(),
         })
     }
 }
@@ -857,13 +858,18 @@ impl Registry {
 }
 
 /// A registry that records no update, and an update the update couldn't
-/// have written, whose command is empty or more than one line. Go:
-/// checkUpdate.
+/// have written, with no directory, or a command that is empty or more
+/// than one line. Go: checkUpdate.
 fn check_update(r: &Registry) -> Result<(), jenny::Error> {
     let u = &r.update;
-    if u.dir == RepoDir::default() {
+    if *u == Update::default() {
         return Err(jenny::Error::new(
             "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command",
+        ));
+    }
+    if u.dir == RepoDir::default() {
+        return Err(jenny::Error::new(
+            "the registry records its update with no directory, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command",
         ));
     }
     if u.command.is_empty() {

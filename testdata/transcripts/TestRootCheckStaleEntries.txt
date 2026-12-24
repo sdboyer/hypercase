@@ -111,3 +111,32 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
+$ edit testdata/hypercase/go/b.json  # b's registry records another update command, run where the root package's is, which b's code doesn't
+$ go test  # pkg-a-circular
+    the registries of the module-root corpus disagree: the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.
+        Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a-circular
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ go test  # pkg-a-circular
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS

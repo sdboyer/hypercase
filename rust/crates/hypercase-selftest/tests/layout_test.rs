@@ -578,6 +578,44 @@ fn test_run_update_dir() {
     s.finish();
 }
 
+/// Where the workspace root is in no repository, as above the top of the
+/// package's repository where no directory has a .git, the registry
+/// records the top, as where the workspace root is in another repository.
+/// Here the package x/p and its corpus root x/other lie in a repository
+/// whose top is x, and no directory from the workspace root upward has a
+/// .git. Go: TestRunUpdateDirNoRepository.
+#[test]
+fn test_run_update_dir_no_repository() {
+    let mut s = sandbox("TestRunUpdateDirNoRepository", "basic");
+    s.remove(".git", "the workspace root is in no repository");
+    s.write(
+        "x/.git/HEAD",
+        b"ref: refs/heads/main\n",
+        "a git repository at x, in the workspace",
+    );
+    let twice = s.read("testdata/script/twice.txtar");
+    s.write(
+        "x/other/testdata/script/twice.txtar",
+        &twice,
+        "an archive under the corpus root x/other",
+    );
+    s.write_package_tests("x/p", "a package with tests, in x");
+    let r = s.run("x/p", "layout-deep", true, &[]);
+    s.passes(&r);
+    let reg = "x/testdata/hypercase/rust/p.json";
+    let g = registry::parse(&s.read(reg)).unwrap_or_else(|err| panic!("{reg}: {err}"));
+    let want = Update {
+        dir: top_dir(),
+        command: format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.rust),
+    };
+    assert_eq!(
+        g.update, want,
+        "the registry records the update {:?}, want {want:?}",
+        g.update
+    );
+    s.finish();
+}
+
 /// A package reached through a symbolic link, as a run from a link to its
 /// directory reaches it, would have its registry named by the link's path,
 /// which every reader refuses: a revision's tree has no files under a link.

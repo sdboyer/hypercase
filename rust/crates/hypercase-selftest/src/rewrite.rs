@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1821,
+        1824,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        706,
+        708,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,7 +1670,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6272,
+        fires: 6275,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1762,6 +1762,13 @@ pub const RULES: &[Rule] = &[
         to: LANG_UPDATE_OF.rust,
         why: LANG_WHY,
         fires: 17,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_REGISTRIES_RUN.go,
+        to: LANG_REGISTRIES_RUN.rust,
+        why: LANG_WHY,
+        fires: 1,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -2294,6 +2301,7 @@ const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
 const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
 const LANG_ENTRY: Fact = lang!(" in ", ": ");
 const LANG_UPDATE_OF: Fact = lang!("the update of the ", " package in ");
+const LANG_REGISTRIES_RUN: Fact = lang!("the ", " registries whose updates run ");
 
 /// Why a rule names a findings file's blob hash as Rust's.
 const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";

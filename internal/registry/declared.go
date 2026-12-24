@@ -413,6 +413,10 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 
 // Declare merges a set's registries, and refuses them with Disagreements
 // where they disagree. It checks, in this order:
+//   - that the registries of one language whose updates run in one
+//     directory record one command, as updateCommands words it. Where they
+//     record two or more, those are the only disagreements it gives, since
+//     the fix of every other says to run each registry's update;
 //   - that each test, by its name and language, belongs to one package:
 //     as a suite or a converter it owns, or, to every package that uses
 //     it together, as a converter no package owns;
@@ -430,6 +434,9 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that the names the project gives relate at most one type of each
 //     language, as relateTypes relates them.
 func Declare(s *Set) (*Declared, error) {
+	if es := updateCommands(s.Regs); len(es) > 0 {
+		return nil, es
+	}
 	d := &Declared{Regs: s.Regs, Roots: s.Roots, tests: map[archive.TestID]int{}, corpora: map[string]int{}, types: map[typeKey]int{}}
 	var es Disagreements
 	es = append(es, d.declareTests()...)
@@ -451,6 +458,48 @@ func Declare(s *Set) (*Declared, error) {
 		return nil, es
 	}
 	return d, nil
+}
+
+// updateCommands refuses the registries of one language whose updates run
+// in one directory but record different commands. The packages there
+// are of one module, or one workspace, which has one update, rewriting
+// each of their registries: with two, each rewrites only the registries
+// that record it, and the tests of the others fail.
+func updateCommands(regs []Reg) Disagreements {
+	type at struct {
+		lang string
+		dir  root.RepoDir
+	}
+	commands := map[at]map[string][]string{} // where updates run → each command → the registries that record it
+	for _, g := range regs {
+		k, u := at{g.Lang, g.Registry.Update.Dir}, g.Registry.Update
+		if commands[k] == nil {
+			commands[k] = map[string][]string{}
+		}
+		commands[k][u.Command] = append(commands[k][u.Command], g.Path())
+	}
+	ats := slices.SortedFunc(maps.Keys(commands), func(a, b at) int {
+		return cmp.Or(cmp.Compare(a.lang, b.lang), cmp.Compare(a.dir.String(), b.dir.String()))
+	})
+	var es Disagreements
+	for _, k := range ats {
+		if len(commands[k]) < 2 {
+			continue
+		}
+		var each []string
+		for _, c := range slices.Sorted(maps.Keys(commands[k])) {
+			each = append(each, fmt.Sprintf("%s, in %s", c, andList(commands[k][c])))
+		}
+		where := "at the repository's top"
+		if k.dir != root.TopDir() {
+			where = "in " + k.dir.String()
+		}
+		es = append(es, &Disagreement{
+			Fact: fmt.Sprintf("the %s registries whose updates run %s record different commands: %s.", k.lang, where, strings.Join(each, "; ")),
+			Fix:  "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
+		})
+	}
+	return es
 }
 
 // Updates returns the updates regs record, each once, in the order of the

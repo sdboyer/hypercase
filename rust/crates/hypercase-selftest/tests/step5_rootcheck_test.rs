@@ -337,7 +337,9 @@ fn test_root_check_flaw_entries() {
 /// when one registry is stale, as after a hand edit. The fix says so, and
 /// names the update of each registry, which differ where one registry
 /// records another workspace's update, and the workspace's update, which
-/// rewrites the registries, ends it.
+/// rewrites the registries, ends it. Two registries whose updates run in one
+/// directory but record different commands disagree too, and the
+/// workspace's update ends that as well.
 #[test]
 fn test_root_check_stale_entries() {
     run("TestRootCheckStaleEntries", || {
@@ -358,7 +360,7 @@ fn test_root_check_stale_entries() {
         let reg = "testdata/hypercase/rust/b.json";
         let clean = s.read(reg);
         type Change = fn(&mut registry::Registry);
-        let cases: [(&str, Change, String); 3] = [
+        let cases: [(&str, Change, String); 4] = [
             (
                 "the corpus type script's description",
                 |g| g.types[0].description = "Scripts.".to_owned(),
@@ -396,6 +398,23 @@ fn test_root_check_stale_entries() {
                 disagree(
                     "the flaw circular has two different entries:\n  . in rust: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\"",
                     "Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and B_UPDATE_GOLDEN=1 cargo test --workspace in b.",
+                ),
+            ),
+            // b's registry records another command for the update that runs
+            // where the root package's does, as a package of the workspace
+            // given another decl.Project would: each command's update would
+            // rewrite only the registries that record it.
+            (
+                "update command, run where the root package's is",
+                |g| {
+                    g.update = Update {
+                        dir: top_dir(),
+                        command: "B_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+                    };
+                },
+                disagree(
+                    "the rust registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/b.json; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/..json.",
+                    "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
                 ),
             ),
         ];

@@ -485,12 +485,14 @@ func (r *Registry) check() error {
 }
 
 // checkUpdate reports a registry that records no update, and an update
-// the update couldn't have written, whose command is empty or more than
-// one line.
+// the update couldn't have written, with no directory, or a command that
+// is empty or more than one line.
 func (r *Registry) checkUpdate() error {
 	switch u := r.Update; {
-	case u.Dir == root.RepoDir{}:
+	case u == Update{}:
 		return errors.New("the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command")
+	case u.Dir == root.RepoDir{}:
+		return errors.New("the registry records its update with no directory, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command")
 	case u.Command == "":
 		return errors.New("the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command")
 	case strings.ContainsAny(u.Command, "\r\n"):

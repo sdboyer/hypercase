@@ -244,7 +244,9 @@ func refusedCheck(name string) string {
 // register one declaration, when one registry is stale, as after a hand
 // edit. The fix says so, and names the update of each registry, which
 // differ where one registry records another module's update, and the
-// module's update, which rewrites the registries, ends it.
+// module's update, which rewrites the registries, ends it. Two registries
+// whose updates run in one directory but record different commands
+// disagree too, and the module's update ends that as well.
 func TestRootCheckStaleEntries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
@@ -274,6 +276,13 @@ func TestRootCheckStaleEntries(t *testing.T) {
 			g.Update = registry.Update{Dir: s.repoDir("b"), Command: "B_UPDATE_GOLDEN=1 go test ./..."}
 			g.Flaws[0].Description = "A loop."
 		}, disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top and B_UPDATE_GOLDEN=1 go test ./... in b.")},
+		// b's registry records another command for the update that runs
+		// where the root package's does, as a package of the module given
+		// another decl.Project would: each command's update would rewrite
+		// only the registries that record it.
+		{"update command, run where the root package's is", func(g *registry.Registry) {
+			g.Update = registry.Update{Dir: introot.TopDir(), Command: "B_UPDATE_GOLDEN=1 go test ./..."}
+		}, disagree("the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.", "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.")},
 	} {
 		g, err := registry.Parse(clean)
 		if err != nil {

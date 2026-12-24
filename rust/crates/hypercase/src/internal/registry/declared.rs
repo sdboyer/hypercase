@@ -12,7 +12,7 @@ use super::{
     SetFailure, Suite, Type, TypeName, Update, read_set,
 };
 use crate::archive::{InputId, TestId};
-use crate::internal::root::{Harness, RepoDir};
+use crate::internal::root::{Harness, RepoDir, top_dir};
 
 /// What the registries of one corpus root declare, merged once. Every rule
 /// of which registry's entry applies is decided here, and every reader of
@@ -521,6 +521,10 @@ pub fn read_declared(
 
 /// Merges a set's registries, and refuses them with [`Disagreements`] where
 /// they disagree. It checks, in this order:
+///   - that the registries of one language whose updates run in one
+///     directory record one command, as [`update_commands`] words it. Where
+///     they record two or more, those are the only disagreements it gives,
+///     since the fix of every other says to run each registry's update;
 ///   - that each test, by its name and language, belongs to one package:
 ///     as a suite or a converter it owns, or, to every package that uses it
 ///     together, as a converter no package owns;
@@ -540,6 +544,10 @@ pub fn read_declared(
 ///
 /// Go: Declare.
 pub fn declare(s: Set) -> Result<Declared, Disagreements> {
+    let es = update_commands(&s.regs);
+    if !es.is_empty() {
+        return Err(Disagreements(es));
+    }
     let mut d = Declared {
         regs: s.regs,
         roots: s.roots,
@@ -578,6 +586,48 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
         return Err(Disagreements(es));
     }
     Ok(d)
+}
+
+/// Refuses the registries of one language whose updates run in one
+/// directory but record different commands. The packages there are of one
+/// module, or one workspace, which has one update, rewriting each of their
+/// registries: with two, each rewrites only the registries that record it,
+/// and the tests of the others fail. Go: updateCommands.
+fn update_commands(regs: &[Reg]) -> Vec<Disagreement> {
+    // where updates run → each command → the registries that record it
+    let mut commands: BTreeMap<(&str, &RepoDir), BTreeMap<&str, Vec<String>>> = BTreeMap::new();
+    for g in regs {
+        let u = &g.registry.update;
+        commands
+            .entry((g.lang.as_str(), &u.dir))
+            .or_default()
+            .entry(u.command.as_str())
+            .or_default()
+            .push(g.path());
+    }
+    let mut es = Vec::new();
+    for ((lang, dir), cs) in &commands {
+        if cs.len() < 2 {
+            continue;
+        }
+        let each: Vec<String> = cs
+            .iter()
+            .map(|(c, paths)| format!("{c}, in {}", and_list(paths)))
+            .collect();
+        let at = if **dir == top_dir() {
+            "at the repository's top".to_owned()
+        } else {
+            format!("in {dir}")
+        };
+        es.push(Disagreement {
+            fact: format!(
+                "the {lang} registries whose updates run {at} record different commands: {}.",
+                each.join("; ")
+            ),
+            fix: "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.".to_owned(),
+        });
+    }
+    es
 }
 
 /// The updates `regs` record, each once, in the order of the first

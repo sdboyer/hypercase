@@ -270,6 +270,28 @@ func TestRunUpdateDir(t *testing.T) {
 	}
 }
 
+// TestRunUpdateDirNoRepository: where the module root is in no
+// repository, as above the top of the package's repository where no
+// directory has a .git, the registry records the top, as where the module
+// root is in another repository. Here the package x/p and its corpus root
+// x/other lie in a repository whose top is x, and no directory from the
+// module root upward has a .git.
+func TestRunUpdateDirNoRepository(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.remove(".git", "the module root is in no repository")
+	s.write("x/.git/HEAD", []byte("ref: refs/heads/main\n"), "a git repository at x, in the module")
+	s.write("x/other/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root x/other")
+	s.write("x/p/corpus_test.go", []byte(packageTestFile), "a package with tests, in x")
+	s.passes(s.run("x/p", "layout-deep", true))
+	g, err := registry.Parse(s.read("x/testdata/hypercase/go/p.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}); g.Update != want {
+		t.Errorf("the registry records the update %+v, want %+v", g.Update, want)
+	}
+}
+
 // TestRunLinkedPackage: a package reached through a symbolic link, as go
 // test ./link runs a package whose directory link is one, would have its
 // registry named by the link's path, which every reader refuses: a

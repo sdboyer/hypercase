@@ -902,7 +902,9 @@ struct DisagreementCase {
 }
 
 /// TestDeclareDisagreements: declare refuses registries that disagree, with
-/// each disagreement, in the order it checks them, and what ends it: a test,
+/// each disagreement, in the order it checks them, and what ends it: the
+/// registries of one language whose updates run in one directory but record
+/// two commands, which are then its only disagreements; a test,
 /// by its name and language, that more than one package registers; a corpus
 /// directory with two types in one language, the raw input view in one
 /// language and a type in another, or a type with two descriptions; a
@@ -918,7 +920,8 @@ struct DisagreementCase {
 /// in each language. Each fix that says to run an update names the update of
 /// each registry the disagreement names, once: Go's and Rust's, of a
 /// disagreement between the two languages, and each of two Go modules'.
-/// Registries that record different updates disagree on nothing for it.
+/// Registries whose updates run in different directories, or are of
+/// different languages, disagree on nothing for it.
 #[test]
 fn test_declare_disagreements() {
     let cases = vec![
@@ -940,6 +943,36 @@ fn test_declare_disagreements() {
             want: vec![format!(
                 "the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  ./z in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. {STALE}run M_UPDATE_GOLDEN=1 go test ./... at the repository's top, A_UPDATE=1 go test ./... in a and M_UPDATE_GOLDEN=1 go test ./... in z/y."
             )],
+        },
+        // a's update runs where .'s does, and a-b's where z's does, each
+        // pair with two commands, and those are the only disagreements:
+        // z's flaw goes unreported. r's Rust update runs where .'s Go one
+        // does, with another command, as an update of each language does.
+        DisagreementCase {
+            name: "two commands of one directory",
+            edit: |tr| {
+                tr.a.update = Update {
+                    dir: top_dir(),
+                    command: own("A_UPDATE=1 go test ./..."),
+                };
+                tr.ab.update = Update {
+                    dir: parse_repo_dir("a").expect("a is a directory of a repository"),
+                    command: own("B_UPDATE=1 go test ./..."),
+                };
+                tr.z.update = Update {
+                    dir: parse_repo_dir("a").expect("a is a directory of a repository"),
+                    command: own("Z_UPDATE=1 go test ./..."),
+                };
+                tr.z.flaws = vec![flaw("circular", "Another loop.")];
+            },
+            want: vec![
+                own(
+                    "the go registries whose updates run at the repository's top record different commands: A_UPDATE=1 go test ./..., in testdata/hypercase/go/a.json; M_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
+                ),
+                own(
+                    "the go registries whose updates run in a record different commands: B_UPDATE=1 go test ./..., in testdata/hypercase/go/a-b.json; Z_UPDATE=1 go test ./..., in testdata/hypercase/go/z.json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
+                ),
+            ],
         },
         DisagreementCase {
             name: "a suite two packages own",

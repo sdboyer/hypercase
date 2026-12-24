@@ -51,11 +51,11 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// their order and sorts its files, and records whether each suite has a
 /// probe. A registry the update couldn't have written is refused: one that
 /// records no corpus root, or test file patterns the update couldn't have
-/// written, one that records no update, or one with no command or a command
-/// of more than one line, one whose paths it couldn't have planned, that records an
-/// Inputs registration refuses, that lists a corpus check twice, that names
-/// a corpus's directory registration refuses, or that doesn't say whether a
-/// suite has a probe.
+/// written, one that records no update, or one with no directory, no
+/// command or a command of more than one line, one whose paths it couldn't
+/// have planned, that records an Inputs registration refuses, that lists a
+/// corpus check twice, that names a corpus's directory registration
+/// refuses, or that doesn't say whether a suite has a probe.
 ///
 /// Go checks that the perturbation given no keeps reads back with a non-nil
 /// list: a Vec has no nil, so this checks that Marshal wrote it as `[]`.
@@ -215,13 +215,34 @@ fn test_parse() {
         );
     }
     // A registry without "update" is refused, as one whose update is null
-    // or records nothing is, and one whose update's directory isn't a clean
-    // slash path from the repository's top is no registry.
-    for update in [
-        Some(Value::Null),
-        Some(serde_json::json!({})),
-        Some(serde_json::json!({"command": "X=1 cargo test --workspace"})),
-        None,
+    // or records nothing is, and one whose update lacks its directory, or
+    // its command, is refused for that, each key absent or null alike. One
+    // whose update's directory isn't a clean slash path from the
+    // repository's top is no registry.
+    const NO_UPDATE: &str = "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    const NO_DIR: &str = "the registry records its update with no directory, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    const NO_COMMAND: &str = "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command";
+    for (update, want) in [
+        (None, NO_UPDATE),
+        (Some(Value::Null), NO_UPDATE),
+        (Some(serde_json::json!({})), NO_UPDATE),
+        (
+            Some(serde_json::json!({"dir": null, "command": null})),
+            NO_UPDATE,
+        ),
+        (
+            Some(serde_json::json!({"command": "X=1 cargo test --workspace"})),
+            NO_DIR,
+        ),
+        (
+            Some(serde_json::json!({"dir": null, "command": "X=1 cargo test --workspace"})),
+            NO_DIR,
+        ),
+        (Some(serde_json::json!({"dir": "m"})), NO_COMMAND),
+        (
+            Some(serde_json::json!({"dir": "m", "command": null})),
+            NO_COMMAND,
+        ),
     ] {
         let Value::Object(mut m) =
             serde_json::from_slice(&marshaled).expect("the registry is JSON")
@@ -235,9 +256,7 @@ fn test_parse() {
         let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
         assert_eq!(
             parse(&data).err().map(|e| e.to_string()).as_deref(),
-            Some(
-                "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
-            ),
+            Some(want),
             "a registry whose update is {update:?}"
         );
     }
