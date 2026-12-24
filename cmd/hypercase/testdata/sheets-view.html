@@ -804,14 +804,16 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
   // variantLabel names a variant by its kind and its name, since a
   // hand-written variant and a perturbation can share a name; variantName
-  // by its name alone, beside its kind.
-  const variantLabel = v => v.kind === 'base' ? 'base' : `${KIND_SHORT[v.kind] || v.kind} ${v.name}`;
-  const variantName = v => v.kind === 'base' ? 'base' : v.name;
+  // by its name alone, beside its kind. A perturbation's variant's name
+  // is name/lang, as a gap and strip --perturbation name it, since the
+  // perturbations of two languages can share a name.
+  const variantLabel = v => v.kind === 'base' ? 'base' : `${KIND_SHORT[v.kind] || v.kind} ${variantName(v)}`;
+  const variantName = v => v.kind === 'base' ? 'base' : v.kind === 'perturbation' ? `${v.name}/${v.lang}` : v.name;
   // vlabel is a variant's label: its kind, and its name, which a click
   // opens where open, its data attribute, is given; the base, which has
   // no name, is its kind.
   const vlabel = (v, open) => v.kind === 'base' ? (open ? `<button class="fwact" ${open}>base</button>` : fw('base'))
-    : `${fw(KIND_SHORT[v.kind] || v.kind)} ${open ? `<button class="link" ${open}>${nm(v.name)}</button>` : nm(v.name)}`;
+    : `${fw(KIND_SHORT[v.kind] || v.kind)} ${open ? `<button class="link" ${open}>${nm(variantName(v))}</button>` : nm(variantName(v))}`;
   // typeHTML is a type node's name: a raw input view's corpus, or its type
   // in each language, as shortType gives it.
   const typeHTML = id => {
@@ -987,7 +989,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
-        `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.v.name}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
+        `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${variantName(o.v)}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
       html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
         ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
@@ -1906,7 +1908,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         const flaws = r ? r.flaws.map(p => nm(p.name) + (p.how ? ' ' + fw(p.how) : '')).join(', ') : '';
         const tr = v.kind === 'perturbation' ? ((corpora.get(input.corpus) || {}).perturbations || []).find(x => x.name === v.name && x.lang === v.lang) : null;
         const decl = tr ? `${plain(tr.description) ? `<div>${prose(text(tr.description))}</div>` : ''}<div>${fw('gives')} ${tr.gives.map(nm).join(', ') || fw('nothing')} ${fw('keeps')} ${tr.keeps.map(nm).join(', ') || fw('nothing')}${tr.probe ? ' ' + fw('has a probe') : ''}</div>` : '';
-        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded') : flaws}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
+        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(variantName(v))}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded') : flaws}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
   }
   function testPop(name) {
@@ -2287,7 +2289,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // framework word, and what the case has of it, in words.
   const dims = lines => '<div class="dims">' + lines.filter(Boolean).map(([k, v, cls]) => `<div class="dim${cls ? ' ' + cls : ''}"><span class="lab">${typeof k === 'string' ? fw(k) : k.html}</span><span class="val">${v}</span></div>`).join('') + '</div>';
   // inputLine names a case's input, and its variant unless it is the base.
-  const inputLine = (name, v) => ['input', `<b class="title">${nm(name)}</b>${v.kind === 'base' ? '' : ` ${fw(KIND[v.kind])} ${nm(v.name)}`}`, 'd-input'];
+  const inputLine = (name, v) => ['input', `<b class="title">${nm(name)}</b>${v.kind === 'base' ? '' : ` ${fw(KIND[v.kind])} ${nm(variantName(v))}`}`, 'd-input'];
   // outcomeWords says a case's outcome in words: the test's verdict, the
   // codes of the error it wrote, and its detail, and what the run makes
   // of it.

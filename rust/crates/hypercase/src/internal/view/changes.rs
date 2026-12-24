@@ -202,6 +202,10 @@ pub struct GoneVariant {
     pub kind: String,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
+    /// A perturbation's variant's language, as
+    /// [`Variant::lang`](super::Variant::lang) gives it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lang: String,
 }
 
 /// An input only the base has: its corpus, its archive and its name, its
@@ -364,6 +368,10 @@ pub struct MemberChange {
     /// Its name, from whichever revision has it, the head first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
+    /// Its language, as [`Variant::lang`](super::Variant::lang) gives it,
+    /// from whichever revision has it, the head first.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lang: String,
     /// The kinds of its change, in [`KINDS`]' order.
     pub kinds: Vec<String>,
     /// How its case stands at the head, as Go's changeMark says.
@@ -745,6 +753,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                         id: v.id.clone(),
                         kind: v.kind.clone(),
                         name: v.name.clone(),
+                        lang: v.lang.clone(),
                     });
                 }
             }
@@ -776,6 +785,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                     id: v.id.clone(),
                     kind: v.kind.clone(),
                     name: v.name.clone(),
+                    lang: v.lang.clone(),
                 });
             }
             ch.inputs.push(gi);
@@ -1229,6 +1239,7 @@ fn member_change(
         if let Some(i) = variant_of(input, variant) {
             mc.kind = input.variants[i].kind.clone();
             mc.name = input.variants[i].name.clone();
+            mc.lang = input.variants[i].lang.clone();
             break;
         }
     }
