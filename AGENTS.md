@@ -49,6 +49,12 @@ works. Every change follows the rules below.
    it. CI fails when a snippet of either document differs from its example,
    so the update rewrites the walkthrough's snippets that a change moves,
    and nothing else changes it.
+8. **What an update writes is never merged by hand.** Where a merge
+   conflicts only in what updates write (an archive's `out/` sections,
+   registries, the documents' snippets), take the upstream version, which
+   merged clean with its tests passing, and rerun each language's update.
+   Where an input conflicts (an archive's `in/` sections, a variant's
+   `about`, a gap), resolve it case by case, then rerun the updates.
 
 ## Seams
 
