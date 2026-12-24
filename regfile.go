@@ -129,6 +129,7 @@ func flawNames(ps []decl.Flaw) []string {
 // typeName names a Go type as a registry records it: its spelling, as
 // reflect spells it, and its full path, as goTypePath gives it.
 func typeName(t reflect.Type) registry.TypeName {
+	// Go's own %T spelling, as Go presents a type: generic arguments by path.
 	return registry.TypeName{Spelling: t.String(), Path: goTypePath(t)}
 }
 

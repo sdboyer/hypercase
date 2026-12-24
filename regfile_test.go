@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"fmt"
 	htmltemplate "html/template"
 	"io/fs"
 	"reflect"
@@ -17,6 +18,17 @@ type (
 	nameBox[T any] struct{ v T }
 	namePtr        *nameRow
 )
+
+// TestTypeNameSpelling: a registry's spelling of a Go type is Go's own %T
+// spelling, reflect's String, which is how Go presents the type, so a generic
+// type is spelled by its package's name and its arguments by their import
+// paths.
+func TestTypeNameSpelling(t *testing.T) {
+	const want = "hypercase.nameBox[github.com/sdboyer/hypercase.nameRow]"
+	if got := typeName(reflect.TypeFor[nameBox[nameRow]]()).Spelling; got != want || got != fmt.Sprintf("%T", nameBox[nameRow]{}) {
+		t.Errorf("the spelling of nameBox[nameRow] is %q, want %q, Go's %%T spelling", got, want)
+	}
+}
 
 // TestGoTypePath: a registry's path of a Go type is reflect's spelling of it,
 // with each named type in it qualified by its package's import path, behind a
