@@ -152,8 +152,8 @@ func moduleRegistry() registry.Registry {
 		Suites: []registry.Suite{
 			// calc has a probe, which skips the fixtures' sheets with no
 			// formulas.
-			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)},
-			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
+			{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)},
+			{Name: "evaluate", Description: "Evaluates.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 		},
 	}
 }
@@ -163,15 +163,18 @@ func moduleRegistry() registry.Registry {
 // declare that type needs: registries that give a directory both a corpus
 // type and suites over its raw input disagree, which fails every reader of
 // them.
-func consuming(r registry.Registry, goType string) registry.Registry {
+func consuming(r registry.Registry, goType registry.TypeName) registry.Registry {
 	r.Suites = slices.Clone(r.Suites)
 	for i, s := range r.Suites {
-		if s.Consumes == registry.RawInput && slices.Contains(s.Corpora, "sheet") {
+		if s.Raw() && slices.Contains(s.Corpora, "sheet") {
 			r.Suites[i].Consumes = goType
 		}
 	}
 	return r
 }
+
+// rawInput is the raw input view as a Go suite's input records it.
+var rawInput = registry.TypeName{Spelling: registry.RawInput, Path: "io/fs.FS"}
 
 // goldenVar rewrites the goldens, as it does for the module's other tests.
 const goldenVar = "HYPERCASE_UPDATE_GOLDEN"

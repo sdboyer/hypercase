@@ -31,24 +31,25 @@ func sheetsRegistries(link, codes string) map[string]string {
 		{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."},
 		{Name: "malformed", Description: "Some cell holds neither a number nor a formula."},
 	}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", GoType: "example.com/sheets/sheetcorpus.Sheet"}
+	sheet := registry.Type{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", Type: registry.TypeName{Spelling: "sheetcorpus.Sheet", Path: "example.com/sheets/sheetcorpus.Sheet"}}
 	looped := registry.Perturbation{Name: "looped", Description: "Makes A1 refer to itself, so the sheet has a cycle.", Gives: []string{"circular"}}
 	sheet.Perturbations = []registry.Perturbation{looped}
 	owner := sheet
 	looped.Owned = true
 	owner.Perturbations = []registry.Perturbation{looped}
-	const parsed, graph = "*example.com/sheets/sheet.Parsed", "*example.com/sheets/sheet.Graph"
+	parsed := registry.TypeName{Spelling: "*sheet.Parsed", Path: "*example.com/sheets/sheet.Parsed"}
+	graph := registry.TypeName{Spelling: "*sheet.Graph", Path: "*example.com/sheets/sheet.Graph"}
 	corpora := []string{"sheet"}
 	// path is a test's path from the sheet, through converters.
 	path := func(converters ...string) []registry.Path {
 		return []registry.Path{{Corpus: "sheet", Converters: converters}}
 	}
 	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
-	parse := registry.Converter{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
+	parse := registry.Converter{Name: "parse", Description: "Parses every cell.", Input: sheet.Type, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
 	resolve := registry.Converter{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
 	used := parse
 	used.Owned = false
-	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output) registry.Suite {
+	suite := func(name, desc string, consumes registry.TypeName, paths []registry.Path, output registry.Output) registry.Suite {
 		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Paths: paths, Probe: new(false),
 			Outputs: []registry.Output{output}}
 	}
@@ -80,7 +81,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		}),
 		"step09/" + regPath("cli"): regAt("cli", registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
-			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
+			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.Type, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}),
 	}

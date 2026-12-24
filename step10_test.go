@@ -115,9 +115,9 @@ func TestChain(t *testing.T) {
 	reg := string(s.read("testdata/hypercase/go/..json"))
 	for _, want := range []string{
 		fmt.Sprintf(`"format": %d,`, registry.Format),
-		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"github.com/sdboyer/hypercase_test.Export\",\n      \"product\": \"github.com/sdboyer/hypercase_test.Script\",\n      \"owned\": true,\n      \"file\": true,",
+		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {\n        \"spelling\": \"hypercase_test.Export\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Export\"\n      },\n      \"product\": {\n        \"spelling\": \"hypercase_test.Script\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Script\"\n      },\n      \"owned\": true,\n      \"file\": true,",
 		"\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",",
-		"\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": \"github.com/sdboyer/hypercase_test.Script\",\n      \"product\": \"*github.com/sdboyer/hypercase_test.Parsed\",\n      \"owned\": true,\n      \"file\": false,",
+		"\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": {\n        \"spelling\": \"hypercase_test.Script\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Script\"\n      },\n      \"product\": {\n        \"spelling\": \"*hypercase_test.Parsed\",\n        \"path\": \"*github.com/sdboyer/hypercase_test.Parsed\"\n      },\n      \"owned\": true,\n      \"file\": false,",
 	} {
 		if !strings.Contains(reg, want) {
 			t.Errorf("the registry lacks %q:\n%s", want, reg)
@@ -1846,8 +1846,12 @@ func TestChainConverterEntries(t *testing.T) {
 			want   string
 		}{
 			{"description", description, "description:\n  .: \"Imports the export as a script, as its import/ tree says.\"\n  ./b: \"Imports the export.\""},
-			{"input", func(l *registry.Converter) { l.Input = "github.com/sdboyer/hypercase_test.Grid" }, "input:\n  .: github.com/sdboyer/hypercase_test.Export\n  ./b: github.com/sdboyer/hypercase_test.Grid"},
-			{"product", func(l *registry.Converter) { l.Product = "*github.com/sdboyer/hypercase_test.Parsed" }, "product:\n  .: github.com/sdboyer/hypercase_test.Script\n  ./b: *github.com/sdboyer/hypercase_test.Parsed"},
+			{"input", func(l *registry.Converter) {
+				l.Input = registry.TypeName{Spelling: "hypercase_test.Grid", Path: "github.com/sdboyer/hypercase_test.Grid"}
+			}, "input:\n  .: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export)\n  ./b: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid)"},
+			{"product", func(l *registry.Converter) {
+				l.Product = registry.TypeName{Spelling: "*hypercase_test.Parsed", Path: "*github.com/sdboyer/hypercase_test.Parsed"}
+			}, "product:\n  .: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)\n  ./b: *hypercase_test.Parsed (*github.com/sdboyer/hypercase_test.Parsed)"},
 			{"file", func(l *registry.Converter) { l.File = false }, "file:\n  .: true\n  ./b: false"},
 			{"outputs", func(l *registry.Converter) { l.Outputs[0].Description = "Why." }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why.\" (inputs: positions)"},
 			{"outputs", func(l *registry.Converter) { l.Outputs[0].Inputs = registry.InputsAll }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why the importer errs on the export.\" (inputs: all)"},

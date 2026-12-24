@@ -1941,37 +1941,37 @@ fn test_compare_gone_no_variant() {
     }
 }
 
-/// A suite that consumes a type whose ID is the one a corpus's raw input
-/// view would have, raw: and the corpus's name, as raw::Sheet is for a
-/// corpus named :Sheet, isn't reached by type from that corpus: only the
-/// model's raw flag makes a type node the corpus's raw input view. The
+/// A suite that consumes a Rust type whose path starts `raw::`, as
+/// `raw::Sheet`, isn't reached by type from a corpus named `:Sheet`, whose
+/// raw input view's ID, [`raw_id`](crate::internal::registry::raw_id), the
+/// path follows: the type's node is `rust:raw::Sheet`, by its language. The
 /// sheet corpus reaches it through a converter.
 #[test]
-fn test_new_matrix_raw_flag() {
+fn test_new_matrix_raw_path() {
     let model = Model {
         types: vec![
-            type_node("x::Grid", ":Sheet", false),
-            type_node("x::Sheet", "sheet", false),
-            type_node("raw::Sheet", "", false),
+            type_node("rust:x::Grid", ":Sheet", false),
+            type_node("rust:x::Sheet", "sheet", false),
+            type_node("rust:raw::Sheet", "", false),
         ],
         tests: vec![
             converter(
                 "parse",
-                "x::Sheet",
-                "raw::Sheet",
+                "rust:x::Sheet",
+                "rust:raw::Sheet",
                 &["sheet"],
                 vec![path("sheet", &[])],
             ),
             suite(
                 "lint",
-                "raw::Sheet",
+                "rust:raw::Sheet",
                 &["sheet"],
                 vec![path("sheet", &["parse"])],
             ),
         ],
         corpora: vec![
-            corpus(":Sheet", "x::Grid", &[], vec![]),
-            corpus("sheet", "x::Sheet", &["parse", "lint"], vec![]),
+            corpus(":Sheet", "rust:x::Grid", &[], vec![]),
+            corpus("sheet", "rust:x::Sheet", &["parse", "lint"], vec![]),
         ],
         ..Model::default()
     };
@@ -1979,8 +1979,8 @@ fn test_new_matrix_raw_flag() {
     let ci = m
         .test_groups
         .iter()
-        .position(|cg| cg.r#type == "raw::Sheet")
-        .unwrap_or_else(|| panic!("no test group of raw::Sheet in {:?}", m.test_groups));
+        .position(|cg| cg.r#type == "rust:raw::Sheet")
+        .unwrap_or_else(|| panic!("no test group of rust:raw::Sheet in {:?}", m.test_groups));
     let reach: Vec<(&str, bool)> = m
         .rows
         .iter()
@@ -1988,7 +1988,7 @@ fn test_new_matrix_raw_flag() {
         .collect();
     assert_eq!(
         reach,
-        [("x::Grid", false), ("x::Sheet", true)],
+        [("rust:x::Grid", false), ("rust:x::Sheet", true)],
         "reached by type"
     );
 }

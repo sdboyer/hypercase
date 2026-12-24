@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use super::{CONVERTER_FIELDS, type_entry};
 use crate::internal::json;
-use crate::internal::registry::{Converter, Output, Path, Perturbation, Type};
+use crate::internal::registry::{Converter, Output, Path, Perturbation, Type, TypeName};
 use crate::internal::registrytest::{self, Populated};
 
 /// TestConverterFields: declare compares each key of a converter's
@@ -421,9 +421,11 @@ leaves!(Converter {
 leaves!(Type {
     dir,
     description,
-    go_type,
+    r#type,
     perturbations,
 });
+
+leaves!(TypeName { spelling, path });
 
 leaves!(Perturbation {
     name,

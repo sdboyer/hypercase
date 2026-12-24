@@ -16,8 +16,8 @@ use hypercase::archive::{InputId, OUTCOME_FILE};
 use hypercase::internal::revmap;
 use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::fixtures::SCRIPT_TYPE;
-use hypercase_selftest::fixtures::converters::GRID_TYPE;
+use hypercase_selftest::fixtures::converters::{GRID_SPELLING, GRID_TYPE};
+use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections};
 
 /// A package's file of tests, under its directory, as the sandbox writes
@@ -537,7 +537,7 @@ fn test_root_check_corpus_types() {
         s.passes(&r);
         let two_types = disagree(
             &format!(
-                "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {GRID_TYPE}: \"A grid, in the script directory.\"\nAn archive's directory gives its type."
+                "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {GRID_SPELLING} ({GRID_TYPE}): \"A grid, in the script directory.\"\nAn archive's directory gives its type."
             ),
             &format!(
                 "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"

@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -17,7 +17,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "spelling": "raw",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

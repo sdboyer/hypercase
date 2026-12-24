@@ -42,26 +42,33 @@ type declaredTree struct {
 	dotRust          *Registry
 }
 
+// rawGo and rawRust are the raw input view as a suite's input records it
+// in Go and in Rust.
+var (
+	rawGo   = TypeName{RawInput, "io/fs.FS"}
+	rawRust = TypeName{RawInput, "hypercase::archive::fs::View"}
+)
+
 func newDeclaredTree() *declaredTree {
-	sheet := Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet",
+	sheet := Type{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m.Sheet", "example.com/m.Sheet"},
 		Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases.", Gives: []string{}, Keeps: []string{"circular"}, Probe: true}}}
 	owned := func(t Type) Type {
 		t.Perturbations = slices.Clone(t.Perturbations)
 		t.Perturbations[0].Owned = true
 		return t
 	}
-	csv := Type{Dir: "csv", Description: "A CSV.", GoType: "example.com/m.CSV", Perturbations: []Perturbation{}}
+	csv := Type{Dir: "csv", Description: "A CSV.", Type: TypeName{"m.CSV", "example.com/m.CSV"}, Perturbations: []Perturbation{}}
 	stdout := []Output{{Pattern: "stdout.txt", Description: "What it prints.", Inputs: InputsAll}}
-	parse := Converter{Name: "parse", Description: "Parses.", Input: "example.com/m.Sheet", Product: "example.com/m.Graph",
+	parse := Converter{Name: "parse", Description: "Parses.", Input: TypeName{"m.Sheet", "example.com/m.Sheet"}, Product: TypeName{"m.Graph", "example.com/m.Graph"},
 		Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}, Outputs: stdout, ProductFiles: []Output{}}
 	ownedParse := parse
 	ownedParse.Owned = true
-	importer := Converter{Name: "import", Description: "Imports a CSV.", Input: "example.com/m.CSV", Product: "example.com/m.Sheet", File: true,
+	importer := Converter{Name: "import", Description: "Imports a CSV.", Input: TypeName{"m.CSV", "example.com/m.CSV"}, Product: TypeName{"m.Sheet", "example.com/m.Sheet"}, File: true,
 		Outputs: stdout, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}}
 	fromSheet, fromCSV := importer, importer
 	fromSheet.Corpora, fromSheet.Paths = []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
 	fromCSV.Corpora, fromCSV.Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
-	calc := Suite{Name: "calc", Description: "Runs calc.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"},
+	calc := Suite{Name: "calc", Description: "Runs calc.", Consumes: TypeName{"m.Sheet", "example.com/m.Sheet"}, Corpora: []string{"sheet"},
 		Paths: []Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: stdout}
 	base := func(dir string) Registry {
 		return Registry{Harness: harnessAt(dir), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}}
@@ -78,13 +85,13 @@ func newDeclaredTree() *declaredTree {
 	tr.a.Converters = []Converter{parse, fromSheet}
 	tr.ab.Types = []Type{csv}
 	tr.ab.Converters = []Converter{fromCSV}
-	grid := Type{Dir: "grid", Description: "A grid.", GoType: "m::Grid",
+	grid := Type{Dir: "grid", Description: "A grid.", Type: TypeName{"m::Grid", "m::Grid"},
 		Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases.", Gives: []string{}, Keeps: []string{}, Probe: true}}}
 	tr.r.Types = []Type{owned(grid)}
 	rustCalc := calc
-	rustCalc.Consumes, rustCalc.Corpora, rustCalc.Paths = "m::Grid", []string{"grid"}, []Path{{Corpus: "grid", Converters: []string{}}}
+	rustCalc.Consumes, rustCalc.Corpora, rustCalc.Paths = TypeName{"m::Grid", "m::Grid"}, []string{"grid"}, []Path{{Corpus: "grid", Converters: []string{}}}
 	tr.r.Suites = []Suite{rustCalc}
-	tr.z.Suites = []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
+	tr.z.Suites = []Suite{{Name: "tally", Description: "Tallies.", Consumes: rawGo, Corpora: []string{"loose"},
 		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: stdout}}
 	return tr
 }
@@ -120,14 +127,15 @@ func pkgsOf(regs []Reg) []string {
 // one order: the registries, and the packages of each entry, by harness,
 // as root.CompareHarness orders them, and by language for one harness, and
 // every other list sorted by its key. Each entry gives its packages, and a
-// perturbation its owner, by language and harness. A test is keyed by its name and the language of
-// its registry, so a Go suite and a Rust suite of one name are two tests,
-// and a perturbation's variant is keyed by language too, as
-// perturbation/upper/rust. The Rust registry declares a corpus directory of
-// its own: a Go and a Rust registry that declare one directory disagree on
-// its type (TestDeclareDisagreements). A converter that packages only use
-// takes its entry from its first user, and runs over every user's corpora,
-// by every user's paths.
+// perturbation its owner, by language and harness. A test is keyed by its
+// name and the language of its registry, so a Go suite and a Rust suite of
+// one name are two tests, and a perturbation's variant is keyed by language
+// too, as perturbation/upper/rust. The Rust registry declares a corpus
+// directory of its own, grid, whose type its calc consumes, so the name
+// calc relates grid's type to sheet's, which Go's calc consumes: the two
+// are one type node, and the raw input view of loose is another. A
+// converter that packages only use takes its entry from its first user,
+// and runs over every user's corpora, by every user's paths.
 func TestDeclare(t *testing.T) {
 	d, err := ReadDeclared(newDeclaredTree().fsys(), ".", false)
 	if err != nil {
@@ -164,11 +172,11 @@ func TestDeclare(t *testing.T) {
 	var corpora []string
 	for _, c := range d.Corpora {
 		s := fmt.Sprintf("%s %q", c.Dir, pkgsOf(c.Packages))
-		if c.Type != nil {
-			s += " " + c.Type.GoType
-			if c.Type.Perturbations != nil {
-				s += " with perturbations"
-			}
+		for _, lt := range c.Types {
+			s += fmt.Sprintf(" %s %s", lt.Lang, lt.Type)
+		}
+		if c.Description != "" {
+			s += fmt.Sprintf(" %q", c.Description)
 		}
 		for _, p := range c.Perturbations {
 			s += fmt.Sprintf("; %s, %q, owned by %s", p.ID, p.Entry.Description, pkgsOf([]Reg{p.Owner})[0])
@@ -179,10 +187,10 @@ func TestDeclare(t *testing.T) {
 		}
 	}
 	if want := []string{
-		`csv ["go a-b"] example.com/m.CSV`,
-		`grid ["rust r"] m::Grid; perturbation/upper/rust, "Uppercases.", owned by rust r`,
+		`csv ["go a-b"] go m.CSV (example.com/m.CSV) "A CSV."`,
+		`grid ["rust r"] rust m::Grid (m::Grid) "A grid."; perturbation/upper/rust, "Uppercases.", owned by rust r`,
 		`loose ["go z"]`,
-		`sheet ["go ." "go a"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by go .`,
+		`sheet ["go ." "go a"] go m.Sheet (example.com/m.Sheet) "A sheet."; perturbation/upper/go, "Uppercases.", owned by go .`,
 	}; !slices.Equal(corpora, want) {
 		t.Errorf("the corpora are\n%s\nwant\n%s", strings.Join(corpora, "\n"), strings.Join(want, "\n"))
 	}
@@ -252,20 +260,180 @@ func TestDeclare(t *testing.T) {
 			t.Errorf("FileConverters(%s) = %v, want %v", dir, got, want)
 		}
 	}
+
+	var types []string
+	for i := range d.Types {
+		types = append(types, nodeOf(&d.Types[i]))
+	}
+	if want := []string{
+		"go:example.com/m.CSV, go m.CSV (example.com/m.CSV)",
+		"go:example.com/m.Graph, go m.Graph (example.com/m.Graph)",
+		"go:example.com/m.Sheet, go m.Sheet (example.com/m.Sheet), rust m::Grid (m::Grid)",
+		`raw:loose, raw of "loose", go raw (io/fs.FS)`,
+	}; !slices.Equal(types, want) {
+		t.Errorf("the type nodes are\n%s\nwant\n%s", strings.Join(types, "\n"), strings.Join(want, "\n"))
+	}
+	test := func(name, l string) *Test { return d.Test(archive.NewTestID(name, l)) }
+	for _, tt := range []struct {
+		what string
+		got  *TypeNode
+		want string
+	}{
+		{"calc/go's input", d.InputType(test("calc", lang.Go)), "go:example.com/m.Sheet"},
+		{"calc/rust's input", d.InputType(test("calc", rust)), "go:example.com/m.Sheet"},
+		{"import/go's input", d.InputType(test("import", lang.Go)), "go:example.com/m.CSV"},
+		{"import/go's product", d.ProductType(test("import", lang.Go)), "go:example.com/m.Sheet"},
+		{"parse/go's product", d.ProductType(test("parse", lang.Go)), "go:example.com/m.Graph"},
+		{"tally/go's input", d.InputType(test("tally", lang.Go)), "raw:loose"},
+		{"grid's type", d.CorpusType(d.Corpus("grid")), "go:example.com/m.Sheet"},
+		{"csv's type", d.CorpusType(d.Corpus("csv")), "go:example.com/m.CSV"},
+	} {
+		if tt.got.ID != tt.want {
+			t.Errorf("%s is the node %s, want %s", tt.what, tt.got.ID, tt.want)
+		}
+	}
+	if n := d.CorpusType(d.Corpus("loose")); n != nil {
+		t.Errorf("loose, the corpus of a suite over the raw input view, has the type node %s", n.ID)
+	}
+}
+
+// nodeOf writes a type node as a test compares it: its ID, the directory
+// of a raw input view, and its type in each language.
+func nodeOf(n *TypeNode) string {
+	s := n.ID
+	if n.Raw {
+		s += fmt.Sprintf(", raw of %q", n.Corpus)
+	}
+	for _, lt := range n.Types {
+		s += fmt.Sprintf(", %s %s", lt.Lang, lt.Type)
+	}
+	return s
+}
+
+// TestDeclareRelates: names the project gives relate types of different
+// languages as one type node, however each language spells its type, and
+// nothing relates types by their names: types of two Go packages, spelled
+// alike, are two nodes, each with its spelling. Each node gives its type
+// in each language, as the language spells it, and its full path, and its
+// ID is the full path of its type in the first of its languages.
+func TestDeclareRelates(t *testing.T) {
+	t.Parallel()
+	converter := func(name string, in, out TypeName) Converter {
+		return Converter{Name: name, Description: "Converts.", Input: in, Product: out, Owned: true,
+			Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}
+	}
+	goSheet, rustGrid := TypeName{"m.Sheet", "example.com/m.Sheet"}, TypeName{"m::Grid", "m::Grid"}
+	for _, tt := range []struct {
+		name string
+		edit func(tr *declaredTree)
+		test string // a test in both languages, whose product, or else input, is want
+		want string
+	}{
+		{"a generic type in each language, through a converter's name", func(tr *declaredTree) {
+			tr.dot.Converters = append(tr.dot.Converters, converter("pair", goSheet, TypeName{"m.Pair[int,string]", "example.com/m.Pair[int,string]"}))
+			tr.r.Converters = append(tr.r.Converters, converter("pair", rustGrid, TypeName{"m::Pair<i64, String>", "m::Pair<i64, alloc::string::String>"}))
+		}, "pair", "go:example.com/m.Pair[int,string], go m.Pair[int,string] (example.com/m.Pair[int,string]), rust m::Pair<i64, String> (m::Pair<i64, alloc::string::String>)"},
+		{"Go's *Parsed and Rust's Box<Parsed>, through a converter's name", func(tr *declaredTree) {
+			tr.dot.Converters = append(tr.dot.Converters, converter("resolve", goSheet, TypeName{"*m.Parsed", "*example.com/m.Parsed"}))
+			tr.r.Converters = append(tr.r.Converters, converter("resolve", rustGrid, TypeName{"Box<m::Parsed>", "alloc::boxed::Box<m::Parsed>"}))
+		}, "resolve", "go:*example.com/m.Parsed, go *m.Parsed (*example.com/m.Parsed), rust Box<m::Parsed> (alloc::boxed::Box<m::Parsed>)"},
+		{"Go's string and Rust's String, through a suite's input", func(tr *declaredTree) {
+			echo := Suite{Name: "echo", Description: "Echoes.", Consumes: TypeName{"string", "string"}, Corpora: []string{}, Paths: []Path{}, Probe: new(false), Outputs: []Output{}}
+			tr.dot.Suites = append(tr.dot.Suites, echo)
+			echo.Consumes = TypeName{"String", "alloc::string::String"}
+			tr.r.Suites = append(tr.r.Suites, echo)
+		}, "echo", "go:string, go string (string), rust String (alloc::string::String)"},
+	} {
+		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
+			tr := newDeclaredTree()
+			tt.edit(tr)
+			d, err := ReadDeclared(tr.fsys(), ".", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			typeOf := func(l string) *TypeNode {
+				c := d.Test(archive.NewTestID(tt.test, l))
+				if c.Converter != nil {
+					return d.ProductType(c)
+				}
+				return d.InputType(c)
+			}
+			if g, r := typeOf(lang.Go), typeOf(rust); g != r || nodeOf(g) != tt.want {
+				t.Errorf("%s/go's type is the node %s, and %s/rust's %s, want both %s", tt.test, nodeOf(g), tt.test, nodeOf(r), tt.want)
+			}
+		})
+	}
+
+	// Two Go packages' types of one name, one of which the name parse
+	// relates to Rust's m::Parsed.
+	tr := newDeclaredTree()
+	a, b := TypeName{"sheet.Parsed", "example.com/a/sheet.Parsed"}, TypeName{"sheet.Parsed", "example.com/b/sheet.Parsed"}
+	tr.dot.Converters[0].Product, tr.a.Converters[0].Product = a, a
+	tr.dot.Converters = append(tr.dot.Converters, converter("reparse", goSheet, b))
+	tr.r.Converters = append(tr.r.Converters, converter("parse", rustGrid, TypeName{"m::Parsed", "m::Parsed"}))
+	d, err := ReadDeclared(tr.fsys(), ".", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ test, want string }{
+		{"parse", "go:example.com/a/sheet.Parsed, go sheet.Parsed (example.com/a/sheet.Parsed), rust m::Parsed (m::Parsed)"},
+		{"reparse", "go:example.com/b/sheet.Parsed, go sheet.Parsed (example.com/b/sheet.Parsed)"},
+	} {
+		if got := nodeOf(d.ProductType(d.Test(archive.NewTestID(tt.test, lang.Go)))); got != tt.want {
+			t.Errorf("%s/go's product is the node %s, want %s", tt.test, got, tt.want)
+		}
+	}
+}
+
+// TestDeclareRawInputs: the raw input view of a corpus directory is one
+// type in every language, which no test's name relates to the raw input
+// view of another directory, or of other than one. A suite of one name may
+// run over the raw input views of different corpora in each language, and
+// each language's suite consumes the node of the views it runs over. Go's
+// tally runs over loose.
+func TestDeclareRawInputs(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		corpora []string // Rust's tally's
+		want    string   // the node Rust's tally consumes
+	}{
+		{[]string{"loose", "more"}, `raw, raw of "", rust raw (hypercase::archive::fs::View)`},
+		{[]string{"heap"}, `raw:heap, raw of "heap", rust raw (hypercase::archive::fs::View)`},
+	} {
+		t.Run(strings.Join(tt.corpora, "_"), func(t *testing.T) {
+			tr := newDeclaredTree()
+			tally := Suite{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: tt.corpora, Paths: []Path{}, Probe: new(false), Outputs: []Output{}}
+			for _, c := range tt.corpora {
+				tally.Paths = append(tally.Paths, Path{Corpus: c, Converters: []string{}})
+			}
+			tr.r.Suites = append(tr.r.Suites, tally)
+			d, err := ReadDeclared(tr.fsys(), ".", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := nodeOf(d.InputType(d.Test(archive.NewTestID("tally", lang.Go)))), `raw:loose, raw of "loose", go raw (io/fs.FS)`; got != want {
+				t.Errorf("tally/go consumes the node %s, want %s", got, want)
+			}
+			if got := nodeOf(d.InputType(d.Test(archive.NewTestID("tally", rust)))); got != tt.want {
+				t.Errorf("tally/rust consumes the node %s, want %s", got, tt.want)
+			}
+		})
+	}
 }
 
 // TestDeclareOneHarness: a Go and a Rust package of one harness, ., are
 // two packages. Where both list a flaw, a property or a corpus alike, here
 // loose, of suites over the raw input view, the entry gives both, each by
-// its language, in the registries' order.
+// its language, in the registries' order. The raw input view of loose is
+// one type node, with its type in each language.
 func TestDeclareOneHarness(t *testing.T) {
 	t.Parallel()
 	tr := newDeclaredTree()
-	tr.dot.Suites = append(tr.dot.Suites, Suite{Name: "count", Description: "Counts.", Consumes: RawInput, Corpora: []string{"loose"},
+	tr.dot.Suites = append(tr.dot.Suites, Suite{Name: "count", Description: "Counts.", Consumes: rawGo, Corpora: []string{"loose"},
 		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}})
 	tr.dotRust = &Registry{Harness: harnessAt("."), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
 		Flaws: tr.dot.Flaws, Properties: tr.dot.Properties,
-		Suites: []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
+		Suites: []Suite{{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: []string{"loose"},
 			Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}}}}
 	d, err := ReadDeclared(tr.fsys(), ".", false)
 	if err != nil {
@@ -283,6 +451,10 @@ func TestDeclareOneHarness(t *testing.T) {
 		if got := pkgsOf(tt.got); !slices.Equal(got, tt.want) {
 			t.Errorf("%s is listed by %q, want %q", tt.what, got, tt.want)
 		}
+	}
+	n := d.InputType(d.Test(archive.NewTestID("tally", rust)))
+	if got, want := nodeOf(n), `raw:loose, raw of "loose", go raw (io/fs.FS), rust raw (hypercase::archive::fs::View)`; got != want || d.InputType(d.Test(archive.NewTestID("count", lang.Go))) != n {
+		t.Errorf("tally/rust consumes the node %s, want %s, which count/go consumes too", got, want)
 	}
 }
 
@@ -321,19 +493,21 @@ func TestUnchecked(t *testing.T) {
 	}
 }
 
-// TestDeclareDisagreements: Declare refuses registries that disagree, with
-// each disagreement, in the order it checks them, and what ends it: two
-// update variables, alone; a test, by its name and language, that more
-// than one package claims; a corpus directory with two types; a
-// perturbation, in one language, that no package of that language owns,
-// or that two do; a flaw's, or a property's, two entries; and a
-// converter's entries that differ. Registries of two languages disagree
-// on none of their tests, which are keyed by language, but do on a corpus
-// directory both declare, since each names its type as its language does.
-// Each line of a flaw's, a property's or a corpus directory's entries names
-// its packages' languages, and where the entries are of more than one
-// language, as a Go and a Rust package of one harness give them, the fix
-// declares the entry alike in each language.
+// TestDeclareDisagreements: Declare refuses registries that disagree, with each
+// disagreement, in the order it checks them, and what ends it: two update
+// variables, alone; a test, by its name and language, that more than one
+// package registers; a corpus directory with two types in one language, the raw
+// input view in one language and a type in another, or a type with two
+// descriptions; a perturbation, in one language, that no package of that
+// language owns, or that two do; a flaw's, or a property's, two entries; a
+// converter's entries that differ; a type of one language spelled two ways; a
+// test that is a suite in one language and a converter in another; and names
+// the project gives that relate two types of one language. Registries of two
+// languages disagree on none of their tests, which are keyed by language. Each
+// line of a flaw's, a property's or a corpus directory's entries names its
+// packages' languages, and where the entries are of more than one language, as
+// a Go and a Rust package of one harness give them, the fix declares the entry
+// alike in each language.
 func TestDeclareDisagreements(t *testing.T) {
 	const stale = "If they register one declaration already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 	for _, tt := range []struct {
@@ -356,7 +530,7 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 			tr.a.Flaws[0].Description = "Another loop."
 		}, []string{
-			"the corpus directory csv has two different corpus types:\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\n  ./z in go: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
+			"the corpus directory csv has two different corpus types:\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
 			"the flaw circular has two different entries:\n  . in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
 		}},
 		{"a suite two packages own", func(tr *declaredTree) {
@@ -381,23 +555,82 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.ab.Types[0].Dir = "sheet"
 			tr.ab.Converters[0].Corpora, tr.ab.Converters[0].Paths = []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
 		}, []string{
-			"the corpus directory sheet has two different corpus types:\n  . and ./a in go: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+			"the corpus directory sheet has two different corpus types:\n  . and ./a in go: m.Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
 		}},
 		{"a corpus type and the raw input view", func(tr *declaredTree) {
 			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 		}, []string{
-			"the corpus directory csv has two different corpus types:\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\n  ./z in go: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the corpus directory csv has two different corpus types:\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
-		// A Go registry and a Rust registry that declare one corpus
-		// directory name its type as each language does, so they
-		// disagree on it. hypercase#212 decides how a directory's type is
-		// keyed across languages; this is the refusal until then.
-		{"a corpus directory of a Go and a Rust registry", func(tr *declaredTree) {
+		// The directory sheet relates its Rust type to Go's m.Sheet, which
+		// the name calc relates to Rust's m::Grid.
+		{"a directory and a suite that relate two Rust types", func(tr *declaredTree) {
 			sheet := tr.dot.Types[0]
-			sheet.GoType = "m::Sheet"
+			sheet.Type = TypeName{"m::Sheet", "m::Sheet"}
 			tr.r.Types = append(tr.r.Types, sheet)
 		}, []string{
-			"the corpus directory sheet has two different corpus types:\n  . and ./a in go: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r in rust: m::Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+			"names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		// The directory grid relates Go's m.Grid to Rust's m::Grid, which
+		// the name calc relates to Go's m.Sheet.
+		{"a directory and a suite that relate two Go types", func(tr *declaredTree) {
+			tr.ab.Types = append(tr.ab.Types, Type{Dir: "grid", Description: "A grid.", Type: TypeName{"m.Grid", "example.com/m.Grid"}, Perturbations: []Perturbation{}})
+		}, []string{
+			"names the project gives relate more than one type of one language: in go, m.Grid (example.com/m.Grid) and m.Sheet (example.com/m.Sheet).\n  the corpus directory grid: m.Grid (example.com/m.Grid) in go, m::Grid (m::Grid) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n",
+		}},
+		// Relations chain: parse's product relates Go's m.Graph to Rust's
+		// m::Grid, which calc relates to Go's m.Sheet, which parse's input
+		// relates to Rust's m::Text.
+		{"a chain through a converter's product", func(tr *declaredTree) {
+			tr.r.Converters = []Converter{{Name: "parse", Description: "Parses.", Input: TypeName{"m::Text", "m::Text"}, Product: TypeName{"m::Grid", "m::Grid"}, Owned: true,
+				Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}}
+		}, []string{
+			"names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the converter parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the converter parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
+		}},
+		// The raw input view of a directory is a type of every language:
+		// the name tally relates the raw input view of loose, which Go's
+		// tally consumes, to Rust's m::Grid.
+		{"a suite over the raw input view in one language and a type in another", func(tr *declaredTree) {
+			tally := tr.r.Suites[0]
+			tally.Name = "tally"
+			tr.r.Suites = append(tr.r.Suites, tally)
+		}, []string{
+			"names the project gives relate more than one type of one language: in go, the raw input view of testdata/loose/ and m.Sheet (example.com/m.Sheet); in rust, the raw input view of testdata/loose/ and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of testdata/loose/ in go, m::Grid (m::Grid) in rust\n",
+		}},
+		// Go's tally runs over the raw input view of two corpora, which the
+		// name tally relates to Rust's m::Grid.
+		{"a suite over the raw input view of two corpora in one language and a type in another", func(tr *declaredTree) {
+			tr.z.Suites[0].Corpora = []string{"loose", "more"}
+			tr.z.Suites[0].Paths = append(tr.z.Suites[0].Paths, Path{Corpus: "more", Converters: []string{}})
+			tally := tr.r.Suites[0]
+			tally.Name = "tally"
+			tr.r.Suites = append(tr.r.Suites, tally)
+		}, []string{
+			"names the project gives relate more than one type of one language: in go, the raw input view of other than one corpus and m.Sheet (example.com/m.Sheet); in rust, the raw input view of other than one corpus and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of other than one corpus in go, m::Grid (m::Grid) in rust\n",
+		}},
+		{"a directory of the raw input view in one language and a type in another", func(tr *declaredTree) {
+			tr.r.Types = append(tr.r.Types, Type{Dir: "loose", Description: "Loose.", Type: TypeName{"m::Loose", "m::Loose"}, Perturbations: []Perturbation{}})
+		}, []string{
+			"the corpus directory loose has two different corpus types:\n  ./r in rust: m::Loose (m::Loose): \"Loose.\"\n  ./z in go: the raw input view, raw, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type.",
+		}},
+		{"a corpus type's descriptions in two languages", func(tr *declaredTree) {
+			tr.r.Types = append(tr.r.Types, Type{Dir: "csv", Description: "A Rust CSV.", Type: TypeName{"m::CSV", "m::CSV"}, Perturbations: []Perturbation{}})
+		}, []string{
+			"the corpus type of testdata/csv/ has different descriptions in different languages:\n  ./a-b in go, as m.CSV (example.com/m.CSV): \"A CSV.\"\n  ./r in rust, as m::CSV (m::CSV): \"A Rust CSV.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		{"a type spelled two ways", func(tr *declaredTree) {
+			sum := tr.z.Suites[0]
+			sum.Name, sum.Consumes = "sum", TypeName{"n.Sheet", "example.com/m.Sheet"}
+			tr.z.Suites = append(tr.z.Suites, sum)
+		}, []string{
+			"the go type example.com/m.Sheet has different spellings:\n  ., ./a and ./a-b in go: m.Sheet\n  ./z in go: n.Sheet\nA language spells each of its types one way.\nA registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		{"a suite in Go and a converter in Rust", func(tr *declaredTree) {
+			tr.r.Suites = nil
+			tr.r.Converters = []Converter{{Name: "calc", Description: "Calculates.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Sum", "m::Sum"}, Owned: true,
+				Corpora: []string{"grid"}, Paths: []Path{{Corpus: "grid", Converters: []string{}}}, Outputs: []Output{}, ProductFiles: []Output{}}}
+		}, []string{
+			"the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		{"a perturbation no package owns", func(tr *declaredTree) {
 			tr.r.Types[0].Perturbations[0].Owned = false
@@ -436,11 +669,11 @@ func TestDeclareDisagreements(t *testing.T) {
 		}},
 		{"each in turn", func(tr *declaredTree) {
 			tr.a.Converters[0].Owned = true
-			tr.ab.Types = append(tr.ab.Types, Type{Dir: "loose", Description: "Loose.", GoType: "example.com/m.Loose", Perturbations: []Perturbation{}})
+			tr.ab.Types = append(tr.ab.Types, Type{Dir: "loose", Description: "Loose.", Type: TypeName{"m.Loose", "example.com/m.Loose"}, Perturbations: []Perturbation{}})
 			tr.r.Types[0].Perturbations[0].Owned = false
 			tr.z.Flaws = []Flaw{{Name: "circular", Description: "Loops."}}
 			tr.z.Properties = []Property{{Name: "loops", Description: "Loops."}}
-			tr.r.Converters = []Converter{{Name: "parse", Description: "Parses.", Input: "x", Product: "y", Owned: true, Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}}
+			tr.r.Converters = []Converter{{Name: "parse", Description: "Parses.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Graph", "m::Graph"}, Owned: true, Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}}
 		}, []string{
 			"the test parse/go is owned by . and ./a, each as a converter.",
 			"the corpus directory loose has two different corpus types:",

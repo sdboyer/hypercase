@@ -47,8 +47,8 @@ func TestViewChanges(t *testing.T) {
 	reg := &registry.Registry{
 		Format:     registry.Format,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks:     []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
@@ -140,8 +140,8 @@ func plainText(t view.Text) string {
 func TestViewCompares(t *testing.T) {
 	reg := &registry.Registry{
 		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks: []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n")}}

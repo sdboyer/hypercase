@@ -738,13 +738,22 @@ func resolveViaTwice() string {
 	return strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\nresolve/go Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --", 1)
 }
 
+// The types the strip fixture's converters go between: a sheet, which
+// resolve resolves to a graph, and a CSV export, which import imports as a
+// sheet.
+var (
+	stripSheet = registry.TypeName{Spelling: "sheets.Sheet", Path: "example.com/sheets.Sheet"}
+	stripGraph = registry.TypeName{Spelling: "*sheets.Graph", Path: "*example.com/sheets.Graph"}
+	stripCSV   = registry.TypeName{Spelling: "sheets.CSV", Path: "example.com/sheets.CSV"}
+)
+
 // convertersRegistry is the registry of the package in dir, recording the
 // converters over the corpora: resolve, which makes no bytes, and import, a
 // file converter, and the root-package check where dir is the corpus root.
 func convertersRegistry(dir string) string {
 	return regAt(dir, registry.Registry{UpdateVar: sheetsVar, RootPackage: dir == ".", Converters: []registry.Converter{
-		{Name: "resolve", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
-		{Name: "import", File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
+		{Name: "resolve", Input: stripSheet, Product: stripGraph, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
+		{Name: "import", Input: stripCSV, Product: stripSheet, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
 	}})
 }
 
@@ -767,7 +776,7 @@ func TestStripGapsVia(t *testing.T) {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
 	bytesResolve := func(dir string) string {
-		return regAt(dir, registry.Registry{UpdateVar: sheetsVar, RootPackage: dir == ".", Converters: []registry.Converter{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}})
+		return regAt(dir, registry.Registry{UpdateVar: sheetsVar, RootPackage: dir == ".", Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}})
 	}
 	const left = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"
 	for _, tt := range []struct {
@@ -822,7 +831,7 @@ func TestStripGapsVia(t *testing.T) {
 	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, fmt.Sprintf("hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it holds format %d, and this hypercase reads format %d. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n", registry.Format-1, registry.Format))
 	sameTree(t, top, files)
 
-	noPaths := regAt(".", registry.Registry{UpdateVar: sheetsVar, Converters: []registry.Converter{{Name: "resolve", Corpora: []string{"sheet"}}}})
+	noPaths := regAt(".", registry.Registry{UpdateVar: sheetsVar, Converters: []registry.Converter{{Name: "resolve", Input: stripSheet, Product: stripGraph, Corpora: []string{"sheet"}}}})
 	files = with(stripModule(), map[string]string{regPath("."): noPaths, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
 	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n")
@@ -886,8 +895,8 @@ func keptRegs(kept string) string {
 func TestStripCorpusEntries(t *testing.T) {
 	t.Parallel()
 	declares := regAt(".", registry.Registry{UpdateVar: sheetsVar, RootPackage: true, Types: []registry.Type{
-		{Dir: "csv", Description: "A CSV export of a sheet.", GoType: "example.com/sheets.CSV", Perturbations: []registry.Perturbation{}},
-		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/sheets.Sheet", Perturbations: []registry.Perturbation{}},
+		{Dir: "csv", Description: "A CSV export of a sheet.", Type: registry.TypeName{Spelling: "sheets.CSV", Path: "example.com/sheets.CSV"}, Perturbations: []registry.Perturbation{}},
+		{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "sheets.Sheet", Path: "example.com/sheets.Sheet"}, Perturbations: []registry.Perturbation{}},
 	}})
 	files := with(stripModule(), map[string]string{
 		regPath("."):                      declares,
@@ -968,7 +977,7 @@ func TestViaOfUnnamedTest(t *testing.T) {
 func TestStripRegistries(t *testing.T) {
 	t.Parallel()
 	calc := registry.Registry{UpdateVar: sheetsVar,
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}}}
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}}}
 	rust := registry.Registry{UpdateVar: sheetsVar, Harness: harnessAt("r"), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
 	unchecked := func(lang string) string {
 		return "for the corpus root ., no " + lang + " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\n" +

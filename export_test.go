@@ -32,6 +32,12 @@ func init() {
 // records them.
 type Claims = claims
 
+// GoTypePath is goTypePath, for the external tests.
+var GoTypePath = goTypePath
+
+// EmbedsInt is struct{ int } as package hypercase declares it.
+type EmbedsInt = struct{ int }
+
 // An Observed is one record of a child's run: a case's result and fate,
 // a note's closing, or a run of a converter's function.
 type Observed struct {

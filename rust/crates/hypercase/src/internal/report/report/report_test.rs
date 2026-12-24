@@ -8,7 +8,9 @@ use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
 use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
-use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
+use crate::internal::registry::{
+    self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName,
+};
 use crate::internal::root::root_harness;
 use crate::toolchain::LANG;
 
@@ -206,6 +208,15 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
     s
 }
 
+/// The corpus type of the sheet corpus, m.Sheet, as a Go registry records
+/// it.
+fn m_sheet() -> TypeName {
+    TypeName {
+        spelling: "m.Sheet".to_owned(),
+        path: "example.com/m.Sheet".to_owned(),
+    }
+}
+
 /// Go: TestDescribeOutputsOfOnePattern. A test's output declarations come
 /// by pattern, and those of one pattern as their registry lists them, since
 /// the registry's parser takes a test that declares one pattern more than
@@ -236,11 +247,13 @@ fn test_describe_outputs_of_one_pattern() {
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
+                    r#type: m_sheet(),
                     ..Type::default()
                 }],
                 suites: vec![Suite {
                     name: "parse".to_owned(),
                     description: "Parses the sheet.".to_owned(),
+                    consumes: m_sheet(),
                     corpora: vec!["sheet".to_owned()],
                     paths: vec![Path {
                         corpus: "sheet".to_owned(),

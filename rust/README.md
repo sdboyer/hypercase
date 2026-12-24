@@ -3,7 +3,7 @@
 A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and being caught up with the Go implementation in this
 repository. The parts of catching up, below, say what Go does that Rust
-doesn't do yet. Rust's registries are format 18, as Go's are. Where the
+doesn't do yet. Rust's registries are format 19, as Go's are. Where the
 two read the same corpus, they are meant to write the same bytes: the same
 registries, records, archives, transcripts and reports.
 

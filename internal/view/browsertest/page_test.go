@@ -2408,3 +2408,33 @@ func TestStageWords(t *testing.T) {
 		t.Errorf("%s's outcome reads %q, want it to start %q", address("csv/wrapped", "evaluate"), outcome, want)
 	}
 }
+
+// TestTypeNames: the matrix names a row group by its type node: a node of
+// one language by its type as the language spells it, and a node of more
+// than one language by each language's spelling, with the language. The
+// group's title gives the node's type in each language by its full path, a
+// line each. Here the model's sheet node is given a Rust type too.
+func TestTypeNames(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const pkg = "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus."
+	i := slices.IndexFunc(m.Types, func(ty view.Type) bool { return ty.Corpus == "sheet" && !ty.Raw })
+	if i < 0 {
+		t.Fatalf("the model has no type node of sheet: %+v", m.Types)
+	}
+	m.Types[i].Types = append(m.Types[i].Types, view.LangType{Lang: "rust", Spelling: "sheetcorpus::Sheet", Path: "sheets::sheetcorpus::Sheet"})
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+	type group struct {
+		Name  string `json:"name"`
+		Title string `json:"title"`
+	}
+	got := eval[[]group](t, ctx, `[...document.querySelectorAll('#matrix th.rh.grp')].map(th => ({name: th.querySelector('.tname').textContent, title: th.title}))`)
+	want := []group{
+		{"sheetcorpus.CSV", "go: " + pkg + "CSV"},
+		{"sheetcorpus.Sheet go sheetcorpus::Sheet rust", "go: " + pkg + "Sheet\nrust: sheets::sheetcorpus::Sheet"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the matrix's row groups are %+v, want %+v", got, want)
+	}
+}

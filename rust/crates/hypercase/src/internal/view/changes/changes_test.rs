@@ -747,12 +747,14 @@ fn test_compare_unreached_variants() {
 /// row group of its type, or in one of its own after the head's where the
 /// head has none, and so does a test only the base has, in a group of
 /// tests; a variant only the base has is among its input's variants with a
-/// change.
+/// change. The type nodes only the base has, which name those groups, are
+/// the changes' types, by ID.
 #[test]
 fn test_compare_layout_gone() {
     let mut head = sheets();
     head.corpora[2].rows.truncate(4); // empty goes
     head.corpora = vec![head.corpora[0].clone(), head.corpora[2].clone()];
+    head.types.retain(|t| t.id != "Grid" && t.id != "raw:grid");
     head.corpora[1].rows.remove(1); // and divide's broken
     head.tests
         .retain(|c| c.id != go_id("count") && c.id != go_id("gridparse"));
@@ -803,6 +805,12 @@ fn test_compare_layout_gone() {
     assert!(
         last.mark.is_empty(),
         "the last row group {last:?}, want one with no change"
+    );
+    let gone: Vec<&str> = ch.types.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(
+        gone,
+        ["Grid", "raw:grid"],
+        "the type nodes only the base has"
     );
 }
 

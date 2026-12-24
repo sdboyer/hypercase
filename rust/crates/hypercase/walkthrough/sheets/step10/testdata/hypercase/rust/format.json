@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": "format",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -30,13 +30,19 @@
     {
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
-      "goType": "step10::types::Csv",
+      "type": {
+        "spelling": "types::Csv",
+        "path": "step10::types::Csv"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step10::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step10::types::Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -66,8 +72,14 @@
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
-      "input": "step10::types::Csv",
-      "product": "step10::types::Sheet",
+      "input": {
+        "spelling": "types::Csv",
+        "path": "step10::types::Csv"
+      },
+      "product": {
+        "spelling": "types::Sheet",
+        "path": "step10::types::Sheet"
+      },
       "owned": false,
       "file": true,
       "corpora": [
@@ -97,8 +109,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "step10::types::Sheet",
-      "product": "sheet::Parsed",
+      "input": {
+        "spelling": "types::Sheet",
+        "path": "step10::types::Sheet"
+      },
+      "product": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -131,7 +149,10 @@
     {
       "name": "format",
       "description": "Prints each formula back in canonical form.",
-      "consumes": "sheet::Parsed",
+      "consumes": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "corpora": [
         "csv",
         "sheet"

@@ -393,11 +393,13 @@ func TestCompareUnreachedVariants(t *testing.T) {
 // row group of its type, or in one of its own after the head's where the
 // head has none, and so does a test only the base has, in a group of tests;
 // a variant only the base has is among its input's variants with a
-// change.
+// change. The type nodes only the base has, which name those groups, are
+// the changes' Types, by ID.
 func TestCompareLayoutGone(t *testing.T) {
 	head := sheets()
 	head.Corpora[2].Rows = head.Corpora[2].Rows[:4] // empty goes
 	head.Corpora = []Corpus{head.Corpora[0], head.Corpora[2]}
+	head.Types = slices.DeleteFunc(head.Types, func(ty Type) bool { return ty.ID == "Grid" || ty.ID == "raw:grid" })
 	head.Corpora[1].Rows = slices.Delete(head.Corpora[1].Rows, 1, 2) // and divide's broken
 	head.Tests = slices.DeleteFunc(head.Tests, func(c Test) bool { return c.ID == goID("count") || c.ID == goID("gridparse") })
 	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
@@ -440,6 +442,13 @@ func TestCompareLayoutGone(t *testing.T) {
 	}
 	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
 		t.Errorf("the last row group %+v, want one with no change", last)
+	}
+	var gone []string
+	for _, ty := range ch.Types {
+		gone = append(gone, ty.ID)
+	}
+	if want := []string{"Grid", "raw:grid"}; !slices.Equal(gone, want) {
+		t.Errorf("the type nodes only the base has are %q, want %q", gone, want)
 	}
 }
 

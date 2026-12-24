@@ -92,7 +92,7 @@ impl CorpusType for Export {
 }
 
 /// What [`std::any::type_name`] names [`Export`], as the Rust run's
-/// registries name it, where Go's name it
+/// registries' paths name it, where Go's name it
 /// `github.com/sdboyer/hypercase_test.Export`. The rewrite table holds it,
 /// and a test checks it is type_name's.
 pub const EXPORT_TYPE: &str = "hypercase_selftest::fixtures::chain::Export";
@@ -104,10 +104,18 @@ pub struct Unpacked {
 }
 
 /// What [`std::any::type_name`] names [`Unpacked`], as the Rust run's
-/// registries name it, where Go's name a pointer to it
+/// registries' paths name it, where Go's name a pointer to it
 /// `*github.com/sdboyer/hypercase_test.Unpacked`. The rewrite table holds
 /// it, and a test checks it is type_name's.
 pub const UNPACKED_TYPE: &str = "hypercase_selftest::fixtures::chain::Unpacked";
+
+/// How a registry spells [`Export`] and [`Unpacked`]: each type's last
+/// module and its name, where Go's spell them `hypercase_test.Export` and
+/// `*hypercase_test.Unpacked`. The rewrite table has these, and the
+/// self-tests check them, as each run compares the registry it is given
+/// with what it registers.
+pub const EXPORT_SPELLING: &str = "chain::Export";
+pub const UNPACKED_SPELLING: &str = "chain::Unpacked";
 
 /// Go: unterminated.
 pub fn unterminated() -> Flaw {

@@ -16,7 +16,7 @@ registries.txt
 passed
 -- out/corpus-roots/go/registries.txt --
 testdata/hypercase/go/..json, of the corpus root .
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/..json
   a command run at . finds the corpus root .
 -- out/packages/go/dirs.txt --
@@ -60,7 +60,7 @@ registries.txt
 passed
 -- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
 testdata/testdata/hypercase/go/..json, of the corpus root testdata
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at testdata passes "testdata" to hypercase.Root, and writes its registry at testdata/testdata/hypercase/go/..json
   a command run at testdata finds the corpus root testdata
 -- perturbation/in-testdata/go/out/packages/go/dirs.txt --
@@ -117,7 +117,7 @@ registries.txt
 passed
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 inner/testdata/hypercase/go/..json, of the corpus root inner
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at inner passes "." to hypercase.Root, and writes its registry at inner/testdata/hypercase/go/..json
   a command run at inner finds the corpus root inner
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
@@ -164,7 +164,7 @@ registries.txt
 passed
 -- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
 _x/testdata/hypercase/go/..json, of the corpus root _x
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at _x passes "_x" to hypercase.Root, and writes its registry at _x/testdata/hypercase/go/..json
   a command run at _x finds the corpus root _x
 -- perturbation/underscored/go/out/packages/go/dirs.txt --

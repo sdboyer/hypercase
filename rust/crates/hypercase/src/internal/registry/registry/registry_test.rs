@@ -14,7 +14,7 @@ use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
     Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite,
-    TempError, Type, has_test_file, one_match, parse, peek, read_set, variant_flaws,
+    TempError, Type, TypeName, has_test_file, one_match, parse, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
@@ -369,12 +369,20 @@ fn parse_now() -> Registry {
         corpus: corpus.to_owned(),
         converters: strs(converters),
     };
-    let converter = |name: &str, corpus: &str, paths: Vec<Path>| Converter {
+    let converter = |name: &str,
+                     (input, product): (TypeName, TypeName),
+                     corpus: &str,
+                     paths: Vec<Path>| Converter {
         name: name.to_owned(),
+        input,
+        product,
         corpora: strs(&[corpus]),
         paths,
         ..Converter::default()
     };
+    let sheet = || type_name_of("m.Sheet", "example.com/m.Sheet");
+    let parsed = || type_name_of("*m.Parsed", "*example.com/m.Parsed");
+    let graph = || type_name_of("*m.Graph", "*example.com/m.Graph");
     Registry {
         harness: root_harness(),
         test_files: strs(TEST_FILES.rust),
@@ -387,7 +395,7 @@ fn parse_now() -> Registry {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "example.com/m.Sheet".to_owned(),
+            r#type: sheet(),
             perturbations: vec![
                 Perturbation {
                     name: "renamed".to_owned(),
@@ -411,7 +419,7 @@ fn parse_now() -> Registry {
             Suite {
                 name: "calc".to_owned(),
                 description: "Runs calc.".to_owned(),
-                consumes: RAW_INPUT.to_owned(),
+                consumes: raw_rust(),
                 corpora: strs(&["sheet"]),
                 paths: vec![path("sheet", &[])],
                 probe: Some(true),
@@ -424,7 +432,7 @@ fn parse_now() -> Registry {
             Suite {
                 name: "evaluate".to_owned(),
                 description: "Evaluates.".to_owned(),
-                consumes: "*example.com/m.Graph".to_owned(),
+                consumes: graph(),
                 corpora: strs(&["sheet", "csv"]),
                 paths: vec![
                     path("sheet", &["resolve", "parse"]),
@@ -441,15 +449,30 @@ fn parse_now() -> Registry {
         converters: vec![
             Converter {
                 outputs: vec![out("error.txt", "Why it fails.", INPUTS_ALL)],
-                ..converter("parse", "sheet", vec![path("sheet", &[])])
+                ..converter(
+                    "parse",
+                    (sheet(), parsed()),
+                    "sheet",
+                    vec![path("sheet", &[])],
+                )
             },
-            converter("resolve", "sheet", vec![path("sheet", &["parse"])]),
+            converter(
+                "resolve",
+                (parsed(), graph()),
+                "sheet",
+                vec![path("sheet", &["parse"])],
+            ),
             // A product file's pattern may match error.txt: no product file
             // is a case's error.txt.
             Converter {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
-                ..converter("import", "csv", vec![path("csv", &[])])
+                ..converter(
+                    "import",
+                    (type_name_of("m.CSV", "example.com/m.CSV"), sheet()),
+                    "csv",
+                    vec![path("csv", &[])],
+                )
             },
         ],
         properties: vec![Property {
@@ -464,7 +487,7 @@ fn parse_now() -> Registry {
                     property: "circular".to_owned(),
                     predicate: Some(Predicate {
                         description: "Finds a cycle.".to_owned(),
-                        consumes: "*example.com/m.Parsed".to_owned(),
+                        consumes: parsed(),
                         corpora: strs(&["sheet", "csv"]),
                         paths: vec![path("sheet", &["parse"]), path("csv", &["parse", "import"])],
                     }),
@@ -542,15 +565,23 @@ struct ByHand {
 const BY_HAND: &[ByHand] = &[
     ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
-        want: r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the corpus root's registries"#,
+        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the corpus root's registries"#,
     },
     ByHand {
         edit: |r| r.types[0].dir = "checks".to_owned(),
-        want: r#"the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
+        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
     },
     ByHand {
         edit: |r| r.types[0].dir = "hypercase".to_owned(),
-        want: r#"the corpus type example.com/m.Sheet declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
+        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
+    },
+    ByHand {
+        edit: |r| r.converters[1].product.path = String::new(),
+        want: r#"the registry records the product of the converter parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path"#,
+    },
+    ByHand {
+        edit: |r| r.converters[0].input.spelling = RAW_INPUT.to_owned(),
+        want: "the registry records the input of the converter import as raw, where only a suite consumes the raw input view",
     },
     ByHand {
         edit: |r| {
@@ -811,7 +842,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "71a23d91aecfd277dbf655a0f1d2ea2c02bfcc126c54dae90986d85e3a110cdb";
+const KEYS_SUM: &str = "815cfb33473b3100a942c8a0254f481a498e86717537854795c742f48827c124";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -1063,14 +1094,46 @@ fn test_peek_hand_edited() {
     }
 }
 
+/// TestParseHandEdited records how [`parse`] reads a registry a person
+/// might edit by hand, with a key that differs from a field's name only in
+/// case, `"SPELLING"` for a type's spelling, which Go and Rust read
+/// differently, until hypercase#243 settles how both read it. Rust refuses
+/// it as no registry, naming the key, the keys a type has, and where the key
+/// ends.
+#[test]
+fn test_parse_hand_edited() {
+    let marshaled = String::from_utf8(parse_now().marshal()).expect("a registry is UTF-8");
+    let key = r#""SPELLING""#;
+    let data = marshaled.replacen(
+        r#""spelling": "m.Sheet""#,
+        &format!(r#"{key}: "m.Sheet""#),
+        1,
+    );
+    let (line, text) = data
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.contains(key))
+        .unwrap_or_else(|| panic!("parseNow's registry spells no type m.Sheet:\n{data}"));
+    let column = text.find(key).expect("the line has the key") + key.len();
+    assert_eq!(
+        parse(data.as_bytes())
+            .map(|_| ())
+            .map_err(|err| err.to_string()),
+        Err(format!(
+            "it is not a registry: unknown field `SPELLING`, expected `spelling` or `path` at line {} column {column}",
+            line + 1
+        ))
+    );
+}
+
 /// TestDeclarations: a registry declares the corpora of each suite over the
 /// raw input, in the suites' order, then each corpus type's Dir, with its
 /// type. A suite over a corpus type declares nothing.
 #[test]
 fn test_declarations() {
-    let suite = |name: &str, consumes: &str, corpora: &[&str]| Suite {
+    let suite = |name: &str, consumes: TypeName, corpora: &[&str]| Suite {
         name: name.to_owned(),
-        consumes: consumes.to_owned(),
+        consumes,
         corpora: strs(corpora),
         ..Suite::default()
     };
@@ -1086,9 +1149,13 @@ fn test_declarations() {
             },
         ],
         suites: vec![
-            suite("count", RAW_INPUT, &["csv"]),
-            suite("evaluate", "example.com/m.Sheet", &["sheet", "book"]),
-            suite("tally", RAW_INPUT, &["loose"]),
+            suite("count", raw_rust(), &["csv"]),
+            suite(
+                "evaluate",
+                type_name_of("m.Sheet", "example.com/m.Sheet"),
+                &["sheet", "book"],
+            ),
+            suite("tally", raw_rust(), &["loose"]),
         ],
         ..Registry::default()
     };
@@ -2262,12 +2329,27 @@ fn test_test_files_as_cargo_finds_them() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// [`RAW_INPUT`] is the name [`type_name`] gives the raw input view's type,
-/// as every type a registry names is named: a suite over [`View`] records
-/// it. Go's RawInput is the name Go's hypercase gives fs.FS.
+/// A suite over [`View`] records its input with the spelling [`RAW_INPUT`]
+/// and the path [`type_name`] gives View, which [`raw_rust`] writes out, as
+/// Go's records io/fs.FS's. No Rust type is spelled [`RAW_INPUT`]: the
+/// spelling of a type keeps its module.
 #[test]
 fn test_raw_input() {
-    assert_eq!(RAW_INPUT, type_name::<View>());
+    assert_eq!(raw_rust().path, type_name::<View>());
+    assert_ne!(crate::regfile::spelling(type_name::<View>()), RAW_INPUT);
+}
+
+/// A type as a registry records it, by its spelling and its path.
+fn type_name_of(spelling: &str, path: &str) -> TypeName {
+    TypeName {
+        spelling: spelling.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
+/// The raw input view as a Rust suite's input records it.
+fn raw_rust() -> TypeName {
+    type_name_of(RAW_INPUT, "hypercase::archive::fs::View")
 }
 
 /// TestVariantFlaws: a perturbation's variant states what the perturbation

@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": "format",
   "testFiles": [
     "[^._]*_test.go"
@@ -22,7 +22,10 @@
     {
       "name": "format",
       "description": "Prints each formula back in canonical form.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "spelling": "raw",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

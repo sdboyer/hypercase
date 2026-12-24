@@ -28,63 +28,22 @@
     : esc(seg.text);
   const text = t => (t || []).map(linked).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
-  // shortType names a type node: a raw input view by its corpus, and a Go
-  // type with each package path in it cut to its last element, but where
-  // two of the named types the model's types spell with their paths would
-  // then read alike: each of those keeps the fewest last elements of its
-  // path that tell it from the others. A registry spells a named type by
-  // its package's path, as time.Time or example.com/sheet.Graph, behind
-  // any pointers and slices and in a generic type's arguments, where a
-  // dot in the path's last element is escaped as %2e; and spells a map's,
-  // an array's, a channel's or a function's types by their packages'
-  // names alone, which stay as they are.
-  const NAMED = /(?:[\p{L}\p{N}_.~%+-]+\/)*[\p{L}\p{N}_.~%+-]*\.[\p{L}_][\p{L}\p{Nd}_]*/gu; // a named type and what qualifies it
-  // namedIn returns a type's named types, each with whether it is spelled
-  // by its package's path.
-  const namedIn = t => {
-    const out = [];
-    const open = []; // the brackets open where the scan is: true for a generic type's arguments
-    let at = 0;
-    for (const m of t.matchAll(NAMED)) {
-      for (let i = at; i < m.index; i++) { if (t[i] === '[') open.push(false); else if (t[i] === ']') open.pop(); }
-      const path = /^(?:\*|\[\])*$/.test(t.slice(0, m.index)) || open.includes(true);
-      out.push({ q: path ? m[0].replace(/%2e/gi, '.') : m[0], start: m.index, end: m.index + m[0].length, path });
-      at = m.index + m[0].length;
-      if (t[at] === '[') { open.push(true); at++; }
-    }
-    return out;
+  // typeNodes are the type nodes, by ID: the model's, and those only the
+  // base has.
+  const typeNodes = new Map([...M.types, ...(M.changes ? M.changes.types : [])].map(t => [t.id, t]));
+  // shortType names a type node: a raw input view by its corpus, and
+  // otherwise by its type in each language, as the language writes it,
+  // with the language where the node has more than one.
+  const shortType = id => {
+    if (!id) return 'untyped';
+    const t = typeNodes.get(id);
+    if (t.raw) return t.corpus ? `raw input of ${t.corpus}` : 'raw input';
+    if (t.types.length === 1) return t.types[0].spelling;
+    return t.types.map(lt => `${lt.spelling} in ${lt.lang}`).join(', ');
   };
-  const cutTo = (q, k) => { const e = q.split('/'); return e.slice(Math.max(0, e.length - 1 - k)).join('/'); };
-  const shortOf = new Map(); // a named type → its short name
-  const alike = new Map(); // a named type cut to its name → the named types it names
-  for (const t of X.order) {
-    if (t.startsWith('raw:')) continue;
-    for (const { q, path } of namedIn(t)) {
-      if (!path) continue;
-      const c = cutTo(q, 0);
-      if (!alike.has(c)) alike.set(c, new Set());
-      alike.get(c).add(q);
-    }
-  }
-  for (const set of alike.values()) {
-    const qs = [...set];
-    for (const q of qs) {
-      const others = qs.filter(o => o !== q);
-      let k = 0;
-      while (cutTo(q, k) !== q && others.some(o => cutTo(o, k) === cutTo(q, k))) k++;
-      shortOf.set(q, cutTo(q, k));
-    }
-  }
-  const shortType = t => {
-    if (!t) return 'untyped';
-    if (t.startsWith('raw:')) return `raw input of ${t.slice(4)}`;
-    let out = '', at = 0;
-    for (const n of namedIn(t)) {
-      out += t.slice(at, n.start) + (n.path ? shortOf.get(n.q) || cutTo(n.q, 0) : n.q);
-      at = n.end;
-    }
-    return out + t.slice(at);
-  };
+  // typeTitle is a type node's type in each language by its full path, a
+  // line each.
+  const typeTitle = id => id ? typeNodes.get(id).types.map(lt => `${lt.lang}: ${lt.path}`).join('\n') : '';
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const data = (name, v) => `data-${name}="${esc(JSON.stringify(v))}"`;
   // dl lists pairs, each a framework word, or a key's HTML, and a value.
@@ -277,9 +236,14 @@
   // no name, is its kind.
   const vlabel = (v, open) => v.kind === 'base' ? (open ? `<button class="fwact" ${open}>base</button>` : fw('base'))
     : `${fw(KIND_SHORT[v.kind] || v.kind)} ${open ? `<button class="link" ${open}>${nm(v.name)}</button>` : nm(v.name)}`;
-  // typeHTML is a type node's name: a raw input view's corpus, or a Go
-  // type's short name.
-  const typeHTML = t => t && t.startsWith('raw:') ? `${fw('raw input')} ${nm(t.slice(4))}` : nm(shortType(t));
+  // typeHTML is a type node's name: a raw input view's corpus, or its type
+  // in each language, as shortType gives it.
+  const typeHTML = id => {
+    const t = id ? typeNodes.get(id) : null;
+    if (t && t.raw) return t.corpus ? `${fw('raw input')} ${nm(t.corpus)}` : fw('raw input');
+    if (t && t.types.length > 1) return t.types.map(lt => `${nm(lt.spelling)} ${fw(lt.lang)}`).join(' ');
+    return nm(shortType(id));
+  };
   const alignKey = v => v.kind === 'base' ? 'base' : v.id;
   // made reports whether a variant exists: not a perturbation that
   // declined the base, whose variant is missing, or that has no variant
@@ -996,7 +960,7 @@
     tgroups.forEach((g, ci) => {
       if (g.fold) { html += `<th class="cgroup fold" rowspan="${hrows}">${foldHandle('ut', C.unchanged.tests, C.unreached.tests, 'test')}</th>`; return; }
       const n = dtests.filter(c => c.tg === ci).length;
-      html += `<th class="cgroup${g.g < 0 ? only('before').cls : ''}" colspan="${n}" title="${esc(g.type)}${g.g < 0 ? ': only before has it' : ''}"><span class="tname">${typeHTML(g.type)}</span></th>`;
+      html += `<th class="cgroup${g.g < 0 ? only('before').cls : ''}" colspan="${n}" title="${esc(typeTitle(g.type))}${g.g < 0 ? ': only before has it' : ''}"><span class="tname">${typeHTML(g.type)}</span></th>`;
     });
     html += '</tr><tr>';
     // The tests the matrix shows, each once, in its order.
@@ -1100,7 +1064,7 @@
     const ins = C ? r.ins : g.inputs;
     const n = S.mode === 'align' && S.align ? `${ins.filter(has).length} ${fw('of')} ${count(ins.length, 'input')}` : count(ins.length, 'input');
     const corpora = g ? ` <span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(nm).join(', ')}</span>` : '';
-    let html = `<tr class="r-group"><th class="rh grp${g ? '' : only('before').cls}" title="${esc(r.type)}${g ? '' : ': only before has it'}"><span class="tname">${typeHTML(r.type)}</span>${corpora} · ${n}</th>`;
+    let html = `<tr class="r-group"><th class="rh grp${g ? '' : only('before').cls}" title="${esc(typeTitle(r.type))}${g ? '' : ': only before has it'}"><span class="tname">${typeHTML(r.type)}</span>${corpora} · ${n}</th>`;
     tgroups.forEach((tg, ci) => {
       const ofGroup = dtests.filter(c => c.tg === ci), w = ofGroup.length;
       if (tg.fold || !g || tg.g < 0) { html += `<td class="reach none${tg.fold ? ' fold' : ''}" colspan="${w}"></td>`; return; }

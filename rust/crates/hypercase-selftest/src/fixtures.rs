@@ -104,13 +104,21 @@ macro_rules! corpus_types {
 corpus_types!(Script, Other, Later);
 
 /// What [`std::any::type_name`] names [`Script`], [`Other`] and [`Later`],
-/// as the Rust run's messages and registries name them, where Go's name
-/// them `hypercase_test.Script` and the registries
+/// as the Rust run's messages and registries' paths name them, where Go's
+/// messages name them `hypercase_test.Script` and its registries' paths
 /// `github.com/sdboyer/hypercase_test.Script`. The rewrite table holds
 /// these, and a test checks they are type_name's.
 pub const SCRIPT_TYPE: &str = "hypercase_selftest::fixtures::Script";
 pub const OTHER_TYPE: &str = "hypercase_selftest::fixtures::Other";
 pub const LATER_TYPE: &str = "hypercase_selftest::fixtures::Later";
+
+/// How a registry spells [`Script`] and [`Other`]: each type's last module
+/// and its name, where Go's spell them `hypercase_test.Script` and
+/// `hypercase_test.Other`. The rewrite table has these, and the self-tests
+/// check them, as each run compares the registry it is given with what it
+/// registers.
+pub const SCRIPT_SPELLING: &str = "fixtures::Script";
+pub const OTHER_SPELLING: &str = "fixtures::Other";
 
 /// The corpus type of testdata/script/. Go: scriptType.
 pub fn script_type() -> Type<Script> {

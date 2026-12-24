@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 18,
+  "format": 19,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase/go/..json",
-      "format": 18,
+      "format": 19,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/testdata/hypercase/go/cli.json",
-      "format": 18,
+      "format": 19,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/testdata/hypercase/go/format.json",
-      "format": 18,
+      "format": 19,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -130,8 +130,14 @@
   ],
   "types": [
     {
-      "id": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "id": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "types": [
+        {
+          "lang": "go",
+          "spelling": "sheetcorpus.CSV",
+          "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV"
+        }
+      ],
       "corpus": "csv",
       "raw": false,
       "description": [
@@ -147,8 +153,14 @@
       ]
     },
     {
-      "id": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "id": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "types": [
+        {
+          "lang": "go",
+          "spelling": "sheetcorpus.Sheet",
+          "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+        }
+      ],
       "corpus": "sheet",
       "raw": false,
       "description": [
@@ -164,8 +176,14 @@
       ]
     },
     {
-      "id": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "id": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "types": [
+        {
+          "lang": "go",
+          "spelling": "*sheet.Parsed",
+          "path": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed"
+        }
+      ],
       "corpus": "",
       "raw": false,
       "description": null,
@@ -173,8 +191,14 @@
       "packages": []
     },
     {
-      "id": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
-      "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+      "id": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+      "types": [
+        {
+          "lang": "go",
+          "spelling": "*sheet.Graph",
+          "path": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph"
+        }
+      ],
       "corpus": "",
       "raw": false,
       "description": null,
@@ -196,8 +220,7 @@
       "registries": [
         "step11/testdata/hypercase/go/cli.json"
       ],
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "consumes": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "file": false,
       "corpora": [
         "csv",
@@ -316,8 +339,7 @@
       "registries": [
         "step11/testdata/hypercase/go/..json"
       ],
-      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
-      "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+      "consumes": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
       "file": false,
       "corpora": [
         "csv",
@@ -410,8 +432,7 @@
       "registries": [
         "step11/testdata/hypercase/go/format.json"
       ],
-      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "consumes": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "file": false,
       "corpora": [
         "csv",
@@ -497,9 +518,8 @@
       "registries": [
         "step11/testdata/hypercase/go/..json"
       ],
-      "from": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
-      "to": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV -> github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "from": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "to": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "file": true,
       "productDir": "via/import/go/",
       "corpora": [
@@ -592,9 +612,8 @@
       "registries": [
         "step11/testdata/hypercase/go/..json"
       ],
-      "from": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "to": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet -> *github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "from": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "to": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "file": false,
       "corpora": [
         "csv",
@@ -688,9 +707,8 @@
       "registries": [
         "step11/testdata/hypercase/go/..json"
       ],
-      "from": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "to": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
-      "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed -> *github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+      "from": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "to": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
       "file": false,
       "corpora": [
         "csv",
@@ -784,7 +802,7 @@
   "corpora": [
     {
       "name": "csv",
-      "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
       "description": [
         {
           "text": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline."
@@ -3368,7 +3386,7 @@
     },
     {
       "name": "sheet",
-      "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "description": [
         {
           "text": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
@@ -17548,14 +17566,14 @@
   ],
   "matrix": {
     "order": [
-      "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
-      "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph"
+      "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph"
     ],
     "testGroups": [
       {
-        "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+        "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
         "tests": [
           {
             "name": "import/go",
@@ -17567,7 +17585,7 @@
         ]
       },
       {
-        "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+        "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
         "tests": [
           {
             "name": "calc/go",
@@ -17586,7 +17604,7 @@
         ]
       },
       {
-        "type": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        "type": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         "tests": [
           {
             "name": "format/go",
@@ -17605,7 +17623,7 @@
         ]
       },
       {
-        "type": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        "type": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         "tests": [
           {
             "name": "evaluate/go",
@@ -17627,7 +17645,7 @@
     ],
     "rows": [
       {
-        "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+        "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
         "corpora": [
           "csv"
         ],
@@ -18718,7 +18736,7 @@
         ]
       },
       {
-        "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+        "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
         "corpora": [
           "sheet"
         ],
@@ -18804,15 +18822,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -18820,7 +18838,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -19070,15 +19088,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -19086,7 +19104,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -19360,15 +19378,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -19376,7 +19394,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -19597,15 +19615,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -19613,7 +19631,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -19847,15 +19865,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -19863,7 +19881,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -20116,15 +20134,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -20132,7 +20150,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -20362,15 +20380,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -20378,7 +20396,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -20652,23 +20670,23 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -20676,7 +20694,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -20953,15 +20971,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -20969,7 +20987,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -21215,15 +21233,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -21231,7 +21249,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -21505,15 +21523,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -21521,7 +21539,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -21754,15 +21772,15 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -21770,7 +21788,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]
@@ -22063,23 +22081,23 @@
                 "members": [
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   },
                   {
                     "standing": "unreached",
-                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                    "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -22087,7 +22105,7 @@
                 "mark": "",
                 "failed": 0,
                 "gaps": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "key": "unreached\u0000type\u0000go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
                 ]

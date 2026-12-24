@@ -6,12 +6,16 @@
 
 mod common;
 
+use std::any::type_name;
+
 use common::*;
 use hypercase::archive::{self, Archive};
 use hypercase::internal::registry;
 use hypercase::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER};
 use hypercase::{Hypothesis, Prediction};
-use hypercase_selftest::fixtures::hypotheses::{CELLS_TYPE, HYP_PARSED_TYPE};
+use hypercase_selftest::fixtures::hypotheses::{
+    CELLS_SPELLING, CELLS_TYPE, HYP_PARSED_SPELLING, HYP_PARSED_TYPE,
+};
 use hypercase_selftest::sandbox::{drop_sections, insert, set};
 
 const CIRCULAR_FINDINGS: &str = "testdata/checks/circular.txt";
@@ -130,7 +134,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
         let reg = text(s.read("testdata/hypercase/rust/..json"));
         for want in [
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
-            format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"{HYP_PARSED_TYPE}\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
+            format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
             "{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }".to_owned(),
             "{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }".to_owned(),
             "\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,".to_owned(),
@@ -764,8 +768,13 @@ fn test_hypothesis_unsettled() {
             ("\"rows\"".to_owned(), "\"cells\"".to_owned(), 2),
             // count's input
             (
-                format!("\"consumes\": \"{}\"", registry::RAW_INPUT),
-                format!("\"consumes\": \"{CELLS_TYPE}\""),
+                format!("\"spelling\": \"{}\"", registry::RAW_INPUT),
+                format!("\"spelling\": \"{CELLS_SPELLING}\""),
+                1,
+            ),
+            (
+                format!("\"path\": \"{}\"", type_name::<archive::View>()),
+                format!("\"path\": \"{CELLS_TYPE}\""),
                 1,
             ),
         ] {
