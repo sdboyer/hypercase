@@ -49,12 +49,20 @@ works. Every change follows the rules below.
    it. CI fails when a snippet of either document differs from its example,
    so the update rewrites the walkthrough's snippets that a change moves,
    and nothing else changes it.
-8. **What an update writes is never merged by hand.** Where a merge
-   conflicts only in what updates write (an archive's `out/` sections,
-   registries, the documents' snippets), take the upstream version, which
-   merged clean with its tests passing, and rerun each language's update.
-   Where an input conflicts (an archive's `in/` sections, a variant's
-   `about`, a gap), resolve it case by case, then rerun the updates.
+8. **What an update writes is never merged by hand.** An update writes
+   every `out/` and `via/` section of an archive, a variant's included,
+   every `perturbation/` section, the registries
+   (`testdata/hypercase/<lang>/*.json`), the findings under
+   `testdata/checks/` and the documents' snippets. Where a merge
+   conflicts in those, take main's side of each conflicting hunk, keep
+   the rest of the merged file, rerun each language's update, then run
+   the tests normally. People write the rest, code and an archive's
+   comment and other sections included: resolve its conflicts case by
+   case before the updates run. An update leaves two kinds of output in
+   place, and the normal run reports both: an output the tests no longer
+   produce, which you delete, and the changed outputs of a case a gap
+   marks, whose `out/<test>/<lang>/` sections you delete so the next
+   update records them anew.
 
 ## Seams
 
