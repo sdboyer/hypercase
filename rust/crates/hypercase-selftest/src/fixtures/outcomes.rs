@@ -227,8 +227,8 @@ fn ref_lead(data: &[u8]) -> bool {
 pub fn located_check() -> Check {
     Check {
         name: Name::new("located"),
-        description: "Every case's error starts with the cell it is about, but a known gap's."
-            .to_owned(),
+        description:
+            "Every case's error starts with the cell it is about, but a known gap's.".to_owned(),
         run: Rc::new(|cases| {
             let (mut findings, mut unlocated) = (Vec::new(), Vec::new());
             for c in cases {

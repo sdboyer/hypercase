@@ -100,7 +100,10 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             circular(),
             dangling(),
             malformed(),
-            raw_with(raw_echo(), |s| with_judge(s, vec![circular(), dangling()])),
+            raw_with(raw_echo(), |s| with_judge(
+                s,
+                vec![circular(), dangling()]
+            )),
         ]
     }),
     ("raw-echo-shout", || {

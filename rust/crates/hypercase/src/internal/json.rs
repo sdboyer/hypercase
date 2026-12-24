@@ -62,10 +62,7 @@ impl Default for Encoder {
 impl Encoder {
     /// An encoder that writes compact JSON with `<`, `>` and `&` escaped.
     pub fn new() -> Encoder {
-        Encoder {
-            indent: None,
-            escape_html: true,
-        }
+        Encoder { indent: None, escape_html: true }
     }
 
     /// Puts each member and element on its own line, indented by `indent`
@@ -84,25 +81,15 @@ impl Encoder {
         self.write(v, true)
     }
 
-    fn write<T: ?Sized + Serialize>(
-        &self,
-        v: &T,
-        newline: bool,
-    ) -> Result<Vec<u8>, serde_json::Error> {
+    fn write<T: ?Sized + Serialize>(&self, v: &T, newline: bool) -> Result<Vec<u8>, serde_json::Error> {
         let mut out = Vec::new();
         match &self.indent {
             Some(indent) => {
-                let f = Rules {
-                    inner: PrettyFormatter::with_indent(indent.as_bytes()),
-                    escape_html: self.escape_html,
-                };
+                let f = Rules { inner: PrettyFormatter::with_indent(indent.as_bytes()), escape_html: self.escape_html };
                 v.serialize(&mut Serializer::with_formatter(&mut out, f))?;
             }
             None => {
-                let f = Rules {
-                    inner: CompactFormatter,
-                    escape_html: self.escape_html,
-                };
+                let f = Rules { inner: CompactFormatter, escape_html: self.escape_html };
                 v.serialize(&mut Serializer::with_formatter(&mut out, f))?;
             }
         }
@@ -123,13 +110,7 @@ struct Rules<F> {
 /// Writes the finite float f as the module documents, given its shortest
 /// fixed and exponent forms and whether it is outside [1e-6, 1e21), which
 /// f32's thresholds compare in f32.
-fn write_float<W: ?Sized + Write>(
-    w: &mut W,
-    f: f64,
-    shortest: String,
-    exp: String,
-    small: bool,
-) -> io::Result<()> {
+fn write_float<W: ?Sized + Write>(w: &mut W, f: f64, shortest: String, exp: String, small: bool) -> io::Result<()> {
     if f != 0.0 && small {
         // Rust writes 1e21 and 1e-7; the exponent's sign is always written.
         let s = match exp.split_once('e') {
@@ -165,31 +146,15 @@ impl<F: Formatter> Formatter for Rules<F> {
 
     fn write_f64<W: ?Sized + Write>(&mut self, w: &mut W, f: f64) -> io::Result<()> {
         let abs = f.abs();
-        write_float(
-            w,
-            f,
-            format!("{f}"),
-            format!("{f:e}"),
-            abs < 1e-6 || abs >= 1e21,
-        )
+        write_float(w, f, format!("{f}"), format!("{f:e}"), abs < 1e-6 || abs >= 1e21)
     }
 
     fn write_f32<W: ?Sized + Write>(&mut self, w: &mut W, f: f32) -> io::Result<()> {
         let abs = f.abs();
-        write_float(
-            w,
-            f64::from(f),
-            format!("{f}"),
-            format!("{f:e}"),
-            abs < 1e-6 || abs >= 1e21,
-        )
+        write_float(w, f64::from(f), format!("{f}"), format!("{f:e}"), abs < 1e-6 || abs >= 1e21)
     }
 
-    fn write_string_fragment<W: ?Sized + Write>(
-        &mut self,
-        w: &mut W,
-        fragment: &str,
-    ) -> io::Result<()> {
+    fn write_string_fragment<W: ?Sized + Write>(&mut self, w: &mut W, fragment: &str) -> io::Result<()> {
         let mut start = 0;
         for (i, c) in fragment.char_indices() {
             let esc = match c {
@@ -295,22 +260,10 @@ mod tests {
         Sample {
             text: "<a & b> \u{2028}\u{2029} \u{8}\u{c}\u{1}\u{7f} \"q\" \\".into(),
             list: Vec::new(),
-            map: [("b".to_owned(), 2), ("a".to_owned(), 1)]
-                .into_iter()
-                .collect(),
+            map: [("b".to_owned(), 2), ("a".to_owned(), 1)].into_iter().collect(),
             gone: String::new(),
             kept: Some(Vec::new()),
-            floats: vec![
-                1.0,
-                -0.0,
-                0.5,
-                1e20,
-                1e21,
-                1e-6,
-                1e-7,
-                123456789.125,
-                2.5e-300,
-            ],
+            floats: vec![1.0, -0.0, 0.5, 1e20, 1e21, 1e-6, 1e-7, 123456789.125, 2.5e-300],
         }
     }
 
@@ -330,10 +283,7 @@ mod tests {
     fn indented() {
         let got = String::from_utf8(marshal_indent(&[sample()], "  ").unwrap()).unwrap();
         assert!(got.starts_with("[\n  {\n    \"text\": \"\\u003ca"), "{got}");
-        assert!(
-            got.contains("\"list\": [],\n    \"map\": {\n      \"a\": 1,\n      \"b\": 2\n    },"),
-            "{got}"
-        );
+        assert!(got.contains("\"list\": [],\n    \"map\": {\n      \"a\": 1,\n      \"b\": 2\n    },"), "{got}");
         assert!(got.ends_with("\n  }\n]"), "{got}");
     }
 
@@ -343,10 +293,7 @@ mod tests {
         enc.set_escape_html(false);
         assert_eq!(enc.encode("<&>\u{2028}").unwrap(), b"\"<&>\\u2028\"\n");
         enc.set_indent("\t");
-        assert_eq!(
-            enc.encode(&BTreeMap::from([("k", 1)])).unwrap(),
-            b"{\n\t\"k\": 1\n}\n"
-        );
+        assert_eq!(enc.encode(&BTreeMap::from([("k", 1)])).unwrap(), b"{\n\t\"k\": 1\n}\n");
         assert_eq!(enc.encode(&Vec::<u8>::new()).unwrap(), b"[]\n");
     }
 

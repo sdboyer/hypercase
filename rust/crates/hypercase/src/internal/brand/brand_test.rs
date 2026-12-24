@@ -14,10 +14,7 @@ fn test_icon_link() {
         .and_then(|d| d.strip_suffix(POST))
         .unwrap_or_else(|| panic!("the icon link is {:?}, want {PRE}…{POST}", &ICON_LINK[..80]));
     if let Some(i) = data.find(|c| "\"&<># \n\t".contains(c)) {
-        panic!(
-            "the icon link's data URL has {:?} at byte {i}",
-            &data[i..i + 1]
-        );
+        panic!("the icon link's data URL has {:?} at byte {i}", &data[i..i + 1]);
     }
     let bytes = data.as_bytes();
     let mut got = Vec::with_capacity(bytes.len());

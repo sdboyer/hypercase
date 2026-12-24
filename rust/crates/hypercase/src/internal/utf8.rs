@@ -88,11 +88,7 @@ mod tests {
             (b"\xe2\x82", (R, 1), (R, 1)),
             (b"a\x80", ('a', 1), (R, 1)),
             (b"\x80\xe2\x82\xac", (R, 1), ('€', 3)),
-            (
-                "\u{10ffff}".as_bytes(),
-                ('\u{10ffff}', 4),
-                ('\u{10ffff}', 4),
-            ),
+            ("\u{10ffff}".as_bytes(), ('\u{10ffff}', 4), ('\u{10ffff}', 4)),
             (b"\xed\xa0\x80", (R, 1), (R, 1)),
         ] {
             assert_eq!(first_char(s), first, "first_char({s:?})");
