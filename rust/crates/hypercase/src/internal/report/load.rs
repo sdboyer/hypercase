@@ -784,8 +784,8 @@ pub(super) fn load(
     }
     for c in &d.corpora {
         s.dirs.insert(c.dir.clone());
-        if let Some(ty) = &c.r#type {
-            s.types.insert(c.dir.clone(), ty.description.clone());
+        if !c.types.is_empty() {
+            s.types.insert(c.dir.clone(), c.description.clone());
         }
         s.perturbations.insert(
             c.dir.clone(),

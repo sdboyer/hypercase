@@ -6,6 +6,8 @@ checks[].description
 checks[].hypothesis
 checks[].hypothesis.predicate
 checks[].hypothesis.predicate.consumes
+checks[].hypothesis.predicate.consumes.path
+checks[].hypothesis.predicate.consumes.spelling
 checks[].hypothesis.predicate.corpora
 checks[].hypothesis.predicate.description
 checks[].hypothesis.predicate.paths
@@ -24,6 +26,8 @@ converters[].corpora
 converters[].description
 converters[].file
 converters[].input
+converters[].input.path
+converters[].input.spelling
 converters[].name
 converters[].outputs
 converters[].outputs[].description
@@ -34,15 +38,17 @@ converters[].paths
 converters[].paths[].converters
 converters[].paths[].corpus
 converters[].product
+converters[].product.path
+converters[].product.spelling
 converters[].productFiles
 converters[].productFiles[].description
 converters[].productFiles[].inputs
 converters[].productFiles[].pattern
-corpusRoot
 flaws
 flaws[].description
 flaws[].name
 format
+harness
 issueLinks
 issueLinks[].pattern
 issueLinks[].url
@@ -56,6 +62,8 @@ suites[].classifier
 suites[].classifier.description
 suites[].classifier.name
 suites[].consumes
+suites[].consumes.path
+suites[].consumes.spelling
 suites[].corpora
 suites[].description
 suites[].name
@@ -71,7 +79,6 @@ testFiles
 types
 types[].description
 types[].dir
-types[].goType
 types[].perturbations
 types[].perturbations[].description
 types[].perturbations[].gives
@@ -79,4 +86,7 @@ types[].perturbations[].keeps
 types[].perturbations[].name
 types[].perturbations[].owned
 types[].perturbations[].probe
+types[].type
+types[].type.path
+types[].type.spelling
 updateVar

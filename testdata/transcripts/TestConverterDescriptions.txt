@@ -26,18 +26,18 @@ $ go test  # converter-nodesc
                 "dir": "script",
         -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
         +       "description": "",
-                "goType": "github.com/sdboyer/hypercase_test.Script",
-                "perturbations": []
-              }
+                "type": {
+                  "spelling": "hypercase_test.Script",
+                  "path": "github.com/sdboyer/hypercase_test.Script"
           ...
             "converters": [
               {
                 "name": "parse",
         -       "description": "Parses the script, as its parse/ tree says.",
         +       "description": "",
-                "input": "github.com/sdboyer/hypercase_test.Script",
-                "product": "*github.com/sdboyer/hypercase_test.Parsed",
-                "owned": true,
+                "input": {
+                  "spelling": "hypercase_test.Script",
+                  "path": "github.com/sdboyer/hypercase_test.Script"
           ...
                 "outputs": [
                   {
@@ -58,8 +58,14 @@ $ go test  # converter-nodesc
         -     {
         -       "name": "resolve",
         -       "description": "Resolves the parsed script, as its resolve/ tree says.",
-        -       "input": "*github.com/sdboyer/hypercase_test.Parsed",
-        -       "product": "*github.com/sdboyer/hypercase_test.Graph",
+        -       "input": {
+        -         "spelling": "*hypercase_test.Parsed",
+        -         "path": "*github.com/sdboyer/hypercase_test.Parsed"
+        -       },
+        -       "product": {
+        -         "spelling": "*hypercase_test.Graph",
+        -         "path": "*github.com/sdboyer/hypercase_test.Graph"
+        -       },
         -       "owned": true,
         -       "file": false,
         -       "corpora": [
@@ -106,7 +112,10 @@ $ go test  # converter-nodesc
         -     {
         -       "name": "evaluate",
         -       "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
-        -       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
+        -       "consumes": {
+        -         "spelling": "*hypercase_test.Graph",
+        -         "path": "*github.com/sdboyer/hypercase_test.Graph"
+        -       },
         -       "corpora": [
         -         "script"
         -       ],
@@ -162,7 +171,10 @@ $ go test  # converter-nodesc
         -     {
         -       "name": "format",
         -       "description": "Does what the input's format/ tree says, from the stage it consumes.",
-        -       "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+        -       "consumes": {
+        -         "spelling": "*hypercase_test.Parsed",
+        -         "path": "*github.com/sdboyer/hypercase_test.Parsed"
+        -       },
         -       "corpora": [
         -         "script"
         -       ],
@@ -198,19 +210,7 @@ $ go test  # converter-nodesc
         -         },
         -         {
         -           "pattern": "stderr.txt",
-        -           "description": "What the input's instructions write to stderr.",
-        -           "inputs": "func"
-        -         },
-        -         {
-        -           "pattern": "stdout.txt",
-        -           "description": "What the input's instructions write to stdout.",
-        -           "inputs": "func"
-        -         },
-        -         {
-        -           "pattern": "trail.txt",
-        -           "description": "The trail of the parsed script, as the suite received it.",
-                    "inputs": "func"
-          ... (2 more lines of diff)
+          ... (14 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/both: The script is malformed and circular. parse errs on it, so converting stops before resolve's case, and resolve's test never runs on it.
         calc: Does what the input's calc/ tree says.

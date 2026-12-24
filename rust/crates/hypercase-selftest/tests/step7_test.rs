@@ -13,7 +13,7 @@ use common::*;
 use hypercase::archive::InputId;
 use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::fixtures::SCRIPT_TYPE;
+use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, set};
 
 const TWICE: &str = "testdata/script/twice.txtar";
@@ -2170,7 +2170,7 @@ fn test_perturbation_owners() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
+            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
         );
         s.done();
     });

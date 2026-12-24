@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step06",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -16,7 +16,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step06::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
       "perturbations": []
     }
   ],
@@ -24,8 +27,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "step06::types::Sheet",
-      "product": "sheet::Parsed",
+      "input": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
+      "product": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -51,7 +60,10 @@
     {
       "name": "format",
       "description": "Prints each formula back in canonical form.",
-      "consumes": "sheet::Parsed",
+      "consumes": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "corpora": [
         "sheet"
       ],

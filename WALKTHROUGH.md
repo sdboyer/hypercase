@@ -1170,7 +1170,7 @@ inputs by, stays empty until step 12:
 
 ```json
 {
-  "format": 18,
+  "format": 19,
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -1201,7 +1201,10 @@ inputs by, stays empty until step 12:
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "spelling": "raw",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

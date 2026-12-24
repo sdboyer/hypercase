@@ -17,7 +17,7 @@ use super::{
     STAND_UNRECORDED, case_address, case_at, new_matrix, test_ids,
 };
 use super::{
-    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment,
+    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment, Type,
 };
 use crate::archive::{CaseId, DECLINED, TestId};
 use crate::internal::json;
@@ -75,6 +75,9 @@ pub struct Changes {
     pub new_inputs: Vec<String>,
     /// The tests the head has and the base doesn't, by name, then language.
     pub new_tests: Vec<String>,
+    /// The type nodes only the base has, by ID, which the base's row groups
+    /// and test groups name.
+    pub types: Vec<Type>,
     /// How a page lays out the row groups: those with a change first, by
     /// significance, then the rest, in the head's order; and in each, its
     /// inputs, likewise.
@@ -803,6 +806,14 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         }
     }
     ch.new_tests.sort_by(|a, b| id(a).cmp(&id(b)));
+    let htypes: BTreeSet<&str> = head.types.iter().map(|t| t.id.as_str()).collect();
+    ch.types = base
+        .types
+        .iter()
+        .filter(|t| !htypes.contains(t.id.as_str()))
+        .cloned()
+        .collect();
+    ch.types.sort_by(|a, b| a.id.cmp(&b.id));
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));

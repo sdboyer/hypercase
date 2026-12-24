@@ -19,7 +19,7 @@ use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{self, Converter, Path, Registry};
+use hypercase::internal::registry::{self, Converter, Path, Registry, TypeName};
 use hypercase::internal::root::{self, REGISTRIES};
 use hypercase::internal::view::Problem;
 use hypercase::internal::{diff, hooks, osfs, walk};
@@ -32,7 +32,7 @@ use regex::Regex;
 use crate::fixture_test::strings;
 use crate::main_test::{
     Output, WORKSPACE_MANIFEST, cases, dir_at, marshal, reg_in, reg_path, run_in, stale_why, suite,
-    temp_dir, with_tests,
+    temp_dir, type_name, with_tests,
 };
 use crate::usage_test::usage_of;
 use crate::view_test::model;
@@ -1255,10 +1255,35 @@ fn resolve_via_twice() -> String {
     )
 }
 
-/// A converter over the corpus sheet or csv, with one path from it.
-fn converter(name: &str, file: bool, corpus: &str) -> Converter {
+/// The types the strip fixture's converters go between: a sheet, which
+/// resolve resolves to a graph, and a CSV export, which import imports as a
+/// sheet. Go: stripSheet, stripGraph and stripCSV.
+fn strip_sheet() -> TypeName {
+    type_name("sheets.Sheet", "example.com/sheets.Sheet")
+}
+
+/// Go: stripGraph.
+fn strip_graph() -> TypeName {
+    type_name("*sheets.Graph", "*example.com/sheets.Graph")
+}
+
+/// Go: stripCSV.
+fn strip_csv() -> TypeName {
+    type_name("sheets.CSV", "example.com/sheets.CSV")
+}
+
+/// A converter, from one type to another, over the corpus sheet or csv,
+/// with one path from it.
+fn converter(
+    name: &str,
+    (input, product): (TypeName, TypeName),
+    file: bool,
+    corpus: &str,
+) -> Converter {
     Converter {
         name: name.to_owned(),
+        input,
+        product,
         file,
         corpora: strings(&[corpus]),
         paths: vec![Path {
@@ -1280,8 +1305,8 @@ fn converters_registry(pkg: &str) -> String {
             update_var: SHEETS_VAR.to_owned(),
             root_package: pkg == ".",
             converters: vec![
-                converter("resolve", false, "sheet"),
-                converter("import", true, "csv"),
+                converter("resolve", (strip_sheet(), strip_graph()), false, "sheet"),
+                converter("import", (strip_csv(), strip_sheet()), true, "csv"),
             ],
             ..Registry::default()
         },
@@ -1317,7 +1342,12 @@ fn test_strip_gaps_via() {
             &Registry {
                 update_var: SHEETS_VAR.to_owned(),
                 root_package: pkg == ".",
-                converters: vec![converter("resolve", true, "sheet")],
+                converters: vec![converter(
+                    "resolve",
+                    (strip_sheet(), strip_graph()),
+                    true,
+                    "sheet",
+                )],
                 ..Registry::default()
             },
         )
@@ -1452,6 +1482,8 @@ fn test_strip_gaps_via() {
             update_var: SHEETS_VAR.to_owned(),
             converters: vec![Converter {
                 name: "resolve".to_owned(),
+                input: strip_sheet(),
+                product: strip_graph(),
                 corpora: strings(&["sheet"]),
                 ..Converter::default()
             }],
@@ -1567,13 +1599,13 @@ fn test_strip_corpus_entries() {
                 registry::Type {
                     dir: "csv".to_owned(),
                     description: "A CSV export of a sheet.".to_owned(),
-                    go_type: "example.com/sheets.CSV".to_owned(),
+                    r#type: strip_csv(),
                     perturbations: Vec::new(),
                 },
                 registry::Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
-                    go_type: "example.com/sheets.Sheet".to_owned(),
+                    r#type: strip_sheet(),
                     perturbations: Vec::new(),
                 },
             ],

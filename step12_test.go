@@ -132,7 +132,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 	reg := string(s.read("testdata/hypercase/go/..json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
-		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
+		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"spelling\": \"*hypercase_test.hypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
 		"{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }",
 		"{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,",
@@ -500,7 +500,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 	}{
 		{"\"converters\": [\n            \"parse\"\n          ]", "\"converters\": []", 1}, // show's path
 		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
-		{"\"consumes\": \"" + registry.RawInput + "\"", "\"consumes\": \"github.com/sdboyer/hypercase_test.Cells\"", 1}, // count's input
+		{"\"spelling\": \"" + registry.RawInput + "\"", "\"spelling\": \"hypercase_test.Cells\"", 1}, // count's input
+		{"\"path\": \"io/fs.FS\"", "\"path\": \"github.com/sdboyer/hypercase_test.Cells\"", 1},
 	} {
 		if n := bytes.Count(stale, []byte(edit.old)); n != edit.n {
 			t.Fatalf("./b's registry holds %d of %s, not %d:\n%s", n, edit.old, edit.n, reg)

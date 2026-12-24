@@ -8,8 +8,8 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 use super::{
-    Converter, Flaw, Output, Path, Perturbation, Property, Reg, Registry, Set, SetFailure, Suite,
-    Type, read_set,
+    Converter, Flaw, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
+    SetFailure, Suite, Type, TypeName, read_set,
 };
 use crate::archive::{InputId, TestId};
 use crate::internal::root::{Harness, RepoDir};
@@ -50,10 +50,17 @@ pub struct Declared {
     /// The tests the registries list: each suite, and each converter a
     /// package owns or only uses, by ID, each once.
     pub tests: Vec<Test>,
+    /// The type graph's nodes, by ID: the types the registries name as a
+    /// corpus directory's type, a test's input or a converter's product,
+    /// each type of a language once, and the types of other languages that
+    /// names the project gives relate to it, as [`declare`] relates them.
+    pub types: Vec<TypeNode>,
     /// The index of each of `tests`, by ID.
     test_index: BTreeMap<TestId, usize>,
     /// The index of each of `corpora`, by directory.
     corpus_index: BTreeMap<String, usize>,
+    /// The index of each of `types`, by each type of theirs.
+    type_index: BTreeMap<TypeKey, usize>,
 }
 
 /// An entry that one or more registries list alike, and the packages whose
@@ -70,10 +77,14 @@ pub struct Listed<T> {
 #[derive(Clone, Debug)]
 pub struct Corpus {
     pub dir: String,
-    /// The directory's corpus type, as every registry that declares it
-    /// lists it, less its perturbations, which `perturbations` gives, or
-    /// `None` for the corpus of suites over the raw input view.
-    pub r#type: Option<Type>,
+    /// The description of the directory's corpus type, which every
+    /// registry that declares it gives alike, or "" for the corpus of
+    /// suites over the raw input view.
+    pub description: String,
+    /// The directory's corpus type in each language whose registries
+    /// declare it, by language, as every registry of the language records
+    /// it, or none for the corpus of suites over the raw input view.
+    pub types: Vec<LangType>,
     /// The packages whose registries declare the directory, each by its
     /// registry, which gives its language and its harness.
     pub packages: Vec<Reg>,
@@ -129,7 +140,125 @@ pub struct Use {
     pub converter: Converter,
 }
 
+/// A type of one language, as its registries record it. Go: LangType.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LangType {
+    pub lang: String,
+    pub r#type: TypeName,
+}
+
+/// A node of the type graph: a type of one language, and the type of each
+/// other language, if any, that names the project gives relate to it, as
+/// [`declare`] relates them; or the raw input view of a corpus directory,
+/// which is one in every language. Go: TypeNode.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypeNode {
+    /// The node's name: [`raw_id`] of the directory, for a raw input view,
+    /// and otherwise the language and the path of its type in the first of
+    /// its languages, by name, as `go:example.com/sheet.Sheet`. A suite
+    /// over the raw input view of other than one directory consumes the
+    /// node [`RAW_INPUT`].
+    pub id: String,
+    /// Whether the node is a raw input view; `corpus` is its directory, or
+    /// "" for the node [`RAW_INPUT`].
+    pub raw: bool,
+    pub corpus: String,
+    /// Its type in each language, by language: for a raw input view, as
+    /// each language's suites over it record it.
+    pub types: Vec<LangType>,
+}
+
+/// The ID of the type node of the raw input view of the corpus directory
+/// `dir`. Go: RawID.
+pub fn raw_id(dir: &str) -> String {
+    format!("raw:{dir}")
+}
+
+/// A type as [`declare`] relates types: a type of a language, by its path,
+/// or a raw input view, of every language, with no language: of a corpus
+/// directory, by the directory, or of other than one, by none. Its order is
+/// by language, a raw input view's first, then by path, then by directory.
+/// Go: typeKey, and compareKeys its order.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct TypeKey {
+    lang: String,
+    path: String,
+    dir: String,
+    raw: bool,
+}
+
+impl TypeKey {
+    /// A type of the language `lang`, by its path.
+    fn typed(lang: &str, path: &str) -> TypeKey {
+        TypeKey {
+            lang: lang.to_owned(),
+            path: path.to_owned(),
+            dir: String::new(),
+            raw: false,
+        }
+    }
+
+    /// The raw input view of the corpus directory `dir`, or, for "", of
+    /// other than one.
+    fn raw(dir: &str) -> TypeKey {
+        TypeKey {
+            lang: String::new(),
+            path: String::new(),
+            dir: dir.to_owned(),
+            raw: true,
+        }
+    }
+
+    /// The ID of the node whose first type the key is. Go: typeKey.id.
+    fn id(&self) -> String {
+        match (self.raw, self.dir.is_empty()) {
+            (true, false) => raw_id(&self.dir),
+            (true, true) => RAW_INPUT.to_owned(),
+            (false, _) => format!("{}:{}", self.lang, self.path),
+        }
+    }
+}
+
+/// The key of the type a test consumes, and the type, as its registry
+/// records it. Go: inputKey.
+fn input_key(t: &Test) -> (TypeKey, &TypeName) {
+    match &t.entry {
+        TestEntry::Suite(s) if s.raw() => {
+            let dir = match s.corpora.as_slice() {
+                [one] => one.as_str(),
+                _ => "",
+            };
+            (TypeKey::raw(dir), &s.consumes)
+        }
+        TestEntry::Suite(s) => (TypeKey::typed(t.id.lang(), &s.consumes.path), &s.consumes),
+        TestEntry::Converter(l) => (TypeKey::typed(t.id.lang(), &l.input.path), &l.input),
+    }
+}
+
+/// The key of a converter's product, or `None` for a suite.
+fn product_key(t: &Test) -> Option<(TypeKey, &TypeName)> {
+    t.converter()
+        .map(|l| (TypeKey::typed(t.id.lang(), &l.product.path), &l.product))
+}
+
 impl Test {
+    /// "suite" for a suite, and "converter" for a converter. Go: Test.Kind.
+    pub fn kind(&self) -> &'static str {
+        match self.entry {
+            TestEntry::Suite(_) => "suite",
+            TestEntry::Converter(_) => "converter",
+        }
+    }
+
+    /// The registries that list the test: its owner's, or, for a converter
+    /// that packages only use, every user's, in their order. Go: Test.Regs.
+    pub fn regs(&self) -> Vec<&Reg> {
+        match &self.owner {
+            Some(g) => vec![g],
+            None => self.uses.iter().map(|u| &u.reg).collect(),
+        }
+    }
+
     /// The suite's entry, or `None` for a converter.
     pub fn suite(&self) -> Option<&Suite> {
         match &self.entry {
@@ -201,6 +330,26 @@ impl Declared {
     /// none. Go: Declared.Corpus.
     pub fn corpus(&self, dir: &str) -> Option<&Corpus> {
         self.corpus_index.get(dir).map(|&i| &self.corpora[i])
+    }
+
+    /// The node of the type a test consumes: a suite's input, or a
+    /// converter's. Go: Declared.InputType.
+    pub fn input_type(&self, t: &Test) -> &TypeNode {
+        &self.types[self.type_index[&input_key(t).0]]
+    }
+
+    /// The node of a converter's product, or `None` for a suite. Go:
+    /// Declared.ProductType.
+    pub fn product_type(&self, t: &Test) -> Option<&TypeNode> {
+        product_key(t).map(|(k, _)| &self.types[self.type_index[&k]])
+    }
+
+    /// The node of a corpus directory's type, or `None` for the corpus of
+    /// suites over the raw input view, whose node is [`raw_id`]'s. Go:
+    /// Declared.CorpusType.
+    pub fn corpus_type(&self, c: &Corpus) -> Option<&TypeNode> {
+        let lt = c.types.first()?;
+        Some(&self.types[self.type_index[&TypeKey::typed(&lt.lang, &lt.r#type.path)]])
     }
 
     /// The flaw of a name, or `None` where the registries list none. Go:
@@ -382,13 +531,19 @@ pub fn read_declared(
 ///   - that each test, by its name and language, belongs to one package:
 ///     as a suite or a converter it owns, or, to every package that uses it
 ///     together, as a converter no package owns;
-///   - that each corpus directory has one corpus type, or is the corpus of
-///     suites over the raw input view;
+///   - that each corpus directory has one corpus type in each language, or
+///     is the corpus of suites over the raw input view in every language,
+///     and that its type has one description in every language;
 ///   - that each perturbation of a corpus type, in the language of each
 ///     registry that lists it, is owned by one package of that language;
 ///   - that each flaw, and each property, has one entry;
 ///   - that every registry that owns or uses a converter lists it alike,
-///     but for whether it owns it, its corpora and its paths.
+///     but for whether it owns it, its corpora and its paths;
+///   - that each type of a language, by its path, has one spelling;
+///   - that a test of one name in more than one language is a suite in
+///     each or a converter in each;
+///   - that the names the project gives relate at most one type of each
+///     language, as [`Declared::relate_types`] relates them.
 ///
 /// Go: Declare.
 pub fn declare(s: Set) -> Result<Declared, Disagreements> {
@@ -446,6 +601,9 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
         ));
     }
     es.extend(d.converter_entries(&stale));
+    es.extend(d.declare_spellings(&update));
+    es.extend(d.test_kinds(&update));
+    es.extend(d.relate_types(&update));
     if !es.is_empty() {
         return Err(Disagreements(es));
     }
@@ -643,19 +801,23 @@ fn pkgs_as(pkgs: &[String], kind: &str) -> String {
 }
 
 impl Declared {
-    /// Lists the corpus directories, each with its corpus type and its
-    /// perturbations, and refuses each directory whose registries give it
-    /// two different types, and each perturbation, in a language, that no
+    /// Lists the corpus directories, each with its corpus type in each
+    /// language and its perturbations, and refuses each directory whose
+    /// registries of one language give it two different types, each that is
+    /// the corpus of suites over the raw input view in some languages and
+    /// not in others, and each whose type has different descriptions in
+    /// different languages; and each perturbation, in a language, that no
     /// package of that language owns, or that more than one does. `update`
     /// is the update's command, or the update named, and `stale` what the
     /// fix of two entries that differ says of a registry that is stale. Go:
     /// declareCorpora.
     fn declare_corpora(&mut self, update: &str, stale: &str) -> Vec<Disagreement> {
-        /// One way the registries declare a directory: its words, as the
-        /// disagreement shows them, its type, `None` for the raw input
-        /// view, and the registries that declare it so, each a package's,
-        /// by its language and its harness.
+        /// One way the registries of a language declare a directory: its
+        /// words, as the disagreement shows them, its type, `None` for the
+        /// raw input view, and the registries that declare it so, each a
+        /// package's, by its language and its harness.
         struct DirEntry {
+            lang: String,
             words: String,
             r#type: Option<Type>,
             pkgs: Vec<Reg>,
@@ -663,6 +825,8 @@ impl Declared {
         // directory → its entries, each in the order the packages first
         // declare it
         let mut by_dir: BTreeMap<String, Vec<DirEntry>> = BTreeMap::new();
+        // directory → the registries that declare it, in their order
+        let mut declarers: BTreeMap<String, Vec<Reg>> = BTreeMap::new();
         // each perturbation a registry lists, by its directory and its
         // variant in a language → the registries of the packages that own
         // it, each with its entry
@@ -671,13 +835,21 @@ impl Declared {
             for dc in g.registry.declarations() {
                 let words = match dc.r#type {
                     Some(ct) => type_entry(ct),
-                    None => RAW_ENTRY.to_owned(),
+                    None => raw_entry(),
                 };
+                let ds = declarers.entry(dc.dir.clone()).or_default();
+                if !ds.last().is_some_and(|last| same_package(last, g)) {
+                    ds.push(g.clone());
+                }
                 let entries = by_dir.entry(dc.dir).or_default();
-                let i = match entries.iter().position(|e| e.words == words) {
+                let i = match entries
+                    .iter()
+                    .position(|e| e.lang == g.lang && e.words == words)
+                {
                     Some(i) => i,
                     None => {
                         entries.push(DirEntry {
+                            lang: g.lang.clone(),
                             words,
                             r#type: dc.r#type.cloned(),
                             pkgs: Vec::new(),
@@ -700,43 +872,100 @@ impl Declared {
                 }
             }
         }
+        // The disagreement of a directory's entries that differ.
+        let two_types = |dir: &str, entries: &[&DirEntry]| {
+            let mut lines = Vec::new();
+            let mut raw = false;
+            for e in entries {
+                lines.push(format!("  {}: {}", reg_names(&e.pkgs), e.words));
+                raw = raw || e.r#type.is_none();
+            }
+            let fix = if raw {
+                format!(
+                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                )
+            } else {
+                format!(
+                    "Declare the type once, in a package the others import, and register that declaration. {stale}"
+                )
+            };
+            Disagreement {
+                fact: format!(
+                    "the corpus directory {dir} has two different corpus types:\n{}\nAn archive's directory gives its type.",
+                    lines.join("\n")
+                ),
+                fix,
+            }
+        };
         let mut es = Vec::new();
-        for (dir, mut entries) in by_dir {
-            if entries.len() > 1 {
-                let mut lines = Vec::new();
-                let mut raw = false;
-                for e in &entries {
-                    lines.push(format!("  {}: {}", reg_names(&e.pkgs), e.words));
-                    raw = raw || e.r#type.is_none();
+        'dirs: for (dir, entries) in by_dir {
+            let mut langs: Vec<&str> = Vec::new();
+            for e in &entries {
+                if !langs.contains(&e.lang.as_str()) {
+                    langs.push(&e.lang);
                 }
-                let fix = if raw {
-                    format!(
-                        "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
-                    )
-                } else {
-                    format!(
-                        "Declare the type once, in a package the others import, and register that declaration. {stale}"
-                    )
-                };
+            }
+            for l in langs {
+                let of: Vec<&DirEntry> = entries.iter().filter(|e| e.lang == l).collect();
+                if of.len() > 1 {
+                    es.push(two_types(&dir, &of));
+                    continue 'dirs;
+                }
+            }
+            // One entry for each language, in the order the languages first
+            // declare the directory.
+            let typed: Vec<(&DirEntry, &Type)> = entries
+                .iter()
+                .filter_map(|e| e.r#type.as_ref().map(|t| (e, t)))
+                .collect();
+            if !typed.is_empty() && typed.len() < entries.len() {
+                es.push(two_types(&dir, &entries.iter().collect::<Vec<_>>()));
+                continue;
+            }
+            if typed
+                .iter()
+                .any(|(_, t)| t.description != typed[0].1.description)
+            {
+                let lines: Vec<String> = typed
+                    .iter()
+                    .map(|(e, t)| {
+                        format!(
+                            "  {}, as {}: {}",
+                            reg_names(&e.pkgs),
+                            t.r#type,
+                            quote(&t.description)
+                        )
+                    })
+                    .collect();
                 es.push(Disagreement {
                     fact: format!(
-                        "the corpus directory {dir} has two different corpus types:\n{}\nAn archive's directory gives its type.",
+                        "the corpus type of testdata/{dir}/ has different descriptions in different languages:\n{}\nEvery language reads the same archives, so the type has one description.",
                         lines.join("\n")
                     ),
-                    fix,
+                    fix: format!(
+                        "Describe the type alike in every language. If the code describes it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    ),
                 });
                 continue;
             }
-            let e = entries.remove(0);
-            let r#type = e.r#type.map(|t| Type {
-                perturbations: Vec::new(),
-                ..t
-            });
+            let mut types: Vec<LangType> = typed
+                .iter()
+                .map(|(e, t)| LangType {
+                    lang: e.lang.clone(),
+                    r#type: t.r#type.clone(),
+                })
+                .collect();
+            types.sort_by(|a, b| a.lang.cmp(&b.lang));
+            let description = typed
+                .first()
+                .map(|(_, t)| t.description.clone())
+                .unwrap_or_default();
             self.corpus_index.insert(dir.clone(), self.corpora.len());
             self.corpora.push(Corpus {
+                packages: declarers.remove(&dir).unwrap_or_default(),
                 dir,
-                r#type,
-                packages: e.pkgs,
+                description,
+                types,
                 perturbations: Vec::new(),
             });
         }
@@ -777,13 +1006,15 @@ impl Declared {
 
 /// How a disagreement names the raw input view, which a suite that names a
 /// Corpus consumes, as a directory's type. Go: rawEntry.
-const RAW_ENTRY: &str = "the raw input view, fs.FS, which a suite's Corpus names";
+fn raw_entry() -> String {
+    format!("the raw input view, {RAW_INPUT}, which a suite's Corpus names")
+}
 
-/// How a disagreement names a corpus type: its type and description, and
-/// its perturbations, which every package that registers the type lists
-/// alike. Go: typeEntry.
+/// How a disagreement names a corpus type in one language: its type and
+/// description, and its perturbations, which every package of the language
+/// that registers the type lists alike. Go: typeEntry.
 fn type_entry(ct: &Type) -> String {
-    let mut e = format!("{}: {}", ct.go_type, quote(&ct.description));
+    let mut e = format!("{}: {}", ct.r#type, quote(&ct.description));
     for tr in &ct.perturbations {
         e += &format!(
             "; the perturbation {}: {}, gives [{}], keeps [{}]",
@@ -966,11 +1197,11 @@ const CONVERTER_FIELDS: &[ConverterField] = &[
     },
     ConverterField {
         name: "input",
-        value: |l| l.input.clone(),
+        value: |l| l.input.to_string(),
     },
     ConverterField {
         name: "product",
-        value: |l| l.product.clone(),
+        value: |l| l.product.to_string(),
     },
     ConverterField {
         name: "file",
@@ -1003,6 +1234,348 @@ fn outputs_entry(outs: &[Output]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+impl Declared {
+    /// Refuses each type of a language, by its path, that the language's
+    /// registries spell more than one way: a language spells each of its
+    /// types one way, as its registries record it, but for the raw input
+    /// view, which a suite's input records as [`RAW_INPUT`]. `update` is the
+    /// update's command, or the update named. Go: declareSpellings.
+    fn declare_spellings(&self, update: &str) -> Vec<Disagreement> {
+        /// One spelling of a type, and the registries that spell it so.
+        struct Spelled<'a> {
+            spelling: &'a str,
+            regs: Vec<Reg>,
+        }
+        // each type of a language, by its path → its spellings, each in the
+        // order the registries first spell it
+        let mut by_key: BTreeMap<TypeKey, Vec<Spelled>> = BTreeMap::new();
+        for g in &self.regs {
+            for n in g.registry.named_types() {
+                if n.r#type.spelling == RAW_INPUT {
+                    continue;
+                }
+                let sps = by_key
+                    .entry(TypeKey::typed(&g.lang, &n.r#type.path))
+                    .or_default();
+                let i = match sps.iter().position(|sp| sp.spelling == n.r#type.spelling) {
+                    Some(i) => i,
+                    None => {
+                        sps.push(Spelled {
+                            spelling: &n.r#type.spelling,
+                            regs: Vec::new(),
+                        });
+                        sps.len() - 1
+                    }
+                };
+                let sp = &mut sps[i];
+                if !sp.regs.last().is_some_and(|last| same_package(last, g)) {
+                    sp.regs.push(g.clone());
+                }
+            }
+        }
+        let mut es = Vec::new();
+        for (k, sps) in by_key {
+            if sps.len() < 2 {
+                continue;
+            }
+            let lines: Vec<String> = sps
+                .iter()
+                .map(|sp| format!("  {}: {}", reg_names(&sp.regs), sp.spelling))
+                .collect();
+            es.push(Disagreement {
+                fact: format!(
+                    "the {} type {} has different spellings:\n{}\nA language spells each of its types one way.",
+                    k.lang,
+                    k.path,
+                    lines.join("\n")
+                ),
+                fix: format!(
+                    "A registry is stale: run {update}, which rewrites the registry of every package with tests."
+                ),
+            });
+        }
+        es
+    }
+
+    /// The tests of each name, by name, each name's in the order of the
+    /// registries of their owners, or of their first users. Go:
+    /// Declared.byName.
+    fn by_name(&self) -> BTreeMap<&str, Vec<&Test>> {
+        // each registry's place in the registries' order
+        let order = |g: &Reg| {
+            self.regs
+                .iter()
+                .position(|r| same_package(r, g))
+                .unwrap_or(usize::MAX)
+        };
+        let mut out: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
+        for t in &self.tests {
+            out.entry(t.id.name()).or_default().push(t);
+        }
+        for ts in out.values_mut() {
+            ts.sort_by_key(|t| order(t.regs()[0]));
+        }
+        out
+    }
+
+    /// Refuses each test of one name in more than one language that is a
+    /// suite in some and a converter in others: a test of one name is one
+    /// test, which each language runs. A disagreement lists the languages in
+    /// the order of the registries of the tests' owners, or of their first
+    /// users. `update` is the update's command, or the update named. Go:
+    /// testKinds.
+    fn test_kinds(&self, update: &str) -> Vec<Disagreement> {
+        let mut es = Vec::new();
+        for (name, ts) in self.by_name() {
+            if ts.iter().all(|t| t.kind() == ts[0].kind()) {
+                continue;
+            }
+            let lines: Vec<String> = ts
+                .iter()
+                .map(|t| {
+                    let regs: Vec<Reg> = t.regs().into_iter().cloned().collect();
+                    format!("  {}: a {}", reg_names(&regs), t.kind())
+                })
+                .collect();
+            es.push(Disagreement {
+                fact: format!(
+                    "the test {name} is a suite in some languages and a converter in others:\n{}\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.",
+                    lines.join("\n")
+                ),
+                fix: format!(
+                    "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                ),
+            });
+        }
+        es
+    }
+
+    /// Lists the type graph's nodes: each type the registries name as a corpus
+    /// directory's type, a test's input or a converter's product, as one node
+    /// with the types of other languages that names the project gives relate to
+    /// it. A corpus directory relates its type in each language that declares
+    /// it; a test's name relates its input in each language, and a converter's
+    /// its product too; and the raw input view of a directory is one in every
+    /// language, by its directory alone, so a test's name whose inputs are all
+    /// raw input views relates none of them. Relations chain: the types related
+    /// to one type are one node. A test that is a suite in one language and a
+    /// converter in another relates nothing, as [`Declared::test_kinds`]
+    /// refuses it. It refuses each node that would have two types of one
+    /// language, the raw input view being a type of every language. `update` is
+    /// the update's command, or the update named. Go: relateTypes.
+    fn relate_types(&mut self, update: &str) -> Vec<Disagreement> {
+        /// A name the project gives that relates types of more than one
+        /// language: what it is, as a disagreement says, and its type in each
+        /// language, by language.
+        struct Relation {
+            what: String,
+            members: Vec<(String, TypeKey)>,
+        }
+        // Each type, by its key, in the order first named, with its type in
+        // each language: one for a language's type, and each language's
+        // spelling of a raw input view.
+        let mut keys: Vec<TypeKey> = Vec::new();
+        let mut types: BTreeMap<TypeKey, Vec<LangType>> = BTreeMap::new();
+        let mut parent: BTreeMap<TypeKey, TypeKey> = BTreeMap::new();
+        fn add(
+            keys: &mut Vec<TypeKey>,
+            types: &mut BTreeMap<TypeKey, Vec<LangType>>,
+            parent: &mut BTreeMap<TypeKey, TypeKey>,
+            k: TypeKey,
+            lang: &str,
+            t: &TypeName,
+        ) {
+            if !parent.contains_key(&k) {
+                parent.insert(k.clone(), k.clone());
+                keys.push(k.clone());
+            }
+            let lts = types.entry(k).or_default();
+            if !lts.iter().any(|lt| lt.lang == lang) {
+                lts.push(LangType {
+                    lang: lang.to_owned(),
+                    r#type: t.clone(),
+                });
+            }
+        }
+        fn find(parent: &BTreeMap<TypeKey, TypeKey>, k: &TypeKey) -> TypeKey {
+            let mut k = k;
+            while parent[k] != *k {
+                k = &parent[k];
+            }
+            k.clone()
+        }
+        let mut rels: Vec<Relation> = Vec::new();
+        let mut relate = |parent: &mut BTreeMap<TypeKey, TypeKey>,
+                          what: String,
+                          members: Vec<(String, TypeKey)>| {
+            if members.len() < 2 {
+                return;
+            }
+            for (_, k) in &members[1..] {
+                let (a, b) = (find(parent, &members[0].1), find(parent, k));
+                if a != b {
+                    parent.insert(b, a);
+                }
+            }
+            rels.push(Relation { what, members });
+        };
+        for c in &self.corpora {
+            let mut ms = Vec::new();
+            for lt in &c.types {
+                let k = TypeKey::typed(&lt.lang, &lt.r#type.path);
+                add(
+                    &mut keys,
+                    &mut types,
+                    &mut parent,
+                    k.clone(),
+                    &lt.lang,
+                    &lt.r#type,
+                );
+                ms.push((lt.lang.clone(), k));
+            }
+            relate(&mut parent, format!("the corpus directory {}", c.dir), ms);
+        }
+        for t in &self.tests {
+            let (k, n) = input_key(t);
+            add(&mut keys, &mut types, &mut parent, k, t.id.lang(), n);
+            if let Some((k, n)) = product_key(t) {
+                add(&mut keys, &mut types, &mut parent, k, t.id.lang(), n);
+            }
+        }
+        for (name, ts) in self.by_name() {
+            if ts.iter().any(|t| t.kind() != ts[0].kind()) {
+                continue;
+            }
+            let mut ts = ts;
+            ts.sort_by(|a, b| a.id.lang().cmp(b.id.lang()));
+            let mut ins = Vec::new();
+            let mut outs = Vec::new();
+            for t in &ts {
+                ins.push((t.id.lang().to_owned(), input_key(t).0));
+                if let Some((k, _)) = product_key(t) {
+                    outs.push((t.id.lang().to_owned(), k));
+                }
+            }
+            if ins.iter().any(|(_, k)| !k.raw) {
+                relate(
+                    &mut parent,
+                    format!("the {} {name}'s input", ts[0].kind()),
+                    ins,
+                );
+            }
+            relate(&mut parent, format!("the converter {name}'s product"), outs);
+        }
+        // Names a type of a language, or a raw input view.
+        let type_of = |k: &TypeKey| -> String {
+            match (k.raw, k.dir.as_str()) {
+                (false, _) => types[k][0].r#type.to_string(),
+                (true, "") => "the raw input view of other than one corpus".to_owned(),
+                (true, dir) => format!("the raw input view of testdata/{dir}/"),
+            }
+        };
+        // each node's types, by its first, in the order first named
+        let mut roots: Vec<TypeKey> = Vec::new();
+        let mut sets: BTreeMap<TypeKey, Vec<TypeKey>> = BTreeMap::new();
+        for k in &keys {
+            let r = find(&parent, k);
+            if !sets.contains_key(&r) {
+                roots.push(r.clone());
+            }
+            sets.entry(r).or_default().push(k.clone());
+        }
+        let mut es = Vec::new();
+        let mut nodes: Vec<TypeNode> = Vec::new();
+        let mut index: BTreeMap<TypeKey, usize> = BTreeMap::new();
+        for r in &roots {
+            let set = &sets[r];
+            let mut raws: Vec<&TypeKey> = Vec::new();
+            // language → its types
+            let mut typed: BTreeMap<&str, Vec<&TypeKey>> = BTreeMap::new();
+            let mut langs: BTreeSet<&str> = BTreeSet::new();
+            for k in set {
+                if k.raw {
+                    raws.push(k);
+                    langs.extend(types[k].iter().map(|lt| lt.lang.as_str()));
+                    continue;
+                }
+                typed.entry(&k.lang).or_default().push(k);
+                langs.insert(&k.lang);
+            }
+            let mut two = Vec::new();
+            for l in langs {
+                let mut of: Vec<&TypeKey> = raws.clone();
+                of.extend(typed.get(l).into_iter().flatten());
+                if of.len() < 2 {
+                    continue;
+                }
+                of.sort();
+                let names: Vec<String> = of.iter().map(|k| type_of(k)).collect();
+                two.push(format!("in {l}, {}", and_list(&names)));
+            }
+            if !two.is_empty() {
+                let lines: Vec<String> = rels
+                    .iter()
+                    .filter(|rel| find(&parent, &rel.members[0].1) == *r)
+                    .map(|rel| {
+                        let each: Vec<String> = rel
+                            .members
+                            .iter()
+                            .map(|(lang, k)| format!("{} in {lang}", type_of(k)))
+                            .collect();
+                        format!("  {}: {}", rel.what, each.join(", "))
+                    })
+                    .collect();
+                es.push(Disagreement {
+                    fact: format!(
+                        "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
+                        two.join("; "),
+                        lines.join("\n")
+                    ),
+                    fix: format!(
+                        "Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    ),
+                });
+                continue;
+            }
+            let mut n = match raws.first() {
+                Some(k) => TypeNode {
+                    id: k.id(),
+                    raw: true,
+                    corpus: k.dir.clone(),
+                    types: types[*k].clone(),
+                },
+                None => TypeNode {
+                    id: set.iter().min().map(TypeKey::id).unwrap_or_default(),
+                    raw: false,
+                    corpus: String::new(),
+                    types: set.iter().map(|k| types[k][0].clone()).collect(),
+                },
+            };
+            n.types.sort_by(|a, b| a.lang.cmp(&b.lang));
+            for k in set {
+                index.insert(k.clone(), nodes.len());
+            }
+            nodes.push(n);
+        }
+        // The nodes in ID order.
+        let mut order: Vec<usize> = (0..nodes.len()).collect();
+        order.sort_by(|&a, &b| nodes[a].id.cmp(&nodes[b].id));
+        // a node's index before → its index in ID order
+        let mut at = vec![0; order.len()];
+        for (to, &from) in order.iter().enumerate() {
+            at[from] = to;
+        }
+        let mut sorted: Vec<Option<TypeNode>> = Vec::new();
+        sorted.resize_with(nodes.len(), || None);
+        for (from, n) in nodes.into_iter().enumerate() {
+            sorted[at[from]] = Some(n);
+        }
+        self.types = sorted.into_iter().flatten().collect();
+        self.type_index = index.into_iter().map(|(k, i)| (k, at[i])).collect();
+        es
+    }
 }
 
 /// Names a harness by its path from the corpus root, as go test names a

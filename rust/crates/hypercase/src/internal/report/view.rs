@@ -17,7 +17,7 @@ use crate::archive::{
     TestId,
 };
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
-use crate::internal::registry::{self, RAW_INPUT};
+use crate::internal::registry;
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
 
 #[cfg(test)]
@@ -282,8 +282,8 @@ pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
     m.packages = view_packages(s, d, &text);
     m.cross_checks = view_cross_checks(s, d, &text);
     m.flaws = view_flaws(s, d, &text);
-    let (tests, codes, raw) = view_tests(s, d, &text);
-    let types = view_types(s, d, &tests, &raw, &text);
+    let (tests, codes) = view_tests(s, d, &text);
+    let types = view_types(s, d, &tests, &text);
     m.types = types.values().cloned().collect();
     // Go: slices.SortedFunc, by depth, then ID, which is unique.
     m.types
@@ -520,27 +520,15 @@ impl Snapshot {
     }
 }
 
-/// The ID of the type node of a corpus's raw input view. Go: rawID.
-fn raw_id(corpus: &str) -> String {
-    format!("raw:{corpus}")
-}
-
 /// Every test the registries list, a converter that packages only use among
 /// them, and every test a case or a gap names that none lists, by name and
 /// language, with whether the project of the registry that declares each
-/// supplies Codes, and each suite that consumes the raw input view of its
-/// one corpus, with that corpus. Go: viewTests, whose viewTypes tells a raw
-/// input view by its ID, `raw:<corpus>`; a Rust type path can start
-/// `raw::`, so the view is carried apart from the ID.
+/// supplies Codes. Go: viewTests.
 fn view_tests(
     s: &Snapshot,
     d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
-) -> (
-    BTreeMap<TestId, view::Test>,
-    BTreeMap<TestId, bool>,
-    BTreeMap<TestId, String>,
-) {
+) -> (BTreeMap<TestId, view::Test>, BTreeMap<TestId, bool>) {
     // The corpora whose cases or gaps name a test.
     let mut named: BTreeMap<&TestId, BTreeSet<&str>> = BTreeMap::new();
     for k in s.cases.keys().chain(s.gaps.keys()) {
@@ -577,7 +565,6 @@ fn view_tests(
 
     let mut tests = BTreeMap::new();
     let mut codes = BTreeMap::new();
-    let mut raw = BTreeMap::new();
     for t in &d.tests {
         let mut c = new_test(&t.id);
         // Each may list no corpus, and the page reads the test's corpora
@@ -603,12 +590,7 @@ fn view_tests(
             registry::TestEntry::Suite(su) => {
                 c.kind = view::SUITE.to_owned();
                 c.description = text(su.description.as_bytes());
-                c.go_type = su.consumes.clone();
-                c.consumes = su.consumes.clone();
-                if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
-                    c.consumes = raw_id(&su.corpora[0]);
-                    raw.insert(t.id.clone(), su.corpora[0].clone());
-                }
+                c.consumes = d.input_type(t).id.clone();
                 c.probe = su.probe;
                 c.outputs = outputs(&su.outputs);
                 if let Some(cl) = &su.classifier {
@@ -621,9 +603,8 @@ fn view_tests(
             registry::TestEntry::Converter(l) => {
                 c.kind = view::CONVERTER.to_owned();
                 c.description = text(l.description.as_bytes());
-                c.from = l.input.clone();
-                c.to = l.product.clone();
-                c.go_type = format!("{} -> {}", l.input, l.product);
+                c.from = d.input_type(t).id.clone();
+                c.to = d.product_type(t).map(|n| n.id.clone()).unwrap_or_default();
                 c.file = l.file;
                 c.outputs = outputs(&l.outputs);
                 c.product_files = outputs(&l.product_files);
@@ -641,42 +622,47 @@ fn view_tests(
             tests.insert(id.clone(), c);
         }
     }
-    (tests, codes, raw)
+    (tests, codes)
 }
 
-/// The type graph's nodes, by ID: each corpus type, each raw input view a
-/// suite consumes, which `raw` gives by suite with its corpus, and each
-/// stage a converter goes between or a suite consumes, each with its depth
-/// through the converters. Go: viewTypes.
+/// The type graph's nodes, by ID: each node of the types the registries
+/// name, as the registries relate them, each with its type in each language
+/// and its depth through the converters. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     d: &registry::Declared,
     tests: &BTreeMap<TestId, view::Test>,
-    raw: &BTreeMap<TestId, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> BTreeMap<String, view::Type> {
     let mut types: BTreeMap<String, view::Type> = BTreeMap::new();
-    fn add<'m>(
-        types: &'m mut BTreeMap<String, view::Type>,
-        id: &str,
-        go_type: &str,
-        corpus: &str,
-        raw: bool,
-    ) -> &'m mut view::Type {
-        types.entry(id.to_owned()).or_insert_with(|| view::Type {
-            id: id.to_owned(),
-            go_type: go_type.to_owned(),
-            corpus: corpus.to_owned(),
-            raw,
-            ..view::Type::default()
-        })
+    for n in &d.types {
+        types.insert(
+            n.id.clone(),
+            view::Type {
+                id: n.id.clone(),
+                corpus: n.corpus.clone(),
+                raw: n.raw,
+                types: n
+                    .types
+                    .iter()
+                    .map(|lt| view::LangType {
+                        lang: lt.lang.clone(),
+                        spelling: lt.r#type.spelling.clone(),
+                        path: lt.r#type.path.clone(),
+                    })
+                    .collect(),
+                ..view::Type::default()
+            },
+        );
     }
     for c in &d.corpora {
-        let Some(ty) = &c.r#type else {
+        let Some(n) = d.corpus_type(c) else {
             continue;
         };
-        let t = add(&mut types, &ty.go_type, &ty.go_type, &c.dir, false);
-        if t.corpus == c.dir {
+        let t = types.get_mut(&n.id).expect("a node of the registries");
+        // A type of more than one directory is the first's.
+        if t.corpus.is_empty() {
+            t.corpus = c.dir.clone();
             t.description = text(s.types.get(&c.dir).map_or(b"", |d| d.as_bytes()));
         }
         for p in s.pkg_dirs(&c.packages) {
@@ -687,13 +673,7 @@ fn view_types(
     }
     let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types converters reach it from
     for c in tests.values() {
-        if let Some(corpus) = raw.get(&c.id) {
-            add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
-        } else if !c.consumes.is_empty() {
-            add(&mut types, &c.consumes, &c.consumes, "", false);
-        } else if !c.from.is_empty() {
-            add(&mut types, &c.from, &c.from, "", false);
-            add(&mut types, &c.to, &c.to, "", false);
+        if c.kind == view::CONVERTER {
             into.entry(c.to.clone()).or_default().push(c.from.clone());
         }
     }

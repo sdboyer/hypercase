@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "walkthrough/sheets/step05",
   "testFiles": [
     "[^._]*_test.go"
@@ -30,7 +30,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "spelling": "raw",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

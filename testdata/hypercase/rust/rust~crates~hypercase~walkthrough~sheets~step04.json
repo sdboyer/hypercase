@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step04",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -23,7 +23,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "hypercase::archive::fs::View",
+      "consumes": {
+        "spelling": "raw",
+        "path": "hypercase::archive::fs::View"
+      },
       "corpora": [
         "sheet"
       ],

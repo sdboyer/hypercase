@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,7 +20,10 @@
     {
       "dir": "cells",
       "description": "A small sheet: one file per cell under in/c/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase_test.Cells",
+      "type": {
+        "spelling": "hypercase_test.Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -37,8 +40,14 @@
     {
       "name": "parse",
       "description": "Reads each cell of the sheet, and the cells each formula refers to.",
-      "input": "github.com/sdboyer/hypercase_test.Cells",
-      "product": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "input": {
+        "spelling": "hypercase_test.Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
+      "product": {
+        "spelling": "*hypercase_test.hypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -62,8 +71,14 @@
     {
       "name": "resolve",
       "description": "Refuses a sheet with a cycle, or with a reference to a missing cell.",
-      "input": "*github.com/sdboyer/hypercase_test.hypParsed",
-      "product": "*github.com/sdboyer/hypercase_test.hypResolved",
+      "input": {
+        "spelling": "*hypercase_test.hypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+      },
+      "product": {
+        "spelling": "*hypercase_test.hypResolved",
+        "path": "*github.com/sdboyer/hypercase_test.hypResolved"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -91,7 +106,10 @@
     {
       "name": "evaluate",
       "description": "Prints each cell of a resolved sheet.",
-      "consumes": "*github.com/sdboyer/hypercase_test.hypResolved",
+      "consumes": {
+        "spelling": "*hypercase_test.hypResolved",
+        "path": "*github.com/sdboyer/hypercase_test.hypResolved"
+      },
       "corpora": [
         "cells"
       ],
@@ -117,7 +135,10 @@
     {
       "name": "format",
       "description": "Prints each formula of the sheet.",
-      "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "consumes": {
+        "spelling": "*hypercase_test.hypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+      },
       "corpora": [
         "cells"
       ],
@@ -148,7 +169,10 @@
         "property": "circular",
         "predicate": {
           "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
-          "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+          "consumes": {
+            "spelling": "*hypercase_test.hypParsed",
+            "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+          },
           "corpora": [
             "cells"
           ],

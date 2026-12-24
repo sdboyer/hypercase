@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,7 +20,10 @@
     {
       "dir": "cells",
       "description": "A small sheet: one file per cell under in/c/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase_test.Cells",
+      "type": {
+        "spelling": "hypercase_test.Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -37,8 +40,14 @@
     {
       "name": "parse",
       "description": "Reads each cell of the sheet, and the cells each formula refers to.",
-      "input": "github.com/sdboyer/hypercase_test.Cells",
-      "product": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "input": {
+        "spelling": "hypercase_test.Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
+      "product": {
+        "spelling": "*hypercase_test.hypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -64,7 +73,10 @@
     {
       "name": "show",
       "description": "Prints each formula of the sheet.",
-      "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "consumes": {
+        "spelling": "*hypercase_test.hypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.hypParsed"
+      },
       "corpora": [
         "cells"
       ],

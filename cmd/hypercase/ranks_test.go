@@ -187,18 +187,18 @@ func productModule(archives map[string]string) map[string]string {
 // productRegistry declares the file converter import, which makes a sheet
 // of a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
 func productRegistry() registry.Registry {
-	csv := registry.Type{Dir: "csv", Description: "A CSV export.", GoType: "example.com/m.CSV"}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}
+	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
+	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
 	return registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, Codes: true,
 		Types: []registry.Type{csv, sheet},
 		Converters: []registry.Converter{{
-			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
+			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.Type, Product: sheet.Type,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 			Outputs:      []registry.Output{{Pattern: "error.txt", Description: "Why the importer rejects the CSV.", Inputs: registry.InputsAll}},
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"csv", "sheet"},
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.Type, Corpora: []string{"csv", "sheet"},
 			Paths: []registry.Path{{Corpus: "csv", Converters: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
 	}
 }

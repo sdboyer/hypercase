@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -15,7 +15,10 @@
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -23,8 +26,14 @@
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Script",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -55,7 +64,10 @@
     {
       "name": "outline",
       "description": "Does what the input's outline/ tree says, from the stage it consumes.",
-      "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+      "consumes": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "corpora": [
         "script"
       ],

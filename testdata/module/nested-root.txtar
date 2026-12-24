@@ -14,7 +14,7 @@ package cli_test
 -- in/module/cli/corpus/README --
 The corpus root of format's tests.
 -- in/module/testdata/hypercase/go/format.json --
-{"format": 19, "corpusRoot": "cli/corpus", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 20, "corpusRoot": "cli/corpus", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
@@ -66,7 +66,7 @@ module example.com/sheets/cli
 package format_test
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "testdata/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"
@@ -144,7 +144,7 @@ package format_test
 module example.com/sheets/inner
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "inner/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"
@@ -221,7 +221,7 @@ module example.com/sheets/cli
 package format_test
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "_x/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"

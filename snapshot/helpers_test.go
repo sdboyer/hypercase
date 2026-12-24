@@ -33,6 +33,9 @@ var sheetType = decl.Type[Sheet]{
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
 
+// sheetTypeName is Sheet as a Go registry records it.
+var sheetTypeName = registry.TypeName{Spelling: "snapshot.Sheet", Path: "github.com/sdboyer/hypercase/snapshot.Sheet"}
+
 // twice is the archive the tests work on, testdata/sheet/twice.txtar: a
 // base with its comment, flaws, gaps and outputs; the hand-written
 // variants cycle, which replaces B1, adds C1 and deletes D1, and missing;
@@ -77,7 +80,7 @@ const testFile = "corpus_test.go"
 // the package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, rel, registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	writeRegistryOf(t, pkg, rel, registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, true)
 }
 
 // writeRegistryOf writes g as the Go registry of the package directory

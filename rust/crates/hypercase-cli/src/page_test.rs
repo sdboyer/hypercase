@@ -6,13 +6,14 @@ use std::collections::BTreeSet;
 use hypercase::archive::TestId;
 use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type};
+use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type, TypeName};
 use hypercase::toolchain::LANG;
 use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, consuming, module, module_registry, ok, reg_in, reg_path, revisions, with_tests,
+    cases, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path, revisions, type_name,
+    with_tests,
 };
 
 /// The part of a page from the first occurrence of `start` to the next
@@ -279,15 +280,15 @@ fn test_page_flaws() {
 fn test_page_ids() {
     let mut r = module_registry();
     r.types = vec![
-        corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new()),
+        corpus_type("sheet", "A sheet.", m_sheet(), Vec::new()),
         corpus_type(
             "flaws",
             "Flaws, as a corpus.",
-            "example.com/m.Flaws",
+            type_name("m.Flaws", "example.com/m.Flaws"),
             Vec::new(),
         ),
     ];
-    let r = consuming(r, "example.com/m.Sheet");
+    let r = consuming(r, &m_sheet());
     let rev = |value: &str| {
         let mut m = module(&[(
             "x",
@@ -344,18 +345,18 @@ pub(crate) fn perturbation(
     }
 }
 
-/// A corpus type, by its directory, description and Go type, with its
+/// A corpus type, by its directory, description and type, with its
 /// perturbations.
 pub(crate) fn corpus_type(
     dir: &str,
     description: &str,
-    go_type: &str,
+    r#type: TypeName,
     perturbations: Vec<Perturbation>,
 ) -> Type {
     Type {
         dir: dir.to_owned(),
         description: description.to_owned(),
-        go_type: go_type.to_owned(),
+        r#type,
         perturbations,
     }
 }
@@ -405,7 +406,7 @@ fn test_page_perturbation_flaws() {
             reg.types = vec![corpus_type(
                 "sheet",
                 "A sheet.",
-                "example.com/m.Sheet",
+                m_sheet(),
                 vec![perturbation(
                     "t",
                     "Makes A1 refer to itself.",
@@ -413,7 +414,7 @@ fn test_page_perturbation_flaws() {
                     keeps,
                 )],
             )];
-            let reg = consuming(reg, "example.com/m.Sheet");
+            let reg = consuming(reg, &m_sheet());
             let mut files = module(&[("x", ARCHIVE)]);
             files.insert(reg_path("."), reg_in(".", &reg));
             let g = Repo::new();
@@ -445,13 +446,13 @@ fn test_page_perturbation_flaws() {
     reg.types = vec![corpus_type(
         "sheet",
         "A sheet.",
-        "example.com/m.Sheet",
+        m_sheet(),
         vec![
             perturbation("looped", "Adds a cycle.", &["circular"], &[]),
             perturbation("kept", "Adds a number.", &[], &["dangling", "circular"]),
         ],
     )];
-    let reg = consuming(reg, "example.com/m.Sheet");
+    let reg = consuming(reg, &m_sheet());
     let mut files = module(&[
         (
             "plain",

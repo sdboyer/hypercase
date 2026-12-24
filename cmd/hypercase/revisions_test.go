@@ -281,7 +281,7 @@ func TestRegistriesDisagree(t *testing.T) {
 		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
 	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN",
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	disagreeing := module(arch)
 	disagreeing["pkg/x_test.go"] = "package pkg\n"
 	disagreeing[regPath("pkg")] = regIn(".", other)
@@ -622,10 +622,10 @@ func TestFormats(t *testing.T) {
 func TestDeclinedSection(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Probe: true, Owned: true},
 	}}}
-	reg = consuming(reg, "example.com/m.Sheet")
+	reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
 	at := func(archives map[string]string) map[string]string {
 		files := module(archives)
 		files[regPath(".")] = regIn(".", reg)

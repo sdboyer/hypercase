@@ -14,7 +14,7 @@ use hypercase::internal::registry::{self, Registry};
 use hypercase::internal::root::{RepoDir, parse_repo_dir, top_dir};
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::fixtures::SCRIPT_TYPE;
+use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert};
 
 const TWICE: &str = "testdata/script/twice.txtar";
@@ -334,7 +334,7 @@ fn test_root_check_stale_entries() {
                 |g| g.types[0].description = "Scripts.".to_owned(),
                 disagree(
                     &format!(
-                        "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type."
+                        "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Scripts.\"\nAn archive's directory gives its type."
                     ),
                     &format!(
                         "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"

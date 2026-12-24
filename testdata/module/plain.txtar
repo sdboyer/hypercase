@@ -8,11 +8,11 @@ module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase/go/..json --
-{"format": 19, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/testdata/hypercase/go/format.json --
-{"format": 19, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/testdata/hypercase/go/format~csv.json --
-{"format": 19, "corpusRoot": "format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 20, "corpusRoot": "format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/format/format_test.go --
 package format_test
 -- in/module/format/csv/csv_test.go --
@@ -70,7 +70,7 @@ package csv_test
 package format_test
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
@@ -89,7 +89,7 @@ package format_test
 }
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
@@ -108,7 +108,7 @@ package format_test
 }
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~format~csv.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "testdata/format",
   "testFiles": [
     "[^._]*_test.go"
@@ -199,7 +199,7 @@ module example.com/sheets/inner
 package sheets_test
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
@@ -218,7 +218,7 @@ package sheets_test
 }
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
@@ -237,7 +237,7 @@ package sheets_test
 }
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~format~csv.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "inner/format",
   "testFiles": [
     "[^._]*_test.go"
@@ -319,7 +319,7 @@ package format_test
 package sheets_test
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
@@ -338,7 +338,7 @@ package sheets_test
 }
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~format.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
@@ -357,7 +357,7 @@ package sheets_test
 }
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~format~csv.json --
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "_x/format",
   "testFiles": [
     "[^._]*_test.go"

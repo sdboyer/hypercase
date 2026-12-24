@@ -1,8 +1,8 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # used-unowned-b
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the corpus directory export has two different corpus types:
-            . in go: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
-            ./b in go: github.com/sdboyer/hypercase_test.Export: "Exports, whose import/ tree says what the importer makes of them."
+            . in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
+            ./b in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."
           An archive's directory gives its type.
           the perturbation louder/go, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...

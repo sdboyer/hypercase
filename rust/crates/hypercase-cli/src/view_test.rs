@@ -14,7 +14,9 @@ use std::path::PathBuf;
 use hypercase::archive::{self, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::{self, Repo};
-use hypercase::internal::registry::{self, Converter, INPUTS_ALL, Output, Path, Registry, Suite};
+use hypercase::internal::registry::{
+    self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
+};
 use hypercase::internal::view::{self, Model, Rev, page};
 use hypercase::internal::{base64, revmap, root};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
@@ -25,8 +27,8 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, mapped, module,
-    module_registry, ok, reg_in, reg_path, revisions, temp_dir, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, m_sheet, mapped,
+    module, module_registry, ok, reg_in, reg_path, revisions, temp_dir, type_name, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -699,39 +701,18 @@ fn test_view_corpus_dir_refused() {
         ),
         (
             "Sheet",
-            |r, dir| {
-                r.types = vec![corpus_type(
-                    dir,
-                    "A sheet.",
-                    "example.com/m.Sheet",
-                    Vec::new(),
-                )]
-            },
-            r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule"#,
+            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule"#,
         ),
         (
             "checks",
-            |r, dir| {
-                r.types = vec![corpus_type(
-                    dir,
-                    "A sheet.",
-                    "example.com/m.Sheet",
-                    Vec::new(),
-                )]
-            },
-            r#"the corpus type example.com/m.Sheet declares the directory "checks", where"#,
+            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where"#,
         ),
         (
             "hypercase",
-            |r, dir| {
-                r.types = vec![corpus_type(
-                    dir,
-                    "A sheet.",
-                    "example.com/m.Sheet",
-                    Vec::new(),
-                )]
-            },
-            r#"the corpus type example.com/m.Sheet declares the directory "hypercase", where"#,
+            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where"#,
         ),
     ];
     for (dir, edit, want) in table {
@@ -787,9 +768,25 @@ fn test_view_deterministic() {
 
 /// The types of the odd module: its corpus type, and the two stages a
 /// cycle of converters goes between. Go: oddSheet, oddA and oddB, Go types.
-const ODD_SHEET: &str = "sheets.example.com/m.Sheet";
-const ODD_A: &str = "example.com/m.A";
-const ODD_B: &str = "example.com/m.B";
+fn odd_sheet() -> TypeName {
+    type_name("m.Sheet", "sheets.example.com/m.Sheet")
+}
+
+/// Go: oddA.
+fn odd_a() -> TypeName {
+    type_name("m.A", "example.com/m.A")
+}
+
+/// Go: oddB.
+fn odd_b() -> TypeName {
+    type_name("m.B", "example.com/m.B")
+}
+
+/// The ID of the type node of a Go type that no name relates to another
+/// language's type. Go: goNode.
+fn go_node(t: &TypeName) -> String {
+    format!("go:{}", t.path)
+}
 
 /// Writes `data` at the slash path `p` of the working tree, as it is:
 /// bytes that aren't UTF-8, which [`Repo::write`] can't take, among them.
@@ -810,15 +807,15 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 /// probes, so a case whose outcome says skipped ran nothing. Go: oddModule.
 fn odd_module() -> Repo {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
-    reg = consuming(reg, ODD_SHEET);
+    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
+    reg = consuming(reg, &odd_sheet());
     reg.suites[0].probe = Some(true);
     reg.suites[1].probe = Some(true);
-    let converter = |name: &str, from: &str, to: &str, before: &[&str]| Converter {
+    let converter = |name: &str, from: TypeName, to: TypeName, before: &[&str]| Converter {
         name: name.to_owned(),
-        description: format!("Converters {from}."),
-        input: from.to_owned(),
-        product: to.to_owned(),
+        description: format!("Converters {}.", from.path),
+        input: from,
+        product: to,
         owned: true,
         corpora: strings(&["sheet"]),
         paths: vec![Path {
@@ -830,9 +827,9 @@ fn odd_module() -> Repo {
         ..Converter::default()
     };
     reg.converters = vec![
-        converter("parse", ODD_SHEET, ODD_A, &[]),
-        converter("ab", ODD_A, ODD_B, &["parse"]),
-        converter("ba", ODD_B, ODD_A, &["ab", "parse"]),
+        converter("parse", odd_sheet(), odd_a(), &[]),
+        converter("ab", odd_a(), odd_b(), &["parse"]),
+        converter("ba", odd_b(), odd_a(), &["ab", "parse"]),
     ];
     // binary's input is the bytes ff fe, which stand in for this text
     // until the archive is written.
@@ -928,12 +925,17 @@ fn problem_lines(m: &Model) -> Vec<String> {
 fn test_view_odd() {
     let m = model(&odd_module(), "", &[]);
     assert!(
-        m.corpora.len() == 1 && m.corpora[0].r#type == ODD_SHEET,
-        "the corpora are {:?}, want one, sheet, of the type {ODD_SHEET}",
-        m.corpora
+        m.corpora.len() == 1 && m.corpora[0].r#type == go_node(&odd_sheet()),
+        "the corpora are {:?}, want one, sheet, of the type {}",
+        m.corpora,
+        go_node(&odd_sheet())
     );
-    let depths: BTreeMap<&str, usize> = m.types.iter().map(|t| (t.id.as_str(), t.depth)).collect();
-    let want = BTreeMap::from([(ODD_A, 2), (ODD_B, 1), (ODD_SHEET, 0)]);
+    let depths: BTreeMap<String, usize> = m.types.iter().map(|t| (t.id.clone(), t.depth)).collect();
+    let want = BTreeMap::from([
+        (go_node(&odd_a()), 2),
+        (go_node(&odd_b()), 1),
+        (go_node(&odd_sheet()), 0),
+    ]);
     assert!(
         depths == want,
         "the types' depths are {depths:?}, want {want:?}"
@@ -1029,20 +1031,20 @@ fn test_view_odd() {
 #[test]
 fn test_view_one_type_two_corpora() {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
-    reg = consuming(reg, ODD_SHEET);
+    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
+    reg = consuming(reg, &odd_sheet());
     let mut other = module_registry();
     other.root_package = false;
     other.types = vec![corpus_type(
         "sheet2",
         "Another sheet.",
-        ODD_SHEET,
+        odd_sheet(),
         Vec::new(),
     )];
     other.suites = vec![Suite {
         name: "count".to_owned(),
         description: "Counts.".to_owned(),
-        consumes: ODD_SHEET.to_owned(),
+        consumes: odd_sheet(),
         corpora: strings(&["sheet2"]),
         paths: vec![Path {
             corpus: "sheet2".to_owned(),
@@ -1076,9 +1078,12 @@ fn test_view_one_type_two_corpora() {
         .iter()
         .map(|c| format!("{} of {}", c.name, c.r#type))
         .collect();
-    let want = vec![format!("{ODD_SHEET} of sheet")];
+    let want = vec![format!("{} of sheet", go_node(&odd_sheet()))];
     assert!(types == want, "the types are {types:?}, want {want:?}");
-    let want = vec![format!("sheet of {ODD_SHEET}"), "sheet2 of ".to_owned()];
+    let want = vec![
+        format!("sheet of {}", go_node(&odd_sheet())),
+        "sheet2 of ".to_owned(),
+    ];
     assert!(
         corpora == want,
         "the corpora are {corpora:?}, want {want:?}"
@@ -1619,12 +1624,12 @@ fn plain_text(t: &view::Text) -> String {
 /// that owns it.
 #[test]
 fn test_view_used_converter() {
-    const SHEET2: &str = "example.com/m.Sheet2";
+    let sheet2 = type_name("m.Sheet2", "example.com/m.Sheet2");
     let used = |corpus: &str, before: &[&str]| Converter {
         name: "resolve".to_owned(),
         description: "Resolves a sheet.".to_owned(),
-        input: ODD_SHEET.to_owned(),
-        product: ODD_A.to_owned(),
+        input: odd_sheet(),
+        product: odd_a(),
         corpora: strings(&[corpus]),
         paths: vec![Path {
             corpus: corpus.to_owned(),
@@ -1635,19 +1640,24 @@ fn test_view_used_converter() {
         ..Converter::default()
     };
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
+    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
     reg.converters = vec![used("sheet", &[])];
-    reg = consuming(reg, ODD_SHEET);
+    reg = consuming(reg, &odd_sheet());
     let mut other = module_registry();
     other.root_package = false;
-    other.types = vec![corpus_type("sheet2", "Another sheet.", SHEET2, Vec::new())];
+    other.types = vec![corpus_type(
+        "sheet2",
+        "Another sheet.",
+        sheet2.clone(),
+        Vec::new(),
+    )];
     other.suites = Vec::new();
     other.converters = vec![
         Converter {
             name: "convert".to_owned(),
             description: "Converts.".to_owned(),
-            input: SHEET2.to_owned(),
-            product: ODD_SHEET.to_owned(),
+            input: sheet2,
+            product: odd_sheet(),
             owned: true,
             corpora: strings(&["sheet2"]),
             paths: vec![Path {

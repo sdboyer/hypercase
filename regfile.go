@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func (r *runner) ownRegistry() registry.Registry {
 		g.Properties = append(g.Properties, registry.Property{Name: p.Name, Description: p.Description})
 	}
 	for _, ct := range r.types {
-		rt := registry.Type{Dir: ct.dir, Description: ct.description, GoType: goTypeName(ct.goType)}
+		rt := registry.Type{Dir: ct.dir, Description: ct.description, Type: typeName(ct.goType)}
 		for _, tr := range ct.perturbations {
 			rt.Perturbations = append(rt.Perturbations, registry.Perturbation{
 				Name:        tr.name,
@@ -55,8 +56,8 @@ func (r *runner) ownRegistry() registry.Registry {
 		g.Converters = append(g.Converters, registry.Converter{
 			Name:         l.name,
 			Description:  l.description,
-			Input:        goTypeName(l.in),
-			Product:      goTypeName(l.out),
+			Input:        typeName(l.in),
+			Product:      typeName(l.out),
 			Owned:        l.owned,
 			File:         l.file,
 			Corpora:      r.corpora[l.name],
@@ -69,9 +70,9 @@ func (r *runner) ownRegistry() registry.Registry {
 		if c.converter != nil {
 			continue
 		}
-		consumes := goTypeName(c.consumes)
+		consumes := typeName(c.consumes)
 		if c.corpus != "" {
-			consumes = registry.RawInput
+			consumes.Spelling = registry.RawInput
 		}
 		s := registry.Suite{
 			Name:        c.name,
@@ -125,18 +126,112 @@ func flawNames(ps []decl.Flaw) []string {
 	return names
 }
 
-// goTypeName names a Go type by its package's import path and its name, so
-// two packages' types of one name differ.
-func goTypeName(t reflect.Type) string {
+// typeName names a Go type as a registry records it: its spelling, as
+// reflect spells it, and its full path, as goTypePath gives it.
+func typeName(t reflect.Type) registry.TypeName {
+	// Go's own %T spelling, as Go presents a type: generic arguments by path.
+	return registry.TypeName{Spelling: t.String(), Path: goTypePath(t)}
+}
+
+// goTypePath names a Go type in full, so two packages' types of one name
+// differ: as reflect spells it, but with each named type in it qualified by
+// its package's import path, where reflect qualifies it by its package's
+// name, and each unexported method of an interface and each unexported field
+// of a struct in it qualified by its package's import path too, where
+// reflect leaves them unqualified. A predeclared type has no package, and a
+// generic type's name spells its type arguments by their import paths
+// already.
+func goTypePath(t reflect.Type) string {
 	switch {
 	case t.Name() != "" && t.PkgPath() != "":
 		return t.PkgPath() + "." + t.Name()
-	case t.Kind() == reflect.Pointer:
-		return "*" + goTypeName(t.Elem())
-	case t.Kind() == reflect.Slice:
-		return "[]" + goTypeName(t.Elem())
+	case t.Name() != "":
+		return t.Name()
 	}
-	return t.String()
+	switch t.Kind() {
+	case reflect.Pointer:
+		return "*" + goTypePath(t.Elem())
+	case reflect.Slice:
+		return "[]" + goTypePath(t.Elem())
+	case reflect.Array:
+		return "[" + strconv.Itoa(t.Len()) + "]" + goTypePath(t.Elem())
+	case reflect.Map:
+		return "map[" + goTypePath(t.Key()) + "]" + goTypePath(t.Elem())
+	case reflect.Chan:
+		switch e := t.Elem(); {
+		case t.ChanDir() == reflect.RecvDir:
+			return "<-chan " + goTypePath(e)
+		case t.ChanDir() == reflect.SendDir:
+			return "chan<- " + goTypePath(e)
+		case e.Name() == "" && e.Kind() == reflect.Chan && e.ChanDir() == reflect.RecvDir:
+			// chan <-chan T would read as chan<- chan T.
+			return "chan (" + goTypePath(e) + ")"
+		}
+		return "chan " + goTypePath(t.Elem())
+	case reflect.Func:
+		return "func" + goSignature(t)
+	case reflect.Struct:
+		if t.NumField() == 0 {
+			return "struct {}"
+		}
+		var fs []string
+		for i := range t.NumField() {
+			f := t.Field(i)
+			s := goTypePath(f.Type)
+			if !f.Anonymous {
+				n := f.Name
+				if f.PkgPath != "" {
+					n = f.PkgPath + "." + n
+				}
+				s = n + " " + s
+			}
+			if f.Tag != "" {
+				s += " " + strconv.Quote(string(f.Tag))
+			}
+			fs = append(fs, s)
+		}
+		return "struct { " + strings.Join(fs, "; ") + " }"
+	case reflect.Interface:
+		if t.NumMethod() == 0 {
+			return "interface {}"
+		}
+		var ms []string
+		for i := range t.NumMethod() {
+			m := t.Method(i)
+			n := m.Name
+			if m.PkgPath != "" {
+				n = m.PkgPath + "." + n
+			}
+			ms = append(ms, n+goSignature(m.Type))
+		}
+		return "interface { " + strings.Join(ms, "; ") + " }"
+	}
+	panic("hypercase: goTypePath of a type of the kind " + t.Kind().String() + ", which has no name")
+}
+
+// goSignature is a function type's parameters and results, as goTypePath
+// spells them after func: "(int, ...T) (U, error)".
+func goSignature(t reflect.Type) string {
+	var in []string
+	for i := range t.NumIn() {
+		if p := t.In(i); t.IsVariadic() && i == t.NumIn()-1 {
+			in = append(in, "..."+goTypePath(p.Elem()))
+		} else {
+			in = append(in, goTypePath(p))
+		}
+	}
+	s := "(" + strings.Join(in, ", ") + ")"
+	switch t.NumOut() {
+	case 0:
+		return s
+	case 1:
+		return s + " " + goTypePath(t.Out(0))
+	}
+	var out []string
+	for i := range t.NumOut() {
+		out = append(out, goTypePath(t.Out(i)))
+	}
+	return s + " (" + strings.Join(out, ", ") + ")"
 }
 
 // checkRegistry compares the package's registry, at the top of its

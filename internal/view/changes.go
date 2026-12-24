@@ -52,6 +52,9 @@ type Changes struct {
 	Tests     []GoneTest  `json:"tests"`
 	NewInputs []string    `json:"newInputs"`
 	NewTests  []string    `json:"newTests"`
+	// Types are the type nodes only the base has, by ID, which the base's
+	// row groups and test groups name.
+	Types []Type `json:"types"`
 	// Rows and Columns are how a page lays the hypercases out: the row
 	// groups, and the groups of tests, those with a change first, by
 	// significance, then the rest, in the head's order; and in each, its
@@ -448,7 +451,7 @@ type side struct {
 func Compare(base, head *Model, cases []CaseChange) *Changes {
 	ch := &Changes{
 		Base: base.Rev, tests: testIDs(base, head), Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
-		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{},
+		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{}, Types: []Type{},
 		Rows: []RowOrder{}, TestGroups: []TestGroupOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
 		Unplaced: []CaseChange{},
 	}
@@ -593,6 +596,16 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		}
 	}
 	slices.SortFunc(ch.NewTests, byTest)
+	htypes := map[string]bool{}
+	for _, t := range head.Types {
+		htypes[t.ID] = true
+	}
+	for _, t := range base.Types {
+		if !htypes[t.ID] {
+			ch.Types = append(ch.Types, t)
+		}
+	}
+	slices.SortFunc(ch.Types, func(a, b Type) int { return cmp.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})

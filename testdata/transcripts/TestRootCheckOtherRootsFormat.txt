@@ -2,7 +2,7 @@ $ edit sib/corpus_test.go  # a package over the corpus root sib
 $ edit sib/README  # the corpus root sib
 $ edit testdata/hypercase/go/sib.json  # its registry, in format 1
 $ go test  # pkg-a
-    testdata/hypercase/go/sib.json can't be read: it holds format 1, and this hypercase reads format 19.
+    testdata/hypercase/go/sib.json can't be read: it holds format 1, and this hypercase reads format 20.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -11,7 +11,7 @@ $ go test  # pkg-a
 FAIL
 [exit 1]
 $ go test ./b  # pkg-b
-    testdata/hypercase/go/sib.json can't be read: it holds format 1, and this hypercase reads format 19.
+    testdata/hypercase/go/sib.json can't be read: it holds format 1, and this hypercase reads format 20.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -21,7 +21,7 @@ FAIL
 [exit 1]
 $ edit testdata/hypercase/go/sib.json  # its registry, from a later hypercase
 $ go test  # pkg-a
-    testdata/hypercase/go/sib.json can't be read: it holds format 20, and this hypercase reads format 19.
+    testdata/hypercase/go/sib.json can't be read: it holds format 21, and this hypercase reads format 20.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -30,7 +30,7 @@ $ go test  # pkg-a
 FAIL
 [exit 1]
 $ go test ./b  # pkg-b
-    testdata/hypercase/go/sib.json can't be read: it holds format 20, and this hypercase reads format 19.
+    testdata/hypercase/go/sib.json can't be read: it holds format 21, and this hypercase reads format 20.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

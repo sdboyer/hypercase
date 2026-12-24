@@ -129,8 +129,8 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 			}
 		}
 		reg, err := registry.Parse(atRoot(registry.Registry{
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}},
+			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
 		}).Marshal())
 		if err != nil {
 			t.Fatal(err)

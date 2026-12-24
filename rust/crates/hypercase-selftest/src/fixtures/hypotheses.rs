@@ -77,15 +77,24 @@ fn hyp_error(code: &str, msg: String) -> HypError {
 }
 
 /// What [`std::any::type_name`] names Cells and the stages, as the Rust
-/// run's messages and registries name them, where Go's name them
-/// `hypercase_test.Cells` and `*hypercase_test.hypParsed`, and the
-/// registries `github.com/sdboyer/hypercase_test.Cells` and
+/// run's messages and registries' paths name them, where Go's messages
+/// name them `hypercase_test.Cells` and `*hypercase_test.hypParsed`, and
+/// its registries' paths `github.com/sdboyer/hypercase_test.Cells` and
 /// `*github.com/sdboyer/hypercase_test.hypParsed`. The rewrite table has
 /// these, and a test checks they are type_name's.
 pub const CELLS_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::Cells";
 pub const HYP_PARSED_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::HypParsed";
 pub const HYP_RESOLVED_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::HypResolved";
 pub const HYP_ERROR_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::HypError";
+
+/// How a registry spells Cells and the stages: each type's last module and
+/// its name, where Go's spell them `hypercase_test.Cells`,
+/// `*hypercase_test.hypParsed` and `*hypercase_test.hypResolved`. The
+/// rewrite table has these, and the self-tests check them, as each run
+/// compares the registry it is given with what it registers.
+pub const CELLS_SPELLING: &str = "hypotheses::Cells";
+pub const HYP_PARSED_SPELLING: &str = "hypotheses::HypParsed";
+pub const HYP_RESOLVED_SPELLING: &str = "hypotheses::HypResolved";
 
 /// The project of step 12's fixtures: its update variable, and Codes,
 /// which gives a [`HypError`]'s code. Go: hypProject.

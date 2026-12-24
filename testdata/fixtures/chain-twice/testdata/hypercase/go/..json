@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -32,19 +32,28 @@
     {
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",
-      "goType": "github.com/sdboyer/hypercase_test.Export",
+      "type": {
+        "spelling": "hypercase_test.Export",
+        "path": "github.com/sdboyer/hypercase_test.Export"
+      },
       "perturbations": []
     },
     {
       "dir": "grid",
       "description": "Trees of instructions, in a grid.",
-      "goType": "github.com/sdboyer/hypercase_test.Grid",
+      "type": {
+        "spelling": "hypercase_test.Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
       "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -52,8 +61,14 @@
     {
       "name": "export",
       "description": "Exports the grid, as its export/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Grid",
-      "product": "github.com/sdboyer/hypercase_test.Export",
+      "input": {
+        "spelling": "hypercase_test.Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
+      "product": {
+        "spelling": "hypercase_test.Export",
+        "path": "github.com/sdboyer/hypercase_test.Export"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -93,8 +108,14 @@
     {
       "name": "import",
       "description": "Imports the export as a script, as its import/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Export",
-      "product": "github.com/sdboyer/hypercase_test.Script",
+      "input": {
+        "spelling": "hypercase_test.Export",
+        "path": "github.com/sdboyer/hypercase_test.Export"
+      },
+      "product": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -168,7 +189,10 @@
     {
       "name": "list",
       "description": "Lists the files of the script's input view, with their bytes.",
-      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "consumes": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "corpora": [
         "export",
         "grid",

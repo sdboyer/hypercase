@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -15,13 +15,19 @@
     {
       "dir": "other",
       "description": "Trees of instructions, in another directory.",
-      "goType": "github.com/sdboyer/hypercase_test.Other",
+      "type": {
+        "spelling": "hypercase_test.Other",
+        "path": "github.com/sdboyer/hypercase_test.Other"
+      },
       "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -30,7 +36,10 @@
     {
       "name": "echo",
       "description": "Does what the input's do/ tree says.",
-      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "consumes": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "corpora": [
         "script"
       ],
@@ -83,7 +92,10 @@
     {
       "name": "shout",
       "description": "Does what the input's shout/ tree says.",
-      "consumes": "github.com/sdboyer/hypercase_test.Other",
+      "consumes": {
+        "spelling": "hypercase_test.Other",
+        "path": "github.com/sdboyer/hypercase_test.Other"
+      },
       "corpora": [
         "other"
       ],

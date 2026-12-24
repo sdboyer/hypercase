@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "walkthrough/sheets/step09",
   "testFiles": [
     "[^._]*_test.go"
@@ -33,7 +33,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet",
+      "type": {
+        "spelling": "sheetcorpus.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -64,7 +67,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet",
+      "consumes": {
+        "spelling": "sheetcorpus.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet"
+      },
       "corpora": [
         "sheet"
       ],

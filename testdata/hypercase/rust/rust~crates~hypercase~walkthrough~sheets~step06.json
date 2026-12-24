@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step06",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -29,7 +29,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step06::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
       "perturbations": []
     }
   ],
@@ -37,8 +40,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "step06::types::Sheet",
-      "product": "sheet::Parsed",
+      "input": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
+      "product": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -62,8 +71,14 @@
     {
       "name": "resolve",
       "description": "Orders the cells so that each comes after the cells it refers to.",
-      "input": "sheet::Parsed",
-      "product": "sheet::resolve::Graph",
+      "input": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
+      "product": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -91,7 +106,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "sheet::resolve::Graph",
+      "consumes": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
       "corpora": [
         "sheet"
       ],

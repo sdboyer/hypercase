@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step07",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -29,7 +29,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step07::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step07::types::Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -60,7 +63,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "step07::types::Sheet",
+      "consumes": {
+        "spelling": "types::Sheet",
+        "path": "step07::types::Sheet"
+      },
       "corpora": [
         "sheet"
       ],

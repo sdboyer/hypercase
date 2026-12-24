@@ -21,7 +21,7 @@ use crate::archive::{
 use crate::internal::gittest;
 use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
-    Suite, Type,
+    Suite, Type, TypeName,
 };
 use crate::internal::root::top_dir;
 use crate::internal::view::{
@@ -40,14 +40,14 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             ..Type::default()
         }],
         converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
-            input: "a.Sheet".to_owned(),
-            product: "a.Parsed".to_owned(),
+            input: named("a.Sheet"),
+            product: named("a.Parsed"),
             owned: true,
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
@@ -66,7 +66,7 @@ fn format_suite(name: &str) -> Suite {
     Suite {
         name: name.to_owned(),
         description: "Formats.".to_owned(),
-        consumes: "a.Parsed".to_owned(),
+        consumes: named("a.Parsed"),
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -83,7 +83,7 @@ fn runs(name: &str, consumes: &str, converters: &[&str], probe: Option<bool>) ->
     Suite {
         name: name.to_owned(),
         description: "Runs.".to_owned(),
-        consumes: consumes.to_owned(),
+        consumes: named(consumes),
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -100,8 +100,8 @@ fn converter(name: &str, owned: bool) -> Converter {
     Converter {
         name: name.to_owned(),
         description: "Converters.".to_owned(),
-        input: "a.In".to_owned(),
-        product: "a.Out".to_owned(),
+        input: named("a.In"),
+        product: named("a.Out"),
         owned,
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
@@ -112,7 +112,24 @@ fn converter(name: &str, owned: bool) -> Converter {
     }
 }
 
-/// The type of the sheet corpus, with no Go type.
+/// A type as a registry records it, whose spelling is its path.
+fn named(path: &str) -> TypeName {
+    TypeName {
+        spelling: path.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
+/// The raw input view as a Rust suite's input records it. Go: rawInput,
+/// as a Go suite's records it.
+fn raw_input() -> TypeName {
+    TypeName {
+        spelling: RAW_INPUT.to_owned(),
+        path: "hypercase::archive::fs::View".to_owned(),
+    }
+}
+
+/// The type of the sheet corpus, with no type.
 fn sheet_type() -> Type {
     Type {
         dir: "sheet".to_owned(),
@@ -472,7 +489,7 @@ fn test_view_cross_checks() {
     let reg = Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             ..sheet_type()
         }],
         suites: vec![
@@ -650,7 +667,7 @@ fn test_view_cross_checks_by_language() {
     let reg = |tests: &[&str]| Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             ..sheet_type()
         }],
         suites: tests
@@ -791,7 +808,7 @@ fn test_view_perturbations_by_language() {
     let reg = || Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             perturbations: vec![registry::Perturbation {
                 name: "looped".to_owned(),
                 description: "Puts A1 on a cycle.".to_owned(),
@@ -835,6 +852,113 @@ fn test_view_perturbations_by_language() {
         String::from_utf8_lossy(&got),
         format!("[{},{}]", one("."), one("sheets")),
         "the model writes the perturbations"
+    );
+}
+
+/// Go: TestViewTypesByLanguage. The model has one type node for each set of
+/// types that names the project gives relate, here the directory sheet and
+/// the converter parse, which list each language's type as the language
+/// spells it, with its full path. Every test of the set, in either
+/// language, consumes or makes the node, and the corpus's type is the node
+/// of its type in every language.
+#[test]
+fn test_view_types_by_language() {
+    let reg = |sheet: TypeName, parsed: TypeName| Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: sheet.clone(),
+            ..sheet_type()
+        }],
+        converters: vec![Converter {
+            name: "parse".to_owned(),
+            description: "Parses.".to_owned(),
+            input: sheet,
+            product: parsed.clone(),
+            owned: true,
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            ..Converter::default()
+        }],
+        suites: vec![Suite {
+            name: "evaluate".to_owned(),
+            description: "Evaluates.".to_owned(),
+            consumes: parsed,
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                converters: strs(&["parse"]),
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let type_name = |spelling: &str, path: &str| TypeName {
+        spelling: spelling.to_owned(),
+        path: path.to_owned(),
+    };
+    let d = declare_regs(vec![
+        reg_at(
+            LANG.go,
+            ".",
+            reg(
+                type_name("m.Sheet", "example.com/m.Sheet"),
+                type_name("*m.Parsed", "*example.com/m.Parsed"),
+            ),
+        ),
+        reg_at(
+            LANG.rust,
+            "sheets",
+            reg(
+                type_name("m::Sheet", "m::Sheet"),
+                type_name("Box<m::Parsed>", "alloc::boxed::Box<m::Parsed>"),
+            ),
+        ),
+    ]);
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[("testdata/sheet/a.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let got = json::marshal(&m.types).expect("the types' JSON");
+    const SHEET: &str = "go:example.com/m.Sheet";
+    const PARSED: &str = "go:*example.com/m.Parsed";
+    let want = format!(
+        r#"[{{"id":"{SHEET}","types":[{{"lang":"go","spelling":"m.Sheet","path":"example.com/m.Sheet"}},{{"lang":"rust","spelling":"m::Sheet","path":"m::Sheet"}}],"corpus":"sheet","raw":false,"description":[{{"text":"A sheet."}}],"depth":0,"packages":[".","sheets"]}},"#
+    ) + &format!(
+        r#"{{"id":"{PARSED}","types":[{{"lang":"go","spelling":"*m.Parsed","path":"*example.com/m.Parsed"}},{{"lang":"rust","spelling":"Box\u003cm::Parsed\u003e","path":"alloc::boxed::Box\u003cm::Parsed\u003e"}}],"corpus":"","raw":false,"description":null,"depth":1,"packages":[]}}]"#
+    );
+    assert_eq!(String::from_utf8_lossy(&got), want, "the model's types");
+    let tests: Vec<String> = m
+        .tests
+        .iter()
+        .map(|c| {
+            format!(
+                "{} consumes {:?}, from {:?} to {:?}",
+                c.name, c.consumes, c.from, c.to
+            )
+        })
+        .collect();
+    assert_eq!(
+        tests,
+        [
+            format!(r#"evaluate/go consumes "{PARSED}", from "" to """#),
+            format!(r#"evaluate/rust consumes "{PARSED}", from "" to """#),
+            format!(r#"parse/go consumes "", from "{SHEET}" to "{PARSED}""#),
+            format!(r#"parse/rust consumes "", from "{SHEET}" to "{PARSED}""#),
+        ],
+        "the model's tests"
+    );
+    assert!(
+        m.corpora.len() == 1 && m.corpora[0].r#type == SHEET,
+        "the model's corpora are {:?}, want sheet, of the type {SHEET}",
+        m.corpora
     );
 }
 
@@ -901,7 +1025,7 @@ fn test_snapshot_no_probe() {
 fn test_no_probe_agrees() {
     let suite = |name: &str, probe: bool| runs(name, "a.In", &[], Some(probe));
     let ty = Type {
-        go_type: "a.In".to_owned(),
+        r#type: named("a.In"),
         ..sheet_type()
     };
     let a = Registry {
@@ -932,7 +1056,7 @@ fn test_no_probe_agrees() {
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n",
         )],
     );
-    let (tests, _, _) = view_tests(&s, &d, &no_text);
+    let (tests, _) = view_tests(&s, &d, &no_text);
     let want = BTreeMap::from([
         ("owned", true),
         ("used", true),
@@ -976,7 +1100,7 @@ fn test_view_closed_gap() {
     let reg = Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             ..sheet_type()
         }],
         suites: vec![
@@ -1051,7 +1175,7 @@ fn base_links_rev(
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),
-            consumes: RAW_INPUT.to_owned(),
+            consumes: raw_input(),
             corpora: strs(&["sheet"]),
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -1189,7 +1313,7 @@ fn test_view_since() {
         let suite = Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),
-            consumes: RAW_INPUT.to_owned(),
+            consumes: raw_input(),
             corpora: strs(&["sheet"]),
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -1262,7 +1386,7 @@ fn test_view_todo() {
     let suite = Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: raw_input(),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1391,7 +1515,7 @@ fn test_view_work_tree_links() {
     let reg = root_registry(vec![Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: raw_input(),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1463,7 +1587,7 @@ fn test_view_work_tree_name_not_utf8() {
     let reg = root_registry(vec![Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: raw_input(),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1560,7 +1684,7 @@ fn test_view_archives() {
     let reg = Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: named("a.Sheet"),
             ..sheet_type()
         }],
         suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
@@ -1656,14 +1780,14 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
     let reg = Registry {
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a::Sheet".to_owned(),
+            r#type: named("a::Sheet"),
             ..sheet_type()
         }],
         converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
-            input: "a::Sheet".to_owned(),
-            product: "raw::Sheet".to_owned(),
+            input: named("a::Sheet"),
+            product: named("raw::Sheet"),
             owned: true,
             corpora: strs(&["sheet"]),
             paths: vec![Path {
@@ -1675,7 +1799,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Calculates.".to_owned(),
-            consumes: "raw::Sheet".to_owned(),
+            consumes: named("raw::Sheet"),
             corpora: strs(corpora),
             paths: corpora
                 .iter()
@@ -1694,12 +1818,19 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
     new_model(&s, &links)
 }
 
-/// The model's type nodes: each one's ID, type, corpus, and whether it is
-/// a raw input view.
-fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
+/// The model's type nodes: each one's ID, its type in each language, its
+/// corpus, and whether it is a raw input view.
+fn type_nodes(m: &view::Model) -> Vec<(&str, String, &str, bool)> {
     m.types
         .iter()
-        .map(|t| (t.id.as_str(), t.go_type.as_str(), t.corpus.as_str(), t.raw))
+        .map(|t| {
+            let types: Vec<String> = t
+                .types
+                .iter()
+                .map(|lt| format!("{} {} ({})", lt.lang, lt.spelling, lt.path))
+                .collect();
+            (t.id.as_str(), types.join(", "), t.corpus.as_str(), t.raw)
+        })
         .collect()
 }
 
@@ -1712,8 +1843,18 @@ fn test_view_raw_path_type() {
     assert_eq!(
         type_nodes(&m),
         [
-            ("a::Sheet", "a::Sheet", "sheet", false),
-            ("raw::Sheet", "raw::Sheet", "", false),
+            (
+                "go:a::Sheet",
+                "go a::Sheet (a::Sheet)".to_owned(),
+                "sheet",
+                false
+            ),
+            (
+                "go:raw::Sheet",
+                "go raw::Sheet (raw::Sheet)".to_owned(),
+                "",
+                false
+            ),
         ],
         "the model's type nodes"
     );
@@ -1722,10 +1863,10 @@ fn test_view_raw_path_type() {
         .iter()
         .find(|c| c.name == "calc/go")
         .expect("calc/go");
-    assert_eq!(calc.consumes, "raw::Sheet", "the type calc consumes");
+    assert_eq!(calc.consumes, "go:raw::Sheet", "the type calc consumes");
     assert_eq!(
         m.matrix.expect("a matrix").order,
-        ["a::Sheet", "raw::Sheet"],
+        ["go:a::Sheet", "go:raw::Sheet"],
         "converter order"
     );
 }
@@ -1738,8 +1879,18 @@ fn test_view_raw_path_type_no_corpus() {
     assert_eq!(
         type_nodes(&m),
         [
-            ("a::Sheet", "a::Sheet", "sheet", false),
-            ("raw::Sheet", "raw::Sheet", "", false),
+            (
+                "go:a::Sheet",
+                "go a::Sheet (a::Sheet)".to_owned(),
+                "sheet",
+                false
+            ),
+            (
+                "go:raw::Sheet",
+                "go raw::Sheet (raw::Sheet)".to_owned(),
+                "",
+                false
+            ),
         ],
         "the model's type nodes"
     );

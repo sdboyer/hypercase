@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry;
-use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
+use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName};
 use hypercase::internal::root::{self, RepoDir, package_of_file, parse_package, parse_repo_dir};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
@@ -260,7 +260,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
     Suite {
         name: name.to_owned(),
         description: description.to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: raw_input(),
         corpora: strings(&[corpus]),
         paths: vec![Path {
             corpus: corpus.to_owned(),
@@ -302,13 +302,32 @@ pub(crate) fn module_registry() -> Registry {
 /// registries declare that type needs: registries that give a directory
 /// both a corpus type and suites over its raw input disagree, which fails
 /// every reader of them. Go: consuming.
-pub(crate) fn consuming(mut r: Registry, go_type: &str) -> Registry {
+pub(crate) fn consuming(mut r: Registry, go_type: &TypeName) -> Registry {
     for s in &mut r.suites {
-        if s.consumes == RAW_INPUT && s.corpora.iter().any(|c| c == "sheet") {
-            s.consumes = go_type.to_owned();
+        if s.raw() && s.corpora.iter().any(|c| c == "sheet") {
+            s.consumes = go_type.clone();
         }
     }
     r
+}
+
+/// A type as a registry records it, by its spelling and its path.
+pub(crate) fn type_name(spelling: &str, path: &str) -> TypeName {
+    TypeName {
+        spelling: spelling.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
+/// The raw input view as a Go suite's input records it. Go: rawInput.
+pub(crate) fn raw_input() -> TypeName {
+    type_name(RAW_INPUT, "io/fs.FS")
+}
+
+/// The corpus type of the sheet corpus, m.Sheet, as a Go registry records
+/// it.
+pub(crate) fn m_sheet() -> TypeName {
+    type_name("m.Sheet", "example.com/m.Sheet")
 }
 
 /// What a run of the command wrote, and its exit code. Go: result.
@@ -551,8 +570,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "9f8a185b0c11")
-            .replace(&c[1][..12], "8f4963965156"),
+        &md.replace(&c[0][..12], "732f23b9717c")
+            .replace(&c[1][..12], "437f3809a20e"),
     );
 }
 

@@ -670,7 +670,7 @@ func (h *hypothesis) entry(r *runner) *registry.Hypothesis {
 	if p := h.predicate; p != nil {
 		e.Predicate = &registry.Predicate{
 			Description: p.description,
-			Consumes:    goTypeName(p.consumes),
+			Consumes:    typeName(p.consumes),
 			Corpora:     r.predicateCorpora[h.name],
 			Paths:       r.predicatePaths[h.name],
 		}

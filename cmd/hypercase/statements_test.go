@@ -44,16 +44,16 @@ func statementSentence(inputs string, positions bool) string {
 // registry records Positions supplied.
 func TestPageStatements(t *testing.T) {
 	t.Parallel()
-	csv := registry.Type{Dir: "csv", Description: "A CSV export.", GoType: "example.com/m.CSV"}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}
+	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
+	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
 	type want struct{ corpus, test, pattern, sentence string }
 	var wants []want
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "unsupplied/x_test.go": "package unsupplied\n", "moved/x_test.go": "package moved\n"}
 	for _, supplied := range []bool{true, false} {
 		suffix := map[bool]string{true: "supplied", false: "unsupplied"}[supplied]
-		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
+		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.Type, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
 		converter := registry.Converter{
-			Name: "import-" + suffix, Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
+			Name: "import-" + suffix, Description: "Imports the CSV as a sheet.", Input: csv.Type, Product: sheet.Type,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 		}
 		for _, s := range []string{registry.InputsFunc, registry.InputsPositions, registry.InputsAll, registry.InputsNone} {
@@ -82,12 +82,12 @@ func TestPageStatements(t *testing.T) {
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return regIn(".", registry.Registry{
 			UpdateVar: "M_UPDATE_GOLDEN", Positions: positions, Types: []registry.Type{sheet},
-			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
+			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.Type, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		})
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}
 	atA := module(nil)
-	atA[regPath(".")] = regIn(".", consuming(moduleRegistry(), sheet.GoType))
+	atA[regPath(".")] = regIn(".", consuming(moduleRegistry(), sheet.Type))
 	atA["moved/x_test.go"] = files["moved/x_test.go"]
 	atA[regPath("moved")] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
 	files[regPath("moved")] = moved(false, stay)
@@ -155,8 +155,8 @@ func TestInputLinesKept(t *testing.T) {
 			"m_test.go":   "package m\n",
 			"p/x_test.go": "package p\n",
 			"q/x_test.go": "package q\n",
-			regPath("."):  regIn(".", consuming(supplied, "example.com/m.Sheet")),
-			regPath("p"):  regIn(".", consuming(unsupplied, "example.com/m.Sheet")),
+			regPath("."):  regIn(".", consuming(supplied, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})),
+			regPath("p"):  regIn(".", consuming(unsupplied, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})),
 			regPath("q"):  regIn(".", converter),
 			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
 				"-- via/import/go/sheet/A1 --\n" + v,

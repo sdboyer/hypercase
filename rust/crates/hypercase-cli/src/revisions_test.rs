@@ -11,7 +11,7 @@ use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, mapped, module,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, m_sheet, mapped, module,
     module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, under, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
@@ -1207,13 +1207,8 @@ fn test_declined_section() {
         &[],
     );
     looped.probe = true;
-    reg.types = vec![corpus_type(
-        "sheet",
-        "A sheet.",
-        "example.com/m.Sheet",
-        vec![looped],
-    )];
-    let reg = consuming(reg, "example.com/m.Sheet");
+    reg.types = vec![corpus_type("sheet", "A sheet.", m_sheet(), vec![looped])];
+    let reg = consuming(reg, &m_sheet());
     let at = |archives: &[(&str, &str)]| {
         let mut files = module(archives);
         files.insert(reg_path("."), reg_in(".", &reg));

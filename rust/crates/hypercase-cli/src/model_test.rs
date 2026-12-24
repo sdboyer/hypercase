@@ -11,8 +11,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::sheets;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, module, module_registry, ok, reg_in,
-    reg_path, revisions, suite, with_tests,
+    WORKSPACE_MANIFEST, consuming, fails, golden, m_sheet, mapped, module, module_registry, ok,
+    reg_in, reg_path, revisions, suite, type_name, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -90,13 +90,13 @@ fn test_page_rows() {
     reg.types = vec![corpus_type(
         "sheet",
         "A sheet.",
-        "example.com/m.Sheet",
+        m_sheet(),
         vec![
             perturbation("doubled", "Doubles each number.", &[], &[]),
             perturbation("blanked", "Empties each cell.", &[], &[]),
         ],
     )];
-    let reg = consuming(reg, "example.com/m.Sheet");
+    let reg = consuming(reg, &m_sheet());
     let calc = TestId::new("calc", LANG.go);
     // The input's case of calc, which passed.
     let out = |input: &InputId| format!("-- {} --\npassed\n", input.out(&calc, OUTCOME_FILE));
@@ -329,13 +329,8 @@ fn test_corpus_missing() {
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type(
-        "sheet",
-        "A sheet.",
-        "example.com/m.Sheet",
-        Vec::new(),
-    )];
-    let mut reg = consuming(reg, "example.com/m.Sheet");
+    reg.types = vec![corpus_type("sheet", "A sheet.", m_sheet(), Vec::new())];
+    let mut reg = consuming(reg, &m_sheet());
     reg.properties = vec![Property {
         name: "circular".to_owned(),
         description: "Some cell refers back to itself.".to_owned(),
@@ -570,8 +565,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "4d1941dab266f7edae9e54303ebe152c05c511ec";
-    const GO_B: &str = "ac43cf7b358754893e214000b68f4064aca18c31";
+    const GO_A: &str = "36ee637b029aff98a7f39d087e5b445bdf279a7d";
+    const GO_B: &str = "9892cdf535cbc1d74254ebfd414d184dbf53a8a0";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -658,7 +653,7 @@ fn test_page_descriptions() {
         r.types = vec![corpus_type(
             "sheet",
             &format!("A sheet, {version}."),
-            "example.com/m.Sheet",
+            m_sheet(),
             vec![perturbation(
                 "looped",
                 &format!("Loops, {version}."),
@@ -673,7 +668,7 @@ fn test_page_descriptions() {
             INPUTS_ALL,
         )];
         r.suites[1].classifier = classifier("div-zero", &format!("Adds div-zero, {version}."));
-        consuming(r, "example.com/m.Sheet")
+        consuming(r, &m_sheet())
     };
     let (mut ra, mut rb) = (reg("at a"), reg("at b"));
     // b drops calc's stdout.txt and evaluate's classifier; a's describe
@@ -686,7 +681,7 @@ fn test_page_descriptions() {
     rb.suites[0].classifier = classifier("slow", "Adds slow, at b.");
     rb.suites[1].classifier = None;
     ra.suites.push(Suite {
-        consumes: "example.com/m.Sheet".to_owned(),
+        consumes: m_sheet(),
         outputs: vec![output("old.txt", "What old wrote.", INPUTS_ALL)],
         ..suite("old", "A test only a has.", "sheet")
     });
@@ -700,13 +695,13 @@ fn test_page_descriptions() {
     rb.types.push(corpus_type(
         "csv",
         "A CSV, only at b.",
-        "example.com/m.CSV",
+        type_name("m.CSV", "example.com/m.CSV"),
         Vec::new(),
     ));
     ra.types.push(corpus_type(
         "tsv",
         "A TSV, only at a.",
-        "example.com/m.TSV",
+        type_name("m.TSV", "example.com/m.TSV"),
         Vec::new(),
     ));
 

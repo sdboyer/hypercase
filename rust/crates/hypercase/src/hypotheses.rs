@@ -875,7 +875,7 @@ impl RegisteredHypothesis {
             property: self.property.name.as_str().to_owned(),
             predicate: self.predicate.as_ref().map(|p| registry::Predicate {
                 description: p.description.clone(),
-                consumes: p.consumes.name.to_owned(),
+                consumes: crate::regfile::type_name(p.consumes),
                 corpora: r.predicate_corpora.get(name).cloned().unwrap_or_default(),
                 paths: r.predicate_paths.get(name).cloned().unwrap_or_default(),
             }),

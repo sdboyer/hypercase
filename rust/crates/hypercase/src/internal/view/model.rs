@@ -223,13 +223,18 @@ pub struct Flaw {
 }
 
 /// A node of the type graph: a corpus type, a stage some converter reaches
-/// or some test consumes, or the raw input view of a suite's corpus.
+/// or some test consumes, or the raw input view of a suite's corpus, with
+/// its type in each language that names the project gives relate to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Type {
-    /// Names the node: its type, or, for a raw input view, `raw:<corpus>`.
+    /// Names the node: `raw:<corpus>` for a raw input view, `raw` for the
+    /// raw input view of other than one corpus, and otherwise the language
+    /// and the full path of its type in the first of its languages, by
+    /// name, as `go:example.com/sheet.Sheet`.
     pub id: String,
-    pub go_type: String,
+    /// Its type in each language, by language.
+    pub types: Vec<LangType>,
     /// The corpus directory of a corpus type or a raw input view, or empty
     /// for a stage.
     pub corpus: String,
@@ -246,6 +251,16 @@ pub struct Type {
     /// The packages that register a corpus type, by directory. No package
     /// owns a type.
     pub packages: Vec<String>,
+}
+
+/// A type node's type in one language: the type as the language writes it,
+/// and its full path. Go: LangType.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LangType {
+    pub lang: String,
+    pub spelling: String,
+    pub path: String,
 }
 
 /// The kind of a converter. Go: Converter.
@@ -290,9 +305,6 @@ pub struct Test {
     /// The type node a converter goes to, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to: String,
-    /// The type a suite consumes, or a converter's input and product as
-    /// `input -> product`.
-    pub go_type: String,
     /// A file converter, whose product is committed under `product_dir`,
     /// `via/<converter>/<lang>/`.
     pub file: bool,

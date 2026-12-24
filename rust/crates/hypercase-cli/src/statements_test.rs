@@ -7,7 +7,7 @@ use hypercase::archive::{InputId, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
     Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
-    Suite,
+    Suite, TypeName,
 };
 use hypercase::internal::revmap::File;
 use hypercase::toolchain::{LANG, MANIFEST};
@@ -15,8 +15,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, module, module_registry, ok, reg_in, reg_path, revisions,
-    with_tests,
+    WORKSPACE_MANIFEST, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path,
+    revisions, type_name, with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
@@ -48,11 +48,11 @@ fn output(pattern: &str, description: &str, inputs: &str) -> Output {
 }
 
 /// A suite over the corpus sheet that consumes sheets.
-fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Output>) -> Suite {
+fn sheet_suite(name: &str, description: &str, consumes: &TypeName, outputs: Vec<Output>) -> Suite {
     Suite {
         name: name.to_owned(),
         description: description.to_owned(),
-        consumes: consumes.to_owned(),
+        consumes: consumes.clone(),
         corpora: strings(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -76,8 +76,13 @@ fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Outpu
 /// Positions supplied.
 #[test]
 fn test_page_statements() {
-    let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
-    let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
+    let csv = corpus_type(
+        "csv",
+        "A CSV export.",
+        type_name("m.CSV", "example.com/m.CSV"),
+        Vec::new(),
+    );
+    let sheet = corpus_type("sheet", "A sheet.", m_sheet(), Vec::new());
     struct Want {
         corpus: &'static str,
         test: String,
@@ -94,14 +99,14 @@ fn test_page_statements() {
         let mut suite = sheet_suite(
             &format!("calc-{suffix}"),
             "Runs calc.",
-            &sheet.go_type,
+            &sheet.r#type,
             Vec::new(),
         );
         let mut converter = Converter {
             name: format!("import-{suffix}"),
             description: "Imports the CSV as a sheet.".to_owned(),
-            input: csv.go_type.clone(),
-            product: sheet.go_type.clone(),
+            input: csv.r#type.clone(),
+            product: sheet.r#type.clone(),
             owned: true,
             file: true,
             corpora: strings(&["csv"]),
@@ -163,7 +168,7 @@ fn test_page_statements() {
                 suites: vec![sheet_suite(
                     "moved",
                     "Runs a moved suite.",
-                    &sheet.go_type,
+                    &sheet.r#type,
                     outputs,
                 )],
                 ..Registry::default()
@@ -174,7 +179,7 @@ fn test_page_statements() {
     let mut at_a = module(&[]);
     at_a.insert(
         reg_path("."),
-        reg_in(".", &consuming(module_registry(), &sheet.go_type)),
+        reg_in(".", &consuming(module_registry(), &sheet.r#type)),
     );
     with_tests(&mut at_a, "moved");
     at_a.insert(
@@ -375,11 +380,11 @@ fn test_input_lines_kept() {
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
             (
                 reg_path("."),
-                reg_in(".", &consuming(supplied.clone(), "example.com/m.Sheet")),
+                reg_in(".", &consuming(supplied.clone(), &m_sheet())),
             ),
             (
                 reg_path("p"),
-                reg_in(".", &consuming(unsupplied.clone(), "example.com/m.Sheet")),
+                reg_in(".", &consuming(unsupplied.clone(), &m_sheet())),
             ),
             (reg_path("q"), reg_in(".", &converter)),
             (

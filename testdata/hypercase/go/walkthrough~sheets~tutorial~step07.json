@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "walkthrough/sheets/tutorial/step07",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,13 +20,19 @@
     {
       "dir": "cells",
       "description": "Parsed spreadsheet cells, one file per cell under cells/.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells",
+      "type": {
+        "spelling": "step07.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet",
+      "type": {
+        "spelling": "step07.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet"
+      },
       "perturbations": []
     }
   ],
@@ -34,8 +40,14 @@
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet",
-      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells",
+      "input": {
+        "spelling": "step07.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet"
+      },
+      "product": {
+        "spelling": "step07.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -67,7 +79,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells",
+      "consumes": {
+        "spelling": "step07.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells"
+      },
       "corpora": [
         "cells",
         "sheet"

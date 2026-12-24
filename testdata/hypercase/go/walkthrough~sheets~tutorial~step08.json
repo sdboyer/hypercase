@@ -1,5 +1,5 @@
 {
-  "format": 19,
+  "format": 20,
   "corpusRoot": "walkthrough/sheets/tutorial/step08",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,13 +20,19 @@
     {
       "dir": "cells",
       "description": "Parsed spreadsheet cells, one file per cell under cells/.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells",
+      "type": {
+        "spelling": "step08.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet",
+      "type": {
+        "spelling": "step08.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -45,8 +51,14 @@
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet",
-      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells",
+      "input": {
+        "spelling": "step08.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet"
+      },
+      "product": {
+        "spelling": "step08.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -78,7 +90,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells",
+      "consumes": {
+        "spelling": "step08.Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells"
+      },
       "corpora": [
         "cells",
         "sheet"

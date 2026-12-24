@@ -42,6 +42,15 @@ pub(super) fn project() -> Project {
 /// in/sheet/.
 pub(super) struct Sheet(CorpusView);
 
+/// Sheet as a Rust registry records it. Go: sheetTypeName.
+pub(super) fn sheet_type_name() -> registry::TypeName {
+    let path = std::any::type_name::<Sheet>();
+    registry::TypeName {
+        spelling: crate::regfile::spelling(path),
+        path: path.to_owned(),
+    }
+}
+
 impl CorpusType for Sheet {
     fn from_view(view: CorpusView) -> Sheet {
         Sheet(view)
@@ -140,6 +149,7 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
             root_package: true,
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
+                r#type: sheet_type_name(),
                 ..registry::Type::default()
             }],
             ..Registry::default()

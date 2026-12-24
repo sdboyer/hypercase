@@ -392,9 +392,6 @@ func (s *snapshot) pkgDirs(regs []registry.Reg) []string {
 	return out
 }
 
-// rawID is the ID of the type node of a corpus's raw input view.
-func rawID(corpus string) string { return "raw:" + corpus }
-
 // viewTests returns every test the registries list, a converter that
 // packages only use among them, and every test a case or a gap
 // names that none lists, by name and language, with whether the project
@@ -466,11 +463,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		if su := t.Suite; su != nil {
 			c.Kind = view.Suite
 			c.Description = text(su.Description)
-			c.GoType = su.Consumes
-			c.Consumes = su.Consumes
-			if su.Consumes == registry.RawInput && len(su.Corpora) == 1 {
-				c.Consumes = rawID(su.Corpora[0])
-			}
+			c.Consumes = d.InputType(t).ID
 			c.Probe = su.Probe
 			c.Outputs = outputs(su.Outputs)
 			if cl := su.Classifier; cl != nil {
@@ -481,8 +474,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		l := t.Converter
 		c.Kind = view.Converter
 		c.Description = text(l.Description)
-		c.From, c.To = l.Input, l.Product
-		c.GoType = l.Input + " -> " + l.Product
+		c.From, c.To = d.InputType(t).ID, d.ProductType(t).ID
 		c.File = l.File
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
@@ -500,25 +492,28 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 	return tests, codes
 }
 
-// viewTypes returns the type graph's nodes, by ID: each corpus type, each
-// raw input view a suite consumes, and each stage a converter goes between
-// or a suite consumes, each with its depth through the converters.
+// viewTypes returns the type graph's nodes, by ID: each node of the types
+// the registries name, as the registries relate them, each with its type in
+// each language and its depth through the converters.
 func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view.Test, text func(string) view.Text) map[string]view.Type {
 	types := map[string]*view.Type{}
-	add := func(id, goType, corpus string, raw bool) *view.Type {
-		if t, ok := types[id]; ok {
-			return t
+	for _, n := range d.Types {
+		t := &view.Type{ID: n.ID, Corpus: n.Corpus, Raw: n.Raw, Types: []view.LangType{}, Packages: []string{}}
+		for _, lt := range n.Types {
+			t.Types = append(t.Types, view.LangType{Lang: lt.Lang, Spelling: lt.Type.Spelling, Path: lt.Type.Path})
 		}
-		t := &view.Type{ID: id, GoType: goType, Corpus: corpus, Raw: raw, Packages: []string{}}
-		types[id] = t
-		return t
+		types[n.ID] = t
 	}
-	for _, c := range d.Corpora {
-		if c.Type == nil {
+	for i := range d.Corpora {
+		c := &d.Corpora[i]
+		n := d.CorpusType(c)
+		if n == nil {
 			continue
 		}
-		t := add(c.Type.GoType, c.Type.GoType, c.Dir, false)
-		if t.Corpus == c.Dir {
+		// A type of more than one directory is the first's.
+		t := types[n.ID]
+		if t.Corpus == "" {
+			t.Corpus = c.Dir
 			t.Description = text(s.types[c.Dir])
 		}
 		for _, p := range s.pkgDirs(c.Packages) {
@@ -529,15 +524,7 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 	}
 	into := map[string][]string{} // a type → the types converters reach it from
 	for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
-		c := tests[id]
-		switch {
-		case c.Consumes != "" && strings.HasPrefix(c.Consumes, "raw:"):
-			add(c.Consumes, registry.RawInput, c.Corpora[0], true)
-		case c.Consumes != "":
-			add(c.Consumes, c.Consumes, "", false)
-		case c.From != "":
-			add(c.From, c.From, "", false)
-			add(c.To, c.To, "", false)
+		if c := tests[id]; c.Kind == view.Converter {
 			into[c.To] = append(into[c.To], c.From)
 		}
 	}
