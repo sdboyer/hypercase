@@ -8,6 +8,9 @@ import (
 	"slices"
 	"testing"
 	"testing/fstest"
+
+	"github.com/sdboyer/hypercase/internal/gitfs"
+	"github.com/sdboyer/hypercase/internal/gittest"
 )
 
 // TestTestdata: Testdata calls file with each file under testdata/, in
@@ -294,5 +297,50 @@ func TestInputsEntries(t *testing.T) {
 	var e *EntryError
 	if err == nil || errors.As(err, &e) {
 		t.Errorf("Inputs of a file in place of the directory gave the error %v; want the error of listing it", err)
+	}
+}
+
+// TestInputsSubmodule: a submodule in a corpus's directory is refused in a
+// commit's tree, as an entry that is no regular file, as it is on disk and
+// in the working tree, where it is a directory. The commit records only the
+// submodule's commit, whose files are in another repository, so a reader
+// of the commit can't read it as the readers of the disk can't.
+func TestInputsSubmodule(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"sheet/a.txtar": "", "sheet/sub/b.txtar": ""})
+	g.Git("-C", "sheet/sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sheet/sub", "add", "-A")
+	g.Git("-C", "sheet/sub", "commit", "-q", "-m", "sub")
+	commit := g.Commit("a submodule in a corpus's directory")
+	repo, err := gitfs.Open(g.Dir, gittest.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	tree, err := repo.Tree(commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const dir = "sheet/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it."
+	const irregular = "sheet/sub is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it."
+	for _, tt := range []struct {
+		what string
+		fsys fs.FS
+		want string
+	}{
+		{"on disk", os.DirFS(g.Dir), dir},
+		{"in the working tree", gitfs.WorkTree(g.Dir), dir},
+		{"in a commit", tree, irregular},
+	} {
+		got, err := Inputs(tt.fsys, "sheet", false)
+		var e *EntryError
+		if !errors.As(err, &e) || err.Error() != tt.want || got != nil {
+			t.Errorf("Inputs %s of a corpus's directory with a submodule listed %v, with the error %v; want none, and the error %q", tt.what, got, err, tt.want)
+		}
 	}
 }
