@@ -226,3 +226,131 @@ func TestLangsRootPackages(t *testing.T) {
 	s.fails(s.normal("raw-pkg-a"), "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.")
 	s.done()
 }
+
+// The types of the fixture langs-types, as the other language's registries
+// name them, by the path Go's registries give each: its name, which every
+// language gives it alike, and its path in full, which is the other
+// language's own. The other language makes parse's product by value, where
+// Go makes it by pointer, and spells rows's product, a slice, its own way.
+var otherTypes = map[string]registry.TypeName{
+	"github.com/sdboyer/hypercase_test.Script":  {Name: "Script", Path: "hypercase_selftest::fixtures::Script"},
+	"*github.com/sdboyer/hypercase_test.Parsed": {Name: "Parsed", Path: "hypercase_selftest::fixtures::converters::Parsed"},
+	"[]*github.com/sdboyer/hypercase_test.Row":  {Name: "Vec<Row>", Path: "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>"},
+	"io/fs.FS": {Name: registry.RawInput, Path: "hypercase::archive::fs::View"},
+	"github.com/sdboyer/hypercase_test.Scripts": {Name: "Scripts", Path: "hypercase_selftest::fixtures::Scripts"},
+	"*github.com/sdboyer/hypercase_test.Graph":  {Name: "Graph", Path: "hypercase_selftest::fixtures::converters::Graph"},
+	"github.com/sdboyer/hypercase_test.Grid":    {Name: "Grid", Path: "hypercase_selftest::fixtures::converters::Grid"},
+}
+
+// otherType is the type of the path p, a path of Go's, as the other
+// language's registries name it.
+func (s *sandbox) otherType(p string) registry.TypeName {
+	s.t.Helper()
+	n, ok := otherTypes[p]
+	if !ok {
+		s.t.Fatalf("the other language names no type of Go's path %s", p)
+	}
+	return n
+}
+
+// typesHarness gives dir the other language's harness of the tests the
+// root package registers, its test file and its registry, which the other
+// language's update writes: the root package's, made the other language's,
+// as harnessRegistry makes it, with each type named as otherTypes names
+// it, and edited by edit, which why says, where edit isn't nil.
+func (s *sandbox) typesHarness(dir, why string, edit func(g *registry.Registry)) {
+	s.t.Helper()
+	g, err := registry.Parse(s.read("testdata/hypercase.json"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if g.Harness, err = introot.ParsePkg(dir); err != nil {
+		s.t.Fatal(err)
+	}
+	g.Lang, g.TestFiles, g.RootPackage = otherLang, otherTestFiles, false
+	for _, n := range g.TypeNames() {
+		s.otherType(n.Path)
+	}
+	for i := range g.Types {
+		g.Types[i].Type = s.otherType(g.Types[i].Type.Path)
+	}
+	for i := range g.Suites {
+		g.Suites[i].Consumes = s.otherType(g.Suites[i].Consumes.Path)
+	}
+	for i := range g.Converters {
+		g.Converters[i].Input = s.otherType(g.Converters[i].Input.Path)
+		g.Converters[i].Product = s.otherType(g.Converters[i].Product.Path)
+	}
+	if edit != nil {
+		edit(g)
+	} else {
+		why = "the registry the other language's update writes for its harness"
+		s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
+	}
+	s.write(path.Join(dir, "testdata", registry.Name), g.Marshal(), why)
+}
+
+// TestLangsTypes: registries of every language name a type by its own
+// name, through any pointer, and by its path in full beside it, which is
+// its language's own. The fixture langs-types registers a corpus type,
+// Script, the converter parse over it, to *Parsed, and the suite format
+// over *Parsed, and the other language's harness registers them too, as
+// its update would: by its own paths, and Parsed by value. The readers of
+// each language take both, and the corpus root's registries agree on each
+// type. Across languages, a reader refuses a corpus directory whose types'
+// names differ, or whose type has different descriptions, or is the raw
+// input view in one language and a corpus type in the other; and a suite
+// or a converter of one name whose types' names differ. Each refusal
+// names each language's path in full.
+func TestLangsTypes(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "langs-types")
+	s.passes(s.update("langs-types"))
+	s.typesHarness("r", "", nil)
+	s.passes(s.normal("langs-types"))
+	const fix = "If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
+	for _, tt := range []struct {
+		why  string
+		edit func(g *registry.Registry)
+		want []string
+	}{
+		{"names script's type Scripts", func(g *registry.Registry) {
+			g.Types[0].Type = s.otherType("github.com/sdboyer/hypercase_test.Scripts")
+		}, []string{"the corpus directory script has corpus types of different names in different languages:\n  ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script)\n  ./r, in a rust registry: Scripts (hypercase_selftest::fixtures::Scripts)\nAn archive's directory gives its type, which every language names alike.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. " + fix}},
+		{"describes script's type otherwise", func(g *registry.Registry) {
+			g.Types[0].Description = "Scripts, in the other language."
+		}, []string{"the corpus type Script, of testdata/script/, has different descriptions in different languages:\n  ., in a go registry, as github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./r, in a rust registry, as hypercase_selftest::fixtures::Script: \"Scripts, in the other language.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."}},
+		{"runs a suite over script's raw input view, and declares no corpus type", func(g *registry.Registry) {
+			g.Types, g.Converters = nil, nil
+			g.Suites = []registry.Suite{{Name: "count", Description: "Counts the script's files.", Consumes: s.otherType("io/fs.FS"), Corpora: []string{"script"}, Paths: []registry.Path{{Corpus: "script", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
+		}, []string{"the corpus directory script has two different corpus types:\n  ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./r, in a rust registry: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type."}},
+		{"gives format the input Graph", func(g *registry.Registry) {
+			g.Suites[0].Consumes = s.otherType("*github.com/sdboyer/hypercase_test.Graph")
+		}, []string{"the suite format's input has different names in different languages:\n  ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)\n  ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)\nA test of one name is one test, which each language runs, so its input has one name."}},
+		{"gives parse the input Grid and the product Graph", func(g *registry.Registry) {
+			g.Converters[0].Input = s.otherType("github.com/sdboyer/hypercase_test.Grid")
+			g.Converters[0].Product = s.otherType("*github.com/sdboyer/hypercase_test.Graph")
+		}, []string{
+			"the converter parse's input has different names in different languages:\n  ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script)\n  ./r, in a rust registry: Grid (hypercase_selftest::fixtures::converters::Grid)\nA test of one name is one test, which each language runs, so its input has one name.",
+			"the converter parse's product has different names in different languages:\n  ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)\n  ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)\nA test of one name is one test, which each language runs, so its product has one name.",
+		}},
+	} {
+		s.typesHarness("r", "the other language's registry, which "+tt.why, tt.edit)
+		s.fails(s.normal("langs-types"), tt.want...)
+	}
+	s.done()
+}
+
+// TestLangsTypeUnnamed: a type with no name of its own, such as a slice, is
+// named by its language's spelling of it, with what qualifies each type
+// in it left out: rows makes []*Row in Go, and Vec<Row> in the other
+// language. For a converter both languages run, the names differ, and a
+// reader refuses them, as for any type whose names differ.
+func TestLangsTypeUnnamed(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "langs-types")
+	s.passes(s.update("langs-types-rows"))
+	s.typesHarness("r", "", nil)
+	s.fails(s.normal("langs-types-rows"), "the converter rows's product has different names in different languages:\n  ., in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language.")
+	s.done()
+}

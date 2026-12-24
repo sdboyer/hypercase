@@ -332,7 +332,7 @@ fn test_root_check_stale_entries() {
                 |g| g.types[0].description = "Scripts.".to_owned(),
                 disagree(
                     &format!(
-                        "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type."
+                        "the corpus directory script has two different corpus types:\n  .: Script ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: Script ({SCRIPT_TYPE}): \"Scripts.\"\nAn archive's directory gives its type."
                     ),
                     &format!(
                         "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"

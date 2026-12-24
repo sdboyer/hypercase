@@ -27,7 +27,7 @@ use super::declared::and_list;
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 18;
+pub const FORMAT: i64 = 19;
 
 /// A registry's file name, in its package's `testdata/` directory. Go:
 /// Name.
@@ -161,11 +161,41 @@ pub struct Type {
     pub dir: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type, by its name. Go records its package's import path and its
-    /// name. JSON: `goType`.
-    pub go_type: String,
+    /// JSON: `type`.
+    pub r#type: TypeName,
     /// JSON: `perturbations`.
     pub perturbations: Vec<Perturbation>,
+}
+
+/// A type a registry names: a corpus type, the input of a suite or a
+/// predicate, or a converter's input or product. Registries of every
+/// language name a type by its name, so a type that two languages both name
+/// is one type, and each records its own language's path beside it, as
+/// detail. The language's run derives both from its own type; a reader
+/// knows neither language's rules.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct TypeName {
+    /// The type's own name as written, without its module's path, and
+    /// through any reference or pointer: Go's `*example.com/sheet.Parsed`
+    /// and Rust's `sheet::Parsed` are both `Parsed`. A type with no name of
+    /// its own, such as a vector, is named by its language's spelling of
+    /// it, with module paths left out: Go's `[]*Row`, Rust's `Vec<Row>`. A
+    /// suite over the raw input view consumes [`RAW_INPUT`]. Names are
+    /// compared exactly, and a language has one type of each name. JSON:
+    /// `name`.
+    pub name: String,
+    /// The type in full, as its language spells it: Rust's as
+    /// [`std::any::type_name`] gives it. JSON: `path`.
+    pub path: String,
+}
+
+/// A type as a message names it: by its name, and its path in parentheses.
+/// Go: TypeName.String.
+impl fmt::Display for TypeName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} ({})", self.name, self.path)
+    }
 }
 
 /// One of a corpus type's perturbations.
@@ -197,9 +227,9 @@ pub struct Converter {
     /// JSON: `description`.
     pub description: String,
     /// The type the converter goes from. JSON: `input`.
-    pub input: String,
+    pub input: TypeName,
     /// The type the converter goes to. JSON: `product`.
-    pub product: String,
+    pub product: TypeName,
     /// The package owns the converter's test. JSON: `owned`.
     pub owned: bool,
     /// A file converter: its product is a corpus type's input view, which each
@@ -228,10 +258,10 @@ pub struct Suite {
     pub name: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type the suite consumes: [`RAW_INPUT`] for a suite over the raw
-    /// input view, whose one corpus is the directory its Corpus names.
+    /// The type the suite consumes, named [`RAW_INPUT`] for a suite over the
+    /// raw input view, whose one corpus is the directory its Corpus names.
     /// JSON: `consumes`.
-    pub consumes: String,
+    pub consumes: TypeName,
     /// The directories of the corpus types that reach the type the suite
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
@@ -317,7 +347,7 @@ pub struct Predicate {
     /// JSON: `description`.
     pub description: String,
     /// The type the predicate consumes. JSON: `consumes`.
-    pub consumes: String,
+    pub consumes: TypeName,
     /// The directories of the corpus types that reach the type it
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
@@ -490,7 +520,7 @@ impl Registry {
     pub fn declarations(&self) -> Vec<Declaration<'_>> {
         let mut ds = Vec::new();
         for s in &self.suites {
-            if s.consumes == RAW_INPUT {
+            if s.consumes.name == RAW_INPUT {
                 for d in &s.corpora {
                     ds.push(Declaration {
                         dir: d.clone(),
@@ -506,6 +536,29 @@ impl Registry {
             });
         }
         ds
+    }
+
+    /// Each type the registry names, as often as it names it: each corpus
+    /// type, each suite's input, each converter's input and product, and
+    /// each predicate's input, in that order. Go: TypeNames.
+    pub fn type_names(&self) -> Vec<&TypeName> {
+        let mut out = Vec::new();
+        for t in &self.types {
+            out.push(&t.r#type);
+        }
+        for s in &self.suites {
+            out.push(&s.consumes);
+        }
+        for l in &self.converters {
+            out.push(&l.input);
+            out.push(&l.product);
+        }
+        for c in self.checks.as_deref().unwrap_or_default() {
+            if let Some(p) = c.hypothesis.as_ref().and_then(|h| h.predicate.as_ref()) {
+                out.push(&p.consumes);
+            }
+        }
+        out
     }
 
     /// The first of [`PARSE_CHECKS`] that refuses the registry.
@@ -580,10 +633,11 @@ fn named_root(s: &str) -> Result<CorpusRoot, jenny::Error> {
 /// So that every reader of today's registries reads the tests and paths
 /// the update writes, it refuses one the update couldn't have written: it
 /// lists each suite and converter under a name of its own, each corpus's
-/// directory it names is one registration admits, and a test runs over
-/// each of its corpora once, and its paths are one from each, in their
-/// order, and name only converters the registry lists, each once, never the
-/// test itself, and none for a suite over the raw input view; each output
+/// directory it names is one registration admits, each type it names has a
+/// name and a path, and each name one path, and a test runs over each of
+/// its corpora once, and its paths are one from each, in their order, and
+/// name only converters the registry lists, each once, never the test
+/// itself, and none for a suite over the raw input view; each output
 /// declaration records one of the statements of inputs, in a place
 /// registration admits it; it lists its corpus checks, an empty list for
 /// none, each under a name of its own; and it records whether each suite
@@ -642,6 +696,10 @@ const PARSE_CHECKS: &[ParseCheck] = &[
     ParseCheck {
         check: check_corpus_dirs,
         name: "check_corpus_dirs",
+    },
+    ParseCheck {
+        check: check_type_names,
+        name: "check_type_names",
     },
     ParseCheck {
         check: check_corpora,
@@ -869,7 +927,7 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
     for t in &r.types {
         if !valid_corpus_dir(&t.dir) {
             return Err(refused(
-                format!("the corpus type {} declares the directory", t.go_type),
+                format!("the corpus type {} declares the directory", t.r#type.path),
                 &t.dir,
             ));
         }
@@ -895,6 +953,33 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
         if let Some(p) = c.hypothesis.as_ref().and_then(|h| h.predicate.as_ref()) {
             check("predicate of the hypothesis", &c.name, &p.corpora)?;
         }
+    }
+    Ok(())
+}
+
+/// The first type the registry names with no name or no path, and a name
+/// it gives two paths: the update names every type, and registration
+/// refuses two types of one name. Go: checkTypeNames.
+fn check_type_names(r: &Registry) -> Result<(), jenny::Error> {
+    // name → the path the registry first gives it
+    let mut paths: BTreeMap<&str, &str> = BTreeMap::new();
+    for n in r.type_names() {
+        if n.name.is_empty() || n.path.is_empty() {
+            return Err(jenny::Error::new(format!(
+                "the registry names the type {}, of the path {}, where a registry names each type by its name and its path",
+                quote(&n.name),
+                quote(&n.path)
+            )));
+        }
+        if let Some(p) = paths.get(n.name.as_str())
+            && *p != n.path
+        {
+            return Err(jenny::Error::new(format!(
+                "the registry names two types {}, {p} and {}, where a language has one type of each name",
+                n.name, n.path
+            )));
+        }
+        paths.insert(&n.name, &n.path);
     }
     Ok(())
 }
@@ -1062,7 +1147,7 @@ fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
             &converters,
             "suite",
             &s.name,
-            s.consumes == RAW_INPUT,
+            s.consumes.name == RAW_INPUT,
             &s.corpora,
             &s.paths,
         )?;
@@ -1239,14 +1324,15 @@ fn check_cross_checks(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The type a suite over the raw input view consumes, as
+/// The name of the type a suite over the raw input view consumes, as
 /// [`Suite::consumes`] names it: the archives of the one directory in its
-/// corpora, with no corpus type. Go: RawInput, `"io/fs.FS"`, the name Go's
-/// hypercase gives the raw input view's type, fs.FS, by its package's
-/// import path and its name. Here it is the name [`std::any::type_name`]
-/// gives the raw input view's type, [`View`](crate::archive::View), as
-/// every type a registry names is named, and a test holds the two equal.
-pub const RAW_INPUT: &str = "hypercase::archive::fs::View";
+/// corpora, with no corpus type. Each language's hypercase gives it this
+/// one name, whatever its language calls the raw input view's type, and
+/// records its own type as the path beside it: here, the path
+/// [`std::any::type_name`] gives [`View`](crate::archive::View). A type's
+/// own name leaves out the module that qualifies it, so no other type's
+/// name is fs.FS. Go: RawInput.
+pub const RAW_INPUT: &str = "fs.FS";
 
 /// A corpus directory a registry declares, under the corpus root's
 /// `testdata/`.

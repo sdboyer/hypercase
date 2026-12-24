@@ -219,13 +219,13 @@ func TestEndStatesGenerated(t *testing.T) {
 func TestViewMisplacedGaps(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string, converters ...string) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: converters}}, Probe: new(true)}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: converters}}, Probe: new(true)}
 	}
 	reg := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
+		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
@@ -269,9 +269,9 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 	reg := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites:     []registry.Suite{{Name: "format", Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
+		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Suites:     []registry.Suite{{Name: "format", Description: "Formats.", Consumes: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n" +
@@ -310,14 +310,14 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 	reg := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
+		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n"
 	gaps, outs := "", ""
 	for i := 1; i <= 10; i++ {
 		name := fmt.Sprintf("format%d", i)
-		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)})
+		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: registry.TypeName{Name: "Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)})
 		gaps += fmt.Sprintf("%s %s should run where parse fails\n", archive.NewTestID(name, lang.Go), name)
 		outs += fmt.Sprintf("-- %s --\nstopped parse\n", archive.InputID{}.Out(archive.NewTestID(name, lang.Go), archive.OutcomeFile))
 	}
@@ -353,12 +353,12 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 func TestViewCrossChecks(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
 	}
 	reg := &registry.Registry{
 		Format: registry.Format,
 		Lang:   lang.Go,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
 		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format"), suite("format-iterative")},
 		Checks: []registry.Check{
 			{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
@@ -454,12 +454,12 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	reg := func(l string, tests ...string) *registry.Registry {
 		var suites []registry.Suite
 		for _, name := range tests {
-			suites = append(suites, registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
+			suites = append(suites, registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 		}
 		return &registry.Registry{
 			Format: registry.Format,
 			Lang:   l,
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
 			Suites: suites,
 			Checks: []registry.Check{
 				{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
@@ -523,7 +523,7 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 		return &registry.Registry{
 			Format: registry.Format,
 			Lang:   l,
-			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet", Perturbations: []registry.Perturbation{
+			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
 		}
@@ -589,22 +589,22 @@ func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
 	converter := func(name string, owned bool) registry.Converter {
-		return registry.Converter{Name: name, Description: "Converters.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
+		return registry.Converter{Name: name, Description: "Converters.", Input: registry.TypeName{Name: "In", Path: "a.In"}, Product: registry.TypeName{Name: "Out", Path: "a.Out"}, Owned: owned, Corpora: sheet, Paths: paths}
 	}
 	suite := func(name string, probe *bool) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.In", Corpora: sheet, Paths: paths, Probe: probe}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Name: "In", Path: "a.In"}, Corpora: sheet, Paths: paths, Probe: probe}
 	}
 	a := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "In", Path: "a.In"}}},
 		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("ownedused", true), converter("usedtwice", false)},
 		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
 	}
 	b := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "In", Path: "a.In"}}},
 		Converters: []registry.Converter{converter("ownedused", false), converter("usedtwice", false)},
 	}
 	regs := declare(t, map[string]*registry.Registry{"a": a, "b": b})
@@ -641,14 +641,14 @@ func TestNoProbeAgrees(t *testing.T) {
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}
 	}
 	lint := suite("lint")
 	lint.Probe = new(false)
 	reg := &registry.Registry{
 		Format: registry.Format,
 		Lang:   lang.Go,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "a.Sheet"}}},
 		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
@@ -698,7 +698,7 @@ func TestViewBaseLinks(t *testing.T) {
 		reg := registry.Registry{
 			Lang:      lang.Go,
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true, IssueLinks: links, Checks: checks,
-			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.TypeName{Name: registry.RawInput, Path: "io/fs.FS"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
 		files := map[string]string{
 			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
@@ -783,7 +783,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
 		Lang:      lang.Go,
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true,
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.TypeName{Name: registry.RawInput, Path: "io/fs.FS"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
 	const mod = "module example.com/m\n\ngo 1.27\n"

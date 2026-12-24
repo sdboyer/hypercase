@@ -134,6 +134,10 @@ func regAt(dir string, g registry.Registry) string {
 	return string(g.Marshal())
 }
 
+// rawInput is what a Go registry records as the input of a suite over the
+// raw input view.
+var rawInput = registry.TypeName{Name: registry.RawInput, Path: "io/fs.FS"}
+
 func moduleRegistry() registry.Registry {
 	return registry.Registry{
 		Lang:      lang.Go,
@@ -143,22 +147,22 @@ func moduleRegistry() registry.Registry {
 		Suites: []registry.Suite{
 			// calc has a probe, which skips the fixtures' sheets with no
 			// formulas.
-			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)},
-			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
+			{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)},
+			{Name: "evaluate", Description: "Evaluates.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 		},
 	}
 }
 
 // consuming makes each of r's suites over the raw input of testdata/sheet/
-// consume goType, the corpus type of sheet, as a tree whose registries
-// declare that type needs: registries that give a directory both a corpus
+// consume t, the corpus type of sheet, as a tree whose registries declare
+// that type needs: registries that give a directory both a corpus
 // type and suites over its raw input disagree, which fails every reader of
 // them.
-func consuming(r registry.Registry, goType string) registry.Registry {
+func consuming(r registry.Registry, t registry.TypeName) registry.Registry {
 	r.Suites = slices.Clone(r.Suites)
 	for i, s := range r.Suites {
-		if s.Consumes == registry.RawInput && slices.Contains(s.Corpora, "sheet") {
-			r.Suites[i].Consumes = goType
+		if s.Consumes.Name == registry.RawInput && slices.Contains(s.Corpora, "sheet") {
+			r.Suites[i].Consumes = t
 		}
 	}
 	return r

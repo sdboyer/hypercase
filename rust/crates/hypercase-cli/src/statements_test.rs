@@ -7,7 +7,7 @@ use hypercase::archive::{InputId, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
     Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
-    Suite,
+    Suite, TypeName,
 };
 use hypercase::internal::revmap::File;
 use hypercase::toolchain::{LANG, MANIFEST};
@@ -15,7 +15,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, module, module_registry, must_root, ok, reg_at, revisions,
+    WORKSPACE_MANIFEST, consuming, module, module_registry, must_root, ok, reg_at, revisions, tn,
     with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
@@ -48,11 +48,11 @@ fn output(pattern: &str, description: &str, inputs: &str) -> Output {
 }
 
 /// A suite over the corpus sheet that consumes sheets.
-fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Output>) -> Suite {
+fn sheet_suite(name: &str, description: &str, consumes: &TypeName, outputs: Vec<Output>) -> Suite {
     Suite {
         name: name.to_owned(),
         description: description.to_owned(),
-        consumes: consumes.to_owned(),
+        consumes: consumes.clone(),
         corpora: strings(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -76,8 +76,18 @@ fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Outpu
 /// Positions supplied.
 #[test]
 fn test_page_statements() {
-    let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
-    let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
+    let csv = corpus_type(
+        "csv",
+        "A CSV export.",
+        tn("CSV", "example.com/m.CSV"),
+        Vec::new(),
+    );
+    let sheet = corpus_type(
+        "sheet",
+        "A sheet.",
+        tn("Sheet", "example.com/m.Sheet"),
+        Vec::new(),
+    );
     struct Want {
         corpus: &'static str,
         test: String,
@@ -94,14 +104,14 @@ fn test_page_statements() {
         let mut suite = sheet_suite(
             &format!("calc-{suffix}"),
             "Runs calc.",
-            &sheet.go_type,
+            &sheet.r#type,
             Vec::new(),
         );
         let mut converter = Converter {
             name: format!("import-{suffix}"),
             description: "Imports the CSV as a sheet.".to_owned(),
-            input: csv.go_type.clone(),
-            product: sheet.go_type.clone(),
+            input: csv.r#type.clone(),
+            product: sheet.r#type.clone(),
             owned: true,
             file: true,
             corpora: strings(&["csv"]),
@@ -171,7 +181,7 @@ fn test_page_statements() {
                 suites: vec![sheet_suite(
                     "moved",
                     "Runs a moved suite.",
-                    &sheet.go_type,
+                    &sheet.r#type,
                     outputs,
                 )],
                 ..Registry::default()
@@ -182,7 +192,7 @@ fn test_page_statements() {
     let mut at_a = module(&[]);
     at_a.insert(
         "testdata/hypercase.json".to_owned(),
-        reg_at(".", &consuming(module_registry(), &sheet.go_type)),
+        reg_at(".", &consuming(module_registry(), &sheet.r#type)),
     );
     with_tests(&mut at_a, "moved");
     at_a.insert(
@@ -386,11 +396,17 @@ fn test_input_lines_kept() {
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
             (
                 "testdata/hypercase.json".to_owned(),
-                reg_at(".", &consuming(supplied.clone(), "example.com/m.Sheet")),
+                reg_at(
+                    ".",
+                    &consuming(supplied.clone(), &tn("Sheet", "example.com/m.Sheet")),
+                ),
             ),
             (
                 "p/testdata/hypercase.json".to_owned(),
-                reg_at("p", &consuming(unsupplied.clone(), "example.com/m.Sheet")),
+                reg_at(
+                    "p",
+                    &consuming(unsupplied.clone(), &tn("Sheet", "example.com/m.Sheet")),
+                ),
             ),
             (
                 "q/testdata/hypercase.json".to_owned(),

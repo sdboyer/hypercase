@@ -251,7 +251,7 @@ func TestCreateStaleRegistry(t *testing.T) {
 func TestCreateRegistriesDisagree(t *testing.T) {
 	mod := newBareModule(t)
 	reg := func(description string) registry.Registry {
-		return registry.Registry{Lang: lang.Go, UpdateVar: updateVar, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: sheetType.Dir}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
+		return registry.Registry{Lang: lang.Go, UpdateVar: updateVar, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetName}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
 	}
 	writeRegistryOf(t, mod, reg("A loop."), true)
 	writeRegistryOf(t, filepath.Join(mod, "pkg"), reg("A cycle."), true)
@@ -366,12 +366,12 @@ func TestCreateUndeclaredDir(t *testing.T) {
 		t.Errorf("a refused Create wrote %q", got)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Suites: []registry.Suite{{Name: "count", Consumes: registry.TypeName{Name: registry.RawInput, Path: "io/fs.FS"}, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
 	if _, err := Create(corp, project, decl.Type[Sheet]{Dir: "undeclared"}, "twice", ss); err != nil {
 		t.Errorf("Create refused a raw-input suite's corpus: %v", err)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("other"), Types: []registry.Type{{Dir: "away"}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("other"), Types: []registry.Type{{Dir: "away", Type: sheetName}}}, true)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "away"}, "twice", ss)
 	is(t, err, `no registry of the corpus root "corp" declares the directory corp/testdata/away/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/, corp/testdata/undeclared/.`+fromModule+"Pass the corpus type a package of the corpus root registers.")
 	absent(t, filepath.Join(corp.Dir(), "testdata", "away"))
@@ -403,7 +403,7 @@ func TestCreateNoneDeclared(t *testing.T) {
 func TestCreateChecksTheDirectoryAlone(t *testing.T) {
 	type Grid struct{ fs.FS }
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
+	writeRegistryOf(t, mod, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: "sheet", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}}}}, true)
 	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
 		t.Fatal(err)
 	}

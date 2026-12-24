@@ -201,18 +201,18 @@ func parseNow() Registry {
 		Lang: lang.Go, Harness: pkgAt("."), TestFiles: []string{"[^._]*_test.go"},
 		UpdateVar: "X", CorpusRoot: root.ModuleRoot(), Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
-		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
+		Types: []Type{{Dir: "sheet", Description: "A sheet.", Type: TypeName{"Sheet", "example.com/m.Sheet"}, Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
 			{Name: "looped", Description: "Loops.", Gives: []string{"circular"}, Owned: true},
 		}}},
 		Suites: []Suite{{
-			Name: "calc", Description: "Runs calc.", Consumes: RawInput, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}}, Probe: new(true),
+			Name: "calc", Description: "Runs calc.", Consumes: TypeName{RawInput, "io/fs.FS"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}}, Probe: new(true),
 			Outputs: []Output{
 				{Pattern: "stdout.txt", Description: "What it prints.", Inputs: InputsFunc},
 				{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions},
 			},
 		}, {
-			Name: "evaluate", Description: "Evaluates.", Consumes: "*example.com/m.Graph", Corpora: []string{"sheet", "csv"},
+			Name: "evaluate", Description: "Evaluates.", Consumes: TypeName{"Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet", "csv"},
 			Paths: []Path{{Corpus: "sheet", Converters: []string{"resolve", "parse"}}, {Corpus: "csv", Converters: []string{"resolve", "parse", "import"}}}, Probe: new(false),
 			Outputs: []Output{
 				{Pattern: "values.txt", Description: "The values.", Inputs: InputsNone},
@@ -220,18 +220,18 @@ func parseNow() Registry {
 			},
 		}},
 		Converters: []Converter{
-			{Name: "parse", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}},
+			{Name: "parse", Input: TypeName{"Sheet", "example.com/m.Sheet"}, Product: TypeName{"Parsed", "*example.com/m.Parsed"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}},
 				Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsAll}}},
-			{Name: "resolve", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{"parse"}}}},
+			{Name: "resolve", Input: TypeName{"Parsed", "*example.com/m.Parsed"}, Product: TypeName{"Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{"parse"}}}},
 			// A product file's pattern may match error.txt: no product file
 			// is a case's error.txt.
-			{Name: "import", Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
+			{Name: "import", Input: TypeName{"CSV", "example.com/m.CSV"}, Product: TypeName{"Sheet", "example.com/m.Sheet"}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
 				ProductFiles: []Output{{Pattern: "*", Description: "A file.", Inputs: InputsFunc}}},
 		},
 		Properties: []Property{{Name: "circular", Description: "A cycle."}},
 		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}, {Name: "circular", Description: "Cycles stop evaluate.", Hypothesis: &Hypothesis{
 			Property: "circular",
-			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: "*example.com/m.Parsed", Corpora: []string{"sheet", "csv"},
+			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: TypeName{"Parsed", "*example.com/m.Parsed"}, Corpora: []string{"sheet", "csv"},
 				Paths: []Path{{Corpus: "sheet", Converters: []string{"parse"}}, {Corpus: "csv", Converters: []string{"parse", "import"}}}},
 			Predictions: []Prediction{{Test: "resolve", P: "passed; codes S201", AntiP: "passed"}, {Test: "evaluate", P: "stopped resolve"}},
 		}}, {Name: "same", Description: "evaluate and calc give the same files.", CrossCheck: &CrossCheck{Tests: []string{"evaluate", "calc"}, Files: []string{"values.txt", "error.txt"}}}},
@@ -268,6 +268,11 @@ var byHand = []struct {
 	// slash is none.
 	{func(r *Registry) { r.TestFiles = []string{`a\/b_test.go`} }, `it is not a registry: the registry records the test file pattern "a\\/b_test.go", where`},
 	{func(r *Registry) { r.TestFiles = []string{"x_test.go", "x_test.go"} }, "it is not a registry: the registry records the test file pattern x_test.go twice, where it records each once"},
+	{func(r *Registry) { r.Converters[0].Input.Name = "" }, `the registry names the type "", of the path "example.com/m.CSV", where a registry names each type by its name and its path`},
+	{func(r *Registry) { r.Suites[1].Consumes.Path = "" }, `the registry names the type "Graph", of the path "", where`},
+	// A type reached through a pointer and the same type without one are
+	// two types of one name.
+	{func(r *Registry) { r.Suites[1].Consumes.Path = "example.com/m.Graph" }, "the registry names two types Graph, example.com/m.Graph and *example.com/m.Graph, where a language has one type of each name"},
 	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings`},
 	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) {
@@ -347,7 +352,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "dae17117a971ce9011e1ea0b8b0f31971b0b68f7165b99b8df28da2646b932a6"
+const keysSum = "04acafbda505315b68ea50655e793f076c2198cf4670931e05bc9321b885cba4"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum
@@ -529,9 +534,9 @@ func TestDeclarations(t *testing.T) {
 	r := Registry{
 		Types: []Type{{Dir: "sheet"}, {Dir: "grid"}},
 		Suites: []Suite{
-			{Name: "count", Consumes: RawInput, Corpora: []string{"csv"}},
-			{Name: "evaluate", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet", "book"}},
-			{Name: "tally", Consumes: RawInput, Corpora: []string{"loose"}},
+			{Name: "count", Consumes: TypeName{RawInput, "io/fs.FS"}, Corpora: []string{"csv"}},
+			{Name: "evaluate", Consumes: TypeName{"Sheet", "example.com/m.Sheet"}, Corpora: []string{"sheet", "book"}},
+			{Name: "tally", Consumes: TypeName{RawInput, "io/fs.FS"}, Corpora: []string{"loose"}},
 		},
 	}
 	var got []string

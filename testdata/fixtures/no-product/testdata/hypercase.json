@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": ".",
   "testFiles": [
@@ -30,7 +30,10 @@
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -38,8 +41,14 @@
     {
       "name": "pick",
       "description": "Picks the script's view, as its pick/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Script",
-      "product": "github.com/sdboyer/hypercase_test.Picked",
+      "input": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "name": "Picked",
+        "path": "github.com/sdboyer/hypercase_test.Picked"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -68,8 +77,14 @@
     {
       "name": "unpick",
       "description": "Parses the picked view.",
-      "input": "github.com/sdboyer/hypercase_test.Picked",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "name": "Picked",
+        "path": "github.com/sdboyer/hypercase_test.Picked"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -102,7 +117,10 @@
     {
       "name": "format",
       "description": "Does what the input's format/ tree says, from the stage it consumes.",
-      "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+      "consumes": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "corpora": [
         "script"
       ],
@@ -163,7 +181,10 @@
     {
       "name": "walk",
       "description": "Does what the input's walk/ tree says, from the stage it consumes.",
-      "consumes": "github.com/sdboyer/hypercase_test.Picked",
+      "consumes": {
+        "name": "Picked",
+        "path": "github.com/sdboyer/hypercase_test.Picked"
+      },
       "corpora": [
         "script"
       ],

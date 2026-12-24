@@ -14,7 +14,7 @@ mod common;
 
 use common::*;
 use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
-use hypercase::internal::registry::{self, Registry};
+use hypercase::internal::registry::{self, Registry, TypeName};
 use hypercase::internal::root::parse_pkg;
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::fixtures::raw::raw_shout;
@@ -386,6 +386,228 @@ fn test_langs_root_packages() {
             &r,
             &[
                 "testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.",
+            ],
+        );
+        s.done();
+    });
+}
+
+/// The types of the fixture langs-types, as the other language's registries
+/// name them, by the path Rust's registries give each: its name, which every
+/// language gives it alike, and its path in full, which is the other
+/// language's own. The other language makes parse's product by pointer,
+/// where Rust makes it by value, and spells rows's product, a slice, its
+/// own way. Go: otherTypes.
+const OTHER_TYPES: &[(&str, &str, &str)] = &[
+    (
+        "hypercase_selftest::fixtures::Script",
+        "Script",
+        "github.com/sdboyer/hypercase_test.Script",
+    ),
+    (
+        "hypercase_selftest::fixtures::converters::Parsed",
+        "Parsed",
+        "*github.com/sdboyer/hypercase_test.Parsed",
+    ),
+    (
+        "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>",
+        "[]*Row",
+        "[]*github.com/sdboyer/hypercase_test.Row",
+    ),
+    (
+        "hypercase::archive::fs::View",
+        registry::RAW_INPUT,
+        "io/fs.FS",
+    ),
+    (
+        "hypercase_selftest::fixtures::Scripts",
+        "Scripts",
+        "github.com/sdboyer/hypercase_test.Scripts",
+    ),
+    (
+        "hypercase_selftest::fixtures::converters::Graph",
+        "Graph",
+        "*github.com/sdboyer/hypercase_test.Graph",
+    ),
+    (
+        "hypercase_selftest::fixtures::converters::Grid",
+        "Grid",
+        "github.com/sdboyer/hypercase_test.Grid",
+    ),
+];
+
+/// The type of the path `p`, a path of Rust's, as the other language's
+/// registries name it. Go: sandbox.otherType.
+fn other_type(p: &str) -> TypeName {
+    let (_, name, path) = OTHER_TYPES
+        .iter()
+        .find(|(rust, _, _)| *rust == p)
+        .unwrap_or_else(|| panic!("the other language names no type of Rust's path {p}"));
+    TypeName {
+        name: (*name).to_owned(),
+        path: (*path).to_owned(),
+    }
+}
+
+/// Gives `dir` the other language's harness of the tests the root package
+/// registers, its test file and its registry, which the other language's
+/// update writes: the root package's, made the other language's, as
+/// [`harness_registry`] makes it, with each type named as [`OTHER_TYPES`]
+/// names it, and edited by `edit`, which `why` says, where `edit` is some.
+/// Go: sandbox.typesHarness.
+fn types_harness(s: &mut Sandbox, dir: &str, why: &str, edit: Option<fn(&mut Registry)>) {
+    let mut g =
+        registry::parse(&s.read("testdata/hypercase.json")).unwrap_or_else(|err| panic!("{err}"));
+    g.harness = parse_pkg(dir).unwrap_or_else(|err| panic!("{err}"));
+    g.lang = OTHER_LANG.to_owned();
+    g.test_files = patterns(TEST_FILES.go);
+    g.root_package = false;
+    for n in g.type_names() {
+        other_type(&n.path);
+    }
+    for t in &mut g.types {
+        t.r#type = other_type(&t.r#type.path);
+    }
+    for suite in &mut g.suites {
+        suite.consumes = other_type(&suite.consumes.path);
+    }
+    for c in &mut g.converters {
+        c.input = other_type(&c.input.path);
+        c.product = other_type(&c.product.path);
+    }
+    let why = match edit {
+        Some(edit) => {
+            edit(&mut g);
+            why
+        }
+        None => {
+            s.write(
+                &format!("{dir}/{OTHER_TEST_FILE}"),
+                b"// The other language's harness.\n",
+                "the test file of the other language's harness",
+            );
+            "the registry the other language's update writes for its harness"
+        }
+    };
+    s.write(&format!("{dir}/testdata/hypercase.json"), &g.marshal(), why);
+}
+
+/// Registries of every language name a type by its own name, through any
+/// pointer, and by its path in full beside it, which is its language's
+/// own. The fixture langs-types registers a corpus type, Script, the
+/// converter parse over it, to Parsed, and the suite format over Parsed,
+/// and the other language's harness registers them too, as its update
+/// would: by its own paths, and Parsed through a pointer. The readers of
+/// each language take both, and the corpus root's registries agree on each
+/// type. Across languages, a reader refuses a corpus directory whose types'
+/// names differ, or whose type has different descriptions, or is the raw
+/// input view in one language and a corpus type in the other; and a suite
+/// or a converter of one name whose types' names differ. Each refusal
+/// names each language's path in full. Go: TestLangsTypes.
+#[test]
+fn test_langs_types() {
+    run("TestLangsTypes", || {
+        let mut s = sandbox("TestLangsTypes", "langs-types");
+        let r = s.update("langs-types", &[]);
+        s.passes(&r);
+        types_harness(&mut s, "r", "", None);
+        let r = s.normal("langs-types", &[]);
+        s.passes(&r);
+        const FIX: &str = "If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
+        let cases: [(&str, fn(&mut Registry), Vec<String>); 5] = [
+            (
+                "names script's type Scripts",
+                |g| g.types[0].r#type = other_type("hypercase_selftest::fixtures::Scripts"),
+                vec![format!(
+                    "the corpus directory script has corpus types of different names in different languages:\n  ., in a rust registry: Script (hypercase_selftest::fixtures::Script)\n  ./r, in a go registry: Scripts (github.com/sdboyer/hypercase_test.Scripts)\nAn archive's directory gives its type, which every language names alike.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. {FIX}"
+                )],
+            ),
+            (
+                "describes script's type otherwise",
+                |g| g.types[0].description = "Scripts, in the other language.".to_owned(),
+                vec![
+                    "the corpus type Script, of testdata/script/, has different descriptions in different languages:\n  ., in a rust registry, as hypercase_selftest::fixtures::Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./r, in a go registry, as github.com/sdboyer/hypercase_test.Script: \"Scripts, in the other language.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.".to_owned(),
+                ],
+            ),
+            (
+                "runs a suite over script's raw input view, and declares no corpus type",
+                |g| {
+                    g.types = Vec::new();
+                    g.converters = Vec::new();
+                    g.suites = vec![registry::Suite {
+                        name: "count".to_owned(),
+                        description: "Counts the script's files.".to_owned(),
+                        consumes: other_type("hypercase::archive::fs::View"),
+                        corpora: vec!["script".to_owned()],
+                        paths: vec![registry::Path {
+                            corpus: "script".to_owned(),
+                            converters: Vec::new(),
+                        }],
+                        probe: Some(false),
+                        outputs: Vec::new(),
+                        classifier: None,
+                    }];
+                },
+                vec![
+                    "the corpus directory script has two different corpus types:\n  ., in a rust registry: Script (hypercase_selftest::fixtures::Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./r, in a go registry: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.".to_owned(),
+                ],
+            ),
+            (
+                "gives format the input Graph",
+                |g| {
+                    g.suites[0].consumes =
+                        other_type("hypercase_selftest::fixtures::converters::Graph")
+                },
+                vec![
+                    "the suite format's input has different names in different languages:\n  ., in a rust registry: Parsed (hypercase_selftest::fixtures::converters::Parsed)\n  ./r, in a go registry: Graph (*github.com/sdboyer/hypercase_test.Graph)\nA test of one name is one test, which each language runs, so its input has one name.".to_owned(),
+                ],
+            ),
+            (
+                "gives parse the input Grid and the product Graph",
+                |g| {
+                    g.converters[0].input =
+                        other_type("hypercase_selftest::fixtures::converters::Grid");
+                    g.converters[0].product =
+                        other_type("hypercase_selftest::fixtures::converters::Graph");
+                },
+                vec![
+                    "the converter parse's input has different names in different languages:\n  ., in a rust registry: Script (hypercase_selftest::fixtures::Script)\n  ./r, in a go registry: Grid (github.com/sdboyer/hypercase_test.Grid)\nA test of one name is one test, which each language runs, so its input has one name.".to_owned(),
+                    "the converter parse's product has different names in different languages:\n  ., in a rust registry: Parsed (hypercase_selftest::fixtures::converters::Parsed)\n  ./r, in a go registry: Graph (*github.com/sdboyer/hypercase_test.Graph)\nA test of one name is one test, which each language runs, so its product has one name.".to_owned(),
+                ],
+            ),
+        ];
+        for (why, edit, want) in cases {
+            types_harness(
+                &mut s,
+                "r",
+                &format!("the other language's registry, which {why}"),
+                Some(edit),
+            );
+            let r = s.normal("langs-types", &[]);
+            let want: Vec<&str> = want.iter().map(String::as_str).collect();
+            s.fails(&r, &want);
+        }
+        s.done();
+    });
+}
+
+/// A type with no name of its own, such as a slice, is named by its
+/// language's spelling of it, with what qualifies each type in it left
+/// out: rows makes Vec<Row> in Rust, and []*Row in the other language. For
+/// a converter both languages run, the names differ, and a reader refuses
+/// them, as for any type whose names differ. Go: TestLangsTypeUnnamed.
+#[test]
+fn test_langs_type_unnamed() {
+    run("TestLangsTypeUnnamed", || {
+        let mut s = sandbox("TestLangsTypeUnnamed", "langs-types");
+        let r = s.update("langs-types-rows", &[]);
+        s.passes(&r);
+        types_harness(&mut s, "r", "", None);
+        let r = s.normal("langs-types-rows", &[]);
+        s.fails(
+            &r,
+            &[
+                "the converter rows's product has different names in different languages:\n  ., in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\n  ./r, in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             ],
         );
         s.done();

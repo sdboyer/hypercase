@@ -36,3 +36,16 @@ seams:
     consult:
       - "the other language's view, which must write the same JSON"
       - "internal/view/page/page.js, everything it reads of the JSON"
+
+  raw-input:
+    kind: shared-kernel
+    purpose: "The name every language's registries give the raw input view, fs.FS. It is the one type name both languages state rather than derive from a type of their own, and a reader of either language takes a suite whose input has this name as one over the raw input view, whatever language's registry records it."
+    paths:
+      - internal/registry/registry.go
+      - rust/crates/hypercase/src/internal/registry/registry.rs
+    watch:
+      - RawInput
+      - RAW_INPUT
+    consult:
+      - "the other language's constant, which must be the same string"
+      - "the messages of both languages that name the raw input view as fs.FS"

@@ -8,7 +8,9 @@ use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
 use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
-use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
+use crate::internal::registry::{
+    self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName,
+};
 use crate::internal::root::{CorpusRoot, parse_pkg};
 use crate::toolchain::LANG;
 
@@ -164,6 +166,14 @@ fn test_change_no_closed_gap() {
     }
 }
 
+/// The corpus type of the tests' registries, as a registry names it.
+fn sheet() -> TypeName {
+    TypeName {
+        name: "Sheet".to_owned(),
+        path: "example.com/m.Sheet".to_owned(),
+    }
+}
+
 /// Go: closingAt. Loads a revision of a corpus of one archive, negative,
 /// with a test, parse, over it, and fails the test on a problem.
 fn closing_at(name: &str, negative: &str) -> Snapshot {
@@ -176,11 +186,13 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
+            r#type: sheet(),
             ..Type::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
             description: "Parses the sheet.".to_owned(),
+            consumes: sheet(),
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -239,11 +251,13 @@ fn test_describe_outputs_of_one_pattern() {
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
+                    r#type: sheet(),
                     ..Type::default()
                 }],
                 suites: vec![Suite {
                     name: "parse".to_owned(),
                     description: "Parses the sheet.".to_owned(),
+                    consumes: sheet(),
                     corpora: vec!["sheet".to_owned()],
                     paths: vec![Path {
                         corpus: "sheet".to_owned(),

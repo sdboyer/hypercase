@@ -97,8 +97,8 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 	reg := &registry.Registry{
 		Lang:       lang.Go,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}}},
+		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
 	s, err := load(command, true, Rev{Name: name}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
@@ -133,8 +133,8 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 		reg, err := registry.Parse(atRoot(registry.Registry{
 			Lang:       lang.Go,
 			CorpusRoot: introot.ModuleRoot(),
-			Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-			Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+			Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}}},
+			Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
 		}).Marshal())
 		if err != nil {
 			t.Fatal(err)

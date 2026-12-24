@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"reflect"
 	"regexp"
 	"runtime"
 	"strings"
@@ -216,9 +217,12 @@ type registrations struct {
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
-	root               introot.CorpusRoot
-	rootSet            bool
-	rootPackage        bool
+	// named are the types the package registers, by the name a registry
+	// names each by.
+	named       map[string]namedType
+	root        introot.CorpusRoot
+	rootSet     bool
+	rootPackage bool
 }
 
 func (r *registrations) addProject(p decl.Project) {
@@ -286,6 +290,9 @@ func (r *registrations) addTest(c *aTest) {
 	checkPatterns("suite", c.name, c.outputs)
 	checkInputs("suite", c.name, c.outputs)
 	r.checkTestName("suite", c.name, c.describe())
+	if c.corpus == "" {
+		r.addName(c.consumes, "the input of the suite "+c.name)
+	}
 	r.tests = append(r.tests, c)
 }
 
@@ -331,10 +338,38 @@ func (r *registrations) addConverter(l *converter) {
 		}
 	}
 	r.checkTestName("converter", l.name, l.describe())
+	r.addName(l.in, "the input of the converter "+l.name)
+	r.addName(l.out, "the product of the converter "+l.name)
 	r.converters = append(r.converters, l)
 	if l.owned {
 		r.tests = append(r.tests, l.test())
 	}
+}
+
+// A namedType is a type the package registers, and the first registration
+// that names it, as "the input of the suite evaluate".
+type namedType struct {
+	t    reflect.Type
+	what string
+}
+
+// addName refuses a type whose name, as a registry names it, is another
+// type's the package registers: registries of every language name a type
+// by its own name, so a package has one type of each name. what says
+// which registration names t.
+func (r *registrations) addName(t reflect.Type, what string) {
+	n := ownName(t)
+	o, ok := r.named[n]
+	switch {
+	case ok && o.t != t:
+		refuse(fmt.Sprintf("the types %s, %s, and %s, %s, have one name, %s. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.", goTypePath(o.t), o.what, goTypePath(t), what, n))
+	case ok:
+		return
+	}
+	if r.named == nil {
+		r.named = map[string]namedType{}
+	}
+	r.named[n] = namedType{t, what}
 }
 
 // checkTestName refuses a second test, or converter, of one name:
@@ -432,6 +467,7 @@ func (r *registrations) addType(e *erase.Type) {
 		}
 	}
 	checkPerturbations(t)
+	r.addName(t.goType, "the corpus type of testdata/"+t.dir+"/")
 	r.types = append(r.types, t)
 }
 

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
     Check, Classifier, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink,
-    Output, Path, Perturbation, Registry, Suite, Type,
+    Output, Path, Perturbation, Registry, Suite, Type, TypeName,
 };
 use hypercase::toolchain::{LANG, MANIFEST};
 
@@ -61,7 +61,10 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let mut sheet = Type {
         dir: "sheet".to_owned(),
         description: "A sheet: one file per cell, under sheet/, named for the cell.".to_owned(),
-        go_type: "example.com/sheets/sheetcorpus.Sheet".to_owned(),
+        r#type: TypeName {
+            name: "Sheet".to_owned(),
+            path: "example.com/sheets/sheetcorpus.Sheet".to_owned(),
+        },
         perturbations: Vec::new(),
     };
     let mut looped = Perturbation {
@@ -74,10 +77,14 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let mut owner = sheet.clone();
     looped.owned = true;
     owner.perturbations = vec![looped];
-    let (parsed, graph) = (
-        "*example.com/sheets/sheet.Parsed",
-        "*example.com/sheets/sheet.Graph",
-    );
+    let parsed = TypeName {
+        name: "Parsed".to_owned(),
+        path: "*example.com/sheets/sheet.Parsed".to_owned(),
+    };
+    let graph = TypeName {
+        name: "Graph".to_owned(),
+        path: "*example.com/sheets/sheet.Graph".to_owned(),
+    };
     let corpora = strings(&["sheet"]);
     // A test's path from the sheet, through converters.
     let path = |converters: &[&str]| {
@@ -99,8 +106,8 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let parse = Converter {
         name: "parse".to_owned(),
         description: "Parses every cell.".to_owned(),
-        input: sheet.go_type.clone(),
-        product: parsed.to_owned(),
+        input: sheet.r#type.clone(),
+        product: parsed.clone(),
         owned: true,
         corpora: corpora.clone(),
         paths: path(&[]),
@@ -110,8 +117,8 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let resolve = Converter {
         name: "resolve".to_owned(),
         description: "Orders the cells so that each comes after the cells it refers to.".to_owned(),
-        input: parsed.to_owned(),
-        product: graph.to_owned(),
+        input: parsed.clone(),
+        product: graph.clone(),
         owned: true,
         corpora: corpora.clone(),
         paths: path(&["parse"]),
@@ -120,20 +127,21 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     };
     let mut used = parse.clone();
     used.owned = false;
-    let suite = |name: &str, desc: &str, consumes: &str, paths: Vec<Path>, output: Output| Suite {
-        name: name.to_owned(),
-        description: desc.to_owned(),
-        consumes: consumes.to_owned(),
-        corpora: corpora.clone(),
-        paths,
-        probe: Some(false),
-        outputs: vec![output],
-        ..Suite::default()
-    };
+    let suite =
+        |name: &str, desc: &str, consumes: &TypeName, paths: Vec<Path>, output: Output| Suite {
+            name: name.to_owned(),
+            description: desc.to_owned(),
+            consumes: consumes.clone(),
+            corpora: corpora.clone(),
+            paths,
+            probe: Some(false),
+            outputs: vec![output],
+            ..Suite::default()
+        };
     let mut evaluate = suite(
         "evaluate",
         "Evaluates every cell of the sheet.",
-        graph,
+        &graph,
         path(&["resolve", "parse"]),
         output(
             "values.txt",
@@ -150,7 +158,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let mut format = suite(
         "format",
         "Prints each formula back in canonical form.",
-        parsed,
+        &parsed,
         path(&["parse"]),
         output(
             "formulas.txt",
@@ -227,7 +235,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     suites: vec![suite(
                         "calc",
                         "Runs the calc command on the sheet; see sheets#12.",
-                        &sheet.go_type,
+                        &sheet.r#type,
                         path(&[]),
                         output(
                             "stdout.txt",

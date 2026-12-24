@@ -18,7 +18,7 @@ use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{self, Converter, Path, Registry};
+use hypercase::internal::registry::{self, Converter, Path, Registry, TypeName};
 use hypercase::internal::root::parse_pkg;
 use hypercase::internal::view::Problem;
 use hypercase::internal::{diff, hooks, osfs, walk};
@@ -30,7 +30,7 @@ use regex::Regex;
 use crate::fixture_test::strings;
 use crate::main_test::{
     Output, WORKSPACE_MANIFEST, cases, marshal, must_root, reg_at, run_in, stale_why, suite,
-    temp_dir, with_tests,
+    temp_dir, tn, with_tests,
 };
 use crate::usage_test::usage_of;
 use crate::view_test::model;
@@ -1208,10 +1208,30 @@ fn resolve_via_twice() -> String {
     )
 }
 
-/// A converter over the corpus sheet or csv, with one path from it.
-fn converter(name: &str, file: bool, corpus: &str) -> Converter {
+/// The types resolve goes between, as a registry names them. Go:
+/// stripParsed.
+fn strip_parsed() -> TypeName {
+    tn("Parsed", "*example.com/sheets.Parsed")
+}
+
+/// Go: stripGraph.
+fn strip_graph() -> TypeName {
+    tn("Graph", "*example.com/sheets.Graph")
+}
+
+/// A converter from `input` to `product` over the corpus sheet or csv, with
+/// one path from it.
+fn converter(
+    name: &str,
+    input: TypeName,
+    product: TypeName,
+    file: bool,
+    corpus: &str,
+) -> Converter {
     Converter {
         name: name.to_owned(),
+        input,
+        product,
         file,
         corpora: strings(&[corpus]),
         paths: vec![Path {
@@ -1233,8 +1253,14 @@ fn converters_registry(dir: &str) -> String {
             update_var: SHEETS_VAR.to_owned(),
             corpus_root: must_root("."),
             converters: vec![
-                converter("resolve", false, "sheet"),
-                converter("import", true, "csv"),
+                converter("resolve", strip_parsed(), strip_graph(), false, "sheet"),
+                converter(
+                    "import",
+                    tn("CSV", "example.com/sheets.CSV"),
+                    tn("Sheet", "example.com/sheets.Sheet"),
+                    true,
+                    "csv",
+                ),
             ],
             ..Registry::default()
         },
@@ -1271,7 +1297,13 @@ fn test_strip_gaps_via() {
                 lang: LANG.go.to_owned(),
                 update_var: SHEETS_VAR.to_owned(),
                 corpus_root: must_root("."),
-                converters: vec![converter("resolve", true, "sheet")],
+                converters: vec![converter(
+                    "resolve",
+                    strip_parsed(),
+                    strip_graph(),
+                    true,
+                    "sheet",
+                )],
                 ..Registry::default()
             },
         )
@@ -1420,6 +1452,8 @@ fn test_strip_gaps_via() {
             corpus_root: must_root("."),
             converters: vec![Converter {
                 name: "resolve".to_owned(),
+                input: strip_parsed(),
+                product: strip_graph(),
                 corpora: strings(&["sheet"]),
                 ..Converter::default()
             }],
@@ -1529,13 +1563,13 @@ fn test_strip_corpus_entries() {
                 registry::Type {
                     dir: "csv".to_owned(),
                     description: "A CSV export of a sheet.".to_owned(),
-                    go_type: "example.com/sheets.CSV".to_owned(),
+                    r#type: tn("CSV", "example.com/sheets.CSV"),
                     perturbations: Vec::new(),
                 },
                 registry::Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
-                    go_type: "example.com/sheets.Sheet".to_owned(),
+                    r#type: tn("Sheet", "example.com/sheets.Sheet"),
                     perturbations: Vec::new(),
                 },
             ],

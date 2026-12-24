@@ -737,6 +737,11 @@ fn test_converter_refusals() {
                 "fs-product",
                 "hypercase: the converter copy is a hypercase.Converter, and its product, hypercase_selftest::fixtures::Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
             ),
+            // A type and a reference to it are two types of one name.
+            (
+                "one-name-two-types",
+                "hypercase: the types hypercase_selftest::fixtures::converters::Parsed, the product of the converter parse, and &hypercase_selftest::fixtures::converters::Parsed, the product of the converter deref, have one name, Parsed. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.",
+            ),
             (
                 "converter-stdout",
                 "hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",

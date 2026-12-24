@@ -7,8 +7,8 @@ use std::rc::Rc;
 use jenny::Files;
 
 use super::{Statement, stated};
-use crate::archive::{Name, View};
 use crate::FileConverter;
+use crate::archive::{Name, View};
 use crate::decl::{Inputs, Output, Range};
 use crate::register::register_test::{Grid, Sheet};
 

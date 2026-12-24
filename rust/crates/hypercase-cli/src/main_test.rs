@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
-use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
+use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName};
 use hypercase::internal::root::{CorpusRoot, parse_corpus_root, parse_pkg};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
@@ -211,14 +211,31 @@ pub(crate) fn mapped(data: &str) -> String {
     data
 }
 
+/// A type of a name and a path. Go: a registry.TypeName literal.
+pub(crate) fn tn(name: &str, path: &str) -> TypeName {
+    TypeName {
+        name: name.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
+/// What a Go registry records as the input of a suite over the raw input
+/// view. Go: rawInput.
+pub(crate) fn raw_input() -> TypeName {
+    TypeName {
+        name: RAW_INPUT.to_owned(),
+        path: "io/fs.FS".to_owned(),
+    }
+}
+
 /// A test over the corpus `corpus` that reads its raw input, and
 /// probes nothing. Go: the registry.Suite literals of the tests, each with
-/// Consumes registry.RawInput and Probe new(false).
+/// Consumes rawInput and Probe new(false).
 pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
     Suite {
         name: name.to_owned(),
         description: description.to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: raw_input(),
         corpora: strings(&[corpus]),
         paths: vec![Path {
             corpus: corpus.to_owned(),
@@ -258,14 +275,14 @@ pub(crate) fn module_registry() -> Registry {
 }
 
 /// `r` with each of its suites over the raw input of `testdata/sheet/`
-/// consuming `go_type`, the corpus type of sheet, as a tree whose
-/// registries declare that type needs: registries that give a directory
-/// both a corpus type and suites over its raw input disagree, which fails
-/// every reader of them. Go: consuming.
-pub(crate) fn consuming(mut r: Registry, go_type: &str) -> Registry {
+/// consuming `t`, the corpus type of sheet, as a tree whose registries
+/// declare that type needs: registries that give a directory both a corpus
+/// type and suites over its raw input disagree, which fails every reader of
+/// them. Go: consuming.
+pub(crate) fn consuming(mut r: Registry, t: &TypeName) -> Registry {
     for s in &mut r.suites {
-        if s.consumes == RAW_INPUT && s.corpora.iter().any(|c| c == "sheet") {
-            s.consumes = go_type.to_owned();
+        if s.consumes.name == RAW_INPUT && s.corpora.iter().any(|c| c == "sheet") {
+            s.consumes = t.clone();
         }
     }
     r
@@ -511,8 +528,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "85389d151b57")
-            .replace(&c[1][..12], "8285ba5201a4"),
+        &md.replace(&c[0][..12], "230a2d525d29")
+            .replace(&c[1][..12], "ed08b8b5216f"),
     );
 }
 

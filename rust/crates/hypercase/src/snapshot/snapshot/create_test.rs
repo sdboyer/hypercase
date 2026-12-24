@@ -20,8 +20,8 @@ use super::create;
 use super::helpers_test::{
     Sheet, TEST_FILE, Temps, UPDATE_VAR, absent, cells, corpus, corpus_in, fails, format, is,
     is_child, is_root, join, new_bare_module, new_corpus, new_module, project, read_file, rerun,
-    same, serialized, sheet_type, sheet_type_in, write_file, write_registry, write_registry_of,
-    write_test_file,
+    same, serialized, sheet_name, sheet_type, sheet_type_in, write_file, write_registry,
+    write_registry_of, write_test_file,
 };
 use crate::archive::{self, LOCK_FILE, Name, Section, View, is_temp};
 use crate::decl::{CorpusType, CorpusView, Type};
@@ -447,6 +447,7 @@ fn test_create_registries_disagree() {
         corpus_root: must_root("corp"),
         types: vec![registry::Type {
             dir: "sheet".to_owned(),
+            r#type: sheet_name(),
             ..registry::Type::default()
         }],
         flaws: vec![registry::Flaw {
@@ -625,7 +626,10 @@ fn test_create_registry_read_fails() {
 fn raw_suite(name: &str, dir: &str) -> registry::Suite {
     registry::Suite {
         name: name.to_owned(),
-        consumes: registry::RAW_INPUT.to_owned(),
+        consumes: registry::TypeName {
+            name: registry::RAW_INPUT.to_owned(),
+            path: "hypercase::archive::fs::View".to_owned(),
+        },
         corpora: vec![dir.to_owned()],
         paths: vec![registry::Path {
             corpus: dir.to_owned(),
@@ -646,6 +650,7 @@ fn types_registry(rel: &str, dirs: &[&str]) -> Registry {
             .iter()
             .map(|d| registry::Type {
                 dir: (*d).to_owned(),
+                r#type: sheet_name(),
                 ..registry::Type::default()
             })
             .collect(),
@@ -764,7 +769,10 @@ fn test_create_checks_the_directory_alone() {
             corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
-                go_type: "example.com/m.Sheet".to_owned(),
+                r#type: registry::TypeName {
+                    name: "Sheet".to_owned(),
+                    path: "example.com/m.Sheet".to_owned(),
+                },
                 ..registry::Type::default()
             }],
             ..Registry::default()

@@ -289,7 +289,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-grid", true))
-	twoTypes := disagree("the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Grid: \"A grid, in the script directory.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)
+	twoTypes := disagree("the corpus directory script has two different corpus types:\n  .: Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: Grid (github.com/sdboyer/hypercase_test.Grid): \"A grid, in the script directory.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)
 	s.fails(s.normal("ladder-a"), twoTypes)
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("ladder-a")

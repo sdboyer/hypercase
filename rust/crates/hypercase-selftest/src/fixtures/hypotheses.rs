@@ -44,17 +44,17 @@ impl CorpusType for Cells {
 }
 
 /// A parsed sheet: each cell's text, and the cells each formula refers to.
-/// Go: hypParsed, by pointer.
+/// Go: HypParsed, by pointer.
 #[derive(Clone, Default)]
 pub struct HypParsed {
     cells: BTreeMap<String, String>,
     refs: BTreeMap<String, Vec<String>>,
 }
 
-/// A sheet resolve accepted. Go: hypResolved.
+/// A sheet resolve accepted. Go: HypResolved.
 pub struct HypResolved(HypParsed);
 
-/// An error of the sheet's, with its code. Go: hypError.
+/// An error of the sheet's, with its code. Go: HypError.
 #[derive(Debug)]
 pub struct HypError {
     code: String,
@@ -78,9 +78,9 @@ fn hyp_error(code: &str, msg: String) -> HypError {
 
 /// What [`std::any::type_name`] names Cells and the stages, as the Rust
 /// run's messages and registries name them, where Go's name them
-/// `hypercase_test.Cells` and `*hypercase_test.hypParsed`, and the
+/// `hypercase_test.Cells` and `*hypercase_test.HypParsed`, and the
 /// registries `github.com/sdboyer/hypercase_test.Cells` and
-/// `*github.com/sdboyer/hypercase_test.hypParsed`. The rewrite table has
+/// `*github.com/sdboyer/hypercase_test.HypParsed`. The rewrite table has
 /// these, and a test checks they are type_name's.
 pub const CELLS_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::Cells";
 pub const HYP_PARSED_TYPE: &str = "hypercase_selftest::fixtures::hypotheses::HypParsed";

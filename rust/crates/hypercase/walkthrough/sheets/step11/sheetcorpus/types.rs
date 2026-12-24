@@ -195,11 +195,11 @@ pub fn resolve() -> Converter<sheet::Parsed, sheet::Graph> {
 }
 
 // doc:begin import
-pub struct Csv(CorpusView); // in/csv/<name>.csv
+pub struct CSV(CorpusView); // in/csv/<name>.csv
 
-impl CorpusType for Csv {
-    fn from_view(view: CorpusView) -> Csv {
-        Csv(view)
+impl CorpusType for CSV {
+    fn from_view(view: CorpusView) -> CSV {
+        CSV(view)
     }
 
     fn view(&self) -> &View {
@@ -207,7 +207,7 @@ impl CorpusType for Csv {
     }
 }
 
-pub fn csv_type() -> Type<Csv> {
+pub fn csv_type() -> Type<CSV> {
     Type {
         dir: Name::new("csv"),
         description: "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.".to_owned(),
@@ -237,9 +237,9 @@ pub fn out_of_range() -> Flaw {
 }
 
 /// The jenny that makes a sheet of a CSV export, from the export's input
-/// view: a [`Csv`]'s, as import gives it, or any other file system's. Go:
+/// view: a [`CSV`]'s, as import gives it, or any other file system's. Go:
 /// Importer, a jenny of CSV, a type whose values a test can make, where
-/// only hypercase makes a [`Csv`].
+/// only hypercase makes a [`CSV`].
 pub fn importer<F: Fs + 'static>() -> Jenny<'static, F> {
     jenny::r#for::<F>([]).new("import", |input: &F| -> Result<Files, jenny::Error> {
         let mut paths = Vec::new();
@@ -271,7 +271,7 @@ pub fn importer<F: Fs + 'static>() -> Jenny<'static, F> {
     })
 }
 
-pub fn import() -> FileConverter<Csv, Sheet> {
+pub fn import() -> FileConverter<CSV, Sheet> {
     let importer = importer::<View>();
     FileConverter {
         name: Name::new("import"),
@@ -286,7 +286,7 @@ pub fn import() -> FileConverter<Csv, Sheet> {
             description: "One file per cell, as a sheet's in/sheet/ holds them.".to_owned(),
             inputs: Some(field()),
         }],
-        run: Rc::new(move |t: &T, input: &Csv| {
+        run: Rc::new(move |t: &T, input: &CSV| {
             let files = importer.generate_with(|c| t.calls(c), std::slice::from_ref(input.view()));
             let bad = || t.has(&[unterminated(), stray_quote(), out_of_range()]);
             match &files {

@@ -771,7 +771,8 @@ var fixturePackages = map[string][]fixturePkg{
 	"cross-checks":        {{".", "cross-checks"}},
 	"cross-checks-shared": {{".", "cross-checks-a"}, {"b", "cross-checks-b"}},
 
-	"langs": {{".", "raw-pkg-a"}},
+	"langs":       {{".", "raw-pkg-a"}},
+	"langs-types": {{".", "langs-types"}},
 }
 
 type fixturePkg struct{ dir, registration string }

@@ -8,8 +8,8 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 use super::{
-    Converter, Flaw, Output, Path, Perturbation, Property, Reg, Registry, Set, SetFailure, Suite,
-    Type, read_set,
+    Converter, Flaw, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
+    SetFailure, Suite, Type, TypeName, read_set,
 };
 use crate::archive::{InputId, TestId};
 use crate::internal::root::{CorpusRoot, Pkg};
@@ -51,10 +51,30 @@ pub struct Declared {
     /// The tests the registries list: each suite, and each converter a
     /// package owns or only uses, by ID, each once.
     pub tests: Vec<Test>,
+    /// The types the registries name, by name, each once, with its path in
+    /// each language whose registries name it.
+    pub types: Vec<NamedType>,
     /// The index of each of `tests`, by ID.
     test_index: BTreeMap<TestId, usize>,
     /// The index of each of `corpora`, by directory.
     corpus_index: BTreeMap<String, usize>,
+}
+
+/// A type the registries name, as [`TypeName::name`] names it, and its path
+/// in each language whose registries name it, by language: a language has
+/// one type of each name. Go: NamedType.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedType {
+    pub name: String,
+    pub paths: Vec<LangPath>,
+}
+
+/// A type's path in one language, as [`TypeName::path`] gives it. Go:
+/// LangPath.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LangPath {
+    pub lang: String,
+    pub path: String,
 }
 
 /// An entry that one or more registries list alike, and the packages whose
@@ -145,6 +165,16 @@ impl Test {
         }
     }
 
+    /// The packages whose registries list the test: its owner's, or, for a
+    /// converter that packages only use, every user's, in their order. Go:
+    /// Test.Packages.
+    pub fn packages(&self) -> Vec<Pkg> {
+        match &self.owner {
+            Some(g) => vec![g.package.clone()],
+            None => self.uses.iter().map(|u| u.reg.package.clone()).collect(),
+        }
+    }
+
     /// The corpora the test runs over: its owner's entry's, or, for a
     /// converter that packages only use, every user's, sorted, each once.
     /// Go: Test.Corpora.
@@ -200,6 +230,15 @@ impl Declared {
     /// none. Go: Declared.Corpus.
     pub fn corpus(&self, dir: &str) -> Option<&Corpus> {
         self.corpus_index.get(dir).map(|&i| &self.corpora[i])
+    }
+
+    /// The paths in each language of the type of a name, by language, or
+    /// none where the registries name none. Go: Declared.Paths.
+    pub fn paths(&self, name: &str) -> &[LangPath] {
+        match self.types.binary_search_by(|t| t.name.as_str().cmp(name)) {
+            Ok(i) => &self.types[i].paths,
+            Err(_) => &[],
+        }
     }
 
     /// The flaw of a name, or `None` where the registries list none. Go:
@@ -319,16 +358,24 @@ pub fn read_declared(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Declared, Declared
 ///   - that every registry records one update variable. Where they record
 ///     two or more, that is the one disagreement it gives, since the fix of
 ///     every other names the update;
+///   - that each type name names one type in each language, by one path.
+///     Where one names more, those are the disagreements it gives, since
+///     every other compares types by their names;
 ///   - that each test, by its name and language, belongs to one package:
 ///     as a suite or a converter it owns, or, to every package that uses it
 ///     together, as a converter no package owns;
 ///   - that each corpus directory has one corpus type, or is the corpus of
-///     suites over the raw input view;
+///     suites over the raw input view: in each language, one entry, and
+///     across languages, one name and one description, since every
+///     language reads the same archives. Perturbations are each language's
+///     own;
 ///   - that each perturbation of a corpus type, in the language of each
 ///     registry that lists it, is owned by one package of that language;
 ///   - that each flaw, and each property, has one entry;
 ///   - that every registry that owns or uses a converter lists it alike,
-///     but for whether it owns it, its corpora and its paths.
+///     but for whether it owns it, its corpora and its paths;
+///   - that a suite, and a converter, of one name in more than one language
+///     goes between types of the same names in each.
 ///
 /// Go: Declare.
 pub fn declare(s: Set) -> Result<Declared, Disagreements> {
@@ -356,6 +403,10 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
     } else {
         format!("{}=1 {}", d.update_var, TEST_COMMAND.rust)
     };
+    let es = d.declare_types(&update);
+    if !es.is_empty() {
+        return Err(Disagreements(es));
+    }
     let stale = format!(
         "If they register one declaration already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
     );
@@ -387,10 +438,82 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
         ));
     }
     es.extend(d.converter_entries(&stale));
+    es.extend(d.test_types(&update));
     if !es.is_empty() {
         return Err(Disagreements(es));
     }
     Ok(d)
+}
+
+impl Declared {
+    /// Lists the types the registries name, each with its path in each
+    /// language, and refuses each name that registries of one language give
+    /// more than one path: registration refuses two types of one name in a
+    /// package, and so do the readers across a language's packages.
+    /// `update` is the update's command, or the update named. Go:
+    /// declareTypes.
+    fn declare_types(&mut self, update: &str) -> Vec<Disagreement> {
+        // (name, language) → its paths, in the order the packages first
+        // give them, each with the packages whose registries give it
+        let mut paths: BTreeMap<(&str, &str), Vec<(&str, Vec<String>)>> = BTreeMap::new();
+        for g in &self.regs {
+            for n in g.registry.type_names() {
+                let ps = paths
+                    .entry((n.name.as_str(), g.registry.lang.as_str()))
+                    .or_default();
+                let i = match ps.iter().position(|(p, _)| *p == n.path) {
+                    Some(i) => i,
+                    None => {
+                        ps.push((&n.path, Vec::new()));
+                        ps.len() - 1
+                    }
+                };
+                let pkgs = &mut ps[i].1;
+                let pkg = pkg_name(&g.package);
+                if pkgs.last() != Some(&pkg) {
+                    pkgs.push(pkg);
+                }
+            }
+        }
+        let mut es = Vec::new();
+        for ((name, lang), ps) in &paths {
+            if ps.len() < 2 {
+                continue;
+            }
+            let lines: Vec<String> = ps
+                .iter()
+                .map(|(p, pkgs)| format!("  {}: {p}", and_list(pkgs)))
+                .collect();
+            es.push(Disagreement {
+                fact: format!(
+                    "the name {name} names different types in {lang} registries:\n{}\nA registry names each type by its own name, without its package's path and through any pointer, as every language does, so a language has one type of each name.",
+                    lines.join("\n")
+                ),
+                fix: format!(
+                    "Rename one of the types, or make them one type. If the code has one type of the name already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                ),
+            });
+        }
+        if !es.is_empty() {
+            return es;
+        }
+        let mut types: Vec<NamedType> = Vec::new();
+        for ((name, lang), ps) in &paths {
+            if types.last().is_none_or(|t| t.name != *name) {
+                types.push(NamedType {
+                    name: (*name).to_owned(),
+                    paths: Vec::new(),
+                });
+            }
+            let t = types.last_mut().expect("a type of the name");
+            t.paths.push(LangPath {
+                lang: (*lang).to_owned(),
+                path: ps[0].0.to_owned(),
+            });
+        }
+        self.types = types;
+        es
+    }
 }
 
 /// Refuses registries that record different update variables. A registry
@@ -587,15 +710,19 @@ impl Declared {
     /// Lists the corpus directories, each with its corpus type and its
     /// perturbations, and refuses each directory whose registries give it
     /// two different types, and each perturbation, in a language, that no
-    /// package of that language owns, or that more than one does. `update`
-    /// is the update's command, or the update named, and `stale` what the
-    /// fix of two entries that differ says of a registry that is stale. Go:
-    /// declareCorpora.
+    /// package of that language owns, or that more than one does. In one
+    /// language, every registry that declares a directory declares it
+    /// alike; across languages, the corpus type's name and description are
+    /// alike, and its path and its perturbations are each language's own.
+    /// `update` is the update's command, or the update named, and `stale`
+    /// what the fix of two entries that differ says of a registry that is
+    /// stale. Go: declareCorpora.
     fn declare_corpora(&mut self, update: &str, stale: &str) -> Vec<Disagreement> {
-        /// One way the registries declare a directory: its words, as the
-        /// disagreement shows them, its type, `None` for the raw input
-        /// view, and the packages whose registries declare it so.
+        /// One way the registries of a language declare a directory: its
+        /// words, as the disagreement shows them, its type, `None` for the
+        /// raw input view, and the packages whose registries declare it so.
         struct DirEntry {
+            lang: String,
             words: String,
             r#type: Option<Type>,
             pkgs: Vec<Pkg>,
@@ -603,21 +730,32 @@ impl Declared {
         // directory → its entries, each in the order the packages first
         // declare it
         let mut by_dir: BTreeMap<String, Vec<DirEntry>> = BTreeMap::new();
+        // directory → the packages whose registries declare it
+        let mut pkgs: BTreeMap<String, Vec<Pkg>> = BTreeMap::new();
         // each perturbation a registry lists, by its directory and its
         // variant in a language → the packages that own it, each with its
         // entry
         let mut owners: BTreeMap<(String, InputId), Vec<(Pkg, Perturbation)>> = BTreeMap::new();
         for g in &self.regs {
+            let lang = &g.registry.lang;
             for dc in g.registry.declarations() {
                 let words = match dc.r#type {
                     Some(ct) => type_entry(ct),
-                    None => RAW_ENTRY.to_owned(),
+                    None => raw_entry(),
                 };
+                let ps = pkgs.entry(dc.dir.clone()).or_default();
+                if ps.last() != Some(&g.package) {
+                    ps.push(g.package.clone());
+                }
                 let entries = by_dir.entry(dc.dir).or_default();
-                let i = match entries.iter().position(|e| e.words == words) {
+                let i = match entries
+                    .iter()
+                    .position(|e| e.lang == *lang && e.words == words)
+                {
                     Some(i) => i,
                     None => {
                         entries.push(DirEntry {
+                            lang: lang.clone(),
                             words,
                             r#type: dc.r#type.cloned(),
                             pkgs: Vec::new(),
@@ -632,10 +770,7 @@ impl Declared {
             }
             for ct in &g.registry.types {
                 for tr in &ct.perturbations {
-                    let k = (
-                        ct.dir.clone(),
-                        InputId::perturbation(&tr.name, &g.registry.lang),
-                    );
+                    let k = (ct.dir.clone(), InputId::perturbation(&tr.name, lang));
                     let os = owners.entry(k).or_default();
                     if tr.owned {
                         os.push((g.package.clone(), tr.clone()));
@@ -643,43 +778,77 @@ impl Declared {
                 }
             }
         }
+        // The disagreement of entries of a directory that give it two
+        // different types, each shown by how `line` shows it.
+        let two_types = |dir: &str, entries: &[&DirEntry], line: &dyn Fn(&DirEntry) -> String| {
+            let lines: Vec<String> = entries.iter().map(|e| format!("  {}", line(e))).collect();
+            let fix = if entries.iter().any(|e| e.r#type.is_none()) {
+                format!(
+                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                )
+            } else {
+                format!(
+                    "Declare the type once, in a package the others import, and register that declaration. {stale}"
+                )
+            };
+            Disagreement {
+                fact: format!(
+                    "the corpus directory {dir} has two different corpus types:\n{}\nAn archive's directory gives its type.",
+                    lines.join("\n")
+                ),
+                fix,
+            }
+        };
         let mut es = Vec::new();
-        for (dir, mut entries) in by_dir {
-            if entries.len() > 1 {
-                let mut lines = Vec::new();
-                let mut raw = false;
-                for e in &entries {
-                    lines.push(format!("  {}: {}", and_list(&pkg_names(&e.pkgs)), e.words));
-                    raw = raw || e.r#type.is_none();
+        'dirs: for (dir, entries) in by_dir {
+            let mut langs: Vec<&str> = Vec::new();
+            for e in &entries {
+                if !langs.contains(&e.lang.as_str()) {
+                    langs.push(&e.lang);
                 }
-                let fix = if raw {
-                    format!(
-                        "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
-                    )
-                } else {
-                    format!(
-                        "Declare the type once, in a package the others import, and register that declaration. {stale}"
-                    )
-                };
-                es.push(Disagreement {
-                    fact: format!(
-                        "the corpus directory {dir} has two different corpus types:\n{}\nAn archive's directory gives its type.",
-                        lines.join("\n")
-                    ),
-                    fix,
-                });
+            }
+            for l in langs {
+                let of: Vec<&DirEntry> = entries.iter().filter(|e| e.lang == l).collect();
+                if of.len() > 1 {
+                    es.push(two_types(&dir, &of, &|e| {
+                        format!("{}: {}", and_list(&pkg_names(&e.pkgs)), e.words)
+                    }));
+                    continue 'dirs;
+                }
+            }
+            // One entry per language, in the order the languages first
+            // declare the directory.
+            let typed: Vec<LangType<'_>> = entries
+                .iter()
+                .filter_map(|e| {
+                    e.r#type.as_ref().map(|t| LangType {
+                        pkgs: &e.pkgs,
+                        lang: &e.lang,
+                        t,
+                    })
+                })
+                .collect();
+            if !typed.is_empty() && typed.len() < entries.len() {
+                let all: Vec<&DirEntry> = entries.iter().collect();
+                es.push(two_types(&dir, &all, &|e| {
+                    format!("{}: {}", pkgs_in(&e.pkgs, &e.lang), e.words)
+                }));
                 continue;
             }
-            let e = entries.remove(0);
-            let r#type = e.r#type.map(|t| Type {
+            if let Some(e) = types_across(&dir, &typed, update) {
+                es.push(e);
+                continue;
+            }
+            let r#type = entries[0].r#type.clone().map(|t| Type {
                 perturbations: Vec::new(),
                 ..t
             });
             self.corpus_index.insert(dir.clone(), self.corpora.len());
+            let packages = pkgs.remove(&dir).unwrap_or_default();
             self.corpora.push(Corpus {
                 dir,
                 r#type,
-                packages: e.pkgs,
+                packages,
                 perturbations: Vec::new(),
             });
         }
@@ -718,15 +887,82 @@ impl Declared {
     }
 }
 
+/// A corpus directory's type in one language, and the packages whose
+/// registries of that language declare it. Go: langType.
+struct LangType<'a> {
+    pkgs: &'a [Pkg],
+    lang: &'a str,
+    t: &'a Type,
+}
+
+/// Refuses a corpus directory's types in different languages, one in each,
+/// whose names differ, or whose descriptions do: each language names its
+/// own type alike, and describes it alike, since every language reads the
+/// same archives. `update` is the update's command, or the update named.
+/// Go: typesAcross.
+fn types_across(dir: &str, ts: &[LangType<'_>], update: &str) -> Option<Disagreement> {
+    let differ = |f: fn(&Type) -> &str| ts.iter().any(|t| f(t.t) != f(ts[0].t));
+    if differ(|t| &t.r#type.name) {
+        let lines: Vec<String> = ts
+            .iter()
+            .map(|t| format!("  {}: {}", pkgs_in(t.pkgs, t.lang), t.t.r#type))
+            .collect();
+        return Some(Disagreement {
+            fact: format!(
+                "the corpus directory {dir} has corpus types of different names in different languages:\n{}\nAn archive's directory gives its type, which every language names alike.",
+                lines.join("\n")
+            ),
+            fix: format!(
+                "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+            ),
+        });
+    }
+    if differ(|t| &t.description) {
+        let lines: Vec<String> = ts
+            .iter()
+            .map(|t| {
+                format!(
+                    "  {}, as {}: {}",
+                    pkgs_in(t.pkgs, t.lang),
+                    t.t.r#type.path,
+                    quote(&t.t.description)
+                )
+            })
+            .collect();
+        return Some(Disagreement {
+            fact: format!(
+                "the corpus type {}, of testdata/{dir}/, has different descriptions in different languages:\n{}\nEvery language reads the same archives, so the type has one description.",
+                ts[0].t.r#type.name,
+                lines.join("\n")
+            ),
+            fix: format!(
+                "Describe the type alike in every language. If the code describes it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+            ),
+        });
+    }
+    None
+}
+
+/// Names packages whose registries are of the language `lang`: "., in a go
+/// registry", ". and ./b, in go registries". Go: pkgsIn.
+fn pkgs_in(pkgs: &[Pkg], lang: &str) -> String {
+    if let [pkg] = pkgs {
+        return format!("{}, in a {lang} registry", pkg_name(pkg));
+    }
+    format!("{}, in {lang} registries", and_list(&pkg_names(pkgs)))
+}
+
 /// How a disagreement names the raw input view, which a suite that names a
 /// Corpus consumes, as a directory's type. Go: rawEntry.
-const RAW_ENTRY: &str = "the raw input view, fs.FS, which a suite's Corpus names";
+fn raw_entry() -> String {
+    format!("the raw input view, {RAW_INPUT}, which a suite's Corpus names")
+}
 
-/// How a disagreement names a corpus type: its type and description, and
-/// its perturbations, which every package that registers the type lists
-/// alike. Go: typeEntry.
+/// How a disagreement names a corpus type in one language: its name and
+/// path, its description, and its perturbations, which every package of the
+/// language that registers the type lists alike. Go: typeEntry.
 fn type_entry(ct: &Type) -> String {
-    let mut e = format!("{}: {}", ct.go_type, quote(&ct.description));
+    let mut e = format!("{}: {}", ct.r#type, quote(&ct.description));
     for tr in &ct.perturbations {
         e += &format!(
             "; the perturbation {}: {}, gives [{}], keeps [{}]",
@@ -879,6 +1115,71 @@ impl Declared {
     }
 }
 
+impl Declared {
+    /// Refuses each suite, and each converter, of one name in more than one
+    /// language whose languages name the types it goes between otherwise: a
+    /// suite's input, and a converter's input and product. A test of one
+    /// name is one test, which each language runs, so each names its types
+    /// alike. Each language's entry is its owner's, or, for a converter
+    /// that packages only use, its first user's, which
+    /// [`converter_entries`](Declared::converter_entries) holds alike with
+    /// the others', and a disagreement lists the languages in the order of
+    /// those packages. `update` is the update's command, or the update
+    /// named. Go: testTypes.
+    fn test_types(&self, update: &str) -> Vec<Disagreement> {
+        // each package's place in the packages' order
+        let order = |p: &Pkg| self.regs.iter().position(|g| g.package == *p);
+        // name → the tests of the name, in the order of their first
+        // packages
+        let mut by_name: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
+        for t in &self.tests {
+            by_name.entry(t.id.name()).or_default().push(t);
+        }
+        for ts in by_name.values_mut() {
+            // A stable sort, as Go's SortStableFunc.
+            ts.sort_by_key(|t| order(&t.packages()[0]));
+        }
+        type Field = (&'static str, fn(&Test) -> &TypeName);
+        const SUITE: &[Field] = &[("input", |t| &t.suite().expect("a suite").consumes)];
+        const CONVERTER: &[Field] = &[
+            ("input", |t| &t.converter().expect("a converter").input),
+            ("product", |t| &t.converter().expect("a converter").product),
+        ];
+        let mut es = Vec::new();
+        for (name, ts) in &by_name {
+            for (kind, fields) in [("suite", SUITE), ("converter", CONVERTER)] {
+                let ts: Vec<&Test> = ts
+                    .iter()
+                    .copied()
+                    .filter(|t| (kind == "suite") == t.suite().is_some())
+                    .collect();
+                if ts.len() < 2 {
+                    continue;
+                }
+                for (field, of) in fields {
+                    if ts.iter().all(|t| of(t).name == of(ts[0]).name) {
+                        continue;
+                    }
+                    let lines: Vec<String> = ts
+                        .iter()
+                        .map(|t| format!("  {}: {}", pkgs_in(&t.packages(), t.id.lang()), of(t)))
+                        .collect();
+                    es.push(Disagreement {
+                        fact: format!(
+                            "the {kind} {name}'s {field} has different names in different languages:\n{}\nA test of one name is one test, which each language runs, so its {field} has one name.",
+                            lines.join("\n")
+                        ),
+                        fix: format!(
+                            "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                        ),
+                    });
+                }
+            }
+        }
+        es
+    }
+}
+
 /// One field of a converter's registry entry that [`CONVERTER_FIELDS`]
 /// compares: its key in the registry, and its value as a disagreement shows
 /// it.
@@ -901,11 +1202,11 @@ const CONVERTER_FIELDS: &[ConverterField] = &[
     },
     ConverterField {
         name: "input",
-        value: |l| l.input.clone(),
+        value: |l| l.input.to_string(),
     },
     ConverterField {
         name: "product",
-        value: |l| l.product.clone(),
+        value: |l| l.product.to_string(),
     },
     ConverterField {
         name: "file",

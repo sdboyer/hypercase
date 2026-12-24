@@ -21,7 +21,7 @@ use crate::archive::{
 use crate::internal::gittest;
 use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
-    Suite, Type,
+    Suite, Type, TypeName,
 };
 use crate::internal::root::{CorpusRoot, parse_pkg};
 use crate::internal::view::{
@@ -41,14 +41,14 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..Type::default()
         }],
         converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
-            input: "a.Sheet".to_owned(),
-            product: "a.Parsed".to_owned(),
+            input: tn("Sheet", "a.Sheet"),
+            product: tn("Parsed", "a.Parsed"),
             owned: true,
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
@@ -67,7 +67,7 @@ fn format_suite(name: &str) -> Suite {
     Suite {
         name: name.to_owned(),
         description: "Formats.".to_owned(),
-        consumes: "a.Parsed".to_owned(),
+        consumes: tn("Parsed", "a.Parsed"),
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -80,11 +80,11 @@ fn format_suite(name: &str) -> Suite {
 
 /// A suite, described as running, over the sheet corpus, which consumes
 /// `consumes` through `converters`, with `probe`.
-fn runs(name: &str, consumes: &str, converters: &[&str], probe: Option<bool>) -> Suite {
+fn runs(name: &str, consumes: TypeName, converters: &[&str], probe: Option<bool>) -> Suite {
     Suite {
         name: name.to_owned(),
         description: "Runs.".to_owned(),
-        consumes: consumes.to_owned(),
+        consumes,
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -101,8 +101,8 @@ fn converter(name: &str, owned: bool) -> Converter {
     Converter {
         name: name.to_owned(),
         description: "Converters.".to_owned(),
-        input: "a.In".to_owned(),
-        product: "a.Out".to_owned(),
+        input: tn("In", "a.In"),
+        product: tn("Out", "a.Out"),
         owned,
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
@@ -119,6 +119,14 @@ fn sheet_type() -> Type {
         dir: "sheet".to_owned(),
         description: "A sheet.".to_owned(),
         ..Type::default()
+    }
+}
+
+/// A type of a name and a path.
+fn tn(name: &str, path: &str) -> TypeName {
+    TypeName {
+        name: name.to_owned(),
+        path: path.to_owned(),
     }
 }
 
@@ -395,7 +403,7 @@ fn test_end_states_generated() {
 /// it a known gap.
 #[test]
 fn test_view_misplaced_gaps() {
-    let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
+    let suite = |name: &str| runs(name, tn("Parsed", "a.Parsed"), &["parse"], Some(true));
     let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
     let d = declare(vec![(".", reg)]);
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
@@ -460,7 +468,7 @@ fn test_view_misplaced_gaps() {
 /// case of is none of the group's.
 #[test]
 fn test_view_cross_checks() {
-    let suite = |name: &str| runs(name, "a.Sheet", &[], Some(false));
+    let suite = |name: &str| runs(name, tn("Sheet", "a.Sheet"), &[], Some(false));
     let check = |name: &str, description: &str, cc: Option<(&[&str], &[&str])>| Check {
         name: name.to_owned(),
         description: description.to_owned(),
@@ -474,7 +482,7 @@ fn test_view_cross_checks() {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..sheet_type()
         }],
         suites: vec![
@@ -653,12 +661,12 @@ fn test_view_cross_checks_by_language() {
         lang: l.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..sheet_type()
         }],
         suites: tests
             .iter()
-            .map(|t| runs(t, "a.Sheet", &[], Some(false)))
+            .map(|t| runs(t, tn("Sheet", "a.Sheet"), &[], Some(false)))
             .collect(),
         checks: Some(vec![
             Check {
@@ -797,7 +805,7 @@ fn test_view_perturbations_by_language() {
         lang: l.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             perturbations: vec![registry::Perturbation {
                 name: "looped".to_owned(),
                 description: "Puts A1 on a cycle.".to_owned(),
@@ -902,9 +910,9 @@ fn test_snapshot_no_probe() {
 /// names.
 #[test]
 fn test_no_probe_agrees() {
-    let suite = |name: &str, probe: bool| runs(name, "a.In", &[], Some(probe));
+    let suite = |name: &str, probe: bool| runs(name, tn("In", "a.In"), &[], Some(probe));
     let ty = Type {
-        go_type: "a.In".to_owned(),
+        r#type: tn("In", "a.In"),
         ..sheet_type()
     };
     let a = Registry {
@@ -977,12 +985,12 @@ fn test_no_probe_agrees() {
 /// The report's matrix has the same known gaps.
 #[test]
 fn test_view_closed_gap() {
-    let suite = |name: &str, probe: bool| runs(name, "a.Sheet", &[], Some(probe));
+    let suite = |name: &str, probe: bool| runs(name, tn("Sheet", "a.Sheet"), &[], Some(probe));
     let reg = Registry {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..sheet_type()
         }],
         suites: vec![
@@ -1059,7 +1067,7 @@ fn base_links_rev(
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),
-            consumes: RAW_INPUT.to_owned(),
+            consumes: tn(RAW_INPUT, "io/fs.FS"),
             corpora: strs(&["sheet"]),
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -1197,7 +1205,7 @@ fn test_view_since() {
         let suite = Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),
-            consumes: RAW_INPUT.to_owned(),
+            consumes: tn(RAW_INPUT, "io/fs.FS"),
             corpora: strs(&["sheet"]),
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -1270,7 +1278,7 @@ fn test_view_todo() {
     let suite = Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: tn(RAW_INPUT, "io/fs.FS"),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1395,7 +1403,7 @@ fn test_view_work_tree_links() {
     let reg = root_registry(vec![Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: tn(RAW_INPUT, "io/fs.FS"),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1467,7 +1475,7 @@ fn test_view_work_tree_name_not_utf8() {
     let reg = root_registry(vec![Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: tn(RAW_INPUT, "io/fs.FS"),
         corpora: strs(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
@@ -1566,10 +1574,10 @@ fn test_view_archives() {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..sheet_type()
         }],
-        suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
+        suites: vec![runs("calc", tn("Sheet", "a.Sheet"), &[], Some(false))],
         ..Registry::default()
     };
     let d = declare(vec![(".", reg)]);
@@ -1655,22 +1663,23 @@ fn test_view_archives() {
     );
 }
 
-/// The model of a registry whose corpus type, a::Sheet, a converter, parse,
-/// takes to raw::Sheet, a type of a crate or module named raw, which a
-/// suite, calc, consumes over `corpora`.
+/// The model of a registry whose corpus type, named a::Sheet, a converter,
+/// parse, takes to a type named raw::Sheet, which a suite, calc, consumes
+/// over `corpora`. No run names a type so, with its path, but a registry
+/// can record the name.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
     let reg = Registry {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
-            go_type: "a::Sheet".to_owned(),
+            r#type: tn("a::Sheet", "a::Sheet"),
             ..sheet_type()
         }],
         converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
-            input: "a::Sheet".to_owned(),
-            product: "raw::Sheet".to_owned(),
+            input: tn("a::Sheet", "a::Sheet"),
+            product: tn("raw::Sheet", "raw::Sheet"),
             owned: true,
             corpora: strs(&["sheet"]),
             paths: vec![Path {
@@ -1682,7 +1691,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Calculates.".to_owned(),
-            consumes: "raw::Sheet".to_owned(),
+            consumes: tn("raw::Sheet", "raw::Sheet"),
             corpora: strs(corpora),
             paths: corpora
                 .iter()
@@ -1701,16 +1710,23 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
     new_model(&s, &links)
 }
 
-/// The model's type nodes: each one's ID, type, corpus, and whether it is
-/// a raw input view.
-fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
+/// The model's type nodes: each one's ID, its paths, corpus, and whether it
+/// is a raw input view.
+fn type_nodes(m: &view::Model) -> Vec<(&str, String, &str, bool)> {
     m.types
         .iter()
-        .map(|t| (t.id.as_str(), t.go_type.as_str(), t.corpus.as_str(), t.raw))
+        .map(|t| {
+            let paths: Vec<String> = t
+                .paths
+                .iter()
+                .map(|p| format!("{} {}", p.lang, p.path))
+                .collect();
+            (t.id.as_str(), paths.join("; "), t.corpus.as_str(), t.raw)
+        })
         .collect()
 }
 
-/// A suite over a corpus that consumes a type whose path starts `raw::`
+/// A suite over a corpus that consumes a type whose name starts `raw::`
 /// consumes that type, not the corpus's raw input view: its type node is
 /// the type, which comes after the corpus type the converter goes from.
 #[test]
@@ -1719,8 +1735,8 @@ fn test_view_raw_path_type() {
     assert_eq!(
         type_nodes(&m),
         [
-            ("a::Sheet", "a::Sheet", "sheet", false),
-            ("raw::Sheet", "raw::Sheet", "", false),
+            ("a::Sheet", "go a::Sheet".to_owned(), "sheet", false),
+            ("raw::Sheet", "go raw::Sheet".to_owned(), "", false),
         ],
         "the model's type nodes"
     );
@@ -1737,7 +1753,7 @@ fn test_view_raw_path_type() {
     );
 }
 
-/// A suite over no corpus that consumes a type whose path starts `raw::`
+/// A suite over no corpus that consumes a type whose name starts `raw::`
 /// consumes that type too.
 #[test]
 fn test_view_raw_path_type_no_corpus() {
@@ -1745,8 +1761,8 @@ fn test_view_raw_path_type_no_corpus() {
     assert_eq!(
         type_nodes(&m),
         [
-            ("a::Sheet", "a::Sheet", "sheet", false),
-            ("raw::Sheet", "raw::Sheet", "", false),
+            ("a::Sheet", "go a::Sheet".to_owned(), "sheet", false),
+            ("raw::Sheet", "go raw::Sheet".to_owned(), "", false),
         ],
         "the model's type nodes"
     );

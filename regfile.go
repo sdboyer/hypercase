@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
@@ -40,7 +42,7 @@ func (r *runner) ownRegistry() registry.Registry {
 		g.Properties = append(g.Properties, registry.Property{Name: p.Name, Description: p.Description})
 	}
 	for _, ct := range r.types {
-		rt := registry.Type{Dir: ct.dir, Description: ct.description, GoType: goTypeName(ct.goType)}
+		rt := registry.Type{Dir: ct.dir, Description: ct.description, Type: typeName(ct.goType)}
 		for _, tr := range ct.perturbations {
 			rt.Perturbations = append(rt.Perturbations, registry.Perturbation{
 				Name:        tr.name,
@@ -57,8 +59,8 @@ func (r *runner) ownRegistry() registry.Registry {
 		g.Converters = append(g.Converters, registry.Converter{
 			Name:         l.name,
 			Description:  l.description,
-			Input:        goTypeName(l.in),
-			Product:      goTypeName(l.out),
+			Input:        typeName(l.in),
+			Product:      typeName(l.out),
 			Owned:        l.owned,
 			File:         l.file,
 			Corpora:      r.corpora[l.name],
@@ -71,9 +73,9 @@ func (r *runner) ownRegistry() registry.Registry {
 		if c.converter != nil {
 			continue
 		}
-		consumes := goTypeName(c.consumes)
+		consumes := typeName(c.consumes)
 		if c.corpus != "" {
-			consumes = registry.RawInput
+			consumes.Name = registry.RawInput
 		}
 		s := registry.Suite{
 			Name:        c.name,
@@ -127,16 +129,90 @@ func flawNames(ps []decl.Flaw) []string {
 	return names
 }
 
-// goTypeName names a Go type by its package's import path and its name, so
-// two packages' types of one name differ.
-func goTypeName(t reflect.Type) string {
+// typeName names a Go type as a registry does: by its own name, as
+// ownName gives it, and by its path in full, as goTypePath gives it.
+func typeName(t reflect.Type) registry.TypeName {
+	return registry.TypeName{Name: ownName(t), Path: goTypePath(t)}
+}
+
+// ownName is a Go type's own name, as a registry names it: through any
+// pointer, its name as written, without its package's path, or, for a type
+// with no name of its own, Go's spelling of it with what qualifies each
+// type in it left out, as []*Row or map[string]Row. reflect spells a
+// generic type's arguments only in its name's text, by their packages'
+// paths, so the name is reflect's spelling of the type less those
+// qualifiers, as unqualified leaves them out.
+func ownName(t reflect.Type) string {
+	for t.Kind() == reflect.Pointer && t.Name() == "" {
+		t = t.Elem()
+	}
+	return unqualified(t.String())
+}
+
+// unqualified leaves out what qualifies each type in s, reflect's spelling
+// of a type: a package's name, as in sheet.Row, or, in a generic type's
+// arguments, its import path, as in example.com/sheet.Row. A qualified
+// type is a run of the characters of import paths and identifiers ending
+// in a dot and the type's name, so of each such run it keeps what follows
+// the last dot. A variadic parameter's ... starts no qualifier, and a
+// struct tag, quoted, is kept as it is.
+func unqualified(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case r == '"':
+			j := i + 1
+			for j < len(s) && s[j] != '"' {
+				if s[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j = min(j+1, len(s))
+			b.WriteString(s[i:j])
+			i = j
+		case strings.HasPrefix(s[i:], "..."):
+			b.WriteString("...")
+			i += 3
+		case qualifierRune(r):
+			j := i
+			for j < len(s) {
+				r, n := utf8.DecodeRuneInString(s[j:])
+				if !qualifierRune(r) {
+					break
+				}
+				j += n
+			}
+			run := s[i:j]
+			b.WriteString(run[strings.LastIndexByte(run, '.')+1:])
+			i = j
+		default:
+			b.WriteString(s[i : i+n])
+			i += n
+		}
+	}
+	return b.String()
+}
+
+// qualifierRune reports whether r is a character of an identifier, or of
+// an import path, as reflect spells one: a letter, a digit, or one of
+// _.~%+-/.
+func qualifierRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("_.~%+-/", r)
+}
+
+// goTypePath names a Go type in full: a named type by its package's
+// import path and its name, behind any pointers and slices, so two
+// packages' types of one name differ.
+func goTypePath(t reflect.Type) string {
 	switch {
 	case t.Name() != "" && t.PkgPath() != "":
 		return t.PkgPath() + "." + t.Name()
 	case t.Kind() == reflect.Pointer:
-		return "*" + goTypeName(t.Elem())
+		return "*" + goTypePath(t.Elem())
 	case t.Kind() == reflect.Slice:
-		return "[]" + goTypeName(t.Elem())
+		return "[]" + goTypePath(t.Elem())
 	}
 	return t.String()
 }

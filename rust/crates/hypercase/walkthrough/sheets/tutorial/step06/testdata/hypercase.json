@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "rust",
   "harness": "tutorial/step06",
   "testFiles": [
@@ -23,13 +23,19 @@
     {
       "dir": "cells",
       "description": "Parsed spreadsheet cells, one file per cell under cells/.",
-      "goType": "evaluate_test::parse_test::Cells",
+      "type": {
+        "name": "Cells",
+        "path": "evaluate_test::parse_test::Cells"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
-      "goType": "evaluate_test::parse_test::Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "evaluate_test::parse_test::Sheet"
+      },
       "perturbations": []
     }
   ],
@@ -37,8 +43,14 @@
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
-      "input": "evaluate_test::parse_test::Sheet",
-      "product": "evaluate_test::parse_test::Cells",
+      "input": {
+        "name": "Sheet",
+        "path": "evaluate_test::parse_test::Sheet"
+      },
+      "product": {
+        "name": "Cells",
+        "path": "evaluate_test::parse_test::Cells"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -70,7 +82,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "evaluate_test::parse_test::Cells",
+      "consumes": {
+        "name": "Cells",
+        "path": "evaluate_test::parse_test::Cells"
+      },
       "corpora": [
         "cells",
         "sheet"

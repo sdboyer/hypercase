@@ -20,7 +20,7 @@ func TestPageStates(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
 	for _, name := range []string{"format", "parse", "resolve"} {
-		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Runs " + name + ".", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
+		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Runs " + name + ".", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 	}
 	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n" +
 		"-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n-- out/format/go/outcome --\nskipped no formulas\n" +
@@ -57,11 +57,11 @@ func rowNames(t *testing.T, page, corpus string) []string {
 func TestPageRows(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 		{Name: "doubled", Description: "Doubles each number.", Owned: true},
 		{Name: "blanked", Description: "Empties each cell.", Owned: true},
 	}}}
-	reg = consuming(reg, "example.com/m.Sheet")
+	reg = consuming(reg, registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"})
 	calc := archive.NewTestID("calc", lang.Go)
 	// out is the input's case of calc, which passed.
 	out := func(in archive.InputID) string {
@@ -98,7 +98,7 @@ func TestPageRows(t *testing.T) {
 func TestTwoCorpora(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Suites = append(reg.Suites, registry.Suite{Name: "export", Description: "Exports a CSV.", Consumes: registry.RawInput, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}, Probe: new(false)})
+	reg.Suites = append(reg.Suites, registry.Suite{Name: "export", Description: "Exports a CSV.", Consumes: rawInput, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}, Probe: new(false)})
 	a := module(map[string]string{"x": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	a["testdata/hypercase.json"] = regAt(".", reg)
 	a["testdata/csv/x.txtar"] = mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n")
@@ -127,7 +127,7 @@ func TestTwoRoots(t *testing.T) {
 	root := func(dir string, archive, desc string) map[string]string {
 		reg := moduleRegistry()
 		reg.CorpusRoot = mustRoot(dir)
-		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
+		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 		return map[string]string{
 			dir + "/x_test.go":                 "package " + dir + "\n",
 			dir + "/testdata/hypercase.json":   regAt(dir, reg),
@@ -191,8 +191,8 @@ func TestCorpusMissing(t *testing.T) {
 func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}}
-	reg = consuming(reg, "example.com/m.Sheet")
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}}}
+	reg = consuming(reg, registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"})
 	reg.Properties = []registry.Property{{Name: "circular", Description: "Some cell refers back to itself."}}
 	files := module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
@@ -368,13 +368,13 @@ func TestPageDescriptions(t *testing.T) {
 	reg := func(version string) registry.Registry {
 		r := moduleRegistry()
 		r.Flaws = append(r.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing, " + version + "."})
-		r.Types = []registry.Type{{Dir: "sheet", Description: "A sheet, " + version + ".", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
+		r.Types = []registry.Type{{Dir: "sheet", Description: "A sheet, " + version + ".", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Loops, " + version + ".", Gives: []string{"circular"}, Owned: true},
 		}}}
 		r.Suites[0].Description = "Runs calc, " + version + "."
 		r.Suites[0].Outputs = []registry.Output{{Pattern: "stdout.txt", Description: "What calc prints, " + version + ".", Inputs: registry.InputsAll}}
 		r.Suites[1].Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero, " + version + "."}
-		return consuming(r, "example.com/m.Sheet")
+		return consuming(r, registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"})
 	}
 	ra, rb := reg("at a"), reg("at b")
 	// b drops calc's stdout.txt and evaluate's classifier; a's describe
@@ -384,12 +384,12 @@ func TestPageDescriptions(t *testing.T) {
 	ra.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at a."}
 	rb.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at b."}
 	rb.Suites[1].Classifier = nil
-	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
+	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
 		Outputs: []registry.Output{{Pattern: "old.txt", Description: "What old wrote.", Inputs: registry.InputsAll}}})
 	ra.Types[0].Perturbations = append(ra.Types[0].Perturbations, registry.Perturbation{Name: "doubled", Description: "A perturbation only a has.", Keeps: []string{"dangling"}, Owned: true})
 	ra.Flaws = append(ra.Flaws, registry.Flaw{Name: "retired", Description: "A flaw only a lists."})
-	rb.Types = append(rb.Types, registry.Type{Dir: "csv", Description: "A CSV, only at b.", GoType: "example.com/m.CSV"})
-	ra.Types = append(ra.Types, registry.Type{Dir: "tsv", Description: "A TSV, only at a.", GoType: "example.com/m.TSV"})
+	rb.Types = append(rb.Types, registry.Type{Dir: "csv", Description: "A CSV, only at b.", Type: registry.TypeName{Name: "CSV", Path: "example.com/m.CSV"}})
+	ra.Types = append(ra.Types, registry.Type{Dir: "tsv", Description: "A TSV, only at a.", Type: registry.TypeName{Name: "TSV", Path: "example.com/m.TSV"}})
 
 	const kept = "An input both have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n" +
 		"-- variant/v/about --\nA variant both have, at %s.\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/out/calc/go/outcome --\npassed\n"

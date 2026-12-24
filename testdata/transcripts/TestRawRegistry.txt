@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": ".",
   "testFiles": [
@@ -27,7 +27,10 @@ $ cat testdata/hypercase.json
     {
       "name": "echo",
       "description": "Does what the input's do/ tree says.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "name": "fs.FS",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "script"
       ],

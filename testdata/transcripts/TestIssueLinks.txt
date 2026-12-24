@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": ".",
   "testFiles": [
@@ -34,7 +34,10 @@ $ cat testdata/hypercase.json
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -43,7 +46,10 @@ $ cat testdata/hypercase.json
     {
       "name": "echo",
       "description": "Does what the input's do/ tree says.",
-      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "consumes": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "corpora": [
         "script"
       ],

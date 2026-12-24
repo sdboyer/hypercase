@@ -92,6 +92,35 @@ pub const GRAPH_TYPE: &str = "hypercase_selftest::fixtures::converters::Graph";
 pub const GRID_TYPE: &str = "hypercase_selftest::fixtures::converters::Grid";
 pub const PICKED_TYPE: &str = "hypercase_selftest::fixtures::converters::Picked";
 
+/// A file of a script's rows/ tree. Go: Row, held by a pointer in the
+/// slice rows makes.
+pub struct Row {
+    pub name: String,
+}
+
+/// Makes a vector, a stage with no name of its own. Go: rows, which makes
+/// a slice.
+pub fn rows() -> Converter<Script, Vec<Row>> {
+    Converter {
+        name: Name::new("rows"),
+        description: "Lists the script's rows/ tree, a row a file.".to_owned(),
+        outputs: converter_outputs(),
+        run: Rc::new(|_, input: &Script| {
+            let entries = match input.view().read_dir("rows") {
+                Ok(entries) => entries,
+                Err(err) if err.is_not_exist() => Vec::new(),
+                Err(err) => return Err(err.into()),
+            };
+            Ok(entries
+                .iter()
+                .map(|e| Row {
+                    name: format!("rows/{}", e.name()),
+                })
+                .collect())
+        }),
+    }
+}
+
 /// The corpus type of testdata/grid/. Go: gridType.
 pub fn grid_type() -> Type<Grid> {
     Type {
@@ -580,6 +609,27 @@ fn grid_twice() -> Type<Grid> {
 /// registers otherType before the converter, which Go's doesn't, for Go's
 /// refusal.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
+    // The types each language's registries name alike: a corpus type, a
+    // converter's input and product, and a suite's input; and rows's
+    // product too, a vector, which each language spells its own way.
+    ("langs-types", || {
+        register![
+            project(),
+            root_package(),
+            malformed(),
+            script_type(),
+            own![parse(), format()],
+        ]
+    }),
+    ("langs-types-rows", || {
+        register![
+            project(),
+            root_package(),
+            malformed(),
+            script_type(),
+            own![parse(), format(), rows()],
+        ]
+    }),
     ("ladder", || {
         ladder(
             project(),
@@ -772,6 +822,25 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                     unreachable!("the registration refuses the converter")
                 }),
             }],
+        ]
+    }),
+    // deref makes a reference to parse's Parsed: another type of the name
+    // Parsed.
+    ("one-name-two-types", || {
+        register![
+            project(),
+            script_type(),
+            own![
+                parse(),
+                Converter::<Parsed, &'static Parsed> {
+                    name: Name::new("deref"),
+                    description: "Copies the parsed script.".to_owned(),
+                    outputs: Vec::new(),
+                    run: Rc::new(|_, _: &Parsed| -> Result<&'static Parsed, Error> {
+                        unreachable!("the registration refuses the converter")
+                    }),
+                }
+            ],
         ]
     }),
     ("converter-stdout", || {

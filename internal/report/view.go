@@ -465,9 +465,8 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		if su := t.Suite; su != nil {
 			c.Kind = view.Suite
 			c.Description = text(su.Description)
-			c.GoType = su.Consumes
-			c.Consumes = su.Consumes
-			if su.Consumes == registry.RawInput && len(su.Corpora) == 1 {
+			c.Consumes = su.Consumes.Name
+			if su.Consumes.Name == registry.RawInput && len(su.Corpora) == 1 {
 				c.Consumes = rawID(su.Corpora[0])
 			}
 			c.Probe = su.Probe
@@ -480,8 +479,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		l := t.Converter
 		c.Kind = view.Converter
 		c.Description = text(l.Description)
-		c.From, c.To = l.Input, l.Product
-		c.GoType = l.Input + " -> " + l.Product
+		c.From, c.To = l.Input.Name, l.Product.Name
 		c.File = l.File
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
@@ -501,14 +499,34 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 
 // viewTypes returns the type graph's nodes, by ID: each corpus type, each
 // raw input view a suite consumes, and each stage a converter goes between
-// or a suite consumes, each with its depth through the converters.
+// or a suite consumes, each with its depth through the converters. A type
+// is one node, by its name, whatever languages name it, and the node gives
+// its path in each.
 func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view.Test, text func(string) view.Text) map[string]view.Type {
+	// The paths of each corpus's raw input view: those of the languages
+	// whose suites over the corpus alone consume it.
+	rawPaths := map[string][]view.TypePath{}
+	for _, t := range d.Tests {
+		if su := t.Suite; su != nil && su.Consumes.Name == registry.RawInput && len(su.Corpora) == 1 {
+			id := rawID(su.Corpora[0])
+			if !slices.ContainsFunc(rawPaths[id], func(p view.TypePath) bool { return p.Lang == t.ID.Lang() }) {
+				rawPaths[id] = append(rawPaths[id], view.TypePath{Lang: t.ID.Lang(), Path: su.Consumes.Path})
+			}
+		}
+	}
 	types := map[string]*view.Type{}
-	add := func(id, goType, corpus string, raw bool) *view.Type {
+	add := func(id, corpus string, raw bool) *view.Type {
 		if t, ok := types[id]; ok {
 			return t
 		}
-		t := &view.Type{ID: id, GoType: goType, Corpus: corpus, Raw: raw, Packages: []string{}}
+		paths := rawPaths[id]
+		if !raw {
+			for _, p := range d.Paths(id) {
+				paths = append(paths, view.TypePath{Lang: p.Lang, Path: p.Path})
+			}
+		}
+		slices.SortFunc(paths, func(a, b view.TypePath) int { return cmp.Compare(a.Lang, b.Lang) })
+		t := &view.Type{ID: id, Paths: append([]view.TypePath{}, paths...), Corpus: corpus, Raw: raw, Packages: []string{}}
 		types[id] = t
 		return t
 	}
@@ -516,7 +534,7 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 		if c.Type == nil {
 			continue
 		}
-		t := add(c.Type.GoType, c.Type.GoType, c.Dir, false)
+		t := add(c.Type.Type.Name, c.Dir, false)
 		if t.Corpus == c.Dir {
 			t.Description = text(s.types[c.Dir])
 		}
@@ -531,12 +549,12 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 		c := tests[id]
 		switch {
 		case c.Consumes != "" && strings.HasPrefix(c.Consumes, "raw:"):
-			add(c.Consumes, registry.RawInput, c.Corpora[0], true)
+			add(c.Consumes, c.Corpora[0], true)
 		case c.Consumes != "":
-			add(c.Consumes, c.Consumes, "", false)
+			add(c.Consumes, "", false)
 		case c.From != "":
-			add(c.From, c.From, "", false)
-			add(c.To, c.To, "", false)
+			add(c.From, "", false)
+			add(c.To, "", false)
 			into[c.To] = append(into[c.To], c.From)
 		}
 	}

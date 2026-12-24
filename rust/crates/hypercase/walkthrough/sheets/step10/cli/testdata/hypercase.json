@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "rust",
   "harness": "step10/cli",
   "testFiles": [
@@ -36,13 +36,19 @@
     {
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
-      "goType": "step10::types::Csv",
+      "type": {
+        "name": "CSV",
+        "path": "step10::types::CSV"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step10::types::Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "step10::types::Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -72,8 +78,14 @@
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
-      "input": "step10::types::Csv",
-      "product": "step10::types::Sheet",
+      "input": {
+        "name": "CSV",
+        "path": "step10::types::CSV"
+      },
+      "product": {
+        "name": "Sheet",
+        "path": "step10::types::Sheet"
+      },
       "owned": false,
       "file": true,
       "corpora": [
@@ -105,7 +117,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "step10::types::Sheet",
+      "consumes": {
+        "name": "Sheet",
+        "path": "step10::types::Sheet"
+      },
       "corpora": [
         "csv",
         "sheet"

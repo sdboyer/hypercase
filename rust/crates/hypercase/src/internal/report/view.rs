@@ -594,9 +594,8 @@ fn view_tests(
             registry::TestEntry::Suite(su) => {
                 c.kind = view::SUITE.to_owned();
                 c.description = text(su.description.as_bytes());
-                c.go_type = su.consumes.clone();
-                c.consumes = su.consumes.clone();
-                if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
+                c.consumes = su.consumes.name.clone();
+                if su.consumes.name == RAW_INPUT && su.corpora.len() == 1 {
                     c.consumes = raw_id(&su.corpora[0]);
                     raw.insert(t.id.clone(), su.corpora[0].clone());
                 }
@@ -612,9 +611,8 @@ fn view_tests(
             registry::TestEntry::Converter(l) => {
                 c.kind = view::CONVERTER.to_owned();
                 c.description = text(l.description.as_bytes());
-                c.from = l.input.clone();
-                c.to = l.product.clone();
-                c.go_type = format!("{} -> {}", l.input, l.product);
+                c.from = l.input.name.clone();
+                c.to = l.product.name.clone();
                 c.file = l.file;
                 c.outputs = outputs(&l.outputs);
                 c.product_files = outputs(&l.product_files);
@@ -638,7 +636,8 @@ fn view_tests(
 /// The type graph's nodes, by ID: each corpus type, each raw input view a
 /// suite consumes, which `raw` gives by suite with its corpus, and each
 /// stage a converter goes between or a suite consumes, each with its depth
-/// through the converters. Go: viewTypes.
+/// through the converters. A type is one node, by its name, whatever
+/// languages name it, and the node gives its path in each. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     d: &registry::Declared,
@@ -646,17 +645,46 @@ fn view_types(
     raw: &BTreeMap<TestId, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> BTreeMap<String, view::Type> {
+    // The paths of each corpus's raw input view: those of the languages
+    // whose suites over the corpus alone consume it.
+    let mut raw_paths: BTreeMap<String, Vec<view::TypePath>> = BTreeMap::new();
+    for t in &d.tests {
+        if let Some(su) = t.suite()
+            && su.consumes.name == RAW_INPUT
+            && su.corpora.len() == 1
+        {
+            let ps = raw_paths.entry(raw_id(&su.corpora[0])).or_default();
+            if !ps.iter().any(|p| p.lang == t.id.lang()) {
+                ps.push(view::TypePath {
+                    lang: t.id.lang().to_owned(),
+                    path: su.consumes.path.clone(),
+                });
+            }
+        }
+    }
+    // The paths of the node `id`, by language.
+    let paths = |id: &str, raw: bool| {
+        let mut paths = raw_paths.get(id).cloned().unwrap_or_default();
+        if !raw {
+            paths.extend(d.paths(id).iter().map(|p| view::TypePath {
+                lang: p.lang.clone(),
+                path: p.path.clone(),
+            }));
+        }
+        paths.sort_by(|a, b| a.lang.cmp(&b.lang));
+        paths
+    };
     let mut types: BTreeMap<String, view::Type> = BTreeMap::new();
     fn add<'m>(
         types: &'m mut BTreeMap<String, view::Type>,
+        paths: &dyn Fn(&str, bool) -> Vec<view::TypePath>,
         id: &str,
-        go_type: &str,
         corpus: &str,
         raw: bool,
     ) -> &'m mut view::Type {
         types.entry(id.to_owned()).or_insert_with(|| view::Type {
             id: id.to_owned(),
-            go_type: go_type.to_owned(),
+            paths: paths(id, raw),
             corpus: corpus.to_owned(),
             raw,
             ..view::Type::default()
@@ -666,7 +694,7 @@ fn view_types(
         let Some(ty) = &c.r#type else {
             continue;
         };
-        let t = add(&mut types, &ty.go_type, &ty.go_type, &c.dir, false);
+        let t = add(&mut types, &paths, &ty.r#type.name, &c.dir, false);
         if t.corpus == c.dir {
             t.description = text(s.types.get(&c.dir).map_or(b"", |d| d.as_bytes()));
         }
@@ -679,12 +707,12 @@ fn view_types(
     let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types converters reach it from
     for c in tests.values() {
         if let Some(corpus) = raw.get(&c.id) {
-            add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
+            add(&mut types, &paths, &c.consumes, corpus, true);
         } else if !c.consumes.is_empty() {
-            add(&mut types, &c.consumes, &c.consumes, "", false);
+            add(&mut types, &paths, &c.consumes, "", false);
         } else if !c.from.is_empty() {
-            add(&mut types, &c.from, &c.from, "", false);
-            add(&mut types, &c.to, &c.to, "", false);
+            add(&mut types, &paths, &c.from, "", false);
+            add(&mut types, &paths, &c.to, "", false);
             into.entry(c.to.clone()).or_default().push(c.from.clone());
         }
     }

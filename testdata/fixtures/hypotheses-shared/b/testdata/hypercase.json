@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "b",
   "testFiles": [
@@ -22,7 +22,10 @@
     {
       "dir": "cells",
       "description": "A small sheet: one file per cell under in/c/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase_test.Cells",
+      "type": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -39,8 +42,14 @@
     {
       "name": "parse",
       "description": "Reads each cell of the sheet, and the cells each formula refers to.",
-      "input": "github.com/sdboyer/hypercase_test.Cells",
-      "product": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "input": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase_test.Cells"
+      },
+      "product": {
+        "name": "HypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.HypParsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -66,7 +75,10 @@
     {
       "name": "show",
       "description": "Prints each formula of the sheet.",
-      "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "consumes": {
+        "name": "HypParsed",
+        "path": "*github.com/sdboyer/hypercase_test.HypParsed"
+      },
       "corpora": [
         "cells"
       ],

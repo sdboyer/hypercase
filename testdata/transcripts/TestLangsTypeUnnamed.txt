@@ -1,0 +1,33 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # langs-types-rows
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+            --- PASS: TestCorpus/script/once/rows
+PASS
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit r/testdata/hypercase.json  # the registry the other language's update writes for its harness
+$ go test  # langs-types-rows
+    the registries of the module-root corpus disagree: the converter rows's product has different names in different languages:
+          ., in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)
+          ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)
+        A test of one name is one test, which each language runs, so its product has one name.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+            --- PASS: TestCorpus/script/once/rows
+FAIL
+[exit 1]

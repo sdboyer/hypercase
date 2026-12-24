@@ -239,6 +239,9 @@ func (r *registrations) addHypothesis(h Hypothesis) {
 			}
 		}
 	}
+	if e.predicate != nil {
+		r.addName(e.predicate.consumes, "the input of the hypothesis "+h.Name+"'s predicate")
+	}
 	r.checks = append(r.checks, Check{Name: h.Name, Description: h.Description, hypothesis: e})
 }
 
@@ -670,7 +673,7 @@ func (h *hypothesis) entry(r *runner) *registry.Hypothesis {
 	if p := h.predicate; p != nil {
 		e.Predicate = &registry.Predicate{
 			Description: p.description,
-			Consumes:    goTypeName(p.consumes),
+			Consumes:    typeName(p.consumes),
 			Corpora:     r.predicateCorpora[h.name],
 			Paths:       r.predicatePaths[h.name],
 		}

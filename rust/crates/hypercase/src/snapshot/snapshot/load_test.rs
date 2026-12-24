@@ -9,8 +9,8 @@ use jenny::fs::{FileMode, Fs};
 
 use super::helpers_test::{
     Sheet, Temps, absent, cells, corpus, corpus_in, fails, is_child, is_root, join,
-    new_bare_module, new_corpus, project, read_file, rerun, serialized, sheet_type, sheet_type_in,
-    twice, write_file, write_registry_of,
+    new_bare_module, new_corpus, project, read_file, rerun, serialized, sheet_name, sheet_type,
+    sheet_type_in, twice, write_file, write_registry_of,
 };
 use super::rewrite_test::section;
 use super::{create, extract, load, rewrite_inputs};
@@ -145,6 +145,7 @@ fn test_testdata_corpus() {
             corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: typ.dir.as_str().to_owned(),
+                r#type: sheet_name(),
                 ..registry::Type::default()
             }],
             ..Registry::default()

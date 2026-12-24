@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "tutorial/step11",
   "testFiles": [
@@ -22,13 +22,19 @@
     {
       "dir": "cells",
       "description": "Parsed spreadsheet cells, one file per cell under cells/.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
+      "type": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -47,8 +53,14 @@
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet",
-      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
+      "input": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet"
+      },
+      "product": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -80,7 +92,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
+      "consumes": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells"
+      },
       "corpora": [
         "cells",
         "sheet"
@@ -115,7 +130,10 @@
     {
       "name": "evaluate-iterative",
       "description": "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
+      "consumes": {
+        "name": "Cells",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells"
+      },
       "corpora": [
         "cells",
         "sheet"

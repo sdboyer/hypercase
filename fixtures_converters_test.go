@@ -364,8 +364,41 @@ func writing[In, Out any](l hypercase.Converter[In, Out]) hypercase.Converter[In
 	return l
 }
 
+// A Row is a file of a script's rows/ tree.
+type Row struct{ name string }
+
+var (
+	// rows makes a slice, a stage with no name of its own.
+	rows = hypercase.Converter[Script, []*Row]{
+		Name:        "rows",
+		Description: "Lists the script's rows/ tree, a row a file.",
+		Outputs:     converterOutputs,
+		Run: func(t *hypercase.T, in Script) ([]*Row, error) {
+			names, err := fs.Glob(in, "rows/*")
+			var out []*Row
+			for _, n := range names {
+				out = append(out, &Row{name: n})
+			}
+			return out, err
+		},
+	}
+	// deref makes a Parsed of parse's *Parsed: another type of the name
+	// Parsed.
+	deref = hypercase.Converter[*Parsed, Parsed]{
+		Name:        "deref",
+		Description: "Copies the parsed script.",
+		Run:         func(_ *hypercase.T, p *Parsed) (Parsed, error) { return *p, nil },
+	}
+)
+
 // converterRegistrations are step 6's declaration sets, by name.
 var converterRegistrations = map[string]func(){
+	// The types each language's registries name alike: a corpus type, a
+	// converter's input and product, and a suite's input; and rows's
+	// product too, a slice, which each language spells its own way.
+	"langs-types":      func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse, format)) },
+	"langs-types-rows": func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse, format, rows)) },
+
 	"ladder":          func() { ladder(project, parse, resolve, evaluate, format, calc) },
 	"ladder-shuffled": func() { ladder(project, format, calc, resolve, evaluate, parse) },
 	"ladder-mutate":   func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
@@ -432,6 +465,7 @@ var converterRegistrations = map[string]func(){
 			Run: func(_ *hypercase.T, in Script) (Other, error) { return Other{in.FS}, nil },
 		}))
 	},
+	"one-name-two-types": func() { hypercase.Register(project, scriptType, own(parse, deref)) },
 	"converter-no-run": func() {
 		hypercase.Register(project, scriptType, own(hypercase.Converter[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
 	},

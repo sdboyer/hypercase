@@ -12,7 +12,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, mapped, module, must_root, ok, reg_at, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, mapped, module, must_root, ok, reg_at, revisions, tn, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
 
@@ -259,8 +259,18 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
 /// the suite calc, which runs on sheets, the CSVs' among them. Go:
 /// productRegistry.
 pub(crate) fn product_registry() -> Registry {
-    let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
-    let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
+    let csv = corpus_type(
+        "csv",
+        "A CSV export.",
+        tn("CSV", "example.com/m.CSV"),
+        Vec::new(),
+    );
+    let sheet = corpus_type(
+        "sheet",
+        "A sheet.",
+        tn("Sheet", "example.com/m.Sheet"),
+        Vec::new(),
+    );
     let output = |pattern: &str, description: &str, inputs: &str| Output {
         pattern: pattern.to_owned(),
         description: description.to_owned(),
@@ -279,8 +289,8 @@ pub(crate) fn product_registry() -> Registry {
         converters: vec![Converter {
             name: "import".to_owned(),
             description: "Imports the CSV as a sheet.".to_owned(),
-            input: csv.go_type.clone(),
-            product: sheet.go_type.clone(),
+            input: csv.r#type.clone(),
+            product: sheet.r#type.clone(),
             owned: true,
             file: true,
             corpora: strings(&["csv"]),
@@ -299,7 +309,7 @@ pub(crate) fn product_registry() -> Registry {
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),
-            consumes: sheet.go_type.clone(),
+            consumes: sheet.r#type.clone(),
             corpora: strings(&["csv", "sheet"]),
             paths: vec![path("csv", &["import"]), path("sheet", &[])],
             probe: Some(false),

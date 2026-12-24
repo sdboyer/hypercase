@@ -322,9 +322,9 @@ $ go test  # hyp-predicate-panics
                   "predicate": {
         -           "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
         +           "description": "Panics.",
-                    "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
-                    "corpora": [
-                      "cells"
+                    "consumes": {
+                      "name": "HypParsed",
+                      "path": "*github.com/sdboyer/hypercase_test.HypParsed"
           ...
                       "p": "",
                       "antiP": "",
@@ -539,9 +539,9 @@ $ go test  # hyp-predicate-no-polarity
                   "predicate": {
         -           "description": "Panics.",
         +           "description": "Gives none.",
-                    "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
-                    "corpora": [
-                      "cells"
+                    "consumes": {
+                      "name": "HypParsed",
+                      "path": "*github.com/sdboyer/hypercase_test.HypParsed"
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/go/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
@@ -743,7 +743,10 @@ $ go test  # hyp-classifies-none
         -         "property": "circular",
         -         "predicate": {
         -           "description": "Gives none.",
-        -           "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+        -           "consumes": {
+        -             "name": "HypParsed",
+        -             "path": "*github.com/sdboyer/hypercase_test.HypParsed"
+        -           },
         -           "corpora": [
         -             "cells"
         -           ],
@@ -966,7 +969,10 @@ $ go test  # hyp-stopped-off-path
         +         "property": "circular",
         +         "predicate": {
         +           "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
-        +           "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+        +           "consumes": {
+        +             "name": "HypParsed",
+        +             "path": "*github.com/sdboyer/hypercase_test.HypParsed"
+        +           },
         +           "corpora": [
         +             "cells"
         +           ],
@@ -1160,7 +1166,10 @@ $ go test  # hyp-own-unknown
         +     {
         +       "name": "tally",
         +       "description": "Tallies an input of testdata/tallies/, which holds none.",
-        +       "consumes": "io/fs.FS",
+        +       "consumes": {
+        +         "name": "fs.FS",
+        +         "path": "io/fs.FS"
+        +       },
         +       "corpora": [
         +         "tallies"
         +       ],
@@ -1363,7 +1372,10 @@ $ go test  # hyp-mixed
         -     {
         -       "name": "tally",
         -       "description": "Tallies an input of testdata/tallies/, which holds none.",
-        -       "consumes": "io/fs.FS",
+        -       "consumes": {
+        -         "name": "fs.FS",
+        -         "path": "io/fs.FS"
+        -       },
         -       "corpora": [
         -         "tallies"
         -       ],
@@ -1822,9 +1834,9 @@ $ go test  # hyp
                   "predicate": {
         -           "description": "Panics.",
         +           "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
-                    "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
-                    "corpora": [
-                      "cells"
+                    "consumes": {
+                      "name": "HypParsed",
+                      "path": "*github.com/sdboyer/hypercase_test.HypParsed"
           ...
                   },
                   "predictions": [
@@ -1969,7 +1981,7 @@ FAIL
 [exit 1]
 $ edit testdata/cells/missing.txtar  # take the statement back
 $ go test  # hyp-predicate-unreached
-    the predicate of the hypothesis circular consumes *hypercase_test.hypError, which no registered corpus type reaches.
+    the predicate of the hypothesis circular consumes *hypercase_test.HypError, which no registered corpus type reaches.
         Register the converter that produces it, or the corpus type.
     No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus

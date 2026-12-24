@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "rust",
   "harness": "step04",
   "testFiles": [
@@ -25,7 +25,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "hypercase::archive::fs::View",
+      "consumes": {
+        "name": "fs.FS",
+        "path": "hypercase::archive::fs::View"
+      },
       "corpora": [
         "sheet"
       ],

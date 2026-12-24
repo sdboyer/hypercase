@@ -1171,7 +1171,7 @@ inputs by, stays empty until step 12:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "step05",
   "testFiles": [
@@ -1204,7 +1204,10 @@ inputs by, stays empty until step 12:
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "name": "fs.FS",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

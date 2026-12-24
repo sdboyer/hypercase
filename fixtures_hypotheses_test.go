@@ -26,23 +26,23 @@ import (
 // Cells is the corpus type of testdata/cells/.
 type Cells struct{ fs.FS }
 
-// A hypParsed is a parsed sheet: each cell's text, and the cells each
+// A HypParsed is a parsed sheet: each cell's text, and the cells each
 // formula refers to.
-type hypParsed struct {
+type HypParsed struct {
 	cells map[string]string
 	refs  map[string][]string
 }
 
-// A hypResolved is a sheet resolve accepted.
-type hypResolved struct{ *hypParsed }
+// A HypResolved is a sheet resolve accepted.
+type HypResolved struct{ *HypParsed }
 
-// A hypError is an error of the sheet's, with its code.
-type hypError struct{ code, msg string }
+// A HypError is an error of the sheet's, with its code.
+type HypError struct{ code, msg string }
 
-func (e *hypError) Error() string { return e.msg }
+func (e *HypError) Error() string { return e.msg }
 
 var hypProject = decl.Project{UpdateVar: fixtureUpdate, Codes: func(err error) []string {
-	var e *hypError
+	var e *HypError
 	if errors.As(err, &e) {
 		return []string{e.code}
 	}
@@ -61,13 +61,13 @@ type hypBreaks struct {
 
 var hypRef = regexp.MustCompile(`[A-Z][0-9]+\*?`)
 
-func hypParse(b hypBreaks) hypercase.Converter[Cells, *hypParsed] {
-	return hypercase.Converter[Cells, *hypParsed]{
+func hypParse(b hypBreaks) hypercase.Converter[Cells, *HypParsed] {
+	return hypercase.Converter[Cells, *HypParsed]{
 		Name:        "parse",
 		Description: "Reads each cell of the sheet, and the cells each formula refers to.",
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why some cell can't be read.", Inputs: decl.AllInputs}},
-		Run: func(t *hypercase.T, in Cells) (*hypParsed, error) {
-			p := &hypParsed{cells: map[string]string{}, refs: map[string][]string{}}
+		Run: func(t *hypercase.T, in Cells) (*HypParsed, error) {
+			p := &HypParsed{cells: map[string]string{}, refs: map[string][]string{}}
 			entries, err := fs.ReadDir(in, "c")
 			if err != nil {
 				return nil, err
@@ -80,7 +80,7 @@ func hypParse(b hypBreaks) hypercase.Converter[Cells, *hypParsed] {
 				text := strings.TrimSpace(string(data))
 				if strings.HasPrefix(text, "-") {
 					// The bug a known gap marks: a negative number is valid.
-					err := &hypError{"P101", e.Name() + `: unexpected "-"`}
+					err := &HypError{"P101", e.Name() + `: unexpected "-"`}
 					t.Errorf("can't read the sheet: %v", err)
 					return nil, err
 				}
@@ -99,30 +99,30 @@ func hypParse(b hypBreaks) hypercase.Converter[Cells, *hypParsed] {
 	}
 }
 
-func hypResolve(b hypBreaks) hypercase.Converter[*hypParsed, *hypResolved] {
-	return hypercase.Converter[*hypParsed, *hypResolved]{
+func hypResolve(b hypBreaks) hypercase.Converter[*HypParsed, *HypResolved] {
+	return hypercase.Converter[*HypParsed, *HypResolved]{
 		Name:        "resolve",
 		Description: "Refuses a sheet with a cycle, or with a reference to a missing cell.",
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the sheet's references can't be resolved.", Inputs: decl.AllInputs}},
-		Run: func(t *hypercase.T, p *hypParsed) (*hypResolved, error) {
+		Run: func(t *hypercase.T, p *HypParsed) (*HypResolved, error) {
 			if !b.acceptCycles && hypCycle(p) {
-				return nil, &hypError{"S201", "a cell refers back to itself"}
+				return nil, &HypError{"S201", "a cell refers back to itself"}
 			}
 			for _, c := range slices.Sorted(maps.Keys(p.refs)) {
 				for _, r := range p.refs[c] {
 					if _, ok := p.cells[r]; !ok {
-						return nil, &hypError{"S202", c + " refers to " + r + ", which the sheet lacks"}
+						return nil, &HypError{"S202", c + " refers to " + r + ", which the sheet lacks"}
 					}
 				}
 			}
-			return &hypResolved{p}, nil
+			return &HypResolved{p}, nil
 		},
 	}
 }
 
 // hypCycle reports whether some cell refers back to itself, directly or
 // through other cells. A reference to a missing cell leads nowhere.
-func hypCycle(p *hypParsed) bool {
+func hypCycle(p *HypParsed) bool {
 	state := map[string]int{} // 1 visiting, 2 done
 	var visit func(c string) bool
 	visit = func(c string) bool {
@@ -149,11 +149,11 @@ func hypCycle(p *hypParsed) bool {
 	return false
 }
 
-var hypEvaluate = hypercase.Suite[*hypResolved]{
+var hypEvaluate = hypercase.Suite[*HypResolved]{
 	Name:        "evaluate",
 	Description: "Prints each cell of a resolved sheet.",
 	Outputs:     []decl.Output{{Pattern: "values.txt", Description: "Each cell and its text, one per line.", Inputs: decl.AllInputs}},
-	Run: func(t *hypercase.T, r *hypResolved) {
+	Run: func(t *hypercase.T, r *HypResolved) {
 		var b strings.Builder
 		for _, c := range slices.Sorted(maps.Keys(r.cells)) {
 			fmt.Fprintf(&b, "%s %s\n", c, r.cells[c])
@@ -163,7 +163,7 @@ var hypEvaluate = hypercase.Suite[*hypResolved]{
 }
 
 // hypFormulas are the sheet's formula cells, in cell order.
-func hypFormulas(p *hypParsed) []string {
+func hypFormulas(p *HypParsed) []string {
 	var fs []string
 	for _, c := range slices.Sorted(maps.Keys(p.cells)) {
 		if strings.HasPrefix(p.cells[c], "=") {
@@ -173,12 +173,12 @@ func hypFormulas(p *hypParsed) []string {
 	return fs
 }
 
-func hypFormat(b hypBreaks) hypercase.Suite[*hypParsed] {
-	return hypercase.Suite[*hypParsed]{
+func hypFormat(b hypBreaks) hypercase.Suite[*HypParsed] {
+	return hypercase.Suite[*HypParsed]{
 		Name:        "format",
 		Description: "Prints each formula of the sheet.",
 		Outputs:     []decl.Output{{Pattern: "formulas.txt", Description: "Each formula cell and its formula, one per line.", Inputs: decl.AllInputs}},
-		Probe: func(p *hypParsed) (string, bool) {
+		Probe: func(p *HypParsed) (string, bool) {
 			fs := hypFormulas(p)
 			if len(fs) == 0 {
 				return "no formulas", false
@@ -188,7 +188,7 @@ func hypFormat(b hypBreaks) hypercase.Suite[*hypParsed] {
 			}
 			return "", true
 		},
-		Run: func(t *hypercase.T, p *hypParsed) {
+		Run: func(t *hypercase.T, p *HypParsed) {
 			var b strings.Builder
 			for _, c := range hypFormulas(p) {
 				fmt.Fprintf(&b, "%s %s\n", c, p.cells[c])
@@ -253,10 +253,10 @@ var cellsType = decl.Type[Cells]{
 // hypPredicate classifies a sheet for circular from what parse made of it:
 // P where its formulas make a cycle, neither where they make none and
 // refer to a missing cell, and anti-P otherwise.
-func hypPredicate(b hypBreaks) hypercase.Predicate[*hypParsed] {
-	return hypercase.Predicate[*hypParsed]{
+func hypPredicate(b hypBreaks) hypercase.Predicate[*HypParsed] {
+	return hypercase.Predicate[*HypParsed]{
 		Description: "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
-		Classify: func(p *hypParsed) (hypercase.Polarity, error) {
+		Classify: func(p *HypParsed) (hypercase.Polarity, error) {
 			if hypCycle(p) {
 				if b.predicateErrs {
 					return 0, errors.New("can't follow the cycle")
@@ -382,19 +382,19 @@ var hypothesisRegistrations = map[string]func(){
 	"hyp-predicate-errs":  func() { hypotheses(hypBreaks{predicateErrs: true}) },
 	"hyp-predicate-panics": func() {
 		h := hypCircularHypothesis(hypBreaks{})
-		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Panics.", Classify: func(*hypParsed) (hypercase.Polarity, error) { panic("predicate boom") }}
+		h.Predicate = hypercase.Predicate[*HypParsed]{Description: "Panics.", Classify: func(*HypParsed) (hypercase.Polarity, error) { panic("predicate boom") }}
 		hypotheses(hypBreaks{}, h)
 	},
 	"hyp-predicate-no-polarity": func() {
 		h := hypCircularHypothesis(hypBreaks{})
-		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Gives none.", Classify: func(*hypParsed) (hypercase.Polarity, error) { return 0, nil }}
+		h.Predicate = hypercase.Predicate[*HypParsed]{Description: "Gives none.", Classify: func(*HypParsed) (hypercase.Polarity, error) { return 0, nil }}
 		hypotheses(hypBreaks{}, h)
 	},
 	// A predicate over the corpus type follows no converter.
 	"hyp-predicate-cells": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Predicate = hypercase.Predicate[Cells]{Description: "As circular's predicate, from the references in the cells' text.", Classify: func(in Cells) (hypercase.Polarity, error) {
-			p := &hypParsed{cells: map[string]string{}, refs: map[string][]string{}}
+			p := &HypParsed{cells: map[string]string{}, refs: map[string][]string{}}
 			entries, err := fs.ReadDir(in, "c")
 			if err != nil {
 				return 0, err
@@ -418,7 +418,7 @@ var hypothesisRegistrations = map[string]func(){
 	// A predicate over a type nothing reaches.
 	"hyp-predicate-unreached": func() {
 		h := hypCircularHypothesis(hypBreaks{})
-		h.Predicate = hypercase.Predicate[*hypError]{Description: "Unreached.", Classify: func(*hypError) (hypercase.Polarity, error) { return hypercase.P, nil }}
+		h.Predicate = hypercase.Predicate[*HypError]{Description: "Unreached.", Classify: func(*HypError) (hypercase.Polarity, error) { return hypercase.P, nil }}
 		hypotheses(hypBreaks{}, h)
 	},
 	// A perturbation whose jenny fails on every base, so each of its
@@ -448,7 +448,7 @@ var hypothesisRegistrations = map[string]func(){
 	// registry has.
 	"hyp-unknown-test-panics": func() {
 		h := withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})
-		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Panics.", Classify: func(*hypParsed) (hypercase.Polarity, error) { panic("predicate boom") }}
+		h.Predicate = hypercase.Predicate[*HypParsed]{Description: "Panics.", Classify: func(*HypParsed) (hypercase.Polarity, error) { panic("predicate boom") }}
 		hypotheses(hypBreaks{}, h)
 	},
 	// What evaluation refuses.
@@ -486,7 +486,7 @@ var hypothesisRegistrations = map[string]func(){
 	"hyp-no-descriptions": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Description = " "
-		h.Predicate = hypercase.Predicate[*hypParsed]{Classify: hypPredicate(hypBreaks{}).Classify}
+		h.Predicate = hypercase.Predicate[*HypParsed]{Classify: hypPredicate(hypBreaks{}).Classify}
 		bare := decl.Property{Name: "circular"}
 		h.Property = bare
 		hypercase.Register(hypProject, rootPkg, bare, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped), h)
@@ -509,7 +509,7 @@ var hypothesisRegistrations = map[string]func(){
 	"hyp-no-predictions": func() { hypotheses(hypBreaks{}, withPredictions()) },
 	"hyp-no-classify": func() {
 		h := hypStated
-		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Classifies nothing."}
+		h.Predicate = hypercase.Predicate[*HypParsed]{Description: "Classifies nothing."}
 		hypotheses(hypBreaks{}, h)
 	},
 	"hyp-bad-test":      func() { hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "", P: "passed"})) },

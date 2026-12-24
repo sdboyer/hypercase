@@ -37,7 +37,7 @@ $ go test  # two-types
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": ".",
   "testFiles": [
@@ -60,13 +60,19 @@ $ cat testdata/hypercase.json
     {
       "dir": "grid",
       "description": "Trees of instructions, in a grid.",
-      "goType": "github.com/sdboyer/hypercase_test.Grid",
+      "type": {
+        "name": "Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
       "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -74,8 +80,14 @@ $ cat testdata/hypercase.json
     {
       "name": "grid-parse",
       "description": "Parses a grid, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Grid",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "name": "Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -104,8 +116,14 @@ $ cat testdata/hypercase.json
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Script",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -136,7 +154,10 @@ $ cat testdata/hypercase.json
     {
       "name": "format",
       "description": "Does what the input's format/ tree says, from the stage it consumes.",
-      "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+      "consumes": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "corpora": [
         "grid",
         "script"

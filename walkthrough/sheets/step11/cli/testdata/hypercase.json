@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "step11/cli",
   "testFiles": [
@@ -35,13 +35,19 @@
     {
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+      "type": {
+        "name": "CSV",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -71,8 +77,14 @@
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
-      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "input": {
+        "name": "CSV",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV"
+      },
+      "product": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+      },
       "owned": false,
       "file": true,
       "corpora": [
@@ -104,7 +116,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+      "consumes": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+      },
       "corpora": [
         "csv",
         "sheet"

@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::internal::json;
 use crate::internal::registry::{
     Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
-    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type,
+    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type, TypeName,
 };
 use crate::internal::root::{parse_corpus_root, parse_pkg};
 
@@ -122,8 +122,17 @@ impl Populated for Type {
         Type {
             dir: "x".to_owned(),
             description: "x".to_owned(),
-            go_type: "x".to_owned(),
+            r#type: TypeName::populated(),
             perturbations: vec![Perturbation::populated()],
+        }
+    }
+}
+
+impl Populated for TypeName {
+    fn populated() -> TypeName {
+        TypeName {
+            name: "x".to_owned(),
+            path: "x".to_owned(),
         }
     }
 }
@@ -146,8 +155,8 @@ impl Populated for Converter {
         Converter {
             name: "x".to_owned(),
             description: "x".to_owned(),
-            input: "x".to_owned(),
-            product: "x".to_owned(),
+            input: TypeName::populated(),
+            product: TypeName::populated(),
             owned: true,
             file: true,
             corpora: vec!["x".to_owned()],
@@ -163,7 +172,7 @@ impl Populated for Suite {
         Suite {
             name: "x".to_owned(),
             description: "x".to_owned(),
-            consumes: "x".to_owned(),
+            consumes: TypeName::populated(),
             corpora: vec!["x".to_owned()],
             paths: vec![Path::populated()],
             probe: Some(true),
@@ -216,7 +225,7 @@ impl Populated for Predicate {
     fn populated() -> Predicate {
         Predicate {
             description: "x".to_owned(),
-            consumes: "x".to_owned(),
+            consumes: TypeName::populated(),
             corpora: vec!["x".to_owned()],
             paths: vec![Path::populated()],
         }

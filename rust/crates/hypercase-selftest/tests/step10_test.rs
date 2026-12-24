@@ -169,11 +169,11 @@ fn test_chain() {
         for want in [
             format!("\"format\": {},", registry::FORMAT),
             format!(
-                "\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"{EXPORT_TYPE}\",\n      \"product\": \"{SCRIPT_TYPE}\",\n      \"owned\": true,\n      \"file\": true,"
+                "\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {{\n        \"name\": \"Export\",\n        \"path\": \"{EXPORT_TYPE}\"\n      }},\n      \"product\": {{\n        \"name\": \"Script\",\n        \"path\": \"{SCRIPT_TYPE}\"\n      }},\n      \"owned\": true,\n      \"file\": true,"
             ),
             "\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",".to_owned(),
             format!(
-                "\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": \"{SCRIPT_TYPE}\",\n      \"product\": \"{PARSED_TYPE}\",\n      \"owned\": true,\n      \"file\": false,"
+                "\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": {{\n        \"name\": \"Script\",\n        \"path\": \"{SCRIPT_TYPE}\"\n      }},\n      \"product\": {{\n        \"name\": \"Parsed\",\n        \"path\": \"{PARSED_TYPE}\"\n      }},\n      \"owned\": true,\n      \"file\": false,"
             ),
         ] {
             if !reg.contains(&want) {
@@ -3567,13 +3567,23 @@ fn test_chain_converter_entries_each_field() {
             ),
             (
                 "input",
-                Box::new(|l| l.input = GRID_TYPE.to_owned()),
-                format!("input:\n  .: {EXPORT_TYPE}\n  ./b: {GRID_TYPE}"),
+                Box::new(|l| {
+                    l.input = registry::TypeName {
+                        name: "Grid".to_owned(),
+                        path: GRID_TYPE.to_owned(),
+                    }
+                }),
+                format!("input:\n  .: Export ({EXPORT_TYPE})\n  ./b: Grid ({GRID_TYPE})"),
             ),
             (
                 "product",
-                Box::new(|l| l.product = PARSED_TYPE.to_owned()),
-                format!("product:\n  .: {SCRIPT_TYPE}\n  ./b: {PARSED_TYPE}"),
+                Box::new(|l| {
+                    l.product = registry::TypeName {
+                        name: "Parsed".to_owned(),
+                        path: PARSED_TYPE.to_owned(),
+                    }
+                }),
+                format!("product:\n  .: Script ({SCRIPT_TYPE})\n  ./b: Parsed ({PARSED_TYPE})"),
             ),
             (
                 "file",

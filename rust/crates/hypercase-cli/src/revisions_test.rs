@@ -12,7 +12,7 @@ use regex::Regex;
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, fails, hypercase, mapped, module, module_registry,
-    must_root, ok, reg_at, revisions, stale_why, suite, with_tests,
+    must_root, ok, reg_at, revisions, stale_why, suite, tn, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -1166,10 +1166,10 @@ fn test_declined_section() {
     reg.types = vec![corpus_type(
         "sheet",
         "A sheet.",
-        "example.com/m.Sheet",
+        tn("Sheet", "example.com/m.Sheet"),
         vec![looped],
     )];
-    let reg = consuming(reg, "example.com/m.Sheet");
+    let reg = consuming(reg, &tn("Sheet", "example.com/m.Sheet"));
     let at = |archives: &[(&str, &str)]| {
         let mut files = module(archives);
         files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));

@@ -434,6 +434,9 @@ func TestConverterRefusals(t *testing.T) {
 	for _, tt := range []struct{ reg, want string }{
 		{"fs-product", "panic: hypercase: the converter copy is a hypercase.Converter, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"converter-no-run", "panic: hypercase: the converter parse has no Run. Give it the function that makes its product."},
+		// A type reached through a pointer and the same type without one
+		// are two types of one name.
+		{"one-name-two-types", "panic: hypercase: the types *github.com/sdboyer/hypercase_test.Parsed, the product of the converter parse, and github.com/sdboyer/hypercase_test.Parsed, the product of the converter deref, have one name, Parsed. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type."},
 		{"converter-stdout", "panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"converter-bad-name", `panic: hypercase: the converter name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},

@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "step08/format",
   "testFiles": [
@@ -26,7 +26,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -56,8 +59,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet",
-      "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "input": {
+        "name": "Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -83,7 +92,10 @@
     {
       "name": "format",
       "description": "Prints each formula back in canonical form.",
-      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "consumes": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed"
+      },
       "corpora": [
         "sheet"
       ],

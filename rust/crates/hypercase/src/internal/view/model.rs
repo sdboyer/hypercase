@@ -223,13 +223,18 @@ pub struct Flaw {
 }
 
 /// A node of the type graph: a corpus type, a stage some converter reaches
-/// or some test consumes, or the raw input view of a suite's corpus.
+/// or some test consumes, or the raw input view of a suite's corpus. A type
+/// that more than one language names is one node.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Type {
-    /// Names the node: its type, or, for a raw input view, `raw:<corpus>`.
+    /// Names the node: its type's name, as a registry names it in every
+    /// language, or, for a raw input view, `raw:<corpus>`.
     pub id: String,
-    pub go_type: String,
+    /// The type's path in each language whose registries name it, by
+    /// language: for a raw input view, in each language whose suites over
+    /// its corpus consume it.
+    pub paths: Vec<TypePath>,
     /// The corpus directory of a corpus type or a raw input view, or empty
     /// for a stage.
     pub corpus: String,
@@ -246,6 +251,15 @@ pub struct Type {
     /// The packages that register a corpus type, by directory. No package
     /// owns a type.
     pub packages: Vec<String>,
+}
+
+/// A type's path in one language, as that language's registries record it.
+/// Go: TypePath.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TypePath {
+    pub lang: String,
+    pub path: String,
 }
 
 /// The kind of a converter. Go: Converter.
@@ -290,9 +304,6 @@ pub struct Test {
     /// The type node a converter goes to, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to: String,
-    /// The type a suite consumes, or a converter's input and product as
-    /// `input -> product`.
-    pub go_type: String,
     /// A file converter, whose product is committed under `product_dir`,
     /// `via/<converter>/<lang>/`.
     pub file: bool,

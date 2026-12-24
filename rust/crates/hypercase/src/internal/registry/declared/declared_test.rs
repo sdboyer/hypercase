@@ -9,7 +9,7 @@ use super::{Declared, DeclaredFailure, Disagreement, TestEntry, read_declared};
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, NAME, Output, Path, Perturbation, Property,
-    RAW_INPUT, Registry, Suite, Type,
+    RAW_INPUT, Registry, Suite, Type, TypeName,
 };
 use crate::internal::root::{CorpusRoot, Pkg, parse_corpus_root, parse_pkg};
 use crate::toolchain::LANG;
@@ -31,9 +31,12 @@ const RUST: &str = LANG.rust;
 ///     sheet, and lists circular too, and sheet's type, whose perturbation
 ///     it doesn't own.
 ///   - a-b uses import from the csv corpus, whose type it declares.
-///   - r, in Rust, owns a suite named calc over the corpus grid, whose type
-///     it declares, named as Rust names a type, m::Grid, and owns grid's
-///     perturbation upper.
+///   - r, in Rust, owns a suite named calc and a converter named parse over
+///     the corpus sheet, whose type it declares, by its Rust path, m::Sheet,
+///     and owns its perturbation upper in Rust. parse makes the type named
+///     Graph, which Go's parse makes by pointer, *example.com/m.Graph, and
+///     Rust's by value, m::Graph. r declares the corpus grid too, of the
+///     type m::Grid, whose perturbation upper it owns.
 ///   - z declares the corpus loose, of a suite over the raw input view.
 struct DeclaredTree {
     dot: Registry,
@@ -49,6 +52,14 @@ fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|&x| x.to_owned()).collect()
 }
 
+/// A type of a name and a path.
+fn tn(name: &str, path: &str) -> TypeName {
+    TypeName {
+        name: name.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
 /// The path from `corpus` with no converters.
 fn from(corpus: &str) -> Vec<Path> {
     vec![Path {
@@ -62,7 +73,7 @@ fn new_declared_tree() -> DeclaredTree {
     let sheet = Type {
         dir: "sheet".to_owned(),
         description: "A sheet.".to_owned(),
-        go_type: "example.com/m.Sheet".to_owned(),
+        r#type: tn("Sheet", "example.com/m.Sheet"),
         perturbations: vec![Perturbation {
             name: "upper".to_owned(),
             description: "Uppercases.".to_owned(),
@@ -80,7 +91,7 @@ fn new_declared_tree() -> DeclaredTree {
     let csv = Type {
         dir: "csv".to_owned(),
         description: "A CSV.".to_owned(),
-        go_type: "example.com/m.CSV".to_owned(),
+        r#type: tn("CSV", "example.com/m.CSV"),
         perturbations: Vec::new(),
     };
     let stdout = vec![Output {
@@ -91,8 +102,8 @@ fn new_declared_tree() -> DeclaredTree {
     let parse = Converter {
         name: "parse".to_owned(),
         description: "Parses.".to_owned(),
-        input: "example.com/m.Sheet".to_owned(),
-        product: "example.com/m.Graph".to_owned(),
+        input: tn("Sheet", "example.com/m.Sheet"),
+        product: tn("Graph", "*example.com/m.Graph"),
         corpora: strs(&["sheet"]),
         paths: from("sheet"),
         outputs: stdout.clone(),
@@ -102,11 +113,14 @@ fn new_declared_tree() -> DeclaredTree {
         owned: true,
         ..parse.clone()
     };
+    let mut rust_parse = owned_parse.clone();
+    rust_parse.input.path = "m::Sheet".to_owned();
+    rust_parse.product.path = "m::Graph".to_owned();
     let importer = Converter {
         name: "import".to_owned(),
         description: "Imports a CSV.".to_owned(),
-        input: "example.com/m.CSV".to_owned(),
-        product: "example.com/m.Sheet".to_owned(),
+        input: tn("CSV", "example.com/m.CSV"),
+        product: tn("Sheet", "example.com/m.Sheet"),
         file: true,
         outputs: stdout.clone(),
         product_files: vec![Output {
@@ -129,7 +143,7 @@ fn new_declared_tree() -> DeclaredTree {
     let calc = Suite {
         name: "calc".to_owned(),
         description: "Runs calc.".to_owned(),
-        consumes: "example.com/m.Sheet".to_owned(),
+        consumes: tn("Sheet", "example.com/m.Sheet"),
         corpora: strs(&["sheet"]),
         paths: from("sheet"),
         probe: Some(false),
@@ -160,6 +174,8 @@ fn new_declared_tree() -> DeclaredTree {
         description: "It loops.".to_owned(),
     }];
     tr.dot.types = vec![owned(&sheet)];
+    let mut rust_sheet = owned(&sheet);
+    rust_sheet.r#type.path = "m::Sheet".to_owned();
     tr.dot.suites = vec![calc.clone()];
     tr.dot.converters = vec![owned_parse];
     tr.a.flaws = vec![flaw("circular", "A loop.")];
@@ -170,7 +186,7 @@ fn new_declared_tree() -> DeclaredTree {
     let grid = Type {
         dir: "grid".to_owned(),
         description: "A grid.".to_owned(),
-        go_type: "m::Grid".to_owned(),
+        r#type: tn("Grid", "m::Grid"),
         perturbations: vec![Perturbation {
             name: "upper".to_owned(),
             description: "Uppercases.".to_owned(),
@@ -180,17 +196,15 @@ fn new_declared_tree() -> DeclaredTree {
             owned: false,
         }],
     };
-    tr.r.types = vec![owned(&grid)];
-    tr.r.suites = vec![Suite {
-        consumes: "m::Grid".to_owned(),
-        corpora: strs(&["grid"]),
-        paths: from("grid"),
-        ..calc
-    }];
+    tr.r.types = vec![owned(&grid), rust_sheet];
+    let mut rust_calc = calc;
+    rust_calc.consumes.path = "m::Sheet".to_owned();
+    tr.r.suites = vec![rust_calc];
+    tr.r.converters = vec![rust_parse];
     tr.z.suites = vec![Suite {
         name: "tally".to_owned(),
         description: "Tallies.".to_owned(),
-        consumes: RAW_INPUT.to_owned(),
+        consumes: tn(RAW_INPUT, "io/fs.FS"),
         corpora: strs(&["loose"]),
         paths: from("loose"),
         probe: Some(false),
@@ -253,11 +267,13 @@ fn dirs_of(ps: &[Pkg]) -> Vec<&str> {
 /// sorted by its key. A test is keyed by its name and the language of its
 /// registry, so a Go suite and a Rust suite of one name are two tests, and
 /// a perturbation's variant is keyed by language too, as
-/// perturbation/upper/rust. The Rust registry declares a corpus directory
-/// of its own: a Go and a Rust registry that declare one directory disagree
-/// on its type (test_declare_disagreements). A converter that packages only
-/// use takes its entry from its first user, and runs over every user's
-/// corpora, by every user's paths.
+/// perturbation/upper/rust. A Go and a Rust registry that declare one
+/// corpus directory, by types of one name, declare one corpus, whose type
+/// is the first registry's. A converter that packages only use takes its
+/// entry from its first user, and runs over every user's corpora, by every
+/// user's paths. Each type the registries name is listed once, by its name,
+/// with its path in each language that names it: Go's parse makes Graph by
+/// pointer and Rust's by value, and both make Graph.
 #[test]
 fn test_declare() {
     let d = new_declared_tree()
@@ -311,7 +327,7 @@ fn test_declare() {
     for (i, c) in d.corpora.iter().enumerate() {
         let mut s = format!("{} {:?}", c.dir, dirs_of(&c.packages));
         if let Some(t) = &c.r#type {
-            s += &format!(" {}", t.go_type);
+            s += &format!(" {}", t.r#type.path);
             if !t.perturbations.is_empty() {
                 s += " with perturbations";
             }
@@ -336,7 +352,7 @@ fn test_declare() {
         r#"csv ["a-b"] example.com/m.CSV"#,
         r#"grid ["r"] m::Grid; perturbation/upper/rust, "Uppercases.", owned by r"#,
         r#"loose ["z"]"#,
-        r#"sheet [".", "a"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by ."#,
+        r#"sheet [".", "a", "r"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by .; perturbation/upper/rust, "Uppercases.", owned by r"#,
     ];
     assert!(
         corpora == want,
@@ -381,9 +397,10 @@ fn test_declare() {
     }
     let want = [
         r#"calc/go suite, owned by ., used by [], Runs calc., over ["sheet"] by ["sheet:"]"#,
-        r#"calc/rust suite, owned by r, used by [], Runs calc., over ["grid"] by ["grid:"]"#,
+        r#"calc/rust suite, owned by r, used by [], Runs calc., over ["sheet"] by ["sheet:"]"#,
         r#"import/go converter, no owner, used by ["a", "a-b"], Imports a CSV. over ["sheet"], over ["csv", "sheet"] by ["csv:", "sheet:"]"#,
         r#"parse/go converter, owned by ., used by ["a"], Parses. over ["sheet"], over ["sheet"] by ["sheet:"]"#,
+        r#"parse/rust converter, owned by r, used by [], Parses. over ["sheet"], over ["sheet"] by ["sheet:"]"#,
         r#"tally/go suite, owned by z, used by [], Tallies., over ["loose"] by ["loose:"]"#,
     ];
     assert!(
@@ -398,15 +415,12 @@ fn test_declare() {
     );
 
     let owned: Vec<String> = d.owned("sheet").iter().map(|c| c.id.to_string()).collect();
+    let want = ["calc/go", "calc/rust", "parse/go", "parse/rust"];
     assert!(
-        owned == ["calc/go", "parse/go"] && d.owned("csv").is_empty(),
-        "the tests owned over sheet are {owned:?}, want [calc/go, parse/go], and over csv {:?}, want none",
-        d.owned("csv")
-    );
-    let grid: Vec<&TestId> = d.owned("grid").iter().map(|c| &c.id).collect();
-    assert!(
-        grid == [&TestId::new("calc", RUST)],
-        "the tests owned over grid are {grid:?}, want calc/rust alone"
+        owned == want && d.owned("csv").is_empty() && d.owned("grid").is_empty(),
+        "the tests owned over sheet are {owned:?}, want {want:?}, and over csv {:?} and grid {:?}, want none",
+        d.owned("csv"),
+        d.owned("grid")
     );
     let go = |name: &str| TestId::new(name, LANG.go);
     for (dir, want) in [
@@ -414,17 +428,46 @@ fn test_declare() {
             "sheet",
             BTreeMap::from([
                 (go("calc"), false),
+                (TestId::new("calc", RUST), false),
                 (go("import"), true),
                 (go("parse"), false),
+                (TestId::new("parse", RUST), false),
             ]),
         ),
-        ("grid", BTreeMap::from([(TestId::new("calc", RUST), false)])),
+        ("grid", BTreeMap::new()),
         ("csv", BTreeMap::from([(go("import"), true)])),
         ("loose", BTreeMap::from([(go("tally"), false)])),
         ("gone", BTreeMap::new()),
     ] {
         assert_eq!(d.file_converters(dir), want, "file_converters({dir})");
     }
+
+    let mut types = Vec::new();
+    for n in &d.types {
+        let mut s = n.name.clone();
+        for p in &n.paths {
+            s += &format!("; {}: {}", p.lang, p.path);
+        }
+        types.push(s);
+        assert_eq!(d.paths(&n.name), n.paths, "paths({})", n.name);
+    }
+    let want = [
+        "CSV; go: example.com/m.CSV",
+        "Graph; go: *example.com/m.Graph; rust: m::Graph",
+        "Grid; rust: m::Grid",
+        "Sheet; go: example.com/m.Sheet; rust: m::Sheet",
+        "fs.FS; go: io/fs.FS",
+    ];
+    assert!(
+        types == want,
+        "the types are\n{}\nwant\n{}",
+        types.join("\n"),
+        want.join("\n")
+    );
+    assert!(
+        d.paths("Sheets").is_empty(),
+        "paths(Sheets) finds a type no registry names"
+    );
 }
 
 /// The fix of two entries that differ in the tree, whose registries record
@@ -441,13 +484,17 @@ struct DisagreementCase {
 
 /// TestDeclareDisagreements: declare refuses registries that disagree, with
 /// each disagreement, in the order it checks them, and what ends it: two
-/// update variables, alone; a test, by its name and language, that more
-/// than one package claims; a corpus directory with two types; a
-/// perturbation, in one language, that no package of that language owns, or
-/// that two do; a flaw's, or a property's, two entries; and a converter's
-/// entries that differ. Registries of two languages disagree on none of
-/// their tests, which are keyed by language, but do on a corpus directory
-/// both declare, since each names its type as its language does.
+/// update variables, alone; a name that registries of one language give two
+/// types, alone; a test, by its name and language, that more than one
+/// package claims; a corpus directory with two types; a perturbation, in
+/// one language, that no package of that language owns, or that two do; a
+/// flaw's, or a property's, two entries; a converter's entries that differ;
+/// and a test of one name whose languages name its types otherwise.
+/// Registries of two languages disagree on none of their tests' other
+/// fields, which are keyed by language, and on a corpus directory both
+/// declare only by its type's name, its description, or the raw input view
+/// in one of them alone. Each disagreement across languages names each
+/// language's full path.
 #[test]
 fn test_declare_disagreements() {
     let cases = vec![
@@ -476,7 +523,7 @@ fn test_declare_disagreements() {
             },
             want: vec![
                 own(
-                    "the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole workspace, which rewrites the registry of every package with tests.",
+                    "the corpus directory csv has two different corpus types:\n  ./a-b: CSV (example.com/m.CSV): \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole workspace, which rewrites the registry of every package with tests.",
                 ),
                 own(
                     "the flaw circular has two different entries:\n  .: \"A loop.\"\n  ./a: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole workspace, which rewrites the registry of every package with tests.",
@@ -521,7 +568,7 @@ fn test_declare_disagreements() {
                 tr.ab.converters[0].paths = from("sheet");
             },
             want: vec![format!(
-                "the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}"
+                "the corpus directory sheet has two different corpus types:\n  . and ./a: Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b: CSV (example.com/m.CSV): \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}"
             )],
         },
         DisagreementCase {
@@ -531,22 +578,88 @@ fn test_declare_disagreements() {
                 tr.z.suites[0].paths = from("csv");
             },
             want: vec![own(
-                "the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the corpus directory csv has two different corpus types:\n  ./a-b: CSV (example.com/m.CSV): \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
-        // A Go registry and a Rust registry that declare one corpus
-        // directory name its type as each language does, so they disagree
-        // on it. hypercase#212 decides how a directory's type is keyed
-        // across languages; this is the refusal until then.
+        // Across languages, a corpus directory's type has one name and one
+        // description, and is the raw input view in every language or in
+        // none.
         DisagreementCase {
-            name: "a corpus directory of a Go and a Rust registry",
+            name: "a corpus type's names across languages",
+            edit: |tr| tr.r.types[1].r#type = tn("Sheets", "m::Sheets"),
+            want: vec![own(
+                "the corpus directory sheet has corpus types of different names in different languages:\n  . and ./a, in go registries: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Sheets (m::Sheets)\nAn archive's directory gives its type, which every language names alike.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        DisagreementCase {
+            name: "a corpus type's descriptions across languages",
+            edit: |tr| tr.r.types[1].description = own("A sheet of cells."),
+            want: vec![own(
+                "the corpus type Sheet, of testdata/sheet/, has different descriptions in different languages:\n  . and ./a, in go registries, as example.com/m.Sheet: \"A sheet.\"\n  ./r, in a rust registry, as m::Sheet: \"A sheet of cells.\"\nEvery language reads the same archives, so the type has one description.\nDescribe the type alike in every language. If the code describes it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        DisagreementCase {
+            name: "a corpus type and the raw input view across languages",
             edit: |tr| {
-                let mut sheet = tr.dot.types[0].clone();
-                sheet.go_type = own("m::Sheet");
-                tr.r.types.push(sheet);
+                tr.r.types.truncate(1);
+                tr.r.suites.push(Suite {
+                    name: own("count"),
+                    description: own("Counts."),
+                    consumes: tn(RAW_INPUT, "hypercase::archive::fs::View"),
+                    corpora: strs(&["sheet"]),
+                    paths: from("sheet"),
+                    probe: Some(false),
+                    outputs: Vec::new(),
+                    classifier: None,
+                });
             },
-            want: vec![format!(
-                "the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r: m::Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}"
+            want: vec![own(
+                "the corpus directory sheet has two different corpus types:\n  . and ./a, in go registries: Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r, in a rust registry: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        // A suite, or a converter, of one name in two languages names the
+        // types it goes between alike in each. A type with no name of its
+        // own is named by its language's spelling.
+        DisagreementCase {
+            name: "a suite's input across languages",
+            edit: |tr| tr.r.suites[0].consumes = tn("Grid", "m::Grid"),
+            want: vec![own(
+                "the suite calc's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        DisagreementCase {
+            name: "a converter's input and product across languages",
+            edit: |tr| {
+                tr.r.converters[0].input = tn("Grid", "m::Grid");
+                for l in [&mut tr.dot.converters[0], &mut tr.a.converters[0]] {
+                    l.product = tn("[]*Row", "[]*example.com/m.Row");
+                }
+                tr.r.converters[0].product = tn("Vec<Row>", "alloc::vec::Vec<m::Row>");
+            },
+            want: vec![
+                own(
+                    "the converter parse's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                ),
+                own(
+                    "the converter parse's product has different names in different languages:\n  ., in a go registry: []*Row ([]*example.com/m.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<m::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                ),
+            ],
+        },
+        // Registries of one language name one type by each name, and where
+        // they name more, that is what declare gives.
+        DisagreementCase {
+            name: "a name of two types in one language",
+            edit: |tr| {
+                tr.z.types = vec![Type {
+                    dir: own("book"),
+                    description: own("A book."),
+                    r#type: tn("Sheet", "example.com/n.Sheet"),
+                    perturbations: Vec::new(),
+                }];
+                tr.a.flaws[0].description = own("Another loop.");
+            },
+            want: vec![own(
+                "the name Sheet names different types in go registries:\n  ., ./a and ./a-b: example.com/m.Sheet\n  ./z: example.com/n.Sheet\nA registry names each type by its own name, without its package's path and through any pointer, as every language does, so a language has one type of each name.\nRename one of the types, or make them one type. If the code has one type of the name already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
         DisagreementCase {
@@ -608,7 +721,7 @@ fn test_declare_disagreements() {
                 tr.ab.types.push(Type {
                     dir: own("loose"),
                     description: own("Loose."),
-                    go_type: own("example.com/m.Loose"),
+                    r#type: tn("Loose", "example.com/m.Loose"),
                     perturbations: Vec::new(),
                 });
                 tr.r.types[0].perturbations[0].owned = false;
@@ -616,14 +729,6 @@ fn test_declare_disagreements() {
                 tr.z.properties = vec![Property {
                     name: own("loops"),
                     description: own("Loops."),
-                }];
-                tr.r.converters = vec![Converter {
-                    name: own("parse"),
-                    description: own("Parses."),
-                    input: own("x"),
-                    product: own("y"),
-                    owned: true,
-                    ..Converter::default()
                 }];
             },
             want: vec![

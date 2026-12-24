@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": ".",
   "testFiles": [
@@ -34,13 +34,19 @@
     {
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",
-      "goType": "github.com/sdboyer/hypercase_test.Export",
+      "type": {
+        "name": "Export",
+        "path": "github.com/sdboyer/hypercase_test.Export"
+      },
       "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -48,8 +54,14 @@
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Script",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -86,8 +98,14 @@
     {
       "name": "repack",
       "description": "Repacks the unpacked export as a script, as its repack/ tree says.",
-      "input": "*github.com/sdboyer/hypercase_test.Unpacked",
-      "product": "github.com/sdboyer/hypercase_test.Script",
+      "input": {
+        "name": "Unpacked",
+        "path": "*github.com/sdboyer/hypercase_test.Unpacked"
+      },
+      "product": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -154,8 +172,14 @@
     {
       "name": "resolve",
       "description": "Resolves the parsed script, as its resolve/ tree says.",
-      "input": "*github.com/sdboyer/hypercase_test.Parsed",
-      "product": "*github.com/sdboyer/hypercase_test.Graph",
+      "input": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
+      "product": {
+        "name": "Graph",
+        "path": "*github.com/sdboyer/hypercase_test.Graph"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -195,8 +219,14 @@
     {
       "name": "unpack",
       "description": "Unpacks the export, as its unpack/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Export",
-      "product": "*github.com/sdboyer/hypercase_test.Unpacked",
+      "input": {
+        "name": "Export",
+        "path": "github.com/sdboyer/hypercase_test.Export"
+      },
+      "product": {
+        "name": "Unpacked",
+        "path": "*github.com/sdboyer/hypercase_test.Unpacked"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -227,7 +257,10 @@
     {
       "name": "evaluate",
       "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
-      "consumes": "*github.com/sdboyer/hypercase_test.Graph",
+      "consumes": {
+        "name": "Graph",
+        "path": "*github.com/sdboyer/hypercase_test.Graph"
+      },
       "corpora": [
         "export",
         "script"
@@ -293,7 +326,10 @@
     {
       "name": "list",
       "description": "Lists the files of the script's input view, with their bytes.",
-      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "consumes": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "corpora": [
         "export",
         "script"

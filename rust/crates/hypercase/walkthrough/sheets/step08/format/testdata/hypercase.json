@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "rust",
   "harness": "step08/format",
   "testFiles": [
@@ -27,7 +27,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step08::types::Sheet",
+      "type": {
+        "name": "Sheet",
+        "path": "step08::types::Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -57,8 +60,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "step08::types::Sheet",
-      "product": "sheet::Parsed",
+      "input": {
+        "name": "Sheet",
+        "path": "step08::types::Sheet"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "sheet::Parsed"
+      },
       "owned": false,
       "file": false,
       "corpora": [
@@ -84,7 +93,10 @@
     {
       "name": "format",
       "description": "Prints each formula back in canonical form.",
-      "consumes": "sheet::Parsed",
+      "consumes": {
+        "name": "Parsed",
+        "path": "sheet::Parsed"
+      },
       "corpora": [
         "sheet"
       ],

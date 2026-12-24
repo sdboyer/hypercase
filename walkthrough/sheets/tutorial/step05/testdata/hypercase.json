@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "lang": "go",
   "harness": "tutorial/step05",
   "testFiles": [
@@ -24,7 +24,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "io/fs.FS",
+      "consumes": {
+        "name": "fs.FS",
+        "path": "io/fs.FS"
+      },
       "corpora": [
         "sheet"
       ],

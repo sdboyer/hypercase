@@ -63,6 +63,14 @@ pub(super) fn sheet_type_in(dir: Name) -> Type<Sheet> {
     }
 }
 
+/// [`Sheet`] as a registry names it. Go: sheetName.
+pub(super) fn sheet_name() -> registry::TypeName {
+    registry::TypeName {
+        name: "Sheet".to_owned(),
+        path: std::any::type_name::<Sheet>().to_owned(),
+    }
+}
+
 /// [`Sheet`]'s declaration. Go: sheetType.
 pub(super) fn sheet_type() -> Type<Sheet> {
     sheet_type_in(Name::new("sheet"))
@@ -137,6 +145,7 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
             corpus_root: must_root(rel),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
+                r#type: sheet_name(),
                 ..registry::Type::default()
             }],
             ..Registry::default()

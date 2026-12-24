@@ -13,6 +13,7 @@ use crate::checks::{Case, CheckOf, RegisteredCheck};
 use crate::decl::{Error, Property};
 use crate::harness::NodeRun;
 use crate::internal::registry;
+use crate::regfile::type_name;
 use crate::register::{Registrations, refuse};
 use crate::run::{AnInput, Runner, and_list, call, indent};
 use crate::suite::{Ty, test_id, typed};
@@ -311,6 +312,12 @@ impl Registrations {
                     ));
                 }
             }
+        }
+        if let Some(p) = &e.predicate {
+            self.add_name(
+                p.consumes,
+                format!("the input of the hypothesis {}'s predicate", h.name),
+            );
         }
         self.checks.push(RegisteredCheck {
             name: h.name,
@@ -875,7 +882,7 @@ impl RegisteredHypothesis {
             property: self.property.name.as_str().to_owned(),
             predicate: self.predicate.as_ref().map(|p| registry::Predicate {
                 description: p.description.clone(),
-                consumes: p.consumes.name.to_owned(),
+                consumes: type_name(p.consumes),
                 corpora: r.predicate_corpora.get(name).cloned().unwrap_or_default(),
                 paths: r.predicate_paths.get(name).cloned().unwrap_or_default(),
             }),

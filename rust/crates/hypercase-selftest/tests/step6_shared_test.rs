@@ -529,7 +529,7 @@ fn test_root_check_corpus_types() {
         s.passes(&r);
         let two_types = disagree(
             &format!(
-                "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {GRID_TYPE}: \"A grid, in the script directory.\"\nAn archive's directory gives its type."
+                "the corpus directory script has two different corpus types:\n  .: Script ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: Grid ({GRID_TYPE}): \"A grid, in the script directory.\"\nAn archive's directory gives its type."
             ),
             &format!(
                 "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"

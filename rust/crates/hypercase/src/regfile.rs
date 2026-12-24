@@ -50,7 +50,7 @@ impl Runner {
             let mut rt = registry::Type {
                 dir: ct.dir.clone(),
                 description: ct.description.clone(),
-                go_type: go_type_name(ct.go_type),
+                r#type: type_name(ct.go_type),
                 perturbations: Vec::new(),
             };
             for tr in &ct.perturbations {
@@ -69,8 +69,8 @@ impl Runner {
             g.converters.push(registry::Converter {
                 name: l.name.clone(),
                 description: l.description.clone(),
-                input: go_type_name(l.input),
-                product: go_type_name(l.output),
+                input: type_name(l.input),
+                product: type_name(l.output),
                 owned: l.owned,
                 file: l.file,
                 corpora: self.corpora.get(&l.name).cloned().unwrap_or_default(),
@@ -83,9 +83,9 @@ impl Runner {
             if c.converter.is_some() {
                 continue;
             }
-            let mut consumes = go_type_name(c.consumes);
+            let mut consumes = type_name(c.consumes);
             if !c.corpus.is_empty() {
-                consumes = registry::RAW_INPUT.to_owned();
+                registry::RAW_INPUT.clone_into(&mut consumes.name);
             }
             g.suites.push(registry::Suite {
                 name: c.name.clone(),
@@ -149,12 +149,58 @@ pub(crate) fn flaw_names(ps: &[Flaw]) -> Vec<String> {
     ps.iter().map(|p| p.name.as_str().to_owned()).collect()
 }
 
-/// A type's name in a registry: [`std::any::type_name`]'s, which names
-/// the type by its crate's path and its name, so two crates' types of one
-/// name differ. Go: goTypeName, which names a Go type by its package's
-/// import path and its name.
-fn go_type_name(t: Ty) -> String {
-    t.name.to_owned()
+/// A type as a registry names it: by its own name, as [`own_name`] gives
+/// it, and by its path in full, [`std::any::type_name`]'s, which names the
+/// type by its crate's path and its name, so two crates' types of one name
+/// differ. Go: typeName, whose path is goTypePath's.
+pub(crate) fn type_name(t: Ty) -> registry::TypeName {
+    registry::TypeName {
+        name: own_name(t.name),
+        path: t.name.to_owned(),
+    }
+}
+
+/// A type's own name, as a registry names it, from `t`, the path
+/// [`std::any::type_name`] gives it: through any reference or raw pointer,
+/// its name as written, without its module's path, or, for a type with no
+/// name of its own, Rust's spelling of it with the path that qualifies each
+/// type in it left out, as `Vec<Row>` or `(String, Row)`. Go: ownName.
+pub(crate) fn own_name(mut t: &str) -> String {
+    while let Some(rest) = ["&mut ", "&", "*const ", "*mut "]
+        .iter()
+        .find_map(|p| t.strip_prefix(p))
+    {
+        t = rest;
+    }
+    unqualified(t)
+}
+
+/// `s`, a type's path as [`std::any::type_name`] spells it, less the path
+/// that qualifies each type in it, as in `alloc::vec::Vec`. A qualified
+/// type is a run of the characters of identifiers and `::`, ending in the
+/// type's name, so of each such run it keeps what follows the last `::`.
+/// Go: unqualified, of reflect's spelling, whose qualifiers end in a dot.
+fn unqualified(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(c) = rest.chars().next() {
+        if qualifier_char(c) {
+            let end = rest.find(|c| !qualifier_char(c)).unwrap_or(rest.len());
+            let run = &rest[..end];
+            out.push_str(run.rsplit("::").next().unwrap_or(run));
+            rest = &rest[end..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// Whether `c` is a character of an identifier, or of the `::` between a
+/// path's segments: a letter, a digit, `_` or `:`. Go: qualifierRune.
+fn qualifier_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == ':'
 }
 
 impl Runner {
@@ -257,3 +303,6 @@ impl Runner {
         }
     }
 }
+
+#[cfg(test)]
+mod regfile_test;

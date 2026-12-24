@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Head, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
-    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, find_fs,
+    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, TypeName, find_fs,
     has_test_file, one_match, parse, path_of, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
@@ -335,6 +335,24 @@ fn test_marshal_indent() {
     );
 }
 
+/// A type of a name and a path.
+fn tn(name: &str, path: &str) -> TypeName {
+    TypeName {
+        name: name.to_owned(),
+        path: path.to_owned(),
+    }
+}
+
+/// [`parse_now`]'s corpus type.
+fn sheet() -> TypeName {
+    tn("Sheet", "example.com/m.Sheet")
+}
+
+/// The type [`parse_now`]'s parse makes.
+fn parsed() -> TypeName {
+    tn("Parsed", "*example.com/m.Parsed")
+}
+
 /// A registry of today's format that the update could have written, of the
 /// workspace's root package, with a test of each kind, and paths and output
 /// declarations of each kind [`parse`] checks. Go: parseNow.
@@ -348,12 +366,17 @@ fn parse_now() -> Registry {
         corpus: corpus.to_owned(),
         converters: strs(converters),
     };
-    let converter = |name: &str, corpus: &str, paths: Vec<Path>| Converter {
-        name: name.to_owned(),
-        corpora: strs(&[corpus]),
-        paths,
-        ..Converter::default()
-    };
+    let converter =
+        |name: &str, (input, product): (TypeName, TypeName), corpus: &str, paths: Vec<Path>| {
+            Converter {
+                name: name.to_owned(),
+                input,
+                product,
+                corpora: strs(&[corpus]),
+                paths,
+                ..Converter::default()
+            }
+        };
     Registry {
         lang: LANG.rust.to_owned(),
         harness: pkg_at("."),
@@ -368,7 +391,7 @@ fn parse_now() -> Registry {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "example.com/m.Sheet".to_owned(),
+            r#type: tn("Sheet", "example.com/m.Sheet"),
             perturbations: vec![
                 Perturbation {
                     name: "renamed".to_owned(),
@@ -392,7 +415,7 @@ fn parse_now() -> Registry {
             Suite {
                 name: "calc".to_owned(),
                 description: "Runs calc.".to_owned(),
-                consumes: RAW_INPUT.to_owned(),
+                consumes: tn(RAW_INPUT, type_name::<View>()),
                 corpora: strs(&["sheet"]),
                 paths: vec![path("sheet", &[])],
                 probe: Some(true),
@@ -405,7 +428,7 @@ fn parse_now() -> Registry {
             Suite {
                 name: "evaluate".to_owned(),
                 description: "Evaluates.".to_owned(),
-                consumes: "*example.com/m.Graph".to_owned(),
+                consumes: tn("Graph", "*example.com/m.Graph"),
                 corpora: strs(&["sheet", "csv"]),
                 paths: vec![
                     path("sheet", &["resolve", "parse"]),
@@ -422,15 +445,30 @@ fn parse_now() -> Registry {
         converters: vec![
             Converter {
                 outputs: vec![out("error.txt", "Why it fails.", INPUTS_ALL)],
-                ..converter("parse", "sheet", vec![path("sheet", &[])])
+                ..converter(
+                    "parse",
+                    (sheet(), parsed()),
+                    "sheet",
+                    vec![path("sheet", &[])],
+                )
             },
-            converter("resolve", "sheet", vec![path("sheet", &["parse"])]),
+            converter(
+                "resolve",
+                (parsed(), tn("Graph", "*example.com/m.Graph")),
+                "sheet",
+                vec![path("sheet", &["parse"])],
+            ),
             // A product file's pattern may match error.txt: no product file
             // is a case's error.txt.
             Converter {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
-                ..converter("import", "csv", vec![path("csv", &[])])
+                ..converter(
+                    "import",
+                    (tn("CSV", "example.com/m.CSV"), sheet()),
+                    "csv",
+                    vec![path("csv", &[])],
+                )
             },
         ],
         properties: vec![Property {
@@ -445,7 +483,7 @@ fn parse_now() -> Registry {
                     property: "circular".to_owned(),
                     predicate: Some(Predicate {
                         description: "Finds a cycle.".to_owned(),
-                        consumes: "*example.com/m.Parsed".to_owned(),
+                        consumes: parsed(),
                         corpora: strs(&["sheet", "csv"]),
                         paths: vec![path("sheet", &["parse"]), path("csv", &["parse", "import"])],
                     }),
@@ -563,6 +601,20 @@ const BY_HAND: &[ByHand] = &[
     ByHand {
         edit: |r| r.test_files = strs(&["tests/x.rs", "tests/x.rs"]),
         want: "it is not a registry: the registry records the test file pattern tests/x.rs twice, where it records each once",
+    },
+    ByHand {
+        edit: |r| r.converters[0].input.name = String::new(),
+        want: r#"the registry names the type "", of the path "example.com/m.CSV", where a registry names each type by its name and its path"#,
+    },
+    ByHand {
+        edit: |r| r.suites[1].consumes.path = String::new(),
+        want: r#"the registry names the type "Graph", of the path "", where"#,
+    },
+    // A type reached through a pointer and the same type without one are
+    // two types of one name.
+    ByHand {
+        edit: |r| r.suites[1].consumes.path = "example.com/m.Graph".to_owned(),
+        want: "the registry names two types Graph, example.com/m.Graph and *example.com/m.Graph, where a language has one type of each name",
     },
     ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
@@ -837,7 +889,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "dae17117a971ce9011e1ea0b8b0f31971b0b68f7165b99b8df28da2646b932a6";
+const KEYS_SUM: &str = "04acafbda505315b68ea50655e793f076c2198cf4670931e05bc9321b885cba4";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -1147,9 +1199,9 @@ fn test_corpus_root() {
 /// type. A suite over a corpus type declares nothing.
 #[test]
 fn test_declarations() {
-    let suite = |name: &str, consumes: &str, corpora: &[&str]| Suite {
+    let suite = |name: &str, consumes: TypeName, corpora: &[&str]| Suite {
         name: name.to_owned(),
-        consumes: consumes.to_owned(),
+        consumes,
         corpora: strs(corpora),
         ..Suite::default()
     };
@@ -1165,9 +1217,9 @@ fn test_declarations() {
             },
         ],
         suites: vec![
-            suite("count", RAW_INPUT, &["csv"]),
-            suite("evaluate", "example.com/m.Sheet", &["sheet", "book"]),
-            suite("tally", RAW_INPUT, &["loose"]),
+            suite("count", tn(RAW_INPUT, type_name::<View>()), &["csv"]),
+            suite("evaluate", sheet(), &["sheet", "book"]),
+            suite("tally", tn(RAW_INPUT, type_name::<View>()), &["loose"]),
         ],
         ..Registry::default()
     };
@@ -1847,14 +1899,6 @@ fn test_test_files_as_cargo_finds_them() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-
-/// [`RAW_INPUT`] is the name [`type_name`] gives the raw input view's type,
-/// as every type a registry names is named: a suite over [`View`] records
-/// it. Go's RawInput is the name Go's hypercase gives fs.FS.
-#[test]
-fn test_raw_input() {
-    assert_eq!(RAW_INPUT, type_name::<View>());
 }
 
 /// TestVariantFlaws: a perturbation's variant states what the perturbation

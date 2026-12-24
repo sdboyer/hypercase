@@ -48,7 +48,10 @@ fn test_outcome_format() {
         ("failed\n", failed(None, &[], &[])),
         ("failed div-zero\n", failed(Some("div-zero"), &[], &[])),
         ("passed\ncodes S201\n", passed(None, &["S201"], &[])),
-        ("passed\ncodes S101 S201\n", passed(None, &["S101", "S201"], &[])),
+        (
+            "passed\ncodes S101 S201\n",
+            passed(None, &["S101", "S201"], &[]),
+        ),
         (
             "failed div-zero\ncodes S201\n",
             failed(Some("div-zero"), &["S201"], &[]),
@@ -201,10 +204,19 @@ fn test_outcome_refused() {
             "passed\nreads circular\ncodes S1\n",
             r#"the outcome line "codes S1" is not one"#,
         ),
-        ("passed\nreads dangling circular\n", "circular follows dangling"),
-        ("passed\nreads Circular\n", r#""Circular" is no flaw's name"#),
+        (
+            "passed\nreads dangling circular\n",
+            "circular follows dangling",
+        ),
+        (
+            "passed\nreads Circular\n",
+            r#""Circular" is no flaw's name"#,
+        ),
         ("passed\nreads\n", r#""" is no flaw's name"#),
-        ("passed\nnotes x\n", r#"the outcome line "notes x" is not one"#),
+        (
+            "passed\nnotes x\n",
+            r#"the outcome line "notes x" is not one"#,
+        ),
         ("panicked now\n", "panicked has no detail"),
         (
             "panicked\ncodes S1\n",

@@ -175,12 +175,15 @@ type Flaw struct {
 
 // A Type is a node of the type graph: a corpus type, a stage some converter
 // reaches or some test consumes, or the raw input view of a suite's
-// corpus.
+// corpus. A type that more than one language names is one node.
 type Type struct {
-	// ID names the node: its Go type, or, for a raw input view,
-	// raw:<corpus>.
-	ID     string `json:"id"`
-	GoType string `json:"goType"`
+	// ID names the node: its type's name, as a registry names it in every
+	// language, or, for a raw input view, raw:<corpus>.
+	ID string `json:"id"`
+	// Paths are the type's path in each language whose registries name it,
+	// by language: for a raw input view, in each language whose suites
+	// over its corpus consume it.
+	Paths []TypePath `json:"paths"`
 	// Corpus is the corpus directory of a corpus type or a raw input view,
 	// or "" for a stage.
 	Corpus string `json:"corpus"`
@@ -197,6 +200,13 @@ type Type struct {
 	// Packages are those that register a corpus type, by directory. No
 	// package owns a type.
 	Packages []string `json:"packages"`
+}
+
+// A TypePath is a type's path in one language, as that language's
+// registries record it.
+type TypePath struct {
+	Lang string `json:"lang"`
+	Path string `json:"path"`
 }
 
 // Kinds of test.
@@ -233,9 +243,6 @@ type Test struct {
 	Consumes string `json:"consumes,omitempty"`
 	From     string `json:"from,omitempty"`
 	To       string `json:"to,omitempty"`
-	// GoType is the Go type a suite consumes, or a converter's input and
-	// product as input -> product.
-	GoType string `json:"goType"`
 	// File records a file converter, whose product is committed under
 	// ProductDir, via/<converter>/<lang>/.
 	File       bool   `json:"file"`

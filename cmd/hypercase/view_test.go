@@ -25,6 +25,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
@@ -378,10 +379,10 @@ func TestViewCorpusDirRefused(t *testing.T) {
 			r.Suites[0].Corpora, r.Suites[0].Paths = []string{dir}, []registry.Path{{Corpus: dir}}
 		}, `the suite calc runs over the corpus "Sheet", where a corpus's directory has a name that follows the naming rule`},
 		{"Sheet", func(r *registry.Registry, dir string) {
-			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
 		}, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule`},
 		{"checks", func(r *registry.Registry, dir string) {
-			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
 		}, `the corpus type example.com/m.Sheet declares the directory "checks", where`},
 	} {
 		reg := moduleRegistry()
@@ -423,10 +424,10 @@ func TestViewDeterministic(t *testing.T) {
 
 // Go types of the odd module: its corpus type, and the two stages a cycle
 // of converters goes between.
-const (
-	oddSheet = "sheets.example.com/m.Sheet"
-	oddA     = "example.com/m.A"
-	oddB     = "example.com/m.B"
+var (
+	oddSheet = registry.TypeName{Name: "Sheet", Path: "sheets.example.com/m.Sheet"}
+	oddA     = registry.TypeName{Name: "A", Path: "example.com/m.A"}
+	oddB     = registry.TypeName{Name: "B", Path: "example.com/m.B"}
 )
 
 // oddModule makes a repository whose corpus holds what the registries don't
@@ -442,12 +443,12 @@ const (
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg = consuming(reg, oddSheet)
 	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
-	converter := func(name, from, to string, before ...string) registry.Converter {
+	converter := func(name string, from, to registry.TypeName, before ...string) registry.Converter {
 		return registry.Converter{
-			Name: name, Description: "Converters " + from + ".", Input: from, Product: to, Owned: true,
+			Name: name, Description: "Converters " + from.Name + ".", Input: from, Product: to, Owned: true,
 			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
@@ -484,14 +485,14 @@ func oddModule(t *testing.T) *gittest.Repo {
 func TestViewOdd(t *testing.T) {
 	t.Parallel()
 	m := model(t, oddModule(t), "")
-	if len(m.Corpora) != 1 || m.Corpora[0].Type != oddSheet {
+	if len(m.Corpora) != 1 || m.Corpora[0].Type != oddSheet.Name {
 		t.Errorf("the corpora are %+v, want one, sheet, of the type %s", m.Corpora, oddSheet)
 	}
 	depths := map[string]int{}
 	for _, ty := range m.Types {
 		depths[ty.ID] = ty.Depth
 	}
-	if want := map[string]int{oddA: 2, oddB: 1, oddSheet: 0}; !reflect.DeepEqual(depths, want) {
+	if want := map[string]int{oddA.Name: 2, oddB.Name: 1, oddSheet.Name: 0}; !reflect.DeepEqual(depths, want) {
 		t.Errorf("the types' depths are %v, want %v", depths, want)
 	}
 	fails := map[string]bool{}
@@ -550,6 +551,73 @@ func TestViewOdd(t *testing.T) {
 		"testdata/sheet/past-end.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
 
+// TestViewTypesAcrossLanguages: registries of two languages that name a
+// type alike give the type graph one node, whose paths are each language's
+// own, by language: a corpus type, Sheet, a stage that Go's parse makes by
+// pointer and Rust's by value, Parsed, and the raw input view of
+// testdata/csv/, which each language's export consumes. Each language's
+// tests consume and go between the nodes by their names.
+func TestViewTypesAcrossLanguages(t *testing.T) {
+	t.Parallel()
+	sheet := registry.TypeName{Name: "Sheet", Path: "example.com/m.Sheet"}
+	parsed := registry.TypeName{Name: "Parsed", Path: "*example.com/m.Parsed"}
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{}}}
+	reg.Converters = []registry.Converter{{
+		Name: "parse", Description: "Parses a sheet.", Input: sheet, Product: parsed, Owned: true,
+		Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}},
+		Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
+	}}
+	reg.Suites = []registry.Suite{
+		{Name: "calc", Description: "Runs calc.", Consumes: parsed, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(false), Outputs: []registry.Output{}},
+		{Name: "export", Description: "Exports a CSV.", Consumes: rawInput, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}},
+	}
+	rust := reg
+	rust.Lang, rust.RootPackage = "rust", false
+	rust.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Name: "Sheet", Path: "m::Sheet"}, Perturbations: []registry.Perturbation{}}}
+	rust.Converters = slices.Clone(reg.Converters)
+	rust.Converters[0].Input, rust.Converters[0].Product = rust.Types[0].Type, registry.TypeName{Name: "Parsed", Path: "m::Parsed"}
+	rust.Suites = slices.Clone(reg.Suites)
+	rust.Suites[0].Consumes = rust.Converters[0].Product
+	rust.Suites[1].Consumes = registry.TypeName{Name: registry.RawInput, Path: "hypercase::archive::fs::View"}
+	rp, err := root.ParsePkg("r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rust.Harness, rust.TestFiles = rp, []string{"tests/[^.]*.rs"}
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n"})
+	files["testdata/hypercase.json"] = regAt(".", reg)
+	files["r/tests/corpus.rs"] = "// The Rust harness.\n"
+	files["r/testdata/hypercase.json"] = string(rust.Marshal())
+	files["testdata/csv/one.txtar"] = "A CSV.\n-- in/csv/a.csv --\n1\n"
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	var types []string
+	for _, ty := range m.Types {
+		s := fmt.Sprintf("%s, depth %d:", ty.ID, ty.Depth)
+		for _, p := range ty.Paths {
+			s += " " + p.Lang + " " + p.Path + ";"
+		}
+		types = append(types, s)
+	}
+	if want := []string{
+		"Sheet, depth 0: go example.com/m.Sheet; rust m::Sheet;",
+		"raw:csv, depth 0: go io/fs.FS; rust hypercase::archive::fs::View;",
+		"Parsed, depth 1: go *example.com/m.Parsed; rust m::Parsed;",
+	}; !reflect.DeepEqual(types, want) {
+		t.Errorf("the types are\n%s\nwant\n%s", strings.Join(types, "\n"), strings.Join(want, "\n"))
+	}
+	var tests []string
+	for _, c := range m.Tests {
+		tests = append(tests, fmt.Sprintf("%s %s%s -> %s", c.Name, c.Consumes, c.From, c.To))
+	}
+	if want := []string{"calc/go Parsed -> ", "calc/rust Parsed -> ", "export/go raw:csv -> ", "export/rust raw:csv -> ", "parse/go Sheet -> Parsed", "parse/rust Sheet -> Parsed"}; !reflect.DeepEqual(tests, want) {
+		t.Errorf("the tests are %q, want %q", tests, want)
+	}
+	checkReferences(t, m)
+}
+
 // TestViewOneTypeTwoCorpora: two packages' registries that give one Go
 // type as the corpus type of two corpora, which no package's own
 // registration can, give one type node, of the corpus first by directory,
@@ -559,11 +627,11 @@ func TestViewOdd(t *testing.T) {
 func TestViewOneTypeTwoCorpora(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = regAt(".", reg)
@@ -580,10 +648,10 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	for _, c := range m.Corpora {
 		corpora = append(corpora, c.Name+" of "+c.Type)
 	}
-	if want := []string{oddSheet + " of sheet"}; !reflect.DeepEqual(types, want) {
+	if want := []string{oddSheet.Name + " of sheet"}; !reflect.DeepEqual(types, want) {
 		t.Errorf("the types are %q, want %q", types, want)
 	}
-	if want := []string{"sheet of " + oddSheet, "sheet2 of "}; !reflect.DeepEqual(corpora, want) {
+	if want := []string{"sheet of " + oddSheet.Name, "sheet2 of "}; !reflect.DeepEqual(corpora, want) {
 		t.Errorf("the corpora are %q, want %q", corpora, want)
 	}
 	checkReferences(t, m)
@@ -890,7 +958,7 @@ func TestViewLockFile(t *testing.T) {
 // says, since a converter is claimed by the package that owns it.
 func TestViewUsedConverter(t *testing.T) {
 	t.Parallel()
-	const sheet2 = "example.com/m.Sheet2"
+	sheet2 := registry.TypeName{Name: "Sheet2", Path: "example.com/m.Sheet2"}
 	used := func(corpus string, before ...string) registry.Converter {
 		return registry.Converter{
 			Name: "resolve", Description: "Resolves a sheet.", Input: oddSheet, Product: oddA,
@@ -899,12 +967,12 @@ func TestViewUsedConverter(t *testing.T) {
 		}
 	}
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Converters = []registry.Converter{used("sheet")}
 	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Perturbations: []registry.Perturbation{}}}
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: sheet2, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{}
 	other.Converters = []registry.Converter{
 		{

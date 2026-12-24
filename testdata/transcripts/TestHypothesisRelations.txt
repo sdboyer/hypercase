@@ -37,9 +37,9 @@ $ go test  # hyp-no-descriptions
                   "predicate": {
         -           "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
         +           "description": "",
-                    "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
-                    "corpora": [
-                      "cells"
+                    "consumes": {
+                      "name": "HypParsed",
+                      "path": "*github.com/sdboyer/hypercase_test.HypParsed"
           ...
                       "p": "",
                       "antiP": "",

@@ -11,12 +11,20 @@ use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
 use crate::archive::{InputId, TestId, View};
 use crate::internal::diff;
-use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type};
+use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type, TypeName};
 use crate::internal::view::{
     self, Excerpt, FILE_RANGES_ONLY, FindingsChange, Inputs, InputsMap, KIND_GAP, KIND_OUTCOME,
     KINDS, LINE_ADD, LINE_CTX, LINE_DEL, LINE_SKIP, LINE_UNALIGNED, Line, MARK_GAP, Segment,
 };
 use crate::toolchain::LANG;
+
+/// A type of a name and a path.
+fn tn(name: &str, path: &str) -> TypeName {
+    TypeName {
+        name: name.to_owned(),
+        path: path.to_owned(),
+    }
+}
 
 /// Go: TestViewKinds. The view's kinds begin with every rank the report
 /// names, by the names the report gives them, in its order, so a member
@@ -149,13 +157,13 @@ fn test_view_changes() {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..Type::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
             description: "Parses the sheet.".to_owned(),
-            consumes: "a.Sheet".to_owned(),
+            consumes: tn("Sheet", "a.Sheet"),
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -338,13 +346,13 @@ fn test_view_compares() {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: tn("Sheet", "a.Sheet"),
             ..Type::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
             description: "Parses the sheet.".to_owned(),
-            consumes: "a.Sheet".to_owned(),
+            consumes: tn("Sheet", "a.Sheet"),
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
                 corpus: "sheet".to_owned(),

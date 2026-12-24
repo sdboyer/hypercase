@@ -132,7 +132,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 	reg := string(s.read("testdata/hypercase.json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
-		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
+		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"name\": \"HypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.HypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
 		"{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }",
 		"{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,",
@@ -395,7 +395,7 @@ func TestHypothesisFailures(t *testing.T) {
 	s.edit("testdata/cells/missing.txtar", "state circular of a sheet whose formulas make no cycle", insert(archive.Properties, "circular\n", "out/"))
 	s.fails(s.normal("hyp"), "the hypothesis circular fails: its sources disagree:\n  cells/missing states circular, and the predicate through parse says neither\n")
 	s.edit("testdata/cells/missing.txtar", "take the statement back", drop(archive.Properties))
-	s.fails(s.normal("hyp-predicate-unreached"), "the predicate of the hypothesis circular consumes *hypercase_test.hypError, which no registered corpus type reaches.")
+	s.fails(s.normal("hyp-predicate-unreached"), "the predicate of the hypothesis circular consumes *hypercase_test.HypError, which no registered corpus type reaches.")
 
 	s.passes(s.update("hyp-predicate-cells"))
 	s.cat(circularFindings)
@@ -500,7 +500,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	}{
 		{"\"converters\": [\n            \"parse\"\n          ]", "\"converters\": []", 1}, // show's path
 		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
-		{"\"consumes\": \"" + registry.RawInput + "\"", "\"consumes\": \"github.com/sdboyer/hypercase_test.Cells\"", 1}, // count's input
+		{"\"consumes\": {\n        \"name\": \"" + registry.RawInput + "\",\n        \"path\": \"io/fs.FS\"", "\"consumes\": {\n        \"name\": \"Cells\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Cells\"", 1}, // count's input
 	} {
 		if n := bytes.Count(stale, []byte(edit.old)); n != edit.n {
 			t.Fatalf("./b's registry holds %d of %s, not %d:\n%s", n, edit.old, edit.n, reg)

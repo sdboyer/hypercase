@@ -32,7 +32,7 @@ $ rm b/x_test.go  # remove the excluded file
 $ edit b/corpus_test.go  # restore b's tests
 $ edit b/testdata/hypercase.json  # a registry from a later hypercase
 $ go test  # pkg-a
-    b/testdata/hypercase.json can't be read: it holds format 19, and this hypercase reads format 18, so the run can't tell which corpus root it records, or the update that writes it.
+    b/testdata/hypercase.json can't be read: it holds format 20, and this hypercase reads format 19, so the run can't tell which corpus root it records, or the update that writes it.
         Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

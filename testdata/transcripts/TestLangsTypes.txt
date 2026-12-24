@@ -1,0 +1,120 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # langs-types
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+PASS
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit r/testdata/hypercase.json  # the registry the other language's update writes for its harness
+$ go test  # langs-types
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+PASS
+$ edit r/testdata/hypercase.json  # the other language's registry, which names script's type Scripts
+$ go test  # langs-types
+    the registries of the module-root corpus disagree: the corpus directory script has corpus types of different names in different languages:
+          ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script)
+          ./r, in a rust registry: Scripts (hypercase_selftest::fixtures::Scripts)
+        An archive's directory gives its type, which every language names alike.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+FAIL
+[exit 1]
+$ edit r/testdata/hypercase.json  # the other language's registry, which describes script's type otherwise
+$ go test  # langs-types
+    the registries of the module-root corpus disagree: the corpus type Script, of testdata/script/, has different descriptions in different languages:
+          ., in a go registry, as github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          ./r, in a rust registry, as hypercase_selftest::fixtures::Script: "Scripts, in the other language."
+        Every language reads the same archives, so the type has one description.
+        Describe the type alike in every language. If the code describes it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+FAIL
+[exit 1]
+$ edit r/testdata/hypercase.json  # the other language's registry, which runs a suite over script's raw input view, and declares no corpus type
+$ go test  # langs-types
+    the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
+          ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          ./r, in a rust registry: the raw input view, fs.FS, which a suite's Corpus names
+        An archive's directory gives its type.
+        A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+FAIL
+[exit 1]
+$ edit r/testdata/hypercase.json  # the other language's registry, which gives format the input Graph
+$ go test  # langs-types
+    the registries of the module-root corpus disagree: the suite format's input has different names in different languages:
+          ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)
+          ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)
+        A test of one name is one test, which each language runs, so its input has one name.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+FAIL
+[exit 1]
+$ edit r/testdata/hypercase.json  # the other language's registry, which gives parse the input Grid and the product Graph
+$ go test  # langs-types
+    the registries of the module-root corpus disagree: the converter parse's input has different names in different languages:
+          ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script)
+          ./r, in a rust registry: Grid (hypercase_selftest::fixtures::converters::Grid)
+        A test of one name is one test, which each language runs, so its input has one name.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    the registries of the module-root corpus disagree: the converter parse's product has different names in different languages:
+          ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)
+          ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)
+        A test of one name is one test, which each language runs, so its product has one name.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    what ran, in order:
+        parse ran on once
+        format's probe ran
+        format ran on once
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/once
+            --- PASS: TestCorpus/script/once/format
+            --- PASS: TestCorpus/script/once/parse
+FAIL
+[exit 1]

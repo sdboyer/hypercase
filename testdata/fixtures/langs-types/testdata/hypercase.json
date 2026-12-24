@@ -1,0 +1,136 @@
+{
+  "format": 19,
+  "lang": "go",
+  "harness": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "type": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [
+    {
+      "name": "parse",
+      "description": "Parses the script, as its parse/ tree says.",
+      "input": {
+        "name": "Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the converter has no product for the input.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the converter writes to stderr.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "format",
+      "description": "Does what the input's format/ tree says, from the stage it consumes.",
+      "consumes": {
+        "name": "Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "?.txt",
+          "description": "A file the input's instructions name with one letter.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "archive.txt",
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "dir.txt",
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "error.txt",
+          "description": "The error the input's instructions give.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the input's instructions write to stderr.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "What the input's instructions write to stdout.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "trail.txt",
+          "description": "The trail of the parsed script, as the suite received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "The values the input's instructions give.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

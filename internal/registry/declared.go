@@ -45,9 +45,26 @@ type Declared struct {
 	// Tests are the tests the registries list: each suite, and each
 	// converter a package owns or only uses, by ID, each once.
 	Tests []Test
+	// Types are the types the registries name, by name, each once, with
+	// its path in each language whose registries name it.
+	Types []NamedType
 
 	tests   map[archive.TestID]int // Tests' indexes, by ID
 	corpora map[string]int         // Corpora's indexes, by directory
+}
+
+// A NamedType is a type the registries name, as [TypeName.Name] names it,
+// and its path in each language whose registries name it, by language: a
+// language has one type of each name.
+type NamedType struct {
+	Name  string
+	Paths []LangPath
+}
+
+// A LangPath is a type's path in one language, as [TypeName.Path] gives it.
+type LangPath struct {
+	Lang string
+	Path string
 }
 
 // A Listed is an entry that one or more registries list alike, and the
@@ -181,6 +198,16 @@ func (d *Declared) Corpus(dir string) *Corpus {
 	return nil
 }
 
+// Paths returns the paths in each language of the type of a name, by
+// language, or nil where the registries name none.
+func (d *Declared) Paths(name string) []LangPath {
+	i, ok := slices.BinarySearchFunc(d.Types, name, func(t NamedType, n string) int { return cmp.Compare(t.Name, n) })
+	if !ok {
+		return nil
+	}
+	return d.Types[i].Paths
+}
+
 // Flaw returns the flaw of a name, and whether the registries list one.
 func (d *Declared) Flaw(name string) (Flaw, bool) {
 	i, ok := slices.BinarySearchFunc(d.Flaws, name, func(l Listed[Flaw], n string) int { return cmp.Compare(l.Entry.Name, n) })
@@ -282,16 +309,24 @@ func ReadDeclared(fsys fs.FS, r root.CorpusRoot) (*Declared, error) {
 //   - that every registry records one update variable. Where they record
 //     two or more, that is the one disagreement it gives, since the fix of
 //     every other names the update;
+//   - that each type name names one type in each language, by one path.
+//     Where one names more, those are the disagreements it gives, since
+//     every other compares types by their names;
 //   - that each test, by its name and language, belongs to one package:
 //     as a suite or a converter it owns, or, to every package that uses
 //     it together, as a converter no package owns;
 //   - that each corpus directory has one corpus type, or is the corpus of
-//     suites over the raw input view;
+//     suites over the raw input view: in each language, one entry, and
+//     across languages, one name and one description, since every
+//     language reads the same archives. Perturbations are each language's
+//     own;
 //   - that each perturbation of a corpus type, in the language of each
 //     registry that lists it, is owned by one package of that language;
 //   - that each flaw, and each property, has one entry;
 //   - that every registry that owns or uses a converter lists it alike,
-//     but for whether it owns it, its corpora and its paths.
+//     but for whether it owns it, its corpora and its paths;
+//   - that a suite, and a converter, of one name in more than one language
+//     goes between types of the same names in each.
 func Declare(s *Set) (*Declared, error) {
 	if e := updateVars(s.Regs); e != nil {
 		return nil, Disagreements{e}
@@ -308,6 +343,9 @@ func Declare(s *Set) (*Declared, error) {
 	if d.UpdateVar != "" {
 		update = d.UpdateVar + "=1 go test ./..."
 	}
+	if es := d.declareTypes(update); len(es) > 0 {
+		return nil, es
+	}
 	stale := fmt.Sprintf("If they register one declaration already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
 	var es Disagreements
 	es = append(es, d.declareTests()...)
@@ -322,10 +360,62 @@ func Declare(s *Set) (*Declared, error) {
 		es = append(es, entriesDiffer("property", name, d.Properties, func(p Property) string { return p.Name }, func(p Property) string { return p.Description }, stale))
 	}
 	es = append(es, d.converterEntries(stale)...)
+	es = append(es, d.testTypes(update)...)
 	if len(es) > 0 {
 		return nil, es
 	}
 	return d, nil
+}
+
+// declareTypes lists the types the registries name, each with its path in
+// each language, and refuses each name that registries of one language
+// give more than one path: registration refuses two types of one name in a
+// package, and so do the readers across a language's packages. update is
+// the update's command, or the update named.
+func (d *Declared) declareTypes(update string) Disagreements {
+	type key struct{ name, lang string }
+	paths := map[key][]string{}           // in the order the packages first give them
+	pkgs := map[key]map[string][]string{} // path → the packages whose registries give it
+	for _, g := range d.Regs {
+		for _, n := range g.Registry.TypeNames() {
+			k := key{n.Name, g.Registry.Lang}
+			if pkgs[k] == nil {
+				pkgs[k] = map[string][]string{}
+			}
+			if !slices.Contains(paths[k], n.Path) {
+				paths[k] = append(paths[k], n.Path)
+			}
+			if ps := pkgs[k][n.Path]; len(ps) == 0 || ps[len(ps)-1] != pkgName(g.Package) {
+				pkgs[k][n.Path] = append(ps, pkgName(g.Package))
+			}
+		}
+	}
+	keys := slices.SortedFunc(maps.Keys(paths), func(a, b key) int { return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.lang, b.lang)) })
+	var es Disagreements
+	for _, k := range keys {
+		if len(paths[k]) < 2 {
+			continue
+		}
+		var lines []string
+		for _, p := range paths[k] {
+			lines = append(lines, fmt.Sprintf("  %s: %s", andList(pkgs[k][p]), p))
+		}
+		es = append(es, &Disagreement{
+			Fact: fmt.Sprintf("the name %s names different types in %s registries:\n%s\nA registry names each type by its own name, without its package's path and through any pointer, as every language does, so a language has one type of each name.", k.name, k.lang, strings.Join(lines, "\n")),
+			Fix:  fmt.Sprintf("Rename one of the types, or make them one type. If the code has one type of the name already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+		})
+	}
+	if len(es) > 0 {
+		return es
+	}
+	for _, k := range keys {
+		if i := len(d.Types) - 1; i < 0 || d.Types[i].Name != k.name {
+			d.Types = append(d.Types, NamedType{Name: k.name})
+		}
+		t := &d.Types[len(d.Types)-1]
+		t.Paths = append(t.Paths, LangPath{Lang: k.lang, Path: paths[k][0]})
+	}
+	return nil
 }
 
 // updateVars refuses registries that record different update variables.
@@ -476,19 +566,25 @@ func pkgsAs(pkgs []string, kind string) string {
 // declareCorpora lists the corpus directories, each with its corpus type
 // and its perturbations, and refuses each directory whose registries give
 // it two different types, and each perturbation, in a language, that no
-// package of that language owns, or that more than one does. update is
-// the update's command, or the update named, and stale what the fix of
-// two entries that differ says of a registry that is stale.
+// package of that language owns, or that more than one does. In one
+// language, every registry that declares a directory declares it alike;
+// across languages, the corpus type's name and description are alike, and
+// its path and its perturbations are each language's own. update is the
+// update's command, or the update named, and stale what the fix of two
+// entries that differ says of a registry that is stale.
 func (d *Declared) declareCorpora(update, stale string) Disagreements {
-	// An entry is one way the registries declare a directory: its words,
-	// as the disagreement shows them, its type, nil for the raw input
-	// view, and the packages whose registries declare it so.
+	// An entry is one way the registries of a language declare a
+	// directory: its words, as the disagreement shows them, its type, nil
+	// for the raw input view, and the packages whose registries declare it
+	// so.
 	type entry struct {
+		lang  string
 		words string
 		typ   *Type
 		pkgs  []root.Pkg
 	}
-	byDir := map[string][]*entry{} // each in the order the packages first declare it
+	byDir := map[string][]*entry{}  // each in the order the packages first declare it
+	pkgs := map[string][]root.Pkg{} // the packages whose registries declare each directory
 	type trKey struct {
 		dir string
 		id  archive.InputID
@@ -499,24 +595,28 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	}
 	owners := map[trKey][]owner{} // each perturbation a registry lists, in a language → the packages that own it
 	for _, g := range d.Regs {
+		lang := g.Registry.Lang
 		for _, dc := range g.Registry.Declarations() {
 			words := rawEntry
 			if dc.Type != nil {
 				words = typeEntry(*dc.Type)
 			}
-			i := slices.IndexFunc(byDir[dc.Dir], func(e *entry) bool { return e.words == words })
+			i := slices.IndexFunc(byDir[dc.Dir], func(e *entry) bool { return e.lang == lang && e.words == words })
 			if i < 0 {
-				byDir[dc.Dir] = append(byDir[dc.Dir], &entry{words: words, typ: dc.Type})
+				byDir[dc.Dir] = append(byDir[dc.Dir], &entry{lang: lang, words: words, typ: dc.Type})
 				i = len(byDir[dc.Dir]) - 1
 			}
 			e := byDir[dc.Dir][i]
 			if len(e.pkgs) == 0 || e.pkgs[len(e.pkgs)-1] != g.Package {
 				e.pkgs = append(e.pkgs, g.Package)
 			}
+			if ps := pkgs[dc.Dir]; len(ps) == 0 || ps[len(ps)-1] != g.Package {
+				pkgs[dc.Dir] = append(ps, g.Package)
+			}
 		}
 		for _, ct := range g.Registry.Types {
 			for _, tr := range ct.Perturbations {
-				k := trKey{ct.Dir, archive.PerturbationID(tr.Name, g.Registry.Lang)}
+				k := trKey{ct.Dir, archive.PerturbationID(tr.Name, lang)}
 				if _, ok := owners[k]; !ok {
 					owners[k] = nil
 				}
@@ -526,24 +626,56 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 			}
 		}
 	}
+	// twoTypes is the disagreement of entries of a directory that give it
+	// two different types, each shown by how lines shows it.
+	twoTypes := func(dir string, entries []*entry, line func(e *entry) string) *Disagreement {
+		var lines []string
+		raw := false
+		for _, e := range entries {
+			lines = append(lines, "  "+line(e))
+			raw = raw || e.typ == nil
+		}
+		fix := "Declare the type once, in a package the others import, and register that declaration. " + stale
+		if raw {
+			fix = fmt.Sprintf("A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
+		}
+		return &Disagreement{Fact: fmt.Sprintf("the corpus directory %s has two different corpus types:\n%s\nAn archive's directory gives its type.", dir, strings.Join(lines, "\n")), Fix: fix}
+	}
 	var es Disagreements
+dirs:
 	for _, dir := range slices.Sorted(maps.Keys(byDir)) {
 		entries := byDir[dir]
-		if len(entries) > 1 {
-			var lines []string
-			raw := false
-			for _, e := range entries {
-				lines = append(lines, fmt.Sprintf("  %s: %s", andList(pkgNames(e.pkgs)), e.words))
-				raw = raw || e.typ == nil
+		var langs []string
+		for _, e := range entries {
+			if !slices.Contains(langs, e.lang) {
+				langs = append(langs, e.lang)
 			}
-			fix := "Declare the type once, in a package the others import, and register that declaration. " + stale
-			if raw {
-				fix = fmt.Sprintf("A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
-			}
-			es = append(es, &Disagreement{Fact: fmt.Sprintf("the corpus directory %s has two different corpus types:\n%s\nAn archive's directory gives its type.", dir, strings.Join(lines, "\n")), Fix: fix})
-			continue
 		}
-		c := Corpus{Dir: dir, Packages: entries[0].pkgs}
+		for _, l := range langs {
+			if of := slices.DeleteFunc(slices.Clone(entries), func(e *entry) bool { return e.lang != l }); len(of) > 1 {
+				es = append(es, twoTypes(dir, of, func(e *entry) string { return andList(pkgNames(e.pkgs)) + ": " + e.words }))
+				continue dirs
+			}
+		}
+		// One entry per language, in the order the languages first declare
+		// the directory.
+		var typed []langType
+		for _, e := range entries {
+			if e.typ != nil {
+				typed = append(typed, langType{e.pkgs, e.lang, e.typ})
+			}
+		}
+		switch {
+		case len(typed) > 0 && len(typed) < len(entries):
+			es = append(es, twoTypes(dir, entries, func(e *entry) string { return pkgsIn(e.pkgs, e.lang) + ": " + e.words }))
+			continue
+		case len(typed) > 0:
+			if e := typesAcross(dir, typed, update); e != nil {
+				es = append(es, e)
+				continue
+			}
+		}
+		c := Corpus{Dir: dir, Packages: pkgs[dir]}
 		if t := entries[0].typ; t != nil {
 			tc := *t
 			tc.Perturbations = nil
@@ -577,15 +709,63 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	return es
 }
 
+// A langType is a corpus directory's type in one language, and the
+// packages whose registries of that language declare it.
+type langType struct {
+	pkgs []root.Pkg
+	lang string
+	t    *Type
+}
+
+// typesAcross refuses a corpus directory's types in different languages,
+// one in each, whose names differ, or whose descriptions do: each language
+// names its own type alike, and describes it alike, since every language
+// reads the same archives. update is the update's command, or the update
+// named.
+func typesAcross(dir string, ts []langType, update string) *Disagreement {
+	differ := func(f func(*Type) string) bool {
+		return slices.ContainsFunc(ts, func(t langType) bool { return f(t.t) != f(ts[0].t) })
+	}
+	var lines []string
+	switch {
+	case differ(func(t *Type) string { return t.Type.Name }):
+		for _, t := range ts {
+			lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.pkgs, t.lang), t.t.Type))
+		}
+		return &Disagreement{
+			Fact: fmt.Sprintf("the corpus directory %s has corpus types of different names in different languages:\n%s\nAn archive's directory gives its type, which every language names alike.", dir, strings.Join(lines, "\n")),
+			Fix:  fmt.Sprintf("Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+		}
+	case differ(func(t *Type) string { return t.Description }):
+		for _, t := range ts {
+			lines = append(lines, fmt.Sprintf("  %s, as %s: %q", pkgsIn(t.pkgs, t.lang), t.t.Type.Path, t.t.Description))
+		}
+		return &Disagreement{
+			Fact: fmt.Sprintf("the corpus type %s, of testdata/%s/, has different descriptions in different languages:\n%s\nEvery language reads the same archives, so the type has one description.", ts[0].t.Type.Name, dir, strings.Join(lines, "\n")),
+			Fix:  fmt.Sprintf("Describe the type alike in every language. If the code describes it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+		}
+	}
+	return nil
+}
+
+// pkgsIn names packages whose registries are of the language lang: "., in
+// a go registry", ". and ./b, in go registries".
+func pkgsIn(pkgs []root.Pkg, lang string) string {
+	if len(pkgs) == 1 {
+		return fmt.Sprintf("%s, in a %s registry", pkgName(pkgs[0]), lang)
+	}
+	return fmt.Sprintf("%s, in %s registries", andList(pkgNames(pkgs)), lang)
+}
+
 // rawEntry is how a disagreement names the raw input view, which a suite
 // that names a Corpus consumes, as a directory's type.
-const rawEntry = "the raw input view, fs.FS, which a suite's Corpus names"
+const rawEntry = "the raw input view, " + RawInput + ", which a suite's Corpus names"
 
-// typeEntry is how a disagreement names a corpus type: its Go type and
-// description, and its perturbations, which every package that registers
-// the type lists alike.
+// typeEntry is how a disagreement names a corpus type in one language: its
+// name and path, its description, and its perturbations, which every
+// package of the language that registers the type lists alike.
 func typeEntry(ct Type) string {
-	e := fmt.Sprintf("%s: %q", ct.GoType, ct.Description)
+	e := fmt.Sprintf("%s: %q", ct.Type, ct.Description)
 	for _, tr := range ct.Perturbations {
 		e += fmt.Sprintf("; the perturbation %s: %q, gives [%s], keeps [%s]", tr.Name, tr.Description, strings.Join(tr.Gives, " "), strings.Join(tr.Keeps, " "))
 		if tr.Probe {
@@ -695,6 +875,77 @@ func (d *Declared) converterEntries(stale string) Disagreements {
 	return es
 }
 
+// testTypes refuses each suite, and each converter, of one name in more
+// than one language whose languages name the types it goes between
+// otherwise: a suite's input, and a converter's input and product. A test
+// of one name is one test, which each language runs, so each names its
+// types alike. Each language's entry is its owner's, or, for a converter
+// that packages only use, its first user's, which converterEntries holds
+// alike with the others', and a disagreement lists the languages in the
+// order of those packages. update is the update's command, or the update
+// named.
+func (d *Declared) testTypes(update string) Disagreements {
+	order := map[root.Pkg]int{} // each package's place in the packages' order
+	for i, g := range d.Regs {
+		order[g.Package] = i
+	}
+	byName := map[string][]*Test{} // in the order of their first packages
+	for i := range d.Tests {
+		t := &d.Tests[i]
+		byName[t.ID.Name()] = append(byName[t.ID.Name()], t)
+	}
+	for _, ts := range byName {
+		slices.SortStableFunc(ts, func(a, b *Test) int { return cmp.Compare(order[a.Packages()[0]], order[b.Packages()[0]]) })
+	}
+	var es Disagreements
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		for _, kind := range []string{"suite", "converter"} {
+			ts := slices.DeleteFunc(slices.Clone(byName[name]), func(t *Test) bool { return t.Kind() != kind })
+			if len(ts) < 2 {
+				continue
+			}
+			fields := []struct {
+				name string
+				of   func(*Test) TypeName
+			}{{"input", func(t *Test) TypeName { return t.Suite.Consumes }}}
+			if kind == "converter" {
+				fields = []struct {
+					name string
+					of   func(*Test) TypeName
+				}{{"input", func(t *Test) TypeName { return t.Converter.Input }}, {"product", func(t *Test) TypeName { return t.Converter.Product }}}
+			}
+			for _, f := range fields {
+				if !slices.ContainsFunc(ts, func(t *Test) bool { return f.of(t).Name != f.of(ts[0]).Name }) {
+					continue
+				}
+				var lines []string
+				for _, t := range ts {
+					lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.Packages(), t.ID.Lang()), f.of(t)))
+				}
+				es = append(es, &Disagreement{
+					Fact: fmt.Sprintf("the %s %s's %s has different names in different languages:\n%s\nA test of one name is one test, which each language runs, so its %s has one name.", kind, name, f.name, strings.Join(lines, "\n"), f.name),
+					Fix:  fmt.Sprintf("Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+				})
+			}
+		}
+	}
+	return es
+}
+
+// Packages returns the packages whose registries list the test: its
+// owner's, or, for a converter that packages only use, every user's, in
+// their order.
+func (t *Test) Packages() []root.Pkg {
+	if t.Owner != nil {
+		return []root.Pkg{t.Owner.Package}
+	}
+	var out []root.Pkg
+	for _, u := range t.Uses {
+		out = append(out, u.Package)
+	}
+	return out
+}
+
 // converterFields are the fields of a converter's registry entry that every
 // registry that owns or uses the converter records alike, each by its name
 // in the registry and as a disagreement shows it. Whether a package owns
@@ -707,8 +958,8 @@ var converterFields = []struct {
 	value func(Converter) string
 }{
 	{"description", func(l Converter) string { return fmt.Sprintf("%q", l.Description) }},
-	{"input", func(l Converter) string { return l.Input }},
-	{"product", func(l Converter) string { return l.Product }},
+	{"input", func(l Converter) string { return l.Input.String() }},
+	{"product", func(l Converter) string { return l.Product.String() }},
 	{"file", func(l Converter) string { return fmt.Sprint(l.File) }},
 	{"outputs", func(l Converter) string { return outputsEntry(l.Outputs) }},
 	{"productFiles", func(l Converter) string { return outputsEntry(l.ProductFiles) }},

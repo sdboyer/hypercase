@@ -1,6 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/register.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use jenny::fs::valid_path;
@@ -13,6 +14,7 @@ use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
 use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::perturbations::{self, check_perturbations};
+use crate::regfile::own_name;
 use crate::run::STDOUT_FILE;
 use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
 use crate::toolchain::ROOT;
@@ -404,6 +406,9 @@ pub(crate) struct Registrations {
     pub(crate) owned_perturbations: Vec<Rc<perturbations::Perturbation>>,
     /// The corpus checks, the hypotheses and the cross-checks.
     pub(crate) checks: Vec<RegisteredCheck>,
+    /// The types the package registers, by the name a registry names each
+    /// by.
+    pub(crate) named: BTreeMap<String, NamedType>,
     /// The corpus root, relative to the workspace root.
     pub(crate) root: CorpusRoot,
     pub(crate) root_set: bool,
@@ -421,6 +426,7 @@ impl Default for Registrations {
             tests: Vec::new(),
             owned_perturbations: Vec::new(),
             checks: Vec::new(),
+            named: BTreeMap::new(),
             root: CorpusRoot::workspace_root(),
             root_set: false,
             root_package: false,
@@ -480,6 +486,9 @@ impl Registrations {
         check_patterns("suite", &c.name, &c.outputs);
         check_inputs("suite", &c.name, &c.outputs);
         self.check_test_name("suite", &c.name, &c.describe());
+        if c.corpus.is_empty() {
+            self.add_name(c.consumes, format!("the input of the suite {}", c.name));
+        }
         self.tests.push(Rc::new(c));
     }
 
@@ -532,6 +541,8 @@ impl Registrations {
             }
         }
         self.check_test_name("converter", &l.name, &l.describe());
+        self.add_name(l.input, format!("the input of the converter {}", l.name));
+        self.add_name(l.output, format!("the product of the converter {}", l.name));
         let l = Rc::new(l);
         self.converters.push(l.clone());
         if l.owned {
@@ -624,8 +635,33 @@ impl Registrations {
             }
         }
         check_perturbations(&t);
+        self.add_name(t.go_type, format!("the corpus type of testdata/{}/", t.dir));
         self.types.push(Rc::new(t));
     }
+
+    /// Refuses a type whose name, as a registry names it, is another type's
+    /// the package registers: registries of every language name a type by
+    /// its own name, so a package has one type of each name. `what` says
+    /// which registration names `t`. Go: addName.
+    pub(crate) fn add_name(&mut self, t: Ty, what: String) {
+        let n = own_name(t.name);
+        match self.named.get(&n) {
+            Some(o) if o.t != t => refuse(&format!(
+                "the types {}, {}, and {}, {what}, have one name, {n}. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.",
+                o.t, o.what, t
+            )),
+            Some(_) => return,
+            None => {}
+        }
+        self.named.insert(n, NamedType { t, what });
+    }
+}
+
+/// A type the package registers, and the first registration that names it,
+/// as "the input of the suite evaluate". Go: namedType.
+pub(crate) struct NamedType {
+    t: Ty,
+    what: String,
 }
 
 /// Refuses a value converter whose product is a corpus type: Go's

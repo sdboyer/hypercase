@@ -25,7 +25,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 18
+const Format = 19
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -133,12 +133,35 @@ type Property struct {
 type Type struct {
 	// Dir is the directory of the type's archives, under the corpus root's
 	// testdata/.
-	Dir         string `json:"dir"`
-	Description string `json:"description"`
-	// GoType is the Go type, by its package's import path and its name.
-	GoType        string         `json:"goType"`
+	Dir           string         `json:"dir"`
+	Description   string         `json:"description"`
+	Type          TypeName       `json:"type"`
 	Perturbations []Perturbation `json:"perturbations"`
 }
+
+// A TypeName is a type a registry names: a corpus type, the input of a
+// suite or a predicate, or a converter's input or product. Registries of
+// every language name a type by its Name, so a type that two languages
+// both name is one type, and each records its own language's Path beside
+// it, as detail. The language's run derives both from its own type; a
+// reader knows neither language's rules.
+type TypeName struct {
+	// Name is the type's own name as written, without its package's path,
+	// and through any pointer: Go's *example.com/sheet.Parsed and Rust's
+	// sheet::Parsed are both Parsed. A type with no name of its own, such
+	// as a slice, is named by its language's spelling of it, with package
+	// paths left out: Go's []*Row, Rust's Vec<Row>. A suite over the raw
+	// input view consumes [RawInput]. Names are compared exactly, and a
+	// language has one type of each name.
+	Name string `json:"name"`
+	// Path is the type in full, as its language spells it: Go's by its
+	// package's import path, behind any pointers and slices.
+	Path string `json:"path"`
+}
+
+// String shows a type as a message names it: by its name, and its path
+// in parentheses.
+func (n TypeName) String() string { return n.Name + " (" + n.Path + ")" }
 
 // A Perturbation is one of a corpus type's perturbations.
 type Perturbation struct {
@@ -183,9 +206,9 @@ func VariantFlaws(gives, keeps, base []string) (flaws, neither []string) {
 type Converter struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Input and Product are the Go types the converter goes from and to.
-	Input   string `json:"input"`
-	Product string `json:"product"`
+	// Input and Product are the types the converter goes from and to.
+	Input   TypeName `json:"input"`
+	Product TypeName `json:"product"`
 	// Owned records that the package owns the converter's test.
 	Owned bool `json:"owned"`
 	// File records a file converter: its product is a corpus type's input
@@ -208,9 +231,10 @@ type Converter struct {
 type Suite struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Consumes is the Go type the suite consumes: RawInput for a suite over
-	// the raw input view, whose one corpus is the directory its Corpus names.
-	Consumes string `json:"consumes"`
+	// Consumes is the type the suite consumes, named [RawInput] for a
+	// suite over the raw input view, whose one corpus is the directory its
+	// Corpus names.
+	Consumes TypeName `json:"consumes"`
 	// Corpora are the directories of the corpus types that reach the type
 	// the suite consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
@@ -282,8 +306,8 @@ type Hypothesis struct {
 // their values of the type it consumes.
 type Predicate struct {
 	Description string `json:"description"`
-	// Consumes is the Go type the predicate consumes.
-	Consumes string `json:"consumes"`
+	// Consumes is the type the predicate consumes.
+	Consumes TypeName `json:"consumes"`
 	// Corpora are the directories of the corpus types that reach the type
 	// it consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
@@ -433,14 +457,15 @@ func (e *FormatError) Error() string {
 // [*FormatError]. So that every reader of today's registries reads the
 // tests and paths the update writes, Parse refuses one the update couldn't
 // have written: it lists each suite and converter under a name of its own,
-// each corpus's directory it names is one registration admits, and a test
-// runs over each of its corpora once, and its paths are one from
-// each, in their order, and name only converters the registry lists, each
-// once, never the test itself, and none for a suite over the raw input
-// view; each output declaration records one of the statements of Inputs, in
-// a place registration admits it; it lists its corpus checks, an empty list
-// for none, each under a name of its own; and it records whether each suite
-// has a probe. One that names no corpus root, or names one that
+// each corpus's directory it names is one registration admits, each type it
+// names has a name and a path, and each name one path, and a test runs
+// over each of its corpora once, and its paths are one from each, in their
+// order, and name only converters the registry lists, each once, never the
+// test itself, and none for a suite over the raw input view; each output
+// declaration records one of the statements of Inputs, in a place
+// registration admits it; it lists its corpus checks, an empty list for
+// none, each under a name of its own; and it records whether each suite has
+// a probe. One that names no corpus root, or names one that
 // root.ParseCorpusRoot refuses, is refused as no registry, as [Peek]
 // refuses it.
 func Parse(data []byte) (*Registry, error) {
@@ -473,6 +498,7 @@ var parseChecks = []func(*Registry) error{
 	(*Registry).checkTestFiles,
 	(*Registry).checkNames,
 	(*Registry).checkCorpusDirs,
+	(*Registry).checkTypeNames,
 	(*Registry).checkCorpora,
 	(*Registry).checkPaths,
 	(*Registry).checkInputs,
@@ -656,7 +682,7 @@ func (r *Registry) checkCorpusDirs() error {
 	}
 	for _, t := range r.Types {
 		if !archive.ValidCorpusDir(t.Dir) {
-			return refused(fmt.Sprintf("the corpus type %s declares the directory", t.GoType), t.Dir)
+			return refused(fmt.Sprintf("the corpus type %s declares the directory", t.Type.Path), t.Dir)
 		}
 	}
 	check := func(kind, name string, corpora []string) error {
@@ -685,6 +711,45 @@ func (r *Registry) checkCorpusDirs() error {
 		}
 	}
 	return nil
+}
+
+// checkTypeNames reports the first type the registry names with no name or
+// no path, and a name it gives two paths: the update names every type,
+// and registration refuses two types of one name.
+func (r *Registry) checkTypeNames() error {
+	paths := map[string]string{} // name → the path the registry first gives it
+	for _, n := range r.TypeNames() {
+		switch p, ok := paths[n.Name]; {
+		case n.Name == "" || n.Path == "":
+			return fmt.Errorf("the registry names the type %q, of the path %q, where a registry names each type by its name and its path", n.Name, n.Path)
+		case ok && p != n.Path:
+			return fmt.Errorf("the registry names two types %s, %s and %s, where a language has one type of each name", n.Name, p, n.Path)
+		}
+		paths[n.Name] = n.Path
+	}
+	return nil
+}
+
+// TypeNames returns each type the registry names, as often as it names
+// it: each corpus type, each suite's input, each converter's input and
+// product, and each predicate's input, in that order.
+func (r *Registry) TypeNames() []TypeName {
+	var out []TypeName
+	for _, t := range r.Types {
+		out = append(out, t.Type)
+	}
+	for _, s := range r.Suites {
+		out = append(out, s.Consumes)
+	}
+	for _, l := range r.Converters {
+		out = append(out, l.Input, l.Product)
+	}
+	for _, c := range r.Checks {
+		if c.Hypothesis != nil && c.Hypothesis.Predicate != nil {
+			out = append(out, c.Hypothesis.Predicate.Consumes)
+		}
+	}
+	return out
 }
 
 // checkCorpora reports the first test, suite or converter, owned or used,
@@ -815,7 +880,7 @@ func (r *Registry) checkPaths() error {
 		converters[l.Name] = true
 	}
 	for _, s := range r.Suites {
-		if err := checkPathsOf(converters, "suite", s.Name, s.Consumes == RawInput, s.Corpora, s.Paths); err != nil {
+		if err := checkPathsOf(converters, "suite", s.Name, s.Consumes.Name == RawInput, s.Corpora, s.Paths); err != nil {
 			return err
 		}
 	}
@@ -932,10 +997,13 @@ func (r *Registry) checkCrossChecks() error {
 	return nil
 }
 
-// RawInput is the type a suite over the raw input view consumes, as
-// [Suite.Consumes] names it: the archives of the one directory in its
-// Corpora, with no corpus type.
-const RawInput = "io/fs.FS"
+// RawInput is the name of the type a suite over the raw input view
+// consumes, as [Suite.Consumes] names it: the archives of the one directory
+// in its Corpora, with no corpus type. Each language's hypercase gives it
+// this one name, whatever its language calls the raw input view's type, and
+// records its own type as the Path beside it. A type's own name leaves out
+// the package that qualifies it, so no other type's name is fs.FS.
+const RawInput = "fs.FS"
 
 // A Declaration is a corpus directory a registry declares, under the
 // corpus root's testdata/.
@@ -953,7 +1021,7 @@ type Declaration struct {
 func (r *Registry) Declarations() []Declaration {
 	var ds []Declaration
 	for _, s := range r.Suites {
-		if s.Consumes == RawInput {
+		if s.Consumes.Name == RawInput {
 			for _, d := range s.Corpora {
 				ds = append(ds, Declaration{Dir: d})
 			}
