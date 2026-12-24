@@ -9,7 +9,7 @@ use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{
-    self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName,
+    self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName, Update,
 };
 use crate::internal::root::top_dir;
 use crate::toolchain::LANG;
@@ -244,6 +244,10 @@ fn test_describe_outputs_of_one_pattern() {
             &Registry {
                 corpus_root: top_dir(),
                 test_files: vec!["tests/x.rs".to_owned()],
+                update: Update {
+                    dir: top_dir(),
+                    command: "M_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
+                },
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),

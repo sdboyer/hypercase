@@ -24,7 +24,7 @@ func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
 		CorpusRoot:  r.rootAt,
 		TestFiles:   []string{introot.TestFiles},
-		UpdateVar:   r.updateVar,
+		Update:      r.ownUpdate(),
 		RootPackage: r.rootPackage,
 		Codes:       r.codes != nil,
 		Positions:   r.positions != nil,

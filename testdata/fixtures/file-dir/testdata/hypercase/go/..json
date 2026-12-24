@@ -1,10 +1,13 @@
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "update": {
+    "dir": ".",
+    "command": "FIXTURE_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": true,
   "codes": false,
   "positions": true,

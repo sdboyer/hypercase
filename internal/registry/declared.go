@@ -25,9 +25,6 @@ import (
 // corpus's perturbations by [archive.InputID.Compare]. The entries it gives
 // are the registries' own, which no reader changes.
 type Declared struct {
-	// UpdateVar is the project's update variable, which every registry
-	// that records one records alike, or "" where none records one.
-	UpdateVar string
 	// Regs are the registries, in their packages' order.
 	Regs []Reg
 	// Roots are the corpus roots the repository's registries name, as
@@ -416,9 +413,6 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 
 // Declare merges a set's registries, and refuses them with Disagreements
 // where they disagree. It checks, in this order:
-//   - that every registry records one update variable. Where they record
-//     two or more, that is the one disagreement it gives, since the fix of
-//     every other names the update;
 //   - that each test, by its name and language, belongs to one package:
 //     as a suite or a converter it owns, or, to every package that uses
 //     it together, as a converter no package owns;
@@ -436,64 +430,63 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that the names the project gives relate at most one type of each
 //     language, as relateTypes relates them.
 func Declare(s *Set) (*Declared, error) {
-	if e := updateVars(s.Regs); e != nil {
-		return nil, Disagreements{e}
-	}
 	d := &Declared{Regs: s.Regs, Roots: s.Roots, tests: map[archive.TestID]int{}, corpora: map[string]int{}, types: map[typeKey]int{}}
-	for _, g := range s.Regs {
-		if d.UpdateVar == "" {
-			d.UpdateVar = g.Registry.UpdateVar
-		}
-	}
-	// The update's command, or, where no registry records the update
-	// variable, the update named with none, as strip names it.
-	update := "the project's update over the whole module"
-	if d.UpdateVar != "" {
-		update = d.UpdateVar + "=1 go test ./..."
-	}
-	stale := fmt.Sprintf("If they register one declaration already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
 	var es Disagreements
 	es = append(es, d.declareTests()...)
-	es = append(es, d.declareCorpora(update, stale)...)
+	es = append(es, d.declareCorpora()...)
 	var differ []string
 	d.Flaws, differ = alike(s.Regs, func(r *Registry) []Flaw { return r.Flaws }, func(f Flaw) string { return f.Name })
 	for _, name := range differ {
-		es = append(es, entriesDiffer("flaw", name, d.Flaws, func(f Flaw) string { return f.Name }, func(f Flaw) string { return f.Description }, stale))
+		es = append(es, entriesDiffer("flaw", name, d.Flaws, func(f Flaw) string { return f.Name }, func(f Flaw) string { return f.Description }))
 	}
 	d.Properties, differ = alike(s.Regs, func(r *Registry) []Property { return r.Properties }, func(p Property) string { return p.Name })
 	for _, name := range differ {
-		es = append(es, entriesDiffer("property", name, d.Properties, func(p Property) string { return p.Name }, func(p Property) string { return p.Description }, stale))
+		es = append(es, entriesDiffer("property", name, d.Properties, func(p Property) string { return p.Name }, func(p Property) string { return p.Description }))
 	}
-	es = append(es, d.converterEntries(stale)...)
-	es = append(es, d.declareSpellings(update)...)
-	es = append(es, d.testKinds(update)...)
-	es = append(es, d.relateTypes(update)...)
+	es = append(es, d.converterEntries()...)
+	es = append(es, d.declareSpellings()...)
+	es = append(es, d.testKinds()...)
+	es = append(es, d.relateTypes()...)
 	if len(es) > 0 {
 		return nil, es
 	}
 	return d, nil
 }
 
-// updateVars refuses registries that record different update variables.
-// A registry that records none, which no update writes, differs from none.
-func updateVars(regs []Reg) *Disagreement {
-	vars := map[string][]string{} // update variable → the registries that record it
+// Updates returns the updates regs record, each once, in the order of the
+// first registry that records it. Each registry records the update its
+// language's run works out, so registries of other languages, or of other
+// modules, record other updates.
+func Updates(regs []Reg) []Update {
+	var us []Update
 	for _, g := range regs {
-		if v := g.Registry.UpdateVar; v != "" {
-			vars[v] = append(vars[v], g.Path())
+		if !slices.Contains(us, g.Registry.Update) {
+			us = append(us, g.Registry.Update)
 		}
 	}
-	if len(vars) < 2 {
-		return nil
+	return us
+}
+
+// RunUpdates says to run updates, as a fix says it: run, then each
+// update, as [Update.String] names it, in their order.
+func RunUpdates(us []Update) string {
+	each := make([]string, len(us))
+	for i, u := range us {
+		each[i] = u.String()
 	}
-	var each []string
-	for _, v := range slices.Sorted(maps.Keys(vars)) {
-		each = append(each, fmt.Sprintf("%s, in %s", v, andList(vars[v])))
-	}
-	return &Disagreement{
-		Fact: fmt.Sprintf("they record different update variables: %s.", strings.Join(each, "; ")),
-		Fix:  "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
-	}
+	return "run " + andList(each)
+}
+
+// Rewrite says how to rewrite regs, the registries a fix names, where one
+// of them is stale: by each registry's own update.
+func Rewrite(regs []Reg) string {
+	return "Each registry's update rewrites it: " + RunUpdates(Updates(regs)) + "."
+}
+
+// stale is the fix of two entries that differ, of regs, the registries
+// that list them, where one of the registries is stale.
+func stale(regs []Reg) string {
+	return "If they register one declaration already, a registry is stale. " + Rewrite(regs)
 }
 
 // declareTests lists the tests, and refuses each that more than one
@@ -625,10 +618,8 @@ func pkgsAs(pkgs []string, kind string) string {
 // the corpus of suites over the raw input view in some languages and not
 // in others, and each whose type has different descriptions in different
 // languages; and each perturbation, in a language, that no package of that
-// language owns, or that more than one does. update is the update's
-// command, or the update named, and stale what the fix of two entries that
-// differ says of a registry that is stale.
-func (d *Declared) declareCorpora(update, stale string) Disagreements {
+// language owns, or that more than one does.
+func (d *Declared) declareCorpora() Disagreements {
 	// An entry is one way the registries of a language declare a
 	// directory: its words, as the disagreement shows them, its type, nil
 	// for the raw input view, and the registries that declare it so, each a
@@ -684,14 +675,16 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	// twoTypes is the disagreement of a directory's entries that differ.
 	twoTypes := func(dir string, entries []*entry) *Disagreement {
 		var lines []string
+		var regs []Reg
 		raw := false
 		for _, e := range entries {
 			lines = append(lines, fmt.Sprintf("  %s: %s", regNames(e.pkgs), e.words))
+			regs = append(regs, e.pkgs...)
 			raw = raw || e.typ == nil
 		}
-		fix := "Declare the type once, in a package the others import, and register that declaration. " + stale
+		fix := "Declare the type once, in a package the others import, and register that declaration. " + stale(regs)
 		if raw {
-			fix = fmt.Sprintf("A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
+			fix = "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. " + Rewrite(regs)
 		}
 		return &Disagreement{Fact: fmt.Sprintf("the corpus directory %s has two different corpus types:\n%s\nAn archive's directory gives its type.", dir, strings.Join(lines, "\n")), Fix: fix}
 	}
@@ -721,12 +714,14 @@ dirs:
 			continue
 		case typed && slices.ContainsFunc(entries, func(e *entry) bool { return e.typ.Description != entries[0].typ.Description }):
 			var lines []string
+			var regs []Reg
 			for _, e := range entries {
 				lines = append(lines, fmt.Sprintf("  %s, as %s: %q", regNames(e.pkgs), e.typ.Type, e.typ.Description))
+				regs = append(regs, e.pkgs...)
 			}
 			es = append(es, &Disagreement{
 				Fact: fmt.Sprintf("the corpus type of testdata/%s/ has different descriptions in different languages:\n%s\nEvery language reads the same archives, so the type has one description.", dir, strings.Join(lines, "\n")),
-				Fix:  fmt.Sprintf("Describe the type alike in every language. If the code describes it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+				Fix:  "Describe the type alike in every language. If the code describes it alike already, a registry is stale. " + Rewrite(regs),
 			})
 			continue
 		}
@@ -816,20 +811,22 @@ func alike[T comparable](regs []Reg, list func(*Registry) []T, name func(T) stri
 // of each. Where packages of more than one language list it, no package
 // imports another language's declaration, so the fix declares it alike in
 // each language.
-func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, description func(T) string, stale string) *Disagreement {
+func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, description func(T) string) *Disagreement {
 	var lines []string
+	var regs []Reg
 	langs := map[string]bool{}
 	for _, l := range listed {
 		if nameOf(l.Entry) == name {
 			lines = append(lines, fmt.Sprintf("  %s: %q", regNames(l.Packages), description(l.Entry)))
+			regs = append(regs, l.Packages...)
 			for _, g := range l.Packages {
 				langs[g.Lang] = true
 			}
 		}
 	}
-	fix := fmt.Sprintf("Declare the %s once, in a package the others import, and register that declaration. %s", kind, stale)
+	fix := fmt.Sprintf("Declare the %s once, in a package the others import, and register that declaration. %s", kind, stale(regs))
 	if len(langs) > 1 {
-		fix = fmt.Sprintf("Declare the %s alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. %s", kind, stale)
+		fix = fmt.Sprintf("Declare the %s alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. %s", kind, stale(regs))
 	}
 	return &Disagreement{
 		Fact: fmt.Sprintf("the %s %s has two different entries:\n%s", kind, name, strings.Join(lines, "\n")),
@@ -840,9 +837,9 @@ func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, descrip
 // converterEntries refuses each converter, by its name and language, that
 // the registries that own or use it list otherwise, in one of
 // converterFields.
-func (d *Declared) converterEntries(stale string) Disagreements {
+func (d *Declared) converterEntries() Disagreements {
 	type entry struct {
-		pkg root.Harness
+		reg Reg
 		l   *Converter
 	}
 	byID := map[archive.TestID][]entry{} // in the packages' order
@@ -850,7 +847,7 @@ func (d *Declared) converterEntries(stale string) Disagreements {
 		for i := range g.Registry.Converters {
 			l := &g.Registry.Converters[i]
 			id := archive.NewTestID(l.Name, g.Lang)
-			byID[id] = append(byID[id], entry{g.Package, l})
+			byID[id] = append(byID[id], entry{g, l})
 		}
 	}
 	var es Disagreements
@@ -869,7 +866,7 @@ func (d *Declared) converterEntries(stale string) Disagreements {
 				if pkgs[v] == nil {
 					order = append(order, v)
 				}
-				pkgs[v] = append(pkgs[v], pkgName(e.pkg))
+				pkgs[v] = append(pkgs[v], pkgName(e.reg.Package))
 			}
 			if len(order) < 2 {
 				continue
@@ -887,9 +884,13 @@ func (d *Declared) converterEntries(stale string) Disagreements {
 		if file {
 			why = "a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it"
 		}
+		var regs []Reg
+		for _, e := range entries {
+			regs = append(regs, e.reg)
+		}
 		es = append(es, &Disagreement{
 			Fact: fmt.Sprintf("the registries that own or use the converter %s differ in %s:\n%s", id, andList(differ), strings.Join(blocks, "\n")),
-			Fix:  fmt.Sprintf("Every package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", why, stale),
+			Fix:  fmt.Sprintf("Every package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", why, stale(regs)),
 		})
 	}
 	return es
@@ -930,9 +931,8 @@ func outputsEntry(outs []Output) string {
 // declareSpellings refuses each type of a language, by its path, that the
 // language's registries spell more than one way: a language spells each of
 // its types one way, as its registries record it, but for the raw input
-// view, which a suite's input records as RawInput. update is the update's
-// command, or the update named.
-func (d *Declared) declareSpellings(update string) Disagreements {
+// view, which a suite's input records as RawInput.
+func (d *Declared) declareSpellings() Disagreements {
 	type spelled struct {
 		spelling string
 		regs     []Reg
@@ -961,12 +961,14 @@ func (d *Declared) declareSpellings(update string) Disagreements {
 			continue
 		}
 		var lines []string
+		var regs []Reg
 		for _, sp := range byKey[k] {
 			lines = append(lines, fmt.Sprintf("  %s: %s", regNames(sp.regs), sp.spelling))
+			regs = append(regs, sp.regs...)
 		}
 		es = append(es, &Disagreement{
 			Fact: fmt.Sprintf("the %s type %s has different spellings:\n%s\nA language spells each of its types one way.", k.lang, k.path, strings.Join(lines, "\n")),
-			Fix:  fmt.Sprintf("A registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+			Fix:  "A registry is stale. " + Rewrite(regs),
 		})
 	}
 	return es
@@ -1013,8 +1015,8 @@ func (d *Declared) byName() map[string][]*Test {
 // is a suite in some and a converter in others: a test of one name is one
 // test, which each language runs. A disagreement lists the languages in
 // the order of the registries of the tests' owners, or of their first
-// users. update is the update's command, or the update named.
-func (d *Declared) testKinds(update string) Disagreements {
+// users.
+func (d *Declared) testKinds() Disagreements {
 	byName := d.byName()
 	var es Disagreements
 	for _, name := range slices.Sorted(maps.Keys(byName)) {
@@ -1023,12 +1025,14 @@ func (d *Declared) testKinds(update string) Disagreements {
 			continue
 		}
 		var lines []string
+		var regs []Reg
 		for _, t := range ts {
 			lines = append(lines, fmt.Sprintf("  %s: a %s", regNames(t.Regs()), t.Kind()))
+			regs = append(regs, t.Regs()...)
 		}
 		es = append(es, &Disagreement{
 			Fact: fmt.Sprintf("the test %s is a suite in some languages and a converter in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.", name, strings.Join(lines, "\n")),
-			Fix:  fmt.Sprintf("Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+			Fix:  "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 		})
 	}
 	return es
@@ -1045,8 +1049,9 @@ func (d *Declared) testKinds(update string) Disagreements {
 // node. A test that is a suite in one language and a converter in another
 // relates nothing, as testKinds refuses it. relateTypes refuses each node that
 // would have two types of one language, the raw input view being a type of
-// every language. update is the update's command, or the update named.
-func (d *Declared) relateTypes(update string) Disagreements {
+// every language. The fix of a node it refuses names the updates of the
+// registries whose directories and tests relate its types.
+func (d *Declared) relateTypes() Disagreements {
 	// Each type, by its key, with its type in each language: one for a
 	// language's type, and each language's spelling of a raw input view.
 	var keys []typeKey
@@ -1068,8 +1073,8 @@ func (d *Declared) relateTypes(update string) Disagreements {
 		return k
 	}
 	// A relation is a name the project gives that relates types of more
-	// than one language: what it is, as a disagreement says, and its type
-	// in each language, by language.
+	// than one language: what it is, as a disagreement says, its type in
+	// each language, by language, and the registries that give it.
 	type member struct {
 		lang string
 		key  typeKey
@@ -1077,13 +1082,14 @@ func (d *Declared) relateTypes(update string) Disagreements {
 	type relation struct {
 		what    string
 		members []member
+		regs    []Reg
 	}
 	var rels []relation
-	relate := func(what string, ms []member) {
+	relate := func(what string, ms []member, regs []Reg) {
 		if len(ms) < 2 {
 			return
 		}
-		rels = append(rels, relation{what, ms})
+		rels = append(rels, relation{what, ms, regs})
 		for _, m := range ms[1:] {
 			if a, b := find(ms[0].key), find(m.key); a != b {
 				parent[b] = a
@@ -1097,7 +1103,7 @@ func (d *Declared) relateTypes(update string) Disagreements {
 			add(k, lt.Lang, lt.Type)
 			ms = append(ms, member{lt.Lang, k})
 		}
-		relate("the corpus directory "+c.Dir, ms)
+		relate("the corpus directory "+c.Dir, ms, c.Packages)
 	}
 	for i := range d.Tests {
 		t := &d.Tests[i]
@@ -1115,17 +1121,19 @@ func (d *Declared) relateTypes(update string) Disagreements {
 		}
 		slices.SortFunc(ts, func(a, b *Test) int { return cmp.Compare(a.ID.Lang(), b.ID.Lang()) })
 		var in, out []member
+		var regs []Reg
 		for _, t := range ts {
 			k, _ := inputKey(t)
 			in = append(in, member{t.ID.Lang(), k})
 			if t.Converter != nil {
 				out = append(out, member{t.ID.Lang(), typeKey{lang: t.ID.Lang(), path: t.Converter.Product.Path}})
 			}
+			regs = append(regs, t.Regs()...)
 		}
 		if slices.ContainsFunc(in, func(m member) bool { return !m.key.raw }) {
-			relate(fmt.Sprintf("the %s %s's input", ts[0].Kind(), name), in)
+			relate(fmt.Sprintf("the %s %s's input", ts[0].Kind(), name), in, regs)
 		}
-		relate(fmt.Sprintf("the converter %s's product", name), out)
+		relate(fmt.Sprintf("the converter %s's product", name), out, regs)
 	}
 	// typeOf names a type of a language, or a raw input view.
 	typeOf := func(k typeKey) string {
@@ -1177,6 +1185,7 @@ func (d *Declared) relateTypes(update string) Disagreements {
 		}
 		if len(two) > 0 {
 			var lines []string
+			var regs []Reg
 			for _, rel := range rels {
 				if find(rel.members[0].key) != r {
 					continue
@@ -1186,10 +1195,11 @@ func (d *Declared) relateTypes(update string) Disagreements {
 					each = append(each, typeOf(m.key)+" in "+m.lang)
 				}
 				lines = append(lines, fmt.Sprintf("  %s: %s", rel.what, strings.Join(each, ", ")))
+				regs = append(regs, rel.regs...)
 			}
 			es = append(es, &Disagreement{
 				Fact: fmt.Sprintf("names the project gives relate more than one type of one language: %s.\n%s\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.", strings.Join(two, "; "), strings.Join(lines, "\n")),
-				Fix:  fmt.Sprintf("Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+				Fix:  "Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 			})
 			continue
 		}

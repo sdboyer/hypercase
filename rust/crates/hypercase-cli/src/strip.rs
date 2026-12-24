@@ -8,7 +8,6 @@ use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, 
 use hypercase::internal::registry;
 use hypercase::internal::{osfs, root, shell, walk};
 use hypercase::strip::{self, Selection};
-use hypercase::toolchain::{ROOT, TEST_COMMAND, WORKSPACE};
 use jenny::Error;
 use jenny::fs::{FileMode, is_abs, join};
 
@@ -509,17 +508,16 @@ pub(crate) fn strip_root(
             code = 1;
         }
     }
-    if !d.update_var.is_empty() {
+    if !d.regs.is_empty() {
         let _ = writeln!(
             stdout,
-            "Next, run {}=1 {} at the {}, and again until it changes nothing.",
-            d.update_var, TEST_COMMAND.rust, ROOT.rust
+            "Next, {}, and again until nothing changes.",
+            registry::run_updates(&registry::updates(&d.regs))
         );
     } else {
         let _ = writeln!(
             stdout,
-            "Next, run the project's update over the whole {}, at its root, and again until it changes nothing: no registry of {root_name} records the update variable, so strip can't name it.",
-            WORKSPACE.rust
+            "Next, run the update of each package whose tests run over {root_name}, and again until nothing changes: no registry names {root_name}, so strip can't name the updates."
         );
     }
     code

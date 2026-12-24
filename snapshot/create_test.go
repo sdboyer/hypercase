@@ -293,7 +293,7 @@ func TestCreateLinkedRegistry(t *testing.T) {
 func TestCreateRegistriesDisagree(t *testing.T) {
 	mod := newBareModule(t)
 	reg := func(description string) registry.Registry {
-		return registry.Registry{UpdateVar: updateVar, Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
+		return registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
 	}
 	writeRegistryOf(t, mod, "corp", reg("A loop."), true)
 	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", reg("A cycle."), true)
@@ -302,7 +302,7 @@ func TestCreateRegistriesDisagree(t *testing.T) {
 	is(t, err, `the registries of the corpus root "corp" disagree: the flaw circular has two different entries:`+"\n"+
 		`  .. in go: "A loop."`+"\n"+
 		`  ../pkg in go: "A cycle."`+"\n"+
-		"Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run "+updateVar+"=1 go test ./..., which rewrites the registry of every package with tests.\n"+
+		"Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run "+updateVar+"=1 go test ./... at the repository's top.\n"+
 		"Create writes nothing until each disagreement is ended, as it says. Each path is from the module root, "+mod+".")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
@@ -325,7 +325,7 @@ func TestCreateRootUnchecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rust := registry.Registry{CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	rust := registry.Registry{CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}, Update: registry.Update{Dir: introot.TopDir(), Command: updateVar + "=1 cargo test --workspace"}}
 	rustAt := filepath.Join(mod, filepath.FromSlash(registry.PathOf("rust", pkg)))
 	writeFile(t, rustAt, rust.Marshal())
 	writeFile(t, filepath.Join(mod, "r", "tests", "corpus.rs"), []byte("// A rust harness.\n"))

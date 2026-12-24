@@ -139,7 +139,7 @@ Fix each registry, by the update that writes it, or delete it, then run hypercas
 $ rm testdata/hypercase/go/c.json  # delete c's registry, as its failure says
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.
-        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
     what ran, in order:
         import ran
         parse ran on prices
@@ -185,7 +185,7 @@ testdata/export/prices.txtar: left the case parse/go, which the gap on line 1 of
 testdata/export/prices.txtar: left the case variant/doubled/parse/go, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases
 testdata/export/prices.txtar: left the case perturbation/louder/go/parse/go, which the gap on line 2 of gaps marks; hypercase strip --test parse/go --perturbation louder/go --gaps strips it, and parse/go's other marked cases under perturbation/louder/go/
 testdata/script/plain.txtar: removed 4 sections
-Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
+Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

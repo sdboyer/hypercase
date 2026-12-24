@@ -286,6 +286,27 @@ func TestUnreadBase(t *testing.T) {
 	}
 }
 
+// TestRegistriesDisagreeUpdates: where the registries that disagree record
+// different updates, here the root package's of the module at the top and
+// pkg's of a module of its own in pkg, the fix names each registry's own
+// update, in report, view at a commit and at the working tree, and find.
+func TestRegistriesDisagreeUpdates(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}
+	other := registry.Registry{Update: registry.Update{Dir: dirAt("pkg"), Command: "PKG_UPDATE_GOLDEN=1 go test ./..."}, Flaws: []registry.Flaw{{Name: "circular", Description: "Another loop."}}}
+	disagreeing := module(arch)
+	disagreeing["pkg/x_test.go"] = "package pkg\n"
+	disagreeing[regPath("pkg")] = regIn(".", other)
+	const disagree = " disagree: the flaw circular has two different entries:\n  . in go: \"A loop.\"\n  ./pkg in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top and PKG_UPDATE_GOLDEN=1 go test ./... in pkg.\n"
+
+	g := gittest.New(t)
+	c := revisions(t, g, module(arch), disagreeing)
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: the registries at "+c[1]+disagree)
+	fails(t, g, "", 1, []string{"view", "--rev", c[1]}, "hypercase view: the registries at "+c[1]+disagree)
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: the registries at the working tree"+disagree)
+	fails(t, g, "", 1, []string{"find", "loop"}, "hypercase find: the registries at the working tree"+disagree)
+}
+
 // TestRegistriesDisagree: registries that disagree, here two packages
 // that each own calc as a suite, fail report at <b>, and view at the
 // revision it shows, a commit or the working tree, saying the disagreement,
@@ -299,7 +320,7 @@ func TestRegistriesDisagree(t *testing.T) {
 		"x": "An input.\n-- out/calc/go/outcome --\npassed\n",
 		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN",
+	other := registry.Registry{Update: mUpdate,
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	disagreeing := module(arch)
 	disagreeing["pkg/x_test.go"] = "package pkg\n"
@@ -353,7 +374,7 @@ func TestRegistriesUnchecked(t *testing.T) {
 		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
 	unchecked := module(arch)
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	other := registry.Registry{Update: mUpdate, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
 	unchecked["r/tests/corpus.rs"] = "// A rust package.\n"
 	unchecked[registry.PathOf("rust", dirAt("r"))] = string(other.Marshal())
 	const why = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it"
@@ -577,7 +598,7 @@ func TestFormats(t *testing.T) {
 		files[regPath("sib")] = data
 		return files
 	}
-	sib := regIn("sib", registry.Registry{UpdateVar: "M_UPDATE_GOLDEN"})
+	sib := regIn("sib", registry.Registry{Update: mUpdate})
 	g := gittest.New(t)
 	c := revisions(t, g, sibling(module(nil), sib), sibling(module(arch), sib))
 	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "appeared\n  sheet/x calc/go: passed\n"; got != want {

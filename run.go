@@ -239,10 +239,12 @@ type runner struct {
 	corpusRoot  string // the corpus root's directory, on disk
 	// top is the top of the package's repository, on disk, where its
 	// registry is, and pkgAt and rootAt are the package's directory and
-	// the corpus root's, from there.
-	top    string
-	pkgAt  introot.RepoDir
-	rootAt introot.RepoDir
+	// the corpus root's, from there. updateAt is the directory, from
+	// there, that the package's registry records its update is run in.
+	top      string
+	pkgAt    introot.RepoDir
+	rootAt   introot.RepoDir
+	updateAt introot.RepoDir
 	// others are the other corpus roots the repository's registries name,
 	// on disk, which the archive walk of the corpus root's testdata/
 	// passes over, as readDeclared reads them.
@@ -450,6 +452,12 @@ func (r *runner) updateCmd() string {
 	return r.updateVar + "=1 go test ./..."
 }
 
+// ownUpdate is the update the package's registry records: updateCmd, run
+// in updateAt.
+func (r *runner) ownUpdate() registry.Update {
+	return registry.Update{Dir: r.updateAt, Command: r.updateCmd()}
+}
+
 // stripCmd is the hypercase strip command, run at the module root, that
 // removes the sections the flag given selects under the corpus root, or,
 // with no flag, every section an update writes there. It names the root
@@ -493,7 +501,10 @@ func (r *runner) rootFS() fs.FS { return os.DirFS(r.corpusRoot) }
 // other's, so that no reader of the corpus root reads the package's
 // registry. So no directory of the package's path from the top is the
 // top of another repository, as every reader requires. It sets top, pkgAt
-// and rootAt.
+// and rootAt, and updateAt: the module root, where the module root is in
+// the package's repository, and else, where the module root is above the
+// top, the top, where go test ./... runs every package of the module in
+// the repository.
 func (r *runner) findRepo(t *testing.T) bool {
 	t.Helper()
 	top, rel, err := introot.RepoOnDisk(r.pkgDir)
@@ -522,6 +533,19 @@ func (r *runner) findRepo(t *testing.T) bool {
 	if r.rootAt, err = introot.ParseRepoDir(crel); err != nil {
 		t.Errorf("finding %s in the package's repository: %v", r.rootName(), err)
 		return false
+	}
+	mtop, mrel, err := introot.RepoOnDisk(r.moduleRoot)
+	switch {
+	case err != nil && !errors.As(err, new(*introot.NoRepoError)):
+		t.Errorf("finding the repository of the module root: %v", err)
+		return false
+	case err != nil || mtop != top:
+		r.updateAt = introot.TopDir()
+	default:
+		if r.updateAt, err = introot.ParseRepoDir(mrel); err != nil {
+			t.Errorf("finding the module root in the package's repository: %v", err)
+			return false
+		}
 	}
 	return true
 }

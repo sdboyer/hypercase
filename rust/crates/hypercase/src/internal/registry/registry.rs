@@ -18,7 +18,7 @@ use crate::internal::gitfs;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{
     FILE_RULE, GIT_ENTRY, Harness, REGISTRIES, RepoDir, compare_harness, harness_of,
-    package_of_file, parse_repo_dir,
+    package_of_file, parse_repo_dir, top_dir,
 };
 
 use super::declared::and_list;
@@ -32,7 +32,7 @@ use super::declared::and_list;
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 20;
+pub const FORMAT: i64 = 21;
 
 /// The path of the registry of the package in `pkg`, of the language
 /// `lang`, a slash path from the repository's top:
@@ -64,9 +64,8 @@ pub struct Registry {
     /// regular file or a symbolic link to one, is stale, as [`read_set`]
     /// reads it. Adding a test file changes no pattern. JSON: `testFiles`.
     pub test_files: Vec<String>,
-    /// The project's update variable, so a tool can print the update
-    /// command. JSON: `updateVar`.
-    pub update_var: String,
+    /// The update that writes the registry. JSON: `update`.
+    pub update: Update,
     /// The package runs the root-package check for its corpus root. JSON:
     /// `rootPackage`.
     pub root_package: bool,
@@ -95,6 +94,54 @@ pub struct Registry {
     /// registers, sorted by name: an empty list for a package that
     /// registers none. JSON: `checks`. Go: a nil or a non-nil slice.
     pub checks: Option<Vec<Check>>,
+}
+
+/// The update that writes a registry: a command, and the directory to run
+/// it in. The language's run that writes the registry works both out, by
+/// its toolchain's rules, so a reader knows neither: it prints them, as a
+/// fix that says to run the update names it, and never reads the command.
+/// Go: Update.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Update {
+    /// The directory to run the command in, a slash path from the
+    /// repository's top. JSON: `dir`.
+    pub dir: RepoDir,
+    /// The command, on one line, as a shell runs it. JSON: `command`.
+    pub command: String,
+}
+
+/// What an update's JSON records, as serde's derive decodes it: each key
+/// absent leaves its field at its default.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct UpdateFields {
+    dir: RepoDir,
+    command: String,
+}
+
+/// Null decodes as no update, the default Update, as Go's decoding leaves
+/// an Update it reads null into.
+impl<'de> Deserialize<'de> for Update {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Update, D::Error> {
+        let f = Option::<UpdateFields>::deserialize(d)?.unwrap_or_default();
+        Ok(Update {
+            dir: f.dir,
+            command: f.command,
+        })
+    }
+}
+
+/// The update as a fix says to run it: its command, then in its
+/// directory, or at the repository's top. Go: Update's String method.
+impl fmt::Display for Update {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.dir == top_dir() {
+            write!(f, "{} at the repository's top", self.command)
+        } else {
+            write!(f, "{} in {}", self.command, self.dir)
+        }
+    }
 }
 
 /// One of the project's link patterns: a regular expression, and the
@@ -552,6 +599,7 @@ fn no_registry(err: jenny::Error) -> jenny::Error {
 /// that every reader of today's registries reads the tests and paths the update
 /// writes, it refuses one the update couldn't have written: it records its
 /// corpus root and the patterns of its test files, as [`peek`] reads them; it
+/// records its update, with a directory and a command of one line; it
 /// records each type by a spelling and a path, and spells only a suite's input
 /// [`RAW_INPUT`]; it lists each suite and converter under a name of its own,
 /// each corpus's directory it names is one registration admits, and a test runs
@@ -586,6 +634,10 @@ struct ParseCheck {
 /// applies them: the update couldn't have written a registry that one of
 /// them refuses. Go: parseChecks.
 const PARSE_CHECKS: &[ParseCheck] = &[
+    ParseCheck {
+        check: check_update,
+        name: "check_update",
+    },
     ParseCheck {
         check: check_type_names,
         name: "check_type_names",
@@ -802,6 +854,30 @@ impl Registry {
         }
         out
     }
+}
+
+/// A registry that records no update, and an update the update couldn't
+/// have written, whose command is empty or more than one line. Go:
+/// checkUpdate.
+fn check_update(r: &Registry) -> Result<(), jenny::Error> {
+    let u = &r.update;
+    if u.dir == RepoDir::default() {
+        return Err(jenny::Error::new(
+            "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command",
+        ));
+    }
+    if u.command.is_empty() {
+        return Err(jenny::Error::new(
+            "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command",
+        ));
+    }
+    if u.command.contains(['\r', '\n']) {
+        return Err(jenny::Error::new(format!(
+            "the registry records its update with the command {}, of more than one line, where an update's command is one line",
+            quote(&u.command)
+        )));
+    }
+    Ok(())
 }
 
 /// The first type the registry names that the update couldn't have

@@ -147,7 +147,7 @@ $ hypercase strip
 testdata/export/prices.txtar: removed 45 sections
 testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --root . --test list/go --gaps strips it, and list/go's other marked cases
 testdata/script/plain.txtar: removed 20 sections
-Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
+Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -307,7 +307,7 @@ FAIL
 $ hypercase strip --gaps
 testdata/export/prices.txtar: removed 49 sections
 testdata/script/plain.txtar: removed 20 sections
-Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
+Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

@@ -27,8 +27,9 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, m_sheet, mapped,
-    module, module_registry, ok, reg_in, reg_path, revisions, temp_dir, type_name, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, m_sheet, m_update,
+    mapped, module, module_registry, ok, reg_in, reg_path, revisions, temp_dir, type_name,
+    with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -1098,7 +1099,7 @@ fn test_view_one_type_two_corpora() {
 fn test_view_flaw_two_languages() {
     let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
     let other = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         root_package: true,
         flaws: module_registry().flaws,
         ..Registry::default()

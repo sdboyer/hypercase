@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 20,
+  "format": 21,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "testdata/hypercase/go/step11.json",
-      "format": 20,
+      "format": 21,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "testdata/hypercase/go/step11~cli.json",
-      "format": 20,
+      "format": 21,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "testdata/hypercase/go/step11~format.json",
-      "format": 20,
+      "format": 21,
       "rootPackage": false,
       "codes": true,
       "positions": true,

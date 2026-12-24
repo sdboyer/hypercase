@@ -13,7 +13,7 @@ gitdir: ../.git/modules/sub
 -- in/module/sub/corp/README --
 The corpus root of format's tests.
 -- in/module/testdata/hypercase/go/format.json --
-{"format": 20, "corpusRoot": "sub/corp", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": "sub/corp", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
@@ -59,12 +59,15 @@ passed
 package format_test
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~format.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "testdata/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -140,12 +143,15 @@ gitdir: ../.git/modules/sub
 The corpus root of format's tests.
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~format.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "inner/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -214,12 +220,15 @@ gitdir: ../.git/modules/sub
 The corpus root of format's tests.
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~format.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "_x/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,

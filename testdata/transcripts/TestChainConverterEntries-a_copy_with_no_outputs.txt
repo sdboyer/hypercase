@@ -77,7 +77,7 @@ $ go test  # chain-a
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: none
-        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     export/quoted: converting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
     export/quoted: converting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate

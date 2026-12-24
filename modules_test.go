@@ -215,7 +215,7 @@ var packagesSuite = hypercase.Suite[ModuleTree]{
 				}
 				at := registry.PathOf(lang.Go, pkg)
 				withRegistry := maps.Clone(files)
-				withRegistry[at] = registry.Registry{CorpusRoot: dirOf(t, c), TestFiles: []string{introot.TestFiles}}.Marshal()
+				withRegistry[at] = registry.Registry{CorpusRoot: dirOf(t, c), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: dirOf(t, m), Command: treeUpdate}}.Marshal()
 				took, why := readersTake(archive.NewFS(withRegistry), dirOf(t, c), at)
 				fmt.Fprintf(&b, "  over the corpus root %s, the run writes its registry at %s, and the readers %s\n", c, at, why)
 				if refusal == nil && hasTestFile(tree, d) && !took {
@@ -277,6 +277,10 @@ func rootsOf(named []introot.RepoDir, m, d string) []string {
 	slices.SortFunc(roots, compareDirs)
 	return roots
 }
+
+// treeUpdate is the command of the update that writes the registries of
+// a tree's packages.
+const treeUpdate = "SHEETS_UPDATE_GOLDEN=1 go test ./..."
 
 // dirOf is the directory dir of a tree, a slash path from its top, as a
 // directory of the repository.

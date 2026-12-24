@@ -8,7 +8,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./go  # apart-go
 PASS
 $ go test ./go  # apart-go
     ../testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root .. --test shout/rust at the module root. It removes shout/rust's sections from every archive under the corpus root .., but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root .. --test shout/rust at the module root. It removes shout/rust's sections from every archive under the corpus root .., but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... in go until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -22,3 +22,16 @@ $ go test ./go  # apart-go
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
+$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views
+$ go test ./go  # apart-go
+    the registries of the corpus root .. disagree: the corpus directory script has two different corpus types:
+          ./go in go: the raw input view, raw, which a suite's Corpus names
+          ./rust in rust: script::Script (script::Script): "Scripts."
+        An archive's directory gives its type.
+        A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... in go and FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace in rust.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

@@ -12,8 +12,8 @@ use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path, revisions, type_name,
-    with_tests,
+    cases, consuming, m_sheet, m_update, module, module_registry, ok, reg_in, reg_path, revisions,
+    type_name, with_tests,
 };
 
 /// The part of a page from the first occurrence of `start` to the next
@@ -713,7 +713,7 @@ fn test_page_bad_link() {
         issue_link(r"calc-lib#(\d+", "https://example.com/calc-lib/pull/$1"),
     ];
     let other = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         issue_links: reg.issue_links[1..].to_vec(),
         ..Registry::default()
     };

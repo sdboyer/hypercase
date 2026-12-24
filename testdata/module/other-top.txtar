@@ -10,11 +10,11 @@ package sheets_test
 -- in/module/fx/pkg/pkg_test.go --
 package pkg_test
 -- in/module/fx/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- in/module/testdata/hypercase/go/fx~pkg.json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
@@ -71,15 +71,18 @@ passed
 -- perturbation/in-testdata/go/in/module/testdata/fx/pkg/pkg_test.go --
 package pkg_test
 -- perturbation/in-testdata/go/in/module/testdata/fx/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -93,12 +96,15 @@ package pkg_test
 }
 -- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~fx~pkg.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -185,19 +191,22 @@ reads skipped-package
 -- perturbation/nested-module/go/in/module/inner/fx/pkg/pkg_test.go --
 package pkg_test
 -- perturbation/nested-module/go/in/module/inner/fx/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- perturbation/nested-module/go/in/module/inner/go.mod --
 module example.com/sheets/inner
 -- perturbation/nested-module/go/in/module/inner/sheets_test.go --
 package sheets_test
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -211,12 +220,15 @@ package sheets_test
 }
 -- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~fx~pkg.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -293,17 +305,20 @@ passed
 -- perturbation/underscored/go/in/module/_x/fx/pkg/pkg_test.go --
 package pkg_test
 -- perturbation/underscored/go/in/module/_x/fx/testdata/hypercase/go/..json --
-{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 21, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- perturbation/underscored/go/in/module/_x/sheets_test.go --
 package sheets_test
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,
@@ -317,12 +332,15 @@ package sheets_test
 }
 -- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~fx~pkg.json --
 {
-  "format": 20,
+  "format": 21,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
   ],
-  "updateVar": "",
+  "update": {
+    "dir": ".",
+    "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."
+  },
   "rootPackage": false,
   "codes": false,
   "positions": false,

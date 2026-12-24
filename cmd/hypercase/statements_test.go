@@ -71,7 +71,7 @@ func TestPageStatements(t *testing.T) {
 			wants = append(wants, want{"csv", converter.Name, archive.InputID{}.Via(archive.NewTestID(converter.Name, lang.Go), product).String(), statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", RootPackage: supplied, Positions: supplied,
+			Update: mUpdate, RootPackage: supplied, Positions: supplied,
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: ".", false: "unsupplied"}[supplied]
@@ -81,7 +81,7 @@ func TestPageStatements(t *testing.T) {
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return regIn(".", registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", Positions: positions, Types: []registry.Type{sheet},
+			Update: mUpdate, Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.Type, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		})
 	}

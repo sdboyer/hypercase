@@ -403,7 +403,7 @@ func TestPageBadLink(t *testing.T) {
 		{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"},
 		{Pattern: `calc-lib#(\d+`, URL: "https://example.com/calc-lib/pull/$1"},
 	}
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", IssueLinks: reg.IssueLinks[1:]}
+	other := registry.Registry{Update: mUpdate, IssueLinks: reg.IssueLinks[1:]}
 	files := module(map[string]string{
 		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
 	})

@@ -7,6 +7,8 @@ use std::any::Any;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
+use hypercase::internal::root::{RepoDir, parse_repo_dir};
+
 #[allow(unused_imports)]
 pub use hypercase::records::Status;
 #[allow(unused_imports)]
@@ -19,6 +21,13 @@ pub const CHILD: &str = env!("CARGO_BIN_EXE_hypercase-selftest-child");
 #[allow(dead_code)]
 pub fn sandbox(test: &str, fixture: &str) -> Sandbox {
     Sandbox::new(CHILD, test, fixture)
+}
+
+/// The directory `dir`, a slash path from the sandbox's top, as a
+/// directory of the repository. Go: repoDir.
+#[allow(dead_code)]
+pub fn repo_dir(dir: &str) -> RepoDir {
+    parse_repo_dir(dir).unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// The reason pending.txt gives for the Go test `test` of hypercase's root

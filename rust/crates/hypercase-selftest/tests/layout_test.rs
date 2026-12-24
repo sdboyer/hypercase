@@ -10,7 +10,10 @@
 mod common;
 
 use common::*;
-use hypercase::internal::registry;
+use hypercase::internal::registry::{self, Update};
+use hypercase::internal::root::top_dir;
+use hypercase::toolchain::TEST_COMMAND;
+use hypercase_selftest::fixtures::FIXTURE_UPDATE;
 
 /// The refusal of a package in a directory where hypercase registers none,
 /// after why it skips it.
@@ -533,6 +536,46 @@ fn test_run_package_repository() {
             s.finish();
         }
     });
+}
+
+/// A package's registry records the update that writes it: its command,
+/// and the directory to run it in, from the top of the package's
+/// repository, which is the workspace root where the workspace root is in
+/// the repository, and else the top. Here the package x/p and its corpus
+/// root x/other lie in a repository whose top is x, nested in the
+/// workspace, as a submodule with no Cargo.toml of its own is, so the
+/// workspace root is above the top, and the registry records the top,
+/// where cargo test --workspace runs every package of the workspace. Go:
+/// TestRunUpdateDir.
+#[test]
+fn test_run_update_dir() {
+    let mut s = sandbox("TestRunUpdateDir", "basic");
+    s.write(
+        "x/.git",
+        b"gitdir: ../.git/modules/x\n",
+        "a git repository at x, nested in the fixture's, as a submodule is",
+    );
+    let twice = s.read("testdata/script/twice.txtar");
+    s.write(
+        "x/other/testdata/script/twice.txtar",
+        &twice,
+        "an archive under the corpus root x/other",
+    );
+    s.write_package_tests("x/p", "a package with tests, in x");
+    let r = s.run("x/p", "layout-deep", true, &[]);
+    s.passes(&r);
+    let reg = "x/testdata/hypercase/rust/p.json";
+    let g = registry::parse(&s.read(reg)).unwrap_or_else(|err| panic!("{reg}: {err}"));
+    let want = Update {
+        dir: top_dir(),
+        command: format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.rust),
+    };
+    assert_eq!(
+        g.update, want,
+        "the registry records the update {:?}, want {want:?}",
+        g.update
+    );
+    s.finish();
 }
 
 /// A package reached through a symbolic link, as a run from a link to its

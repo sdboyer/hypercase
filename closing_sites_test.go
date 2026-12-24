@@ -658,8 +658,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, in the root-package check"},
 	},
 	"runner.checkTestDescriptions": {
 		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a test with no description"},
@@ -684,6 +684,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "finding the repository of %s: %v", "the git repository of the corpus root, which can't be found"},
 		{"Errorf", "%s is outside the package's repository, whose top is %s, from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.", "a corpus root outside the package's git repository"},
 		{"Errorf", "finding %s in the package's repository: %v", "the corpus root's path from the top of the package's repository, which can't be read"},
+		{"Errorf", "finding the repository of the module root: %v", "the git repository of the module root, which can't be found"},
+		{"Errorf", "finding the module root in the package's repository: %v", "the module root's path from the top of the package's repository, which can't be read"},
 	},
 	"runner.findRoot": {
 		{"Errorf", "the run can't find %s, which the package passes to hypercase.Root: it looked for the directory %s, from the module root, and none is there, so it writes nothing. Make the directory, or pass hypercase.Root the corpus root's path from the module root.", "the corpus root, whose directory isn't there"},
@@ -829,8 +831,8 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter panicked on the input.", "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing"},
 	},
 	"runner.usedPaths": {
-		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a converter used from a corpus its owner doesn't run it over, in the root-package check"},
-		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a converter used by a path other than its owner's, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a converter used from a corpus its owner doesn't run it over, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a converter used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
 		{"Errorf", "%s changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run %s again.", "an archive that changed while the update ran, which it doesn't write"},
@@ -975,7 +977,16 @@ func (s *source) closingWords(t *testing.T) (advice, claimed, bodies []text) {
 				return false
 			}
 			switch ex := ex.(type) {
-			case *ast.Ident, *ast.SelectorExpr:
+			case *ast.SelectorExpr:
+				if v, ok := objOf(ex).(*types.Var); ok && s.ours(v.Pkg()) {
+					out = append(out, flows(v)...)
+				}
+				// A field's value is what is assigned to the field, and
+				// not the rest of the value it is selected from.
+				if sel := s.info.Selections[ex]; sel != nil && sel.Kind() == types.FieldVal {
+					return false
+				}
+			case *ast.Ident:
 				if v, ok := objOf(ex).(*types.Var); ok && s.ours(v.Pkg()) {
 					out = append(out, flows(v)...)
 				}

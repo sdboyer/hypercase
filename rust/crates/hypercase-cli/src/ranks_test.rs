@@ -12,8 +12,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, m_sheet, mapped, module, ok, reg_in, reg_path, revisions, type_name,
-    with_tests,
+    WORKSPACE_MANIFEST, cases, m_sheet, m_update, mapped, module, ok, reg_in, reg_path, revisions,
+    type_name, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
 
@@ -274,7 +274,7 @@ pub(crate) fn product_registry() -> Registry {
         converters: strings(converters),
     };
     Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         root_package: true,
         codes: true,
         converters: vec![Converter {

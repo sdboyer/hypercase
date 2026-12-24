@@ -4,15 +4,15 @@
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Check, FORMAT, Registry, path_of};
+use hypercase::internal::registry::{Check, FORMAT, Flaw, Registry, Update, path_of};
 use hypercase::internal::view::Problem;
-use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE};
+use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_COMMAND};
 use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, m_sheet, mapped, module,
-    module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, under, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, m_sheet, m_update, mapped,
+    module, module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, under, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -468,6 +468,75 @@ fn test_unread_base() {
     }));
 }
 
+/// Where the registries that disagree record different updates, here the
+/// root package's of the workspace at the top and pkg's of a workspace of
+/// its own in pkg, the fix names each registry's own update, in report,
+/// view at a commit and at the working tree, and find. Go:
+/// TestRegistriesDisagreeUpdates.
+#[test]
+fn test_registries_disagree_updates() {
+    let arch = [("x", "An input.\n-- out/calc/go/outcome --\npassed\n")];
+    let other = Registry {
+        update: Update {
+            dir: dir_at("pkg"),
+            command: format!("PKG_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
+        },
+        flaws: vec![Flaw {
+            name: "circular".to_owned(),
+            description: "Another loop.".to_owned(),
+        }],
+        ..Registry::default()
+    };
+    let mut disagreeing = module(&arch);
+    with_tests(&mut disagreeing, "pkg");
+    disagreeing.insert(reg_path("pkg"), reg_in(".", &other));
+    let disagree = format!(
+        " disagree: the flaw circular has two different entries:\n  . in go: \"A loop.\"\n  ./pkg in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 {cmd} at the repository's top and PKG_UPDATE_GOLDEN=1 {cmd} in pkg.\n",
+        cmd = TEST_COMMAND.rust
+    );
+
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&arch), disagreeing]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!(
+            "hypercase report: the registries at {}{disagree}",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view", "--rev", &c[1]],
+        &[&format!(
+            "hypercase view: the registries at {}{disagree}",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: the registries at the working tree{disagree}"
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["find", "loop"],
+        &[&format!(
+            "hypercase find: the registries at the working tree{disagree}"
+        )],
+    );
+}
+
 /// Registries that disagree, here two packages that each own calc as a
 /// suite, fail report at <b>, and view at the revision it shows, a commit
 /// or the working tree, saying the disagreement, then how to end it. At
@@ -485,7 +554,7 @@ fn test_registries_disagree() {
         ),
     ];
     let other = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         suites: vec![suite(
             "calc",
             "Runs calc, as another package says.",
@@ -611,7 +680,7 @@ fn test_registries_unchecked() {
         ),
     ];
     let other = Registry {
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        update: m_update(),
         ..Registry::default()
     };
     let mut unchecked = module(&arch);
@@ -1086,7 +1155,7 @@ fn test_formats() {
     let sib = reg_in(
         "sib",
         &Registry {
-            update_var: "M_UPDATE_GOLDEN".to_owned(),
+            update: m_update(),
             ..Registry::default()
         },
     );

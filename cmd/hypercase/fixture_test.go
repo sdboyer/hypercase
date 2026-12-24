@@ -67,7 +67,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/format/x_test.go": "package format\n",
 		"step09/cli/x_test.go":    "package cli\n",
 		regPath("step09"): regIn("step09", registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", RootPackage: true, Codes: true, Positions: true,
+			Update: sheetsUpdate, RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Converters: []registry.Converter{parse, resolve},
 			Suites:     []registry.Suite{evaluate},
@@ -75,12 +75,12 @@ func sheetsRegistries(link, codes string) map[string]string {
 		}),
 		"step09/testdata/checks/codes.txt": codes,
 		regPath("step09/format"): regIn("step09", registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
 			Suites:     []registry.Suite{format},
 		}),
 		regPath("step09/cli"): regIn("step09", registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.Type, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}),

@@ -8,7 +8,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # corp-a
 PASS
 $ go test  # corp-a
     corp/testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root corp --test shout/go at the module root. It removes shout/go's sections from every archive under the corpus root corp, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root corp --test shout/go at the module root. It removes shout/go's sections from every archive under the corpus root corp, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -17,7 +17,7 @@ FAIL
 [exit 1]
 $ hypercase strip --root corp --test shout/go
 testdata/script/twice.txtar: removed 3 sections
-Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
+Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # corp-a
     The root-package check for the corpus root corp runs in normal runs, so it runs after the update: go test ./...

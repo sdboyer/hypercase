@@ -31,6 +31,10 @@ var otherTestFiles = []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}
 
 const otherTestFile = "tests/corpus.rs"
 
+// otherUpdate is the command of the other port's update, which its
+// registries record.
+const otherUpdate = fixtureUpdate + "=1 cargo test --workspace"
+
 // langsArchive is the fixture's one input.
 const langsArchive = "testdata/script/twice.txtar"
 
@@ -63,6 +67,7 @@ func (s *sandbox) harnessRegistry(testFiles []string, root bool) *registry.Regis
 		s.t.Fatal(err)
 	}
 	g.TestFiles, g.RootPackage = testFiles, root
+	g.Update.Command = otherUpdate
 	g.Suites[0].Name, g.Suites[0].Description = rawShout.Name, rawShout.Description
 	return g
 }
@@ -254,9 +259,12 @@ func TestLangsRootPackages(t *testing.T) {
 // fixture langs-apart, the Go harness is in go/, a module of its own, and
 // the other language's in rust/, and each passes the directory above it,
 // the fixture's root, as its corpus root. Go's update writes its
-// registry, named by its package's path from the fixture's top, go. Until
+// registry, named by its package's path from the fixture's top, go, which
+// records the update that writes it, run in go, the module's root. Until
 // the other language's registry is there too, its sections are no
 // registry's. With it, named rust, a normal run takes both, and passes.
+// Where the two disagree, the fix names each registry's own update: Go's,
+// in go, and the other language's, in rust.
 func TestLangsApart(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs-apart")
@@ -271,9 +279,18 @@ func TestLangsApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if want := (registry.Update{Dir: s.repoDir("go"), Command: fixtureUpdate + "=1 go test ./..."}); g.Update != want {
+		t.Errorf("Go's registry records the update %+v, want %+v", g.Update, want)
+	}
 	g.TestFiles = otherTestFiles
+	g.Update = registry.Update{Dir: s.repoDir("rust"), Command: otherUpdate}
 	g.Suites[0].Name, g.Suites[0].Description = rawShout.Name, rawShout.Description
 	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the registry the other language's update writes for its harness in rust/")
 	s.passes(s.run("go", "apart-go", false))
+	script := registry.TypeName{Spelling: "script::Script", Path: "script::Script"}
+	g.Types = []registry.Type{{Dir: "script", Description: "Scripts.", Type: script, Perturbations: []registry.Perturbation{}}}
+	g.Suites[0].Consumes = script
+	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views")
+	s.fails(s.run("go", "apart-go", false), "If the code does one of these already, a registry is stale. Each registry's update rewrites it: run "+fixtureUpdate+"=1 go test ./... in go and "+otherUpdate+" in rust.")
 	s.done()
 }

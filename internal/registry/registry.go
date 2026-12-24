@@ -29,7 +29,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 20
+const Format = 21
 
 // PathOf returns the path of the registry of the package in pkg, of the
 // language lang, a slash path from the repository's top:
@@ -56,9 +56,8 @@ type Registry struct {
 	// one, is stale, as [ReadSet] reads it. Adding a test file changes no
 	// pattern.
 	TestFiles []string `json:"testFiles"`
-	// UpdateVar names the project's update variable, so a tool can print
-	// the update command.
-	UpdateVar string `json:"updateVar"`
+	// Update is the update that writes the registry.
+	Update Update `json:"update"`
 	// RootPackage records that the package runs the root-package check
 	// for its corpus root.
 	RootPackage bool `json:"rootPackage"`
@@ -83,6 +82,28 @@ type Registry struct {
 	// registers, sorted by name: an empty list for a package that registers
 	// none.
 	Checks []Check `json:"checks"`
+}
+
+// An Update is the update that writes a registry: a command, and the
+// directory to run it in. The language's run that writes the registry
+// works both out, by its toolchain's rules, so a reader knows neither: it
+// prints them, as a fix that says to run the update names it, and never
+// reads the command.
+type Update struct {
+	// Dir is the directory to run the command in, a slash path from the
+	// repository's top.
+	Dir root.RepoDir `json:"dir"`
+	// Command is the command, on one line, as a shell runs it.
+	Command string `json:"command"`
+}
+
+// String names the update as a fix says to run it: its command, then in
+// its directory, or at the repository's top.
+func (u Update) String() string {
+	if u.Dir == root.TopDir() {
+		return u.Command + " at the repository's top"
+	}
+	return u.Command + " in " + u.Dir.String()
 }
 
 // An IssueLink is one of the project's link patterns: a regular expression,
@@ -410,7 +431,8 @@ func (e *FormatError) Error() string {
 // So that every reader of today's registries reads the tests and paths the
 // update writes, Parse refuses one the update couldn't have written: it
 // records its corpus root and the patterns of its test files, as [Peek] reads
-// them; it records each type by a spelling and a path, and spells only a
+// them; it records its update, with a directory and a command of one line;
+// it records each type by a spelling and a path, and spells only a
 // suite's input RawInput; it lists each suite and converter under a name of
 // its own, each corpus's directory it names is one registration admits, and a
 // test runs over each of its corpora once, and its paths are one from each, in
@@ -437,6 +459,7 @@ func Parse(data []byte) (*Registry, error) {
 // Parse applies them: the update couldn't have written a registry that one
 // of them refuses.
 var parseChecks = []func(*Registry) error{
+	(*Registry).checkUpdate,
 	(*Registry).checkTypeNames,
 	(*Registry).checkNames,
 	(*Registry).checkCorpusDirs,
@@ -457,6 +480,21 @@ func (r *Registry) check() error {
 		if err := check(r); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkUpdate reports a registry that records no update, and an update
+// the update couldn't have written, whose command is empty or more than
+// one line.
+func (r *Registry) checkUpdate() error {
+	switch u := r.Update; {
+	case u.Dir == root.RepoDir{}:
+		return errors.New("the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command")
+	case u.Command == "":
+		return errors.New("the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command")
+	case strings.ContainsAny(u.Command, "\r\n"):
+		return fmt.Errorf("the registry records its update with the command %q, of more than one line, where an update's command is one line", u.Command)
 	}
 	return nil
 }

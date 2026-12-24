@@ -10,6 +10,7 @@ import (
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // layoutRegistrations are the declaration sets of the tests of where a
@@ -243,6 +244,29 @@ func TestRunPackageRepository(t *testing.T) {
 			s.fails(r, rootNames[tt.root]+" is outside the package's repository, whose top is "+top+", from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.")
 			s.unchanged(before)
 		})
+	}
+}
+
+// TestRunUpdateDir: a package's registry records the update that writes
+// it: its command, and the directory to run it in, from the top of the
+// package's repository, which is the module root where the module root is
+// in the repository, and else the top. Here the package x/p and its corpus
+// root x/other lie in a repository whose top is x, nested in the module,
+// as a submodule with no go.mod of its own is, so the module root is above
+// the top, and the registry records the top, where go test ./... runs
+// every package of the module in the repository.
+func TestRunUpdateDir(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("x/.git", []byte("gitdir: ../.git/modules/x\n"), "a git repository at x, nested in the fixture's, as a submodule is")
+	s.write("x/other/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root x/other")
+	s.write("x/p/corpus_test.go", []byte(packageTestFile), "a package with tests, in x")
+	s.passes(s.run("x/p", "layout-deep", true))
+	g, err := registry.Parse(s.read("x/testdata/hypercase/go/p.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}); g.Update != want {
+		t.Errorf("the registry records the update %+v, want %+v", g.Update, want)
 	}
 }
 

@@ -39,7 +39,8 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // their order and sorts its files, and records whether each suite has a
 // probe. A registry the update couldn't have written is refused: one
 // that records no corpus root, or test file patterns the update couldn't have
-// written, one whose paths it couldn't have planned, that records an
+// written, one that records no update, or one with no command or a command
+// of more than one line, one whose paths it couldn't have planned, that records an
 // Inputs registration refuses, that lists a corpus check twice, that
 // names a corpus's directory registration refuses, or that doesn't say
 // whether a suite has a probe.
@@ -150,6 +151,37 @@ func TestParse(t *testing.T) {
 			t.Errorf("a registry without a corpus root, null %t: got %v", null, err)
 		}
 	}
+	// A registry without "update" is refused, as one whose update is null
+	// or records nothing is, and one whose update's directory isn't a clean
+	// slash path from the repository's top is no registry.
+	for _, update := range []any{nil, map[string]any{}, map[string]any{"command": "X=1 go test ./..."}, "absent"} {
+		var m map[string]any
+		if err := json.Unmarshal(now.Marshal(), &m); err != nil {
+			t.Fatal(err)
+		}
+		delete(m, "update")
+		if update != "absent" {
+			m["update"] = update
+		}
+		const want = "the registry records no update, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"
+		if data, err := json.Marshal(m); err != nil {
+			t.Fatal(err)
+		} else if _, err := Parse(data); err == nil || err.Error() != want {
+			t.Errorf("a registry whose update is %v: got %v, want %q", update, err, want)
+		}
+	}
+	for _, dir := range []string{"", "../m", "/m", "m/"} {
+		var m map[string]any
+		if err := json.Unmarshal(now.Marshal(), &m); err != nil {
+			t.Fatal(err)
+		}
+		m["update"] = map[string]any{"dir": dir, "command": "X=1 go test ./..."}
+		if data, err := json.Marshal(m); err != nil {
+			t.Fatal(err)
+		} else if _, err := Parse(data); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: ") || !strings.Contains(err.Error(), "is no clean slash path from the repository's top") {
+			t.Errorf("a registry whose update's directory is %q: got %v, want it refused as no registry", dir, err)
+		}
+	}
 	// A registry without "checks" is refused, as one whose checks are null
 	// is: a registry with no checks lists none.
 	var m map[string]any
@@ -187,8 +219,10 @@ func TestParse(t *testing.T) {
 	}
 	// A registry of today's format that has a key the format doesn't
 	// is no registry: its path gives its language and its package, so one
-	// that records either, as older formats did, is refused.
-	for _, key := range []string{"lang", "harness", "a field this hypercase doesn't know"} {
+	// that records either, as older formats did, is refused, and so is one
+	// that records an update variable, as older formats did in place of the
+	// update.
+	for _, key := range []string{"lang", "harness", "updateVar", "a field this hypercase doesn't know"} {
 		var m map[string]any
 		if err := json.Unmarshal(now.Marshal(), &m); err != nil {
 			t.Fatal(err)
@@ -220,7 +254,7 @@ const noCorpusRoot = "it is not a registry: it records no corpus root, where a r
 func parseNow() Registry {
 	return Registry{
 		CorpusRoot: root.TopDir(), TestFiles: []string{"[^._]*_test.go"},
-		UpdateVar: "X", Positions: true,
+		Update: Update{Dir: dirAt("m"), Command: "X=1 go test ./..."}, Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
 		Types: []Type{{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m.Sheet", "example.com/m.Sheet"}, Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
@@ -276,6 +310,8 @@ var byHand = []struct {
 	edit func(r *Registry)
 	want string
 }{
+	{func(r *Registry) { r.Update.Command = "" }, "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"},
+	{func(r *Registry) { r.Update.Command = "X=1 go test ./...\ngo vet ./..." }, `the registry records its update with the command "X=1 go test ./...\ngo vet ./...", of more than one line, where an update's command is one line`},
 	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries`},
 	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) { r.Types[0].Dir = "hypercase" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,`},
@@ -347,6 +383,49 @@ var byHand = []struct {
 	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "error.txt" }, "the cross-check same lists the file error.txt twice, where a cross-check lists each file it compares once"},
 }
 
+// TestUpdates: an update is named by its command, then the directory it
+// runs in, from the repository's top, or the top named as such. Updates
+// gives each update registries record once, in the order of the first
+// registry that records it, and RunUpdates says to run them, in their
+// order. Rewrite says to run each registry's own update, to rewrite a
+// stale one.
+func TestUpdates(t *testing.T) {
+	top := Update{Dir: root.TopDir(), Command: "M_UPDATE_GOLDEN=1 go test ./..."}
+	rust := Update{Dir: root.TopDir(), Command: "M_UPDATE_GOLDEN=1 cargo test --workspace"}
+	toy := Update{Dir: dirAt("walkthrough/sheets"), Command: "SHEETS_UPDATE_GOLDEN=1 go test ./..."}
+	for _, tt := range []struct {
+		u    Update
+		want string
+	}{
+		{top, "M_UPDATE_GOLDEN=1 go test ./... at the repository's top"},
+		{toy, "SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets"},
+	} {
+		if got := tt.u.String(); got != tt.want {
+			t.Errorf("%#v names itself %q, want %q", tt.u, got, tt.want)
+		}
+	}
+	reg := func(u Update) Reg { return Reg{Lang: "go", Registry: &Registry{Update: u}} }
+	regs := []Reg{reg(toy), reg(top), reg(toy), reg(rust), reg(top)}
+	if got, want := Updates(regs), []Update{toy, top, rust}; !slices.Equal(got, want) {
+		t.Errorf("Updates gives %v, want %v", got, want)
+	}
+	for _, tt := range []struct {
+		regs []Reg
+		want string
+	}{
+		{regs[:1], "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets"},
+		{regs[:3], "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets and M_UPDATE_GOLDEN=1 go test ./... at the repository's top"},
+		{regs, "run SHEETS_UPDATE_GOLDEN=1 go test ./... in walkthrough/sheets, M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top"},
+	} {
+		if got := RunUpdates(Updates(tt.regs)); got != tt.want {
+			t.Errorf("RunUpdates gives %q, want %q", got, tt.want)
+		}
+	}
+	if got, want := Rewrite(regs[1:2]), "Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top."; got != want {
+		t.Errorf("Rewrite gives %q, want %q", got, want)
+	}
+}
+
 // keysFile is the file that holds the key paths of today's format.
 var keysFile = filepath.Join("testdata", fmt.Sprintf("keys-%d.txt", Format))
 
@@ -358,7 +437,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "e22c2d8212cf30e2f7148742b773f945e9d3670ac56e87ac97ca73c09241afba"
+const keysSum = "0bfac0d292627fcfeb94e994fc1c0d7216541e14636e53f2a98bcaa779f0381c"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum

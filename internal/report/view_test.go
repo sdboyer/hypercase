@@ -24,11 +24,12 @@ import (
 // tests that load a snapshot load.
 var atModuleRoot = locate(introot.TopDir())
 
-// atRoot returns reg with the corpus root and the test file pattern the
-// registry of a Go package at the top of the repository records, whose
-// corpus root is the top.
+// atRoot returns reg with the corpus root, the test file pattern and the
+// update the registry of a Go package at the top of the repository
+// records, whose corpus root and module root are the top.
 func atRoot(reg registry.Registry) registry.Registry {
 	reg.CorpusRoot, reg.TestFiles = introot.TopDir(), []string{introot.TestFiles}
+	reg.Update = registry.Update{Dir: introot.TopDir(), Command: "M_UPDATE_GOLDEN=1 go test ./..."}
 	return reg
 }
 
@@ -771,7 +772,7 @@ func TestViewClosedGap(t *testing.T) {
 func TestViewBaseLinks(t *testing.T) {
 	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
 		reg := registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, IssueLinks: links, Checks: checks,
+			RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
 		files := map[string]string{
@@ -855,8 +856,8 @@ func TestUnreadableAdvice(t *testing.T) {
 // is a link has no archive.
 func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true,
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		RootPackage: true,
+		Suites:      []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
 	const mod = "module example.com/m\n\ngo 1.27\n"
@@ -907,7 +908,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 // so an untracked directory it can't read, which a commit's tree doesn't
 // have, fails it no more than it fails the view of the commit.
 func TestViewUnreadableDir(t *testing.T) {
-	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true}
+	reg := registry.Registry{RootPackage: true}
 	g := gittest.New(t)
 	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", rootRegistry: string(atRoot(reg).Marshal())})
 	g.Commit("a module")
