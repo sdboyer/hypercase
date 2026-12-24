@@ -27,6 +27,7 @@
 //! child logs once the run is over.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::rc::Rc;
 
@@ -147,6 +148,45 @@ pub fn pair() -> Converter<Script, Pair<i64, String>> {
                 second: "rows/*".to_owned(),
             })
         }),
+    }
+}
+
+/// Two modules' types of one name, Template, as Go's text/template and
+/// html/template have.
+pub mod text {
+    pub struct Template;
+}
+pub mod html {
+    pub struct Template;
+}
+
+/// What [`std::any::type_name`] names the products of text-templates and
+/// html-templates, where Go's registries name them
+/// `map[string]*text/template.Template` and
+/// `map[string]*html/template.Template`. A test checks they are
+/// type_name's.
+pub const TEXT_TEMPLATES_TYPE: &str = "alloc::collections::btree::map::BTreeMap<alloc::string::String, hypercase_selftest::fixtures::converters::text::Template>";
+pub const HTML_TEMPLATES_TYPE: &str = "alloc::collections::btree::map::BTreeMap<alloc::string::String, hypercase_selftest::fixtures::converters::html::Template>";
+
+/// Makes a map of [`text::Template`], whose type has the name of
+/// html-templates' product. Go: textTemplates.
+fn text_templates() -> Converter<Parsed, BTreeMap<String, text::Template>> {
+    Converter {
+        name: Name::new("text-templates"),
+        description: "Makes no text templates.".to_owned(),
+        outputs: Vec::new(),
+        run: Rc::new(|_, _: &Parsed| Ok(BTreeMap::new())),
+    }
+}
+
+/// Makes a map of [`html::Template`], whose type has the name of
+/// text-templates' product. Go: htmlTemplates.
+fn html_templates() -> Converter<Parsed, BTreeMap<String, html::Template>> {
+    Converter {
+        name: Name::new("html-templates"),
+        description: "Makes no HTML templates.".to_owned(),
+        outputs: Vec::new(),
+        run: Rc::new(|_, _: &Parsed| Ok(BTreeMap::new())),
     }
 }
 
@@ -883,6 +923,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             ],
         ]
     }),
+    ("one-name-two-maps", || {
+        register![
+            project(),
+            script_type(),
+            own![parse(), text_templates(), html_templates()]
+        ]
+    }),
     ("converter-stdout", || {
         let mut l = parse();
         l.outputs.push(Output {
@@ -1037,7 +1084,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
 mod tests {
     use super::*;
 
-    /// The rewrite table names the stages and Grid as type_name does.
+    /// The rewrite table names the stages and Grid, and the products of
+    /// text-templates and html-templates, as type_name does.
     #[test]
     fn type_names() {
         use std::any::type_name;
@@ -1048,6 +1096,13 @@ mod tests {
                 type_name::<Graph>(),
                 type_name::<Grid>(),
                 type_name::<Picked>()
+            ]
+        );
+        assert_eq!(
+            [TEXT_TEMPLATES_TYPE, HTML_TEMPLATES_TYPE],
+            [
+                type_name::<BTreeMap<String, text::Template>>(),
+                type_name::<BTreeMap<String, html::Template>>()
             ]
         );
     }

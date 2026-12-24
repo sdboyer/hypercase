@@ -404,6 +404,19 @@ pub const RULES: &[Rule] = &[
         why: "Go's parse makes a pointer to Parsed, and Rust's makes Parsed by value, so the fixture's deref, whose product is the other of a type and the type reached through a pointer to it, makes Parsed in Go and a reference to Parsed in Rust",
         fires: 1,
     },
+    Rule {
+        scope: "testdata/transcripts/TestConverterRefusals.txt",
+        from: "the types map[string]*text/template.Template, the product of the converter text-templates, and map[string]*html/template.Template, the product of the converter html-templates, have one name, map[string]*Template.",
+        to: joined!(
+            "the types ",
+            fixtures::converters::TEXT_TEMPLATES_TYPE,
+            ", the product of the converter text-templates, and ",
+            fixtures::converters::HTML_TEMPLATES_TYPE,
+            ", the product of the converter html-templates, have one name, BTreeMap<String, Template>."
+        ),
+        why: "the fixture's text-templates and html-templates make maps of two packages' Template types, Go's text/template's and html/template's, and Rust's of two modules' Template types, text's and html's, in a BTreeMap, which Rust spells its own way",
+        fires: 1,
+    },
     // TestConverterFatal.
     Rule {
         scope: "testdata/transcripts/TestConverterFatal.txt",

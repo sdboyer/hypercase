@@ -3,10 +3,12 @@ package hypercase_test
 import (
 	"errors"
 	"fmt"
+	htmltemplate "html/template"
 	"io/fs"
 	"runtime"
 	"slices"
 	"strings"
+	"text/template"
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
@@ -406,6 +408,22 @@ var (
 		Description: "Copies the parsed script.",
 		Run:         func(_ *hypercase.T, p *Parsed) (Parsed, error) { return *p, nil },
 	}
+	// textTemplates and htmlTemplates make maps of text/template's and
+	// html/template's Template: two types of the name map[string]*Template.
+	textTemplates = hypercase.Converter[*Parsed, map[string]*template.Template]{
+		Name:        "text-templates",
+		Description: "Makes no text templates.",
+		Run: func(*hypercase.T, *Parsed) (map[string]*template.Template, error) {
+			return nil, nil
+		},
+	}
+	htmlTemplates = hypercase.Converter[*Parsed, map[string]*htmltemplate.Template]{
+		Name:        "html-templates",
+		Description: "Makes no HTML templates.",
+		Run: func(*hypercase.T, *Parsed) (map[string]*htmltemplate.Template, error) {
+			return nil, nil
+		},
+	}
 )
 
 // converterRegistrations are step 6's declaration sets, by name.
@@ -486,6 +504,7 @@ var converterRegistrations = map[string]func(){
 		}))
 	},
 	"one-name-two-types": func() { hypercase.Register(project, scriptType, own(parse, deref)) },
+	"one-name-two-maps":  func() { hypercase.Register(project, scriptType, own(parse, textTemplates, htmlTemplates)) },
 	"converter-no-run": func() {
 		hypercase.Register(project, scriptType, own(hypercase.Converter[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
 	},

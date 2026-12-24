@@ -1,9 +1,11 @@
 package hypercase
 
 import (
+	htmltemplate "html/template"
 	"io/fs"
 	"reflect"
 	"testing"
+	"text/template"
 	"time"
 )
 
@@ -52,6 +54,63 @@ func TestOwnName(t *testing.T) {
 	} {
 		if got := ownName(tt.t); got != tt.want {
 			t.Errorf("ownName(%s) = %q, want %q", tt.t, got, tt.want)
+		}
+	}
+}
+
+// TestGoTypePath: a registry's path of a Go type is reflect's spelling of
+// it, with each named type in it qualified by its package's import path,
+// behind a pointer and in a map, an array, a channel, a function, a struct
+// or an interface alike, as is each unexported method of an interface, so
+// two packages' types of one name, such as text/template's and
+// html/template's Template, have two paths. It differs from reflect's
+// spelling in those qualifiers alone, so unqualified gives one name of
+// both.
+func TestGoTypePath(t *testing.T) {
+	const pkg = "github.com/sdboyer/hypercase."
+	for _, tt := range []struct {
+		t    reflect.Type
+		want string
+	}{
+		{reflect.TypeFor[map[string]*template.Template](), "map[string]*text/template.Template"},
+		{reflect.TypeFor[map[string]*htmltemplate.Template](), "map[string]*html/template.Template"},
+		{reflect.TypeFor[[2]template.Template](), "[2]text/template.Template"},
+		{reflect.TypeFor[[2]htmltemplate.Template](), "[2]html/template.Template"},
+		{reflect.TypeFor[nameRow](), pkg + "nameRow"},
+		{reflect.TypeFor[**nameRow](), "**" + pkg + "nameRow"},
+		{reflect.TypeFor[[]nameRow](), "[]" + pkg + "nameRow"},
+		{reflect.TypeFor[int](), "int"},
+		{reflect.TypeFor[error](), "error"},
+		{reflect.TypeFor[fs.FS](), "io/fs.FS"},
+		{reflect.TypeFor[map[nameRow][]time.Time](), "map[" + pkg + "nameRow][]time.Time"},
+		{reflect.TypeFor[chan (<-chan nameRow)](), "chan (<-chan " + pkg + "nameRow)"},
+		{reflect.TypeFor[chan<- time.Time](), "chan<- time.Time"},
+		{reflect.TypeFor[<-chan time.Time](), "<-chan time.Time"},
+		{reflect.TypeFor[chan time.Time](), "chan time.Time"},
+		{reflect.TypeFor[func()](), "func()"},
+		{reflect.TypeFor[func() nameRow](), "func() " + pkg + "nameRow"},
+		{reflect.TypeFor[func(int, ...time.Time) (nameRow, error)](), "func(int, ...time.Time) (" + pkg + "nameRow, error)"},
+		{reflect.TypeFor[struct{}](), "struct {}"},
+		{reflect.TypeFor[struct {
+			A time.Time `json:"a.b" x:"c\"d.e"`
+			b nameRow
+			nameRow
+			*time.Location
+		}](), "struct { A time.Time \"json:\\\"a.b\\\" x:\\\"c\\\\\\\"d.e\\\"\"; b " + pkg + "nameRow; " + pkg + "nameRow; *time.Location }"},
+		{reflect.TypeFor[any](), "interface {}"},
+		{reflect.TypeFor[interface {
+			At(time.Time) nameRow
+			m()
+		}](), "interface { At(time.Time) " + pkg + "nameRow; " + pkg + "m() }"},
+		{reflect.TypeFor[*nameBox[map[string]*nameRow]](), "*" + pkg + "nameBox[map[string]*" + pkg + "nameRow]"},
+		{reflect.TypeFor[namePtr](), pkg + "namePtr"},
+	} {
+		got := goTypePath(tt.t)
+		if got != tt.want {
+			t.Errorf("goTypePath(%s) = %q, want %q", tt.t, got, tt.want)
+		}
+		if u, want := unqualified(got), unqualified(tt.t.String()); u != want {
+			t.Errorf("unqualified(goTypePath(%s)) = %q, want %q, as of reflect's spelling", tt.t, u, want)
 		}
 	}
 }

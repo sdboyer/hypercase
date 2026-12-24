@@ -10,6 +10,10 @@ $ go test  # one-name-two-types
 panic: hypercase: the types *github.com/sdboyer/hypercase_test.Parsed, the product of the converter parse, and github.com/sdboyer/hypercase_test.Parsed, the product of the converter deref, have one name, Parsed. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.
 [stack]
 [exit 2]
+$ go test  # one-name-two-maps
+panic: hypercase: the types map[string]*text/template.Template, the product of the converter text-templates, and map[string]*html/template.Template, the product of the converter html-templates, have one name, map[string]*Template. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.
+[stack]
+[exit 2]
 $ go test  # converter-stdout
 panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.
 [stack]

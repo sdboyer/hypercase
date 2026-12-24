@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -202,19 +203,99 @@ func qualifierRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("_.~%+-/", r)
 }
 
-// goTypePath names a Go type in full: a named type by its package's
-// import path and its name, behind any pointers and slices, so two
-// packages' types of one name differ.
+// goTypePath names a Go type in full, so two packages' types of one name
+// differ: as reflect spells it, but with each named type in it, and each
+// unexported method of an interface in it, qualified by its package's
+// import path, where reflect qualifies one by its package's name. A
+// predeclared type has no package, and a generic type's name spells its
+// type arguments by their import paths already.
 func goTypePath(t reflect.Type) string {
 	switch {
 	case t.Name() != "" && t.PkgPath() != "":
 		return t.PkgPath() + "." + t.Name()
-	case t.Kind() == reflect.Pointer:
-		return "*" + goTypePath(t.Elem())
-	case t.Kind() == reflect.Slice:
-		return "[]" + goTypePath(t.Elem())
+	case t.Name() != "":
+		return t.Name()
 	}
-	return t.String()
+	switch t.Kind() {
+	case reflect.Pointer:
+		return "*" + goTypePath(t.Elem())
+	case reflect.Slice:
+		return "[]" + goTypePath(t.Elem())
+	case reflect.Array:
+		return "[" + strconv.Itoa(t.Len()) + "]" + goTypePath(t.Elem())
+	case reflect.Map:
+		return "map[" + goTypePath(t.Key()) + "]" + goTypePath(t.Elem())
+	case reflect.Chan:
+		switch e := t.Elem(); {
+		case t.ChanDir() == reflect.RecvDir:
+			return "<-chan " + goTypePath(e)
+		case t.ChanDir() == reflect.SendDir:
+			return "chan<- " + goTypePath(e)
+		case e.Name() == "" && e.Kind() == reflect.Chan && e.ChanDir() == reflect.RecvDir:
+			// chan <-chan T would read as chan<- chan T.
+			return "chan (" + goTypePath(e) + ")"
+		}
+		return "chan " + goTypePath(t.Elem())
+	case reflect.Func:
+		return "func" + goSignature(t)
+	case reflect.Struct:
+		if t.NumField() == 0 {
+			return "struct {}"
+		}
+		var fs []string
+		for i := range t.NumField() {
+			f := t.Field(i)
+			s := goTypePath(f.Type)
+			if !f.Anonymous {
+				s = f.Name + " " + s
+			}
+			if f.Tag != "" {
+				s += " " + strconv.Quote(string(f.Tag))
+			}
+			fs = append(fs, s)
+		}
+		return "struct { " + strings.Join(fs, "; ") + " }"
+	case reflect.Interface:
+		if t.NumMethod() == 0 {
+			return "interface {}"
+		}
+		var ms []string
+		for i := range t.NumMethod() {
+			m := t.Method(i)
+			n := m.Name
+			if m.PkgPath != "" {
+				n = m.PkgPath + "." + n
+			}
+			ms = append(ms, n+goSignature(m.Type))
+		}
+		return "interface { " + strings.Join(ms, "; ") + " }"
+	}
+	panic("hypercase: goTypePath of a type of the kind " + t.Kind().String() + ", which has no name")
+}
+
+// goSignature is a function type's parameters and results, as goTypePath
+// spells them after func: "(int, ...T) (U, error)".
+func goSignature(t reflect.Type) string {
+	var in []string
+	for i := range t.NumIn() {
+		if p := t.In(i); t.IsVariadic() && i == t.NumIn()-1 {
+			in = append(in, "..."+goTypePath(p.Elem()))
+		} else {
+			in = append(in, goTypePath(p))
+		}
+	}
+	s := "(" + strings.Join(in, ", ") + ")"
+	switch t.NumOut() {
+	case 0:
+		return s
+	case 1:
+		return s + " " + goTypePath(t.Out(0))
+	}
+	var out []string
+	for i := range t.NumOut() {
+		out = append(out, goTypePath(t.Out(i)))
+	}
+	return s + " (" + strings.Join(out, ", ") + ")"
 }
 
 // refuseOther reports whether the package's registry, testdata/

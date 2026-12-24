@@ -742,6 +742,12 @@ fn test_converter_refusals() {
                 "one-name-two-types",
                 "hypercase: the types hypercase_selftest::fixtures::converters::Parsed, the product of the converter parse, and &hypercase_selftest::fixtures::converters::Parsed, the product of the converter deref, have one name, Parsed. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.",
             ),
+            // Two modules' types of one name are two types of one name in a
+            // map too, and the refusal names each by its module's path.
+            (
+                "one-name-two-maps",
+                "hypercase: the types alloc::collections::btree::map::BTreeMap<alloc::string::String, hypercase_selftest::fixtures::converters::text::Template>, the product of the converter text-templates, and alloc::collections::btree::map::BTreeMap<alloc::string::String, hypercase_selftest::fixtures::converters::html::Template>, the product of the converter html-templates, have one name, BTreeMap<String, Template>. A registry names each type by its own name, without its package's path and through any pointer, as every language does, so a package's types have names of their own. Rename one of them, or make them one type.",
+            ),
             (
                 "converter-stdout",
                 "hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
