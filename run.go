@@ -588,14 +588,14 @@ func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description str
 	}
 }
 
-// requireRootCheck fails for each language of the corpus root's
-// registries, merged as d, none of whose registries records the
-// root-package check, as d.Unchecked finds them: nothing else reports what
-// no test of that language owns, and a corpus root has a root package in
-// each language whose tests run over it, so that each language's runs
-// check it as a whole. A run of any language fails for each, as the report
-// and the view refuse the registries. Updates write registries, so only a
-// normal run checks.
+// requireRootCheck fails for each language of the corpus root's registries,
+// merged as d, none of whose registries records the root-package check, as
+// d.Unchecked finds them: nothing else reports what no test of that
+// language owns, and a corpus root has a root package in each language
+// whose tests run over it, so that each language's runs check it as a
+// whole. A run of any language fails for each, as the report, the view,
+// hypercase strip and snapshot.Create refuse the registries. Updates write
+// registries, so only a normal run checks.
 func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
 	for _, e := range d.Unchecked() {

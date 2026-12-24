@@ -234,7 +234,9 @@
 //! left, so that strip run again finds it, and every registry while it leaves a
 //! `*.txtar` file as it was, for a problem of form, a failed write or a place
 //! that is no archive's, so that strip run again reads the registries as this
-//! run did.
+//! run did. It keeps each registry that records a language's root-package check
+//! while it keeps another registry of the language, so that strip run again
+//! finds the check.
 //!
 //! `--test` limits it to a test's sections, at every level, and
 //! `--perturbation` to those under a perturbation's variant,
@@ -255,17 +257,18 @@
 //! strip exits 1 having removed nothing when the `testdata/` it looks at first,
 //! `--root`'s or else the current directory's, is a symbolic link; when it
 //! can't find the corpus root, or the corpus root has no `testdata/`; when a
-//! registry of the corpus root can't be read, or its registries disagree, as
-//! report says they do; when reading the corpus root's `testdata/` fails, or
-//! `testdata/`, or anything strip reaches under it, is a symbolic link; when a
-//! corpus's directory has an entry that is no archive, or a temp file a write
-//! left; and when no archive that strip strips has a section `--test` or
-//! `--perturbation` selects, counting the sections of a case a gap marks, which
-//! it leaves. It exits 1 too when it left an archive or a file in place for a
-//! problem, a failed write or removal included. It exits 2 for a usage error: a
-//! flag given twice, an unknown flag, a flag without its value, a value its
-//! type refuses, an argument, an empty `--root`, or an empty or ill-formed
-//! `--test` or `--perturbation`.
+//! registry of the corpus root can't be read, its registries disagree, or none
+//! of a language's registries records the root-package check, as report says
+//! they do; when reading the corpus root's `testdata/` fails, or `testdata/`,
+//! or anything strip reaches under it, is a symbolic link; when a corpus's
+//! directory has an entry that is no archive, or a temp file a write left; and
+//! when no archive that strip strips has a section `--test` or `--perturbation`
+//! selects, counting the sections of a case a gap marks, which it leaves. It
+//! exits 1 too when it left an archive or a file in place for a problem, a
+//! failed write or removal included. It exits 2 for a usage error: a flag given
+//! twice, an unknown flag, a flag without its value, a value its type refuses,
+//! an argument, an empty `--root`, or an empty or ill-formed `--test` or
+//! `--perturbation`.
 //!
 //! strip's `--root` names the corpus root, relative to the current directory,
 //! or by an absolute path. Without `--root`, the corpus root is the nearest

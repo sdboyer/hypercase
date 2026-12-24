@@ -1079,8 +1079,9 @@ impl Runner {
     /// what no test of that language owns, and a corpus root has a root
     /// package in each language whose tests run over it, so that each
     /// language's runs check it as a whole. A run of any language fails for
-    /// each, as the report and the view refuse the registries. Updates
-    /// write registries, so only a normal run checks. Go: requireRootCheck.
+    /// each, as the report, the view, `hypercase strip` and
+    /// `snapshot::create` refuse the registries. Updates write registries,
+    /// so only a normal run checks. Go: requireRootCheck.
     fn require_root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
         for e in d.unchecked() {
             t.error(format_args!("for {}, {e}.\n{}", self.root_name(), e.fix()));

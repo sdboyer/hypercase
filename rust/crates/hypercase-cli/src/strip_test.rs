@@ -162,12 +162,14 @@ const SHEETS_VAR: &str = "SHEETS_UPDATE_GOLDEN";
 const GOLDEN_VAR: &str = "HYPERCASE_UPDATE_GOLDEN";
 
 /// The registry of the harness in `dir`, a slash path from its corpus
-/// root, that records the update variable `update_var`. Go: stripRegistry.
+/// root, that records the update variable `update_var`, and the
+/// root-package check where `dir` is the corpus root. Go: stripRegistry.
 fn strip_registry(dir: &str, update_var: &str) -> String {
     reg_at(
         dir,
         &Registry {
             update_var: update_var.to_owned(),
+            root_package: dir == ".",
             ..Registry::default()
         },
     )
@@ -1244,13 +1246,15 @@ fn converter(name: &str, file: bool, corpus: &str) -> Converter {
 }
 
 /// The registry of the harness in `dir`, recording the converters over the
-/// corpora: resolve, which makes no bytes, and import, a file converter.
-/// Go: convertersRegistry.
+/// corpora: resolve, which makes no bytes, and import, a file converter,
+/// and the root-package check where `dir` is the corpus root. Go:
+/// convertersRegistry.
 fn converters_registry(dir: &str) -> String {
     reg_at(
         dir,
         &Registry {
             update_var: SHEETS_VAR.to_owned(),
+            root_package: dir == ".",
             converters: vec![
                 converter("resolve", false, "sheet"),
                 converter("import", true, "csv"),
@@ -1288,6 +1292,7 @@ fn test_strip_gaps_via() {
             dir,
             &Registry {
                 update_var: SHEETS_VAR.to_owned(),
+                root_package: dir == ".",
                 converters: vec![converter("resolve", true, "sheet")],
                 ..Registry::default()
             },
@@ -1533,6 +1538,7 @@ fn test_strip_corpus_entries() {
         ".",
         &Registry {
             update_var: SHEETS_VAR.to_owned(),
+            root_package: true,
             types: vec![
                 registry::Type {
                     dir: "csv".to_owned(),
@@ -1658,13 +1664,16 @@ fn test_via_of_unnamed_test() {
 /// in a package with no tests. It names each, and nothing is written.
 /// Another corpus root's registry it passes over, though its package has no
 /// tests.
-/// Go: TestStripRegistries. Strip reads every registry in the corpus
-/// root's testdata/hypercase/ before it removes anything. Registries that
+/// Go: TestStripRegistries. Strip reads every registry in the corpus root's
+/// testdata/hypercase/ before it removes anything. Registries that
 /// disagree, here on the update variable, or on a test two harnesses own,
-/// fail it, and so does each that can't be read, such as one that records
-/// a corpus root, and each whose harness has no tests. It names each, and
-/// nothing is written. Another corpus root's registry it doesn't read,
-/// though its harness has no tests.
+/// fail it, and so does each that can't be read, such as one that records a
+/// corpus root, and each whose harness has no tests. So does each language
+/// none of whose registries records the root-package check, here rust's
+/// beside a go root package that records it, and go's and rust's both, in
+/// language order, as every reader but an update refuses them. It names
+/// each, and nothing is written. Another corpus root's registry it doesn't
+/// read, though its harness has no tests.
 #[test]
 fn test_strip_registries() {
     let format_var = strip_registry("format", "FORMAT_UPDATE_GOLDEN");
@@ -1690,9 +1699,37 @@ fn test_strip_registries() {
         "hypercase strip: {ABC_REG} can't be read as a registry: {EOF}.\n{FORMAT_REG} is a registry, and {}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
         stale_why()
     );
+    let rust_reg = registry::path_of(LANG.rust, &harness_at("r"));
+    let rust = reg_at(
+        "r",
+        &Registry {
+            update_var: SHEETS_VAR.to_owned(),
+            ..Registry::default()
+        },
+    );
+    let go_unchecked = reg_at(
+        ".",
+        &Registry {
+            update_var: SHEETS_VAR.to_owned(),
+            ..Registry::default()
+        },
+    );
+    let unchecked = |lang: &str| {
+        format!(
+            "for the corpus root ., no {lang} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one {lang} package over the corpus root, then run that package's update, which records the check in its registry.\n"
+        )
+    };
+    const UNCHECKED: &str =
+        "Nothing was removed. Register each check as it says, then run hypercase strip again.\n";
+    let rust_unchecked = format!("hypercase strip: {}{UNCHECKED}", unchecked(LANG.rust));
+    let each_unchecked = format!(
+        "hypercase strip: {}{}{UNCHECKED}",
+        unchecked(LANG.go),
+        unchecked(LANG.rust)
+    );
     // Each case's name, the files it writes, and what strip says.
     type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
-    let table: [Case; 5] = [
+    let table: [Case; 7] = [
         (
             "two variables",
             &[(FORMAT_REG, &format_var)],
@@ -1723,6 +1760,23 @@ fn test_strip_registries() {
                 ("step09/tests/x.rs", ""),
             ],
             &[&several],
+        ),
+        (
+            "a language unchecked",
+            &[
+                ("r/tests/corpus.rs", "// A rust harness.\n"),
+                (&rust_reg, &rust),
+            ],
+            &[&rust_unchecked],
+        ),
+        (
+            "each language unchecked",
+            &[
+                (ROOT_REG, &go_unchecked),
+                ("r/tests/corpus.rs", "// A rust harness.\n"),
+                (&rust_reg, &rust),
+            ],
+            &[&each_unchecked],
         ),
     ];
     cases(table.iter().map(|&(name, changes, want)| {
@@ -2285,11 +2339,13 @@ fn test_strip_misplaced_rerun() {
 }
 
 /// Go: TestStripFailedRemoval. A registry whose removal fails is left in
-/// place and listed, the others are removed, and strip exits 1. The
-/// removal is made to fail by putting a directory with a file in it where
-/// the registry was, the first time strip holds the lock, which is for the
-/// first archive it strips, testdata/csv/prices.txtar, before it removes
-/// any registry. So the test sets a hook, which is its thread's.
+/// place and listed, and so is the registry that records the root-package
+/// check of its language, so that strip run again finds the check. The
+/// others are removed, and strip exits 1. The removal is made to fail by
+/// putting a directory with a file in it where the registry was, the first
+/// time strip holds the lock, which is for the first archive it strips,
+/// testdata/csv/prices.txtar, before it removes any registry. So the test
+/// sets a hook, which is its thread's.
 #[test]
 fn test_strip_failed_removal() {
     let files = strip_module();
@@ -2315,19 +2371,31 @@ fn test_strip_failed_removal() {
         r.code,
         r.stderr
     );
-    let line = format!(
-        "{FORMAT_REG}: left in place: removing it failed: remove {reg}: directory not empty. Fix what failed, then run hypercase strip again.\n"
-    );
-    assert!(
-        r.stdout.contains(&line) && r.stdout.ends_with(NEXT_LINE),
-        "strip printed:\n{}\nwhich lacks the line {line:?}, or doesn't end with the next step",
-        r.stdout
-    );
+    for line in [
+        format!("{ROOT_REG}: {KEPT_CHECK}"),
+        format!(
+            "{FORMAT_REG}: left in place: removing it failed: remove {reg}: directory not empty. Fix what failed, then run hypercase strip again.\n"
+        ),
+    ] {
+        assert!(
+            r.stdout.contains(&line) && r.stdout.ends_with(NEXT_LINE),
+            "strip printed:\n{}\nwhich lacks the line {line:?}, or doesn't end with the next step",
+            r.stdout
+        );
+    }
     let got = tree(&top.path);
-    for p in [ROOT_REG, ABC_REG, "format/testdata/checks/formulas.txt"] {
+    assert!(
+        got.get(ROOT_REG) == files.get(ROOT_REG),
+        "{ROOT_REG} is removed or changed, and should be left as it was"
+    );
+    for p in [ABC_REG, "format/testdata/checks/formulas.txt"] {
         assert!(!got.contains_key(p), "{p} is left, and should be removed");
     }
 }
+
+/// What strip says of the registry it leaves in place because it left
+/// another registry of its language, go here, after the registry's path.
+const KEPT_CHECK: &str = "left in place, since this run left another go registry, so that strip run again finds the root-package check this one records.\n";
 
 /// The strip fixture as a strip with no flags leaves it. Go:
 /// strippedModule.
@@ -2336,13 +2404,15 @@ fn stripped_module() -> BTreeMap<String, String> {
 }
 
 /// Go: TestStripFailedFindings. A package's findings file whose removal
-/// fails keeps the package's registry, so that strip run again, as its line
-/// says, finds the file and removes it, and then the registry. The removal
-/// is made to fail by putting a directory with a file in it where the
-/// findings file was, once strip holds the lock to remove it. Strip
+/// fails keeps the package's registry, and the registry that records the
+/// root-package check of its language, so that strip run again, as its line
+/// says, finds the file and removes it, and then the registries. The
+/// removal is made to fail by putting a directory with a file in it where
+/// the findings file was, once strip holds the lock to remove it. Strip
 /// removes the registries' packages' files in the registries' path order,
-/// so that is the first time it holds the lock once a/b/c's registry is
-/// gone. The test sets a hook, which is its thread's.
+/// those that record the root-package check last, so that is the first time
+/// it holds the lock once a/b/c's registry is gone. The test sets a hook,
+/// which is its thread's.
 #[test]
 fn test_strip_failed_findings() {
     let files = strip_module();
@@ -2370,7 +2440,7 @@ fn test_strip_failed_findings() {
     let r = strip_in(&top.path, "", &[]);
     drop(hook);
     let want = format!(
-        "format/testdata/checks/formulas.txt: left in place: removing it failed: remove {f}: directory not empty. Fix what failed, then run hypercase strip again.\ntestdata/csv/prices.txtar: removed {} sections\n{FORMAT_REG}: left in place, so that strip run again finds the findings files of its package that this run left.\ntestdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
+        "format/testdata/checks/formulas.txt: left in place: removing it failed: remove {f}: directory not empty. Fix what failed, then run hypercase strip again.\ntestdata/csv/prices.txtar: removed {} sections\n{ROOT_REG}: {KEPT_CHECK}{FORMAT_REG}: left in place, so that strip run again finds the findings files of its package that this run left.\ntestdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
         section_count(PRICES_FULL) - section_count(PRICES_HAND),
         section_count(TWICE_FULL) - section_count(TWICE_HAND)
     );
@@ -2384,7 +2454,13 @@ fn test_strip_failed_findings() {
     // tree reads files alone, so formulas.txt, a directory, is no file.
     same_tree(
         &top.path,
-        &with(&stripped_module(), &[(FORMAT_REG, at(&files, FORMAT_REG))]),
+        &with(
+            &stripped_module(),
+            &[
+                (ROOT_REG, at(&files, ROOT_REG)),
+                (FORMAT_REG, at(&files, FORMAT_REG)),
+            ],
+        ),
     );
 
     // What failed is fixed, and strip run again.
@@ -2767,9 +2843,10 @@ fn test_strip_unread_testdata() {
 }
 
 /// Go: TestStripUnreadFindings. A package whose testdata/checks/ can't be
-/// read, a file in its place, keeps its registry, so that strip run again,
+/// read, a file in its place, keeps its registry, and the registry that
+/// records the root-package check of its language, so that strip run again,
 /// once it is a directory, removes the findings files in it, and then the
-/// registry.
+/// registries.
 #[test]
 fn test_strip_unread_findings() {
     let files = with(
@@ -2791,6 +2868,7 @@ fn test_strip_unread_findings() {
             && r.stdout.contains(LINE)
             && r.stdout.contains(FIX)
             && r.stdout.contains(KEPT_FINDINGS)
+            && r.stdout.contains(&format!("{ROOT_REG}: {KEPT_CHECK}"))
             && r.stdout.ends_with(NEXT_LINE),
         "strip exited {}, with stderr {:?}, and printed:\n{}",
         r.code,
@@ -2802,6 +2880,7 @@ fn test_strip_unread_findings() {
         &with(
             &stripped_module(),
             &[
+                (ROOT_REG, at(&files, ROOT_REG)),
                 (FORMAT_REG, at(&files, FORMAT_REG)),
                 (
                     "format/testdata/checks",

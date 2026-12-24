@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -200,7 +201,7 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 	}
 
 	// ./pkg's registry is of the module root.
-	reg := writeRegistryOf(t, filepath.Join(mod, "pkg"), ".", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	reg := writeRegistryOf(t, filepath.Join(mod, "pkg"), ".", registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
 	if _, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, inputTrees)); err != nil {
 		t.Errorf("Create refused a root ./pkg's registry is of: %v", err)
 	}
@@ -287,6 +288,49 @@ func TestCreateRegistriesDisagree(t *testing.T) {
 		"Create writes nothing until each disagreement is ended, as it says. Each path is from the module root, "+mod+".")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+}
+
+// TestCreateRootUnchecked: a language none of whose registries of the
+// corpus root records the root-package check fails Create, as every reader
+// of the registries but an update refuses them: here rust's, beside a go
+// registry that records it, then go's and rust's both, in language order.
+// Create names each language and how to end it, and nothing is written.
+// Once each language's registries record the check, Create writes.
+func TestCreateRootUnchecked(t *testing.T) {
+	mod := newModule(t)
+	h, err := introot.ParseHarness("../r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rust := registry.Registry{Harness: h, TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	rustAt := filepath.Join(mod, "corp", filepath.FromSlash(registry.PathOf("rust", h)))
+	writeFile(t, rustAt, rust.Marshal())
+	writeFile(t, filepath.Join(mod, "r", "tests", "corpus.rs"), []byte("// A rust harness.\n"))
+	unchecked := func(lang string) string {
+		return `for the corpus root "corp", no ` + lang + " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\n" +
+			"Register the root-package check in one " + lang + " package over the corpus root, then run that package's update, which records the check in its registry.\n"
+	}
+	const refused = "Create writes nothing until each check is registered, as it says."
+	before := dirs(t, mod)
+	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
+	is(t, err, unchecked("rust")+refused)
+	if got := dirs(t, mod); !slices.Equal(got, before) {
+		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+
+	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
+	is(t, err, unchecked("go")+unchecked("rust")+refused)
+	if got := dirs(t, mod); !slices.Equal(got, before) {
+		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+
+	writeRegistry(t, mod, "corp")
+	rust.RootPackage = true
+	writeFile(t, rustAt, rust.Marshal())
+	if _, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees)); err != nil {
+		t.Errorf("Create refused a root each of whose languages' registries record the root-package check: %v", err)
 	}
 }
 
@@ -408,7 +452,7 @@ func TestCreateNoneDeclared(t *testing.T) {
 func TestCreateChecksTheDirectoryAlone(t *testing.T) {
 	type Grid struct{ fs.FS }
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
+	writeRegistryOf(t, mod, "corp", registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
 	ss := serialize(t, inputTrees)
 	path, err := Create(corpusIn(t, mod, "corp"), project, decl.Type[Grid]{Dir: "sheet"}, "twice", ss)
 	if err != nil {

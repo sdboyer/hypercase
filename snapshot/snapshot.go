@@ -139,11 +139,12 @@ func noCorpus(fn string) error {
 // yet, that update fails for each suite the package registers, since the
 // suite applies to no input, and writes the registry still. Create reads
 // c's registries as a registry.Set: each it parses whole, and one of its
-// test file patterns matches a file. While the set refuses one, or c's
-// registries disagree, as registry.Declare finds, Create writes nothing.
-// project is the project's declaration, as the project registers it: no
-// update creates an archive, so while the variable its UpdateVar names is
-// set, Create fails, naming it, and writes nothing.
+// test file patterns matches a file. While the set refuses one, c's
+// registries disagree, as registry.Declare finds, or none of a language's
+// registries records the root-package check, Create writes nothing. project
+// is the project's declaration, as the project registers it: no update
+// creates an archive, so while the variable its UpdateVar names is set,
+// Create fails, naming it, and writes nothing.
 //
 // name is the archive's name, without .txtar, and follows the naming rule,
 // which no path does. A new archive has only its base's in/ files, so every
@@ -263,7 +264,9 @@ func under(c root.Corpus, rel string) string {
 // before it writes anything: one whose harness can't be told, one
 // registry.Parse refuses, a stale one, whose test file patterns match no
 // file, and one whose harness's path goes through a symbolic link. So do
-// registries that disagree, and a registry, or a directory, that can't be
+// registries that disagree, a language none of whose registries records the
+// root-package check, as every other reader of the corpus root's registries
+// but an update refuses them, and a registry, or a directory, that can't be
 // read.
 func recorded(c root.Corpus, dir, updateVar string) error {
 	// fromModule says the paths a refusal names are from the module root.
@@ -318,6 +321,13 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	}
 	if len(d.Regs) == 0 {
 		return fmt.Errorf("the corpus root %q has no registry in %s/, from the module root %s, so no package's tests would read the input.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, %s=1 go test ./..., writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.", c.Rel(), corpusRoot(c).Registries(), c.Module(), updateVar)
+	}
+	if u := d.Unchecked(); len(u) > 0 {
+		var each []string
+		for _, e := range u {
+			each = append(each, fmt.Sprintf("for the corpus root %q, %v.\n%s", c.Rel(), e, e.Fix()))
+		}
+		return fmt.Errorf("%s\nCreate writes nothing until each check is registered, as it says.", strings.Join(each, "\n"))
 	}
 	declared := map[string]bool{} // the directories the root's registries declare
 	for _, cp := range d.Corpora {
