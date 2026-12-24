@@ -51,18 +51,15 @@ works. Every change follows the rules below.
    and nothing else changes it.
 8. **What an update writes is never merged by hand.** An update writes
    every `out/` and `via/` section of an archive, a variant's included,
-   every `perturbation/` section, the registries
-   (`testdata/hypercase/<lang>/*.json`), the findings under
-   `testdata/checks/` and the documents' snippets. Where a merge
-   conflicts in those, take main's side of each conflicting hunk, keep
-   the rest of the merged file, rerun each language's update, then run
-   the tests normally. People write the rest, code and an archive's
-   comment and other sections included: resolve its conflicts case by
-   case before the updates run. An update leaves two kinds of output in
-   place, and the normal run reports both: an output the tests no longer
-   produce, which you delete, and the changed outputs of a case a gap
-   marks, whose `out/<test>/<lang>/` sections you delete so the next
-   update records them anew.
+   every `perturbation/` section, the registries (each file under
+   `testdata/hypercase/`), the findings under `testdata/checks/` and the
+   documents' snippets. People write the rest: code, and an archive's
+   comment and other sections. In a merge conflict, resolve what people
+   wrote case by case, line by line where a hunk spans both kinds, and
+   take main's side of every line an update writes. Then run each
+   language's update until it changes nothing, run the tests normally,
+   and do what the run says of each output an update leaves in place,
+   such as one the tests no longer produce or a case a gap marks.
 
 ## Seams
 
