@@ -198,9 +198,13 @@ fn unqualified(s: &str) -> String {
 }
 
 /// Whether `c` is a character of an identifier, or of the `::` between a
-/// path's segments: a letter, a digit, `_` or `:`. Go: qualifierRune.
+/// path's segments: an ASCII letter or digit, `_`, `:`, or any character
+/// that isn't ASCII. An identifier's characters that aren't ASCII aren't
+/// all letters or digits, as the combining mark of `क्ष` isn't, and
+/// [`std::any::type_name`] spells everything it writes between a type's
+/// names, such as `<`, `, ` or `&`, in ASCII. Go: qualifierRune.
 fn qualifier_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_' || c == ':'
+    !c.is_ascii() || c.is_ascii_alphanumeric() || c == '_' || c == ':'
 }
 
 impl Runner {

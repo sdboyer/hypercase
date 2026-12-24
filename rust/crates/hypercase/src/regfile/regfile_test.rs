@@ -13,6 +13,12 @@ use crate::suite::Ty;
 struct NameRow;
 struct NameBox<T>(T);
 
+// A module whose name has a character that is neither a letter nor a
+// digit: its second, a combining mark.
+mod क्ष {
+    pub struct Row;
+}
+
 /// The own name of `T`.
 fn own<T: 'static>() -> String {
     own_name(Ty::of::<T>().name)
@@ -53,6 +59,7 @@ fn test_own_name() {
             "NameBox<BTreeMap<String, *const NameRow>>",
         ),
         (own::<NameBox<NameBox<View>>>(), "NameBox<NameBox<View>>"),
+        (own::<क्ष::Row>(), "Row"),
     ];
     for (got, want) in cases {
         assert_eq!(got, want);
@@ -60,18 +67,22 @@ fn test_own_name() {
 }
 
 /// [`unqualified`] leaves out the qualifier of each run of the characters
-/// of identifiers and `::`, keeping what follows its last `::`. What isn't
-/// such a run is kept as it is. Go: TestUnqualified.
+/// of identifiers and `::`, keeping what follows its last `::`, though an
+/// identifier has characters that are neither letters nor digits, as `‿`
+/// and the combining mark of `क्ष` are. What isn't such a run is kept as it
+/// is. Go: TestUnqualified.
 #[test]
 fn test_unqualified() {
     for (input, want) in [
         ("sheet::Row", "Row"),
         ("alloc::vec::Vec<sheet::Row>", "Vec<Row>"),
         (
-            "std::collections::BTreeMap<a::Cell, (a::Row, b::Col)>",
-            "BTreeMap<Cell, (Row, Col)>",
+            "std::collections::BTreeMap<a::Key, (a::Row, b::Col)>",
+            "BTreeMap<Key, (Row, Col)>",
         ),
         ("&[sheet::Row; 3]", "&[Row; 3]"),
+        ("a::a‿b::Row", "Row"),
+        ("a::क्ष::Row", "Row"),
         ("Row", "Row"),
         ("", ""),
     ] {

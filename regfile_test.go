@@ -65,7 +65,7 @@ func TestUnqualified(t *testing.T) {
 		{"sheet.Row", "Row"},
 		{"Box[example.com/x-y.v2/sub~1.Row]", "Box[Row]"},
 		{"Box[example.com/a%2eb.Row,example.com/c.Col]", "Box[Row,Col]"},
-		{"map[sheet.Cell][]*sheet.Row", "map[Cell][]*Row"},
+		{"map[sheet.Key][]*sheet.Row", "map[Key][]*Row"},
 		{"func(...sheet.Row)", "func(...Row)"},
 		{`struct { A int "a\"b.c" }`, `struct { A int "a\"b.c" }`},
 		{"Row", "Row"},
