@@ -3108,6 +3108,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
+                "a package in a git repository nested in its corpus root's, as registry::OutsideError words it",
+            ),
+            (
+                "error",
                 "reading the package's test files: {err}",
                 "the package's test files, which can't be read",
             ),

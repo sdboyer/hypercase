@@ -12,9 +12,9 @@ use sha2::{Digest, Sha256};
 
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, PARSE_CHECKS, Path, Perturbation,
-    Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, TempError,
-    Type, has_test_file, one_match, parse, peek, read_set, variant_flaws,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
+    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite,
+    TempError, Type, has_test_file, one_match, parse, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
@@ -1666,6 +1666,85 @@ fn test_read_set_harness_links() {
         assert!(
             refused == want,
             "read_set {name} of a corpus root with harnesses through symbolic links gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
+            want.join("\n")
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// TestReadSetNestedRepository: a harness whose path from the corpus root
+/// goes into a git repository nested in the corpus root's, as a submodule
+/// is, its own directory or one above it, has its test files on disk and in
+/// the working tree, and none in a commit, which records only the nested
+/// repository's commit. So every reader refuses its registry alike, on
+/// disk, in the working tree and in a commit, naming the nested repository,
+/// as one no update writes. A symbolic link in the nested repository is in
+/// no commit either, and each reader names the repository, the first of
+/// the two on the harness's path.
+#[test]
+fn test_read_set_nested_repository() {
+    let g = gittest::Repo::new();
+    let reg = |h: &str| String::from_utf8(at(h, GO_TESTS)).expect("a registry is UTF-8");
+    g.write(
+        &[
+            ("x_test.go", "package x\n".to_owned()),
+            ("sub/x_test.go", "package x\n".to_owned()),
+            ("sub/pkg/x_test.go", "package x\n".to_owned()),
+            ("testdata/hypercase/go/..json", reg(".")),
+            ("testdata/hypercase/go/sub.json", reg("sub")),
+            ("testdata/hypercase/go/sub~pkg.json", reg("sub/pkg")),
+            ("testdata/hypercase/go/sub~link.json", reg("sub/link")),
+        ]
+        .into_iter()
+        .map(|(p, data)| (p.to_owned(), data))
+        .collect(),
+    );
+    if let Err(err) = osfs::symlink("pkg", &jenny::fs::join(&[g.dir.as_str(), "sub", "link"])) {
+        eprintln!("skipped: no symbolic links here: {err}");
+        return;
+    }
+    g.git(&[
+        "-C",
+        "sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sub", "add", "-A"]);
+    g.git(&["-C", "sub", "commit", "-q", "-m", "sub"]);
+    let commit = g.commit("a submodule");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    let why = ", is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files";
+    let want = [
+        format!("testdata/hypercase/go/sub.json: its harness's directory, sub{why}"),
+        format!("testdata/hypercase/go/sub~link.json: its harness's directory, sub/link{why}"),
+        format!("testdata/hypercase/go/sub~pkg.json: its harness's directory, sub/pkg{why}"),
+    ];
+    let trees: [(&str, &dyn Fs); 3] = [
+        ("on disk", &osfs::dir_fs(&g.dir)),
+        ("in the working tree", &gitfs::work_tree(&g.dir)),
+        ("in a commit", &tree),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, ".", false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs))
+                if errs.iter().all(|e| match &e.why {
+                    Refusal::Unowned(err) => err.find::<OutsideError>().is_some(),
+                    _ => false,
+                }) =>
+            {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with harnesses in a nested repository gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
             want.join("\n")
         );
     }

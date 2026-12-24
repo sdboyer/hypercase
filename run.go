@@ -313,7 +313,10 @@ func newRunner(t *testing.T) (*runner, bool) {
 	}
 	// The run reads the package's path and test files as a reader of the
 	// corpus root's registries on disk reads them, from the top of the
-	// corpus root's repository.
+	// corpus root's repository. A package in another repository is above
+	// that top, or below a directory of its path with a .git in it, so the
+	// run refuses each package whose repository isn't the corpus root's, as
+	// every reader refuses its registry.
 	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
 	if err != nil {
 		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
@@ -323,12 +326,20 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("every reader would refuse the package's registry: %v, the corpus root's repository, %s. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness}, r.rel(top))
 		return nil, false
 	}
-	switch link, err := registry.HarnessLink(os.DirFS(top), rel, r.harness); {
+	link, err := registry.HarnessLink(os.DirFS(top), rel, r.harness)
+	var repo string
+	if err == nil {
+		repo, err = registry.HarnessRepo(os.DirFS(top), rel, r.harness)
+	}
+	switch {
 	case err != nil:
 		t.Errorf("reading the package's path from %s: %v", r.rootName(), err)
 		return nil, false
 	case link != "":
 		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Harness: r.harness, Link: link})
+		return nil, false
+	case repo != "":
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness, Repo: repo})
 		return nil, false
 	}
 	// go test builds a package's test binary only where a file matches the

@@ -928,6 +928,71 @@ func TestReadSetHarnessLinks(t *testing.T) {
 	}
 }
 
+// TestReadSetNestedRepository: a harness whose path from the corpus root
+// goes into a git repository nested in the corpus root's, as a submodule
+// is, its own directory or one above it, has its test files on disk and in
+// the working tree, and none in a commit, which records only the nested
+// repository's commit. So every reader refuses its registry alike, on
+// disk, in the working tree and in a commit, naming the nested repository,
+// as one no update writes. A symbolic link in the nested repository is in
+// no commit either, and each reader names the repository, the first of
+// the two on the harness's path.
+func TestReadSetNestedRepository(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{
+		"x_test.go":                           "package x\n",
+		"sub/x_test.go":                       "package x\n",
+		"sub/pkg/x_test.go":                   "package x\n",
+		"testdata/hypercase/go/..json":        string(at(".", goTests).Data),
+		"testdata/hypercase/go/sub.json":      string(at("sub", goTests).Data),
+		"testdata/hypercase/go/sub~pkg.json":  string(at("sub/pkg", goTests).Data),
+		"testdata/hypercase/go/sub~link.json": string(at("sub/link", goTests).Data),
+	})
+	if err := os.Symlink("pkg", filepath.Join(g.Dir, "sub", "link")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	g.Git("-C", "sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sub", "add", "-A")
+	g.Git("-C", "sub", "commit", "-q", "-m", "sub")
+	commit := g.Commit("a submodule")
+	repo, err := gitfs.Open(g.Dir, gittest.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	tree, err := repo.Tree(commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const why = ", is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files"
+	const want = "testdata/hypercase/go/sub.json: its harness's directory, sub" + why + "\n" +
+		"testdata/hypercase/go/sub~link.json: its harness's directory, sub/link" + why + "\n" +
+		"testdata/hypercase/go/sub~pkg.json: its harness's directory, sub/pkg" + why
+	for _, tree := range []struct {
+		name string
+		fsys fs.FS
+	}{
+		{"on disk", os.DirFS(g.Dir)},
+		{"in the working tree", gitfs.WorkTree(g.Dir)},
+		{"in a commit", tree},
+	} {
+		s, err := ReadSet(tree.fsys, ".", false)
+		var errs SetErrors
+		ok := s == nil && errors.As(err, &errs) && err.Error() == want
+		for _, e := range errs {
+			ok = ok && e.Unowned && errors.As(e.Err, new(*OutsideError))
+		}
+		if !ok {
+			t.Errorf("ReadSet %s of a corpus root with harnesses in a nested repository gave the set %+v and the error\n%v\nwant their registries refused alone, as ones no update writes:\n%s", tree.name, s, err, want)
+		}
+	}
+}
+
 // TestReadSetFinderFiles records that a file the system leaves in a
 // directory, as Finder leaves .DS_Store, is no registry's file, in the
 // corpus root's testdata/hypercase/ and in a language's directory there,

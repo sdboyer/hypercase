@@ -161,9 +161,10 @@ impl Repo {
     /// A commit's tree as a read-only file system, whose root is the top of
     /// the working tree. Its files are read from the object store when they
     /// are first read. A symbolic link is a file of mode
-    /// [`FileMode::SYMLINK`], which reading and
-    /// [`Tree::open`] refuse, and whose target [`Fs::read_link`] gives, and
-    /// a submodule is left out. Go: Tree, returning an `fs.FS`.
+    /// [`FileMode::SYMLINK`], which reading and [`Tree::open`] refuse, and
+    /// whose target [`Fs::read_link`] gives. A submodule is a file of mode
+    /// [`MODE_SUBMODULE`], which reading and [`Tree::open`] refuse, since
+    /// its files are in another repository. Go: Tree, returning an `fs.FS`.
     pub fn tree(&self, commit: &str) -> Result<Tree, jenny::Error> {
         let out = self
             .0
@@ -184,14 +185,12 @@ impl Repo {
                     quote_bytes(rec)
                 )));
             }
-            let (mode, typ, hash) = (fields[0], fields[1], fields[2]);
-            if typ != b"blob" {
-                continue; // a submodule's commit, which this object store doesn't hold
-            }
+            let (mode, hash) = (fields[0], fields[2]);
             let m = match mode {
                 b"100644" => FileMode(0o444),
                 b"100755" => FileMode(0o555),
                 b"120000" => FileMode::SYMLINK | FileMode(0o777),
+                b"160000" => MODE_SUBMODULE,
                 _ => {
                     return Err(jenny::Error::new(format!(
                         "git ls-tree gave {} the mode {}, which it doesn't document",
@@ -558,6 +557,12 @@ fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
+/// The mode of a submodule in a commit's tree, as [`Repo::tree`] gives it:
+/// the tree records only the submodule's commit, which is another
+/// repository's, so it is neither a file nor a directory of the tree. Go:
+/// ModeSubmodule.
+pub const MODE_SUBMODULE: FileMode = FileMode::IRREGULAR;
+
 /// A commit's tree, as [`Repo::tree`] gives it. Go: the unexported tree,
 /// which [`Repo::tree`] returns as an `fs.FS`.
 pub struct Tree {
@@ -575,6 +580,9 @@ struct Entry {
 
 static ERR_SYMLINK: LazyLock<jenny::Error> =
     LazyLock::new(|| jenny::Error::new("is a symbolic link, which hypercase doesn't follow"));
+
+static ERR_SUBMODULE: LazyLock<jenny::Error> =
+    LazyLock::new(|| jenny::Error::new("is a submodule, whose files are in another repository"));
 
 /// The description of a directory. Go: info, of a directory.
 fn dir_info(name: String) -> FileInfo {
@@ -612,13 +620,17 @@ impl Tree {
         if e.mode.0 & FileMode::SYMLINK.0 != 0 {
             return Err(PathError::new(op, name, ERR_SYMLINK.clone()).into());
         }
+        if e.mode.type_bits() == MODE_SUBMODULE {
+            return Err(PathError::new(op, name, ERR_SUBMODULE.clone()).into());
+        }
         self.repo
             .blob(&e.hash)
             .map_err(|err| PathError::new(op, name, err).into())
     }
 
     /// Describes a file. A regular file's size is its blob's, read from the
-    /// object store; a symbolic link's is that of its target's name. Go:
+    /// object store; a symbolic link's is that of its target's name; and a
+    /// submodule's is 0, since the tree has none of its files. Go:
     /// fileInfo.
     fn file_info(&self, name: &[u8], e: &Entry) -> Result<FileInfo, jenny::Error> {
         file_info(&self.repo, name, e)
@@ -653,6 +665,9 @@ impl Tree {
 
 /// Go: tree.fileInfo, which reads the blob through the tree's repository.
 fn file_info(repo: &Repo, name: &[u8], e: &Entry) -> Result<FileInfo, jenny::Error> {
+    if e.mode.type_bits() == MODE_SUBMODULE {
+        return Ok(FileInfo::new(text(bytepath::base(name)), 0, e.mode));
+    }
     let data = repo
         .blob(&e.hash)
         .map_err(|err| jenny::Error::from(PathError::new("stat", &text(name), err)))?;

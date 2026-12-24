@@ -102,6 +102,35 @@ func TestRunOtherRepository(t *testing.T) {
 	s.passes(s.normal("layout-nested"))
 }
 
+// TestRunNestedRepository: a package may lie in a git repository nested in
+// its corpus root's, as a submodule does. Its test files are on disk, and
+// in no commit of the corpus root's repository, which records only the
+// nested repository's commit, so every reader of the corpus root's
+// registries refuses the package's, as one it can't tell the owner of. So
+// the run refuses the package, in an update and a normal run, writes
+// nothing, and says to pass a corpus root in the package's repository. A
+// registry of the package, as another hypercase may have written it, fails
+// the root package's normal run, which says what every reader says of it.
+// With the package in the corpus root's repository, its update writes its
+// registry, and a normal run passes.
+func TestRunNestedRepository(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("sub/.git", []byte("gitdir: ../.git/modules/sub\n"), "a git repository at sub, nested in the fixture's, as a submodule is")
+	s.write("sub/pkg/corpus_test.go", []byte(packageTestFile), "a package with tests, in sub")
+	const nested = "testdata/hypercase/go/sub~pkg.json"
+	const why = "its harness's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files"
+	const refusal = "every reader would refuse the package's registry: " + why + ". The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
+	before := s.snapshot()
+	s.fails(s.run("sub/pkg", "pkg-b", true), refusal)
+	s.unchanged(before)
+	s.fails(s.run("sub/pkg", "pkg-b", false), refusal)
+	s.write(nested, fmt.Appendf(nil, `{"format": %d, "harness": "sub/pkg", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
+	s.fails(s.normal("echo"), nested+" can't be read: "+why+", so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
+	s.remove("sub/.git", "sub is a repository no more")
+	s.passes(s.run("sub/pkg", "pkg-b", true))
+	s.passes(s.run("sub/pkg", "pkg-b", false))
+}
+
 // TestRunLinkedPackage: a package reached through a symbolic link, as go
 // test ./link runs a package whose directory link is one, would have its
 // registry named by the link's path, which every reader refuses: a

@@ -92,20 +92,24 @@ pub fn on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
     Ok((top, rel))
 }
 
+/// The entry that makes a directory on disk the top of a git repository's
+/// working tree, as git finds one: a directory, or a file, as a submodule's
+/// or a linked worktree's is. Go: GitEntry.
+pub const GIT_ENTRY: &str = ".git";
+
 /// `dir`, on disk, as the top of the git repository it is in, `top`, and
-/// its slash path from there, `rel`, so that a reader of
-/// [`osfs::dir_fs`] of `top` reads what a reader of the repository's tree
-/// reads, and nothing above it. The top is the nearest directory, from
-/// `dir` upward, with a `.git`, as git finds the top of a working tree: a
-/// directory, or a file, as a submodule's or a linked worktree's is. Where
-/// none has one, no reader reads `dir` from a repository's tree, and `top`
-/// is the root of its volume, as [`on_disk`] gives it. Go: RepoOnDisk.
+/// its slash path from there, `rel`, so that a reader of [`osfs::dir_fs`]
+/// of `top` reads what a reader of the repository's tree reads, and nothing
+/// above it. The top is the nearest directory, from `dir` upward, with a
+/// [`GIT_ENTRY`]. Where none has one, no reader reads `dir` from a
+/// repository's tree, and `top` is the root of its volume, as [`on_disk`]
+/// gives it. Go: RepoOnDisk.
 pub fn repo_on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
     let (vol, rel) = on_disk(dir)?;
     let mut d = rel.clone();
     loop {
         let top = jenny::fs::join(&[&vol, &d]);
-        match osfs::lstat(&jenny::fs::join(&[&top, ".git"])) {
+        match osfs::lstat(&jenny::fs::join(&[&top, GIT_ENTRY])) {
             Ok(_) => {
                 let rel = osfs::rel(&top, &jenny::fs::join(&[&vol, &rel]))?;
                 return Ok((top, rel));

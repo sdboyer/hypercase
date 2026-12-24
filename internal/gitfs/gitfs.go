@@ -103,11 +103,18 @@ func (r *Repo) Subject(commit string) (string, error) {
 	return strings.TrimSuffix(string(out), "\n"), nil
 }
 
+// ModeSubmodule is the mode of a submodule in a commit's tree, as
+// [Repo.Tree] gives it: the tree records only the submodule's commit, which
+// is another repository's, so it is neither a file nor a directory of the
+// tree.
+const ModeSubmodule = fs.ModeIrregular
+
 // Tree returns a commit's tree as a read-only file system, whose root is
 // the top of the working tree. Its files are read from the object store
 // when they are first opened. A symbolic link is a file of mode
 // [fs.ModeSymlink], which Open and ReadFile refuse, and whose target
-// ReadLink gives, and a submodule is left out.
+// ReadLink gives. A submodule is a file of mode [ModeSubmodule], which Open
+// and ReadFile refuse, since its files are in another repository.
 func (r *Repo) Tree(commit string) (fs.FS, error) {
 	out, err := r.git("ls-tree", "-r", "-z", "--full-tree", commit)
 	if err != nil {
@@ -123,10 +130,7 @@ func (r *Repo) Tree(commit string) (fs.FS, error) {
 		if !ok || len(fields) != 3 {
 			return nil, fmt.Errorf("git ls-tree gave a line it doesn't document: %q", rec)
 		}
-		mode, typ, hash := fields[0], fields[1], fields[2]
-		if typ != "blob" {
-			continue // a submodule's commit, which this object store doesn't hold
-		}
+		mode, hash := fields[0], fields[2]
 		var m fs.FileMode
 		switch mode {
 		case "100644":
@@ -135,6 +139,8 @@ func (r *Repo) Tree(commit string) (fs.FS, error) {
 			m = 0o555
 		case "120000":
 			m = fs.ModeSymlink | 0o777
+		case "160000":
+			m = ModeSubmodule
 		default:
 			return nil, fmt.Errorf("git ls-tree gave %s the mode %s, which it doesn't document", name, mode)
 		}
@@ -299,6 +305,8 @@ type entry struct {
 
 var errSymlink = errors.New("is a symbolic link, which hypercase doesn't follow")
 
+var errSubmodule = errors.New("is a submodule, whose files are in another repository")
+
 func (t *tree) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
@@ -338,6 +346,9 @@ func (t *tree) ReadFile(name string) ([]byte, error) {
 func (t *tree) read(op, name string, e entry) ([]byte, error) {
 	if e.mode&fs.ModeSymlink != 0 {
 		return nil, &fs.PathError{Op: op, Path: name, Err: errSymlink}
+	}
+	if e.mode.Type() == ModeSubmodule {
+		return nil, &fs.PathError{Op: op, Path: name, Err: errSubmodule}
 	}
 	data, err := t.repo.blob(e.hash)
 	if err != nil {
@@ -383,9 +394,13 @@ func (t *tree) Stat(name string) (fs.FileInfo, error) {
 	return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrNotExist}
 }
 
-// fileInfo describes a file. A regular file's size is its blob's, read
-// from the object store; a symbolic link's is that of its target's name.
+// fileInfo describes a file. A regular file's size is its blob's, read from
+// the object store; a symbolic link's is that of its target's name; and a
+// submodule's is 0, since the tree has none of its files.
 func (t *tree) fileInfo(name string, e entry) (fs.FileInfo, error) {
+	if e.mode.Type() == ModeSubmodule {
+		return info{name: path.Base(name), mode: e.mode}, nil
+	}
 	data, err := t.repo.blob(e.hash)
 	if err != nil {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: err}

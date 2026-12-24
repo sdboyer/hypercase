@@ -573,7 +573,10 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     };
     // The run reads the package's path and test files as a reader of the
     // corpus root's registries on disk reads them, from the top of the
-    // corpus root's repository.
+    // corpus root's repository. A package in another repository is above
+    // that top, or below a directory of its path with a .git in it, so the
+    // run refuses each package whose repository isn't the corpus root's, as
+    // every reader refuses its registry.
     let (top, rel) = match introot::repo_on_disk(&r.corpus_root) {
         Ok(found) => found,
         Err(err) => {
@@ -589,13 +592,19 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         t.error(format_args!(
             "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.",
             registry::OutsideError {
-                harness: r.harness.clone()
+                harness: r.harness.clone(),
+                repo: None
             },
             r.rel(&top)
         ));
         return None;
     }
-    match registry::harness_link(&osfs::dir_fs(&top), &rel, &r.harness) {
+    let fsys = osfs::dir_fs(&top);
+    let way = registry::harness_link(&fsys, &rel, &r.harness).and_then(|link| {
+        let repo = registry::harness_repo(&fsys, &rel, &r.harness)?;
+        Ok((link, repo))
+    });
+    match way {
         Err(err) => {
             t.error(format_args!(
                 "reading the package's path from {}: {}",
@@ -604,12 +613,22 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             ));
             return None;
         }
-        Ok(link) if !link.is_empty() => {
+        Ok((link, _)) if !link.is_empty() => {
             t.error(format_args!(
                 "every reader would refuse the package's registry: {}. The run writes nothing.\nRun the package's tests by its real path.",
                 registry::LinkError {
                     harness: r.harness.clone(),
                     link
+                }
+            ));
+            return None;
+        }
+        Ok((_, repo)) if !repo.is_empty() => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.",
+                registry::OutsideError {
+                    harness: r.harness.clone(),
+                    repo: Some(repo)
                 }
             ));
             return None;
@@ -621,7 +640,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     // from. So a run from a file they don't cover, as a unit test in
     // src/lib.rs or an example with test = true, passes here where another
     // file matches them, and the readers accept its registry all the same.
-    match registry::harness_tested(&osfs::dir_fs(&top), &rel, &r.harness, &r.test_files) {
+    match registry::harness_tested(&fsys, &rel, &r.harness, &r.test_files) {
         Err(err) => {
             t.error(format_args!("reading the package's test files: {err}"));
             return None;
