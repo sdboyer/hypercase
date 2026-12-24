@@ -437,13 +437,12 @@ pub struct Corpus {
 
 /// One of a corpus type's perturbations, as the registries of one language
 /// list it. `lang` is that language, the hypercase's that makes its
-/// variants, `perturbation/<name>/<lang>/`. The page finds a perturbation
-/// by its name alone, so the model writes no `lang`.
+/// variants, `perturbation/<name>/<lang>/`. The page finds the
+/// perturbation of a variant by its name and language.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Perturbation {
     pub name: String,
-    #[serde(skip)]
     pub lang: String,
     pub description: Text,
     pub gives: Vec<String>,

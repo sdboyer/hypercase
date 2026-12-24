@@ -357,7 +357,8 @@ impl Runner {
         let mut ran = None;
         let p = match &c.of {
             CheckOf::Hypothesis(h) => {
-                let missing = self.unrun_inputs(h, &read.cases);
+                let own = own_cases(&read.cases);
+                let missing = self.unrun_inputs(h, &own);
                 if !missing.is_empty() {
                     t.skip(format_args!(
                         "the hypothesis {} classifies inputs by its predicate, and the cases of {} didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
@@ -366,9 +367,8 @@ impl Runner {
                     ));
                     return;
                 }
-                let uncovered = |property: &str| self.uncovered_corpora(&read.cases, property);
+                let uncovered = |property: &str| self.uncovered_corpora(&own, property);
                 let mut got = None;
-                let own = own_cases(&read.cases);
                 let p = call(|_| got = Some(self.evaluate_hypothesis(h, &own, &uncovered)));
                 // The workspace's update runs packages one after another,
                 // so a package whose update runs later writes its registry
@@ -451,8 +451,9 @@ impl Runner {
                 match c.of {
                     CheckOf::Hypothesis(_) => match err.find::<walk::EntryError>() {
                         Some(entry) => t.error(format_args!(
-                            "{} can't read the inputs of no case: {}. An update writes no findings.\n{}.",
+                            "{} can't read the inputs no {} test runs over: {}. An update writes no findings.\n{}.",
                             c.what(),
+                            LANG.rust,
                             entry.what(&entry.path),
                             entry.fix
                         )),
@@ -773,13 +774,14 @@ impl Runner {
     }
 
     /// The directories under the corpus root's testdata/ whose archives
-    /// are inputs of no case, since no registry read has a test over their
-    /// corpus, and the inputs there, as [`walk::inputs`] lists them, that
-    /// state `property`, P or anti-P, in their properties sections. An entry
-    /// of such a directory that [`walk::inputs`] refuses is a
-    /// [`walk::EntryError`]. An archive's
-    /// statements are read whether or not [`archive::Archive::check`]
-    /// passes it, as [`archive::CheckedArchive::properties`] and
+    /// are inputs of none of `cases`, the cases of this language's tests,
+    /// since no registry of the language has a test over their corpus, and
+    /// the inputs there, as [`walk::inputs`] lists them, that state
+    /// `property`, P or anti-P, in their properties sections. An entry of
+    /// such a directory that [`walk::inputs`] refuses is a
+    /// [`walk::EntryError`]. An archive's statements are read whether or not
+    /// [`archive::Archive::check`] passes it, as
+    /// [`archive::CheckedArchive::properties`] and
     /// [`archive::CheckedArchive::variants`] read them. Go:
     /// uncoveredCorpora.
     pub(crate) fn uncovered_corpora(&self, cases: &[Case], property: &str) -> Uncovered {

@@ -1024,9 +1024,9 @@ fn file(path: &str, section: &str) -> InputFile {
 /// Go: TestNewMatrixVariants. An input's variant axis is its base, its
 /// hand-written variants, then every perturbation of its type, by name,
 /// made, declined with the reason its declined section gives, or missing
-/// where the archive has neither; each variant's input view is the base's
-/// with its own in/ laid over it and its delete applied. The input's
-/// address is its base's.
+/// where the archive has neither, each with its perturbation's language;
+/// each variant's input view is the base's with its own in/ laid over it
+/// and its delete applied. The input's address is its base's.
 #[test]
 fn test_new_matrix_variants() {
     let m = new_matrix(&sheets());
@@ -1058,14 +1058,18 @@ fn test_new_matrix_variants() {
             broken_files,
             &[],
         ),
-        variant(
-            "sheet/divide/perturbation/looped/go",
-            PERTURBATION_VARIANT,
-            "looped",
-            vec![file("sheet/A1", "perturbation/looped/go/in/sheet/A1")],
-            &["sheet/B1"],
-        ),
         Variant {
+            lang: LANG.go.to_owned(),
+            ..variant(
+                "sheet/divide/perturbation/looped/go",
+                PERTURBATION_VARIANT,
+                "looped",
+                vec![file("sheet/A1", "perturbation/looped/go/in/sheet/A1")],
+                &["sheet/B1"],
+            )
+        },
+        Variant {
+            lang: LANG.go.to_owned(),
             declined: Some(Declined {
                 reason: "A1048576 is on the last row, so it can't move down".to_owned(),
             }),
@@ -1078,6 +1082,7 @@ fn test_new_matrix_variants() {
             )
         },
         Variant {
+            lang: LANG.go.to_owned(),
             missing: true,
             ..variant(
                 "sheet/divide/perturbation/spill/go",
@@ -1386,6 +1391,12 @@ fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVaria
         id: input.splitn(3, '/').nth(2).unwrap_or_default().to_owned(),
         kind: kind.to_owned(),
         name: name.to_owned(),
+        // Each perturbation of the fixture's types is Go's.
+        lang: if kind == PERTURBATION_VARIANT {
+            LANG.go.to_owned()
+        } else {
+            String::new()
+        },
     }
 }
 
@@ -1552,8 +1563,11 @@ fn test_compare() {
             && m.to == STAND_STOPPED
             && m.from_outcome.is_empty()
             && m.to_outcome == "stopped parse"
-            && kinds(m, &[KIND_APPEARED])),
-        "looped under resolve: {m:?}, want declined → stopped, appeared"
+            && kinds(m, &[KIND_APPEARED])
+            && m.kind == PERTURBATION_VARIANT
+            && m.name == "looped"
+            && m.lang == LANG.go),
+        "looped under resolve: {m:?}, want declined → stopped, appeared, Go's looped's variant"
     );
     let m = member(&g, DIVIDE_A, "resolve/go", "sheet/divide");
     assert!(
@@ -1833,8 +1847,8 @@ fn without_renamed(mut m: Model, all: bool) -> Model {
 }
 
 /// Go: TestCompareGoneDeclined. A perturbation that declined the base at
-/// the base revision, and that the head's type no longer has, is gone, so
-/// the page has a row for its change.
+/// the base revision, and that the head's type no longer has, is gone, with
+/// its language, so the page has a row for its change.
 #[test]
 fn test_compare_gone_declined() {
     let ch = compare(&sheets(), &without_renamed(sheets(), false), &[]);

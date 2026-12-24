@@ -172,6 +172,10 @@ pub struct Variant {
     /// A variant's name.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
+    /// A perturbation's variant's language, the hypercase's that makes it,
+    /// as [`InputId`] gives it, and empty for any other.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lang: String,
     /// Why a perturbation declined the base, as the archive records it, or
     /// `None`.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -802,6 +806,7 @@ fn new_input(
             id: id.to_string(),
             kind: PERTURBATION_VARIANT.to_owned(),
             name: id.name().to_owned(),
+            lang: id.lang().to_owned(),
             ..Variant::default()
         };
         // Only the owner's update writes a declined section.
@@ -836,6 +841,7 @@ pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> V
         id: input.to_string(),
         kind: r.kind.clone(),
         name: r.name.clone(),
+        lang: input.lang().to_owned(),
         ..Variant::default()
     };
     // input → path → section

@@ -366,10 +366,10 @@ type Corpus struct {
 // A Perturbation is one of a corpus type's perturbations, as the
 // registries of one language list it. Lang is that language, the
 // hypercase's that makes its variants, perturbation/<name>/<lang>/. The
-// page finds a perturbation by its Name alone, so the model writes no Lang.
+// page finds the perturbation of a variant by its Name and Lang.
 type Perturbation struct {
 	Name        string   `json:"name"`
-	Lang        string   `json:"-"`
+	Lang        string   `json:"lang"`
 	Description Text     `json:"description"`
 	Gives       []string `json:"gives"`
 	Keeps       []string `json:"keeps"`
