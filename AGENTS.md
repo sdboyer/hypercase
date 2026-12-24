@@ -49,6 +49,17 @@ works. Every change follows the rules below.
    it. CI fails when a snippet of either document differs from its example,
    so the update rewrites the walkthrough's snippets that a change moves,
    and nothing else changes it.
+8. **What an update writes is never merged by hand.** An update writes
+   every `out/` and `via/` section of an archive, a variant's included,
+   every `perturbation/` section, the registries (each file under
+   `testdata/hypercase/`), the findings under `testdata/checks/` and the
+   documents' snippets. People write the rest: code, and an archive's
+   comment and other sections. In a merge conflict, resolve what people
+   wrote case by case, line by line where a hunk spans both kinds, and
+   take main's side of every line an update writes. Then run each
+   language's update until it changes nothing, run the tests normally,
+   and do what the run says of each output an update leaves in place,
+   such as one the tests no longer produce or a case a gap marks.
 
 ## Seams
 
