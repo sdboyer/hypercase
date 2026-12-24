@@ -8,11 +8,11 @@ use jenny::fs::{FileMode, NotExist, PathError};
 
 use super::{
     Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, links,
-    testdata,
+    others, testdata,
 };
 use crate::archive::View;
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{gitfs, gittest, osfs, txtar};
+use crate::internal::{gitfs, gittest, osfs, root, txtar};
 
 /// `p` relative to `td`, with slashes, which on Unix it has already.
 fn rel(td: &str, p: &str) -> String {
@@ -20,13 +20,15 @@ fn rel(td: &str, p: &str) -> String {
 }
 
 /// testdata calls file with each file under testdata/, in lexical order,
-/// past the corpus root's registries, testdata/hypercase/, and past each
-/// directory below it that is another corpus root, one with a
-/// testdata/hypercase/ of its own, in any language's layout, but not
-/// testdata/ itself. It knows no language: a directory with a go.mod or a
-/// Cargo.toml, and one whose testdata/hypercase is no directory, are read
-/// like any other. It returns the walk's error, as for a testdata/ that
-/// doesn't exist. Go: TestTestdata.
+/// past the repository's registries, testdata/hypercase/, past each
+/// directory below it that is another corpus root, as the registries name
+/// them, and past each that is another repository's top, or a copy of
+/// one, as a fixture is, one with a testdata/hypercase/ of its own, in any
+/// language's layout, but not testdata/ itself. It knows no language: a
+/// directory with a go.mod or a Cargo.toml, and one whose
+/// testdata/hypercase is no directory, are read like any other. It returns
+/// the walk's error, as for a testdata/ that doesn't exist. Go:
+/// TestTestdata.
 #[test]
 fn test_testdata() {
     let dir = TempDir::new();
@@ -48,11 +50,19 @@ fn test_testdata() {
         "not-root/testdata/hypercase",
         "not-root/u.txtar",
         "other-not/v.txtar",
+        "named/n.txtar",
+        "named/x/o.txtar",
+        "deep/named/p.txtar",
     ] {
         write(&dir.join(f), b"");
     }
     let mut got = Vec::new();
-    let (links, err) = testdata(td, &mut |p, _| got.push(rel(td, p)));
+    let named = [
+        dir.join("named"),
+        dir.join("deep/named"),
+        dir.join("missing"),
+    ];
+    let (links, err) = testdata(td, &named, &mut |p, _| got.push(rel(td, p)));
     let want = [
         "a/x.txtar",
         "a/y.txt",
@@ -71,10 +81,10 @@ fn test_testdata() {
     );
 
     // testdata/ itself is read whole, though it has a testdata/hypercase/
-    // of its own: only its hypercase/ is the corpus root's registries.
+    // of its own: only its hypercase/ is passed over.
     let mut got = Vec::new();
     let nested = jenny::fs::join(&[td, "nested"]);
-    let (_, err) = testdata(&nested, &mut |p, _| got.push(rel(&nested, p)));
+    let (_, err) = testdata(&nested, &[], &mut |p, _| got.push(rel(&nested, p)));
     let want = ["testdata/hypercase/go/..json", "z.txtar"];
     assert!(
         err.is_none() && got == want,
@@ -82,7 +92,7 @@ fn test_testdata() {
     );
 
     let mut got = Vec::new();
-    let (_, err) = testdata(&jenny::fs::join(&[td, "missing"]), &mut |p, _| {
+    let (_, err) = testdata(&jenny::fs::join(&[td, "missing"]), &[], &mut |p, _| {
         got.push(p.to_owned())
     });
     assert!(
@@ -95,8 +105,10 @@ fn test_testdata() {
 /// that testdata reaches, but those in the directory of a corpus of the set
 /// or below it: one directly in testdata/, one in the directory of a corpus
 /// not in the set, and one two directories down from one, in the walk's
-/// order. It returns the links and the error testdata does. Go:
-/// TestArchivesOutside.
+/// order. Those of another corpus root the registries name, and of a
+/// directory with registries of its own, as a copy of a project with its
+/// own archives is, are none of them. It returns the links and the error
+/// testdata does. Go: TestArchivesOutside.
 #[test]
 fn test_archives_outside() {
     let dir = TempDir::new();
@@ -108,6 +120,8 @@ fn test_archives_outside() {
         "hypercase/h.txtar",
         "nested/testdata/hypercase/go/..json",
         "nested/n.txtar",
+        "nested/testdata/sheet/m.txtar",
+        "other/o.txtar",
         "sheet/sub/y.txtar",
         "sheet/x.txtar",
         "sheetx/w.txtar",
@@ -117,14 +131,18 @@ fn test_archives_outside() {
     }
     let link = dir.join("link");
     std::os::unix::fs::symlink("sheet", &link).expect("make a symbolic link");
-    let (archives, links, err) = archives_outside(td, &BTreeSet::from(["sheet".to_owned()]));
+    let (archives, links, err) = archives_outside(
+        td,
+        &[dir.join("other")],
+        &BTreeSet::from(["sheet".to_owned()]),
+    );
     let got: Vec<String> = archives.iter().map(|p| rel(td, p)).collect();
     let want = ["a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"];
     assert!(
         err.is_none() && got == want && links == [link.clone()],
         "archives_outside gave {got:?}, with the links {links:?} and the error {err:?}; want {want:?}, and the link"
     );
-    let (_, _, err) = archives_outside(&dir.join("missing"), &BTreeSet::new());
+    let (_, _, err) = archives_outside(&dir.join("missing"), &[], &BTreeSet::new());
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()),
         "archives_outside of a missing directory gave the error {err:?}, want one that it doesn't exist"
@@ -164,7 +182,9 @@ fn test_testdata_links() {
         std::os::unix::fs::symlink(target, dir.join(link)).expect("make a symbolic link");
     }
     let mut got = Vec::new();
-    let (links, err) = testdata(&td, &mut |p, _| got.push(rel(&td, p)));
+    let (links, err) = testdata(&td, &[dir.join("td/other")], &mut |p, _| {
+        got.push(rel(&td, p))
+    });
     let rels: Vec<String> = links.iter().map(|l| rel(&td, l)).collect();
     let want = ["a/z.txtar", "b.txtar", "checks/found.txt"];
     let want_links = [
@@ -184,7 +204,7 @@ fn test_testdata_links() {
 
     let mut got = Vec::new();
     let linked = dir.join("linked");
-    let (links, err) = testdata(&linked, &mut |p, _| got.push(p.to_owned()));
+    let (links, err) = testdata(&linked, &[], &mut |p, _| got.push(p.to_owned()));
     assert!(
         err.is_none() && got.is_empty() && links == [linked.clone()],
         "testdata of a link in place of testdata/ visited {got:?}, with the links {links:?} and the error {err:?}; want none, with the link alone"
@@ -192,7 +212,7 @@ fn test_testdata_links() {
 }
 
 /// links returns each symbolic link under a directory, in lexical order,
-/// and passes over no directory: it returns the links in the corpus root's
+/// and passes over no directory: it returns the links in the repository's
 /// registries, testdata/hypercase/, and in another corpus root below it,
 /// which testdata passes over, besides the one testdata returns too. It
 /// returns a link in place of the directory alone, and the walk's error,
@@ -225,7 +245,7 @@ fn test_links() {
         "links gave {:?} and the error {err:?}; want {want:?}",
         rels(&got)
     );
-    let (got, err) = testdata(&td, &mut |_, _| {});
+    let (got, err) = testdata(&td, &[], &mut |_, _| {});
     let want = ["a/y.txtar"];
     assert!(
         err.is_none() && rels(&got) == want,
@@ -243,6 +263,25 @@ fn test_links() {
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()),
         "links of a missing directory gave the error {err:?}, want one that it doesn't exist"
+    );
+}
+
+/// The other corpus roots of a repository are those its registries name
+/// but the one walked, on disk. Go: TestOthers.
+#[test]
+fn test_others() {
+    let roots: Vec<root::RepoDir> = [".", "a", "a/testdata/b"]
+        .into_iter()
+        .map(|s| root::parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}")))
+        .collect();
+    let top = "x/top";
+    let got = others(top, &roots[1], &roots);
+    let want = [top.to_owned(), "x/top/a/testdata/b".to_owned()];
+    assert_eq!(got, want, "others");
+    assert_eq!(
+        others(top, &roots[0], &roots[..1]),
+        Vec::<String>::new(),
+        "others of the one corpus root"
     );
 }
 

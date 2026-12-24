@@ -120,7 +120,7 @@ pub fn holds(data: &[u8], what: &str) -> bool {
 /// workspace root, when its package has no tests. Go: untestedRefusal.
 #[allow(dead_code)]
 pub fn untested_refusal(reg: &str) -> String {
-    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore its harness's tests.")
+    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore its package's tests.")
 }
 
 /// What a normal run says of the workspace-root corpus's registries that
@@ -134,7 +134,7 @@ pub fn disagree(fact: &str, fix: &str) -> String {
 /// Why the run refuses a registry in a package with no tests. Go:
 /// untestedWhy.
 #[allow(dead_code)]
-pub const UNTESTED_WHY: &str = "its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers";
+pub const UNTESTED_WHY: &str = "its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers";
 
 /// What an update logs of the registries the run refuses, each given as
 /// its path, a colon and why. Go: updateRefusal.

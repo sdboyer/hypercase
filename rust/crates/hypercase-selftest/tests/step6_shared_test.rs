@@ -523,10 +523,8 @@ const STALE_REGISTRY: &str = " If they register one declaration already, a regis
 /// that disagree, which fails the run. Once the package of one loses its
 /// tests, the run refuses its registry, and says nothing of the types.
 /// Under two roots, neither refuses: once b runs over the corpus root
-/// other, its update writes its registry there. The one it left under the
-/// workspace-root corpus is no update's to rewrite, and b still has tests,
-/// so it keeps the disagreement until it is deleted. What becomes of that
-/// registry waits on hypercase#245.
+/// other, its update rewrites its one registry to name other, and leaves
+/// none that names the workspace-root corpus, so the disagreement ends.
 #[test]
 fn test_root_check_corpus_types() {
     run("TestRootCheckCorpusTypes", || {
@@ -554,15 +552,7 @@ fn test_root_check_corpus_types() {
             .unwrap_or_else(|e| panic!("making the directory other: {e}"));
         s.note("other is a directory, the corpus root b's registration names");
         s.run("b", "ladder-b-grid-other", true, &[]);
-        if !s.exists("other/testdata/hypercase/rust/..~b.json") {
-            s.error("b's update wrote no registry under the corpus root other");
-        }
-        let r = s.normal("ladder-a", &[]);
-        s.fails(&r, &[&two_types]);
-        s.remove(
-            "testdata/hypercase/rust/b.json",
-            "the registry b left under the workspace-root corpus, which it no longer runs over",
-        );
+        s.names_root("testdata/hypercase/rust/b.json", "other");
         let r = s.normal("ladder-a", &[]);
         s.lacks(&r, &["two different corpus types"]);
         s.done();

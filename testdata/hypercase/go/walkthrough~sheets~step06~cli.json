@@ -1,0 +1,78 @@
+{
+  "format": 20,
+  "corpusRoot": "walkthrough/sheets/step06",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "rootPackage": false,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    },
+    {
+      "name": "dangling",
+      "description": "Some formula refers to a cell the sheet doesn't have."
+    },
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "sheet",
+      "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
+      "type": {
+        "spelling": "sheetcorpus.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step06/sheetcorpus.Sheet"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [],
+  "suites": [
+    {
+      "name": "calc",
+      "description": "Runs the calc command on the sheet.",
+      "consumes": {
+        "spelling": "sheetcorpus.Sheet",
+        "path": "github.com/sdboyer/hypercase/walkthrough/sheets/step06/sheetcorpus.Sheet"
+      },
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why calc failed.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "A warning for each cell that divides by zero.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "The sheet's values as CSV, one row per line.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

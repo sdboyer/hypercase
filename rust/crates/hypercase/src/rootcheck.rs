@@ -94,7 +94,7 @@ impl Runner {
         let mut undeclared: BTreeSet<String> = BTreeSet::new();
         let mut linked = false;
         if !osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
-            let (outside, links, err) = walk::archives_outside(&td, &declared);
+            let (outside, links, err) = walk::archives_outside(&td, &self.others, &declared);
             if let Some(err) = err {
                 t.error(format_args!("reading {}: {}", self.rel(&td), err));
             }

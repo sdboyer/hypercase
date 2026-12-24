@@ -1,5 +1,8 @@
-$ edit sib/corpus_test.go  # a package over the corpus root sib
-$ edit sib/testdata/hypercase/go/..json  # its registry, in format 1
+$ edit sib/corpus_test.go  # a package over the corpus root testdata/sib
+$ edit testdata/hypercase/go/sib.json  # sib's registry, which names the corpus root testdata/sib
+$ edit testdata/sib/testdata/script/twice.txtar  # an archive under the corpus root testdata/sib
+$ edit testdata/fx/testdata/hypercase/go/..json  # a registry at testdata/fx, so testdata/fx is the top of a repository's copy
+$ edit testdata/fx/testdata/script/twice.txtar  # an archive of the copy's corpus root
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -19,23 +22,13 @@ $ go test ./b  # pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ edit sib/testdata/hypercase/go/..json  # its registry, from a later hypercase
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/echo
-PASS
+$ rm testdata/hypercase/go/sib.json  # sib's registry is deleted
 $ go test  # pkg-a
---- PASS: TestCorpus
+    testdata/sib/testdata/script/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
+        Declare a decl.Type with that Dir, or move or delete the archives.
+--- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
-PASS
-$ go test ./b  # pkg-b
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/shout
-PASS
+FAIL
+[exit 1]

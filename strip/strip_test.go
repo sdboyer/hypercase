@@ -361,7 +361,7 @@ func TestRefusals(t *testing.T) {
 		{"sheet/twice.txtar", "the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice."},
 		{"x.txtar", "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it"},
 		{"sheet/old/y.txtar", "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input."},
-		{"checks/z.txtar", "testdata/checks/ holds corpus checks' findings, so no corpus has the directory."},
+		{"checks/z.txtar", "testdata/checks/ is reserved for corpus checks' findings, so no corpus has the directory."},
 		{"Sheet/a.txtar", `the directory's name, "Sheet", breaks the naming rule`},
 		{"sheet/Bad.txtar", `the archive's name, "Bad", breaks the naming rule`},
 		{"sheet/notes.golden", "an archive's file name ends in .txtar, and notes.golden doesn't."},

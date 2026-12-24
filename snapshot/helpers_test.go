@@ -58,11 +58,15 @@ func newModule(t *testing.T) string {
 	return mod
 }
 
-// newBareModule makes a module with no registry, and returns its root.
+// newBareModule makes a module with no registry, the top of a git
+// repository, as its .git directory makes it, and returns its root.
 func newBareModule(t *testing.T) string {
 	t.Helper()
 	mod := t.TempDir()
 	writeFile(t, filepath.Join(mod, "go.mod"), []byte("module example.com/m\n"))
+	if err := os.Mkdir(filepath.Join(mod, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	return mod
 }
 
@@ -81,22 +85,33 @@ func writeRegistry(t *testing.T, pkg, rel string) {
 
 // writeRegistryOf writes g as the Go registry of the package directory
 // pkg over the corpus root rel, a slash path from the package's module
-// root, where the package's run writes it, recording pkg's path from the
-// corpus root as its harness's directory and Go's test file pattern, with
-// the package's _test.go file when tested is set. It returns the
-// registry's path.
+// root, which it makes, where the package's run writes it, at the top of
+// the module's repository, recording the corpus root's path from there
+// and Go's test file pattern, with the package's _test.go file when
+// tested is set. It returns the registry's path.
 func writeRegistryOf(t *testing.T, pkg, rel string, g registry.Registry, tested bool) string {
 	t.Helper()
 	mod, err := introot.Module(pkg)
 	if err != nil {
 		t.Fatal(err)
 	}
+	top, _, err := introot.RepoOnDisk(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
 	corpusRoot := filepath.Join(mod, filepath.FromSlash(rel))
-	if g.Harness, err = introot.ParseHarness(introot.Rel(corpusRoot, pkg)); err != nil {
+	if err := os.MkdirAll(corpusRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if g.CorpusRoot, err = introot.ParseRepoDir(introot.Rel(top, corpusRoot)); err != nil {
+		t.Fatal(err)
+	}
+	at, err := introot.ParsePackage(introot.Rel(top, pkg))
+	if err != nil {
 		t.Fatal(err)
 	}
 	g.TestFiles = []string{introot.TestFiles}
-	p := filepath.Join(corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, g.Harness)))
+	p := filepath.Join(top, filepath.FromSlash(registry.PathOf(lang.Go, at)))
 	writeFile(t, p, g.Marshal())
 	if tested {
 		writeFile(t, filepath.Join(pkg, testFile), []byte("package corpus\n"))

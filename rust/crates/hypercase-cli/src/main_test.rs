@@ -18,7 +18,7 @@ use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOP
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry;
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName};
-use hypercase::internal::root::{Harness, parse_harness};
+use hypercase::internal::root::{self, RepoDir, package_of_file, parse_package, parse_repo_dir};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
 use jenny::fs;
@@ -98,7 +98,7 @@ pub(crate) fn with_tests(files: &mut BTreeMap<String, String>, dir: &str) {
 pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (reg_path("."), reg_at(".", &module_registry())),
+        (reg_path("."), reg_in(".", &module_registry())),
     ]);
     with_tests(&mut files, ".");
     for (name, data) in archives {
@@ -107,33 +107,65 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     files
 }
 
-/// The registry `r`, as the update of the harness in `dir`, a slash path
-/// from its corpus root, writes it: with `dir` as its harness's directory,
-/// and Rust's test file patterns, which [`with_tests`] gives a file of. Go:
-/// regAt.
-pub(crate) fn reg_at(dir: &str, r: &Registry) -> String {
+/// `files`, those of a workspace whose corpus root is its root and the top
+/// of its repository, as they are with the workspace in `dir`, a slash path
+/// from the top, below a workspace at the top: each file under `dir`, and
+/// each registry at the top, named by its package's path from there,
+/// recording its corpus root's. Go: under.
+pub(crate) fn under(dir: &str, files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
+    let prefix = format!("{}/", root::REGISTRIES);
+    for (p, data) in files {
+        let found = p.strip_prefix(&prefix).and_then(|rest| {
+            let (l, file) = rest.split_once('/')?;
+            Some((l, package_of_file(file)?))
+        });
+        let Some((l, pkg)) = found else {
+            out.insert(format!("{dir}/{p}"), data.clone());
+            continue;
+        };
+        let mut g = registry::parse(data.as_bytes())
+            .unwrap_or_else(|err| panic!("the registry {p}: {err}"));
+        g.corpus_root = dir_at(&fs::join(&[dir, g.corpus_root.dir()]));
+        out.insert(
+            registry::path_of(l, &dir_at(&fs::join(&[dir, pkg.dir()]))),
+            marshal(&g),
+        );
+    }
+    out
+}
+
+/// The registry `r`, as the update of a package over the corpus root `c`, a
+/// slash path from the repository's top, writes it: with `c` as its corpus
+/// root, and Rust's test file patterns, which [`with_tests`] gives a file
+/// of. Go: regIn.
+pub(crate) fn reg_in(c: &str, r: &Registry) -> String {
     let mut r = r.clone();
-    r.harness = harness_at(dir);
+    r.corpus_root = dir_at(c);
     r.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
     marshal(&r)
 }
 
-/// The path of the Go registry of the harness in `dir`, a slash path from
-/// its corpus root, from the corpus root. Go: regPath.
+/// The path of the Go registry of the package in `dir`, a slash path from
+/// the repository's top, from the top. Go: regPath.
 pub(crate) fn reg_path(dir: &str) -> String {
-    registry::path_of(LANG.go, &harness_at(dir))
+    registry::path_of(
+        LANG.go,
+        &parse_package(dir).unwrap_or_else(|err| panic!("{err}")),
+    )
 }
 
-/// The harness directory `dir`, which parse_harness accepts. Go: harnessAt.
-pub(crate) fn harness_at(dir: &str) -> Harness {
-    parse_harness(dir).unwrap_or_else(|err| panic!("{err}"))
+/// The directory `dir` of the repository, which parse_repo_dir accepts. Go:
+/// dirAt.
+pub(crate) fn dir_at(dir: &str) -> RepoDir {
+    parse_repo_dir(dir).unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// Why a reader refuses a stale registry of Rust's, whose test file
-/// patterns, as [`reg_at`] records them, match no file.
+/// patterns, as [`reg_in`] records them, match no file.
 pub(crate) fn stale_why() -> String {
     format!(
-        "its test file patterns, {}, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers",
+        "its test file patterns, {}, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
         TEST_FILES.rust.join(" and ")
     )
 }
@@ -538,8 +570,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "98e1b268f71c")
-            .replace(&c[1][..12], "12ce5d936d64"),
+        &md.replace(&c[0][..12], "732f23b9717c")
+            .replace(&c[1][..12], "437f3809a20e"),
     );
 }
 

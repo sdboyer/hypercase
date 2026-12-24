@@ -19,7 +19,7 @@ panic: hypercase: the corpus type hypercase_test.Script declares the directory c
 [stack]
 [exit 2]
 $ go test  # hypercase-dir
-panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory.
+panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.
 [stack]
 [exit 2]
 $ go test  # type-twice

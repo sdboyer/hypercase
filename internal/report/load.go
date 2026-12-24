@@ -320,19 +320,19 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 // records the root-package check, are an *unreadSet, which says why, for
 // cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
-	d, err := registry.ReadDeclared(tree, loc.path, false)
+	d, err := registry.ReadDeclared(tree, loc.dir, false)
 	var errs registry.SetErrors
 	var ds registry.Disagreements
 	switch {
 	case errors.As(err, &errs):
-		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, errs: errs}
+		return nil, &unreadSet{cmd: cmd, rev: rev, errs: errs}
 	case errors.As(err, &ds):
-		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, disagreements: ds}
+		return nil, &unreadSet{cmd: cmd, rev: rev, disagreements: ds}
 	case err != nil:
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
 	if u := d.Unchecked(); len(u) > 0 {
-		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, unchecked: u}
+		return nil, &unreadSet{cmd: cmd, rev: rev, unchecked: u}
 	}
 	return d, nil
 }
@@ -350,7 +350,6 @@ func registered(d *registry.Declared) bool {
 type unreadSet struct {
 	cmd           string
 	rev           Rev
-	loc           located
 	errs          registry.SetErrors
 	disagreements registry.Disagreements
 	unchecked     []*registry.RootCheckError
@@ -363,13 +362,13 @@ func (e *unreadSet) path() string {
 	if len(e.errs) == 0 {
 		return ""
 	}
-	return e.loc.at(e.errs[0].Path)
+	return e.errs[0].Path
 }
 
 func (e *unreadSet) Error() string {
 	var msgs []string
 	for _, se := range e.errs {
-		msgs = append(msgs, unreadable(e.cmd, e.loc.at(se.Path), e.rev, se.Err).Error())
+		msgs = append(msgs, unreadable(e.cmd, se.Path, e.rev, se.Err).Error())
 	}
 	for _, d := range e.disagreements {
 		msgs = append(msgs, fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, d.Fact, d.Fix))
@@ -402,7 +401,7 @@ func unreadBase(e *unreadSet, head Rev) string {
 	}
 	whats := make([]string, len(e.errs))
 	for i, se := range e.errs {
-		whats[i] = refusal(e.loc.at(se.Path), e.rev, se.Err)
+		whats[i] = refusal(se.Path, e.rev, se.Err)
 	}
 	return fmt.Sprintf("%s. %s", strings.Join(whats, "; "), shows)
 }
@@ -467,7 +466,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		cmd:            cmd,
 		compares:       compares,
 		rev:            rev,
-		root:           loc.path,
+		root:           loc.dir.Dir(),
 		loc:            loc,
 		linkRegs:       map[string][]string{},
 		types:          map[string]string{},
@@ -498,7 +497,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	for _, g := range d.Regs {
 		s.links = append(s.links, g.Registry.IssueLinks...)
 		for _, l := range g.Registry.IssueLinks {
-			if p := loc.at(g.Path()); !slices.Contains(s.linkRegs[l.Pattern], p) {
+			if p := g.Path(); !slices.Contains(s.linkRegs[l.Pattern], p) {
 				s.linkRegs[l.Pattern] = append(s.linkRegs[l.Pattern], p)
 			}
 		}

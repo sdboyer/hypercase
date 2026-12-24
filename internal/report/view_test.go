@@ -22,31 +22,44 @@ import (
 
 // atModuleRoot is the corpus root at the top of the repository, which the
 // tests that load a snapshot load.
-var atModuleRoot = located{path: ".", ok: true}
+var atModuleRoot = locate(introot.TopDir())
 
-// atRoot returns reg with the harness and the test file pattern the
-// registry of a Go package at the corpus root records.
+// atRoot returns reg with the corpus root and the test file pattern the
+// registry of a Go package at the top of the repository records, whose
+// corpus root is the top.
 func atRoot(reg registry.Registry) registry.Registry {
-	reg.Harness, reg.TestFiles = introot.RootHarness(), []string{introot.TestFiles}
+	reg.CorpusRoot, reg.TestFiles = introot.TopDir(), []string{introot.TestFiles}
 	return reg
 }
 
-// rootRegistry is the path of the registry of a Go package at the corpus
-// root, from the corpus root.
-var rootRegistry = registry.PathOf(lang.Go, introot.RootHarness())
+// rootRegistry is the path of the registry of a Go package at the top of
+// the repository.
+var rootRegistry = registry.PathOf(lang.Go, introot.TopDir())
 
 // rawInput is the raw input view as a Go suite's input records it.
 var rawInput = registry.TypeName{Spelling: registry.RawInput, Path: "io/fs.FS"}
 
-// declare merges the Go registries of harnesses, each by its directory,
-// as registry.Declare does, in the order of their directories.
+// declare merges the Go registries of packages, each by its directory
+// under the corpus root at the top of the repository, as registry.Declare
+// does, in the order of their directories.
 func declare(t testing.TB, regs map[string]*registry.Registry) *registry.Declared {
 	t.Helper()
 	var gs []registry.Reg
 	for _, dir := range slices.Sorted(maps.Keys(regs)) {
-		gs = append(gs, registry.Reg{Lang: lang.Go, Package: harnessAt(t, dir), Registry: regs[dir]})
+		gs = append(gs, regAt(t, lang.Go, dir, regs[dir]))
 	}
 	return declareRegs(t, gs...)
+}
+
+// regAt is the registry reg of the package of the language l in dir,
+// under the corpus root at the top of the repository.
+func regAt(t testing.TB, l, dir string, reg *registry.Registry) registry.Reg {
+	t.Helper()
+	pkg, err := introot.ParsePackage(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return registry.Reg{Lang: l, Dir: pkg, Package: introot.HarnessOf(introot.TopDir(), pkg), Registry: reg}
 }
 
 // declareRegs merges regs, in their order, as registry.Declare does.
@@ -57,17 +70,6 @@ func declareRegs(t testing.TB, regs ...registry.Reg) *registry.Declared {
 		t.Fatal(err)
 	}
 	return d
-}
-
-// harnessAt is the harness directory dir, which introot.ParseHarness
-// accepts.
-func harnessAt(t testing.TB, dir string) introot.Harness {
-	t.Helper()
-	h, err := introot.ParseHarness(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return h
 }
 
 // endStateTests are tests of each kind a model holds: declared, as a suite
@@ -480,8 +482,8 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	}
 	const rust = "rust"
 	regs := declareRegs(t,
-		registry.Reg{Lang: lang.Go, Package: harnessAt(t, "."), Registry: reg("evaluate", "evaluate-iterative")},
-		registry.Reg{Lang: rust, Package: harnessAt(t, "sheets"), Registry: reg("evaluate", "evaluate-iterative", "format", "format-iterative")},
+		regAt(t, lang.Go, ".", reg("evaluate", "evaluate-iterative")),
+		regAt(t, rust, "sheets", reg("evaluate", "evaluate-iterative", "format", "format-iterative")),
 	)
 	kase := func(l, test, values string) string {
 		id := archive.NewTestID(test, l)
@@ -543,8 +545,8 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	}
 	const rust = "rust"
 	regs := declareRegs(t,
-		registry.Reg{Lang: lang.Go, Package: harnessAt(t, "."), Registry: reg("Puts A1 on a cycle.")},
-		registry.Reg{Lang: rust, Package: harnessAt(t, "sheets"), Registry: reg("Makes A1 refer to itself.")},
+		regAt(t, lang.Go, ".", reg("Puts A1 on a cycle.")),
+		regAt(t, rust, "sheets", reg("Makes A1 refer to itself.")),
 	)
 	looped := archive.PerturbationID("looped", lang.Go)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte(fmt.Sprintf("A sheet.\n-- in/sheet/A1 --\n1\n-- %s --\n=A1\n", looped.In("sheet/A1")))}}
@@ -601,12 +603,12 @@ func TestViewTypesByLanguage(t *testing.T) {
 		}
 	}
 	regs := declareRegs(t,
-		registry.Reg{Lang: lang.Go, Package: harnessAt(t, "."), Registry: reg(
+		regAt(t, lang.Go, ".", reg(
 			registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"},
-			registry.TypeName{Spelling: "*m.Parsed", Path: "*example.com/m.Parsed"})},
-		registry.Reg{Lang: rust, Package: harnessAt(t, "sheets"), Registry: reg(
+			registry.TypeName{Spelling: "*m.Parsed", Path: "*example.com/m.Parsed"})),
+		regAt(t, rust, "sheets", reg(
 			registry.TypeName{Spelling: "m::Sheet", Path: "m::Sheet"},
-			registry.TypeName{Spelling: "Box<m::Parsed>", Path: "alloc::boxed::Box<m::Parsed>"})},
+			registry.TypeName{Spelling: "Box<m::Parsed>", Path: "alloc::boxed::Box<m::Parsed>"})),
 	)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
 	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
@@ -913,7 +915,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 }
 
 // TestViewUnreadableDir: the view of the working tree reads one directory
-// of registries, the corpus root's testdata/hypercase/, and walks no tree,
+// of registries, the repository's testdata/hypercase/, and walks no tree,
 // so an untracked directory it can't read, which a commit's tree doesn't
 // have, fails it no more than it fails the view of the commit.
 func TestViewUnreadableDir(t *testing.T) {

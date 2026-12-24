@@ -18,7 +18,7 @@ impl Runner {
     /// ownRegistry.
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
-            harness: self.harness.clone(),
+            corpus_root: self.root_at.clone(),
             test_files: self.test_files.clone(),
             update_var: self.update_var.clone(),
             root_package: self.root_package,
@@ -207,16 +207,19 @@ pub(crate) fn spelling(path: &str) -> String {
 }
 
 impl Runner {
-    /// Compares the package's registry, under the corpus root at
+    /// Compares the package's registry, at the top of its repository at
     /// `testdata/hypercase/rust/`, named by the package's path from there,
     /// with what it registered, like a golden, and an update writes it. In
     /// an update, a temp file of its own registry beside it, left by a write
-    /// that was cut short, fails the run, and another harness's temp file
+    /// that was cut short, fails the run, and another package's temp file
     /// there is passed over, since it may be a write still running. A
     /// normal run's reading of the registries refuses every temp file
     /// there. Go: checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
-        let p = self.under_root(&registry::path_of(LANG.rust, &self.harness));
+        let p = jenny::fs::join(&[
+            self.top.as_str(),
+            &registry::path_of(LANG.rust, &self.pkg_at),
+        ]);
         let dir = jenny::fs::dir(&p);
         if self.update {
             let entries = match osfs::read_dir(&dir) {

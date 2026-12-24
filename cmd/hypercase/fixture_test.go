@@ -66,7 +66,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/x_test.go":        "package step09\n",
 		"step09/format/x_test.go": "package format\n",
 		"step09/cli/x_test.go":    "package cli\n",
-		"step09/" + regPath("."): regAt(".", registry.Registry{
+		regPath("step09"): regIn("step09", registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Converters: []registry.Converter{parse, resolve},
@@ -74,12 +74,12 @@ func sheetsRegistries(link, codes string) map[string]string {
 			Checks:     []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}),
 		"step09/testdata/checks/codes.txt": codes,
-		"step09/" + regPath("format"): regAt("format", registry.Registry{
+		regPath("step09/format"): regIn("step09", registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
 			Suites:     []registry.Suite{format},
 		}),
-		"step09/" + regPath("cli"): regAt("cli", registry.Registry{
+		regPath("step09/cli"): regIn("step09", registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.Type, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},

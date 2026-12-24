@@ -1,4 +1,4 @@
-# the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet
+# the first update writes the package's registry, which names the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
@@ -20,12 +20,12 @@ PASS
 $ edit testdata/grid/six.txtar  # a person describes the input
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 # snapshot.Create into testdata/grid/ is refused:
-testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
+testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
 Create writes nothing until each is fixed. Each path is from the module root, $SANDBOX.
-Delete each registry whose test file patterns match no file, or restore its harness's tests.
+Delete each registry whose test file patterns match no file, or restore its package's tests.
 $ go test  # ladder
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
-        Delete it, or restore its harness's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete it, or restore its package's tests.
     the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
     the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose cases run.

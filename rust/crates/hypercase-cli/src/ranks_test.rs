@@ -12,7 +12,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, m_sheet, mapped, module, ok, reg_at, reg_path, revisions, type_name,
+    WORKSPACE_MANIFEST, cases, m_sheet, mapped, module, ok, reg_in, reg_path, revisions, type_name,
     with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
@@ -244,7 +244,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
 pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (reg_path("."), reg_at(".", &product_registry())),
+        (reg_path("."), reg_in(".", &product_registry())),
     ]);
     with_tests(&mut files, ".");
     for (name, data) in archives {
@@ -523,7 +523,7 @@ fn test_products_left_out() {
                 product_module(&[("x", &X.replace('V', "4"))]),
                 product_module(&[("x", &X.replace('V', "5"))]),
             ];
-            mods[at].insert(reg_path("."), reg_at(".", &plain));
+            mods[at].insert(reg_path("."), reg_in(".", &plain));
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(

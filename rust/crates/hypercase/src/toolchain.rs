@@ -177,13 +177,12 @@ pub const OWN_ROOT: Fact = Fact {
     rust: "a workspace of its own, with a workspace table in its Cargo.toml",
 };
 
-/// Why a run from a download of a project's code finds no corpus root
-/// outside what was downloaded, as a refusal of a run that can't find its
-/// corpus root tells a person: a module download has no files outside its
-/// module, and a package Cargo downloads has none outside its package.
+/// Why a run from a download of a project's code finds no git repository,
+/// as a refusal of a run in none tells a person: neither a module download
+/// nor a package Cargo downloads is in one.
 pub const DOWNLOAD: Fact = Fact {
-    go: "A module download has no files outside its module, so a run from one finds no corpus root outside it.",
-    rust: "A package download has no files outside its package, so a run from one finds no corpus root outside it.",
+    go: "A module download is in no repository, so a run from one finds none.",
+    rust: "A package download is in no repository, so a run from one finds none.",
 };
 
 /// The command, run at the root, that runs every test of the workspace.

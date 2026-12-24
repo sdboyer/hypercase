@@ -1,4 +1,4 @@
-# the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet
+# the first update writes the package's registry, which names the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
@@ -12,7 +12,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
 FAIL
 [exit 1]
 # snapshot.Create under the corpus root corp, which the registry doesn't record, is refused:
-the corpus root "corp" has no registry in corp/testdata/hypercase/, from the module root $SANDBOX, so no package's tests would read the input.
+the corpus root "corp" has no registry: none in testdata/hypercase/, from the module root $SANDBOX, names it, so no package's tests would read the input.
 Pass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.
 # root.Find, from cmd/snapshot, found the corpus root .
 # snapshot.Create wrote testdata/script/six.txtar

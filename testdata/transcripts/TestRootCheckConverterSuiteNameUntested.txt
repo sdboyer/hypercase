@@ -29,7 +29,7 @@ PASS
 $ rm c/corpus_test.go  # remove c's tests, and leave its registry
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-suite
     The update fails on none of the registries the run refuses:
-          testdata/hypercase/go/c.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+          testdata/hypercase/go/c.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -37,8 +37,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-suite
             --- PASS: TestCorpus/script/x/parse
 PASS
 $ go test  # ladder-a-useonly
-    testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
-        Delete it, or restore its harness's tests.
+    testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete it, or restore its package's tests.
     what ran, in order:
         parse ran on x
         resolve ran on x

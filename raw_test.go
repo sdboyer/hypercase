@@ -132,7 +132,7 @@ func TestRawRefusals(t *testing.T) {
 		{"raw-no-corpus", "panic: hypercase: the suite echo consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type."},
 		{"raw-bad-corpus", `panic: hypercase: the suite echo names the corpus "Script", which breaks the naming rule`},
 		{"raw-checks", "panic: hypercase: the suite echo names the corpus checks, a name reserved for corpus checks' findings. Name another directory."},
-		{"raw-hypercase", "panic: hypercase: the suite echo names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory."},
+		{"raw-hypercase", "panic: hypercase: the suite echo names the corpus hypercase, a name reserved for the repository's registries. Name another directory."},
 		{"raw-of-type", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory. An archive's directory gives its type: make the suite consume hypercase_test.Script, or a stage it reaches, and remove Corpus."},
 		{"raw-of-type-calls", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory."},
 		{"raw-two-names", "panic: hypercase: two tests are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Test names are unique; rename one."},

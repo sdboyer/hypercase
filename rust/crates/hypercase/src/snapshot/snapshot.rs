@@ -130,25 +130,25 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// `testdata/<typ.dir>/<name>.txtar` under the corpus root `c`, and returns
 /// its path. `c` is as [`root::find`](crate::root::find) finds it, and its
 /// directory exists; create makes `testdata/<typ.dir>/` under it if it is
-/// missing. A registry of `c`, in its `testdata/hypercase/`, declares
-/// `typ.dir`, as a corpus type's directory or the corpus of a suite over
-/// the raw input, so that its package's tests read the archive: the path a
-/// package passes to [`root`](crate::root()) and the one a command passes
-/// to `root::find` are written apart, and create checks one against the
-/// other. Of `typ`, it checks the directory alone, not the Rust type: the
-/// package's tests read its input as the corpus type they register with
-/// that directory. Every update writes the package's registry, so create
-/// works once the package's first update has run. With no archive yet, that
-/// update fails for each suite the package registers, since the suite
-/// applies to no input, and writes the registry still. Create reads `c`'s
-/// registries as a [`registry::Set`]: each it parses whole, and one of its
-/// test file patterns matches a file. While the set refuses one, `c`'s
-/// registries disagree, as [`registry::declare`] finds, or none of a
-/// language's registries records the root-package check, create writes
-/// nothing. `project` is the project's declaration, as the project
-/// registers it: no update creates an archive, so while the variable its
-/// update variable names is set, create fails, naming it, and writes
-/// nothing.
+/// missing. A registry that names `c` as its corpus root, at the top of
+/// `c`'s git repository, declares `typ.dir`, as a corpus type's directory
+/// or the corpus of a suite over the raw input, so that its package's tests
+/// read the archive: the path a package passes to [`root`](crate::root())
+/// and the one a command passes to `root::find` are written apart, and
+/// create checks one against the other. Of `typ`, it checks the directory
+/// alone, not the Rust type: the package's tests read its input as the
+/// corpus type they register with that directory. Every update writes the
+/// package's registry, so create works once the package's first update has
+/// run. With no archive yet, that update fails for each suite the package
+/// registers, since the suite applies to no input, and writes the registry
+/// still. Create reads the repository's registries as a [`registry::Set`]:
+/// each it parses whole, and one of its test file patterns matches a file.
+/// While the set refuses one, `c`'s registries disagree, as
+/// [`registry::declare`] finds, or none of a language's registries records
+/// the root-package check, create writes nothing. `project` is the
+/// project's declaration, as the project registers it: no update creates an
+/// archive, so while the variable its update variable names is set, create
+/// fails, naming it, and writes nothing.
 ///
 /// `name` is the archive's name, without .txtar, and follows the naming
 /// rule, which no path does. A new archive has only its base's in/ files,
@@ -199,7 +199,7 @@ pub fn create<T: CorpusType>(
     match osfs::stat(&dir) {
         Err(err) if err.is_not_exist() => {
             return Err(jenny::Error::new(format!(
-                "the corpus root {dir} doesn't exist, so no registry is in it.\nPass the corpus root: the {}, or the directory a package passes to hypercase.Root.",
+                "the corpus root {dir} doesn't exist, so no package's tests would read the input.\nPass the corpus root: the {}, or the directory a package passes to hypercase.Root.",
                 ROOT.rust
             )));
         }
@@ -298,32 +298,50 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// It reads the corpus root's registries as a [`registry::Declared`], from
 /// the top of the git repository the corpus root is in, as a reader of the
 /// repository's tree reads them, and each file the set refuses fails create
-/// before it writes anything: one whose harness can't be told, one
+/// before it writes anything: one whose corpus root can't be told, one
 /// [`registry::parse`] refuses, a stale one, whose test file patterns match
-/// no file, and one whose harness's path goes through a symbolic link. So
+/// no file, one whose package's path goes through a symbolic link, and one
+/// whose corpus root [`registry::check_root`] refuses. So
 /// do registries that disagree, a language none of whose registries records
 /// the root-package check, as every other reader of the corpus root's
 /// registries but an update refuses them, and a registry, or a directory,
-/// that can't be read. Go: recorded.
+/// that can't be read. A corpus root in no git repository has no registry.
+/// Go: recorded.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
     let from_module = format!(" Each path is from the {}, {workspace}.", ROOT.rust);
-    // A slash path from the corpus root, on disk.
-    let from_root = |p: &str| under(c, &jenny::fs::join(&[c.rel(), p]));
-    let (top, rel) = introot::repo_on_disk(&c.dir()).map_err(|err| {
+    let (top, rel) = match introot::repo_on_disk(&c.dir()) {
+        Ok(found) => found,
+        Err(err) if err.find::<introot::NoRepoError>().is_some() => {
+            return Err(jenny::Error::new(format!(
+                "the corpus root {} has no registry: {err}, and a repository's registries are at its top, so no package's tests would read the input.\nCreate the input in a git checkout of the corpus root's repository.",
+                quote(c.rel())
+            )));
+        }
+        Err(err) => {
+            return Err(jenny::Error::new(format!(
+                "finding the corpus root {}: {err}.\nFix what stopped it, and create the input again.",
+                c.dir()
+            )));
+        }
+    };
+    // A slash path from the top of the repository, on disk.
+    let from_top = |p: &str| jenny::fs::join(&[top.as_str(), p]);
+    let at = introot::parse_repo_dir(&rel).map_err(|err| {
         jenny::Error::new(format!(
             "finding the corpus root {}: {err}.\nFix what stopped it, and create the input again.",
             c.dir()
         ))
     })?;
-    let d = match registry::read_declared(&osfs::dir_fs(&top), &rel, false) {
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &at, false) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let mut lines = Vec::new();
-            let (mut unread, mut unowned, mut untested, mut linked) = (false, false, false, false);
+            let (mut unread, mut unowned, mut untested, mut linked, mut nested, mut rooted) =
+                (false, false, false, false, false, false);
             for e in &errs {
-                let p = introot::rel(workspace, &from_root(&e.path));
+                let p = introot::rel(workspace, &from_top(&e.path));
                 match &e.why {
                     registry::Refusal::Stale(_) => {
                         lines.push(format!("{p} is a registry, and {}.", e.why));
@@ -335,37 +353,65 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
                         lines.push(format!("{p} is a registry, and {err}."));
                         linked = true;
                     }
+                    registry::Refusal::Unowned(err)
+                        if err.find::<registry::OutsideError>().is_some() =>
+                    {
+                        lines.push(format!("{p} is a registry, and {err}."));
+                        nested = true;
+                    }
+                    registry::Refusal::Unowned(err)
+                        if err.find::<registry::RootError>().is_some() =>
+                    {
+                        lines.push(format!("{p} is a registry, and {err}."));
+                        rooted = true;
+                    }
                     registry::Refusal::Unowned(err) => {
                         lines.push(format!(
-                            "{p} can't be read: {err}, so Create can't tell whose registry it is."
+                            "{p} can't be read: {err}, so Create can't tell what corpus root it names."
                         ));
                         unowned = true;
                     }
                     registry::Refusal::Parse(err) => {
-                        lines.push(format!("{p} can't be read: {err}."));
+                        lines.push(format!(
+                            "{p} can't be read: {err}. The update of the {} package in {} writes it.",
+                            e.lang,
+                            introot::rel(workspace, &from_top(e.package.dir()))
+                        ));
                         unread = true;
                     }
                 }
             }
             let mut fixes = Vec::new();
             if unread {
-                fixes.push(format!(
-                    "Run the update, {update_var}=1 {}, to write again each registry of the corpus root that can't be read.",
-                    TEST_COMMAND.rust
-                ));
+                fixes.push(
+                    "Run the update of each package whose registry can't be read, as its line names it, to write the registry again."
+                        .to_owned(),
+                );
             }
             if unowned {
-                fixes.push("Fix or delete each file whose harness can't be told.".to_owned());
+                fixes.push("Fix or delete each file whose corpus root can't be told.".to_owned());
             }
             if untested {
                 fixes.push(
-                    "Delete each registry whose test file patterns match no file, or restore its harness's tests."
+                    "Delete each registry whose test file patterns match no file, or restore its package's tests."
                         .to_owned(),
                 );
             }
             if linked {
                 fixes.push(
-                    "Delete each registry whose harness's path goes through a symbolic link, and run the harness's tests by its real path."
+                    "Delete each registry whose package's path goes through a symbolic link, and run the package's tests by its real path."
+                        .to_owned(),
+                );
+            }
+            if nested {
+                fixes.push(
+                    "Delete each registry whose package is in a repository nested in this one, and pass hypercase.Root, in the package, a corpus root in the package's repository."
+                        .to_owned(),
+                );
+            }
+            if rooted {
+                fixes.push(
+                    "Delete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
                         .to_owned(),
                 );
             }
@@ -390,9 +436,9 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
     };
     if d.regs.is_empty() {
         return Err(jenny::Error::new(format!(
-            "the corpus root {} has no registry in {}/, from the {} {workspace}, so no package's tests would read the input.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, {update_var}=1 {}, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.",
+            "the corpus root {} has no registry: none in {}/, from the {} {workspace}, names it, so no package's tests would read the input.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, {update_var}=1 {}, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.",
             quote(c.rel()),
-            c.corpus_root().registries(),
+            introot::rel(workspace, &from_top(introot::REGISTRIES)),
             ROOT.rust,
             TEST_COMMAND.rust
         )));

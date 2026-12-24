@@ -167,9 +167,10 @@ pub const PARAMS_TREE: &str = "params";
 /// directory has it.
 pub const CHECKS_DIR: &str = "checks";
 
-/// The directory name reserved for a corpus root's registries,
-/// testdata/hypercase/ under the corpus root, so no corpus directory has
-/// it. Go: RegistriesDir.
+/// The directory name reserved for a repository's registries,
+/// testdata/hypercase/ at its top, which may be a corpus root, so no corpus
+/// directory has it, and the archive walk of every corpus root passes over
+/// its testdata/hypercase/. Go: RegistriesDir.
 pub const REGISTRIES_DIR: &str = "hypercase";
 
 /// Whether `s` is a name a corpus's directory may have: one the naming
@@ -185,7 +186,7 @@ pub fn valid_corpus_dir(s: &str) -> bool {
 /// ReservedFor.
 pub fn reserved_for(dir: &str) -> &'static str {
     if dir == REGISTRIES_DIR {
-        return "the corpus root's registries";
+        return "the repository's registries";
     }
     "corpus checks' findings"
 }

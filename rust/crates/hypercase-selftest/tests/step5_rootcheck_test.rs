@@ -10,8 +10,9 @@
 mod common;
 
 use common::*;
-use hypercase::internal::registry;
-use hypercase::toolchain::LANG;
+use hypercase::internal::registry::{self, Registry};
+use hypercase::internal::root::{RepoDir, parse_repo_dir, top_dir};
+use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert};
@@ -538,34 +539,136 @@ fn test_root_check_registries() {
             format!("{{\n  \"format\": {later}\n}}\n").as_bytes(),
             "a registry from a later hypercase",
         );
+        let later_why = format!(
+            "it holds format {later}, and this hypercase reads format {}.\n",
+            registry::FORMAT
+        );
+        let other = format!(
+            "testdata/hypercase/rust/b.json can't be read: {later_why}Run the update of the rust package in b to write it."
+        );
+        let r = s.normal("pkg-a", &[]);
+        s.fails(&r, &[&other]);
+        let own = "testdata/hypercase/rust/..json";
+        let format = |n: i64| format!("\"format\": {n},");
+        let data = String::from_utf8(s.read(own)).unwrap().replacen(
+            &format(registry::FORMAT),
+            &format(later),
+            1,
+        );
+        s.write(
+            own,
+            data.as_bytes(),
+            "the root package's own registry, from a later hypercase",
+        );
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &[&format!(
-                "testdata/hypercase/rust/b.json can't be read: it holds format {later}, and this hypercase reads format {}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.",
-                registry::FORMAT
-            )],
+            &[
+                &format!(
+                    "{own} can't be read: {later_why}Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."
+                ),
+                &other,
+            ],
         );
         s.done();
     });
 }
 
-/// A registry of another corpus root is that root's check's to read,
-/// whatever its format: an older one, as an earlier step's example
-/// commits, or a newer one. This root's update and its normal run agree on
-/// it, and pass.
+/// The directory `dir`, a slash path from the sandbox's top, as a
+/// directory of the repository. Go: repoDir.
+fn repo_dir(dir: &str) -> RepoDir {
+    parse_repo_dir(dir).unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// The archives under another corpus root are that root's check's to
+/// read, so the root-package check of a corpus root passes over each
+/// directory below its testdata/ that a registry names as another corpus
+/// root, and over each with a testdata/hypercase/ of its own, the top of
+/// another repository, or of a copy of one, as each of hypercase's
+/// fixtures is. Archives under either, in a directory no registry of the
+/// workspace-root corpus declares, add no archive to the workspace-root
+/// corpus's check: its update and its normal run pass. Without the
+/// registry, the directory of the corpus root's archives is one no
+/// registry declares, and the normal run fails on it.
 #[test]
 fn test_root_check_other_roots() {
     run("TestRootCheckOtherRoots", || {
         let mut s = sandbox("TestRootCheckOtherRoots", "shared");
+        s.write_package_tests("sib", "a package over the corpus root testdata/sib");
+        let test_files: Vec<String> = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+        let sib = Registry {
+            corpus_root: repo_dir("testdata/sib"),
+            test_files: test_files.clone(),
+            ..Registry::default()
+        };
+        s.write(
+            "testdata/hypercase/rust/sib.json",
+            &sib.marshal(),
+            "sib's registry, which names the corpus root testdata/sib",
+        );
+        let twice = s.read(TWICE);
+        s.write(
+            "testdata/sib/testdata/script/twice.txtar",
+            &twice,
+            "an archive under the corpus root testdata/sib",
+        );
+        let fx = Registry {
+            corpus_root: top_dir(),
+            test_files,
+            ..Registry::default()
+        };
+        s.write(
+            "testdata/fx/testdata/hypercase/rust/..json",
+            &fx.marshal(),
+            "a registry at testdata/fx, so testdata/fx is the top of a repository's copy",
+        );
+        s.write(
+            "testdata/fx/testdata/script/twice.txtar",
+            &twice,
+            "an archive of the copy's corpus root",
+        );
+        let r = s.update("pkg-a", &[]);
+        s.passes(&r);
+        let r = s.normal("pkg-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "pkg-b", false, &[]);
+        s.passes(&r);
+        s.remove(
+            "testdata/hypercase/rust/sib.json",
+            "sib's registry is deleted",
+        );
+        let r = s.normal("pkg-a", &[]);
+        s.fails(
+            &r,
+            &["testdata/sib/testdata/script/ holds archives, and no registry declares the directory"],
+        );
+        s.done();
+    });
+}
+
+/// A registry of another corpus root is in the repository's one directory
+/// of registries, which every reader reads whole, so one in a format this
+/// hypercase doesn't read, an older one or a newer one, fails the normal
+/// run over the workspace-root corpus as one of its own would, and names the
+/// update that writes it, sib's.
+#[test]
+fn test_root_check_other_roots_format() {
+    run("TestRootCheckOtherRootsFormat", || {
+        let mut s = sandbox("TestRootCheckOtherRootsFormat", "shared");
         s.write_package_tests("sib", "a package over the corpus root sib");
+        s.write(
+            "sib/README",
+            b"The corpus root sib.\n",
+            "the corpus root sib",
+        );
         let later = format!(
-            "{{\"format\": {}, \"harness\": \".\", \"a field of a later hypercase\": {{}}}}\n",
+            "{{\"format\": {}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n",
             registry::FORMAT + 1
         );
         let cases = [
             (
                 "its registry, in format 1",
+                1,
                 concat!(
                     r#"{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "flaws": [],"#,
                     r#" "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}"#,
@@ -573,23 +676,27 @@ fn test_root_check_other_roots() {
                 )
                 .to_owned(),
             ),
-            ("its registry, from a later hypercase", later),
+            ("its registry, from a later hypercase", registry::FORMAT + 1, later),
         ];
-        for (why, data) in cases {
-            s.write("sib/testdata/hypercase/rust/..json", data.as_bytes(), why);
-            let r = s.update("pkg-a", &[]);
-            s.passes(&r);
+        for (why, format, data) in cases {
+            s.write("testdata/hypercase/rust/sib.json", data.as_bytes(), why);
+            let want = format!(
+                "testdata/hypercase/rust/sib.json can't be read: it holds format {format}, and this hypercase reads format {}.\nRun the update of the rust package in sib to write it.",
+                registry::FORMAT
+            );
             let r = s.normal("pkg-a", &[]);
-            s.passes(&r);
+            s.fails(&r, &[&want]);
             let r = s.run("b", "pkg-b", false, &[]);
-            s.passes(&r);
+            s.fails(&r, &[&want]);
         }
         s.done();
     });
 }
 
 /// Every package's normal run over a corpus root fails while no registry
-/// of its language records a root-package check for it.
+/// of its language records a root-package check for it. A package's update
+/// over another corpus root rewrites its one registry, and leaves none that
+/// names the corpus root it left.
 #[test]
 fn test_root_check_required() {
     run("TestRootCheckRequired", || {
@@ -620,13 +727,11 @@ fn test_root_check_required() {
             &r,
             &[&unchecked_refusal("the corpus root other", LANG.rust)],
         );
-        // a's root has its check. What it reports is b's sections, which no
-        // test over it claims once the registry b left there is deleted. What
-        // becomes of that registry waits on hypercase#245.
-        s.remove(
-            "testdata/hypercase/rust/b.json",
-            "the registry b left under the workspace-root corpus, which it no longer runs over",
-        );
+        // b's update rewrote its one registry to name the corpus root
+        // other, and left nothing that names the workspace-root corpus. a's
+        // root has its check, and what it reports is b's sections, which no
+        // test over it claims.
+        s.names_root("testdata/hypercase/rust/b.json", "other");
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,

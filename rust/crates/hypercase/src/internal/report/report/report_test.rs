@@ -11,7 +11,7 @@ use crate::internal::diff;
 use crate::internal::registry::{
     self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName,
 };
-use crate::internal::root::root_harness;
+use crate::internal::root::top_dir;
 use crate::toolchain::LANG;
 
 /// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
@@ -242,7 +242,7 @@ fn test_describe_outputs_of_one_pattern() {
         }
         let reg = registry::parse(
             &Registry {
-                harness: root_harness(),
+                corpus_root: top_dir(),
                 test_files: vec!["tests/x.rs".to_owned()],
                 types: vec![Type {
                     dir: "sheet".to_owned(),

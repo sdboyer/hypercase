@@ -188,7 +188,7 @@ func TestPageIDs(t *testing.T) {
 	r = consuming(r, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
 	rev := func(value string) map[string]string {
 		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/go/outcome --\npassed\n"})
-		m[regPath(".")] = regAt(".", r)
+		m[regPath(".")] = regIn(".", r)
 		return m
 	}
 	g := gittest.New(t)
@@ -250,7 +250,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 			}}}
 			reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
 			files := module(map[string]string{"x": archive})
-			files[regPath(".")] = regAt(".", reg)
+			files[regPath(".")] = regIn(".", reg)
 			g := gittest.New(t)
 			c := revisions(t, g, module(nil), files)
 			page := ok(t, g, "", "report", c[0], c[1])
@@ -283,7 +283,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/go/outcome --\nfailed\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
 		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -376,7 +376,7 @@ func TestPageTwoTrackers(t *testing.T) {
 			"-- gaps --\ncalc/go Waits on calc-lib#4.\nevaluate/go Waits on sheets#5, not other#6.\n" +
 			"-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -407,9 +407,9 @@ func TestPageBadLink(t *testing.T) {
 	files := module(map[string]string{
 		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	files["pkg/x_test.go"] = "package pkg\n"
-	files[regPath("pkg")] = regAt("pkg", other)
+	files[regPath("pkg")] = regIn(".", other)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -426,7 +426,7 @@ func TestPageBadLink(t *testing.T) {
 	// once, in a problem of its own.
 	reg.IssueLinks = append(reg.IssueLinks, registry.IssueLink{Pattern: `calc-lib#(\d+`, URL: "https://example.com/calc-lib/issues/$1"})
 	files = module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), files)
 	ps = section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")

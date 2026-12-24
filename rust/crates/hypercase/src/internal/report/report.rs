@@ -17,7 +17,8 @@ use super::view::misplaced_gaps;
 use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, matrices};
 use crate::archive::{InputId, PASSED, TestId};
 use crate::internal::gitfs::{Repo, Tree};
-use crate::internal::root as introot;
+use crate::internal::registry::SetFailure;
+use crate::internal::root::{self as introot, RepoDir, parse_repo_dir};
 use crate::internal::{bytepath, diff, registry, revmap};
 
 #[cfg(test)]
@@ -32,9 +33,9 @@ pub struct Options {
     pub env: Option<Vec<String>>,
     /// The corpus root, relative to `dir` and inside the repository; an
     /// absolute path is refused. When it is empty, the corpus root is found as
-    /// a test finds it: the one the registry of the package in `dir` records,
-    /// at B, or at A where B has no workspace there, or, with no registry
-    /// there, the workspace root, from any directory of the workspace.
+    /// every command finds it: the nearest directory, from `dir` upward, that
+    /// a registry at B names as its corpus root, or at A where none at B
+    /// does.
     pub root: String,
     /// The first revision to compare.
     pub a: String,
@@ -273,30 +274,28 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let mut locs: [Located; 2] = Default::default();
     let mut unread: Option<UnreadSet> = None;
     for i in 0..2 {
-        locs[i] = locate(trees[i], &root);
-        if locs[i].ok {
-            match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
-                Ok(d) => regs[i] = d,
-                Err(err) if i == 0 && err.find::<UnreadSet>().is_some() => {
-                    unread = err.find::<UnreadSet>().cloned();
-                }
-                Err(err) => return Err(err),
+        locs[i] = locate(&root);
+        match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
+            Ok(d) => regs[i] = d,
+            Err(err) if i == 0 && err.find::<UnreadSet>().is_some() => {
+                unread = err.find::<UnreadSet>().cloned();
             }
+            Err(err) => return Err(err),
         }
     }
     const ADVICE: &str = "Name a corpus root with --root, relative to the current directory, or run the report inside one";
     if !registered(&regs[1]) {
         if registered(&regs[0]) || unread.is_some() {
             return Err(jenny::Error::new(format!(
-                "no registry is in {} at {}, though some are at {}, and the report shows the corpus at its second revision.\n{ADVICE}",
-                registries_of(&root),
+                "{} at {}, though some do at {}, and the report shows the corpus at its second revision.\n{ADVICE}",
+                names_none(&root),
                 revs[1].name,
                 revs[0].name
             )));
         }
         return Err(jenny::Error::new(format!(
-            "no registry is in {}, at {} or at {}.\n{ADVICE}",
-            registries_of(&root),
+            "{}, at {} or at {}.\n{ADVICE}",
+            names_none(&root),
             revs[0].name,
             revs[1].name
         )));
@@ -326,7 +325,7 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let mut r = Report {
         a: a.rev.clone(),
         b: b.rev.clone(),
-        root: root.clone(),
+        root: root.dir().as_bytes().to_vec(),
         ..Report::default()
     };
     if unread.is_some() || refused.is_some() {
@@ -385,21 +384,31 @@ impl Snapshot {
     }
 }
 
-/// The corpus root, as a slash path from the top of the repository. Given
-/// one, it is relative to the directory the command runs in, whose path
-/// from the top is `prefix`. Without one, it is found as every command
-/// finds it, by [`introot::find_corpus_root`]: the nearest directory, from
-/// `prefix` upward, with a `testdata/hypercase/` of its own, at the last of
-/// `revs`, or at the one before it where that has none, and so on, each
-/// read from its tree in `trees`. `cmd` names the command, in what it
-/// says. The paths are bytes, as git names directories. Go: corpusRoot.
+/// The corpus root, as a directory of the repository. Given one, it is relative
+/// to the directory the command runs in, whose path from the top is `prefix`.
+/// Without one, it is found as every command finds it, by
+/// [`introot::nearest_root`]: the nearest directory, from `prefix` upward, that
+/// a registry at the last of `revs` names as its corpus root, or at the one
+/// before it where none there does, and so on, each read from its tree in
+/// `trees`, refusing a directory on the way, below the top, that is another
+/// repository's top in that revision's tree. The registries are read and
+/// checked by [`registry::read_roots`], so that a file at the last revision
+/// that no reader takes fails the command, as an [`UnreadSet`], and an earlier
+/// revision with such a file names no corpus root. `cmd` names the command, in
+/// what it says.
+///
+/// `prefix` is bytes, as git names directories. A registry names its corpus
+/// root in JSON, which is UTF-8, so the search starts at the nearest
+/// directory at or above `prefix` whose path is UTF-8, and a given corpus
+/// root whose path isn't is one no registry names. Go: corpusRoot, whose
+/// paths are strings of any bytes.
 pub(super) fn corpus_root(
     cmd: &str,
     given: &str,
     prefix: &[u8],
     revs: &[Rev],
     trees: &[&dyn Fs],
-) -> Result<Vec<u8>, jenny::Error> {
+) -> Result<RepoDir, jenny::Error> {
     if !given.is_empty() {
         if jenny::fs::is_abs(given) {
             return Err(jenny::Error::new(format!(
@@ -408,87 +417,98 @@ pub(super) fn corpus_root(
         }
         // Go's filepath.ToSlash, the identity on Unix.
         let root = bytepath::join(&[prefix, given.as_bytes()]);
-        if root == b".." || root.starts_with(b"../") {
+        let Ok(root) = String::from_utf8(root) else {
+            let names: Vec<&str> = revs.iter().map(|r| r.name.as_str()).collect();
             return Err(jenny::Error::new(format!(
-                "--root {given} is outside the repository"
+                "no registry in {}/ names the corpus root {}, at {}.\nName a corpus root with --root, relative to the current directory, or run the {cmd} inside one",
+                introot::REGISTRIES,
+                String::from_utf8_lossy(&bytepath::join(&[prefix, given.as_bytes()])),
+                names.join(" or at ")
             )));
-        }
-        return Ok(root);
+        };
+        return parse_repo_dir(&root)
+            .map_err(|_| jenny::Error::new(format!("--root {given} is outside the repository")));
     }
+    let mut d = prefix.to_vec();
+    let here = loop {
+        if let Ok(s) = std::str::from_utf8(&d) {
+            break parse_repo_dir(s)?;
+        }
+        d = bytepath::dir(&d);
+    };
     for i in (0..revs.len()).rev() {
-        if let Some(root) = find_corpus_root(trees[i], prefix) {
-            return Ok(root);
+        let roots = match registry::read_roots(trees[i]) {
+            Ok(roots) => roots,
+            Err(SetFailure::Refused(errs)) if i == revs.len() - 1 => {
+                return Err(jenny::Error::typed(UnreadSet {
+                    cmd: cmd.to_owned(),
+                    rev: revs[i].clone(),
+                    errs,
+                    disagreements: Vec::new(),
+                    unchecked: Vec::new(),
+                }));
+            }
+            Err(SetFailure::Refused(_)) => continue,
+            Err(SetFailure::Reading(err)) => {
+                return Err(jenny::Error::wrap(
+                    format!("finding the registries at {}: {err}", revs[i].name),
+                    err,
+                ));
+            }
+        };
+        match introot::nearest_root(trees[i], &roots, &here) {
+            Err(err) => {
+                return Err(jenny::Error::new(format!(
+                    "{err}, at {}.\nRun the {cmd} in that repository, or name a corpus root of this one with --root, relative to the current directory.",
+                    revs[i].name
+                )));
+            }
+            Ok(Some(root)) => return Ok(root),
+            Ok(None) => {}
         }
     }
     let names: Vec<&str> = revs.iter().map(|r| r.name.as_str()).collect();
     Err(jenny::Error::new(format!(
-        "no directory, from {} upward, has a {}/ of its own, the directory of a corpus root's registries, at {}.\nName the corpus root with --root, relative to the current directory, or run the {cmd} inside one.",
-        String::from_utf8_lossy(prefix),
+        "no registry in {}/ names a directory from {} upward as its corpus root, at {}.\nName the corpus root with --root, relative to the current directory, or run the {cmd} inside one.",
         introot::REGISTRIES,
+        String::from_utf8_lossy(prefix),
         names.join(" or at ")
     )))
 }
 
-/// The corpus root of a directory in a tree, a slash path from the top of
-/// the repository, by [`introot::find_corpus_root`], from the nearest
-/// directory at or above `dir` whose path is UTF-8: a tree states no other
-/// path, so no directory whose path isn't is a corpus root. Go:
-/// root.FindCorpusRoot, whose fs.Stat refuses a path that isn't UTF-8.
-fn find_corpus_root(tree: &dyn Fs, dir: &[u8]) -> Option<Vec<u8>> {
-    let mut d = dir.to_vec();
-    loop {
-        if let Ok(s) = std::str::from_utf8(&d) {
-            return introot::find_corpus_root(tree, s).map(String::into_bytes);
-        }
-        d = bytepath::dir(&d);
-    }
-}
-
-/// The directory of the registries of the corpus root `root`, a slash path
-/// from the top of the repository, as the command says it: its
-/// `testdata/hypercase/`. Go: registriesOf.
-pub(super) fn registries_of(root: &[u8]) -> String {
+/// That no registry names the corpus root `root`, as the command says it.
+/// Go: namesNone.
+pub(super) fn names_none(root: &RepoDir) -> String {
     format!(
-        "{}/",
-        String::from_utf8_lossy(&bytepath::join(&[root, introot::REGISTRIES.as_bytes()]))
+        "no registry in {}/ names the corpus root {root}",
+        introot::REGISTRIES
     )
 }
 
 /// A corpus root of one revision. Go: located.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Located {
-    /// The corpus root, a slash path from the top of the repository. It is
-    /// bytes, as git gives the names of the directories it is under.
-    pub(super) path: Vec<u8>,
-    /// Whether the revision has its `testdata/hypercase/`.
-    pub(super) ok: bool,
+    /// The corpus root, as a directory of the repository.
+    pub(super) dir: RepoDir,
 }
 
-/// Locates the corpus root at `p`, a slash path from the top of the
-/// repository, in `tree`. A path that isn't UTF-8 has none, as a tree
-/// states no such path. Go: locate.
-pub(super) fn locate(tree: &dyn Fs, p: &[u8]) -> Located {
-    Located {
-        path: p.to_vec(),
-        ok: std::str::from_utf8(p).is_ok_and(|s| introot::is_corpus_root(tree, s)),
-    }
+/// Locates the corpus root `root`. Go: locate.
+pub(super) fn locate(root: &RepoDir) -> Located {
+    Located { dir: root.clone() }
 }
 
 impl Located {
     /// `rel`, a slash path from the corpus root, from the top of the
     /// repository. Go: at.
     pub(super) fn at(&self, rel: &str) -> String {
-        path_join(&[&String::from_utf8_lossy(&self.path), rel])
+        path_join(&[self.dir.dir(), rel])
     }
 
     /// The corpus root at the top of the repository, which the tests that
     /// load a snapshot load. Go: atModuleRoot, of view_test.go.
     #[cfg(test)]
     pub(super) fn at_workspace_root() -> Located {
-        Located {
-            path: b".".to_vec(),
-            ok: true,
-        }
+        locate(&introot::top_dir())
     }
 }
 

@@ -1,0 +1,45 @@
+{
+  "format": 20,
+  "corpusRoot": "walkthrough/sheets/tutorial/step03",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "converters": [],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": {
+        "spelling": "raw",
+        "path": "io/fs.FS"
+      },
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

@@ -11,7 +11,7 @@ use std::any::type_name;
 use common::*;
 use hypercase::archive::{self, Archive, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::registry;
-use hypercase::internal::root::parse_harness;
+use hypercase::internal::root::parse_package;
 use hypercase::toolchain::{LANG, ROOT_POSSESSIVE, TEST_FILES, UPDATE_ORDER};
 use hypercase::{Hypothesis, Prediction};
 use hypercase_selftest::fixtures::hypotheses::{
@@ -1103,19 +1103,19 @@ fn test_hypothesis_unchecked_properties() {
 }
 
 /// Gives r the other language's harness, its test file and its registry:
-/// the root package's registry, as the update wrote it, made r's, with its
-/// root-package check, listing the corpus types given and running the
-/// suite given, and registering nothing else. The other language is Go
-/// here, where Go's tests give Rust's. Go: otherHypothesisHarness.
+/// the root package's registry, as the update wrote it, with r's test file
+/// patterns and its root-package check, listing the corpus types given and
+/// running the suite given, and registering nothing else. The other
+/// language is Go here, where Go's tests give Rust's. Go:
+/// otherHypothesisHarness.
 fn other_hypothesis_harness(
     s: &mut Sandbox,
     types: Vec<registry::Type>,
     suite: registry::Suite,
     why: &str,
 ) {
-    let harness = parse_harness("r").unwrap_or_else(|err| panic!("{err}"));
+    let pkg = parse_package("r").unwrap_or_else(|err| panic!("{err}"));
     let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
-    g.harness = harness.clone();
     g.test_files = TEST_FILES.go.iter().map(|p| p.to_string()).collect();
     g.root_package = true;
     g.properties = Vec::new();
@@ -1128,7 +1128,7 @@ fn other_hypothesis_harness(
         b"// The other language's harness.\n",
         "the test file of the other language's harness",
     );
-    s.write(&registry::path_of(LANG.go, &harness), &g.marshal(), why);
+    s.write(&registry::path_of(LANG.go, &pkg), &g.marshal(), why);
 }
 
 /// A hypothesis is evaluated on the cases of its own language's tests, and

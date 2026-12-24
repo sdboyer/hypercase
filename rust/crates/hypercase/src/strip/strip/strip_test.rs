@@ -472,7 +472,7 @@ fn test_refusals() {
         ),
         (
             "checks/z.txtar",
-            "testdata/checks/ holds corpus checks' findings, so no corpus has the directory.",
+            "testdata/checks/ is reserved for corpus checks' findings, so no corpus has the directory.",
         ),
         (
             "Sheet/a.txtar",

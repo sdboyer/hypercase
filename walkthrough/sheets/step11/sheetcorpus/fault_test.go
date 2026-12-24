@@ -39,13 +39,18 @@ func init() {
 // case. The test runs an update over a throwaway root, whose one archive is
 // that one, in a child of this test binary. The throwaway's package has a
 // _test.go file, as a package whose tests run has, since a run refuses a
-// registry in a package with none.
+// registry in a package with none, and the throwaway is the top of a git
+// repository, as its .git directory makes it, since a run refuses a
+// package in none.
 func TestImportFault(t *testing.T) {
 	if os.Getenv(throwaway) != "" {
 		hypercase.Test(t)
 		return
 	}
 	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	two := "Two CSVs.\n-- in/csv/a.csv --\n4\n-- in/csv/b.csv --\n6\n"
 	for name, data := range map[string]string{
 		"go.mod":                 "module example.com/throwaway\n\ngo 1.27\n",

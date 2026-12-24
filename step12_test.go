@@ -41,10 +41,10 @@ func (s *sandbox) git(args ...string) string {
 }
 
 // commit commits everything in the sandbox, in a repository it makes on
-// the first commit.
+// the first commit, in the sandbox's .git.
 func (s *sandbox) commit(msg string) {
 	s.t.Helper()
-	if !s.exists(".git") {
+	if !s.exists(".git/HEAD") {
 		s.git("init", "-q", "-b", "main", "--object-format=sha1")
 	}
 	s.git("add", "-A")
@@ -645,15 +645,16 @@ func TestHypothesisShared(t *testing.T) {
 
 // otherHypothesisHarness gives r the other language's harness, its test
 // file and its registry: the root package's registry, as the update wrote
-// it, made r's, with its root-package check, listing the corpus types
-// given and running the suite given, and registering nothing else.
+// it, with r's test file patterns and its root-package check, listing the
+// corpus types given and running the suite given, and registering nothing
+// else.
 func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.Suite, why string) {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	g.Harness, g.TestFiles, g.RootPackage = s.harnessOf("r"), otherTestFiles, true
+	g.TestFiles, g.RootPackage = otherTestFiles, true
 	g.Properties, g.Types, g.Converters, g.Suites, g.Checks = []registry.Property{}, types, []registry.Converter{}, []registry.Suite{suite}, []registry.Check{}
 	s.write("r/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of the other language's harness")
 	s.write(s.registryOf(otherLang, "r"), g.Marshal(), why)

@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
@@ -44,23 +45,27 @@ import (
 // passes over a temp file too, since another package's write may be in
 // flight there.
 //
-// The package's registry is under its corpus root, at
-// testdata/hypercase/go/<harness>.json, named by the package's path from
-// the corpus root, each / written ~: testdata/hypercase/go/..json for a
-// package at the corpus root, and testdata/hypercase/go/cmd~sheet.json for
-// one at cmd/sheet. It records that path, and the patterns of the package's
-// test files, so that the report, the view, hypercase strip and the
-// root-package check, in any language, read the corpus root's registries
-// from that one directory and tell whether each is stale without knowing
-// Go. Only a run of go test ./... compares it with what the package
-// registers, so Test refuses, and writes nothing for, a package in a
-// directory go test ./... skips: in or below a directory named testdata or
-// vendor, or one whose name starts with . or _, inside the package's
-// module. It refuses, too, a package none of whose files match its test
-// file pattern, as where its test binary runs in another directory, since
-// every reader would refuse its registry as stale. A normal run finds its
-// corpus root by its testdata/hypercase/, and an update by its directory,
-// and Test fails where it finds none, saying where it looked.
+// The package's registry is at the top of its git repository, the nearest
+// directory, from the package's upward, with a .git, at
+// testdata/hypercase/go/<file>.json, named by the package's path from the
+// top, each / written ~: testdata/hypercase/go/..json for a package at the
+// top, and testdata/hypercase/go/cmd~sheet.json for one at cmd/sheet. It
+// records the package's corpus root, by its path from the top, and the
+// patterns of the package's test files, so that the report, the view,
+// hypercase strip and the root-package check, in any language, read every
+// registry of the repository from that one directory, take those that name
+// their corpus root, and tell whether each is stale without knowing Go.
+// Test refuses, and writes nothing for, a package in no git repository, as
+// a module download is in none, and a package whose corpus root is outside
+// its repository, as in a repository nested in it. Only a run of go test
+// ./... compares the registry with what the package registers, so Test
+// refuses, and writes nothing for, a package in a directory go test ./...
+// skips: in or below a directory named testdata or vendor, or one whose
+// name starts with . or _, inside the package's module. It refuses, too, a
+// package none of whose files match its test file pattern, as where its
+// test binary runs in another directory, since every reader would refuse
+// its registry as stale. A run finds its corpus root by its directory, and
+// Test fails where none is there, saying where it looked.
 func Test(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()
@@ -137,24 +142,30 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 	if r.update {
 		whys := make([]string, len(errs))
 		for i, e := range errs {
-			whys[i] = fmt.Sprintf("  %s: %v", r.inRoot(e.Path), e.Err)
+			whys[i] = fmt.Sprintf("  %s: %v", r.inTop(e.Path), e.Err)
 		}
 		t.Logf("The update fails on none of the registries the run refuses:\n%s\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", strings.Join(whys, "\n"))
 		return
 	}
 	for _, e := range errs {
-		reg := r.inRoot(e.Path)
+		reg := r.inTop(e.Path)
 		switch {
 		case errors.As(e.Err, new(*registry.StaleError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, or restore its harness's tests.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete it, or restore its package's tests.", reg, e.Err)
 		case errors.As(e.Err, new(*registry.TempError)):
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
 		case errors.As(e.Err, new(*registry.LinkError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, and run its harness's tests by the harness's real path.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete it, and run its package's tests by the package's real path.", reg, e.Err)
+		case errors.As(e.Err, new(*registry.OutsideError)):
+			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err)
+		case errors.As(e.Err, new(*registry.RootError)):
+			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err)
 		case e.Unowned:
-			t.Errorf("%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
-		default:
+			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
+		case e.Lang == lang.Go && e.Package == r.pkgAt:
 			t.Errorf("%s can't be read: %v.\nRun %s to write it.", reg, e.Err, r.updateCmd())
+		default:
+			t.Errorf("%s can't be read: %v.\nRun the update of the %s package in %s to write it.", reg, e.Err, e.Lang, r.inTop(e.Package.Dir()))
 		}
 	}
 }
@@ -163,29 +174,49 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 // when it does: when a walk of the corpus root's testdata/, as the
 // root-package check walks it but into the directories it passes over
 // too, finds a symbolic link there, testdata/ itself included, or can't
-// finish. Every write the update makes there, the lock's included, would
-// go through such a link, and the check runs in normal runs alone, so the
-// update walks before it writes anything. A link made while the update
-// runs is left to the next normal run's check.
+// finish, and likewise the repository's testdata/hypercase/, where the
+// update writes the package's registry, and the testdata/ it is in. Every
+// write the update makes there, the lock's included, would go through
+// such a link, and the check runs in normal runs alone, so the update
+// walks before it writes anything. A link made while the update runs is
+// left to the next normal run's check.
 //
-// The check passes over the corpus root's registries, and leaves another
+// The check passes over the repository's registries, and leaves another
 // corpus root to that root's check. The update writes in both: the
-// package's registry, and a corpus's directory that has a
-// testdata/hypercase/ of its own. So the update refuses every link under
-// this root's testdata/, some that no check reports among them: one in
-// another corpus root's directory, outside that root's own testdata/.
+// package's registry, and a corpus's directory with another corpus root
+// in it. So the update refuses every link under this root's testdata/,
+// some that no check reports among them: one in another corpus root's
+// directory, outside that root's own testdata/.
 func (r *runner) refuseLinks(t *testing.T) bool {
 	t.Helper()
 	td := r.abs(r.root.Testdata())
-	if _, err := os.Lstat(td); errors.Is(err, fs.ErrNotExist) {
-		return false
+	var links []string
+	walked := map[string]bool{} // the directories walked, on disk
+	for _, dir := range []string{td, introot.TestdataIn(r.top)} {
+		if walked[dir] {
+			continue
+		}
+		walked[dir] = true
+		fi, err := os.Lstat(dir)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err == nil && dir != td && fi.Mode()&fs.ModeSymlink == 0:
+			// Of the repository's testdata/, the update writes only in
+			// its hypercase/.
+			dir = filepath.Join(r.top, filepath.FromSlash(introot.Registries))
+			if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+		}
+		found, err := walk.Links(dir)
+		if err != nil {
+			t.Errorf("reading %s: %v, so the update wrote nothing.\nFix what failed, then run %s again.", r.rel(dir), err, r.updateCmd())
+			return true
+		}
+		links = append(links, found...)
 	}
-	links, err := walk.Links(td)
-	switch {
-	case err != nil:
-		t.Errorf("reading %s: %v, so the update wrote nothing.\nFix what failed, then run %s again.", r.rel(td), err, r.updateCmd())
-		return true
-	case len(links) > 0:
+	if len(links) > 0 {
 		reason, it := walk.LinkReason(td, links, r.rel)
 		t.Errorf("%s, so the update wrote nothing.\n"+walk.LinkFix+", then run %s again.", reason, it, r.updateCmd())
 		return true
@@ -204,9 +235,18 @@ type runner struct {
 	moduleRoot  string
 	pkg         introot.Pkg
 	pkgDir      string // the package's directory, on disk
-	harness     introot.Harness
 	root        introot.CorpusRoot
 	corpusRoot  string // the corpus root's directory, on disk
+	// top is the top of the package's repository, on disk, where its
+	// registry is, and pkgAt and rootAt are the package's directory and
+	// the corpus root's, from there.
+	top    string
+	pkgAt  introot.RepoDir
+	rootAt introot.RepoDir
+	// others are the other corpus roots the repository's registries name,
+	// on disk, which the archive walk of the corpus root's testdata/
+	// passes over, as readDeclared reads them.
+	others      []string
 	rootPackage bool
 	flaws       []decl.Flaw
 	properties  []decl.Property
@@ -304,42 +344,23 @@ func newRunner(t *testing.T) (*runner, bool) {
 		return nil, false
 	}
 	r.pkgDir = r.abs(r.pkg.Dir())
-	if !r.findRoot(t) {
+	if !r.findRepo(t) || !r.findRoot(t) {
 		return nil, false
 	}
-	if r.harness, err = introot.ParseHarness(introot.Rel(r.corpusRoot, r.pkgDir)); err != nil {
-		t.Errorf("the package's path from %s is %v, so no registry is named for it. The run writes nothing.\nRename the package's directory.", r.rootName(), err)
-		return nil, false
-	}
-	// The run reads the package's path and test files as a reader of the
-	// corpus root's registries on disk reads them, from the top of the
-	// corpus root's repository. A package in another repository is above
-	// that top, or below a directory of its path with a .git in it, so the
-	// run refuses each package whose repository isn't the corpus root's, as
-	// every reader refuses its registry.
-	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
-	if err != nil {
-		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
-		return nil, false
-	}
-	if !registry.HarnessInTree(rel, r.harness) {
-		t.Errorf("every reader would refuse the package's registry: %v, the corpus root's repository, %s. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness}, r.rel(top))
-		return nil, false
-	}
-	link, err := registry.HarnessLink(os.DirFS(top), rel, r.harness)
-	var repo string
-	if err == nil {
-		repo, err = registry.HarnessRepo(os.DirFS(top), rel, r.harness)
-	}
-	switch {
+	switch link, err := registry.PackageLink(os.DirFS(r.top), r.pkgAt); {
 	case err != nil:
-		t.Errorf("reading the package's path from %s: %v", r.rootName(), err)
+		t.Errorf("reading the package's path from the top of its repository: %v", err)
 		return nil, false
 	case link != "":
-		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Harness: r.harness, Link: link})
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Package: r.pkgAt, Link: link})
 		return nil, false
-	case repo != "":
-		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness, Repo: repo})
+	}
+	switch re, err := registry.CheckRoot(os.DirFS(r.top), r.rootAt); {
+	case err != nil:
+		t.Errorf("reading the path of %s from the top of its repository: %v", r.rootName(), err)
+		return nil, false
+	case re != nil:
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nPass hypercase.Root the corpus root's real path, a directory of the package's repository.", re)
 		return nil, false
 	}
 	// go test builds a package's test binary only where a file matches the
@@ -348,7 +369,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	// against the files of the package's directory, as this does, so the
 	// readers accept each registry the run writes.
 	testFiles := []string{introot.TestFiles}
-	switch tested, err := registry.HarnessTested(os.DirFS(top), rel, r.harness, testFiles); {
+	switch tested, err := registry.PackageTested(os.DirFS(r.top), r.pkgAt, testFiles); {
 	case err != nil:
 		t.Errorf("reading the package's test files: %v", err)
 		return nil, false
@@ -433,9 +454,9 @@ func (r *runner) updateCmd() string {
 // removes the sections the flag given selects under the corpus root, or,
 // with no flag, every section an update writes there. It names the root
 // with --root, the module-root corpus too: without it, strip takes the
-// nearest directory at or above the module root with a testdata/hypercase/,
-// which needn't be the corpus root. It quotes the root's path for a shell
-// where the path needs it.
+// nearest directory at or above the module root that a registry names as
+// its corpus root, which needn't be this one. It quotes the root's path for
+// a shell where the path needs it.
 func (r *runner) stripCmd(flag string) string {
 	cmd := "hypercase strip --root " + shell.Quote(r.root.String())
 	if flag != "" {
@@ -461,50 +482,82 @@ func (r *runner) inRoot(rel string) string { return r.rel(r.underRoot(rel)) }
 // are slash paths from the corpus root.
 func (r *runner) rootFS() fs.FS { return os.DirFS(r.corpusRoot) }
 
-// findRoot reports whether the run finds its corpus root, and fails it,
-// saying where it looked, where it doesn't. A normal run reads the corpus
-// root's registries, so it finds the corpus root by its
-// testdata/hypercase/, as every command does. Where it finds none through
-// a symbolic link in place of testdata/, it fails on the link, in the
-// root-package check's words. An update writes the package's registry
-// there, so it finds the corpus root by its directory. A module download
-// has no files outside its module, so a run from one finds no corpus root
-// outside it.
-func (r *runner) findRoot(t *testing.T) bool {
+// findRepo reports whether the run finds the package's repository, where
+// the package's registry is, at its top, the nearest directory with a
+// .git from the package's directory upward, and the corpus root in it,
+// and fails it where it doesn't: where the package is in no git
+// repository, as a module download is in none; where the package's path
+// from the top can't name a registry's file; and where the corpus root's
+// repository, the nearest with a .git from the corpus root upward, isn't
+// the package's, as where either is in a repository nested in the
+// other's, so that no reader of the corpus root reads the package's
+// registry. So no directory of the package's path from the top is the
+// top of another repository, as every reader requires. It sets top, pkgAt
+// and rootAt.
+func (r *runner) findRepo(t *testing.T) bool {
 	t.Helper()
-	const download = "A module download has no files outside its module, so a run from one finds no corpus root outside it."
-	if r.update {
-		if fi, err := os.Stat(r.corpusRoot); err != nil || !fi.IsDir() {
-			t.Errorf("the run can't find %s, which the package passes to hypercase.Root: it looked for the directory %s, from the module root, and none is there, so it writes nothing. %s\nMake the directory, or pass hypercase.Root the corpus root's path from the module root.", r.rootName(), r.rel(r.corpusRoot), download)
-			return false
-		}
-		return true
-	}
-	td := introot.TestdataIn(r.corpusRoot)
-	if fi, err := os.Lstat(td); err == nil && fi.Mode()&fs.ModeSymlink != 0 && !introot.IsCorpusRootDir(r.corpusRoot) {
-		reason, it := walk.LinkReason(td, []string{td}, r.rel)
-		t.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+	top, rel, err := introot.RepoOnDisk(r.pkgDir)
+	switch {
+	case errors.As(err, new(*introot.NoRepoError)):
+		t.Errorf("the run finds no repository of the package: %v. A repository's registries are at its top, the nearest directory with a .git, so the run writes nothing. A module download is in no repository, so a run from one finds none.\nRun the package's tests in a git checkout of its repository.", err)
+		return false
+	case err != nil:
+		t.Errorf("finding the package's repository: %v", err)
 		return false
 	}
-	if !introot.IsCorpusRootDir(r.corpusRoot) {
-		t.Errorf("the run can't find %s: it looked for %s/, from the module root, the directory of the corpus root's registries, and none is there. %s\nIf the corpus root is new, run %s to write the package's registry there.", r.rootName(), r.inRoot(introot.Registries), download, r.updateCmd())
+	if r.pkgAt, err = introot.ParsePackage(rel); err != nil {
+		t.Errorf("the package's path from the top of its repository is %v, so no registry is named for it. The run writes nothing.\nRename the package's directory.", err)
+		return false
+	}
+	r.top = top
+	ctop, crel, err := introot.RepoOnDisk(r.corpusRoot)
+	if err != nil && !errors.As(err, new(*introot.NoRepoError)) {
+		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
+		return false
+	}
+	if err != nil || ctop != top {
+		t.Errorf("%s is outside the package's repository, whose top is %s, from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", r.rootName(), r.rel(top))
+		return false
+	}
+	if r.rootAt, err = introot.ParseRepoDir(crel); err != nil {
+		t.Errorf("finding %s in the package's repository: %v", r.rootName(), err)
+		return false
+	}
+	return true
+}
+
+// findRoot reports whether the run finds its corpus root, and fails it,
+// saying where it looked, where it doesn't: it finds the corpus root by
+// its directory. An update writes the package's registry, which names the
+// corpus root, and a normal run compares the package's registry with what
+// the package registers, so where no registry names the corpus root yet,
+// the normal run fails on the package's registry, and says to run the
+// update.
+func (r *runner) findRoot(t *testing.T) bool {
+	t.Helper()
+	if fi, err := os.Stat(r.corpusRoot); err != nil || !fi.IsDir() {
+		t.Errorf("the run can't find %s, which the package passes to hypercase.Root: it looked for the directory %s, from the module root, and none is there, so it writes nothing.\nMake the directory, or pass hypercase.Root the corpus root's path from the module root.", r.rootName(), r.rel(r.corpusRoot))
 		return false
 	}
 	return true
 }
 
 // readDeclared reads the corpus root's registries, as
-// registry.ReadDeclared does, from the top of the git repository the
-// corpus root is in, as introot.RepoOnDisk finds it, so that a harness
-// outside the corpus root is read too, and one outside the repository is
-// refused, as a reader of the repository's tree refuses it. In an update,
-// other packages' writes may be in flight there.
+// registry.ReadDeclared does, from the top of the package's repository,
+// as a reader of the repository's tree reads them, and sets others. In an
+// update, other packages' writes may be in flight there.
 func (r *runner) readDeclared() (*registry.Declared, error) {
-	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
-	if err != nil {
-		return nil, err
+	d, err := registry.ReadDeclared(os.DirFS(r.top), r.rootAt, r.update)
+	if err == nil {
+		r.others = walk.Others(r.top, r.rootAt, d.Roots)
 	}
-	return registry.ReadDeclared(os.DirFS(top), rel, r.update)
+	return d, err
+}
+
+// inTop returns rel, a slash path from the top of the package's
+// repository, relative to the module root, as rel gives it.
+func (r *runner) inTop(rel string) string {
+	return r.rel(filepath.Join(r.top, filepath.FromSlash(rel)))
 }
 
 // abs returns rel, a slash path from the module root, on disk.

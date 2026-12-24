@@ -344,7 +344,7 @@ pub const RULES: &[Rule] = &[
     // TestRootCheckRegistries.
     Rule {
         scope: "testdata/transcripts/TestRootCheckRegistries.txt",
-        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.\n        Delete it, or restore its harness's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
+        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore its package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
         to: "",
         why: "Cargo ignores no file of a package's tests/ by a leading _ or ., where Go ignores a _test.go file by either",
         fires: 1,
@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1827,
+        1815,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        716,
+        712,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -604,6 +604,13 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: TEST_FILES_DIFF_FIRST.go,
+        to: TEST_FILES_DIFF_FIRST.rust,
+        why: TEST_FILES_WHY,
+        fires: 1,
+    },
+    Rule {
         scope: "testdata/fixtures/",
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
@@ -611,53 +618,60 @@ pub const RULES: &[Rule] = &[
         fires: 67,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
         from: EVALUATE_JSON.go,
         to: EVALUATE_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step07.json",
         from: EVALUATE_JSON.go,
         to: EVALUATE_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step08.json",
         from: EVALUATE_JSON.go,
         to: EVALUATE_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step09.json",
         from: EVALUATE_REPORT_JSON.go,
         to: EVALUATE_REPORT_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step10.json",
         from: EVALUATE_JSON.go,
         to: EVALUATE_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step11.json",
         from: DIFFERS_EVALUATE_JSON.go,
         to: DIFFERS_EVALUATE_JSON.rust,
         why: NAMED_TESTS_WHY,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~",
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
         why: TEST_FILES_WHY,
         fires: 29,
+    },
+    Rule {
+        scope: "testdata/hypercase/go/walkthrough~sheets~",
+        from: "\"corpusRoot\": \"walkthrough/sheets/",
+        to: "\"corpusRoot\": \"rust/crates/hypercase/walkthrough/sheets/",
+        why: TOY_ROOT_WHY,
+        fires: 35,
     },
     Rule::fact(
         "testdata/transcripts/",
@@ -670,7 +684,7 @@ pub const RULES: &[Rule] = &[
         from: "/corpus_test.go  # ",
         to: "/tests/corpus.rs  # ",
         why: PACKAGE_TESTS,
-        fires: 48,
+        fires: 49,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -750,7 +764,7 @@ pub const RULES: &[Rule] = &[
         from: "hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)",
         to: joined!(fixtures::SCRIPT_SPELLING, " (", fixtures::SCRIPT_TYPE, ")"),
         why: SPELLING,
-        fires: 14,
+        fires: 13,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -774,7 +788,7 @@ pub const RULES: &[Rule] = &[
             ")"
         ),
         why: SPELLING,
-        fires: 4,
+        fires: 3,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -935,21 +949,21 @@ pub const RULES: &[Rule] = &[
     // each registry it commits with what it registers, as type_name names
     // it.
     Rule {
-        scope: "walkthrough/sheets/step03/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step03",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/step04/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step04",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/step05/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step05",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
@@ -958,112 +972,112 @@ pub const RULES: &[Rule] = &[
     // The toy's types as its registries spell them, one way in every step,
     // before the rules of their paths.
     spelled!(
-        "walkthrough/sheets/",
+        "testdata/hypercase/go/walkthrough~sheets~",
         "sheetcorpus.Sheet",
         TOY_SHEET_SPELLING,
         SPELLING,
         51
     ),
     spelled!(
-        "walkthrough/sheets/",
+        "testdata/hypercase/go/walkthrough~sheets~",
         "sheetcorpus.CSV",
         TOY_CSV_SPELLING,
         CSV_SPELLING,
         18
     ),
     spelled!(
-        "walkthrough/sheets/",
+        "testdata/hypercase/go/walkthrough~sheets~",
         "*sheet.Parsed",
         SHEET_PARSED_SPELLING,
         STAGE_SPELLING,
         29
     ),
     spelled!(
-        "walkthrough/sheets/",
+        "testdata/hypercase/go/walkthrough~sheets~",
         "*sheet.Graph",
         SHEET_GRAPH_SPELLING,
         STAGE_SPELLING,
         14
     ),
     Rule {
-        scope: "walkthrough/sheets/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step06",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step06/sheetcorpus.Sheet",
         to: "step06::types::Sheet",
         why: TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step06",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step06",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step07",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step07/sheetcorpus.Sheet",
         to: "step07::types::Sheet",
         why: TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step07",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step07",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step08",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet",
         to: "step08::types::Sheet",
         why: TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step08",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step08",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step09",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet",
         to: "step09::types::Sheet",
         why: TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step09",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step09",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
@@ -1075,21 +1089,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "b212830a78d3f9854d7b39034b8c9c54acc2d7af",
+        from: "0a8109c86c7148ff01de570e77e37efd9d5fc4b2",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "b212830a78d3",
+        from: "0a8109c86c71",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "03d8ec1eeab9",
+        from: "c1bc25a1c45b",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1098,28 +1112,28 @@ pub const RULES: &[Rule] = &[
     // corpus types, Sheet and CSV, of the step's package, and the sheet
     // crate's stages, as step 9's do.
     Rule {
-        scope: "walkthrough/sheets/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step10",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.Sheet",
         to: "step10::types::Sheet",
         why: TYPE_NAME,
         fires: 9,
     },
     Rule {
-        scope: "walkthrough/sheets/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step10",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.CSV",
         to: "step10::types::Csv",
         why: CSV_TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step10",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step10",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
@@ -1128,48 +1142,48 @@ pub const RULES: &[Rule] = &[
     // The commits step 10's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "df1b09d91ea348767d6ac0e38df912f2981defd4",
+        from: "7894b6fecf8ee2a2db80c7d537789f51ef7ab6b0",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "df1b09d91ea3",
+        from: "7894b6fecf8e",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "9c0a64be69cb",
+        from: "a3694f64bfc4",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step11",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
         to: "step11::types::Sheet",
         why: TYPE_NAME,
         fires: 9,
     },
     Rule {
-        scope: "walkthrough/sheets/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step11",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
         to: "step11::types::Csv",
         why: CSV_TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step11",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 4,
     },
     Rule {
-        scope: "walkthrough/sheets/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step11",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
@@ -1178,21 +1192,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 11's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "8d6f8ab83033befaf1056633137d30e95daa44ac",
+        from: "b5e165219f02abf0a2a3270ae340cfe029deedad",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "8d6f8ab83033",
+        from: "b5e165219f02",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "095c2015f6eb",
+        from: "fe0eac82d7f3",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1202,28 +1216,28 @@ pub const RULES: &[Rule] = &[
     // consumes the parsed sheet, which the root package's registry names
     // once more.
     Rule {
-        scope: "walkthrough/sheets/step12/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step12",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.Sheet",
         to: "step12::types::Sheet",
         why: TYPE_NAME,
         fires: 9,
     },
     Rule {
-        scope: "walkthrough/sheets/step12/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step12",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.CSV",
         to: "step12::types::Csv",
         why: CSV_TYPE_NAME,
         fires: 6,
     },
     Rule {
-        scope: "walkthrough/sheets/step12/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step12",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         to: SHEET_PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 5,
     },
     Rule {
-        scope: "walkthrough/sheets/step12/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~step12",
         from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         to: SHEET_GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
@@ -1232,21 +1246,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 12's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "7dc0d4e745e36ce808b9a6c84a716c291645b829",
+        from: "946c4dd5659b5015aa9e58cce2dc4643a737cdb6",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "7dc0d4e745e3",
+        from: "946c4dd5659b",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "b70afba47648",
+        from: "47eb04baa82e",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1412,133 +1426,133 @@ pub const RULES: &[Rule] = &[
     // which the step's corpus test target declares in its module
     // parse_test, as Go's package declares them in parse_test.go.
     Rule {
-        scope: "walkthrough/sheets/tutorial/step03/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step03.json",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step04/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step04.json",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step05/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step05.json",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step06/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
         "step06.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step06/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
         "step06.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         3
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step06/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
         fires: 3,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step07/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step07.json",
         "step07.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step07/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step07.json",
         "step07.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         3
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step07.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step07/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step07.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
         fires: 3,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step08/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step08.json",
         "step08.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step08/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step08.json",
         "step08.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         3
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step08.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step08/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step08.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
         fires: 3,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step09/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step09.json",
         "step09.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step09/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step09.json",
         "step09.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         3
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step09.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step09/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step09.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
@@ -1548,76 +1562,76 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "36e0a7fa6402784722f1d6e8b54edf8934e9aff3",
+        from: "bdb11a5e1fa8beef4cbbef29765863118e4a7c36",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "36e0a7fa6402",
+        from: "bdb11a5e1fa8",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "ed6be483f884",
+        from: "75c1d8f5c7f5",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step10/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step10.json",
         "step10.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step10/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step10.json",
         "step10.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         4
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step10.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step10/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step10.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
         fires: 4,
     },
     spelled!(
-        "walkthrough/sheets/tutorial/step11/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step11.json",
         "step11.Sheet",
         TUTORIAL_SHEET_SPELLING,
         SPELLING,
         2
     ),
     spelled!(
-        "walkthrough/sheets/tutorial/step11/",
+        "testdata/hypercase/go/walkthrough~sheets~tutorial~step11.json",
         "step11.Cells",
         TUTORIAL_CELLS_SPELLING,
         SPELLING,
         4
     ),
     Rule {
-        scope: "walkthrough/sheets/tutorial/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step11.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet",
         to: TUTORIAL_SHEET_TYPE,
         why: TYPE_NAME,
         fires: 2,
     },
     Rule {
-        scope: "walkthrough/sheets/tutorial/step11/",
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step11.json",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
         to: TUTORIAL_CELLS_TYPE,
         why: TYPE_NAME,
@@ -1641,7 +1655,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6528,
+        fires: 6534,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1662,7 +1676,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 334,
+        fires: 335,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1725,7 +1739,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_IN_REGISTRY.go,
         to: LANG_IN_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 16,
+        fires: 15,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1739,7 +1753,14 @@ pub const RULES: &[Rule] = &[
         from: LANG_ENTRY.go,
         to: LANG_ENTRY.rust,
         why: LANG_WHY,
-        fires: 36,
+        fires: 34,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_UPDATE_OF.go,
+        to: LANG_UPDATE_OF.rust,
+        why: LANG_WHY,
+        fires: 17,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1999,8 +2020,22 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsOneDirectory.txt",
+        from: LANGS_LATER_R.rust,
+        to: LANGS_LATER_R.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsOneDirectory.txt",
         from: LANGS_UNREAD_R.rust,
         to: LANGS_UNREAD_R.go,
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsOneDirectory.txt",
+        from: LANGS_UPDATE_R.rust,
+        to: LANGS_UPDATE_R.go,
         why: LANGS_WHY,
         fires: 1,
     },
@@ -2102,13 +2137,6 @@ pub const RULES: &[Rule] = &[
         why: LANGS_WHY,
         fires: 6,
     },
-    Rule {
-        scope: "testdata/fixtures/langs-apart/",
-        from: "\"harness\": \"go\"",
-        to: "\"harness\": \"rust\"",
-        why: APART_WHY,
-        fires: 1,
-    },
     // The blob hashes git gives step 12's findings, in the transcripts'
     // diffs of them between two commits.
     Rule {
@@ -2144,6 +2172,9 @@ pub const RULES: &[Rule] = &[
 /// Why a rule names a registry's test file patterns as Rust's run records
 /// them.
 const TEST_FILES_WHY: &str = "a registry records the patterns of its harness's test files, toolchain::TEST_FILES, which Rust's run writes as its package's tests directory's files and main.rs files, where Go's writes its _test.go files";
+
+/// Why the toy's registries record their corpus roots apart.
+const TOY_ROOT_WHY: &str = "a registry is at the top of the repository and records its package's corpus root by its path from there, and the toy is walkthrough/sheets/ in the Go tree and rust/crates/hypercase/walkthrough/sheets/ in the Rust one, so each corpus root of the toy is a step of one or the other";
 
 /// [`toolchain::TEST_FILES`] as the refusal of a stale registry lists them.
 const STALE_PATTERNS: Fact = Fact {
@@ -2209,6 +2240,13 @@ const TEST_FILES_DIFF: Fact = Fact {
     rust: joined!("\"", toolchain::TEST_FILES.rust[1], "\"\n            ],"),
 };
 
+/// The first of [`toolchain::TEST_FILES`], as the last context line of a
+/// diff of a registry's format shows it.
+const TEST_FILES_DIFF_FIRST: Fact = Fact {
+    go: joined!("\"", toolchain::TEST_FILES.go[0], "\"\n        Run "),
+    rust: joined!("\"", toolchain::TEST_FILES.rust[0], "\",\n        Run "),
+};
+
 /// Why a rule names the language of the hypercase that runs a test as
 /// Rust's.
 const LANG_WHY: &str = "each hypercase writes its own language, toolchain::LANG, after a test's name and a perturbation's, in a case's sections, its gaps lines and its addresses, and names it in its messages and its registries, so where Go's writes go, Rust's writes rust";
@@ -2233,6 +2271,7 @@ const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
 const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
 const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
 const LANG_ENTRY: Fact = lang!(" in ", ": ");
+const LANG_UPDATE_OF: Fact = lang!("the update of the ", " package in ");
 
 /// Why a rule names a findings file's blob hash as Rust's.
 const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";
@@ -2313,7 +2352,7 @@ const STALE_ORDER_WHY: &str = "a run refuses stale registries in the order of th
 
 /// What follows the test file patterns in the refusal of a stale registry,
 /// to the end of the refusal's message.
-const STALE_REST: &str = " no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.\n        Delete it, or restore its harness's tests.\n";
+const STALE_REST: &str = " no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore its package's tests.\n";
 
 /// The refusals of TestLangsTestFiles' two stale registries, b's of the
 /// test's own language and r's of the other, once the rules of
@@ -2355,6 +2394,8 @@ const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q.json");
 const LANGS_REMOVE_R: Fact = lang!("testdata/hypercase/", "/r.json  # remove the first");
 const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r.json");
 const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r.json  # a damaged");
+const LANGS_LATER_R: Fact = lang!("testdata/hypercase/", "/r.json  # a registry of the other");
+const LANGS_UPDATE_R: Fact = lang!("the update of the ", " package in r ");
 const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r.json can't be read");
 const LANGS_REFUSED_R: Fact = lang!("testdata/hypercase/", "/r.json: it is not a registry");
 const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");

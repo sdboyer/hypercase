@@ -339,12 +339,13 @@ pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
 /// comes first, so it has no slash at either end. Without it, the corpus
 /// root is the workspace root. Corpora live under the corpus root, at
 /// `testdata/<corpus>/`, and every package over one corpus root shares its
-/// archives. Its registries live there too, at `testdata/hypercase/`, where
-/// each command finds the corpus root. A corpus root outside the workspace
-/// lets a project keep each language's code in a directory of its own. A
-/// package download has no files outside its package, so
-/// [`main`](crate::main) run from one finds no such corpus root, and
-/// fails. Registering it panics with hypercase's refusal when `dir` is not
+/// archives. The corpus root is a directory of the package's git
+/// repository, by a path through no symbolic link, and the repository's top
+/// has the package's registry, which records the corpus root, where each
+/// command finds it. A corpus root outside the workspace lets a project
+/// keep each language's code in a directory of its own. A package download
+/// is in no git repository, so [`main`](crate::main) run from one fails.
+/// Registering it panics with hypercase's refusal when `dir` is not
 /// a clean slash path relative to the workspace root, or when the
 /// registration already has a corpus root. Go: Root.
 pub fn root(dir: &str) -> RegisterOption {
