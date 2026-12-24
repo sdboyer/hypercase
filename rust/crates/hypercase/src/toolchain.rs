@@ -131,6 +131,12 @@ pub const EDITION: &str = "edition";
 /// directory. A package whose manifest has no [`EDITION`] key has it.
 pub const EDITION_2015: &str = "2015";
 
+/// The key of the [`PACKAGE_TABLE`] that gives the path of the package's
+/// workspace root, whose [`EDITION`] the package inherits. Where the table
+/// has none, it is the nearest directory, from the package's upward, whose
+/// manifest has a [`WORKSPACE_TABLE`].
+pub const PACKAGE_WORKSPACE: &str = "workspace";
+
 /// The names of the directories where a run registers no package, in one
 /// or below one, beside nested workspaces: it refuses a package there, and
 /// writes nothing. Go's are the directories go test ./... skips. cargo test

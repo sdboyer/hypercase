@@ -155,13 +155,79 @@ fn test_run_unread_manifest() {
         b"// The package's test target.\n",
         "the file of its test target",
     );
-    let refusal = "p/Cargo.toml: its line 1, \"test = [{ name = \\\"corpus\\\", path = \\\"check/corpus.rs\\\", harness = false }]\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table.";
+    let refusal = "p/Cargo.toml: its line 1, \"test = [{ name = \\\"corpus\\\", path = \\\"check/corpus.rs\\\", harness = false }]\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string.";
     let before = s.snapshot();
     let r = s.run("p", "pkg-b", true, &[]);
     s.fails(&r, &[refusal]);
     s.unchanged(&before);
     let r = s.run("p", "pkg-b", false, &[]);
     s.fails(&r, &[refusal]);
+    s.finish();
+}
+
+/// A run refuses a package that inherits its edition and gives its
+/// workspace's path, as `workspace = "../ws"`, where the edition decides
+/// whether Cargo makes a test target of each file of its tests directory:
+/// hypercase reads the edition of the nearest workspace above the package,
+/// and Cargo that of the workspace the path names, which may differ, as
+/// 2015 does from 2021, where a `[[test]]` table turns those targets off.
+/// So the update writes nothing, rather than record the tests directory's
+/// patterns for a package Cargo makes no target of them in, and a normal
+/// run fails the same way, naming the line. Given autotests, as the
+/// refusal says, the update writes the package's registry, with the files
+/// of its one target. Go has no counterpart: a Go package has no edition.
+#[test]
+fn test_run_workspace_key() {
+    let mut s = sandbox("TestRunWorkspaceKey", "basic");
+    let mut root = s.read("Cargo.toml");
+    root.extend_from_slice(b"\n[workspace.package]\nedition = \"2021\"\n");
+    s.write(
+        "Cargo.toml",
+        &root,
+        "the edition the fixture's workspace gives its packages",
+    );
+    s.write(
+        "ws/Cargo.toml",
+        b"[workspace]\nmembers = [\"../p\"]\n\n[workspace.package]\nedition = \"2015\"\n",
+        "a workspace of the edition 2015",
+    );
+    let manifest = |autotests: &str| {
+        format!(
+            "[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nworkspace = \"../ws\"\nedition.workspace = true\n{autotests}\n[[test]]\nname = \"corpus\"\nharness = false\n"
+        )
+    };
+    s.write(
+        "p/Cargo.toml",
+        manifest("").as_bytes(),
+        "a package of the workspace ws, whose one test target is the one its [[test]] table names",
+    );
+    s.write(
+        "p/tests/corpus.rs",
+        b"// The package's test target.\n",
+        "the file of its test target",
+    );
+    let refusal = "p/Cargo.toml: its line 4, \"workspace = \\\"../ws\\\"\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string.";
+    let before = s.snapshot();
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.fails(&r, &[refusal]);
+    s.unchanged(&before);
+    let r = s.run("p", "pkg-b", false, &[]);
+    s.fails(&r, &[refusal]);
+    s.write(
+        "p/Cargo.toml",
+        manifest("autotests = false\n").as_bytes(),
+        "the package gives autotests",
+    );
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.passes(&r);
+    let reg = s.read("testdata/hypercase/rust/p.json");
+    match registry::peek(&reg) {
+        Ok(h) if h.test_files == ["tests/corpus.rs", "tests/corpus/main.rs"] => {}
+        got => s.error(format!(
+            "the update's registry of p: got {:?}, want the test files of the target corpus alone",
+            got.map(|h| h.test_files).map_err(|e| e.to_string())
+        )),
+    }
     s.finish();
 }
 
