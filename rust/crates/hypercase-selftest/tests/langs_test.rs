@@ -396,8 +396,9 @@ fn test_langs_root_packages() {
 /// name them, by the path Rust's registries give each: its name, which every
 /// language gives it alike, and its path in full, which is the other
 /// language's own. The other language makes parse's product by pointer,
-/// where Rust makes it by value, and spells rows's product, a slice, its
-/// own way. Go: otherTypes.
+/// where Rust makes it by value, spells rows's product, a slice, its own
+/// way, and spells the type arguments of pair's, a generic type, its own
+/// way. Go: otherTypes.
 const OTHER_TYPES: &[(&str, &str, &str)] = &[
     (
         "hypercase_selftest::fixtures::Script",
@@ -413,6 +414,11 @@ const OTHER_TYPES: &[(&str, &str, &str)] = &[
         "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>",
         "[]*Row",
         "[]*github.com/sdboyer/hypercase_test.Row",
+    ),
+    (
+        "hypercase_selftest::fixtures::converters::Pair<i64, alloc::string::String>",
+        "Pair[int,string]",
+        "github.com/sdboyer/hypercase_test.Pair[int,string]",
     ),
     (
         "hypercase::archive::fs::View",
@@ -607,7 +613,31 @@ fn test_langs_type_unnamed() {
         s.fails(
             &r,
             &[
-                "the converter rows's product has different names in different languages:\n  ., in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\n  ./r, in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the converter rows's product has different names in different languages:\n  ., in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\n  ./r, in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            ],
+        );
+        s.done();
+    });
+}
+
+/// A generic type is named with its type arguments, which each language
+/// spells its own way: pair makes Pair<i64, String> in Rust, and
+/// Pair[int,string] in the other language. For a converter both languages
+/// run, the names differ, and a reader refuses them, as for any type whose
+/// names differ, and says to declare a type that isn't generic. Go:
+/// TestLangsTypeGeneric.
+#[test]
+fn test_langs_type_generic() {
+    run("TestLangsTypeGeneric", || {
+        let mut s = sandbox("TestLangsTypeGeneric", "langs-types");
+        let r = s.update("langs-types-pair", &[]);
+        s.passes(&r);
+        types_harness(&mut s, "r", "", None);
+        let r = s.normal("langs-types-pair", &[]);
+        s.fails(
+            &r,
+            &[
+                "the converter pair's product has different names in different languages:\n  ., in a rust registry: Pair<i64, String> (hypercase_selftest::fixtures::converters::Pair<i64, alloc::string::String>)\n  ./r, in a go registry: Pair[int,string] (github.com/sdboyer/hypercase_test.Pair[int,string])\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             ],
         );
         s.done();

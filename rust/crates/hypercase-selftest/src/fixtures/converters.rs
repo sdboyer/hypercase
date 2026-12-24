@@ -92,14 +92,14 @@ pub const GRAPH_TYPE: &str = "hypercase_selftest::fixtures::converters::Graph";
 pub const GRID_TYPE: &str = "hypercase_selftest::fixtures::converters::Grid";
 pub const PICKED_TYPE: &str = "hypercase_selftest::fixtures::converters::Picked";
 
-/// A file of a script's rows/ tree. Go: Row, held by a pointer in the
-/// slice rows makes.
+/// A file of a script's rows/ tree. Go: Row, and Go's rows makes a slice
+/// of pointers to it.
 pub struct Row {
     pub name: String,
 }
 
-/// Makes a vector, a stage with no name of its own. Go: rows, which makes
-/// a slice.
+/// Makes a vector, a generic type, whose name spells its type argument.
+/// Go: rows, which makes a slice, a stage with no name of its own.
 pub fn rows() -> Converter<Script, Vec<Row>> {
     Converter {
         name: Name::new("rows"),
@@ -117,6 +117,35 @@ pub fn rows() -> Converter<Script, Vec<Row>> {
                     name: format!("rows/{}", e.name()),
                 })
                 .collect())
+        }),
+    }
+}
+
+/// Two values, of a generic type, which each language names with its type
+/// arguments, each spelled its own way. Go: Pair.
+pub struct Pair<A, B> {
+    pub first: A,
+    pub second: B,
+}
+
+/// Makes a value of a generic type. Go: pair.
+pub fn pair() -> Converter<Script, Pair<i64, String>> {
+    Converter {
+        name: Name::new("pair"),
+        description:
+            "Pairs the count of the script's rows/ files with the pattern that finds them."
+                .to_owned(),
+        outputs: converter_outputs(),
+        run: Rc::new(|_, input: &Script| {
+            let n = match input.view().read_dir("rows") {
+                Ok(entries) => entries.len(),
+                Err(err) if err.is_not_exist() => 0,
+                Err(err) => return Err(err.into()),
+            };
+            Ok(Pair {
+                first: i64::try_from(n).expect("a count of files fits an i64"),
+                second: "rows/*".to_owned(),
+            })
         }),
     }
 }
@@ -611,7 +640,9 @@ fn grid_twice() -> Type<Grid> {
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // The types each language's registries name alike: a corpus type, a
     // converter's input and product, and a suite's input; and rows's
-    // product too, a vector, which each language spells its own way.
+    // product too, a vector, which each language spells its own way, and
+    // pair's, a generic type, whose type arguments each language spells its
+    // own way.
     ("langs-types", || {
         register![
             project(),
@@ -628,6 +659,15 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             malformed(),
             script_type(),
             own![parse(), format(), rows()],
+        ]
+    }),
+    ("langs-types-pair", || {
+        register![
+            project(),
+            root_package(),
+            malformed(),
+            script_type(),
+            own![parse(), format(), pair()],
         ]
     }),
     ("ladder", || {

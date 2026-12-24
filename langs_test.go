@@ -231,11 +231,13 @@ func TestLangsRootPackages(t *testing.T) {
 // name them, by the path Go's registries give each: its name, which every
 // language gives it alike, and its path in full, which is the other
 // language's own. The other language makes parse's product by value, where
-// Go makes it by pointer, and spells rows's product, a slice, its own way.
+// Go makes it by pointer, spells rows's product, a slice, its own way, and
+// spells the type arguments of pair's, a generic type, its own way.
 var otherTypes = map[string]registry.TypeName{
-	"github.com/sdboyer/hypercase_test.Script":  {Name: "Script", Path: "hypercase_selftest::fixtures::Script"},
-	"*github.com/sdboyer/hypercase_test.Parsed": {Name: "Parsed", Path: "hypercase_selftest::fixtures::converters::Parsed"},
-	"[]*github.com/sdboyer/hypercase_test.Row":  {Name: "Vec<Row>", Path: "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>"},
+	"github.com/sdboyer/hypercase_test.Script":           {Name: "Script", Path: "hypercase_selftest::fixtures::Script"},
+	"*github.com/sdboyer/hypercase_test.Parsed":          {Name: "Parsed", Path: "hypercase_selftest::fixtures::converters::Parsed"},
+	"[]*github.com/sdboyer/hypercase_test.Row":           {Name: "Vec<Row>", Path: "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>"},
+	"github.com/sdboyer/hypercase_test.Pair[int,string]": {Name: "Pair<i64, String>", Path: "hypercase_selftest::fixtures::converters::Pair<i64, alloc::string::String>"},
 	"io/fs.FS": {Name: registry.RawInput, Path: "hypercase::archive::fs::View"},
 	"github.com/sdboyer/hypercase_test.Scripts": {Name: "Scripts", Path: "hypercase_selftest::fixtures::Scripts"},
 	"*github.com/sdboyer/hypercase_test.Graph":  {Name: "Graph", Path: "hypercase_selftest::fixtures::converters::Graph"},
@@ -351,6 +353,20 @@ func TestLangsTypeUnnamed(t *testing.T) {
 	s := newSandbox(t, "langs-types")
 	s.passes(s.update("langs-types-rows"))
 	s.typesHarness("r", "", nil)
-	s.fails(s.normal("langs-types-rows"), "the converter rows's product has different names in different languages:\n  ., in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language.")
+	s.fails(s.normal("langs-types-rows"), "the converter rows's product has different names in different languages:\n  ., in a go registry: []*Row ([]*github.com/sdboyer/hypercase_test.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language.")
+	s.done()
+}
+
+// TestLangsTypeGeneric: a generic type is named with its type arguments,
+// which each language spells its own way: pair makes Pair[int,string] in
+// Go, and Pair<i64, String> in the other language. For a converter both
+// languages run, the names differ, and a reader refuses them, as for any
+// type whose names differ, and says to declare a type that isn't generic.
+func TestLangsTypeGeneric(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "langs-types")
+	s.passes(s.update("langs-types-pair"))
+	s.typesHarness("r", "", nil)
+	s.fails(s.normal("langs-types-pair"), "the converter pair's product has different names in different languages:\n  ., in a go registry: Pair[int,string] (github.com/sdboyer/hypercase_test.Pair[int,string])\n  ./r, in a rust registry: Pair<i64, String> (hypercase_selftest::fixtures::converters::Pair<i64, alloc::string::String>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
 	s.done()
 }

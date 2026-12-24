@@ -83,7 +83,7 @@ $ go test  # langs-types
           ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)
           ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)
         A test of one name is one test, which each language runs, so its input has one name.
-        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         parse ran on once
         format's probe ran
@@ -101,12 +101,12 @@ $ go test  # langs-types
           ., in a go registry: Script (github.com/sdboyer/hypercase_test.Script)
           ./r, in a rust registry: Grid (hypercase_selftest::fixtures::converters::Grid)
         A test of one name is one test, which each language runs, so its input has one name.
-        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     the registries of the module-root corpus disagree: the converter parse's product has different names in different languages:
           ., in a go registry: Parsed (*github.com/sdboyer/hypercase_test.Parsed)
           ./r, in a rust registry: Graph (hypercase_selftest::fixtures::converters::Graph)
         A test of one name is one test, which each language runs, so its product has one name.
-        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         parse ran on once
         format's probe ran

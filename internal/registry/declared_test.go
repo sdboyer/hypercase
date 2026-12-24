@@ -380,7 +380,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		{"a suite's input across languages", func(tr *declaredTree) {
 			tr.r.Suites[0].Consumes = TypeName{"Grid", "m::Grid"}
 		}, []string{
-			"the suite calc's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the suite calc's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		{"a converter's input and product across languages", func(tr *declaredTree) {
 			tr.r.Converters[0].Input = TypeName{"Grid", "m::Grid"}
@@ -389,8 +389,36 @@ func TestDeclareDisagreements(t *testing.T) {
 			}
 			tr.r.Converters[0].Product = TypeName{"Vec<Row>", "alloc::vec::Vec<m::Row>"}
 		}, []string{
-			"the converter parse's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
-			"the converter parse's product has different names in different languages:\n  ., in a go registry: []*Row ([]*example.com/m.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<m::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the converter parse's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the converter parse's product has different names in different languages:\n  ., in a go registry: []*Row ([]*example.com/m.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<m::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		// Today's refusal of a type that the languages spell their own ways,
+		// though each names it: Go's string and Rust's String, and Go's
+		// interface Reader and Rust's trait object of it, dyn Reader. Names
+		// are compared exactly, until hypercase#238 says otherwise.
+		{"a converter's product as Go's string and Rust's String", func(tr *declaredTree) {
+			for _, l := range []*Converter{&tr.dot.Converters[0], &tr.a.Converters[0]} {
+				l.Product = TypeName{"string", "string"}
+			}
+			tr.r.Converters[0].Product = TypeName{"String", "alloc::string::String"}
+		}, []string{
+			"the converter parse's product has different names in different languages:\n  ., in a go registry: string (string)\n  ./r, in a rust registry: String (alloc::string::String)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		{"a converter's product as Go's interface and Rust's trait object", func(tr *declaredTree) {
+			for _, l := range []*Converter{&tr.dot.Converters[0], &tr.a.Converters[0]} {
+				l.Product = TypeName{"Reader", "io.Reader"}
+			}
+			tr.r.Converters[0].Product = TypeName{"dyn Reader", "dyn m::Reader"}
+		}, []string{
+			"the converter parse's product has different names in different languages:\n  ., in a go registry: Reader (io.Reader)\n  ./r, in a rust registry: dyn Reader (dyn m::Reader)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+		}},
+		{"a converter's product as a generic type", func(tr *declaredTree) {
+			for _, l := range []*Converter{&tr.dot.Converters[0], &tr.a.Converters[0]} {
+				l.Product = TypeName{"Pair[int,string]", "example.com/m.Pair[int,string]"}
+			}
+			tr.r.Converters[0].Product = TypeName{"Pair<i64, String>", "m::Pair<i64, alloc::string::String>"}
+		}, []string{
+			"the converter parse's product has different names in different languages:\n  ., in a go registry: Pair[int,string] (example.com/m.Pair[int,string])\n  ./r, in a rust registry: Pair<i64, String> (m::Pair<i64, alloc::string::String>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		// Registries of one language name one type by each name, and
 		// where they name more, that is what Declare gives.
@@ -470,5 +498,40 @@ func TestDeclareDisagreements(t *testing.T) {
 				t.Errorf("the disagreements say %q, want each in turn", err.Error())
 			}
 		})
+	}
+}
+
+// TestNameKindOf: a type's own name, in any language, is an identifier, a
+// generic type's name with its type arguments, or the spelling of a type
+// with no name of its own. An identifier's characters are ASCII letters,
+// digits and underscores, and any that isn't ASCII, as a letter or a mark
+// of another script. Go's map[ starts a map, not a generic type's
+// arguments.
+func TestNameKindOf(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		want nameKind
+	}{
+		{"Sheet", identName},
+		{"string", identName},
+		{"String", identName},
+		{"क्षRow", identName},
+		{"a‿b", identName},
+		{"Pair[int,string]", genericName},
+		{"Pair<i64, String>", genericName},
+		{"Vec<Row>", genericName},
+		{"map<Row>", genericName},
+		{"[]*Row", unnamedName},
+		{"[3]Row", unnamedName},
+		{"map[string]*Template", unnamedName},
+		{"func(int) string", unnamedName},
+		{"<-chan Row", unnamedName},
+		{"(Row, Col)", unnamedName},
+		{"dyn Reader", unnamedName},
+		{"fn(u8) -> u8", unnamedName},
+	} {
+		if got := nameKindOf(tt.name); got != tt.want {
+			t.Errorf("nameKindOf(%q) = %d, want %d", tt.name, got, tt.want)
+		}
 	}
 }

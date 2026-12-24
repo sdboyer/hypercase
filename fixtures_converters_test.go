@@ -367,6 +367,13 @@ func writing[In, Out any](l hypercase.Converter[In, Out]) hypercase.Converter[In
 // A Row is a file of a script's rows/ tree.
 type Row struct{ name string }
 
+// A Pair is two values, of a generic type, which each language names with
+// its type arguments, each spelled its own way.
+type Pair[A, B any] struct {
+	First  A
+	Second B
+}
+
 var (
 	// rows makes a slice, a stage with no name of its own.
 	rows = hypercase.Converter[Script, []*Row]{
@@ -382,6 +389,16 @@ var (
 			return out, err
 		},
 	}
+	// pair makes a value of a generic type.
+	pair = hypercase.Converter[Script, Pair[int, string]]{
+		Name:        "pair",
+		Description: "Pairs the count of the script's rows/ files with the pattern that finds them.",
+		Outputs:     converterOutputs,
+		Run: func(t *hypercase.T, in Script) (Pair[int, string], error) {
+			names, err := fs.Glob(in, "rows/*")
+			return Pair[int, string]{len(names), "rows/*"}, err
+		},
+	}
 	// deref makes a Parsed of parse's *Parsed: another type of the name
 	// Parsed.
 	deref = hypercase.Converter[*Parsed, Parsed]{
@@ -395,9 +412,12 @@ var (
 var converterRegistrations = map[string]func(){
 	// The types each language's registries name alike: a corpus type, a
 	// converter's input and product, and a suite's input; and rows's
-	// product too, a slice, which each language spells its own way.
+	// product too, a slice, which each language spells its own way, and
+	// pair's, a generic type, whose type arguments each language spells its
+	// own way.
 	"langs-types":      func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse, format)) },
 	"langs-types-rows": func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse, format, rows)) },
+	"langs-types-pair": func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse, format, pair)) },
 
 	"ladder":          func() { ladder(project, parse, resolve, evaluate, format, calc) },
 	"ladder-shuffled": func() { ladder(project, format, calc, resolve, evaluate, parse) },

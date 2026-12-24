@@ -912,9 +912,7 @@ fn types_across(dir: &str, ts: &[LangType<'_>], update: &str) -> Option<Disagree
                 "the corpus directory {dir} has corpus types of different names in different languages:\n{}\nAn archive's directory gives its type, which every language names alike.",
                 lines.join("\n")
             ),
-            fix: format!(
-                "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
-            ),
+            fix: name_fix(ts.iter().map(|t| t.t.r#type.name.as_str()), update),
         });
     }
     if differ(|t| &t.description) {
@@ -941,6 +939,53 @@ fn types_across(dir: &str, ts: &[LangType<'_>], update: &str) -> Option<Disagree
         });
     }
     None
+}
+
+/// The fix of a disagreement over the names of one type in different
+/// languages, `names`: name it alike, and, where a name is no identifier,
+/// why each language spells it its own way. `update` is the update's
+/// command, or the update named. Go: nameFix.
+fn name_fix<'a>(names: impl Iterator<Item = &'a str> + Clone, update: &str) -> String {
+    let mut fix = "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer.".to_owned();
+    if names.clone().any(|n| name_kind_of(n) == NameKind::Unnamed) {
+        fix.push_str(" A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language.");
+    }
+    if names.clone().any(|n| name_kind_of(n) == NameKind::Generic) {
+        fix.push_str(" A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language.");
+    }
+    fix.push_str(&format!(
+        " If the code names it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+    ));
+    fix
+}
+
+/// What a type's own name, in any language, spells. Go: nameKind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NameKind {
+    /// An identifier: a named type's name. Go: identName.
+    Ident,
+    /// A generic type's name, with its type arguments. Go: genericName.
+    Generic,
+    /// A type with no name of its own. Go: unnamedName.
+    Unnamed,
+}
+
+/// The kind of the own name `n`. An identifier is a run of characters each
+/// of which is an ASCII letter, digit or underscore, or isn't ASCII: what
+/// is an identifier in each language. A generic type's name is an
+/// identifier followed by its type arguments, in `[ ]` or `< >`, though
+/// Go's `map[` starts a map. Any other name spells a type with no name of
+/// its own, such as a slice, a map, a function, a tuple or a trait object.
+/// Go: nameKindOf.
+fn name_kind_of(n: &str) -> NameKind {
+    let Some(i) = n.find(|c: char| c.is_ascii() && c != '_' && !c.is_ascii_alphanumeric()) else {
+        return NameKind::Ident;
+    };
+    let b = n.as_bytes()[i];
+    if i > 0 && (b == b'<' || (b == b'[' && &n[..i] != "map")) {
+        return NameKind::Generic;
+    }
+    NameKind::Unnamed
 }
 
 /// Names packages whose registries are of the language `lang`: "., in a go
@@ -1169,9 +1214,7 @@ impl Declared {
                             "the {kind} {name}'s {field} has different names in different languages:\n{}\nA test of one name is one test, which each language runs, so its {field} has one name.",
                             lines.join("\n")
                         ),
-                        fix: format!(
-                            "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
-                        ),
+                        fix: name_fix(ts.iter().map(|t| of(t).name.as_str()), update),
                     });
                 }
             }

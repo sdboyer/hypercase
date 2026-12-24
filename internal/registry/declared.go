@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/root"
@@ -729,12 +730,14 @@ func typesAcross(dir string, ts []langType, update string) *Disagreement {
 	var lines []string
 	switch {
 	case differ(func(t *Type) string { return t.Type.Name }):
+		var names []string
 		for _, t := range ts {
 			lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.pkgs, t.lang), t.t.Type))
+			names = append(names, t.t.Type.Name)
 		}
 		return &Disagreement{
 			Fact: fmt.Sprintf("the corpus directory %s has corpus types of different names in different languages:\n%s\nAn archive's directory gives its type, which every language names alike.", dir, strings.Join(lines, "\n")),
-			Fix:  fmt.Sprintf("Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+			Fix:  nameFix(names, update),
 		}
 	case differ(func(t *Type) string { return t.Description }):
 		for _, t := range ts {
@@ -746,6 +749,50 @@ func typesAcross(dir string, ts []langType, update string) *Disagreement {
 		}
 	}
 	return nil
+}
+
+// nameFix is the fix of a disagreement over the names of one type in
+// different languages, names: name it alike, and, where a name is no
+// identifier, why each language spells it its own way. update is the
+// update's command, or the update named.
+func nameFix(names []string, update string) string {
+	fix := "Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer."
+	if slices.ContainsFunc(names, func(n string) bool { return nameKindOf(n) == unnamedName }) {
+		fix += " A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language."
+	}
+	if slices.ContainsFunc(names, func(n string) bool { return nameKindOf(n) == genericName }) {
+		fix += " A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language."
+	}
+	return fix + fmt.Sprintf(" If the code names it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
+}
+
+// nameKind is what a type's own name, in any language, spells.
+type nameKind int
+
+const (
+	identName   nameKind = iota // an identifier: a named type's name
+	genericName                 // a generic type's name, with its type arguments
+	unnamedName                 // a type with no name of its own
+)
+
+// nameKindOf is the kind of the own name n. An identifier is a run of
+// characters each of which is an ASCII letter, digit or underscore, or
+// isn't ASCII: what is an identifier in each language. A generic type's
+// name is an identifier followed by its type arguments, in [ ] or < >,
+// though Go's map[ starts a map. Any other name spells a type with no
+// name of its own, such as a slice, a map, a function, a tuple or a trait
+// object.
+func nameKindOf(n string) nameKind {
+	i := strings.IndexFunc(n, func(r rune) bool {
+		return r < utf8.RuneSelf && r != '_' && !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9')
+	})
+	switch {
+	case i < 0:
+		return identName
+	case i > 0 && (n[i] == '<' || n[i] == '[' && n[:i] != "map"):
+		return genericName
+	}
+	return unnamedName
 }
 
 // pkgsIn names packages whose registries are of the language lang: "., in
@@ -918,13 +965,14 @@ func (d *Declared) testTypes(update string) Disagreements {
 				if !slices.ContainsFunc(ts, func(t *Test) bool { return f.of(t).Name != f.of(ts[0]).Name }) {
 					continue
 				}
-				var lines []string
+				var lines, names []string
 				for _, t := range ts {
 					lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.Packages(), t.ID.Lang()), f.of(t)))
+					names = append(names, f.of(t).Name)
 				}
 				es = append(es, &Disagreement{
 					Fact: fmt.Sprintf("the %s %s's %s has different names in different languages:\n%s\nA test of one name is one test, which each language runs, so its %s has one name.", kind, name, f.name, strings.Join(lines, "\n"), f.name),
-					Fix:  fmt.Sprintf("Name the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+					Fix:  nameFix(names, update),
 				})
 			}
 		}

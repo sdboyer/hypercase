@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 
 use jenny::quote::quote;
 
-use super::{Declared, DeclaredFailure, Disagreement, TestEntry, read_declared};
+use super::{
+    Declared, DeclaredFailure, Disagreement, NameKind, TestEntry, name_kind_of, read_declared,
+};
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, NAME, Output, Path, Perturbation, Property,
@@ -624,7 +626,7 @@ fn test_declare_disagreements() {
             name: "a suite's input across languages",
             edit: |tr| tr.r.suites[0].consumes = tn("Grid", "m::Grid"),
             want: vec![own(
-                "the suite calc's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the suite calc's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
         DisagreementCase {
@@ -638,12 +640,53 @@ fn test_declare_disagreements() {
             },
             want: vec![
                 own(
-                    "the converter parse's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                    "the converter parse's input has different names in different languages:\n  ., in a go registry: Sheet (example.com/m.Sheet)\n  ./r, in a rust registry: Grid (m::Grid)\nA test of one name is one test, which each language runs, so its input has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
                 ),
                 own(
-                    "the converter parse's product has different names in different languages:\n  ., in a go registry: []*Row ([]*example.com/m.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<m::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                    "the converter parse's product has different names in different languages:\n  ., in a go registry: []*Row ([]*example.com/m.Row)\n  ./r, in a rust registry: Vec<Row> (alloc::vec::Vec<m::Row>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
                 ),
             ],
+        },
+        // Today's refusal of a type that the languages spell their own ways,
+        // though each names it: Go's string and Rust's String, and Go's
+        // interface Reader and Rust's trait object of it, dyn Reader. Names
+        // are compared exactly, until hypercase#238 says otherwise.
+        DisagreementCase {
+            name: "a converter's product as Go's string and Rust's String",
+            edit: |tr| {
+                for l in [&mut tr.dot.converters[0], &mut tr.a.converters[0]] {
+                    l.product = tn("string", "string");
+                }
+                tr.r.converters[0].product = tn("String", "alloc::string::String");
+            },
+            want: vec![own(
+                "the converter parse's product has different names in different languages:\n  ., in a go registry: string (string)\n  ./r, in a rust registry: String (alloc::string::String)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        DisagreementCase {
+            name: "a converter's product as Go's interface and Rust's trait object",
+            edit: |tr| {
+                for l in [&mut tr.dot.converters[0], &mut tr.a.converters[0]] {
+                    l.product = tn("Reader", "io.Reader");
+                }
+                tr.r.converters[0].product = tn("dyn Reader", "dyn m::Reader");
+            },
+            want: vec![own(
+                "the converter parse's product has different names in different languages:\n  ., in a go registry: Reader (io.Reader)\n  ./r, in a rust registry: dyn Reader (dyn m::Reader)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A type with no name of its own, such as a slice, is named by its language's spelling of it: declare a named type in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
+        DisagreementCase {
+            name: "a converter's product as a generic type",
+            edit: |tr| {
+                for l in [&mut tr.dot.converters[0], &mut tr.a.converters[0]] {
+                    l.product = tn("Pair[int,string]", "example.com/m.Pair[int,string]");
+                }
+                tr.r.converters[0].product =
+                    tn("Pair<i64, String>", "m::Pair<i64, alloc::string::String>");
+            },
+            want: vec![own(
+                "the converter parse's product has different names in different languages:\n  ., in a go registry: Pair[int,string] (example.com/m.Pair[int,string])\n  ./r, in a rust registry: Pair<i64, String> (m::Pair<i64, alloc::string::String>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
         },
         // Registries of one language name one type by each name, and where
         // they name more, that is what declare gives.
@@ -790,4 +833,39 @@ fn test_declare_disagreements() {
 /// An owned string.
 fn own(x: &str) -> String {
     x.to_owned()
+}
+
+/// A type's own name, in any language, is an identifier, a generic type's
+/// name with its type arguments, or the spelling of a type with no name of
+/// its own. An identifier's characters are ASCII letters, digits and
+/// underscores, and any that isn't ASCII, as a letter or a mark of another
+/// script. Go's `map[` starts a map, not a generic type's arguments. Go:
+/// TestNameKindOf.
+#[test]
+fn test_name_kind_of() {
+    for (name, want) in [
+        ("Sheet", NameKind::Ident),
+        ("string", NameKind::Ident),
+        ("String", NameKind::Ident),
+        ("क्षRow", NameKind::Ident),
+        ("a‿b", NameKind::Ident),
+        ("Pair[int,string]", NameKind::Generic),
+        ("Pair<i64, String>", NameKind::Generic),
+        ("Vec<Row>", NameKind::Generic),
+        ("map<Row>", NameKind::Generic),
+        ("[]*Row", NameKind::Unnamed),
+        ("[3]Row", NameKind::Unnamed),
+        ("map[string]*Template", NameKind::Unnamed),
+        ("func(int) string", NameKind::Unnamed),
+        ("<-chan Row", NameKind::Unnamed),
+        ("(Row, Col)", NameKind::Unnamed),
+        ("dyn Reader", NameKind::Unnamed),
+        ("fn(u8) -> u8", NameKind::Unnamed),
+    ] {
+        let got = name_kind_of(name);
+        assert!(
+            got == want,
+            "name_kind_of({name:?}) = {got:?}, want {want:?}"
+        );
+    }
 }

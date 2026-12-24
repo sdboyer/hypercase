@@ -559,13 +559,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1840,
+        1842,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        723,
+        725,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1436,7 +1436,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_IN_REGISTRY.go,
         to: LANG_IN_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 23,
+        fires: 24,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1601,7 +1601,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 11,
+        fires: 12,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
@@ -1715,9 +1715,10 @@ pub const RULES: &[Rule] = &[
         why: LANGS_WHY,
         fires: 3,
     },
-    // TestLangsTypes and TestLangsTypeUnnamed: r's registry names each
-    // type by the other language's path, and rows's product by the other
-    // language's spelling of a slice.
+    // TestLangsTypes, TestLangsTypeUnnamed and TestLangsTypeGeneric: r's
+    // registry names each type by the other language's path, rows's product
+    // by the other language's spelling of a slice, and pair's by its
+    // spelling of a generic type's arguments.
     Rule {
         scope: LANGS_TYPES,
         from: joined!(
@@ -1737,10 +1738,27 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: LANGS_TYPES,
+        from: joined!(
+            LANGS_ROOT_REGISTRY.rust,
+            ": Pair[int,string] (github.com/sdboyer/hypercase_test.Pair[int,string])"
+        ),
+        to: joined!(
+            LANGS_ROOT_REGISTRY.rust,
+            ": ",
+            PAIR_NAME,
+            " (",
+            PAIR_TYPE,
+            ")"
+        ),
+        why: LANGS_TYPES_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: LANGS_TYPES,
         from: LANGS_R_REGISTRY.rust,
         to: LANGS_R_REGISTRY.go,
         why: LANGS_TYPES_WHY,
-        fires: 7,
+        fires: 8,
     },
     Rule {
         scope: LANGS_TYPES,
@@ -1748,6 +1766,16 @@ pub const RULES: &[Rule] = &[
         to: joined!(
             LANGS_R_REGISTRY.go,
             ": []*Row ([]*github.com/sdboyer/hypercase_test.Row)"
+        ),
+        why: LANGS_TYPES_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: LANGS_TYPES,
+        from: joined!(LANGS_R_REGISTRY.go, ": ", PAIR_NAME, " (", PAIR_TYPE, ")"),
+        to: joined!(
+            LANGS_R_REGISTRY.go,
+            ": Pair[int,string] (github.com/sdboyer/hypercase_test.Pair[int,string])"
         ),
         why: LANGS_TYPES_WHY,
         fires: 1,
@@ -1940,16 +1968,15 @@ const LANGS_SHOUT_SLASH: Fact = lang!("shout/", "/");
 const LANGS_SHOUT_SPACE: Fact = lang!("shout/", " ");
 const LANGS_SHOUT_QUOTE: Fact = lang!("shout/", "'");
 
-/// The transcripts of TestLangsTypes and TestLangsTypeUnnamed, whose
-/// harness r registers the root package's types by the other language's
-/// paths.
+/// The transcripts of TestLangsTypes, TestLangsTypeUnnamed and
+/// TestLangsTypeGeneric, whose harness r registers the root package's types
+/// by the other language's paths.
 const LANGS_TYPES: &str = "testdata/transcripts/TestLangsType";
 
 /// Why a rule names r's types as Go's.
-const LANGS_TYPES_WHY: &str = "the TestLangsType tests give r the other language's registry, Rust's in Go's tests and Go's in Rust's, which names each type by that language's path, so a refusal names the root package's types by Rust's paths and r's by Go's, and rows's product, a slice, by each language's spelling of it";
+const LANGS_TYPES_WHY: &str = "the TestLangsType tests give r the other language's registry, Rust's in Go's tests and Go's in Rust's, which names each type by that language's path, so a refusal names the root package's types by Rust's paths and r's by Go's, rows's product, a slice, by each language's spelling of it, and pair's, a generic type, by each language's spelling of its type arguments";
 
-/// [`toolchain::LANG`] where TestLangsTypes' and TestLangsTypeUnnamed's
-/// refusals name the language of the root package's registry and of r's.
+/// [`toolchain::LANG`] where the TestLangsType tests' refusals name the language of the root package's registry and of r's.
 /// A rule rewrites r's from its Rust text to its Go text.
 const LANGS_ROOT_REGISTRY: Fact = lang!("., in a ", " registry");
 const LANGS_R_REGISTRY: Fact = lang!("./r, in a ", " registry");
@@ -1959,6 +1986,13 @@ const LANGS_R_REGISTRY: Fact = lang!("./r, in a ", " registry");
 /// pointers, `[]*Row`.
 const ROWS_NAME: &str = "Vec<Row>";
 const ROWS_TYPE: &str = "alloc::vec::Vec<hypercase_selftest::fixtures::converters::Row>";
+
+/// The name and the path of the product of the fixture langs-types' pair,
+/// a generic type, as Rust's registries give them, where Go's give
+/// `Pair[int,string]`.
+const PAIR_NAME: &str = "Pair<i64, String>";
+const PAIR_TYPE: &str =
+    "hypercase_selftest::fixtures::converters::Pair<i64, alloc::string::String>";
 
 /// What std::any::type_name names the tutorial's corpus types from step 6
 /// on, as its registries name them: each step's are declared in the
@@ -2246,16 +2280,17 @@ pub fn check<'a>(
 mod tests {
     use super::*;
 
-    /// The rewrite table gives the raw input view's path, and the path of
-    /// the product of langs-types' rows, as type_name does.
+    /// The rewrite table gives the raw input view's path, and the paths of
+    /// the products of langs-types' rows and pair, as type_name does.
     #[test]
     fn type_paths() {
         use std::any::type_name;
         assert_eq!(
-            [RAW_INPUT_PATH, ROWS_TYPE],
+            [RAW_INPUT_PATH, ROWS_TYPE, PAIR_TYPE],
             [
                 type_name::<hypercase::archive::View>(),
-                type_name::<Vec<fixtures::converters::Row>>()
+                type_name::<Vec<fixtures::converters::Row>>(),
+                type_name::<fixtures::converters::Pair<i64, String>>()
             ]
         );
     }
