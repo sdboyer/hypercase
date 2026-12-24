@@ -1442,6 +1442,125 @@ func TestFlawWords(t *testing.T) {
 	}
 }
 
+// TestPerturbationsByLanguage: where the registries of two languages list
+// a perturbation of one name, the popover of an input shows, for each
+// language's variant, its own language's perturbation: its description,
+// and the flaws it gives and keeps. Each label of a perturbation's variant
+// names its language, as name/lang, so the two variants' labels differ:
+// in the popover's variants table, in the variant's row, in the align
+// control and in its case's input view. The toy's registries are Go's
+// alone, so the model is given a Rust looped over the sheet corpus too,
+// with a description, flaws and an owner of its own, whose variant the
+// archives don't have.
+func TestPerturbationsByLanguage(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const rust = "rust"
+	var sheet *view.Corpus
+	for i := range m.Corpora {
+		if m.Corpora[i].Name == "sheet" {
+			sheet = &m.Corpora[i]
+		}
+	}
+	if sheet == nil {
+		t.Fatal("the model has no sheet corpus")
+	}
+	i := slices.IndexFunc(sheet.Perturbations, func(p view.Perturbation) bool { return p.Name == "looped" })
+	if i < 0 || sheet.Perturbations[i].Lang != lang.Go || len(sheet.Perturbations[i].Gives) == 0 {
+		t.Fatalf("the sheet corpus's perturbations are %+v, and the test needs looped, Go's, which gives a flaw", sheet.Perturbations)
+	}
+	// The model lists a corpus's perturbations by name, then language.
+	sheet.Perturbations = slices.Insert(sheet.Perturbations, i+1, view.Perturbation{
+		Name: "looped", Lang: rust, Description: view.Text{{Text: "The other language's looped, which gives nothing."}},
+		Gives: []string{}, Keeps: []string{}, Owner: "rust",
+	})
+	m.Matrix = view.NewMatrix(m)
+	twice := rowOf(t, m, "sheet/twice")
+	var variants []view.Variant
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Archive == twice.Archive {
+				variants = in.Variants
+			}
+		}
+	}
+	ctx := tab(t)
+	page := servePage(t, m)
+	do(t, ctx, load(page))
+	pop, _ := json.Marshal([]string{"input", twice.Archive})
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix th.rh button.name[data-pop='`+string(pop)+`']`)))
+	rows := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop table tr')].slice(1).map(tr => tr.lastElementChild.textContent)`)
+	if len(rows) != len(variants) {
+		t.Fatalf("sheet/twice's popover's variants table has %d rows, want %d, one for each variant: %q", len(rows), len(variants), rows)
+	}
+	flaws := func(ps []string) string {
+		if len(ps) == 0 {
+			return "nothing"
+		}
+		return strings.Join(ps, ", ")
+	}
+	looped := 0
+	for j, v := range variants {
+		if v.Kind != view.PerturbationVariant {
+			continue
+		}
+		for _, p := range sheet.Perturbations {
+			want := text(p.Description) + "gives " + flaws(p.Gives) + " keeps " + flaws(p.Keeps)
+			switch own := p.Name == v.Name && p.Lang == v.Lang; {
+			case own && !strings.Contains(rows[j], want):
+				t.Errorf("sheet/twice's variant %s shows %q, want its own language's %s, %q", v.ID, rows[j], p.Name, want)
+			case !own && strings.Contains(rows[j], text(p.Description)):
+				t.Errorf("sheet/twice's variant %s shows %q, which has the description of the %s of %s", v.ID, rows[j], p.Name, p.Lang)
+			case own && p.Name == "looped":
+				looped++
+			}
+		}
+	}
+	if looped != 2 {
+		t.Errorf("sheet/twice's popover shows %d variants of looped, want 2, Go's and Rust's", looped)
+	}
+
+	names := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop table tr')].slice(1).map(tr => tr.firstElementChild.textContent)`)
+	var goLooped view.Variant
+	var labels []string
+	for j, v := range variants {
+		if v.Kind != view.PerturbationVariant {
+			continue
+		}
+		label := v.Name + "/" + v.Lang
+		if names[j] != label {
+			t.Errorf("sheet/twice's popover names the variant %s %q, want %q", v.ID, names[j], label)
+		}
+		if v.Name == "looped" {
+			labels = append(labels, label)
+			if v.Lang == lang.Go {
+				goLooped = v
+			}
+		}
+	}
+	if want := []string{"looped/go", "looped/rust"}; !slices.Equal(labels, want) {
+		t.Fatalf("sheet/twice's variants of looped are labelled %q, want %q", labels, want)
+	}
+	vo, _ := json.Marshal(twice.Archive)
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)))
+	rowLabels := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th .vname')].map(e => e.textContent + ' | ' + e.title)`)
+	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-set="mode"][data-v="align"]`)))
+	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
+	for _, label := range labels {
+		if !slices.ContainsFunc(rowLabels, func(l string) bool { return strings.HasPrefix(l, "perturbation "+label+" | perturbation "+label) }) {
+			t.Errorf("no row of sheet/twice's variants is labelled perturbation %s, with that title: %q", label, rowLabels)
+		}
+		if !slices.ContainsFunc(options, func(o string) bool { return strings.HasPrefix(o, "perturbation "+label+" (") }) {
+			t.Errorf("the align control offers no perturbation %s: %q", label, options)
+		}
+	}
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)),
+		chromedp.Click(chromedp.CSS(`#matrix `+opener(twice.Archive, goLooped.Input, ""))))
+	if got := eval[string](t, ctx, `document.querySelector('#case .d-input .val').textContent`); !strings.HasSuffix(got, " perturbation looped/go") {
+		t.Errorf("the input view of sheet/twice's variant %s names its input %q, want it to end perturbation looped/go", goLooped.ID, got)
+	}
+}
+
 // TestClosedGapSince: given a base, a gap added on a case whose
 // test passed is a closed gap: the case's modal labels it so, and
 // says the change added one; and the legend gives gap as a known gap

@@ -9,14 +9,15 @@ mod common;
 use std::any::type_name;
 
 use common::*;
-use hypercase::archive::{self, Archive};
+use hypercase::archive::{self, Archive, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::registry;
-use hypercase::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER};
+use hypercase::internal::root::parse_package;
+use hypercase::toolchain::{LANG, ROOT_POSSESSIVE, TEST_FILES, UPDATE_ORDER};
 use hypercase::{Hypothesis, Prediction};
 use hypercase_selftest::fixtures::hypotheses::{
     CELLS_SPELLING, CELLS_TYPE, HYP_PARSED_SPELLING, HYP_PARSED_TYPE,
 };
-use hypercase_selftest::sandbox::{drop_sections, insert, set};
+use hypercase_selftest::sandbox::{drop_sections, insert, rust_registry, set};
 
 const CIRCULAR_FINDINGS: &str = "testdata/checks/circular.txt";
 const STATED_FINDINGS: &str = "testdata/checks/circular-stated.txt";
@@ -537,13 +538,13 @@ fn test_hypothesis_failures() {
             // is of, here over a corpus with no archive.
             (
                 "hyp-own-unknown",
-                "the hypothesis circular fails: it predicts the outcomes of tally, and no case under the corpus root is of a test of that name.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of tally, and no rust case under the corpus root is of a test of that name.\nAn update writes no findings.",
             ),
             // A fault another package can settle doesn't spare one it
             // can't.
             (
                 "hyp-mixed",
-                "the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
             ),
         ] {
             for update in [false, true] {
@@ -556,7 +557,7 @@ fn test_hypothesis_failures() {
         // normal run. An update skips the hypothesis, since another package
         // may write the test's registry later in the update, but not when
         // the hypothesis fails otherwise too.
-        let refused = "it predicts the outcomes of calc, and no case under the corpus root is of a test of that name";
+        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
         let r = s.normal("hyp-unknown-test", &[]);
         s.fails(
             &r,
@@ -740,7 +741,7 @@ fn test_hypothesis_unsettled() {
             "./b's update hasn't written its registry yet",
         );
         let later = later();
-        let no_rows = "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry";
+        let no_rows = "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no rust test runs over, since no rust registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry";
         let r = s.update("hyp-unsettled", &[]);
         s.passes(&r);
         s.result(&r, "checks/shown", Status::Skip);
@@ -748,8 +749,8 @@ fn test_hypothesis_unsettled() {
         s.contains(
             &r,
             &[
-                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name{later}"),
-                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; {no_rows}{later}"),
+                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no rust case under the corpus root is of a test of that name{later}"),
+                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no rust case under the corpus root is of a test of that name; {no_rows}{later}"),
             ],
         );
         not_written(&mut s, &["shown", "shown-parsed", "rowed"]);
@@ -840,7 +841,7 @@ fn test_hypothesis_unsettled() {
         let r = s.update("hyp-unsettled-none", &[]);
         s.fails(
             &r,
-            &[&format!("the hypothesis first-row-empty fails: {none}. State the property in the properties section of an input a test runs over, or give the hypothesis a predicate: no registry has a test over testdata/grid/, so its archives are inputs of no case.\nAn update writes no findings.")],
+            &[&format!("the hypothesis first-row-empty fails: {none}. State the property in the properties section of an input a rust test runs over, or give the hypothesis a predicate: no rust registry has a test over testdata/grid/, so its archives are inputs no rust test runs over.\nAn update writes no findings.")],
         );
         // Where one of them states the property, a registry yet to be
         // written may make it a case, so an update skips the hypothesis,
@@ -851,7 +852,7 @@ fn test_hypothesis_unsettled() {
             "state first-row-empty",
         );
         let grid = format!(
-            "{none}, and grid/one, which it would classify, is an input of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
+            "{none}, and grid/one, which it would classify, is an input no rust test runs over, since no rust registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
         );
         let r = s.update("hyp-unsettled-none", &[]);
         s.passes(&r);
@@ -897,7 +898,7 @@ fn test_hypothesis_unsettled() {
         s.contains(
             &r,
             &[&format!(
-                "the hypothesis first-row-empty can't be evaluated yet: {none}, and grid/one and x/y/a, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry{later}"
+                "the hypothesis first-row-empty can't be evaluated yet: {none}, and grid/one and x/y/a, which it would classify, are inputs no rust test runs over, since no rust registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry{later}"
             )],
         );
         // One below the directory of a corpus a test runs over is no
@@ -1000,7 +1001,7 @@ fn test_checks_list_corpora() {
         s.fails(
             &r,
             &[&format!(
-                "the hypothesis first-row-empty can't read the inputs of no case: {}. An update writes no findings.{fix}",
+                "the hypothesis first-row-empty can't read the inputs no rust test runs over: {}. An update writes no findings.{fix}",
                 notes("grid")
             )],
         );
@@ -1017,7 +1018,7 @@ fn test_checks_list_corpora() {
         let r = s.update("hyp-unsettled-none", &[]);
         s.fails(
             &r,
-            &["the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it."],
+            &["the hypothesis first-row-empty can't read the inputs no rust test runs over: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it."],
         );
         s.done();
     });
@@ -1094,9 +1095,261 @@ fn test_hypothesis_unchecked_properties() {
     s.contains(
         &r,
         &[&format!(
-            "the hypothesis first-row-empty can't be evaluated yet: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one and grid/one/variant/v, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry{}",
+            "the hypothesis first-row-empty can't be evaluated yet: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one and grid/one/variant/v, which it would classify, are inputs no rust test runs over, since no rust registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry{}",
             later()
         )],
     );
     s.finish();
+}
+
+/// Gives r the other language's harness, its test file and its registry:
+/// the root package's registry, as the update wrote it, with r's test file
+/// patterns and its root-package check, listing the corpus types given and
+/// running the suite given, and registering nothing else. The other
+/// language is Go here, where Go's tests give Rust's. Go:
+/// otherHypothesisHarness.
+fn other_hypothesis_harness(
+    s: &mut Sandbox,
+    types: Vec<registry::Type>,
+    suite: registry::Suite,
+    why: &str,
+) {
+    let pkg = parse_package("r").unwrap_or_else(|err| panic!("{err}"));
+    let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
+    g.test_files = TEST_FILES.go.iter().map(|p| p.to_string()).collect();
+    g.root_package = true;
+    g.properties = Vec::new();
+    g.types = types;
+    g.converters = Vec::new();
+    g.suites = vec![suite];
+    g.checks = Some(Vec::new());
+    s.write(
+        "r/corpus_test.go",
+        b"// The other language's harness.\n",
+        "the test file of the other language's harness",
+    );
+    s.write(&registry::path_of(LANG.go, &pkg), &g.marshal(), why);
+}
+
+/// A hypothesis is evaluated on the cases of its own language's tests, and
+/// only those. The other language's harness r lists looped over
+/// testdata/cells/ too, and runs list over it, so twice has the other
+/// language's looped variant and its cases, which this language's run
+/// never runs. circular, whose predicate classifies the inputs of its own
+/// language's cases, is evaluated still, and its findings are as they
+/// were. Go: TestHypothesisOtherLanguageVariants.
+#[test]
+fn test_hypothesis_other_language_variants() {
+    run("TestHypothesisOtherLanguageVariants", || {
+        let mut s = sandbox("TestHypothesisOtherLanguageVariants", "hypotheses");
+        let r = s.update("hyp", &[]);
+        s.passes(&r);
+        let findings = s.read(CIRCULAR_FINDINGS);
+        let g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
+        let typ = g.types[0].clone();
+        let suite = registry::Suite {
+            name: "list".to_owned(),
+            description: "Lists the sheet's values.".to_owned(),
+            consumes: typ.r#type.clone(),
+            corpora: vec!["cells".to_owned()],
+            paths: vec![registry::Path {
+                corpus: "cells".to_owned(),
+                converters: Vec::new(),
+            }],
+            probe: Some(false),
+            outputs: Vec::new(),
+            classifier: None,
+        };
+        other_hypothesis_harness(
+            &mut s,
+            vec![typ],
+            suite,
+            "the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it",
+        );
+        let (list, looped) = (
+            TestId::new("list", LANG.go),
+            InputId::perturbation("looped", LANG.go),
+        );
+        s.edit(
+            TWICE_SHEET,
+            "sections the other language's hypercase writes: its looped variant, and list's outcomes on the base and on the variant",
+            |a| {
+                set(&looped.r#in("c/A1").to_string(), "3\n")(a);
+                set(&looped.r#in("c/B1").to_string(), "=B1\n")(a);
+                set(&InputId::BASE.out(&list, OUTCOME_FILE).to_string(), "passed\n")(a);
+                set(&looped.out(&list, OUTCOME_FILE).to_string(), "passed\n")(a);
+                *a = a.place();
+            },
+        );
+        for update in [false, true] {
+            let r = if update {
+                s.update("hyp", &[])
+            } else {
+                s.normal("hyp", &[])
+            };
+            s.passes(&r);
+            s.result(&r, "checks/circular", Status::Pass);
+        }
+        s.same(CIRCULAR_FINDINGS, &findings);
+        s.done();
+    });
+}
+
+/// A corpus that only the other language's tests run over has no case of
+/// this language's tests, so a hypothesis looks there for inputs that
+/// state its property. The other language's harness r runs tally over
+/// testdata/grid/, and no test of this language runs over it. While
+/// grid/one states nothing, first-row-empty classifies no input, and no
+/// registry yet to be written can change that, so it fails, and names
+/// testdata/grid/. Once grid/one states first-row-empty, it is an input
+/// the hypothesis would classify that no test of its language runs over:
+/// the update skips the hypothesis, and a normal run fails on it. A
+/// directory in testdata/grid/ fails the hypothesis as it reads its cases,
+/// the other language's among them, before it looks there for inputs. Go:
+/// TestHypothesisOtherLanguageCorpus.
+#[test]
+fn test_hypothesis_other_language_corpus() {
+    run("TestHypothesisOtherLanguageCorpus", || {
+        let mut s = sandbox("TestHypothesisOtherLanguageCorpus", "hypotheses");
+        const ONE: &str = "testdata/grid/one.txtar";
+        let tally = TestId::new("tally", LANG.go);
+        s.write(
+            ONE,
+            format!(
+                "An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- {} --\npassed\n",
+                InputId::BASE.out(&tally, OUTCOME_FILE)
+            )
+            .as_bytes(),
+            "a corpus only the other language's tally runs over",
+        );
+        // The other language's registry gives a raw input the path of its
+        // own raw input type.
+        let suite = registry::Suite {
+            name: "tally".to_owned(),
+            description: "Tallies an input of testdata/grid/.".to_owned(),
+            consumes: registry::TypeName {
+                spelling: registry::RAW_INPUT.to_owned(),
+                path: "io/fs.FS".to_owned(),
+            },
+            corpora: vec!["grid".to_owned()],
+            paths: vec![registry::Path {
+                corpus: "grid".to_owned(),
+                converters: Vec::new(),
+            }],
+            probe: Some(false),
+            outputs: Vec::new(),
+            classifier: None,
+        };
+        other_hypothesis_harness(
+            &mut s,
+            Vec::new(),
+            suite,
+            "the registry the other language's update writes for its harness: tally, over testdata/grid/",
+        );
+        let none =
+            "it classifies no input as P or anti-P for first-row-empty, so it predicts nothing";
+        let r = s.update("hyp-classifies-none", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis first-row-empty fails: {none}. State the property in the properties section of an input a rust test runs over, or give the hypothesis a predicate: no rust registry has a test over testdata/grid/, so its archives are inputs no rust test runs over.\nAn update writes no findings."
+            )],
+        );
+        s.edit(ONE, "state first-row-empty", |a| {
+            set(
+                &InputId::BASE.section(archive::PROPERTIES).to_string(),
+                "first-row-empty\n",
+            )(a);
+            *a = a.place();
+        });
+        let grid = format!(
+            "{none}, and grid/one, which it would classify, is an input no rust test runs over, since no rust registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
+        );
+        let r = s.update("hyp-classifies-none", &[]);
+        s.passes(&r);
+        s.result(&r, "checks/first-row-empty", Status::Skip);
+        s.contains(
+            &r,
+            &[&format!(
+                "the hypothesis first-row-empty can't be evaluated yet: {grid}{}",
+                later()
+            )],
+        );
+        let r = s.normal("hyp-classifies-none", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis first-row-empty fails: {grid}.\nAn update writes no findings."
+            )],
+        );
+        s.write(
+            "testdata/grid/sub/two.txtar",
+            b"An input below a corpus only the other language's tests run over.\n-- in/do/a --\nx\n",
+            "a directory with an archive, in a corpus only the other language's tally runs over",
+        );
+        let r = s.update("hyp-classifies-none", &[]);
+        s.fails(
+            &r,
+            &["the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it."],
+        );
+        s.done();
+    });
+}
+
+/// A hypothesis predicts the outcomes of its own language's tests.
+/// circular predicts calc, which only the other language's harness r runs,
+/// over testdata/cells/, so no case of this language's tests is of calc.
+/// The prediction fails a normal run, and an update skips the hypothesis,
+/// each saying no case of this language is of calc. Go:
+/// TestHypothesisOtherLanguageTest.
+#[test]
+fn test_hypothesis_other_language_test() {
+    run("TestHypothesisOtherLanguageTest", || {
+        let mut s = sandbox("TestHypothesisOtherLanguageTest", "hypotheses");
+        let r = s.update("hyp", &[]);
+        s.passes(&r);
+        let findings = s.read(CIRCULAR_FINDINGS);
+        let g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
+        let mut typ = g.types[0].clone();
+        typ.perturbations = Vec::new();
+        let suite = registry::Suite {
+            name: "calc".to_owned(),
+            description: "Calculates the sheet's values.".to_owned(),
+            consumes: typ.r#type.clone(),
+            corpora: vec!["cells".to_owned()],
+            paths: vec![registry::Path {
+                corpus: "cells".to_owned(),
+                converters: Vec::new(),
+            }],
+            probe: Some(false),
+            outputs: Vec::new(),
+            classifier: None,
+        };
+        other_hypothesis_harness(
+            &mut s,
+            vec![typ],
+            suite,
+            "the registry the other language's update writes for its harness: calc, over testdata/cells/",
+        );
+        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
+        let r = s.normal("hyp-unknown-test", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis circular fails: {refused}.\nAn update writes no findings."
+            )],
+        );
+        let r = s.update("hyp-unknown-test", &[]);
+        s.passes(&r);
+        s.result(&r, "checks/circular", Status::Skip);
+        s.contains(
+            &r,
+            &[&format!(
+                "the hypothesis circular can't be evaluated yet: {refused}{}",
+                later()
+            )],
+        );
+        s.same(CIRCULAR_FINDINGS, &findings);
+        s.done();
+    });
 }

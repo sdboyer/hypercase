@@ -144,9 +144,11 @@ type Variant struct {
 	// perturbation/<name>/<lang>, as archive.InputID gives it.
 	ID string `json:"id,omitempty"`
 	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
-	// name.
+	// name. Lang is a perturbation's variant's language, the hypercase's
+	// that makes it, as archive.InputID gives it, and "" for any other.
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
+	Lang string `json:"lang,omitempty"`
 	// Declined is why a perturbation declined the base, as the archive
 	// records it, or nil. Missing and Unrecorded record a perturbation of
 	// which the archive holds neither a variant nor a recorded decline.
@@ -673,7 +675,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 			continue
 		}
 		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, archive.TestID{})
-		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Files: []InputFile{}, Deleted: []string{}}
+		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Lang: id.Lang(), Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[id.Section(archive.Declined).String()]
 		switch {
@@ -697,7 +699,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 // the base's for an empty row.
 func newVariant(r *Row, secs map[string]Section) Variant {
 	in := r.ID.Input()
-	v := Variant{Input: r.Input, id: r.ID, ID: in.String(), Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
+	v := Variant{Input: r.Input, id: r.ID, ID: in.String(), Kind: r.Kind, Name: r.Name, Lang: in.Lang(), Files: []InputFile{}, Deleted: []string{}}
 	own := map[archive.InputID]map[string]string{} // input → path → section
 	for name := range secs {
 		if m, err := archive.ParseMember(name); err == nil && m.Top() == archive.In {

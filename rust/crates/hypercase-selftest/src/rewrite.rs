@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1824,
+        1833,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        708,
+        715,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -580,7 +580,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::ROOT_POSSESSIVE,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        100,
+        102,
     ),
     Rule {
         scope: "testdata/transcripts/",
@@ -1398,7 +1398,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/TestHypothesis",
         toolchain::UPDATE_ORDER,
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
-        9,
+        11,
     ),
     // Cross-checks, whose rules come after the rules every transcript
     // shares, so they match the text those leave. TestCrossCheckRefusals.
@@ -1670,21 +1670,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6275,
+        fires: 6539,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2252,
+        fires: 2302,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1651,
+        fires: 1721,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1726,7 +1726,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_REGISTRY.go,
         to: LANG_NO_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 28,
+        fires: 39,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_TEST_RUNS.go,
+        to: LANG_TEST_RUNS.rust,
+        why: LANG_WHY,
+        fires: 15,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_NO_CASE.go,
+        to: LANG_NO_CASE.rust,
+        why: LANG_WHY,
+        fires: 11,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2103,6 +2117,24 @@ pub const RULES: &[Rule] = &[
         why: OTHER_UPDATE_WHY,
         fires: 1,
     },
+    // The TestHypothesisOtherLanguage tests: the harness of the other
+    // language, which Go's tests give as Rust's and Rust's as Go's, its
+    // test file and its registry. Each matches a context in which the
+    // transcript names only the other language's.
+    Rule {
+        scope: OTHER_HYPOTHESES,
+        from: "r/tests/corpus.rs  # the test file of",
+        to: "r/corpus_test.go  # the test file of",
+        why: OTHER_HYPOTHESES_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: OTHER_HYPOTHESES,
+        from: LANGS_REGISTRY_R.rust,
+        to: LANGS_REGISTRY_R.go,
+        why: OTHER_HYPOTHESES_WHY,
+        fires: 3,
+    },
     // TestLangsApart, whose fixture has Go's harness in go/ and Rust's in
     // rust/, each named for its language: Rust's self-test runs the Rust
     // harness, and gives the corpus root Go's registry of the Go harness.
@@ -2296,6 +2328,8 @@ const LANG_TAG: Fact = lang!("/", "<");
 const LANG_HASH: Fact = lang!("/", "#");
 const LANG_NO_TEST: Fact = lang!("no ", " test named");
 const LANG_NO_REGISTRY: Fact = lang!("no ", " registry");
+const LANG_TEST_RUNS: Fact = lang!(" ", " test runs over");
+const LANG_NO_CASE: Fact = lang!("no ", " case under");
 const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
 const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
 const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
@@ -2335,6 +2369,14 @@ const APART_WHY: &str = "the fixture langs-apart has Go's harness in go/, which 
 /// Why a rule names the update the other language's registry records as
 /// Go's.
 const OTHER_UPDATE_WHY: &str = "the TestLangs tests give the corpus root a registry of the language other than the one that runs them, which records that language's update, Rust's in Go's tests and Go's in Rust's, and the rule of the test command has made Go's update in Go's text Rust's";
+
+/// The transcripts of the TestHypothesisOtherLanguage tests, whose corpus
+/// root has the harness of the other language's hypercase.
+const OTHER_HYPOTHESES: &str = "testdata/transcripts/TestHypothesisOtherLanguage";
+
+/// Why a rule of the TestHypothesisOtherLanguage tests names the other
+/// language's harness as Go's.
+const OTHER_HYPOTHESES_WHY: &str = "the TestHypothesisOtherLanguage tests give the corpus root a harness of the language other than the one that runs them, Rust's in Go's tests and Go's in Rust's, with its test file and its registry";
 
 /// Why a rule names the other language's harness as Go's.
 const LANGS_WHY: &str = "the TestLangs tests give the corpus root a harness of the language other than the one that runs them, Rust's in Go's tests and Go's in Rust's, with its test files, its registry and its sections";
