@@ -311,12 +311,19 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("the package's path from %s is %v, so no registry is named for it. The run writes nothing.\nRename the package's directory.", r.rootName(), err)
 		return nil, false
 	}
-	vol, rel, err := introot.OnDisk(r.corpusRoot)
-	var link string
-	if err == nil {
-		link, err = registry.HarnessLink(os.DirFS(vol), rel, r.harness)
+	// The run reads the package's path and test files as a reader of the
+	// corpus root's registries on disk reads them, from the top of the
+	// corpus root's repository.
+	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
+	if err != nil {
+		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
+		return nil, false
 	}
-	switch {
+	if !registry.HarnessInTree(rel, r.harness) {
+		t.Errorf("every reader would refuse the package's registry: %v, the corpus root's repository, %s. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness}, r.rel(top))
+		return nil, false
+	}
+	switch link, err := registry.HarnessLink(os.DirFS(top), rel, r.harness); {
 	case err != nil:
 		t.Errorf("reading the package's path from %s: %v", r.rootName(), err)
 		return nil, false
@@ -330,7 +337,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	// against the files of the package's directory, as this does, so the
 	// readers accept each registry the run writes.
 	testFiles := []string{introot.TestFiles}
-	switch tested, err := registry.HarnessTested(os.DirFS(vol), rel, r.harness, testFiles); {
+	switch tested, err := registry.HarnessTested(os.DirFS(top), rel, r.harness, testFiles); {
 	case err != nil:
 		t.Errorf("reading the package's test files: %v", err)
 		return nil, false

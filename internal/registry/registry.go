@@ -995,17 +995,32 @@ func (e *LinkError) Error() string {
 	return fmt.Sprintf("its harness's path, %s, goes through the symbolic link %s, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files", e.Harness, e.Link)
 }
 
+// An OutsideError is why a [Set] refuses a registry whose harness's
+// directory is outside the tree it is read from, as [HarnessInTree] finds
+// it: a harness above the corpus root, in another repository, as where the
+// corpus root lies in a repository nested in the package's. Its test files
+// can't be matched, nor can it be told whose registry it is. Each
+// language's run refuses to write such a registry, so no update writes it.
+type OutsideError struct {
+	Harness root.Harness // the registry's harness
+}
+
+func (e *OutsideError) Error() string {
+	return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from", e.Harness)
+}
+
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the corpus root
 	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
-	// [*LinkError], why the file is no registry's, or why Peek or Parse
-	// refuses the registry.
+	// [*LinkError], an [*OutsideError], why the file is no registry's, or
+	// why Peek or Parse refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
 	// it, or it records another harness than its name gives, so a reader
 	// can't tell whose registry it is, or which update writes it, or its
+	// harness's directory is outside the tree it is read from, or its
 	// harness's path goes through a symbolic link.
 	Unowned bool
 }
@@ -1075,9 +1090,10 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 // test files in a directory above it. ReadSet matches the test files of
 // each harness within the directory its own path reaches: the corpus root,
 // or the directory above it that the harness's path starts at. So a
-// symbolic link among them resolves alike whatever tree a reader reads
-// them from, and whatever other harnesses the corpus root has. A harness
-// whose path leaves fsys can't be matched, so it is refused.
+// symbolic link among them resolves alike whatever tree a reader reads them
+// from, and whatever other harnesses the corpus root has. A harness whose
+// path leaves fsys can't be matched, so it is refused, as an *OutsideError,
+// marked Unowned.
 func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	langs, err := fs.ReadDir(fsys, path.Join(dir, root.Registries))
 	switch {
@@ -1147,8 +1163,8 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	for _, hd := range heads {
 		p := PathOf(hd.lang, hd.h.Harness)
 		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err}) }
-		if _, hdir := matchedIn(dir, hd.h.Harness); !fs.ValidPath(hdir) {
-			unowned(p, fmt.Errorf("its harness's directory, %s, is outside the tree it is read from", hd.h.Harness))
+		if !HarnessInTree(dir, hd.h.Harness) {
+			unowned(p, &OutsideError{Harness: hd.h.Harness})
 			continue
 		}
 		switch link, err := HarnessLink(fsys, dir, hd.h.Harness); {
@@ -1227,6 +1243,17 @@ func matchedIn(dir string, h root.Harness) (top, hdir string) {
 		top = path.Dir(top)
 	}
 	return top, path.Join(rel, h.Dir())
+}
+
+// HarnessInTree reports whether the directory of the harness h, from the
+// corpus root dir, a slash path in a tree, is inside that tree, by
+// matchedIn: a harness whose path leaves the tree is no harness a reader of
+// the tree can match the test files of. A language's run asks it of the
+// package it writes the registry of, on the tree of the corpus root's
+// repository, and [ReadSet] of each registry it reads.
+func HarnessInTree(dir string, h root.Harness) bool {
+	_, hdir := matchedIn(dir, h)
+	return fs.ValidPath(hdir)
 }
 
 // HarnessTested reports whether one of patterns, the test file patterns of

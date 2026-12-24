@@ -3088,6 +3088,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "finding the repository of {}: {}",
+                "the git repository of the corpus root, which can't be found",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
+                "a package outside its corpus root's git repository, as registry::OutsideError words it",
+            ),
+            (
+                "error",
                 "reading the package's path from {}: {}",
                 "the package's path from the corpus root, which can't be read for symbolic links",
             ),

@@ -228,11 +228,13 @@ fn test_run_nested_corpus_root() {
 /// A corpus root may lie in a git repository nested in the package's, as a
 /// submodule does. Every reader of the corpus root's registries reads them
 /// from the top of that repository, on disk as in the repository's tree,
-/// so the package, outside it, is outside the tree each reads. The normal
-/// run refuses the package's registry, as one it can't tell the owner of,
-/// and the update logs it, and writes the registry still. With the corpus
-/// root in the package's repository, the normal run passes. Go:
-/// TestRunOtherRepository.
+/// so the package, outside it, is outside the tree each reads, and each
+/// would refuse the package's registry, as one it can't tell the owner of.
+/// So the run refuses the package, in an update and a normal run, writes
+/// nothing, and says to pass a corpus root in the package's repository. The
+/// normal run refuses it so too where another hypercase wrote its registry.
+/// With the corpus root in the package's repository, the update writes the
+/// registry, and a normal run passes. Go: TestRunOtherRepository.
 #[test]
 fn test_run_other_repository() {
     run("TestRunOtherRepository", || {
@@ -249,21 +251,25 @@ fn test_run_other_repository() {
             "an archive under the corpus root sub",
         );
         let outside = "sub/testdata/hypercase/rust/...json";
-        let why = "its harness's directory, .., is outside the tree it is read from";
+        let refusal = "every reader would refuse the package's registry: its harness's directory, .., is outside the tree it is read from, the corpus root's repository, sub. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.";
+        let before = s.snapshot();
+        let r = s.update("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.unchanged(&before);
+        s.write(
+            outside,
+            format!(
+                "{{\"format\": {}, \"harness\": \"..\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::FORMAT
+            )
+            .as_bytes(),
+            "a registry of the package, as another hypercase may have written it",
+        );
+        let r = s.normal("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.remove("sub/.git", "sub is a repository no more");
         let r = s.update("layout-nested", &[]);
         s.passes(&r);
-        s.contains(&r, &[&update_refusal(&[&format!("  {outside}: {why}")])]);
-        if !s.exists(outside) {
-            s.error("the update wrote no registry under the corpus root sub");
-        }
-        let r = s.normal("layout-nested", &[]);
-        s.fails(
-            &r,
-            &[&format!(
-                "{outside} can't be read: {why}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
-            )],
-        );
-        s.remove("sub/.git", "sub is a repository no more");
         let r = s.normal("layout-nested", &[]);
         s.passes(&r);
         s.finish();

@@ -1317,6 +1317,38 @@ impl From<LinkError> for jenny::Error {
     }
 }
 
+/// Why a [`Set`] refuses a registry whose harness's directory is outside
+/// the tree it is read from, as [`harness_in_tree`] finds it: a harness
+/// above the corpus root, in another repository, as where the corpus root
+/// lies in a repository nested in the package's. Its test files can't be
+/// matched, nor can it be told whose registry it is. Each language's run
+/// refuses to write such a registry, so no update writes it. Go:
+/// OutsideError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutsideError {
+    /// The registry's harness.
+    pub harness: Harness,
+}
+
+/// Go: `*OutsideError`'s Error method.
+impl fmt::Display for OutsideError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "its harness's directory, {}, is outside the tree it is read from",
+            self.harness
+        )
+    }
+}
+
+impl StdError for OutsideError {}
+
+impl From<OutsideError> for jenny::Error {
+    fn from(e: OutsideError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// A file [`read_set`] can't take into a corpus root's set. Go: SetError.
 #[derive(Clone, Debug)]
 pub struct SetError {
@@ -1339,8 +1371,9 @@ pub enum Refusal {
     /// its name, or a temp file a write left, a [`TempError`], or [`peek`]
     /// refuses it, or it records another harness than its name gives, so a
     /// reader can't tell whose registry it is, or which update writes it,
-    /// or its harness's path goes through a symbolic link, a [`LinkError`].
-    /// Go: Unowned, with its Err.
+    /// or its harness's directory is outside the tree it is read from, an
+    /// [`OutsideError`], or its harness's path goes through a symbolic
+    /// link, a [`LinkError`]. Go: Unowned, with its Err.
     Unowned(jenny::Error),
     /// None of the registry's test file patterns matches a test file, by
     /// [`has_test_file`]. Go: a `*StaleError`.
@@ -1445,12 +1478,12 @@ impl Reg {
 ///
 /// A harness outside the corpus root, whose path starts with `..`, has its
 /// test files in a directory above it. read_set matches the test files of
-/// each harness within the directory its own path reaches: the corpus
-/// root, or the directory above it that the harness's path starts at. So a
+/// each harness within the directory its own path reaches: the corpus root,
+/// or the directory above it that the harness's path starts at. So a
 /// symbolic link among them resolves alike whatever tree a reader reads
 /// them from, and whatever other harnesses the corpus root has. A harness
-/// whose path leaves `fsys` can't be matched, so it is refused. Go:
-/// ReadSet.
+/// whose path leaves `fsys` can't be matched, so it is refused, as an
+/// [`OutsideError`], with [`Refusal::Unowned`]. Go: ReadSet.
 pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFailure> {
     let langs = match fsys.read_dir(&jenny::fs::join(&[dir, REGISTRIES])) {
         Err(err) if err.is_not_exist() => return Ok(Set::default()),
@@ -1555,13 +1588,11 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
     let mut s = Set::default();
     for hd in heads {
         let p = path_of(&hd.lang, &hd.h.harness);
-        let (_, hdir) = matched_in(dir, &hd.h.harness);
-        if !jenny::fs::valid_path(&hdir) {
-            let err = jenny::Error::new(format!(
-                "its harness's directory, {}, is outside the tree it is read from",
-                hd.h.harness
-            ));
-            unowned(&mut errs, p, err);
+        if !harness_in_tree(dir, &hd.h.harness) {
+            let err = OutsideError {
+                harness: hd.h.harness,
+            };
+            unowned(&mut errs, p, err.into());
             continue;
         }
         let link = harness_link(fsys, dir, &hd.h.harness)
@@ -1654,6 +1685,17 @@ fn matched_in(dir: &str, h: &Harness) -> (String, String) {
     }
     let hdir = jenny::fs::join(&[&rel, h.dir()]);
     (top, hdir)
+}
+
+/// Whether the directory of the harness `h`, from the corpus root `dir`, a
+/// slash path in a tree, is inside that tree, by [`matched_in`]: a harness
+/// whose path leaves the tree is no harness a reader of the tree can match
+/// the test files of. A language's run asks it of the package it writes the
+/// registry of, on the tree of the corpus root's repository, and
+/// [`read_set`] of each registry it reads. Go: HarnessInTree.
+pub fn harness_in_tree(dir: &str, h: &Harness) -> bool {
+    let (_, hdir) = matched_in(dir, h);
+    jenny::fs::valid_path(&hdir)
 }
 
 /// Whether one of `patterns`, the test file patterns of a registry of the

@@ -571,9 +571,31 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     };
-    let link = introot::on_disk(&r.corpus_root)
-        .and_then(|(vol, rel)| registry::harness_link(&osfs::dir_fs(&vol), &rel, &r.harness));
-    match link {
+    // The run reads the package's path and test files as a reader of the
+    // corpus root's registries on disk reads them, from the top of the
+    // corpus root's repository.
+    let (top, rel) = match introot::repo_on_disk(&r.corpus_root) {
+        Ok(found) => found,
+        Err(err) => {
+            t.error(format_args!(
+                "finding the repository of {}: {}",
+                r.root_name(),
+                err
+            ));
+            return None;
+        }
+    };
+    if !registry::harness_in_tree(&rel, &r.harness) {
+        t.error(format_args!(
+            "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.",
+            registry::OutsideError {
+                harness: r.harness.clone()
+            },
+            r.rel(&top)
+        ));
+        return None;
+    }
+    match registry::harness_link(&osfs::dir_fs(&top), &rel, &r.harness) {
         Err(err) => {
             t.error(format_args!(
                 "reading the package's path from {}: {}",
@@ -599,10 +621,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     // from. So a run from a file they don't cover, as a unit test in
     // src/lib.rs or an example with test = true, passes here where another
     // file matches them, and the readers accept its registry all the same.
-    let tested = introot::on_disk(&r.corpus_root).and_then(|(vol, rel)| {
-        registry::harness_tested(&osfs::dir_fs(&vol), &rel, &r.harness, &r.test_files)
-    });
-    match tested {
+    match registry::harness_tested(&osfs::dir_fs(&top), &rel, &r.harness, &r.test_files) {
         Err(err) => {
             t.error(format_args!("reading the package's test files: {err}"));
             return None;
