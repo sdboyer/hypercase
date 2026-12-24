@@ -21,7 +21,9 @@ const CHILD: &str = env!("CARGO_BIN_EXE_step11-throwaway");
 /// for the case. The test runs an update over a throwaway root, whose one
 /// archive is that one, in the child. The throwaway's package has a
 /// tests/*.rs file, as a package whose tests run has, since a run refuses a
-/// registry in a package with none.
+/// registry in a package with none, and the throwaway is the top of a git
+/// repository, as its .git directory makes it, since a run refuses a
+/// package in none.
 #[test]
 fn test_import_fault() {
     let tmp = TempDir::new();
@@ -39,6 +41,7 @@ fn test_import_fault() {
         mkdir_all(&dir(&p), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
         write_file(&p, data.as_bytes(), FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
     }
+    mkdir_all(&join(&[&root, ".git"]), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
     // The child's records, which it appends to a file outside the root.
     let stream = join(&[&tmp.path(), "records"]);
     // The child's environment is these two variables alone, so nothing of

@@ -18,7 +18,7 @@ use hypercase::internal::registry::{
     self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
 };
 use hypercase::internal::view::{self, Model, Rev, page};
-use hypercase::internal::{base64, revmap};
+use hypercase::internal::{base64, revmap, root};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 use jenny::fs::OsError;
 use jenny::quote::quote;
@@ -27,8 +27,8 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, fails, golden, harness_at, hypercase, m_sheet, mapped,
-    module, module_registry, ok, reg_at, reg_path, revisions, temp_dir, type_name, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, m_sheet, mapped,
+    module, module_registry, ok, reg_in, reg_path, revisions, temp_dir, type_name, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -39,6 +39,16 @@ use crate::usage_test::usage_of;
 fn toy_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../walkthrough/sheets")
 }
+
+/// The top of this repository's working tree, whose testdata/hypercase/ has
+/// the toy's registries. Go: hcTop.
+fn hc_top() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// The Go tree's toy's module, by its slash path from the top of this
+/// repository. Go: toyAt.
+const TOY_AT: &str = "walkthrough/sheets";
 
 /// The file of the Go tree's toy at the slash path `p` under it.
 pub(crate) fn toy_file(p: &str) -> String {
@@ -59,10 +69,11 @@ fn dir_name(p: &str) -> &str {
 }
 
 /// A scratch repository with what hypercase view reads of the Go tree's
-/// sheets toy at step 11: each registry, archive, findings file and Go test
-/// file under step11/, as the Go tree's working tree has them,
-/// uncommitted, and a workspace manifest at its top. So the view's model
-/// moves when Go's toy does, and never with where this repository is
+/// sheets toy at step 11: each archive, findings file and Go test file
+/// under step11/, and the registry of each package there, as the Go tree's
+/// working tree has them, uncommitted, with the toy's module root the
+/// scratch repository's top, and a workspace manifest there. So the view's
+/// model moves when Go's toy does, and never with where this repository is
 /// checked out. Go: toy.
 pub(crate) fn toy() -> Repo {
     let mut found = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
@@ -87,9 +98,6 @@ pub(crate) fn toy() -> Repo {
                 .go
                 .iter()
                 .any(|t| jenny::fs::r#match(t, &name).unwrap_or(false))
-                || (name.ends_with(".json")
-                    && base_name(dir_name(&dir)) == archive::REGISTRIES_DIR
-                    && base_name(dir_name(dir_name(&dir))) == "testdata")
                 || (name.ends_with(".txtar") && base_name(dir_name(&dir)) == "testdata")
                 || (name.ends_with(".txt") && base_name(&dir) == "checks")
             {
@@ -98,9 +106,78 @@ pub(crate) fn toy() -> Repo {
             }
         }
     }
+    found.extend(toy_registries("step11"));
     let g = Repo::new();
     g.write(&found);
     g
+}
+
+/// The registries, in this repository's working tree, of the toy's packages
+/// in `dir` or below it, a slash path from the toy's module root, each as it
+/// is in a repository whose top is the toy's module root: at the path that
+/// names its package from there, recording its corpus root's path from
+/// there. Go: toyRegistries.
+fn toy_registries(dir: &str) -> BTreeMap<String, String> {
+    // `p`, a slash path from this repository's top, from the toy's module
+    // root, if it is there or below it.
+    let from_toy = |p: &str| -> Option<String> {
+        if p == TOY_AT {
+            return Some(".".to_owned());
+        }
+        p.strip_prefix(&format!("{TOY_AT}/")).map(str::to_owned)
+    };
+    let mut files = BTreeMap::new();
+    let regs = hc_top().join(root::REGISTRIES);
+    let read_dir = |d: &std::path::Path| -> Vec<std::fs::DirEntry> {
+        let mut entries: Vec<_> = std::fs::read_dir(d)
+            .unwrap_or_else(|err| panic!("{}: {err}", d.display()))
+            .map(|e| e.unwrap_or_else(|err| panic!("{}: {err}", d.display())))
+            .collect();
+        entries.sort_by_key(|e| e.file_name());
+        entries
+    };
+    for l in read_dir(&regs) {
+        let l = l
+            .file_name()
+            .into_string()
+            .expect("a language's name is UTF-8");
+        for e in read_dir(&regs.join(&l)) {
+            let name = e
+                .file_name()
+                .into_string()
+                .expect("a registry's name is UTF-8");
+            let Some(pkg) = root::package_of_file(&name) else {
+                continue;
+            };
+            let Some(rel) = from_toy(pkg.dir()) else {
+                continue;
+            };
+            if rel != dir && !rel.starts_with(&format!("{dir}/")) {
+                continue;
+            }
+            let path = regs.join(&l).join(&name);
+            let data =
+                std::fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+            let mut g =
+                registry::parse(&data).unwrap_or_else(|err| panic!("the registry {name}: {err}"));
+            let c = from_toy(g.corpus_root.dir()).unwrap_or_else(|| {
+                panic!(
+                    "the registry {name} names the corpus root {}, outside the toy",
+                    g.corpus_root
+                )
+            });
+            g.corpus_root = dir_at(&c);
+            files.insert(
+                registry::path_of(&l, &dir_at(&rel)),
+                String::from_utf8(g.marshal()).expect("a registry is UTF-8"),
+            );
+        }
+    }
+    assert!(
+        !files.is_empty(),
+        "no registry of this repository is of a package of the toy's {dir}"
+    );
+    files
 }
 
 /// Runs hypercase view --json, with `args` after it, and decodes the model
@@ -430,7 +507,7 @@ fn test_view_output_under_via() {
 
 /// Go: TestViewRoot. The view finds the corpus root as the report does:
 /// --root, relative to the current directory, or the nearest directory,
-/// from the current one upward, with a testdata/hypercase/ of its own.
+/// from the current one upward, that a registry names as its corpus root.
 /// With none, it asks for --root.
 #[test]
 fn test_view_root() {
@@ -452,7 +529,7 @@ fn test_view_root() {
         1,
         &["view"],
         &[
-            "hypercase view: no directory, from . upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n",
+            "hypercase view: no registry in testdata/hypercase/ names a directory from . upward as its corpus root, at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n",
         ],
     );
 }
@@ -538,10 +615,12 @@ fn test_view_usage() {
         &["view"],
         &["hypercase view: git rev-parse: fatal: not a git repository"],
     );
-    let registry_of = |format: i64| format!("{{\"format\": {format}, \"harness\": \".\"}}\n");
     g.write(&files(&[(
-        &format!("step11/{}", reg_path(".")),
-        &registry_of(registry::FORMAT + 1),
+        &reg_path("step11"),
+        &format!(
+            "{{\"format\": {}, \"corpusRoot\": \"step11\"}}\n",
+            registry::FORMAT + 1
+        ),
     )]));
     fails(
         &g,
@@ -549,7 +628,7 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
+            "hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
             registry::FORMAT + 1,
             registry::FORMAT,
             WORKSPACE.rust,
@@ -558,8 +637,11 @@ fn test_view_usage() {
     );
     let older = toy();
     older.write(&files(&[(
-        &format!("step11/{}", reg_path(".")),
-        &registry_of(registry::FORMAT - 1),
+        &reg_path("step11"),
+        &format!(
+            "{{\"format\": {}, \"harness\": \".\"}}\n",
+            registry::FORMAT - 1
+        ),
     )]));
     fails(
         &older,
@@ -567,7 +649,7 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format {}, and this hypercase reads format {}.\n",
+            "hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format {}, and this hypercase reads format {}.\n",
             registry::FORMAT - 1,
             registry::FORMAT
         )],
@@ -638,7 +720,7 @@ fn test_view_corpus_dir_refused() {
         edit(&mut reg, dir);
         let mut tree = BTreeMap::from([
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-            (reg_path("."), reg_at(".", &reg)),
+            (reg_path("."), reg_in(".", &reg)),
         ]);
         // testdata/hypercase/ is the registries' directory, where no
         // archive is.
@@ -800,7 +882,7 @@ fn odd_module() -> Repo {
             "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
         ),
     ]);
-    found.insert(reg_path("."), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_in(".", &reg));
     let binary = found
         .remove("testdata/sheet/binary.txtar")
         .expect("module writes binary");
@@ -976,9 +1058,9 @@ fn test_view_one_type_two_corpora() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    found.insert(reg_path("."), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_in(".", &reg));
     with_tests(&mut found, "b");
-    found.insert(reg_path("b"), reg_at("b", &other));
+    found.insert(reg_path("b"), reg_in(".", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n"),
@@ -1022,8 +1104,8 @@ fn test_view_flaw_two_languages() {
         ..Registry::default()
     };
     files.insert(
-        registry::path_of(LANG.rust, &harness_at(".")),
-        reg_at(".", &other),
+        registry::path_of(LANG.rust, &dir_at(".")),
+        reg_in(".", &other),
     );
     let g = Repo::new();
     g.write(&files);
@@ -1596,9 +1678,9 @@ fn test_view_used_converter() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n",
     )]);
-    found.insert(reg_path("."), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_in(".", &reg));
     with_tests(&mut found, "b");
-    found.insert(reg_path("b"), reg_at("b", &other));
+    found.insert(reg_path("b"), reg_in(".", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped(
@@ -1729,12 +1811,14 @@ fn test_view_unowned_converter_no_corpus() {
     let g = toy();
     let mut edits = BTreeMap::new();
     for p in [
-        format!("step11/{}", reg_path(".")),
-        format!("step11/{}", reg_path("cli")),
-        format!("step11/{}", reg_path("format")),
+        reg_path("step11"),
+        reg_path("step11/cli"),
+        reg_path("step11/format"),
     ] {
+        let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &p]))
+            .unwrap_or_else(|err| panic!("{p}: {err}"));
         let mut reg: serde_json::Value =
-            serde_json::from_str(&toy_file(&p)).unwrap_or_else(|err| panic!("{p}: {err}"));
+            serde_json::from_str(&data).unwrap_or_else(|err| panic!("{p}: {err}"));
         let mut found = false;
         let converters = reg["converters"]
             .as_array_mut()

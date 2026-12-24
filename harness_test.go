@@ -116,13 +116,19 @@ type sandbox struct {
 }
 
 // newSandbox copies the fixture testdata/fixtures/<fixture> to a temp dir,
-// as it is committed. Each fixture is a module of its own, with its go.mod
-// and its root package's test file, so the copy runs as the committed
-// fixture would where it is, and empty is the fixture of nothing else. A
-// fixture of "" is an empty temp dir, for a sandbox that runs no child.
+// as it is committed, the top of a git repository, as the .git directory
+// it makes there makes it. Each fixture is a module of its own, with its
+// go.mod and its root package's test file, and the top of a repository,
+// with its registries in its testdata/hypercase/, so the copy runs as the
+// committed fixture would as a repository of its own, and empty is the
+// fixture of nothing else. A fixture of "" is a temp dir with nothing but
+// the .git directory, for a sandbox that runs no child.
 func newSandbox(t *testing.T, fixture string) *sandbox {
 	t.Helper()
 	s := &sandbox{t: t, dir: t.TempDir()}
+	if err := os.Mkdir(filepath.Join(s.dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	// A message may name the sandbox by its path with symlinks resolved,
 	// as on macOS, whose temp dirs are under /var, a link to /private/var.
 	// The longer path is replaced first, so no part of it is left behind.

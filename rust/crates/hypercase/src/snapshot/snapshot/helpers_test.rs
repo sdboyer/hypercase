@@ -112,11 +112,13 @@ pub(super) fn new_module(t: &Temps) -> String {
     module
 }
 
-/// Makes a workspace with no registry, and returns its root. Go:
-/// newBareModule, whose module holds a go.mod.
+/// Makes a workspace with no registry, the top of a git repository, as its
+/// .git directory makes it, and returns its root. Go: newBareModule, whose
+/// module has a go.mod.
 pub(super) fn new_bare_module(t: &Temps) -> String {
     let module = t.dir();
     write_file(&join(&module, "Cargo.toml"), b"[workspace]\n");
+    std::fs::create_dir(join(&module, ".git")).unwrap_or_else(|err| panic!("{err}"));
     module
 }
 
@@ -157,19 +159,22 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
 }
 
 /// Writes `g` as the Rust registry of the package directory `pkg` over the
-/// corpus root `rel`, a slash path from the package's workspace root, where
-/// the package's run writes it, recording `pkg`'s path from the corpus root
-/// as its harness's directory and Rust's test file patterns, and gives the
-/// package its tests when `tested` is set. It returns the registry's path.
-/// Go: writeRegistryOf.
+/// corpus root `rel`, a slash path from the package's workspace root, which
+/// it makes, where the package's run writes it, at the top of the
+/// workspace's repository, recording the corpus root's path from there and
+/// Rust's test file patterns, and gives the package its tests when `tested`
+/// is set. It returns the registry's path. Go: writeRegistryOf.
 pub(super) fn write_registry_of(pkg: &str, rel: &str, g: &Registry, tested: bool) -> String {
     let mut g = g.clone();
     let module = introot::workspace(pkg).unwrap_or_else(|err| panic!("{err}"));
+    let (top, _) = introot::repo_on_disk(&module).unwrap_or_else(|err| panic!("{err}"));
     let corpus_root = join(&module, rel);
-    g.harness = introot::parse_harness(&introot::rel(&corpus_root, pkg))
+    std::fs::create_dir_all(&corpus_root).unwrap_or_else(|err| panic!("{err}"));
+    g.corpus_root = introot::parse_repo_dir(&introot::rel(&top, &corpus_root))
         .unwrap_or_else(|err| panic!("{err}"));
+    let at = introot::parse_package(&introot::rel(&top, pkg)).unwrap_or_else(|err| panic!("{err}"));
     g.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
-    let p = join(&corpus_root, &registry::path_of(LANG.rust, &g.harness));
+    let p = join(&top, &registry::path_of(LANG.rust, &at));
     write_file(&p, &g.marshal());
     if tested {
         write_test_file(pkg);

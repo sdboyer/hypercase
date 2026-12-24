@@ -12,7 +12,7 @@ use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, consuming, m_sheet, module, module_registry, ok, reg_at, reg_path, revisions, type_name,
+    cases, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path, revisions, type_name,
     with_tests,
 };
 
@@ -296,7 +296,7 @@ fn test_page_ids() {
                 "An input.\n-- in/sheet/A1 --\n{value}\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"
             ),
         )]);
-        m.insert(reg_path("."), reg_at(".", &r));
+        m.insert(reg_path("."), reg_in(".", &r));
         m
     };
     let g = Repo::new();
@@ -416,7 +416,7 @@ fn test_page_perturbation_flaws() {
             )];
             let reg = consuming(reg, &m_sheet());
             let mut files = module(&[("x", ARCHIVE)]);
-            files.insert(reg_path("."), reg_at(".", &reg));
+            files.insert(reg_path("."), reg_in(".", &reg));
             let g = Repo::new();
             let c = revisions(&g, &[module(&[]), files]);
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -468,7 +468,7 @@ fn test_page_perturbation_flaws() {
             "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -657,7 +657,7 @@ fn test_page_two_trackers() {
             "-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
         ),
     )]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -721,9 +721,9 @@ fn test_page_bad_link() {
         "x",
         "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     with_tests(&mut files, "pkg");
-    files.insert(reg_path("pkg"), reg_at("pkg", &other));
+    files.insert(reg_path("pkg"), reg_in(".", &other));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -762,7 +762,7 @@ fn test_page_bad_link() {
         "x",
         "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);

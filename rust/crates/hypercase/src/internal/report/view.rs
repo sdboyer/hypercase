@@ -10,7 +10,7 @@ use super::load::{
     CaseKey, InputKey, RefusedEntry, Revision, Snapshot, UnreadSet, load, read_registries,
     registered, unlisted_base, unread_base,
 };
-use super::report::{Located, corpus_root, locate, registries_of};
+use super::report::{Located, corpus_root, locate, names_none};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{
     FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
@@ -60,8 +60,7 @@ enum RevTree {
 }
 
 impl RevTree {
-    /// The tree, as [`corpus_root`], [`locate`] and [`read_registries`]
-    /// read it.
+    /// The tree, as [`corpus_root`] and [`read_registries`] read it.
     fn fs(&self) -> &dyn Fs {
         match self {
             RevTree::Commit(tree) => tree,
@@ -139,10 +138,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
     let mut unread: Option<UnreadSet> = None;
     for i in 0..revs.len() {
-        locs[i] = locate(fss[i], &root);
-        if !locs[i].ok {
-            continue;
-        }
+        locs[i] = locate(&root);
         match read_registries(VIEW_COMMAND, &revs[i], fss[i], &locs[i]) {
             Ok(d) => regs[i] = d,
             Err(err) if i < head && err.find::<UnreadSet>().is_some() => {
@@ -155,16 +151,16 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     if !registered(&regs[head]) {
         if head > 0 && (registered(&regs[0]) || unread.is_some()) {
             return Err(jenny::Error::new(format!(
-                "no registry is in {} at {}, though some are at {}, and the view shows the corpus at {}.\n{ADVICE}",
-                registries_of(&root),
+                "{} at {}, though some do at {}, and the view shows the corpus at {}.\n{ADVICE}",
+                names_none(&root),
                 rev.name,
                 revs[0].name,
                 rev.name
             )));
         }
         return Err(jenny::Error::new(format!(
-            "no registry is in {} at {}.\n{ADVICE}",
-            registries_of(&root),
+            "{} at {}.\n{ADVICE}",
+            names_none(&root),
             rev.name
         )));
     }
@@ -355,7 +351,7 @@ fn view_packages(
         let pkg = s.loc.at(g.package.dir());
         let mut p = view::Package {
             dir: pkg.clone(),
-            registry: s.loc.at(&g.path()),
+            registry: g.path(),
             format: g.registry.format,
             root_package: g.registry.root_package,
             codes: g.registry.codes,
@@ -581,7 +577,7 @@ fn view_tests(
         match &t.owner {
             Some(owner) => {
                 c.owner = s.loc.at(owner.package.dir());
-                c.registries = vec![s.loc.at(&owner.path())];
+                c.registries = vec![owner.path()];
                 codes.insert(t.id.clone(), owner.registry.codes);
             }
             None => {

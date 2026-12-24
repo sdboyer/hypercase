@@ -12,7 +12,7 @@ use super::{
     SetFailure, Suite, Type, TypeName, read_set,
 };
 use crate::archive::{InputId, TestId};
-use crate::internal::root::Harness;
+use crate::internal::root::{Harness, RepoDir};
 use crate::toolchain::{TEST_COMMAND, WORKSPACE};
 
 /// What the registries of one corpus root declare, merged once. Every rule
@@ -36,6 +36,9 @@ pub struct Declared {
     pub update_var: String,
     /// The registries, in their packages' order.
     pub regs: Vec<Reg>,
+    /// The corpus roots the repository's registries name, as [`Set::roots`]
+    /// gives them.
+    pub roots: Vec<RepoDir>,
     /// The flaws the registries list, by name, each once.
     pub flaws: Vec<Listed<Flaw>>,
     /// The properties the registries list, by name, each once.
@@ -507,15 +510,16 @@ pub enum DeclaredFailure {
     Disagree(Disagreements),
 }
 
-/// Reads the registries of the corpus root `dir`, a slash path in `fsys`,
-/// as [`read_set`] does, with writes in flight there or not, and merges
-/// them, as [`declare`] does. Go: ReadDeclared.
+/// Reads the registries of the corpus root `c`, a directory of the
+/// repository whose top is `fsys`'s root, as [`read_set`] does, with
+/// writes in flight there or not, and merges them, as [`declare`] does.
+/// Go: ReadDeclared.
 pub fn read_declared(
     fsys: &dyn Fs,
-    dir: &str,
+    c: &RepoDir,
     in_flight: bool,
 ) -> Result<Declared, DeclaredFailure> {
-    let s = read_set(fsys, dir, in_flight).map_err(DeclaredFailure::Set)?;
+    let s = read_set(fsys, c, in_flight).map_err(DeclaredFailure::Set)?;
     declare(s).map_err(DeclaredFailure::Disagree)
 }
 
@@ -556,6 +560,7 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
     let mut d = Declared {
         update_var,
         regs: s.regs,
+        roots: s.roots,
         ..Declared::default()
     };
     // The update's command, or, where no registry records the update

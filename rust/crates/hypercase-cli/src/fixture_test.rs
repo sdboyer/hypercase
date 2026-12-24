@@ -10,7 +10,7 @@ use hypercase::internal::registry::{
 };
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{mapped, reg_at, reg_path, with_tests};
+use crate::main_test::{mapped, reg_in, reg_path, with_tests};
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -170,9 +170,9 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
         (
-            format!("step09/{}", reg_path(".")),
-            reg_at(
-                ".",
+            reg_path("step09"),
+            reg_in(
+                "step09",
                 &Registry {
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                     root_package: true,
@@ -199,9 +199,9 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             codes.to_owned(),
         ),
         (
-            format!("step09/{}", reg_path("format")),
-            reg_at(
-                "format",
+            reg_path("step09/format"),
+            reg_in(
+                "step09",
                 &Registry {
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                     codes: true,
@@ -216,9 +216,9 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             ),
         ),
         (
-            format!("step09/{}", reg_path("cli")),
-            reg_at(
-                "cli",
+            reg_path("step09/cli"),
+            reg_in(
+                "step09",
                 &Registry {
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                     codes: true,

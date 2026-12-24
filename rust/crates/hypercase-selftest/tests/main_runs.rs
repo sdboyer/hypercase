@@ -84,15 +84,16 @@ fn registration() -> Registration {
     r
 }
 
-/// A new, empty directory, its path's links resolved, removed when
-/// dropped.
+/// A new directory, its path's links resolved, removed when dropped: the
+/// top of a git repository, as the .git directory it makes there makes it,
+/// since a run refuses a package in none.
 struct Sandbox(PathBuf);
 
 impl Sandbox {
     fn new() -> Sandbox {
         let dir = std::env::temp_dir().join(format!("hypercase-main-runs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("create the sandbox");
+        std::fs::create_dir_all(dir.join(".git")).expect("create the sandbox");
         Sandbox(std::fs::canonicalize(&dir).expect("resolve the sandbox's path"))
     }
 

@@ -601,7 +601,7 @@ func TestViews(t *testing.T) {
 		name := fmt.Sprintf("step%02d.html", k+1)
 		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
 		frames := p.find(func(n *node) bool { return n.name == "iframe" })
-		if !exists(t, filepath.Join(dir, "testdata", "hypercase")) {
+		if stepRegistry(t, k) == nil {
 			if len(frames) > 0 || p.byID("view") != nil {
 				t.Errorf("%s has a view, though %s has no corpus root", name, stepDir(k))
 			}
@@ -780,10 +780,14 @@ func TestFreshNames(t *testing.T) {
 }
 
 // stepRegistry returns the registry of the k'th step's package, counted
-// from 0, or nil where it has none.
+// from 0, at the top of the repository, or nil where it has none.
 func stepRegistry(t *testing.T, k int) *registry.Registry {
 	t.Helper()
-	name := filepath.Join(root, filepath.FromSlash(stepDir(k)), filepath.FromSlash(registry.PathOf(lang.Go, introot.RootHarness())))
+	pkg, err := introot.ParsePackage(stepDir(k))
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(root, filepath.FromSlash(registry.PathOf(lang.Go, pkg)))
 	if !exists(t, name) {
 		return nil
 	}

@@ -15,7 +15,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, m_sheet, module, module_registry, ok, reg_at, reg_path,
+    WORKSPACE_MANIFEST, consuming, m_sheet, module, module_registry, ok, reg_in, reg_path,
     revisions, type_name, with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
@@ -154,13 +154,13 @@ fn test_page_statements() {
             ..Registry::default()
         };
         let dir = if supplied { "." } else { "unsupplied" };
-        files.insert(reg_path(dir), reg_at(dir, &reg));
+        files.insert(reg_path(dir), reg_in(".", &reg));
     }
     // A test whose error.txt only A declares, where only A's registry
     // records Positions supplied.
     let moved = |positions: bool, outputs: Vec<Output>| {
-        reg_at(
-            "moved",
+        reg_in(
+            ".",
             &Registry {
                 update_var: "M_UPDATE_GOLDEN".to_owned(),
                 positions,
@@ -179,7 +179,7 @@ fn test_page_statements() {
     let mut at_a = module(&[]);
     at_a.insert(
         reg_path("."),
-        reg_at(".", &consuming(module_registry(), &sheet.r#type)),
+        reg_in(".", &consuming(module_registry(), &sheet.r#type)),
     );
     with_tests(&mut at_a, "moved");
     at_a.insert(
@@ -380,13 +380,13 @@ fn test_input_lines_kept() {
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
             (
                 reg_path("."),
-                reg_at(".", &consuming(supplied.clone(), &m_sheet())),
+                reg_in(".", &consuming(supplied.clone(), &m_sheet())),
             ),
             (
                 reg_path("p"),
-                reg_at("p", &consuming(unsupplied.clone(), &m_sheet())),
+                reg_in(".", &consuming(unsupplied.clone(), &m_sheet())),
             ),
-            (reg_path("q"), reg_at("q", &converter)),
+            (reg_path("q"), reg_in(".", &converter)),
             (
                 "testdata/csv/product.txtar".to_owned(),
                 format!(

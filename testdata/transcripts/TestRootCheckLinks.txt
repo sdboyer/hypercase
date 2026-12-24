@@ -384,8 +384,8 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip
-hypercase strip: testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none. Nothing was removed.
-Remove it, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.
+hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.
+Fix what failed, then run hypercase strip again.
 [exit 1]
 # testdata moves back, in place of the link
 $ go test  # strip-a
@@ -435,8 +435,8 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip
-hypercase strip: testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none. Nothing was removed.
-Remove it, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.
+hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.
+Fix what failed, then run hypercase strip again.
 [exit 1]
 # testdata moves back, in place of the link
 $ go test  # strip-a
@@ -486,8 +486,8 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip
-hypercase strip: testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none. Nothing was removed.
-Remove it, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.
+hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.
+Fix what failed, then run hypercase strip again.
 [exit 1]
 # testdata moves back, in place of the link
 $ go test  # strip-a
@@ -537,8 +537,8 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip
-hypercase strip: testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none. Nothing was removed.
-Remove it, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.
+hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.
+Fix what failed, then run hypercase strip again.
 [exit 1]
 # testdata moves back, in place of the link
 $ go test  # strip-a

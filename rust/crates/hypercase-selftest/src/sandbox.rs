@@ -44,7 +44,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use hypercase::archive::{self, Archive, Section};
-use hypercase::internal::root::{harness_of_file, parse_harness};
+use hypercase::internal::root::{GIT_ENTRY, package_of_file, parse_package};
 use hypercase::internal::{diff, gittest, osfs, registry};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
@@ -120,13 +120,13 @@ pub const PACKAGE_TEST_PATH: &str = "tests/corpus.rs";
 /// sandbox writes [`PACKAGE_TEST_PATH`] and a manifest in its place.
 const GO_TEST_FILE: (&str, &str) = ("corpus_test.go", "package fixture\n");
 
-/// Where Go's fixtures commit the registries of their Go harnesses, below
-/// a fixture's root, its corpus root. The sandbox writes each as the
-/// registry of the Rust harness in its place, in [`RUST_REGISTRIES`].
+/// Where Go's fixtures commit the registries of their Go packages, below
+/// a fixture's root, the top of its repository. The sandbox writes each as
+/// the registry of the Rust package in its place, in [`RUST_REGISTRIES`].
 const GO_REGISTRIES: &str = "testdata/hypercase/go/";
 
-/// Where the sandbox writes the Rust registries of a fixture's harnesses,
-/// each named as Go's of its harness is.
+/// Where the sandbox writes the Rust registries of a fixture's packages,
+/// each named as Go's of its package is.
 const RUST_REGISTRIES: &str = "testdata/hypercase/rust/";
 
 /// The fixtures with a harness of each language, each named with the
@@ -139,14 +139,14 @@ const RUST_REGISTRIES: &str = "testdata/hypercase/rust/";
 /// fixtureModules, which names the Go harness's directory.
 const APART: &[(&str, &str, &str)] = &[("langs-apart", "go", "rust")];
 
-/// The path, from the workspace root, of the Rust registry of the harness
+/// The path, from the workspace root, of the Rust registry of the package
 /// in `dir`, a path from the workspace root, where the workspace root is
-/// the corpus root: `""`, `.` and `./b` are paths as a package's directory
-/// is given. Go: goRegistry.
+/// the top of the repository: `""`, `.` and `./b` are paths as a package's
+/// directory is given. Go: goRegistry.
 pub fn rust_registry(dir: &str) -> String {
-    let h = parse_harness(&jenny::fs::clean(&format!("./{dir}")))
+    let pkg = parse_package(&jenny::fs::clean(&format!("./{dir}")))
         .unwrap_or_else(|e| panic!("{dir}: {e}"));
-    registry::path_of(toolchain::LANG.rust, &h)
+    registry::path_of(toolchain::LANG.rust, &pkg)
 }
 
 /// A package's manifest, for a package of the workspace below its root.
@@ -301,7 +301,8 @@ fn flat(s: &str) -> String {
 impl Sandbox {
     /// The sandbox of the test named `test`, as Go's testing names it, a
     /// copy of the fixture `fixture`, or empty for "", run by the child
-    /// `child`. Go: newSandbox.
+    /// `child`, and the top of a git repository, as the .git directory it
+    /// makes there makes it. Go: newSandbox.
     pub fn new(child: &str, test: &str, fixture: &str) -> Sandbox {
         static N: AtomicUsize = AtomicUsize::new(0);
         let base = std::env::temp_dir().join(format!(
@@ -312,7 +313,7 @@ impl Sandbox {
         ));
         let _ = std::fs::remove_dir_all(&base);
         let dir = base.join("sandbox");
-        mkdir_all(&dir);
+        mkdir_all(&dir.join(GIT_ENTRY));
         mkdir_all(&base.join("records"));
         // A message may name the sandbox by its path with symlinks
         // resolved, as on macOS, whose temp dirs are under /var, a link to
@@ -391,14 +392,14 @@ impl Sandbox {
             };
             let f = match f.strip_prefix(GO_REGISTRIES) {
                 Some(name) => {
-                    let mut h = harness_of_file(name)
+                    let mut pkg = package_of_file(name)
                         .unwrap_or_else(|| panic!("{rel}/{f} is no registry's file"));
                     if let Some((_, go, rust)) = apart
-                        && h.dir() == *go
+                        && pkg.dir() == *go
                     {
-                        h = parse_harness(rust).unwrap_or_else(|e| panic!("{e}"));
+                        pkg = parse_package(rust).unwrap_or_else(|e| panic!("{e}"));
                     }
-                    format!("{RUST_REGISTRIES}{}", h.file())
+                    format!("{RUST_REGISTRIES}{}", pkg.file())
                 }
                 None => f,
             };
@@ -647,14 +648,34 @@ impl Sandbox {
         });
     }
 
-    /// Removes a file in the sandbox, as a person's edit, and notes it. Go:
-    /// remove.
+    /// Removes a file in the sandbox, or an empty directory, as a person's
+    /// edit, and notes it. Go: remove.
     pub fn remove(&mut self, rel: &str, why: &str) {
-        std::fs::remove_file(self.path(rel)).unwrap_or_else(|e| panic!("removing {rel}: {e}"));
+        let p = self.path(rel);
+        let removed = if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
+            std::fs::remove_dir(&p)
+        } else {
+            std::fs::remove_file(&p)
+        };
+        removed.unwrap_or_else(|e| panic!("removing {rel}: {e}"));
         self.steps.push(Step::Remove {
             path: rel.to_owned(),
             why: why.to_owned(),
         });
+    }
+
+    /// Notes an error unless `reg`, a slash path from the sandbox's top, is
+    /// a registry that records the corpus root `root`. Go: namesRoot.
+    pub fn names_root(&mut self, reg: &str, root: &str) {
+        if !self.exists(reg) {
+            self.error(format!("the update wrote no registry {reg}"));
+            return;
+        }
+        let g = registry::parse(&self.read(reg)).unwrap_or_else(|err| panic!("{err}"));
+        let got = g.corpus_root.dir();
+        if got != root {
+            self.error(format!("{reg} records the corpus root {got}, want {root}"));
+        }
     }
 
     /// Whether a file is in the sandbox. Go: exists.
@@ -917,9 +938,9 @@ impl Sandbox {
     }
 
     /// Commits everything in the sandbox, in a repository it makes on the
-    /// first commit. Go: step 12's commit.
+    /// first commit, in the sandbox's .git. Go: step 12's commit.
     pub fn commit(&mut self, msg: &str) {
-        if !self.exists(".git") {
+        if !self.exists(".git/HEAD") {
             self.git(&["init", "-q", "-b", "main", "--object-format=sha1"]);
         }
         self.git(&["add", "-A"]);

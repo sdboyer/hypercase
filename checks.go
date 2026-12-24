@@ -388,7 +388,7 @@ func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string,
 	}
 	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
-	outside, _, err := walk.ArchivesOutside(td, covered)
+	outside, _, err := walk.ArchivesOutside(td, r.others, covered)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err
 	}

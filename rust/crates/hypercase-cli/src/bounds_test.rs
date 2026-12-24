@@ -11,7 +11,7 @@ use regex::Regex;
 
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, module_registry, ok, reg_at, reg_path, revisions, with_tests,
+    WORKSPACE_MANIFEST, module_registry, ok, reg_in, reg_path, revisions, with_tests,
 };
 use crate::page_test::{change, holds, lacks};
 
@@ -58,7 +58,7 @@ fn test_input_bounds() {
     for (i, rev) in revs.iter_mut().enumerate() {
         rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
         with_tests(rev, ".");
-        rev.insert(reg_path("."), reg_at(".", &module_registry()));
+        rev.insert(reg_path("."), reg_in(".", &module_registry()));
         let v = format!("{i}\n");
         for &c in &cases {
             let mut s = "An input.\n".to_owned();

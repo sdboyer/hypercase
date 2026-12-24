@@ -47,7 +47,7 @@ func TestInputBounds(t *testing.T) {
 	outputs := []string{"one.txt", "two.txt"}
 	var revs [2]map[string]string
 	for i := range 2 {
-		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", regPath("."): regAt(".", moduleRegistry())}
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", regPath("."): regIn(".", moduleRegistry())}
 		for _, c := range cases {
 			s := "An input.\n"
 			var ranges []revmap.Range

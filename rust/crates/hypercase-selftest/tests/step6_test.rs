@@ -751,7 +751,7 @@ fn test_converter_refusals() {
             ),
             (
                 "hypercase-dir",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory.",
+                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.",
             ),
             (
                 "type-twice",

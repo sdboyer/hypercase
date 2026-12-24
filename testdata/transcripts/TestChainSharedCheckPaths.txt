@@ -94,7 +94,7 @@ export resolve/go: through parse/go, import/go
 $ edit testdata/hypercase/go/b.json  # drop evaluate's path from export from b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -149,7 +149,7 @@ PASS
 $ edit testdata/hypercase/go/b.json  # give evaluate a second path from script in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -176,7 +176,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # give evaluate no paths in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -203,7 +203,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # list evaluate's paths in the other order from its corpora in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/export/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -230,7 +230,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # give evaluate a third path, from script, after its two in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/export/, testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -257,7 +257,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # name a converter b's registry doesn't list on evaluate's path from export, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -284,7 +284,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # record evaluate's values.txt with inputs no declaration states in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the suite evaluate declares the output values.txt with inputs "lines", where a registry records "func", "positions", "all" or "none".
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -311,7 +311,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # list the corpus check codes twice in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -338,7 +338,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # give b's registry no list of corpus checks, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -365,7 +365,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # drop the paths from export of the converters b uses, parse and resolve, from b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -392,7 +392,7 @@ FAIL
 $ edit testdata/hypercase/go/b.json  # name resolve on its own path from script in b's registry, by hand
 $ go test  # chain-a-paths
     testdata/hypercase/go/b.json can't be read: the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+        Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran

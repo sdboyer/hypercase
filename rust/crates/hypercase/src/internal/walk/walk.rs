@@ -15,11 +15,14 @@ use crate::internal::{osfs, root};
 use crate::toolchain::IGNORED_PREFIXES;
 
 /// Calls `file` with each file under `td`, a corpus root's `testdata/`, in
-/// lexical order. It knows no language. It passes over the corpus root's
-/// registries, `td`'s `hypercase/`, and over each directory below `td` that
-/// is another corpus root, as [`root::is_corpus_root_dir`] tells one: one
-/// with a `testdata/hypercase/` of its own. It returns the walk's error,
-/// which ends it.
+/// lexical order. It knows no language. It passes over `td`'s
+/// `hypercase/`, the repository's registries where the corpus root is the
+/// repository's top; over each directory in `others`, by its path on disk,
+/// the other corpus roots the repository's registries name; and over each
+/// directory below `td` with a `testdata/hypercase/` of its own, as
+/// [`root::has_registries`] tells one: the top of another repository, or
+/// of a copy of one, as each of hypercase's fixtures is. It returns the
+/// walk's error, which ends it.
 ///
 /// No file under a corpus root's `testdata/`, `td` included, is a symbolic
 /// link. It follows none: it returns, in the links, each one it reaches,
@@ -28,26 +31,40 @@ use crate::toolchain::IGNORED_PREFIXES;
 /// error is the second of the pair.
 pub fn testdata(
     td: &str,
+    others: &[String],
     file: &mut dyn FnMut(&str, &DirEntry),
 ) -> (Vec<String>, Option<jenny::Error>) {
-    walk_testdata(td, true, file)
+    walk_testdata(td, others, true, file)
+}
+
+/// The corpus roots among `roots`, the corpus roots of the repository
+/// whose top is `top`, on disk, other than `own`, each by its path on disk,
+/// as [`testdata`] takes them. Go: Others.
+pub fn others(top: &str, own: &root::RepoDir, roots: &[root::RepoDir]) -> Vec<String> {
+    roots
+        .iter()
+        .filter(|c| *c != own)
+        .map(|c| jenny::fs::join(&[top, c.dir()]))
+        .collect()
 }
 
 /// Each symbolic link under `dir`, `dir` included, and the walk's error,
 /// which ends it. It follows none, and passes over no directory: an update
-/// writes in a corpus root's `testdata/hypercase/` and in each corpus's
-/// directory, which may be another corpus root, and a run reads a corpus's
-/// directory whole, so each refuses a link anywhere under the directory it
-/// writes in or reads. Go: Links, which returns the links found before an
-/// error with the error; here the error is the second of the pair.
+/// writes in the repository's `testdata/hypercase/` and in each corpus's
+/// directory, which may have another corpus root in it, and a run reads a
+/// corpus's directory whole, so each refuses a link anywhere under the
+/// directory it writes in or reads. Go: Links, which returns the links
+/// found before an error with the error; here the error is the second of
+/// the pair.
 pub fn links(dir: &str) -> (Vec<String>, Option<jenny::Error>) {
-    walk_testdata(dir, false, &mut |_, _| {})
+    walk_testdata(dir, &[], false, &mut |_, _| {})
 }
 
-/// Walks `td` for [`testdata`], or for [`links`], where `pass` is false and
-/// it passes over no directory. Go: walkTestdata.
+/// Walks `td` for [`testdata`], passing over `others`, or for [`links`],
+/// where `pass` is false and it passes over no directory. Go: walkTestdata.
 fn walk_testdata(
     td: &str,
+    others: &[String],
     pass: bool,
     file: &mut dyn FnMut(&str, &DirEntry),
 ) -> (Vec<String>, Option<jenny::Error>) {
@@ -63,7 +80,10 @@ fn walk_testdata(
             return Ok(Step::Continue);
         }
         if d.is_dir() {
-            if pass && (p == registries || p != td && root::is_corpus_root_dir(p)) {
+            if pass
+                && (p == registries
+                    || p != td && (others.iter().any(|o| o == p) || root::has_registries(p)))
+            {
                 return Ok(Step::SkipDir);
             }
             return Ok(Step::Continue);
@@ -76,20 +96,21 @@ fn walk_testdata(
 }
 
 /// Each file under `td`, a corpus root's `testdata/`, that [`testdata`]
-/// reaches and whose name [`root::archive_name`] takes as an archive's, but
-/// those in the directory of one of `corpora`, by its name, or below it: an
-/// archive directly in `td`, or in a directory of no corpus among them.
-/// They come in the walk's order. It returns what [`testdata`] returns
-/// besides: each symbolic link it reaches, and the walk's error. It is the
-/// one rule of which archives lie outside a set of corpora, which the
-/// root-package check, `hypercase strip` and a hypothesis's hint share. Go:
-/// ArchivesOutside.
+/// reaches, passing over `others`, and whose name [`root::archive_name`]
+/// takes as an archive's, but those in the directory of one of `corpora`,
+/// by its name, or below it: an archive directly in `td`, or in a directory
+/// of no corpus among them. They come in the walk's order. It returns what
+/// [`testdata`] returns besides: each symbolic link it reaches, and the
+/// walk's error. It is the one rule of which archives lie outside a set of
+/// corpora, which the root-package check, `hypercase strip` and a
+/// hypothesis's hint share. Go: ArchivesOutside.
 pub fn archives_outside(
     td: &str,
+    others: &[String],
     corpora: &BTreeSet<String>,
 ) -> (Vec<String>, Vec<String>, Option<jenny::Error>) {
     let mut archives = Vec::new();
-    let (links, err) = testdata(td, &mut |p, d| {
+    let (links, err) = testdata(td, others, &mut |p, d| {
         let dir = jenny::fs::dir(&root::rel(td, p));
         let (top, _) = dir.split_once('/').unwrap_or((&dir, ""));
         if root::archive_name(d.name()).is_some() && (dir == "." || !corpora.contains(top)) {
@@ -240,7 +261,7 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
     if !valid_corpus_dir(parts[0]) {
         return e(
             format!(
-                "testdata/{}/ holds {}, so no corpus has the directory",
+                "testdata/{}/ is reserved for {}, so no corpus has the directory",
                 parts[0],
                 reserved_for(parts[0])
             ),

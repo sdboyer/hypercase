@@ -102,9 +102,9 @@ pub const GIT_ENTRY: &str = ".git";
 /// its slash path from there, `rel`, so that a reader of [`osfs::dir_fs`]
 /// of `top` reads what a reader of the repository's tree reads, and nothing
 /// above it. The top is the nearest directory, from `dir` upward, with a
-/// [`GIT_ENTRY`]. Where none has one, no reader reads `dir` from a
-/// repository's tree, and `top` is the root of its volume, as [`on_disk`]
-/// gives it. Go: RepoOnDisk.
+/// [`GIT_ENTRY`]. Where none has one, it is a [`NoRepoError`]: a
+/// repository's registries are at its top, so a directory in none has none.
+/// Go: RepoOnDisk.
 pub fn repo_on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
     let (vol, rel) = on_disk(dir)?;
     let mut d = rel.clone();
@@ -119,60 +119,123 @@ pub fn repo_on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
             Err(err) => return Err(err),
         }
         if d == "." {
-            return Ok((vol, rel));
+            return Err(NoRepoError {
+                dir: jenny::fs::join(&[&vol, &rel]),
+            }
+            .into());
         }
         d = jenny::fs::dir(&d);
     }
 }
 
-/// The directory of a corpus root's registries, relative to the corpus
-/// root: `testdata/hypercase/`, [`TESTDATA`] and
+/// A directory that is in no git repository, as [`repo_on_disk`] finds
+/// one: none from it upward has a [`GIT_ENTRY`]. Go: NoRepoError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoRepoError {
+    /// The directory, on disk.
+    pub dir: String,
+}
+
+/// Go: `*NoRepoError`'s Error method.
+impl fmt::Display for NoRepoError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "no directory, from {} upward, has a .git, so it is in no git repository",
+            self.dir
+        )
+    }
+}
+
+impl StdError for NoRepoError {}
+
+impl From<NoRepoError> for jenny::Error {
+    fn from(e: NoRepoError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The directory of a repository's registries, relative to its top:
+/// `testdata/hypercase/`, [`TESTDATA`] and
 /// [`REGISTRIES_DIR`](crate::archive::REGISTRIES_DIR). It has a directory
 /// for each language, named by it, of the registries of that language's
-/// harnesses over the corpus root, each named by its harness, as
-/// [`Harness::file`] names it. Go: Registries.
+/// packages in the repository, each named by its package, as
+/// [`RepoDir::file`] names it. Go: Registries.
 pub const REGISTRIES: &str = "testdata/hypercase";
 
-/// Whether `dir`, a slash path in `fsys`, is a corpus root: its
-/// `testdata/hypercase/` is a directory, as [`Fs::stat`] tells one. Each
-/// command finds its corpus root by it, and the archive walk passes over
-/// each directory below a corpus root's `testdata/` that is one. Go:
-/// IsCorpusRoot.
-pub fn is_corpus_root(fsys: &dyn Fs, dir: &str) -> bool {
+/// Whether `dir`, on disk, has a `testdata/hypercase/` of its own, a
+/// directory, as [`Fs::stat`] tells one: it is the top of a repository, or
+/// of a copy of one, as each of hypercase's fixtures is, so the archive
+/// walk passes over it. Go: HasRegistries.
+pub fn has_registries(dir: &str) -> bool {
+    registries_in(&osfs::dir_fs(dir), ".")
+}
+
+/// Whether `dir`, a slash path in `fsys`, has a `testdata/hypercase/` of its
+/// own, a directory, as [`Fs::stat`] tells one. Go: hasRegistries.
+fn registries_in(fsys: &dyn Fs, dir: &str) -> bool {
     fsys.stat(&jenny::fs::join(&[dir, REGISTRIES]))
         .is_ok_and(|fi| fi.is_dir())
 }
 
-/// Whether `dir`, on disk, is a corpus root, by [`is_corpus_root`]. Go:
-/// IsCorpusRootDir.
-pub fn is_corpus_root_dir(dir: &str) -> bool {
-    is_corpus_root(&osfs::dir_fs(dir), ".")
-}
-
-/// The corpus root of `dir`, a slash path in `fsys`: the nearest
-/// directory, from `dir` upward, that is one, by [`is_corpus_root`]. It is
-/// `None` where none is. Go: FindCorpusRoot, whose `ok` is false where
-/// this is `None`.
-pub fn find_corpus_root(fsys: &dyn Fs, dir: &str) -> Option<String> {
-    let mut d = dir.to_owned();
+/// The corpus root of `dir`, a directory's path from the repository's
+/// top: the nearest directory, from `dir` upward, among `roots`, the
+/// corpus roots the repository's registries name, as every command finds
+/// its corpus root. It is `None` where none is. `fsys` is the repository's
+/// tree, from its top. Climbing, it stops at a directory below the top with
+/// a `testdata/hypercase/` of its own in `fsys`, the top of another
+/// repository or of a copy of one, which the archive walk passes over, and
+/// returns an [`OtherTopError`] naming it. Go: NearestRoot, whose `ok` is
+/// false where this is `None`.
+pub fn nearest_root(
+    fsys: &dyn Fs,
+    roots: &[RepoDir],
+    dir: &RepoDir,
+) -> Result<Option<RepoDir>, OtherTopError> {
+    let mut d = dir.dir.clone();
     loop {
-        if is_corpus_root(fsys, &d) {
-            return Some(d);
+        if d != "." && registries_in(fsys, &d) {
+            return Err(OtherTopError {
+                dir: RepoDir { dir: d },
+            });
+        }
+        if let Some(c) = roots.iter().find(|c| c.dir == d) {
+            return Ok(Some(c.clone()));
         }
         if d == "." {
-            return None;
+            return Ok(None);
         }
         d = jenny::fs::dir(&d);
     }
 }
 
-/// The corpus root of `dir`, on disk: [`find_corpus_root`] over the
-/// volume's root, so the disk and a tree share it. The corpus root is an
-/// absolute path, and `None` says none is. Go: CorpusRootOf, whose `ok`
-/// is false where this is `None`.
-pub fn corpus_root_of(dir: &str) -> Result<Option<String>, jenny::Error> {
-    let (top, rel) = on_disk(dir)?;
-    Ok(find_corpus_root(&osfs::dir_fs(&top), &rel).map(|c| jenny::fs::join(&[&top, &c])))
+/// A directory below a repository's top with a `testdata/hypercase/` of its
+/// own, as [`nearest_root`] meets one: the top of another repository, or of
+/// a copy of one, as each of hypercase's fixtures is, which no corpus root of
+/// the repository has in it. Go: OtherTopError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OtherTopError {
+    /// The directory, from the repository's top.
+    pub dir: RepoDir,
+}
+
+/// Go: `*OtherTopError`'s Error method.
+impl fmt::Display for OtherTopError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} has a {REGISTRIES}/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it",
+            self.dir
+        )
+    }
+}
+
+impl StdError for OtherTopError {}
+
+impl From<OtherTopError> for jenny::Error {
+    fn from(e: OtherTopError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
 }
 
 /// Whether `s` is a clean slash path relative to a directory: `.`, for the
@@ -189,74 +252,143 @@ fn up(s: &str) -> usize {
     s.split('/').take_while(|e| *e == "..").count()
 }
 
-/// What the name of a registry's file writes for each `/` of its harness's
+/// What the name of a registry's file writes for each `/` of its package's
 /// path. Go: fileSep.
 const FILE_SEP: &str = "~";
 
 /// What ends the name of a registry's file. Go: registryExt.
 const REGISTRY_EXT: &str = ".json";
 
-/// A harness's directory, where the code that registers with hypercase is,
-/// as a slash path from the harness's corpus root: `.` for the corpus root
-/// itself, and one that starts with `..` for a directory outside it. A
-/// registry records it, and its file is named by it. Only
-/// [`parse_harness`], [`harness_of_file`], [`root_harness`] and decoding
-/// make one. The default Harness is none. Go: Harness.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Harness {
+/// A directory of a repository, as a slash path from the repository's top:
+/// `.` for the top itself, and never one that starts with `..`, since
+/// nothing above the top is the repository's. A registry records its
+/// corpus root as one, and its file is named by its package's. Only
+/// [`parse_repo_dir`], [`parse_package`], [`package_of_file`],
+/// [`top_dir`] and decoding make one. The default RepoDir is none. Go:
+/// RepoDir.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RepoDir {
     dir: String,
 }
 
-/// The harness that is its corpus root, `.`. Go: RootHarness.
-pub fn root_harness() -> Harness {
-    Harness {
+/// The repository's top, `.`. Go: TopDir.
+pub fn top_dir() -> RepoDir {
+    RepoDir {
         dir: ".".to_owned(),
     }
 }
 
-/// The harness directory `s`, a slash path from the corpus root, or why it
-/// is none: `s` is a clean path, as [`rel_path`] says, with no `~`, which
-/// the name of the harness's registry's file writes for each `/`. Go:
-/// ParseHarness.
-pub fn parse_harness(s: &str) -> Result<Harness, jenny::Error> {
-    if !rel_path(s) {
+/// The directory `s`, a slash path from the repository's top, or why it is
+/// none: `s` is a clean path, as [`rel_path`] says, that doesn't start
+/// with `..`. Go: ParseRepoDir.
+pub fn parse_repo_dir(s: &str) -> Result<RepoDir, jenny::Error> {
+    if !rel_path(s) || up(s) > 0 {
         return Err(jenny::Error::new(format!(
-            "{} is no clean slash path from the corpus root, such as cmd/sheet or ../go",
+            "{} is no clean slash path from the repository's top, such as walkthrough/sheets or .",
             quote(s)
         )));
     }
+    Ok(RepoDir { dir: s.to_owned() })
+}
+
+/// The package directory `s`, a slash path from the repository's top, or
+/// why no registry's file can be named by it: `s` is a directory
+/// [`parse_repo_dir`] accepts, with no `~`, which the name of a registry's
+/// file writes for each `/`. Go: ParsePackage.
+pub fn parse_package(s: &str) -> Result<RepoDir, jenny::Error> {
+    let d = parse_repo_dir(s)?;
     if s.contains(FILE_SEP) {
         return Err(jenny::Error::new(format!(
             "{} has a {FILE_SEP}, which the name of a registry's file writes for each /",
             quote(s)
         )));
     }
-    Ok(Harness { dir: s.to_owned() })
+    Ok(d)
 }
 
-/// The harness whose registry's file is named `name`, as [`Harness::file`]
-/// names it, or `None` where `name` is the file of none. Go:
-/// HarnessOfFile, whose `ok` is false where this is `None`.
-pub fn harness_of_file(name: &str) -> Option<Harness> {
+/// The package whose registry's file is named `name`, as
+/// [`RepoDir::file`] names it, or `None` where `name` is the file of none.
+/// Go: PackageOfFile, whose `ok` is false where this is `None`.
+pub fn package_of_file(name: &str) -> Option<RepoDir> {
     let stem = name.strip_suffix(REGISTRY_EXT)?;
-    parse_harness(&stem.replace(FILE_SEP, "/")).ok()
+    parse_package(&stem.replace(FILE_SEP, "/")).ok()
 }
 
-/// How a registry's file is named, as [`Harness::file`] names it, with
+/// How a registry's file is named, as [`RepoDir::file`] names it, with
 /// [`FILE_SEP`] and [`REGISTRY_EXT`]. Go: FileRule.
-pub const FILE_RULE: &str = "its harness's path from the corpus root, each / written ~, then .json";
+pub const FILE_RULE: &str =
+    "its package's path from the repository's top, each / written ~, then .json";
+
+impl RepoDir {
+    /// The directory, a slash path from the repository's top. Go: Dir.
+    pub fn dir(&self) -> &str {
+        &self.dir
+    }
+
+    /// The name of the registry's file of the package in the directory: its
+    /// path from the repository's top, each `/` written `~`, then `.json`,
+    /// as `..json` for the top's own package and `cmd~sheet.json` for
+    /// `cmd/sheet`. Go: File.
+    pub fn file(&self) -> String {
+        format!("{}{REGISTRY_EXT}", self.dir.replace('/', FILE_SEP))
+    }
+}
+
+/// The directory, as [`RepoDir::dir`] gives it. Go: String.
+impl fmt::Display for RepoDir {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.dir)
+    }
+}
+
+/// The directory, a slash path from the repository's top. Go: MarshalText.
+impl Serialize for RepoDir {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.dir)
+    }
+}
+
+/// The directory a string names, by [`parse_repo_dir`]; a string that
+/// names none is refused. Null decodes as none, the default RepoDir, as
+/// Go's decoding leaves a RepoDir it reads null into. Go: UnmarshalText.
+impl<'de> Deserialize<'de> for RepoDir {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<RepoDir, D::Error> {
+        match Option::<String>::deserialize(d)? {
+            None => Ok(RepoDir::default()),
+            Some(s) => parse_repo_dir(&s).map_err(serde::de::Error::custom),
+        }
+    }
+}
+
+/// A harness's directory, where the code that registers with hypercase is,
+/// as a slash path from the harness's corpus root: `.` for the corpus root
+/// itself, and one that starts with `..` for a directory outside it. A
+/// reader names a registry's package by it. Only [`harness_of`] makes one.
+/// The default Harness is none. Go: Harness.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Harness {
+    dir: String,
+}
+
+/// The harness of the package `pkg` over the corpus root `c`, both
+/// directories of one repository: `pkg`'s path from `c`. Go: HarnessOf.
+pub fn harness_of(c: &RepoDir, pkg: &RepoDir) -> Harness {
+    let (from, to) = (names(&c.dir), names(&pkg.dir));
+    let n = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut elems = vec![".."; from.len() - n];
+    elems.extend_from_slice(&to[n..]);
+    let dir = if elems.is_empty() {
+        ".".to_owned()
+    } else {
+        elems.join("/")
+    };
+    Harness { dir }
+}
 
 impl Harness {
     /// The harness's directory, a slash path from the corpus root. Go: Dir.
     pub fn dir(&self) -> &str {
         &self.dir
-    }
-
-    /// The name of the harness's registry's file: its path from the corpus
-    /// root, each `/` written `~`, then `.json`, as `..json` for the corpus
-    /// root's own and `cmd~sheet.json` for `cmd/sheet`. Go: File.
-    pub fn file(&self) -> String {
-        format!("{}{REGISTRY_EXT}", self.dir.replace('/', FILE_SEP))
     }
 
     /// How many directories above the corpus root the harness's path
@@ -276,27 +408,6 @@ impl Harness {
 impl fmt::Display for Harness {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.dir)
-    }
-}
-
-/// The harness's directory, a slash path from the corpus root. Go:
-/// MarshalText.
-impl Serialize for Harness {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&self.dir)
-    }
-}
-
-/// The harness directory a string names, by [`parse_harness`]; a string
-/// that names none is refused. Null decodes as none, the default Harness,
-/// as Go's decoding leaves a Harness it reads null into. Go:
-/// UnmarshalText.
-impl<'de> Deserialize<'de> for Harness {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Harness, D::Error> {
-        match Option::<String>::deserialize(d)? {
-            None => Ok(Harness::default()),
-            Some(s) => parse_harness(&s).map_err(serde::de::Error::custom),
-        }
     }
 }
 
@@ -1073,12 +1184,6 @@ impl CorpusRoot {
     /// a slash path from the workspace root.
     pub fn corpus(&self, dir: &str) -> String {
         jenny::fs::join(&[&self.dir, &corpus(dir)])
-    }
-
-    /// The directory of the corpus root's registries, `testdata/hypercase/`
-    /// under it, a slash path from the workspace root. Go: Registries.
-    pub fn registries(&self) -> String {
-        jenny::fs::join(&[&self.dir, REGISTRIES])
     }
 
     /// The path of an archive, `testdata/<corpus>/<name>.txtar` under the

@@ -437,7 +437,7 @@ func TestConverterRefusals(t *testing.T) {
 		{"converter-stdout", "panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"converter-bad-name", `panic: hypercase: the converter name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory."},
-		{"hypercase-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory."},
+		{"hypercase-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
 		{"type-two-dirs", "panic: hypercase: the corpus type hypercase_test.Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration."},
 		{"dir-twice", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them."},

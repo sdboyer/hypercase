@@ -1,6 +1,6 @@
 {
-  "format": 19,
-  "harness": ".",
+  "format": 20,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
@@ -28,7 +28,7 @@
     },
     {
       "dir": "module",
-      "description": "A Go module's directory tree, under in/module/: its go.mod, the test files that make its packages, the registries under its corpus roots, and any module nested in it.",
+      "description": "A Go module's directory tree, under in/module/, the top of a git repository: its go.mod, the test files that make its packages, its registries in its testdata/hypercase/, and any module nested in it.",
       "type": {
         "spelling": "hypercase_test.ModuleTree",
         "path": "github.com/sdboyer/hypercase_test.ModuleTree"
@@ -36,7 +36,7 @@
       "perturbations": [
         {
           "name": "in-testdata",
-          "description": "Every file of the tree but its go.mod moved under testdata/, a directory go test ./... skips.",
+          "description": "Every file of the tree but its go.mod and its registries moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [
             "skipped-package"
           ],
@@ -46,7 +46,7 @@
         },
         {
           "name": "nested-module",
-          "description": "Every file of the tree but its go.mod moved under inner/, with a go.mod of its own, so they make a module nested in the tree's.",
+          "description": "Every file of the tree but its go.mod and its registries moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [],
           "keeps": [
             "skipped-package"
@@ -56,7 +56,7 @@
         },
         {
           "name": "underscored",
-          "description": "Every file of the tree but its go.mod moved under _x/, a directory go test ./... skips.",
+          "description": "Every file of the tree but its go.mod and its registries moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [
             "skipped-package"
           ],
@@ -80,7 +80,7 @@
   "suites": [
     {
       "name": "corpus-roots",
-      "description": "For each registry under a corpus root's testdata/hypercase/ in the tree, whether the readers of the corpus root take it, where the run of its harness's package, passing the corpus root to hypercase.Root, would write it, and the corpus root a command run in the harness's directory finds. It fails where the readers take a registry the run would write elsewhere.",
+      "description": "For each registry in the tree's testdata/hypercase/, whether the readers of the corpus root it names take it, where the run of its package, passing the corpus root to hypercase.Root, would write it, and the corpus root a command run in the package's directory finds. It fails where the readers take a registry the run would write elsewhere.",
       "consumes": {
         "spelling": "hypercase_test.ModuleTree",
         "path": "github.com/sdboyer/hypercase_test.ModuleTree"
@@ -98,7 +98,7 @@
       "outputs": [
         {
           "pattern": "registries.txt",
-          "description": "Each registry under a corpus root of the tree, whether the readers take it, or why they refuse it, where the run of its harness would write it, or why it writes none, and the corpus root a command run in the harness's directory finds.",
+          "description": "Each registry of the tree, the corpus root it names, or why that can't be told, whether the readers take it, or why they refuse it, where the run of its package would write it, or why it writes none, and the corpus root a command run in the package's directory finds.",
           "inputs": "all"
         }
       ],
@@ -173,7 +173,7 @@
     },
     {
       "name": "packages",
-      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would take a package there, and, over its module root and each corpus root at or above it, where the run writes the package's registry and whether the readers of that corpus root take a registry written there. It fails where the run takes a package with a test file whose registry the readers refuse. The readers know no language, so they take registries of directories the run refuses too.",
+      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would take a package there, and, over its module root and each corpus root at or above it that a registry of the tree names, where the run writes the package's registry and whether the readers of that corpus root take a registry written there. It fails where the run takes a package with a test file whose registry the readers refuse. The readers know no language, so they take registries of directories the run refuses too.",
       "consumes": {
         "spelling": "hypercase_test.ModuleTree",
         "path": "github.com/sdboyer/hypercase_test.ModuleTree"

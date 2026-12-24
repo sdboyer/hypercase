@@ -2186,9 +2186,15 @@ func TestCrossCheckSigns(t *testing.T) {
 			}).join(' ');
 		})()`)
 	}
+	// open opens an input's variants with a click in the page's script, as
+	// point points with a mouseover in it. A click of Chrome's pointer
+	// would leave the pointer over the button, and when Chrome next
+	// updates what is under the pointer, at a time of its own, the page
+	// gets a mouseover of the button, which takes away the outline that
+	// point or a focus has just made.
 	open := func(archive string) {
 		k, _ := json.Marshal(archive)
-		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+		eval[bool](t, ctx, `(document.querySelector(`+jsString(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)+`).click(), true)`)
 	}
 	for _, tt := range []struct {
 		what, archive string

@@ -1310,7 +1310,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	// findings stay as they were.
 	refused := func(why string) {
 		s.fails(s.normal("chain-a-paths"),
-			"testdata/hypercase/go/b.json can't be read: "+why+".\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.",
+			"testdata/hypercase/go/b.json can't be read: "+why+".\nRun the update of the go package in b to write it.",
 			refusedCheck("paths"))
 		s.same(findings, []byte(want))
 	}

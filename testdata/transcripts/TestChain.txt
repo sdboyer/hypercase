@@ -332,8 +332,8 @@ passed
 the export makes no output of evaluate
 $ cat testdata/hypercase/go/..json
 {
-  "format": 19,
-  "harness": ".",
+  "format": 20,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

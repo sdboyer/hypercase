@@ -475,15 +475,12 @@ pub(super) fn read_registries(
         jenny::Error::typed(UnreadSet {
             cmd: cmd.to_owned(),
             rev: rev.clone(),
-            loc: loc.clone(),
             errs,
             disagreements,
             unchecked,
         })
     };
-    // A located corpus root is one whose testdata/hypercase/ the tree
-    // states, so its path is UTF-8.
-    match registry::read_declared(tree, &String::from_utf8_lossy(&loc.path), false) {
+    match registry::read_declared(tree, &loc.dir, false) {
         Ok(d) => {
             let unchecked = d.unchecked();
             if unchecked.is_empty() {
@@ -503,10 +500,10 @@ pub(super) fn read_registries(
     }
 }
 
-/// The Go registries of harnesses, each by its directory, merged as
-/// [`registry::declare`] merges them, in the order of their directories.
-/// Go: declare, of view_test.go, which the tests that load a snapshot load
-/// from.
+/// The Go registries of packages, each by its directory under the corpus
+/// root at the top of the repository, merged as [`registry::declare`]
+/// merges them, in the order of their directories. Go: declare, of
+/// view_test.go, which the tests that load a snapshot load from.
 #[cfg(test)]
 pub(super) fn declare(regs: Vec<(&str, registry::Registry)>) -> registry::Declared {
     let regs: BTreeMap<&str, registry::Registry> = regs.into_iter().collect();
@@ -521,16 +518,24 @@ pub(super) fn declare(regs: Vec<(&str, registry::Registry)>) -> registry::Declar
 /// Go: declareRegs, of view_test.go.
 #[cfg(test)]
 pub(super) fn declare_regs(regs: Vec<registry::Reg>) -> registry::Declared {
-    registry::declare(registry::Set { regs }).unwrap_or_else(|err| panic!("{err}"))
+    registry::declare(registry::Set {
+        regs,
+        roots: Vec::new(),
+    })
+    .unwrap_or_else(|err| panic!("{err}"))
 }
 
-/// The registry `g`, of the language `lang`, of the harness `dir`. Go: a
-/// registry.Reg of view_test.go, with harnessAt's harness.
+/// The registry `g` of the package of the language `lang` in `dir`, under
+/// the corpus root at the top of the repository. Go: regAt, of
+/// view_test.go.
 #[cfg(test)]
 pub(super) fn reg_at(lang: &str, dir: &str, g: registry::Registry) -> registry::Reg {
+    use crate::internal::root::{harness_of, parse_package, top_dir};
+    let pkg = parse_package(dir).unwrap_or_else(|err| panic!("{err}"));
     registry::Reg {
         lang: lang.to_owned(),
-        package: crate::internal::root::parse_harness(dir).unwrap_or_else(|err| panic!("{err}")),
+        package: harness_of(&top_dir(), &pkg),
+        dir: pkg,
         registry: std::rc::Rc::new(g),
     }
 }
@@ -549,7 +554,6 @@ pub(super) fn registered(d: &registry::Declared) -> bool {
 pub(super) struct UnreadSet {
     pub(super) cmd: String,
     pub(super) rev: Rev,
-    pub(super) loc: Located,
     pub(super) errs: Vec<SetError>,
     pub(super) disagreements: Vec<Disagreement>,
     pub(super) unchecked: Vec<RootCheckError>,
@@ -561,7 +565,7 @@ impl UnreadSet {
     /// root-package check. Go: path.
     pub(super) fn path(&self) -> String {
         match self.errs.first() {
-            Some(se) => self.loc.at(&se.path),
+            Some(se) => se.path.clone(),
             None => String::new(),
         }
     }
@@ -575,7 +579,7 @@ impl fmt::Display for UnreadSet {
         let mut msgs: Vec<String> = self
             .errs
             .iter()
-            .map(|se| unreadable(&self.cmd, &self.loc.at(&se.path), &self.rev, &se.why).to_string())
+            .map(|se| unreadable(&self.cmd, &se.path, &self.rev, &se.why).to_string())
             .collect();
         for d in &self.disagreements {
             msgs.push(format!(
@@ -620,7 +624,7 @@ pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
     let whats: Vec<String> = e
         .errs
         .iter()
-        .map(|se| refusal(&e.loc.at(&se.path), &e.rev, &se.why))
+        .map(|se| refusal(&se.path, &e.rev, &se.why))
         .collect();
     format!("{}. {shows}", whats.join("; "))
 }
@@ -734,7 +738,7 @@ pub(super) fn load(
         cmd,
         compares,
         rev: rev.clone(),
-        root: loc.path.clone(),
+        root: loc.dir.dir().as_bytes().to_vec(),
         loc: loc.clone(),
         declared: registry::Declared::default(),
         links: Vec::new(),
@@ -764,7 +768,7 @@ pub(super) fn load(
     for g in &d.regs {
         s.links.extend(g.registry.issue_links.iter().cloned());
         for l in &g.registry.issue_links {
-            let p = loc.at(&g.path());
+            let p = g.path();
             let regs = s.link_regs.entry(l.pattern.clone()).or_default();
             if !regs.contains(&p) {
                 regs.push(p);

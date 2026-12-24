@@ -1,0 +1,137 @@
+{
+  "format": 20,
+  "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step06",
+  "testFiles": [
+    "tests/[^.]*.rs",
+    "tests/[^.]*/main.rs"
+  ],
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    },
+    {
+      "name": "dangling",
+      "description": "Some formula refers to a cell the sheet doesn't have."
+    },
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "sheet",
+      "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [
+    {
+      "name": "parse",
+      "description": "Parses every cell.",
+      "input": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
+      "product": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "The cell that is neither a number nor a formula.",
+          "inputs": "positions"
+        }
+      ],
+      "productFiles": []
+    },
+    {
+      "name": "resolve",
+      "description": "Orders the cells so that each comes after the cells it refers to.",
+      "input": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
+      "product": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": [
+            "parse"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "The cycle, or the reference to a missing cell.",
+          "inputs": "positions"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": [
+            "resolve",
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

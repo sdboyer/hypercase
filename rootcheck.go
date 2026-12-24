@@ -82,7 +82,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 	undeclared := map[string]bool{}       // directories, relative to td
 	linked := false
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {
-		outside, links, err := walk.ArchivesOutside(td, declared)
+		outside, links, err := walk.ArchivesOutside(td, r.others, declared)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(td), err)
 		}

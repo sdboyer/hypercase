@@ -30,6 +30,9 @@ type Declared struct {
 	UpdateVar string
 	// Regs are the registries, in their packages' order.
 	Regs []Reg
+	// Roots are the corpus roots the repository's registries name, as
+	// [Set.Roots] gives them.
+	Roots []root.RepoDir
 	// Flaws and Properties are the flaws and properties the registries
 	// list, by name, each once.
 	Flaws      []Listed[Flaw]
@@ -399,12 +402,12 @@ func (es Disagreements) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// ReadDeclared reads the registries of the corpus root dir, a slash path
-// in fsys, as ReadSet does, with writes in flight there or not, and merges
-// them, as Declare does. Its error is ReadSet's, or the Disagreements
-// Declare finds.
-func ReadDeclared(fsys fs.FS, dir string, inFlight bool) (*Declared, error) {
-	s, err := ReadSet(fsys, dir, inFlight)
+// ReadDeclared reads the registries of the corpus root c, a directory of
+// the repository whose top is fsys's root, as ReadSet does, with writes in
+// flight there or not, and merges them, as Declare does. Its error is
+// ReadSet's, or the Disagreements Declare finds.
+func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) {
+	s, err := ReadSet(fsys, c, inFlight)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +439,7 @@ func Declare(s *Set) (*Declared, error) {
 	if e := updateVars(s.Regs); e != nil {
 		return nil, Disagreements{e}
 	}
-	d := &Declared{Regs: s.Regs, tests: map[archive.TestID]int{}, corpora: map[string]int{}, types: map[typeKey]int{}}
+	d := &Declared{Regs: s.Regs, Roots: s.Roots, tests: map[archive.TestID]int{}, corpora: map[string]int{}, types: map[typeKey]int{}}
 	for _, g := range s.Regs {
 		if d.UpdateVar == "" {
 			d.UpdateVar = g.Registry.UpdateVar

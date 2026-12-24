@@ -6,11 +6,12 @@
 //! crates/hypercase/walkthrough/sheets/tutorial/stepNN, every file under a
 //! testdata/ directory is the file of Go's toy at its path, under the Go
 //! tree's walkthrough/sheets/, as the rewrite table rewrites it, and the
-//! step has no other. A registry of the toy is in Rust's directory of them,
-//! where Go's toy has the registry of the same name in Go's. So the toy's
-//! corpus tests, which compare what each case and each package gives with
-//! those files, pass on Go's goldens, and an update of the toy that changes
-//! one fails here.
+//! step has no other. A registry of a package of the toy is at the top of
+//! the repository, in Rust's directory of them, named by the package's path
+//! from there, where Go's toy has the registry of the package at the same
+//! path below it in Go's. So the toy's corpus tests, which compare what each
+//! case and each package gives with those files, pass on Go's goldens, and
+//! an update of the toy that changes one fails here.
 //!
 //! Where one of Go's goldens records behavior the Rust framework doesn't
 //! have yet, [`WAITING`] lists it, with the catch-up part that brings the
@@ -30,6 +31,10 @@ use hypercase_selftest::rewrite::{RULES, apply};
 /// The toy's directory, as a slash path under crates/hypercase/ and under
 /// the Go tree.
 const TOY: &str = "walkthrough/sheets";
+
+/// The toy's directory in the Rust tree, rust/, as a slash path from the
+/// top of the repository, which is the Go tree.
+const RUST_TOY: &str = "rust/crates/hypercase/walkthrough/sheets";
 
 /// The directories under the toy whose steps the toy has, as slash paths
 /// under it: the toy's own, and the tutorial's.
@@ -79,16 +84,6 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
     }
 }
 
-/// The path in the toy of the file of Go's toy at `path`, a slash path
-/// under a step: a registry in Go's directory of them, under the step's
-/// corpus root, is in Rust's, and any other file at `path`.
-fn toy_path(path: &str) -> String {
-    match path.strip_prefix(&format!("{REGISTRIES}/{}/", LANG.go)) {
-        Some(name) => format!("{REGISTRIES}/{}/{name}", LANG.rust),
-        None => path.to_string(),
-    }
-}
-
 /// The goldens of Go's toy that the toy doesn't match yet, by slash path
 /// under the toy, with the catch-up part each waits on.
 const WAITING: &[(&str, &str)] = &[];
@@ -106,6 +101,72 @@ fn waits_on(path: &str) -> &'static str {
 #[test]
 fn the_toys_goldens_are_gos() {
     compare("");
+}
+
+/// The path, from the top of the repository, of the registry of the
+/// language `lang` of the package at `rest` below the toy at `toy`, both
+/// slash paths, the toy's from the top: the language's directory of
+/// registries at the top, and the package's path from there, each /
+/// written ~.
+fn toy_registry(lang: &str, toy: &str, rest: &str) -> String {
+    format!("{REGISTRIES}/{lang}/{}~{}", toy.replace('/', "~"), rest)
+}
+
+/// The registries of the language `lang` of the packages below the toy at
+/// `toy`, a slash path from the top of the repository, by the rest of
+/// their names after the toy's path, with their bytes.
+fn toy_registries(lang: &str, toy: &str) -> BTreeMap<String, Vec<u8>> {
+    let dir = go_tree().join(REGISTRIES).join(lang);
+    let prefix = format!("{}~", toy.replace('/', "~"));
+    let mut out = BTreeMap::new();
+    for e in fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
+        let e = e.unwrap();
+        let name = e.file_name().into_string().expect("UTF-8 name");
+        if let Some(rest) = name.strip_prefix(&prefix) {
+            let data = fs::read(e.path()).unwrap_or_else(|e| panic!("{name}: {e}"));
+            out.insert(rest.to_owned(), data);
+        }
+    }
+    out
+}
+
+/// Each registry of a package of the toy is Go's toy's registry of the
+/// package at the same path below it, as the rewrite table rewrites it,
+/// and the toy has no other.
+#[test]
+fn the_toys_registries_are_gos() {
+    let got = toy_registries(LANG.rust, RUST_TOY);
+    let want = toy_registries(LANG.go, TOY);
+    assert!(!want.is_empty(), "Go's toy has no registry");
+    let mut fired = vec![0; RULES.len()];
+    let mut problems = Vec::new();
+    for (rest, data) in &want {
+        let rel = toy_registry(LANG.go, TOY, rest);
+        let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{rel} is not UTF-8"));
+        let want = apply(RULES, &rel, text, &mut fired);
+        let p = toy_registry(LANG.rust, RUST_TOY, rest);
+        match got.get(rest) {
+            None => problems.push(format!("the toy has no {p}")),
+            Some(g) if g != want.as_bytes() => problems.push(format!(
+                "the toy's {p} differs from Go's, as the rewrite table rewrites it (-Go's +the toy's):\n{}",
+                diff::lines(want.as_bytes(), g)
+            )),
+            Some(_) => {}
+        }
+    }
+    for rest in got.keys() {
+        if !want.contains_key(rest) {
+            problems.push(format!(
+                "the toy's {} is no registry of Go's toy",
+                toy_registry(LANG.rust, RUST_TOY, rest)
+            ));
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "the toy's registries are not Go's:\n{}",
+        problems.join("\n")
+    );
 }
 
 /// Each golden [`WAITING`] lists is one of Go's toy that the toy doesn't
@@ -249,15 +310,14 @@ fn compare(part: &str) {
         let mut got = testdata_files(&toy.join(step));
         let mut want = testdata_files(&gos.join(step));
         got.retain(|p, _| ours(p));
-        want.retain(|p, _| ours(&toy_path(p)));
+        want.retain(|p, _| ours(p));
         compared += want.len();
         let mut gos_files = BTreeSet::new();
         for (p, data) in &want {
             let rel = format!("{TOY}/{step}/{p}");
             let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{rel} is not UTF-8"));
             let want = apply(RULES, &rel, text, &mut fired);
-            let p = toy_path(p);
-            match got.get(&p) {
+            match got.get(p) {
                 None => problems.push(format!("the toy has no {step}/{p}")),
                 Some(g) if g != want.as_bytes() => problems.push(format!(
                     "the toy's {step}/{p} differs from Go's, as the rewrite table rewrites it (-Go's +the toy's):\n{}",
@@ -265,7 +325,7 @@ fn compare(part: &str) {
                 )),
                 Some(_) => {}
             }
-            gos_files.insert(p);
+            gos_files.insert(p.clone());
         }
         for p in got.keys() {
             if !gos_files.contains(p) {

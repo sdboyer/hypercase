@@ -587,14 +587,14 @@ func packedPrefix(scenario string) string { return "variant/" + scenario }
 
 // goRegistry is the path, from the module root, of the Go registry of the
 // package in dir, a path from the module root, where the module root is
-// the corpus root.
+// the top of the repository.
 func goRegistry(t *testing.T, dir string) string {
 	t.Helper()
-	h, err := introot.ParseHarness(path.Clean("./" + filepath.ToSlash(dir)))
+	pkg, err := introot.ParsePackage(path.Clean("./" + filepath.ToSlash(dir)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return registry.PathOf(lang.Go, h)
+	return registry.PathOf(lang.Go, pkg)
 }
 
 // byInput returns records by their input.

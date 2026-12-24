@@ -178,15 +178,17 @@ jobs:
           base=$(git merge-base "$BASE_SHA" HEAD)
           head=$(git rev-parse HEAD)
           mkdir -p "$RUNNER_TEMP/reports"
-          # One report per corpus root, run at the corpus root, whose
-          # testdata/hypercase/ has a registry that records a root-package
-          # check. A walkthrough with no root would pass with no report, so
-          # finding none fails.
-          if ! regs=$(git grep -l '"rootPackage": true' -- 'walkthrough/*/testdata/hypercase/*/*.json'); then
-            echo "::error::no registry under walkthrough/ records a root-package check"
+          # One report per corpus root, run at the corpus root, of each
+          # registry of a package under walkthrough/ that records a
+          # root-package check. Each registry is in testdata/hypercase/,
+          # named by its package's path, each / written ~, and records its
+          # corpus root. A walkthrough with no root would pass with no
+          # report, so finding none fails.
+          if ! regs=$(git grep -l '"rootPackage": true' -- 'testdata/hypercase/*/walkthrough~*.json'); then
+            echo "::error::no registry of a package under walkthrough/ records a root-package check"
             exit 1
           fi
-          for dir in $(printf '%s\n' $regs | sed 's|/testdata/hypercase/.*||' | sort -u); do
+          for dir in $(jq -r .corpusRoot $regs | sort -u); do
             name=$(echo "$dir" | tr / -)
             page="$RUNNER_TEMP/reports/$name.html"
             # A merge base of a registry format the report doesn't read

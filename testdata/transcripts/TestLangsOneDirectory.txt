@@ -20,9 +20,19 @@ $ go test ./r  # raw-pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
+$ edit testdata/hypercase/rust/r.json  # a registry of the other language's harness in r, from a later hypercase
+$ go test ./r  # raw-pkg-b
+    testdata/hypercase/rust/r.json can't be read: it holds format 21, and this hypercase reads format 20.
+        Run the update of the rust package in r to write it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+FAIL
+[exit 1]
 $ edit testdata/hypercase/rust/r.json  # a damaged registry of the other language's harness in r
 $ go test ./r  # raw-pkg-b
-    testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell whose registry it is, or the update that writes it.
+    testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.
         Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

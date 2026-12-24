@@ -1,4 +1,4 @@
-# the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet
+# the first update writes the package's registry, which names the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.

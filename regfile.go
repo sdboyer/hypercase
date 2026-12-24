@@ -22,7 +22,7 @@ import (
 // ownRegistry is what the package registered, as its registry records it.
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
-		Harness:     r.harness,
+		CorpusRoot:  r.rootAt,
 		TestFiles:   []string{introot.TestFiles},
 		UpdateVar:   r.updateVar,
 		RootPackage: r.rootPackage,
@@ -234,16 +234,16 @@ func goSignature(t reflect.Type) string {
 	return s + " (" + strings.Join(out, ", ") + ")"
 }
 
-// checkRegistry compares the package's registry, under the corpus root at
-// testdata/hypercase/go/, named by the package's path from there, with
-// what it registered, like a golden, and an update writes it. In an
-// update, a temp file of its own registry beside it, left by a write that
-// was cut short, fails the run, and another harness's temp file there is
+// checkRegistry compares the package's registry, at the top of its
+// repository at testdata/hypercase/go/, named by the package's path from
+// there, with what it registered, like a golden, and an update writes it.
+// In an update, a temp file of its own registry beside it, left by a write
+// that was cut short, fails the run, and another package's temp file there is
 // passed over, since it may be a write still running. A normal run's
 // reading of the registries refuses every temp file there.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
-	p := filepath.Join(r.corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, r.harness)))
+	p := filepath.Join(r.top, filepath.FromSlash(registry.PathOf(lang.Go, r.pkgAt)))
 	dir := filepath.Dir(p)
 	if r.update {
 		entries, err := os.ReadDir(dir)

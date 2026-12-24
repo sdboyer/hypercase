@@ -785,7 +785,7 @@ impl Runner {
     pub(crate) fn uncovered_corpora(&self, cases: &[Case], property: &str) -> Uncovered {
         let covered: BTreeSet<String> = cases.iter().map(|c| c.r#type.clone()).collect();
         let td = self.abs(&self.root.testdata());
-        let (outside, _, err) = walk::archives_outside(&td, &covered);
+        let (outside, _, err) = walk::archives_outside(&td, &self.others, &covered);
         if let Some(err) = err
             && !err.is_not_exist()
         {

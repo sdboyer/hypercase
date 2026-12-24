@@ -2554,7 +2554,7 @@ fn test_chain_shared_check_paths() {
             s.fails(
                 &r,
                 &[
-                    &format!("testdata/hypercase/rust/b.json can't be read: {why}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
+                    &format!("testdata/hypercase/rust/b.json can't be read: {why}.\nRun the update of the rust package in b to write it."),
                     &refused_check("paths"),
                 ],
             );

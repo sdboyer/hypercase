@@ -2426,24 +2426,47 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::find_root",
+        "Runner::find_repo",
         &[
             (
                 "error",
-                "{reason}. Remove {}, or replace it with a copy of what it names, if it names anything.",
-                "a symbolic link in place of the corpus root's testdata/, through which a normal run finds no testdata/hypercase/, as walk::link_reason words it",
+                "the run finds no repository of the package: {err}. A repository's registries are at its top, the nearest directory with a .git, so the run writes nothing. A package download is in no repository, so a run from one finds none. Run the package's tests in a git checkout of its repository.",
+                "a package in no git repository, as root::NoRepoError words it",
             ),
             (
                 "error",
-                "the run can't find {}, which the package passes to hypercase.Root: it looked for the directory {}, from the workspace root, and none is there, so it writes nothing. A package download has no files outside its package, so a run from one finds no corpus root outside it. Make the directory, or pass hypercase.Root the corpus root's path from the workspace root.",
-                "an update's corpus root, whose directory isn't there",
+                "finding the package's repository: {err}",
+                "the package's git repository, which can't be found",
             ),
             (
                 "error",
-                "the run can't find {}: it looked for {}/, from the workspace root, the directory of the corpus root's registries, and none is there. A package download has no files outside its package, so a run from one finds no corpus root outside it. If the corpus root is new, run {} to write the package's registry there.",
-                "a normal run's corpus root, which has no testdata/hypercase/",
+                "the package's path from the top of its repository is {err}, so no registry is named for it. The run writes nothing. Rename the package's directory.",
+                "a package whose path from the top of its repository names no registry's file",
+            ),
+            (
+                "error",
+                "finding the repository of {}: {err}",
+                "the git repository of the corpus root, which can't be found",
+            ),
+            (
+                "error",
+                "{} is outside the package's repository, whose top is {}, from the workspace root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
+                "a corpus root outside the package's git repository",
+            ),
+            (
+                "error",
+                "finding {} in the package's repository: {err}",
+                "the corpus root's path from the top of the package's repository, which can't be read",
             ),
         ],
+    ),
+    (
+        "Runner::find_root",
+        &[(
+            "error",
+            "the run can't find {}, which the package passes to hypercase.Root: it looked for the directory {}, from the workspace root, and none is there, so it writes nothing. Make the directory, or pass hypercase.Root the corpus root's path from the workspace root.",
+            "the corpus root, whose directory isn't there",
+        )],
     ),
     (
         "Runner::check_registry",
@@ -2699,28 +2722,43 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{reg} is a registry, and {}. Delete it, or restore its harness's tests.",
-                "a registry of the corpus root whose harness has no tests, before any case runs",
+                "{reg} is a registry, and {}. Delete it, or restore its package's tests.",
+                "a registry of the repository whose package has no tests, before any case runs",
             ),
             (
                 "error",
                 "{reg} is a temp file left by a write that was cut short. Delete it.",
-                "a temp file a write left among the corpus root's registries, of any harness, in a normal run, before any case runs",
+                "a temp file a write left among the repository's registries, of any package, in a normal run, before any case runs",
             ),
             (
                 "error",
-                "{reg} is a registry, and {err}. Delete it, and run its harness's tests by the harness's real path.",
-                "a registry of the corpus root whose harness's path goes through a symbolic link, before any case runs",
+                "{reg} is a registry, and {err}. Delete it, and run its package's tests by the package's real path.",
+                "a registry of the repository whose package's path goes through a symbolic link, before any case runs",
             ),
             (
                 "error",
-                "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.",
+                "{reg} is a registry, and {err}. Delete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.",
+                "a registry of the repository whose package is in a repository nested in it, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} is a registry, and {err}. Delete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
+                "a registry of the repository whose corpus root registry::check_root refuses, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.",
                 "a registry no update writes, by its place, its name or its head, before any case runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}. Run {} to write it.",
-                "a registry of the corpus root that the registry set refuses, before any case runs",
+                "the package's own registry, which the registry set refuses, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}. Run the update of the {} package in {} to write it.",
+                "another package's registry, which the registry set refuses, before any case runs",
             ),
         ],
     ),
@@ -3083,33 +3121,23 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the package's path from {} is {err}, so no registry is named for it. The run writes nothing. Rename the package's directory.",
-                "a package whose path from the corpus root names no registry's file",
-            ),
-            (
-                "error",
-                "finding the repository of {}: {}",
-                "the git repository of the corpus root, which can't be found",
-            ),
-            (
-                "error",
-                "every reader would refuse the package's registry: {}, the corpus root's repository, {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
-                "a package outside its corpus root's git repository, as registry::OutsideError words it",
-            ),
-            (
-                "error",
-                "reading the package's path from {}: {}",
-                "the package's path from the corpus root, which can't be read for symbolic links",
+                "reading the package's path from the top of its repository: {err}",
+                "the package's path from the top of its repository, which can't be read for symbolic links",
             ),
             (
                 "error",
                 "every reader would refuse the package's registry: {}. The run writes nothing. Run the package's tests by its real path.",
-                "a package whose path from the corpus root goes through a symbolic link, as registry::LinkError words it",
+                "a package whose path from the top of its repository goes through a symbolic link, as registry::LinkError words it",
             ),
             (
                 "error",
-                "every reader would refuse the package's registry: {}. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.",
-                "a package in a git repository nested in its corpus root's, as registry::OutsideError words it",
+                "reading the path of {} from the top of its repository: {err}",
+                "the corpus root's path from the top of its repository, which can't be read",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {err}. The run writes nothing. Pass hypercase.Root the corpus root's real path, a directory of the package's repository.",
+                "a corpus root whose path from the top of its repository goes through a symbolic link, as registry::RootError words it",
             ),
             (
                 "error",

@@ -16,8 +16,8 @@ PASS
 $ edit c/corpus_test.go  # tests in c
 $ edit testdata/hypercase/go/c.json  # a copy of the root package's registry, as c's
 $ go test  # raw-pkg-a
-    testdata/hypercase/go/c.json can't be read: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path, so the run can't tell whose registry it is, or the update that writes it.
-        Fix the file, or delete it.
+    the registries of the module-root corpus disagree: the test echo/go is owned by . and ./c, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        Rename one of the suites, or remove one.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -26,7 +26,7 @@ FAIL
 [exit 1]
 $ rm testdata/hypercase/go/c.json  # remove the copy
 $ edit c/testdata/hypercase.json  # the copy, in c's own testdata/
-$ edit n/r/tests/corpus.rs  # the test file of the other language's harness r over a corpus root nested at n
+$ edit n/r/tests/corpus.rs  # the test file of the other language's package r of a repository whose top is n
 $ edit n/testdata/hypercase/rust/r.json  # its registry, under n
 $ go test  # raw-pkg-a
 --- PASS: TestCorpus
@@ -34,13 +34,3 @@ $ go test  # raw-pkg-a
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/c.json  # c's own registry, with no suite
-$ go test  # raw-pkg-a
-    . and ./c, each in a go registry, register the root-package check for the module-root corpus. It runs once per corpus root in each language.
-        Register it in one package of the language.
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/echo
-FAIL
-[exit 1]

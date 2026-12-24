@@ -1,6 +1,7 @@
 package hypercase_test
 
 import (
+	"fmt"
 	"path"
 	"testing"
 
@@ -11,13 +12,14 @@ import (
 )
 
 // The registries of two languages' hypercases under one corpus root. Each
-// language's readers take every language's registries, from the corpus
-// root's testdata/hypercase/: a registry's directory there names its
-// language, its file's name its harness, and the registry the patterns of
-// its harness's test files. The fixture langs is a module whose root
-// package runs echo over testdata/script/, and whose archive has the
-// sections of the other language's shout too. Each test gives the module
-// the other language's harness, as otherHarness writes it.
+// language's readers take every language's registries, from the
+// repository's testdata/hypercase/: a registry's directory there names its
+// language, its file's name its package, and the registry its corpus root
+// and the patterns of its package's test files. The fixture langs is a
+// module, the top of its repository, whose root package runs echo over
+// testdata/script/, and whose archive has the sections of the other
+// language's shout too. Each test gives the module the other language's
+// package, as otherHarness writes it.
 
 // otherLang is the language of the other port's hypercase, whose
 // registries the readers of a Go run take beside Go's.
@@ -32,35 +34,34 @@ const otherTestFile = "tests/corpus.rs"
 // langsArchive is the fixture's one input.
 const langsArchive = "testdata/script/twice.txtar"
 
-// harnessOf returns the harness in dir, a slash path from the module
-// root, which is the corpus root.
-func (s *sandbox) harnessOf(dir string) introot.Harness {
+// pkgOf returns the package in dir, a slash path from the module root,
+// which is the top of the repository and the corpus root.
+func (s *sandbox) pkgOf(dir string) introot.RepoDir {
 	s.t.Helper()
-	h, err := introot.ParseHarness(dir)
+	pkg, err := introot.ParsePackage(dir)
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return h
+	return pkg
 }
 
 // registryOf returns the path, from the module root, of the registry of
-// the language l of the harness in dir.
+// the language l of the package in dir.
 func (s *sandbox) registryOf(l, dir string) string {
 	s.t.Helper()
-	return registry.PathOf(l, s.harnessOf(dir))
+	return registry.PathOf(l, s.pkgOf(dir))
 }
 
 // harnessRegistry returns the root package's registry, as the update
-// wrote it, made the registry of the harness in dir, with the test file
-// patterns given, and its root-package check registered or not: the
-// update of a run of shout, over the module-root corpus, writes it so.
-func (s *sandbox) harnessRegistry(dir string, testFiles []string, root bool) *registry.Registry {
+// wrote it, with the test file patterns given, and its root-package check
+// registered or not: the update of a run of shout, over the module-root
+// corpus, writes it so for a package of any directory.
+func (s *sandbox) harnessRegistry(testFiles []string, root bool) *registry.Registry {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	g.Harness = s.harnessOf(dir)
 	g.TestFiles, g.RootPackage = testFiles, root
 	g.Suites[0].Name, g.Suites[0].Description = rawShout.Name, rawShout.Description
 	return g
@@ -71,7 +72,7 @@ func (s *sandbox) harnessRegistry(dir string, testFiles []string, root bool) *re
 func (s *sandbox) otherHarness(dir string, root bool) {
 	s.t.Helper()
 	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
-	s.write(s.registryOf(otherLang, dir), s.harnessRegistry(dir, otherTestFiles, root).Marshal(), "the registry the other language's update writes for its harness")
+	s.write(s.registryOf(otherLang, dir), s.harnessRegistry(otherTestFiles, root).Marshal(), "the registry the other language's update writes for its harness")
 }
 
 // TestLangsTestFiles: a registry records its harness's test files as
@@ -93,7 +94,7 @@ func TestLangsTestFiles(t *testing.T) {
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove("r/tests/more/main.rs", "remove the second")
 	s.write("r/tests/.more.rs", []byte("// No test of the harness.\n"), "a file that no pattern of the harness's registry matches")
-	const otherStale = "testdata/hypercase/rust/r.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.\nDelete it, or restore its harness's tests."
+	const otherStale = "testdata/hypercase/rust/r.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore its package's tests."
 	s.fails(s.normal("raw-pkg-a"), otherStale)
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b of the root package's language")
 	s.passes(s.run("b", "raw-pkg-b", true))
@@ -119,14 +120,13 @@ func TestLangsLinkedTestFiles(t *testing.T) {
 	s.done()
 }
 
-// TestLangsNames: a reader takes the registries in the corpus root's
-// testdata/hypercase/ only, and each only where its file's name is the
-// path of the harness it records. A copy of the root package's registry,
-// as c's, is refused, and says whose registry it is. A registry anywhere
-// else is none a reader takes: one in c's own testdata/, and the other
-// language's registry of a corpus root nested at n. With its harness made
-// c's, the copy is c's registry, a second root package of its language,
-// which the check refuses.
+// TestLangsNames: a reader takes the registries in the repository's
+// testdata/hypercase/ only, each the registry of the package its file's
+// name gives. A copy of the root package's registry, as c's, is c's
+// registry, whose suites the root package's owns too, so the registries
+// disagree. A registry anywhere else is none a reader takes: one in c's own
+// testdata/, and the other language's registry in n's
+// testdata/hypercase/, the registries of a repository whose top is n.
 func TestLangsNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -136,16 +136,12 @@ func TestLangsNames(t *testing.T) {
 	root := s.read(s.registryOf(lang.Go, "."))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "tests in c")
 	s.write("testdata/hypercase/go/c.json", root, "a copy of the root package's registry, as c's")
-	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/go/c.json can't be read: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.normal("raw-pkg-a"), "the registries of the module-root corpus disagree: the test echo/go is owned by . and ./c, each as a suite.")
 	s.remove("testdata/hypercase/go/c.json", "remove the copy")
 	s.write("c/testdata/hypercase.json", root, "the copy, in c's own testdata/")
-	s.write("n/r/"+otherTestFile, []byte("// The nested corpus root's harness.\n"), "the test file of the other language's harness r over a corpus root nested at n")
+	s.write("n/r/"+otherTestFile, []byte("// The nested repository's package.\n"), "the test file of the other language's package r of a repository whose top is n")
 	s.write("n/testdata/hypercase/rust/r.json", s.read(s.registryOf(otherLang, "r")), "its registry, under n")
 	s.passes(s.normal("raw-pkg-a"))
-	c := s.harnessRegistry("c", []string{introot.TestFiles}, true)
-	c.Suites = nil
-	s.write("testdata/hypercase/go/c.json", c.Marshal(), "c's own registry, with no suite")
-	s.fails(s.normal("raw-pkg-a"), ". and ./c, each in a go registry, register the root-package check for the module-root corpus. It runs once per corpus root in each language.\nRegister it in one package of the language.")
 	s.done()
 }
 
@@ -166,7 +162,7 @@ func TestLangsAnyLanguage(t *testing.T) {
 		*a = *a.Place()
 	})
 	s.write("p/test_shout.py", []byte("# The py harness.\n"), "the test file of a py harness")
-	s.write(s.registryOf("py", "p"), s.harnessRegistry("p", []string{"test_*.py"}, true).Marshal(), "the registry py's update writes for it, its root package's")
+	s.write(s.registryOf("py", "p"), s.harnessRegistry([]string{"test_*.py"}, true).Marshal(), "the registry py's update writes for it, its root package's")
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove(s.registryOf("py", "p"), "remove py's registry")
 	s.fails(s.normal("raw-pkg-a"), "testdata/script/twice.txtar: no registry claims out/shout/py/inputs, out/shout/py/outcome and out/shout/py/values.txt: no py test named shout runs over the corpus script.")
@@ -177,8 +173,9 @@ func TestLangsAnyLanguage(t *testing.T) {
 // whose registries are files in their languages' directories. A package
 // in r, beside the other language's harness, writes its registry, and
 // its runs pass. A registry of the other language that the run can't read
-// fails the normal run, which names it, and the update logs it and writes
-// the package's registry still.
+// fails the normal run, which names it, and the update of the other
+// language's package that writes it, where it can tell that package, and
+// the update logs it and writes the package's registry still.
 func TestLangsOneDirectory(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -190,8 +187,10 @@ func TestLangsOneDirectory(t *testing.T) {
 		s.t.Fatal("the update in r wrote no registry")
 	}
 	s.passes(s.run("r", "raw-pkg-b", false))
+	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry of the other language's harness in r, from a later hypercase")
+	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
 	s.write(s.registryOf(otherLang, "r"), []byte("{}\n"), "a damaged registry of the other language's harness in r")
-	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	s.remove(s.registryOf(lang.Go, "r"), "remove r's registry")
 	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r.json: it is not a registry: it holds no format version"))
 	if !s.exists(s.registryOf(lang.Go, "r")) {
@@ -240,7 +239,7 @@ func TestLangsRootPackages(t *testing.T) {
 	s.passes(s.update("raw-pkg-a"))
 	s.otherHarness("r", true)
 	s.passes(s.normal("raw-pkg-a"))
-	q := s.harnessRegistry("q", otherTestFiles, true)
+	q := s.harnessRegistry(otherTestFiles, true)
 	q.Suites = nil
 	s.write("q/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of a second harness of the other language")
 	s.write(s.registryOf(otherLang, "q"), q.Marshal(), "its registry, with no suite")
@@ -255,8 +254,8 @@ func TestLangsRootPackages(t *testing.T) {
 // fixture langs-apart, the Go harness is in go/, a module of its own, and
 // the other language's in rust/, and each passes the directory above it,
 // the fixture's root, as its corpus root. Go's update writes its
-// registry there, named by the harness's path from the corpus root, go.
-// Until the other language's registry is there too, its sections are no
+// registry, named by its package's path from the fixture's top, go. Until
+// the other language's registry is there too, its sections are no
 // registry's. With it, named rust, a normal run takes both, and passes.
 func TestLangsApart(t *testing.T) {
 	t.Parallel()
@@ -272,7 +271,7 @@ func TestLangsApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Harness, g.TestFiles = s.harnessOf("rust"), otherTestFiles
+	g.TestFiles = otherTestFiles
 	g.Suites[0].Name, g.Suites[0].Description = rawShout.Name, rawShout.Description
 	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the registry the other language's update writes for its harness in rust/")
 	s.passes(s.run("go", "apart-go", false))

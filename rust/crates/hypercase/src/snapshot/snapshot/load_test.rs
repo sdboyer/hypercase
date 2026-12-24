@@ -248,7 +248,9 @@ fn test_load_refuses() {
         ),
         (
             at("testdata/checks/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"),
-            vec!["testdata/checks/ holds corpus checks' findings, so no corpus has the directory"],
+            vec![
+                "testdata/checks/ is reserved for corpus checks' findings, so no corpus has the directory",
+            ],
         ),
         (
             at("testdata/Grid/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"),

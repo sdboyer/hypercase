@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func module(archives map[string]string) map[string]string {
 	files := map[string]string{
 		"go.mod":     "module example.com/m\n\ngo 1.27\n",
 		"m_test.go":  "package m\n",
-		regPath("."): regAt(".", moduleRegistry()),
+		regPath("."): regIn(".", moduleRegistry()),
 	}
 	for name, data := range archives {
 		files["testdata/sheet/"+name+".txtar"] = mapped(data)
@@ -122,26 +123,57 @@ func mapped(data string) string {
 	return data
 }
 
-// regAt returns g as the Go registry of the harness in dir, a slash path
-// from its corpus root, records it: with dir as its harness's directory,
-// and Go's test file pattern.
-func regAt(dir string, g registry.Registry) string {
-	g.Harness, g.TestFiles = harnessAt(dir), []string{root.TestFiles}
+// under returns files, those of a module whose corpus root is its root
+// and the top of its repository, as they are with the module in dir, a
+// slash path from the top, below a module at the top: each file under dir,
+// and each registry at the top, named by its package's path from there,
+// recording its corpus root's.
+func under(t *testing.T, dir string, files map[string]string) map[string]string {
+	t.Helper()
+	out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
+	for p, data := range files {
+		l, file, ok := strings.Cut(strings.TrimPrefix(p, root.Registries+"/"), "/")
+		pkg, named := root.PackageOfFile(file)
+		if !strings.HasPrefix(p, root.Registries+"/") || !ok || !named {
+			out[dir+"/"+p] = data
+			continue
+		}
+		g, err := registry.Parse([]byte(data))
+		if err != nil {
+			t.Fatalf("the registry %s: %v", p, err)
+		}
+		g.CorpusRoot = dirAt(path.Join(dir, g.CorpusRoot.Dir()))
+		out[registry.PathOf(l, dirAt(path.Join(dir, pkg.Dir())))] = string(g.Marshal())
+	}
+	return out
+}
+
+// regIn returns g as the Go registry of a package over the corpus root c,
+// a slash path from the repository's top, records it: with c as its corpus
+// root, and Go's test file pattern.
+func regIn(c string, g registry.Registry) string {
+	g.CorpusRoot, g.TestFiles = dirAt(c), []string{root.TestFiles}
 	return string(g.Marshal())
 }
 
-// regPath returns the path of the Go registry of the harness in dir, a
-// slash path from its corpus root, from the corpus root.
-func regPath(dir string) string { return registry.PathOf(lang.Go, harnessAt(dir)) }
-
-// harnessAt is the harness directory dir, which root.ParseHarness
-// accepts.
-func harnessAt(dir string) root.Harness {
-	h, err := root.ParseHarness(dir)
+// regPath returns the path of the Go registry of the package in dir, a
+// slash path from the repository's top, from the top.
+func regPath(dir string) string {
+	pkg, err := root.ParsePackage(dir)
 	if err != nil {
 		panic(err)
 	}
-	return h
+	return registry.PathOf(lang.Go, pkg)
+}
+
+// dirAt is the directory dir of the repository, which root.ParseRepoDir
+// accepts.
+func dirAt(dir string) root.RepoDir {
+	d, err := root.ParseRepoDir(dir)
+	if err != nil {
+		panic(err)
+	}
+	return d
 }
 
 func moduleRegistry() registry.Registry {

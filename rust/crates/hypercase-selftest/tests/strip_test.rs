@@ -17,7 +17,7 @@ mod common;
 use common::*;
 use hypercase::archive::{self, InputId};
 use hypercase::internal::registry;
-use hypercase::internal::root::{harness_of_file, root_harness};
+use hypercase::internal::root::top_dir;
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
@@ -184,7 +184,7 @@ fn test_strip_gaps() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --root . --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
         );
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &[("out/list/rust/files.txt", "2 files\n")], &[]);
@@ -318,11 +318,11 @@ fn test_strip_root_check_via() {
 /// Sets up TestStripRootCheckViaFileDisagree and
 /// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
 /// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a copy
-/// of ./b's that records the harness its file's name gives, and parse,
-/// which ./b uses, as a file converter, where the root package, its owner,
-/// records none. One registry that says parse is a file converter is
-/// enough for strip to read the via/ as part of the marked case, and leave
-/// it. Go: viaDisputed.
+/// of ./b's, the registry of the package its file's name gives, that
+/// records parse, which ./b uses, as a file converter, where the root
+/// package, its owner, records none. One registry that says parse is a file
+/// converter is enough for strip to read the via/ as part of the marked
+/// case, and leave it. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
@@ -341,12 +341,10 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         );
     };
     g.converters[i].file = true;
-    g.harness = harness_of_file(jenny::fs::base(reg))
-        .unwrap_or_else(|| panic!("{reg} is no registry's file"));
     s.write(
         reg,
         &g.marshal(),
-        "a copy of b's registry, recording the harness its name gives and parse as a file converter",
+        "a copy of b's registry, recording parse as a file converter",
     );
     s.edit(
         PRICES,
@@ -832,8 +830,10 @@ fn is_link(s: &Sandbox, rel: &str) -> Result<bool, std::io::Error> {
 /// a corpus's directory, an archive, testdata/checks/, nothing, itself, or
 /// testdata/ itself, naming a directory, nothing, itself or a file. It
 /// fails once for several links, naming them all. Strip refuses to run,
-/// with the same reason, and removes nothing. With the links replaced, the
-/// check passes.
+/// with the same reason, and removes nothing; where testdata/ itself is the
+/// link, the repository's registries are under it, which no reader reads
+/// through a link, so strip fails reading them. With the links replaced,
+/// the check passes.
 #[test]
 fn test_root_check_links() {
     run("TestRootCheckLinks", || {
@@ -896,12 +896,19 @@ fn test_root_check_links() {
                     r.code, tt.links, r.output
                 ));
             }
-            s.contains(
-                &r,
-                &[&format!(
-                    "hypercase strip: {why} Nothing was removed.\n{fix}, then run hypercase strip again."
-                )],
-            );
+            if tt.links[0].0 == "testdata" {
+                s.contains(
+                    &r,
+                    &["hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.\nFix what failed, then run hypercase strip again."],
+                );
+            } else {
+                s.contains(
+                    &r,
+                    &[&format!(
+                        "hypercase strip: {why} Nothing was removed.\n{fix}, then run hypercase strip again."
+                    )],
+                );
+            }
             for (rel, _) in tt.links {
                 s.unlink(rel);
             }
@@ -1040,14 +1047,14 @@ fn test_update_link_other_root() {
         let mut s = sandbox("TestUpdateLinkOtherRoot", "strip");
         s.settle(&STRIP_MODULE);
         let other = registry::Registry {
-            harness: root_harness(),
+            corpus_root: top_dir(),
             test_files: TEST_FILES.rust.iter().map(|p| p.to_string()).collect(),
             ..registry::Registry::default()
         };
         s.write(
             "testdata/export/testdata/hypercase/rust/..json",
             &other.marshal(),
-            "a registry of testdata/export's own harness, which has no tests, so testdata/export is a corpus root",
+            "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy",
         );
         s.edit(
             PRICES,

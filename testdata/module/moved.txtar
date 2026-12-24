@@ -1,0 +1,218 @@
+A module with a root package, and a registry of a package format, which
+the module doesn't have, as a package that moved leaves its registry
+behind, in testdata/hypercase/go/format.json, named by format's path
+from the top of the repository, which records the module's root, ., as
+its corpus root.
+-- in/module/go.mod --
+module example.com/sheets
+-- in/module/sheets_test.go --
+package sheets_test
+-- in/module/testdata/hypercase/go/format.json --
+{"format": 20, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+-- out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- out/corpus-roots/go/outcome --
+passed
+-- out/corpus-roots/go/registries.txt --
+testdata/hypercase/go/format.json, of the corpus root .
+  the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  its package's directory, format, is no directory of the tree
+-- out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers take it
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase/go
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+-- out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- out/packages/go/outcome --
+passed
+-- perturbation/in-testdata/go/in/module/testdata/hypercase/go/testdata~format.json --
+{
+  "format": 20,
+  "corpusRoot": "testdata",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "",
+  "rootPackage": false,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "converters": [],
+  "suites": [],
+  "checks": []
+}
+-- perturbation/in-testdata/go/in/module/testdata/sheets_test.go --
+package sheets_test
+-- perturbation/in-testdata/go/delete --
+module/sheets_test.go
+module/testdata/hypercase/go/format.json
+-- perturbation/in-testdata/go/out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- perturbation/in-testdata/go/out/corpus-roots/go/outcome --
+passed
+-- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
+testdata/hypercase/go/testdata~format.json, of the corpus root testdata
+  the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  its package's directory, testdata/format, is no directory of the tree
+-- perturbation/in-testdata/go/out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata.json, and the readers take it
+  over the corpus root testdata, the run writes its registry at testdata/hypercase/go/testdata.json, and the readers take it
+testdata/hypercase
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  over the corpus root testdata, the run writes its registry at testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase/go
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  over the corpus root testdata, the run writes its registry at testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+-- perturbation/in-testdata/go/out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- perturbation/in-testdata/go/out/packages/go/outcome --
+passed
+reads skipped-package
+-- perturbation/nested-module/go/in/module/inner/go.mod --
+module example.com/sheets/inner
+-- perturbation/nested-module/go/in/module/inner/sheets_test.go --
+package sheets_test
+-- perturbation/nested-module/go/in/module/testdata/hypercase/go/inner~format.json --
+{
+  "format": 20,
+  "corpusRoot": "inner",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "",
+  "rootPackage": false,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "converters": [],
+  "suites": [],
+  "checks": []
+}
+-- perturbation/nested-module/go/delete --
+module/sheets_test.go
+module/testdata/hypercase/go/format.json
+-- perturbation/nested-module/go/out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- perturbation/nested-module/go/out/corpus-roots/go/outcome --
+passed
+-- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
+testdata/hypercase/go/inner~format.json, of the corpus root inner
+  the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  its package's directory, inner/format, is no directory of the tree
+-- perturbation/nested-module/go/out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+inner
+  in the module at inner
+  over the corpus root inner, the run writes its registry at testdata/hypercase/go/inner.json, and the readers take it
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase/go
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+-- perturbation/nested-module/go/out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- perturbation/nested-module/go/out/packages/go/outcome --
+passed
+-- perturbation/underscored/go/in/module/_x/sheets_test.go --
+package sheets_test
+-- perturbation/underscored/go/in/module/testdata/hypercase/go/_x~format.json --
+{
+  "format": 20,
+  "corpusRoot": "_x",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "",
+  "rootPackage": false,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "converters": [],
+  "suites": [],
+  "checks": []
+}
+-- perturbation/underscored/go/delete --
+module/sheets_test.go
+module/testdata/hypercase/go/format.json
+-- perturbation/underscored/go/out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- perturbation/underscored/go/out/corpus-roots/go/outcome --
+passed
+-- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
+testdata/hypercase/go/_x~format.json, of the corpus root _x
+  the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  its package's directory, _x/format, is no directory of the tree
+-- perturbation/underscored/go/out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+_x
+  in the module at .
+  the run refuses it: go test ./... skips _x: it skips each directory whose name starts with . or _
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/_x.json, and the readers take it
+  over the corpus root _x, the run writes its registry at testdata/hypercase/go/_x.json, and the readers take it
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+testdata/hypercase/go
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+-- perturbation/underscored/go/out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- perturbation/underscored/go/out/packages/go/outcome --
+passed
+reads skipped-package

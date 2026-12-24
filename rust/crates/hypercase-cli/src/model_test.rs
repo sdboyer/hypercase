@@ -12,7 +12,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::sheets;
 use crate::main_test::{
     WORKSPACE_MANIFEST, consuming, fails, golden, m_sheet, mapped, module, module_registry, ok,
-    reg_at, reg_path, revisions, suite, type_name, with_tests,
+    reg_in, reg_path, revisions, suite, type_name, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -38,7 +38,7 @@ fn test_page_states() {
             "-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n",
         ),
     )]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -113,7 +113,7 @@ fn test_page_rows() {
         out(&InputId::BASE)
     );
     let mut files = module(&[("x", &x), ("x-and", &x_and)]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -150,7 +150,7 @@ fn test_two_corpora() {
         "x",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    a.insert(reg_path("."), reg_at(".", &reg));
+    a.insert(reg_path("."), reg_in(".", &reg));
     a.insert(
         "testdata/csv/x.txtar".to_owned(),
         mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n"),
@@ -176,16 +176,16 @@ fn test_two_corpora() {
 }
 
 /// Go: TestTwoRoots. Two corpus roots in one workspace. Each root's report
-/// merges only the registries in its own testdata/hypercase/, and shows
-/// only its own cases. Run in a corpus root, the report finds it; --root
-/// names the second root, relative to the current directory.
+/// merges only the registries that name it, and shows only its own cases.
+/// Run in a corpus root, the report finds it; --root names the second root,
+/// relative to the current directory.
 #[test]
 fn test_two_roots() {
     let root = |dir: &str, archive: &str, desc: &str| {
         let mut reg = module_registry();
         reg.suites = vec![suite("calc", desc, "sheet")];
         let mut files = BTreeMap::from([
-            (format!("{dir}/{}", reg_path(".")), reg_at(".", &reg)),
+            (reg_path(dir), reg_in(dir, &reg)),
             (
                 format!("{dir}/testdata/sheet/{archive}"),
                 mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"),
@@ -296,7 +296,7 @@ fn test_corpus_missing() {
         1,
         &["report", &c[1], &c[0]],
         &[&format!(
-            "hypercase report: no registry is in testdata/hypercase/ at {}, though some are at {}, and the report shows the corpus at its second revision.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n",
+            "hypercase report: no registry in testdata/hypercase/ names the corpus root . at {}, though some do at {}, and the report shows the corpus at its second revision.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n",
             c[0], c[1]
         )],
     );
@@ -314,7 +314,7 @@ fn test_corpus_missing() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: no registry is in testdata/hypercase/ at {}, though some are at {},",
+            "hypercase report: no registry in testdata/hypercase/ names the corpus root . at {}, though some do at {},",
             c[1], c[0]
         )],
     );
@@ -346,7 +346,7 @@ fn test_problems() {
             "-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
         ),
     )]);
-    files.insert(reg_path("."), reg_at(".", &reg));
+    files.insert(reg_path("."), reg_in(".", &reg));
     let g = Repo::new();
     let mut c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -565,8 +565,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "977d99222573245183c17160f7395655aa0e9c36";
-    const GO_B: &str = "7f94884ad574e811701a3455ba0163c819772992";
+    const GO_A: &str = "36ee637b029aff98a7f39d087e5b445bdf279a7d";
+    const GO_B: &str = "9892cdf535cbc1d74254ebfd414d184dbf53a8a0";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -720,9 +720,9 @@ fn test_page_descriptions() {
             ),
         ),
     ]);
-    a.insert(reg_path("."), reg_at(".", &ra));
+    a.insert(reg_path("."), reg_in(".", &ra));
     let mut b = module(&[("kept", &kept("b"))]);
-    b.insert(reg_path("."), reg_at(".", &rb));
+    b.insert(reg_path("."), reg_in(".", &rb));
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -821,7 +821,7 @@ fn test_page_products() {
         .product_files
         .push(output("notes/*", "A note, only at a.", INPUTS_FUNC));
     let mut a = product_module(&[("x", &X.replace('V', "4"))]);
-    a.insert(reg_path("."), reg_at(".", &ra));
+    a.insert(reg_path("."), reg_in(".", &ra));
     let mut b = product_module(&[("x", &X.replace('V', "5"))]);
     b.insert(
         "testdata/sheet/y.txtar".to_owned(),
