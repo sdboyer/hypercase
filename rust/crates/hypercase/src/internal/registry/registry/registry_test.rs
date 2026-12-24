@@ -20,7 +20,7 @@ use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::{Harness, parse_harness, root_harness};
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{diff, json, osfs};
+use crate::internal::{diff, gitfs, json, osfs};
 use crate::toolchain::TEST_FILES;
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
@@ -1488,6 +1488,48 @@ fn test_read_set_links() {
                 "{name}, read from {from}: got {got:?}; want it stale {want_stale}"
             );
         }
+    }
+}
+
+/// TestReadSetFinderFiles records that a file the system leaves in a
+/// directory, as Finder leaves .DS_Store, is no registry's file, in the
+/// corpus root's testdata/hypercase/ and in a language's directory there,
+/// so read_set refuses the set, on disk and in the working tree alike, and
+/// every reader with it. A registry's file may start with a dot, as the
+/// corpus root's own, ..json, does, so read_set can't pass over a file for
+/// its dot. How a registry's file is named waits on hypercase#246.
+#[test]
+fn test_read_set_finder_files() {
+    let dir = disk(
+        &[
+            ("x_test.go", b"package x\n"),
+            ("testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/.DS_Store", b""),
+            ("testdata/hypercase/go/.DS_Store", b""),
+        ],
+        &[],
+    );
+    let want = [
+        "testdata/hypercase/.DS_Store: it is no registry's file: testdata/hypercase has a directory for each language, of its registries",
+        "testdata/hypercase/go/.DS_Store: it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json",
+    ];
+    let trees: [(&str, &dyn Fs); 2] = [
+        ("on disk", &osfs::dir_fs(dir.path())),
+        ("in the working tree", &gitfs::work_tree(dir.path())),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, ".");
+        let refused = match &got {
+            Err(SetFailure::Refused(errs)) if errs.iter().all(|e| e.why.unowned()) => {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a corpus root with .DS_Store files gave {got:?}; want the files refused as no registry's\n{}",
+            want.join("\n")
+        );
     }
 }
 

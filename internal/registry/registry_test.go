@@ -18,6 +18,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
 )
@@ -778,6 +779,47 @@ func TestReadSetLinks(t *testing.T) {
 			if stale != tt.stale || !tt.stale && err != nil {
 				t.Errorf("%s, read from %s: got %+v, %v; want it stale %t", tt.name, r.from, s, err, tt.stale)
 			}
+		}
+	}
+}
+
+// TestReadSetFinderFiles records that a file the system leaves in a
+// directory, as Finder leaves .DS_Store, is no registry's file, in the
+// corpus root's testdata/hypercase/ and in a language's directory there,
+// so ReadSet refuses the set, on disk and in the working tree alike, and
+// every reader with it. A registry's file may start with a dot, as the
+// corpus root's own, ..json, does, so ReadSet can't pass over a file for
+// its dot. How a registry's file is named waits on hypercase#246.
+func TestReadSetFinderFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, f := range []struct{ name, data string }{
+		{"x_test.go", "package x\n"},
+		{"testdata/hypercase/go/..json", string(at(".", goTests).Data)},
+		{"testdata/hypercase/.DS_Store", ""},
+		{"testdata/hypercase/go/.DS_Store", ""},
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(f.name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(f.data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = "testdata/hypercase/.DS_Store: it is no registry's file: testdata/hypercase has a directory for each language, of its registries\n" +
+		"testdata/hypercase/go/.DS_Store: it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json"
+	for _, tree := range []struct {
+		name string
+		fsys fs.FS
+	}{
+		{"on disk", os.DirFS(dir)},
+		{"in the working tree", gitfs.WorkTree(dir)},
+	} {
+		s, err := ReadSet(tree.fsys, ".")
+		var errs SetErrors
+		if s != nil || !errors.As(err, &errs) || err.Error() != want || !errs[0].Unowned || !errs[1].Unowned {
+			t.Errorf("ReadSet %s of a corpus root with .DS_Store files gave the set %v and the error\n%v\nwant the files refused as no registry's\n%s", tree.name, s, err, want)
 		}
 	}
 }
