@@ -282,8 +282,8 @@ passed
 `table.txt` is the expected output, `outcome` records whether the case passed,
 and `inputs` records each output's declared inputs. hypercase also writes a
 file with everything the package registered, in `testdata/hypercase/go/` at
-the top of the package's git repository, the nearest directory above it with a
-`.git`, so the package has to be in one. The file is named by the package's
+the top of the package's git repository, the nearest directory at or above it
+with a `.git`, so the package has to be in one. The file is named by the package's
 path from the top, each `/` written `~`, so this step's is
 `walkthrough~sheets~tutorial~step03.json`, and it records the package's corpus
 root, the directory `testdata/` is in.
