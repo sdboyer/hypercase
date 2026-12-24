@@ -1,0 +1,164 @@
+{
+  "format": 19,
+  "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/tutorial/step10",
+  "testFiles": [
+    "tests/evaluate_test.rs",
+    "tests/evaluate_test/main.rs"
+  ],
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "cells",
+      "description": "Parsed spreadsheet cells, one file per cell under cells/.",
+      "goType": "evaluate_test::parse_test::Cells",
+      "perturbations": []
+    },
+    {
+      "dir": "sheet",
+      "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
+      "goType": "evaluate_test::parse_test::Sheet",
+      "perturbations": [
+        {
+          "name": "looped",
+          "description": "The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.",
+          "gives": [
+            "circular"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        }
+      ]
+    }
+  ],
+  "converters": [
+    {
+      "name": "parse",
+      "description": "Parses the ASCII table into one file per non-empty cell.",
+      "input": "evaluate_test::parse_test::Sheet",
+      "product": "evaluate_test::parse_test::Cells",
+      "owned": true,
+      "file": true,
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be parsed.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": [
+        {
+          "pattern": "cells/*",
+          "description": "One file per non-empty cell.",
+          "inputs": "all"
+        }
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": "evaluate_test::parse_test::Cells",
+      "corpora": [
+        "cells",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "converters": []
+        },
+        {
+          "corpus": "sheet",
+          "converters": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "evaluate-iterative",
+      "description": "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
+      "consumes": "evaluate_test::parse_test::Cells",
+      "corpora": [
+        "cells",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "converters": []
+        },
+        {
+          "corpus": "sheet",
+          "converters": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": [
+    {
+      "name": "evaluators-agree",
+      "description": "Each test whose name ends in -iterative commits the same files as the test without it, for every input.",
+      "hypothesis": null,
+      "crossCheck": {
+        "tests": [
+          "*-iterative",
+          "*"
+        ],
+        "files": []
+      }
+    }
+  ]
+}

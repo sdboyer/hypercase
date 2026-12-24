@@ -218,7 +218,7 @@ func TestStripGaps(t *testing.T) {
 
 	r := s.strip()
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --root . --test list/go --gaps strips it, and list/go's other marked cases\n")
 	s.settle(stripModule...)
 	s.hasSections(prices, map[string]string{"out/list/go/files.txt": "2 files\n"})
 	s.fails(s.run("b", "strip-b", false), known)
@@ -297,10 +297,11 @@ func TestStripRootCheckVia(t *testing.T) {
 // viaDisputed sets up TestStripRootCheckViaFileDisagree and
 // TestStripRootCheckViaUntested: a via/parse/go/… in parse's case, which a
 // gap marks, as in TestStripRootCheckVia, and a registry at reg, a copy of
-// ./b's that records the harness its file's name gives, and parse, which
-// ./b uses, as a file converter, where the root package, its owner, records
-// none. One registry that says parse is a file converter is enough for
-// strip to read the via/ as part of the marked case, and leave it.
+// ./b's, the registry of the package its file's name gives, that records
+// parse, which ./b uses, as a file converter, where the root package, its
+// owner, records none. One registry that says parse is a file converter is
+// enough for strip to read the via/ as part of the marked case, and leave
+// it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
@@ -315,12 +316,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 		t.Fatalf("%s records no parse that b uses and that is no file converter:\n%s", b, s.read(b))
 	}
 	g.Converters[i].File = true
-	h, ok := introot.HarnessOfFile(path.Base(reg))
-	if !ok {
-		t.Fatalf("%s is no registry's file", reg)
-	}
-	g.Harness = h
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording the harness its name gives and parse as a file converter")
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
 	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/go/quote/A1", "3\n", "out/"))
 	return s
 }
@@ -416,7 +412,7 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	s.fails(r, untestedRefusal("testdata/hypercase/go/c.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. Nothing was removed.")
+	s.fails(r, "testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
 	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
 	s.remove("testdata/hypercase/go/c.json", "delete c's registry, as its failure says")
@@ -641,7 +637,9 @@ func (s *sandbox) unlink(rel string) {
 // testdata/checks/, nothing, itself, or testdata/ itself, naming a
 // directory, nothing, itself or a file. It fails once for several links,
 // naming them all. Strip refuses to run, with the same reason, and
-// removes nothing. With the links replaced, the check passes.
+// removes nothing; where testdata/ itself is the link, the repository's
+// registries are under it, which no reader reads through a link, so strip
+// fails reading them. With the links replaced, the check passes.
 func TestRootCheckLinks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -682,7 +680,11 @@ func TestRootCheckLinks(t *testing.T) {
 		if r.code != 1 {
 			t.Errorf("hypercase strip exited %d, not 1, with %v links:\n%s", r.code, tt.links, r.out)
 		}
-		s.contains(r, "hypercase strip: "+tt.why+" Nothing was removed.\n"+fix+", then run hypercase strip again.")
+		if tt.links[0].rel == "testdata" {
+			s.contains(r, "hypercase strip: reading the repository's registries failed: testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it. Nothing was removed.\nFix what failed, then run hypercase strip again.")
+		} else {
+			s.contains(r, "hypercase strip: "+tt.why+" Nothing was removed.\n"+fix+", then run hypercase strip again.")
+		}
 		for _, l := range tt.links {
 			s.unlink(l.rel)
 		}
@@ -780,7 +782,7 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("testdata/export/testdata/hypercase/go/..json", registry.Registry{Harness: introot.RootHarness(), TestFiles: []string{introot.TestFiles}}.Marshal(), "a registry of testdata/export's own harness, which has no tests, so testdata/export is a corpus root")
+	s.write("testdata/export/testdata/hypercase/go/..json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
 	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()

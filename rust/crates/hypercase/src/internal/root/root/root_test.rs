@@ -5,13 +5,13 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, OutsideTestError, REGISTRIES, REGISTRY_EXT,
-    SkippedError, TEST_STEM, TESTDATA, TestFilesError, TestTable, TestTargets, UnreadError,
-    archive_file, archive_name, compare_harness, corpus, corpus_root_of, cut_testdata,
-    find_corpus_root, find_workspace, harness_of_file, has_workspace_table, ignored,
-    is_corpus_root, is_corpus_root_dir, is_testdata, lock_in, on_disk, package_of,
-    parse_corpus_root, parse_harness, rel, repo_on_disk, root_harness, test_files, test_targets,
-    testdata_in, workspace, workspace_edition,
+    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, NoRepoError, OutsideTestError, REGISTRIES,
+    REGISTRY_EXT, RepoDir, SkippedError, TEST_STEM, TESTDATA, TestFilesError, TestTable,
+    TestTargets, UnreadError, archive_file, archive_name, compare_harness, corpus, cut_testdata,
+    find_workspace, harness_of, has_registries, has_workspace_table, ignored, is_testdata, lock_in,
+    nearest_root, package_of, package_of_file, parse_corpus_root, parse_package, parse_repo_dir,
+    rel, repo_on_disk, test_files, test_targets, testdata_in, top_dir, workspace,
+    workspace_edition,
 };
 use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
@@ -248,98 +248,69 @@ fn test_unreadable_manifest() {
     );
 }
 
-/// A corpus root is a directory whose `testdata/hypercase/` is a
-/// directory, whatever language's registries are in it, and a directory's
-/// corpus root is the nearest one from it upward. A directory named
-/// hypercase anywhere else marks none, nor does a file at
-/// `testdata/hypercase`. A tree with none above a directory gives none.
-/// Go: TestFindCorpusRoot.
+/// A directory's corpus root is the nearest one from it upward among the
+/// corpus roots a repository's registries name, the directory itself
+/// among them, and a directory with none above it has none. Go:
+/// TestNearestRoot.
 #[test]
-fn test_find_corpus_root() {
-    let files = [
-        ("testdata/hypercase/go/..json", ""),
-        ("a/b/c/x.txt", ""),
-        ("go/testdata/hypercase/rust/x.json", ""),
-        ("go/sheet/x.txt", ""),
-        ("go/testdata/sheet/x.txtar", ""),
-        ("empty/testdata/hypercase/.keep", ""),
-        ("empty/p/x.txt", ""),
-        ("file/testdata/hypercase", ""), // a file, which marks no corpus root
-        ("file/p/x.txt", ""),
-        ("named/hypercase/go/..json", ""), // no testdata/ above it
-        ("named/p/x.txt", ""),
-        ("deep/testdata/x/testdata/hypercase/x", ""),
-    ];
-    let fsys = map_fs(&files);
-    for (dir, want) in [
+fn test_nearest_root() {
+    let dir = |s: &str| parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}"));
+    let roots: Vec<RepoDir> = [".", "go", "deep/testdata/x", "a~b"]
+        .into_iter()
+        .map(dir)
+        .collect();
+    for (from, want) in [
         (".", "."),
         ("a/b/c", "."),
         ("go", "go"),
         ("go/sheet", "go"),
-        ("go/testdata/sheet", "go"),
-        ("empty/p", "empty"),
-        ("file/p", "."),
-        ("named/p", "."),
-        ("deep/testdata/x", "deep/testdata/x"),
+        ("gone", "."),
+        ("deep/testdata/x/y", "deep/testdata/x"),
+        ("deep/testdata", "."),
+        ("a~b/c", "a~b"),
     ] {
         assert_eq!(
-            find_corpus_root(&fsys, dir).as_deref(),
+            nearest_root(&roots, &dir(from)).as_ref().map(RepoDir::dir),
             Some(want),
-            "find_corpus_root({dir})"
+            "nearest_root({from})"
         );
     }
-    for d in [".", "go", "empty", "deep/testdata/x"] {
-        assert!(is_corpus_root(&fsys, d), "is_corpus_root({d}) = false");
-    }
-    for d in ["a", "file", "named", "deep", "missing"] {
-        assert!(!is_corpus_root(&fsys, d), "is_corpus_root({d}) = true");
-    }
-    // The tree less the corpus root's registries, the first file.
-    let fsys = map_fs(&files[1..]);
     assert_eq!(
-        find_corpus_root(&fsys, "a/b/c"),
+        nearest_root(&roots[1..], &top_dir()),
         None,
-        "find_corpus_root with no corpus root above"
+        "nearest_root of the top, which no registry names"
+    );
+    assert_eq!(
+        nearest_root(&[], &roots[1]),
+        None,
+        "nearest_root with no corpus root"
     );
 }
 
-/// On disk, a directory's corpus root is the nearest one from it upward,
-/// as find_corpus_root finds it in a tree, and a directory with none above
-/// it has none. Go: TestCorpusRootOf.
+/// A directory has registries of its own where its `testdata/hypercase/`
+/// is a directory, as the top of a repository, or of a copy of one, has,
+/// and not where it is a file, or missing. Go: TestHasRegistries.
 #[test]
-fn test_corpus_root_of() {
+fn test_has_registries() {
     let dir = TempDir::new();
-    for d in [
-        "testdata/hypercase/go",
-        "a/b",
-        "go/testdata/hypercase",
-        "go/sheet",
-    ] {
+    for d in ["top/testdata/hypercase", "a/b", "file/testdata"] {
         mkdir_all(&dir.join(d));
     }
-    for (from, want) in [("a/b", "."), (".", "."), ("go/sheet", "go"), ("go", "go")] {
-        let got = corpus_root_of(&dir.join(from))
-            .unwrap_or_else(|err| panic!("corpus_root_of({from}): {err}"))
-            .unwrap_or_else(|| panic!("corpus_root_of({from}) found none"));
-        assert_eq!(eval(&got), eval(&dir.join(want)), "corpus_root_of({from})");
+    write(&dir.join("file/testdata/hypercase"), b"");
+    for (d, want) in [
+        ("top", true),
+        ("a", false),
+        ("file", false),
+        ("missing", false),
+    ] {
+        assert_eq!(has_registries(&dir.join(d)), want, "has_registries({d})");
     }
-    assert!(
-        is_corpus_root_dir(&dir.join("go")) && !is_corpus_root_dir(&dir.join("a")),
-        "is_corpus_root_dir: want true for go and false for a"
-    );
-    let lone = TempDir::new();
-    assert_eq!(
-        corpus_root_of(lone.path()).map_err(|e| e.to_string()),
-        Ok(None),
-        "corpus_root_of of a temp dir with no corpus root above it"
-    );
 }
 
 /// On disk, a directory is read from the top of its git repository, the
 /// nearest directory from it upward with a .git, a directory or a file, as
 /// git finds a working tree's top, and its path is from there. A directory
-/// in no repository is read from its volume's root, as on_disk reads it.
-/// Go: TestRepoOnDisk.
+/// in no repository is refused, naming it. Go: TestRepoOnDisk.
 #[test]
 fn test_repo_on_disk() {
     let dir = TempDir::new();
@@ -361,12 +332,20 @@ fn test_repo_on_disk() {
         );
     }
     let none = TempDir::new();
-    let got = repo_on_disk(none.path()).map_err(|e| e.to_string());
-    let want = on_disk(none.path()).map_err(|e| e.to_string());
-    assert!(
-        got.is_ok() && got == want,
-        "repo_on_disk of a temp dir in no repository = {got:?}; want on_disk's {want:?}"
+    let got = repo_on_disk(none.path());
+    let want = format!(
+        "no directory, from {} upward, has a .git, so it is in no git repository",
+        none.path()
     );
+    match &got {
+        Err(err)
+            if err.find::<NoRepoError>().map(|e| e.dir.as_str()) == Some(none.path())
+                && err.to_string() == want => {}
+        got => panic!(
+            "repo_on_disk of a temp dir in no repository = {:?}; want it refused, naming the temp dir",
+            got.as_ref().map_err(|e| e.to_string())
+        ),
+    }
 }
 
 /// A Rust run registers only in a package where the readers' walk goes,
@@ -460,72 +439,94 @@ fn test_skipped_error() {
     }
 }
 
-/// A struct with a harness, as a registry has one.
+/// A struct with a directory, as a registry has its corpus root.
 #[derive(Debug, Deserialize, Serialize)]
-struct WithHarness {
-    harness: Harness,
+struct WithDir {
+    dir: RepoDir,
 }
 
-/// A harness is a clean slash path from its corpus root, which may start
-/// with `..`, and has no `~`, and nothing else is, whether parsed or
-/// decoded. It encodes as its path, and reads back as itself. Its
-/// registry's file is named by its path, each `/` written `~`, then
-/// `.json`, and the name reads back as the harness; a name that is no
-/// harness's file reads as none. Go: TestParseHarness.
+/// A directory of a repository is a clean slash path from its top that
+/// doesn't start with `..`, and nothing else is, whether parsed or
+/// decoded. It encodes as its path, and reads back as itself. A package's
+/// is one with no `~` too, and its registry's file is named by its path,
+/// each `/` written `~`, then `.json`, and the name reads back as the
+/// package; a name that is no package's file reads as none. Go:
+/// TestParseRepoDir.
 #[test]
-fn test_parse_harness() {
-    for (dir, file, up) in [
-        (".", "..json", 0),
-        ("a", "a.json", 0),
-        ("cmd/sheet", "cmd~sheet.json", 0),
-        ("..", "...json", 1),
-        ("../go", "..~go.json", 1),
-        ("../../go/sheet", "..~..~go~sheet.json", 2),
-        ("_x/.y/testdata", "_x~.y~testdata.json", 0),
-        ("a.json", "a.json.json", 0),
+fn test_parse_repo_dir() {
+    for (dir, file) in [
+        (".", "..json"),
+        ("a", "a.json"),
+        ("cmd/sheet", "cmd~sheet.json"),
+        (
+            "walkthrough/sheets/step05",
+            "walkthrough~sheets~step05.json",
+        ),
+        ("_x/.y/testdata", "_x~.y~testdata.json"),
+        ("a.json", "a.json.json"),
+        ("a..b", "a..b.json"),
     ] {
-        let h = parse_harness(dir).unwrap_or_else(|err| panic!("parse_harness({dir:?}): {err}"));
+        let d = parse_repo_dir(dir).unwrap_or_else(|err| panic!("parse_repo_dir({dir:?}): {err}"));
         assert_eq!(
-            (h.dir(), h.to_string().as_str(), h.up()),
-            (dir, dir, up),
-            "parse_harness({dir:?})"
+            (d.dir(), d.to_string().as_str()),
+            (dir, dir),
+            "parse_repo_dir({dir:?})"
         );
-        let data = serde_json::to_string(&WithHarness { harness: h.clone() })
+        assert_eq!(
+            parse_package(dir).map_err(|e| e.to_string()),
+            Ok(d.clone()),
+            "parse_package({dir:?})"
+        );
+        let data = serde_json::to_string(&WithDir { dir: d.clone() })
             .unwrap_or_else(|err| panic!("{err}"));
         assert_eq!(
             data,
-            format!(r#"{{"harness":"{dir}"}}"#),
-            "the harness {dir} encodes"
+            format!(r#"{{"dir":"{dir}"}}"#),
+            "the directory {dir} encodes"
         );
-        let back: WithHarness =
+        let back: WithDir =
             serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {dir:?}: {err}"));
-        assert_eq!(back.harness, h, "the harness {dir} read back");
-        assert_eq!(h.file(), file, "the harness {dir}'s registry's name");
-        assert_eq!(harness_of_file(file), Some(h), "harness_of_file({file})");
+        assert_eq!(back.dir, d, "the directory {dir} read back");
+        assert_eq!(d.file(), file, "the package {dir}'s registry's name");
+        assert_eq!(package_of_file(file), Some(d), "package_of_file({file})");
     }
-    assert_eq!(root_harness().dir(), ".", "root_harness");
-    for s in ["", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b"] {
+    assert_eq!(top_dir().dir(), ".", "top_dir");
+    for s in [
+        "", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b", "..", "../go", "../../a",
+    ] {
         let want = format!(
-            "{s:?} is no clean slash path from the corpus root, such as cmd/sheet or ../go"
+            "{s:?} is no clean slash path from the repository's top, such as walkthrough/sheets or ."
         );
-        match parse_harness(s) {
-            Err(err) if err.to_string() == want => {}
-            got => panic!(
-                "parse_harness({s:?}) = {:?}; want it refused: {want}",
-                got.map_err(|e| e.to_string())
-            ),
+        for (name, got) in [
+            ("parse_repo_dir", parse_repo_dir(s)),
+            ("parse_package", parse_package(s)),
+        ] {
+            match got {
+                Err(err) if err.to_string() == want => {}
+                got => panic!(
+                    "{name}({s:?}) = {:?}; want it refused: {want}",
+                    got.map_err(|e| e.to_string())
+                ),
+            }
         }
         // serde_json adds where in the JSON it failed, where Go's
         // encoding/json gives the error alone.
-        match serde_json::from_str::<WithHarness>(&format!(r#"{{"harness": "{s}"}}"#)) {
+        match serde_json::from_str::<WithDir>(&format!(r#"{{"dir": "{s}"}}"#)) {
             Err(err) if err.to_string().starts_with(&want) => {}
             got => panic!("decoding {s:?} = {got:?}; want it refused: {want}"),
         }
     }
     assert_eq!(
-        parse_harness("a~b/c").map_err(|e| e.to_string()),
+        parse_repo_dir("a~b/c")
+            .map(|d| d.dir().to_owned())
+            .map_err(|e| e.to_string()),
+        Ok("a~b/c".to_owned()),
+        "parse_repo_dir(a~b/c), as a corpus root may have a ~"
+    );
+    assert_eq!(
+        parse_package("a~b/c").map_err(|e| e.to_string()),
         Err(r#""a~b/c" has a ~, which the name of a registry's file writes for each /"#.to_owned()),
-        "parse_harness(a~b/c)"
+        "parse_package(a~b/c)"
     );
     for name in [
         "a",
@@ -536,30 +537,56 @@ fn test_parse_harness() {
         "a~.json",
         "a~..~b.json",
         "..~.json",
+        "...json",
+        "..~go.json",
         "README.md",
     ] {
-        assert_eq!(harness_of_file(name), None, "harness_of_file({name})");
+        assert_eq!(package_of_file(name), None, "package_of_file({name})");
     }
-    assert_eq!(
-        root_harness().findings(),
-        "testdata/checks",
-        "the root harness's findings"
-    );
-    let go = parse_harness("../go").unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(
-        go.findings(),
-        "../go/testdata/checks",
-        "the harness ../go's findings"
-    );
-    let d: WithHarness =
-        serde_json::from_str(r#"{"harness": null}"#).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(d.harness, Harness::default(), "decoding null");
+    let d: WithDir = serde_json::from_str(r#"{"dir": null}"#).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(d.dir, RepoDir::default(), "decoding null");
     assert_eq!(
         FILE_RULE,
         format!(
-            "its harness's path from the corpus root, each / written {FILE_SEP}, then {REGISTRY_EXT}"
+            "its package's path from the repository's top, each / written {FILE_SEP}, then {REGISTRY_EXT}"
         ),
         "FILE_RULE"
+    );
+}
+
+/// A package's harness is its path from its corpus root, which starts with
+/// `..` where the package is outside it, and its findings are in its
+/// `testdata/checks/`, from the corpus root. Go: TestHarnessOf.
+#[test]
+fn test_harness_of() {
+    let dir = |s: &str| parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}"));
+    for (root, pkg, harness, up) in [
+        (".", ".", ".", 0),
+        (".", "cmd/sheet", "cmd/sheet", 0),
+        ("step05", "step05/format", "format", 0),
+        ("step05", "step05", ".", 0),
+        ("step05", ".", "..", 1),
+        ("a/b", "a/go", "../go", 1),
+        ("a/b/c", "x/y", "../../../x/y", 3),
+        ("ab", "a", "../a", 1),
+        ("a", "ab", "../ab", 1),
+    ] {
+        let h = harness_of(&dir(root), &dir(pkg));
+        assert_eq!(
+            (h.dir(), h.to_string().as_str(), h.up()),
+            (harness, harness, up),
+            "harness_of({root}, {pkg})"
+        );
+    }
+    assert_eq!(
+        harness_of(&top_dir(), &top_dir()).findings(),
+        "testdata/checks",
+        "the corpus root's own harness's findings"
+    );
+    assert_eq!(
+        harness_of(&dir("a"), &top_dir()).findings(),
+        "../testdata/checks",
+        "the harness ..'s findings"
     );
 }
 
@@ -567,18 +594,19 @@ fn test_parse_harness() {
 /// the tree meets them. Go: TestCompareHarness.
 #[test]
 fn test_compare_harness() {
+    let c = parse_repo_dir("r").unwrap_or_else(|err| panic!("{err}"));
     let mut hs: Vec<Harness> = [
-        "cmd-x",
-        "cmd/sheet",
-        "..",
-        "cmd",
+        "r/cmd-x",
+        "r/cmd/sheet",
         ".",
-        "../go",
-        "a/b/c",
-        "a/b",
+        "r/cmd",
+        "r",
+        "go",
+        "r/a/b/c",
+        "r/a/b",
     ]
     .into_iter()
-    .map(|s| parse_harness(s).unwrap_or_else(|err| panic!("{err}")))
+    .map(|s| harness_of(&c, &parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}"))))
     .collect();
     hs.sort_by(compare_harness);
     let got: Vec<&str> = hs.iter().map(Harness::dir).collect();
@@ -660,10 +688,9 @@ fn test_parse_corpus_root() {
     );
 }
 
-/// A corpus root's testdata/, lock, corpus directories, archives and
-/// registries, from the workspace root, a corpus's directory from the
-/// corpus root, and its lock and testdata/ on disk. Go:
-/// TestCorpusRootPaths.
+/// A corpus root's testdata/, lock, corpus directories and archives, from
+/// the workspace root, a corpus's directory from the corpus root, and its
+/// lock and testdata/ on disk. Go: TestCorpusRootPaths.
 #[test]
 fn test_corpus_root_paths() {
     for (root, want) in [
@@ -674,7 +701,6 @@ fn test_corpus_root_paths() {
                 "testdata/.hypercase.lock",
                 "testdata/sheet",
                 "testdata/sheet/twice.txtar",
-                "testdata/hypercase",
             ],
         ),
         (
@@ -684,7 +710,6 @@ fn test_corpus_root_paths() {
                 "walkthrough/step05/testdata/.hypercase.lock",
                 "walkthrough/step05/testdata/sheet",
                 "walkthrough/step05/testdata/sheet/twice.txtar",
-                "walkthrough/step05/testdata/hypercase",
             ],
         ),
         (
@@ -694,7 +719,6 @@ fn test_corpus_root_paths() {
                 "../testdata/.hypercase.lock",
                 "../testdata/sheet",
                 "../testdata/sheet/twice.txtar",
-                "../testdata/hypercase",
             ],
         ),
     ] {
@@ -704,7 +728,6 @@ fn test_corpus_root_paths() {
             c.lock(),
             c.corpus("sheet"),
             c.archive("sheet", "twice"),
-            c.registries(),
         ];
         assert_eq!(got, want, "the corpus root {root}");
     }

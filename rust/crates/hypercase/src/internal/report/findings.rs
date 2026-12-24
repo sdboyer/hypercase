@@ -67,7 +67,7 @@ impl Snapshot {
             let (pkg, dir, reg) = (
                 &self.loc.at(g.package.dir()),
                 &self.loc.at(&g.package.findings()),
-                self.loc.at(&g.path()),
+                &g.path(),
             );
             let entries = match tree.read_dir(dir) {
                 Ok(entries) => entries,

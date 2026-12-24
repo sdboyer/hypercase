@@ -17,7 +17,8 @@ use crate::internal::crosscheck;
 use crate::internal::gitfs;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{
-    FILE_RULE, GIT_ENTRY, Harness, REGISTRIES, compare_harness, harness_of_file, parse_harness,
+    FILE_RULE, GIT_ENTRY, Harness, REGISTRIES, RepoDir, compare_harness, harness_of,
+    package_of_file, parse_repo_dir,
 };
 
 use super::declared::and_list;
@@ -31,31 +32,33 @@ use super::declared::and_list;
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 18;
+pub const FORMAT: i64 = 19;
 
-/// The path of the registry of the harness `h`, of the language `lang`, a
-/// slash path from its corpus root: `testdata/hypercase/<lang>/<file>`, its
-/// file named as [`Harness::file`] names it. Go: PathOf.
-pub fn path_of(lang: &str, h: &Harness) -> String {
-    jenny::fs::join(&[REGISTRIES, lang, &h.file()])
+/// The path of the registry of the package in `pkg`, of the language
+/// `lang`, a slash path from the repository's top:
+/// `testdata/hypercase/<lang>/<file>`, its file named as [`RepoDir::file`]
+/// names it. Go: PathOf.
+pub fn path_of(lang: &str, pkg: &RepoDir) -> String {
+    jenny::fs::join(&[REGISTRIES, lang, &pkg.file()])
 }
 
-/// What one harness registers. Its path gives its language, the language
-/// of the hypercase that ran the harness's tests and wrote it, and its
-/// corpus root, so it records neither. Go: Registry.
+/// What one package registers. Its path gives its language, the language
+/// of the hypercase that ran the package's tests and wrote it, and its
+/// package, the code that registers with hypercase, so it records
+/// neither. Go: Registry.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Registry {
     /// JSON: `format`.
     pub format: i64,
-    /// The directory of the harness, the code that registers with
-    /// hypercase, a slash path from the corpus root, which names the
-    /// registry's file. A reader takes the registry only under that name.
-    /// JSON: `harness`.
-    pub harness: Harness,
-    /// The patterns of the harness's test files, relative to
-    /// [`harness`](Registry::harness), sorted: slash paths each of whose
-    /// elements is a pattern in the syntax of Go's path.Match. The
+    /// The package's corpus root, the directory its tests read their
+    /// inputs under, a slash path from the repository's top. The readers of
+    /// that corpus root take the registry, and no others. JSON:
+    /// `corpusRoot`.
+    pub corpus_root: RepoDir,
+    /// The patterns of the package's test files, relative to its
+    /// directory, sorted: slash paths each of whose elements is a pattern
+    /// in the syntax of Go's path.Match. The
     /// language's run writes them by its toolchain's rules, so a reader
     /// knows none: a registry none of whose patterns matches a test file, a
     /// regular file or a symbolic link to one, is stale, as [`read_set`]
@@ -64,7 +67,7 @@ pub struct Registry {
     /// The project's update variable, so a tool can print the update
     /// command. JSON: `updateVar`.
     pub update_var: String,
-    /// The harness runs the root-package check for its corpus root. JSON:
+    /// The package runs the root-package check for its corpus root. JSON:
     /// `rootPackage`.
     pub root_package: bool,
     /// The project supplies Codes, which gives the outcome of each case
@@ -548,7 +551,7 @@ fn no_registry(err: jenny::Error) -> jenny::Error {
 /// Parses a registry. One of another format version is a [`FormatError`].
 /// So that every reader of today's registries reads the tests and paths
 /// the update writes, it refuses one the update couldn't have written: it
-/// records its harness and the patterns of its test files, as [`peek`]
+/// records its corpus root and the patterns of its test files, as [`peek`]
 /// reads them; it lists each suite and converter under a name of its own,
 /// each corpus's
 /// directory it names is one registration admits, and a test runs over
@@ -709,20 +712,20 @@ fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
 
 /// The first of a registry's test file patterns the update couldn't have
 /// written, and a registry that records none: a pattern that isn't a slash
-/// path relative to the harness's directory,
+/// path relative to the package's directory,
 /// [`valid_path`](jenny::fs::valid_path)'s, other than `.`, one of whose
 /// elements isn't a pattern in the syntax of Go's path.Match, and one
 /// listed twice. Go: testFilesError.
 fn test_files_error(ps: &[String]) -> Result<(), jenny::Error> {
     if ps.is_empty() {
         return Err(jenny::Error::new(
-            "the registry records no test file patterns, where a registry records the patterns of its harness's test files",
+            "the registry records no test file patterns, where a registry records the patterns of its package's test files",
         ));
     }
     for (i, p) in ps.iter().enumerate() {
         if !valid_test_files(p) {
             return Err(jenny::Error::new(format!(
-                "the registry records the test file pattern {}, where each is a slash path relative to the harness's directory, other than ., each of whose elements is a pattern in the syntax of path.Match",
+                "the registry records the test file pattern {}, where each is a slash path relative to the package's directory, other than ., each of whose elements is a pattern in the syntax of path.Match",
                 quote(p)
             )));
         }
@@ -778,7 +781,7 @@ fn check_names(r: &Registry) -> Result<(), jenny::Error> {
 fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
     let refused = |what: String, dir: &str| {
         jenny::Error::new(format!(
-            "{what} {}, where a corpus's directory has a name that follows the naming rule, {NAME_RULE}, other than {CHECKS_DIR}, the directory of corpus checks' findings, and {REGISTRIES_DIR}, that of the corpus root's registries",
+            "{what} {}, where a corpus's directory has a name that follows the naming rule, {NAME_RULE}, other than {CHECKS_DIR}, the directory of corpus checks' findings, and {REGISTRIES_DIR}, that of the repository's registries",
             quote(dir)
         ))
     };
@@ -1174,14 +1177,13 @@ pub struct Declaration<'r> {
     pub r#type: Option<&'r Type>,
 }
 
-/// What a registry records of its harness, which a reader reads before the
-/// rest. Go: Head.
+/// What a registry records of its package, which a reader reads before
+/// the rest. Go: Head.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Head {
-    /// The directory of the registry's harness, a slash path from the
-    /// corpus root.
-    pub harness: Harness,
-    /// The patterns of the harness's test files.
+    /// The package's corpus root, a slash path from the repository's top.
+    pub corpus_root: RepoDir,
+    /// The patterns of the package's test files.
     pub test_files: Vec<String>,
 }
 
@@ -1191,9 +1193,9 @@ pub struct Head {
 /// one with none is no registry, and one of another format than [`FORMAT`]
 /// is a [`FormatError`], since its format may record its head otherwise.
 /// Of today's format, it refuses as no registry one that records no
-/// harness, or a harness [`parse_harness`] refuses, or test file patterns
-/// the update couldn't have written, as [`test_files_error`] says. Go:
-/// Peek.
+/// corpus root, or a corpus root [`parse_repo_dir`] refuses, or test file
+/// patterns the update couldn't have written, as [`test_files_error`]
+/// says. Go: Peek.
 pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
     let f: PeekFormat = serde_json::from_slice(data).map_err(not_a_registry)?;
     if f.format < 1 {
@@ -1205,18 +1207,18 @@ pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
         return Err(format_error(f.format));
     }
     let h: PeekHead = serde_json::from_slice(data).map_err(not_a_registry)?;
-    let Some(harness) = h.harness else {
+    let Some(corpus_root) = h.corpus_root else {
         return Err(jenny::Error::new(
-            "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root",
+            "it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top",
         ));
     };
-    let harness = parse_harness(&harness).map_err(|err| {
-        jenny::Error::wrap(format!("it is not a registry: the harness {err}"), err)
+    let corpus_root = parse_repo_dir(&corpus_root).map_err(|err| {
+        jenny::Error::wrap(format!("it is not a registry: the corpus root {err}"), err)
     })?;
     let test_files = h.test_files.unwrap_or_default();
     test_files_error(&test_files).map_err(no_registry)?;
     Ok(Head {
-        harness,
+        corpus_root,
         test_files,
     })
 }
@@ -1234,15 +1236,16 @@ struct PeekFormat {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct PeekHead {
-    harness: Option<String>,
+    corpus_root: Option<String>,
     test_files: Option<Vec<String>>,
 }
 
 /// Why a [`Set`] refuses a registry none of whose test file patterns
-/// matches a test file in its harness's directory: no test compares it with
-/// what the harness registers, so nothing keeps it so. Each language's run
-/// refuses to write such a registry, by [`harness_tested`], so a harness
-/// has one only once its test files are gone. Go: StaleError.
+/// matches a test file in its package's directory: no test compares it
+/// with what the package registers, so nothing keeps it so. Each
+/// language's run refuses to write such a registry, by
+/// [`package_tested`], so a package has one only once its test files are
+/// gone, as where the package moved to another directory. Go: StaleError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StaleError {
     /// The registry's test file patterns, as it records them.
@@ -1254,7 +1257,7 @@ impl fmt::Display for StaleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "its test file patterns, {}, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers",
+            "its test file patterns, {}, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
             and_list(&self.patterns)
         )
     }
@@ -1284,18 +1287,18 @@ impl From<TempError> for jenny::Error {
     }
 }
 
-/// Why a [`Set`] refuses a registry whose harness's path from the corpus
-/// root goes through a symbolic link, as [`harness_link`] finds one: a
-/// reader of the files on disk follows the link to the harness's test
-/// files, and a revision's tree has no files under a link, so a reader of a
-/// revision finds none. Each language's run refuses to write such a
-/// registry, so no update writes it. Go: LinkError.
+/// Why a [`Set`] refuses a registry whose package's path from the
+/// repository's top goes through a symbolic link, as [`package_link`]
+/// finds one: a reader of the files on disk follows the link to the
+/// package's test files, and a revision's tree has no files under a link,
+/// so a reader of a revision finds none. Each language's run refuses to
+/// write such a registry, so no update writes it. Go: LinkError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkError {
-    /// The registry's harness.
-    pub harness: Harness,
-    /// The symbolic link, by its path from the corpus root, as the
-    /// harness's path names it.
+    /// The registry's package.
+    pub package: RepoDir,
+    /// The symbolic link, by its path from the repository's top, as the
+    /// package's path names it.
     pub link: String,
 }
 
@@ -1304,8 +1307,8 @@ impl fmt::Display for LinkError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "its harness's path, {}, goes through the symbolic link {}, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files",
-            self.harness, self.link
+            "its package's path, {}, goes through the symbolic link {}, and a revision's tree has no files under a link, so only a reader of the files on disk would find the package's test files",
+            self.package, self.link
         )
     }
 }
@@ -1318,40 +1321,29 @@ impl From<LinkError> for jenny::Error {
     }
 }
 
-/// Why a [`Set`] refuses a registry whose harness's directory is outside
-/// the tree it is read from, in another git repository: above the tree, as
-/// [`harness_in_tree`] finds it, as where the corpus root lies in a
-/// repository nested in the package's, or in a repository nested in the
-/// tree, as [`harness_repo`] finds it, as where the package lies in a
-/// submodule. A reader of the tree can't match its test files, nor tell
-/// whose registry it is. Each language's run refuses to write such a
-/// registry, so no update writes it. Go: OutsideError.
+/// Why a [`Set`] refuses a registry whose package's directory is in
+/// another git repository, nested in the one whose top has the registry, as
+/// [`package_repo`] finds it, as where the package lies in a submodule. A
+/// reader of the repository can't match its test files, nor tell whose
+/// registry it is. Each language's run refuses to write such a registry, so
+/// no update writes it. Go: OutsideError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutsideError {
-    /// The registry's harness.
-    pub harness: Harness,
-    /// The top of the repository nested in the tree that the harness's
-    /// directory is in, by its path from the corpus root, as the harness's
-    /// path names it, or `None` where the harness's directory is above the
-    /// tree. Go: Repo, with "" for `None`.
-    pub repo: Option<String>,
+    /// The registry's package.
+    pub package: RepoDir,
+    /// The top of the nested repository that the package's directory is
+    /// in, by its path from the top, as the package's path names it.
+    pub repo: String,
 }
 
 /// Go: `*OutsideError`'s Error method.
 impl fmt::Display for OutsideError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.repo {
-            Some(repo) => write!(
-                f,
-                "its harness's directory, {}, is outside the tree it is read from, in the git repository {repo} nested in it, and no revision of the tree has that repository's files",
-                self.harness
-            ),
-            None => write!(
-                f,
-                "its harness's directory, {}, is outside the tree it is read from",
-                self.harness
-            ),
-        }
+        write!(
+            f,
+            "its package's directory, {}, is outside the tree it is read from, in the git repository {} nested in it, and no revision of the tree has that repository's files",
+            self.package, self.repo
+        )
     }
 }
 
@@ -1366,7 +1358,7 @@ impl From<OutsideError> for jenny::Error {
 /// A file [`read_set`] can't take into a corpus root's set. Go: SetError.
 #[derive(Clone, Debug)]
 pub struct SetError {
-    /// The file, by its slash path from the corpus root.
+    /// The file, by its slash path from the repository's top.
     pub path: String,
     pub why: Refusal,
 }
@@ -1383,12 +1375,10 @@ impl fmt::Display for SetError {
 pub enum Refusal {
     /// No update writes the file: it is no registry's file, by its place or
     /// its name, or a temp file a write left, a [`TempError`], or [`peek`]
-    /// refuses it, or it records another harness than its name gives, so a
-    /// reader can't tell whose registry it is, or which update writes it,
-    /// or its harness's directory is outside the tree it is read from,
-    /// above it or in another repository nested in it, an [`OutsideError`],
-    /// or its harness's path goes through a symbolic link, a [`LinkError`].
-    /// Go: Unowned, with its Err.
+    /// refuses it, so a reader can't tell what corpus root it names, or
+    /// which update writes it, or its package's path goes through a
+    /// symbolic link, a [`LinkError`], or into another repository nested in
+    /// this one, an [`OutsideError`]. Go: Unowned, with its Err.
     Unowned(jenny::Error),
     /// None of the registry's test file patterns matches a test file, by
     /// [`has_test_file`]. Go: a `*StaleError`.
@@ -1443,77 +1433,68 @@ pub struct Set {
     /// The root's registries, in their harnesses' order, as
     /// [`compare_harness`] orders them, and by language for one harness.
     pub regs: Vec<Reg>,
+    /// The corpus roots the repository's registries name, each once, in
+    /// order: the set's own among them, where it has a registry, and those
+    /// the archive walk of its `testdata/` passes over.
+    pub roots: Vec<RepoDir>,
 }
 
-/// A registry of a [`Set`], with its language and its harness, as its path
+/// A registry of a [`Set`], with its language and its package, as its path
 /// gives them. A Reg is a handle: its clones share the registry, as Go's
 /// Reg has a pointer to it. Go: Reg.
 #[derive(Clone, Debug)]
 pub struct Reg {
     pub lang: String,
+    /// The package's directory, a slash path from the repository's top,
+    /// which names the registry's file.
+    pub dir: RepoDir,
+    /// The package's harness: its directory, from the corpus root the
+    /// registry names.
     pub package: Harness,
     pub registry: Rc<Registry>,
 }
 
 impl Reg {
-    /// The registry's slash path from the corpus root. Go: Reg's Path.
+    /// The registry's slash path from the repository's top. Go: Reg's
+    /// Path.
     pub fn path(&self) -> String {
-        path_of(&self.lang, &self.package)
+        path_of(&self.lang, &self.dir)
     }
 }
 
-/// Reads the registries of the corpus root `dir`, a slash path in `fsys`,
-/// from its `testdata/hypercase/`: every language's, in a directory there
-/// named by the language, each in a file named by its harness, as
-/// [`harness_of_file`] reads the name. It walks no tree, and knows no
-/// language: what it needs of a registry, the registry and its path record.
-/// Of each registry, it reads the head, by [`peek`]. The harness it records
-/// must be the one its file's name gives, one of its test file patterns
-/// must match a test file in the harness's directory, and [`parse`] must
-/// accept the whole registry. A harness whose path goes through a symbolic
-/// link, as [`harness_link`] finds one, is a [`LinkError`], and one whose
-/// path goes into a git repository nested in `fsys`, as [`harness_repo`]
-/// finds one, is an [`OutsideError`], whatever tree `fsys` is. A temp file
-/// a write left in a language's directory, as [`is_temp`] tells one, is a
-/// [`TempError`], unless `in_flight` says that writes may be running there,
-/// as during an update, where other packages write: it passes over a temp
-/// file then, since it may be one of theirs. A corpus root with no
-/// `testdata/hypercase/` has no registry.
-///
-/// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for each
-/// file it can't take, in their paths' order. One that is no registry's
-/// file, by its place or its name, or a temp file, or whose head peek
-/// refuses, or that records another harness than its name gives, or whose
-/// harness's path goes through a link, or into a nested repository, is
-/// [`Refusal::Unowned`], since no update writes it. One none of whose
-/// patterns matches is [`Refusal::Stale`], which it tells, as it tells a
-/// link, before it parses the rest. One parse refuses, a [`FormatError`]
-/// among them, is [`Refusal::Parse`]. A directory or a file `fsys` can't
-/// read fails it at once with [`SetFailure::Reading`], which names it by
-/// its path from the corpus root, since then what is wrong is the tree's
-/// reading, not a registry.
-///
-/// A harness outside the corpus root, whose path starts with `..`, has its
-/// test files in a directory above it. read_set matches the test files of
-/// each harness within the directory its own path reaches: the corpus root,
-/// or the directory above it that the harness's path starts at. So a
-/// symbolic link among them resolves alike whatever tree a reader reads
-/// them from, and whatever other harnesses the corpus root has. A harness
-/// whose path leaves `fsys` can't be matched, so it is refused, as an
-/// [`OutsideError`], with [`Refusal::Unowned`]. Go: ReadSet.
-pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFailure> {
-    let langs = match fsys.read_dir(&jenny::fs::join(&[dir, REGISTRIES])) {
-        Err(err) if err.is_not_exist() => return Ok(Set::default()),
-        Err(err) => return Err(SetFailure::Reading(read_err(REGISTRIES, err))),
-        Ok(langs) => langs,
-    };
-    // A registry whose head peek read, before its test files are matched
-    // and the rest is parsed.
-    struct Read {
-        lang: String,
-        h: Head,
-        data: Vec<u8>,
+/// A registry whose head [`peek`] read, before its package's test files
+/// are matched and the rest is parsed. Go: head.
+struct Read {
+    lang: String,
+    pkg: RepoDir,
+    h: Head,
+    data: Vec<u8>,
+}
+
+/// Reads the head of each registry of the repository whose top is
+/// `fsys`'s root, by [`peek`], from its `testdata/hypercase/`, for
+/// [`read_set`] and [`read_roots`], and gives a [`SetError`] for each file
+/// whose head it can't read, as read_set says, in the second of the pair.
+/// A directory or a file `fsys` can't read is the error, and so is
+/// `testdata/` or `testdata/hypercase/` as a symbolic link, which a reader
+/// of the files on disk follows, and under which a revision's tree has no
+/// files, so that every reader refuses the link alike. Go: readHeads.
+fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError>), jenny::Error> {
+    for p in [jenny::fs::dir(REGISTRIES).as_str(), REGISTRIES] {
+        match fsys.lstat(p) {
+            Err(err) if err.is_not_exist() => return Ok((Vec::new(), Vec::new())),
+            Err(err) => return Err(read_err(p, err)),
+            Ok(fi) if fi.mode().0 & FileMode::SYMLINK.0 != 0 => {
+                return Err(jenny::Error::new(format!(
+                    "{p} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it"
+                )));
+            }
+            Ok(_) => {}
+        }
     }
+    let langs = fsys
+        .read_dir(REGISTRIES)
+        .map_err(|err| read_err(REGISTRIES, err))?;
     let mut heads = Vec::new();
     let mut errs = Vec::new();
     let unowned = |errs: &mut Vec<SetError>, p: String, err: jenny::Error| {
@@ -1545,9 +1526,7 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             );
             continue;
         }
-        let files = fsys
-            .read_dir(&jenny::fs::join(&[dir, &lp]))
-            .map_err(|err| SetFailure::Reading(read_err(&lp, err)))?;
+        let files = fsys.read_dir(&lp).map_err(|err| read_err(&lp, err))?;
         for f in files {
             let fp = jenny::fs::join(&[&lp, f.name()]);
             if is_temp(f.name()) {
@@ -1556,8 +1535,8 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
                 }
                 continue;
             }
-            let harness = match harness_of_file(f.name()) {
-                Some(h) if f.type_bits().is_regular() => h,
+            let pkg = match package_of_file(f.name()) {
+                Some(pkg) if f.type_bits().is_regular() => pkg,
                 _ => {
                     unowned(
                         &mut errs,
@@ -1569,9 +1548,7 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
                     continue;
                 }
             };
-            let data = fsys
-                .read_file(&jenny::fs::join(&[dir, &fp]))
-                .map_err(|err| SetFailure::Reading(read_err(&fp, err)))?;
+            let data = fsys.read_file(&fp).map_err(|err| read_err(&fp, err))?;
             let h = match peek(&data) {
                 Err(err) if err.find::<FormatError>().is_some() => {
                     errs.push(SetError {
@@ -1586,55 +1563,113 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
                 }
                 Ok(h) => h,
             };
-            if h.harness != harness {
-                let err = jenny::Error::new(format!(
-                    "it records the harness {}, whose registry is {}, so its file's name isn't its harness's path",
-                    h.harness,
-                    path_of(l.name(), &h.harness)
-                ));
-                unowned(&mut errs, fp, err);
-                continue;
-            }
             heads.push(Read {
                 lang: l.name().to_owned(),
+                pkg,
                 h,
                 data,
             });
         }
     }
-    let mut s = Set::default();
+    Ok((heads, errs))
+}
+
+/// The corpus roots the registries of the repository whose top is `fsys`'s root
+/// name, each once, in order, as a command reads them to find its corpus root,
+/// by [`nearest_root`](crate::internal::root::nearest_root). It reads and
+/// checks every registry, as [`read_set`] does, and refuses with
+/// [`SetFailure::Refused`] each file read_set refuses, so a file no reader
+/// takes fails the finding of every corpus root, as it fails every reader. Go:
+/// ReadRoots.
+pub fn read_roots(fsys: &dyn Fs) -> Result<Vec<RepoDir>, SetFailure> {
+    Ok(read_set(fsys, &RepoDir::default(), false)?.roots)
+}
+
+/// The corpus roots `heads` name, each once, in order. Go: rootsOf.
+fn roots_of(heads: &[Read]) -> Vec<RepoDir> {
+    let mut roots: Vec<RepoDir> = Vec::new();
     for hd in heads {
-        let p = path_of(&hd.lang, &hd.h.harness);
-        if !harness_in_tree(dir, &hd.h.harness) {
-            let err = OutsideError {
-                harness: hd.h.harness,
-                repo: None,
-            };
-            unowned(&mut errs, p, err.into());
-            continue;
+        if !roots.contains(&hd.h.corpus_root) {
+            roots.push(hd.h.corpus_root.clone());
         }
-        let link = harness_link(fsys, dir, &hd.h.harness)
-            .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
+    }
+    roots.sort_by(|a, b| a.dir().cmp(b.dir()));
+    roots
+}
+
+/// Reads the registries of the corpus root `c`, a directory of the
+/// repository whose top is `fsys`'s root, from the repository's
+/// `testdata/hypercase/`: every language's, in a directory there named by
+/// the language, each in a file named by its package, as
+/// [`package_of_file`] reads the name. It walks no tree, and knows no
+/// language: what it needs of a registry, the registry and its path
+/// record. It reads and checks every registry there, whatever corpus root
+/// it names, and takes those that name `c`, so a file it can't take fails
+/// every reader of every corpus root of the repository.
+///
+/// Of each registry, it reads the head, by [`peek`]. One of its test file
+/// patterns must match a test file in its package's directory, and
+/// [`parse`] must accept the whole registry. A package whose path goes
+/// through a symbolic link, as [`package_link`] finds one, is a
+/// [`LinkError`], and one whose path goes into a git repository nested in
+/// `fsys`, as [`package_repo`] finds one, is an [`OutsideError`], whatever
+/// tree `fsys` is. A temp file a write left in a language's directory, as
+/// [`is_temp`] tells one, is a [`TempError`], unless `in_flight` says that
+/// writes may be running there, as during an update, where other packages
+/// write: it passes over a temp file then, since it may be one of theirs. A
+/// repository with no `testdata/hypercase/` has no registry.
+///
+/// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for each
+/// file it can't take, in their paths' order. One that is no registry's file,
+/// by its place or its name, or a temp file, or whose head peek refuses, or
+/// whose package's path goes through a link, or into a nested repository, is
+/// [`Refusal::Unowned`], since no update writes it. One none of whose patterns
+/// matches is [`Refusal::Stale`], which it tells, as it tells a link, before it
+/// parses the rest. One parse refuses, a [`FormatError`] among them, is
+/// [`Refusal::Parse`]. A directory or a file `fsys` can't read fails it at once
+/// with [`SetFailure::Reading`], which names it by its path from the
+/// repository's top, since then what is wrong is the tree's reading, not a
+/// registry.
+///
+/// It matches each package's test files within `fsys`, so a symbolic link
+/// among them resolves alike whatever tree a reader reads them from. Go:
+/// ReadSet.
+pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetFailure> {
+    let (heads, mut errs) = read_heads(fsys, in_flight).map_err(SetFailure::Reading)?;
+    let mut s = Set {
+        regs: Vec::new(),
+        roots: roots_of(&heads),
+    };
+    for hd in heads {
+        let p = path_of(&hd.lang, &hd.pkg);
+        let link = package_link(fsys, &hd.pkg)
+            .map_err(|err| SetFailure::Reading(read_err(hd.pkg.dir(), err)))?;
         if !link.is_empty() {
             let err = LinkError {
-                harness: hd.h.harness,
+                package: hd.pkg,
                 link,
             };
-            unowned(&mut errs, p, err.into());
+            errs.push(SetError {
+                path: p,
+                why: Refusal::Unowned(err.into()),
+            });
             continue;
         }
-        let repo = harness_repo(fsys, dir, &hd.h.harness)
-            .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
+        let repo = package_repo(fsys, &hd.pkg)
+            .map_err(|err| SetFailure::Reading(read_err(hd.pkg.dir(), err)))?;
         if !repo.is_empty() {
             let err = OutsideError {
-                harness: hd.h.harness,
-                repo: Some(repo),
+                package: hd.pkg,
+                repo,
             };
-            unowned(&mut errs, p, err.into());
+            errs.push(SetError {
+                path: p,
+                why: Refusal::Unowned(err.into()),
+            });
             continue;
         }
-        let tested = harness_tested(fsys, dir, &hd.h.harness, &hd.h.test_files)
-            .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
+        let tested = package_tested(fsys, &hd.pkg, &hd.h.test_files)
+            .map_err(|err| SetFailure::Reading(read_err(hd.pkg.dir(), err)))?;
         if !tested {
             errs.push(SetError {
                 path: p,
@@ -1645,11 +1680,16 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             continue;
         }
         match parse(&hd.data) {
-            Ok(g) => s.regs.push(Reg {
-                lang: hd.lang,
-                package: hd.h.harness,
-                registry: Rc::new(g),
-            }),
+            Ok(g) => {
+                if g.corpus_root == *c {
+                    s.regs.push(Reg {
+                        lang: hd.lang,
+                        package: harness_of(c, &hd.pkg),
+                        dir: hd.pkg,
+                        registry: Rc::new(g),
+                    })
+                }
+            }
             Err(err) => errs.push(SetError {
                 path: p,
                 why: Refusal::Parse(err),
@@ -1665,42 +1705,41 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
     Ok(s)
 }
 
-/// The first directory of the harness `h`'s path, from the corpus root
-/// `dir`, a slash path in `fsys`, that is a symbolic link, by its path from
-/// `dir`, as `h`'s path names it, or "" where none is, or where the top of
-/// another git repository comes first, as [`harness_way`] finds them. It
-/// finds a link alike in every tree: on disk, where a reader follows the
-/// link, and in a revision's tree, which has no files under it. A
-/// language's run asks it of the package it writes the registry of, and
-/// [`read_set`] of each registry's harness. What `fsys` can't read is the
-/// error. Go: HarnessLink.
-pub fn harness_link(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<String, jenny::Error> {
-    Ok(match harness_way(fsys, dir, h)? {
+/// The first directory of the path of the package in `pkg`, from the
+/// repository's top, `fsys`'s root, that is a symbolic link, by its path
+/// from the top, or "" where none is, or where the top of another git
+/// repository comes first, as [`package_way`] finds them. It finds a link
+/// alike in every tree: on disk, where a reader follows the link, and in a
+/// revision's tree, which has no files under it. A language's run asks it
+/// of the package it writes the registry of, and [`read_set`] of each
+/// registry's package. What `fsys` can't read is the error. Go:
+/// PackageLink.
+pub fn package_link(fsys: &dyn Fs, pkg: &RepoDir) -> Result<String, jenny::Error> {
+    Ok(match package_way(fsys, pkg)? {
         Some(Way::Link(p)) => p,
         _ => String::new(),
     })
 }
 
-/// The first directory of the harness `h`'s path, from the corpus root
-/// `dir`, a slash path in `fsys`, that is the top of another git
-/// repository, nested in `fsys`, by its path from `dir`, as `h`'s path
-/// names it, or "" where none is, or where a symbolic link comes first, as
-/// [`harness_way`] finds them. It finds a repository alike in every tree:
-/// on disk, and in a working tree, where a reader finds the repository's
-/// files, and in a commit's tree, which has none of them. A language's run
-/// asks it of the package it writes the registry of, and [`read_set`] of
-/// each registry's harness. What `fsys` can't read is the error. Go:
-/// HarnessRepo.
-pub fn harness_repo(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<String, jenny::Error> {
-    Ok(match harness_way(fsys, dir, h)? {
+/// The first directory of the path of the package in `pkg`, from the
+/// repository's top, `fsys`'s root, that is the top of another git
+/// repository, nested in `fsys`, by its path from the top, or "" where none
+/// is, or where a symbolic link comes first, as [`package_way`] finds them.
+/// It finds a repository alike in every tree: on disk, and in a working
+/// tree, where a reader finds the repository's files, and in a commit's
+/// tree, which has none of them. A language's run asks it of the package
+/// it writes the registry of, and [`read_set`] of each registry's package.
+/// What `fsys` can't read is the error. Go: PackageRepo.
+pub fn package_repo(fsys: &dyn Fs, pkg: &RepoDir) -> Result<String, jenny::Error> {
+    Ok(match package_way(fsys, pkg)? {
         Some(Way::Repo(p)) => p,
         _ => String::new(),
     })
 }
 
-/// A directory of a harness's path that every reader refuses the harness
-/// for, as [`harness_way`] finds it, by its path from the corpus root, as
-/// the harness's path names it. Go: what harnessWay returns.
+/// A directory of a package's path that every reader refuses the package
+/// for, as [`package_way`] finds it, by its path from the repository's top.
+/// Go: what packageWay returns.
 enum Way {
     /// A symbolic link.
     Link(String),
@@ -1708,25 +1747,22 @@ enum Way {
     Repo(String),
 }
 
-/// The first directory of the harness `h`'s path, from the corpus root
-/// `dir`, a slash path in `fsys`, that is a symbolic link or the top of
-/// another git repository, or `None` where none is. Each `..` of the path
-/// is a directory above `dir`, as Go's path.Join takes it, which it passes
-/// over, and a directory of the path that is gone, or is no directory, ends
-/// it. It reads each by [`Fs::lstat`], which follows no link. A directory
-/// is the top of another repository where a [`GIT_ENTRY`] is in it, as on
-/// disk and in a working tree, and a submodule, of the mode
-/// [`gitfs::MODE_SUBMODULE`], is one in a commit's tree. What `fsys` can't
-/// read is the error. Go: harnessWay.
-fn harness_way(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<Option<Way>, jenny::Error> {
+/// The first directory of the path of the package in `pkg`, from the
+/// repository's top, `fsys`'s root, that is a symbolic link or the top of
+/// another git repository, or `None` where none is. A directory of the path
+/// that is gone, or is no directory, ends it. It reads each by
+/// [`Fs::lstat`], which follows no link. A directory is the top of another
+/// repository where a [`GIT_ENTRY`] is in it, as on disk and in a working
+/// tree, and a submodule, of the mode [`gitfs::MODE_SUBMODULE`], is one in
+/// a commit's tree. What `fsys` can't read is the error. Go: packageWay.
+fn package_way(fsys: &dyn Fs, pkg: &RepoDir) -> Result<Option<Way>, jenny::Error> {
+    if pkg.dir() == "." {
+        return Ok(None);
+    }
     let mut p = ".".to_owned();
-    for e in h.dir().split('/') {
+    for e in pkg.dir().split('/') {
         p = jenny::fs::join(&[&p, e]);
-        if e == "." || e == ".." {
-            continue;
-        }
-        let d = jenny::fs::join(&[dir, &p]);
-        let fi = match fsys.lstat(&d) {
+        let fi = match fsys.lstat(&p) {
             Err(err) if err.is_not_exist() => return Ok(None),
             Err(err) => return Err(err),
             Ok(fi) => fi,
@@ -1740,7 +1776,7 @@ fn harness_way(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<Option<Way>, jen
         if !fi.is_dir() {
             return Ok(None);
         }
-        match fsys.lstat(&jenny::fs::join(&[&d, GIT_ENTRY])) {
+        match fsys.lstat(&jenny::fs::join(&[&p, GIT_ENTRY])) {
             Ok(_) => return Ok(Some(Way::Repo(p))),
             Err(err) if err.is_not_exist() => {}
             Err(err) => return Err(err),
@@ -1749,60 +1785,24 @@ fn harness_way(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<Option<Way>, jen
     Ok(None)
 }
 
-/// The directory the harness `h`'s test files are matched in, `top`, the
-/// one `h`'s path from the corpus root `dir` reaches: `dir`, or the
-/// directory above it that `h`'s path starts at, a slash path in the same
-/// tree as `dir`. And `h`'s directory, by its path from `top`, which is no
-/// valid path where `h`'s path leaves the tree. Go: matchedIn.
-fn matched_in(dir: &str, h: &Harness) -> (String, String) {
-    let mut up = h.up();
-    let (mut top, mut rel) = (dir.to_owned(), ".".to_owned());
-    while up > 0 && top != "." {
-        rel = jenny::fs::join(&[&jenny::fs::base(&top), &rel]);
-        top = jenny::fs::dir(&top);
-        up -= 1;
-    }
-    let hdir = jenny::fs::join(&[&rel, h.dir()]);
-    (top, hdir)
-}
-
-/// Whether the directory of the harness `h`, from the corpus root `dir`, a
-/// slash path in a tree, is inside that tree, by [`matched_in`]: a harness
-/// whose path leaves the tree is no harness a reader of the tree can match
-/// the test files of. A language's run asks it of the package it writes the
-/// registry of, on the tree of the corpus root's repository, and
-/// [`read_set`] of each registry it reads. Go: HarnessInTree.
-pub fn harness_in_tree(dir: &str, h: &Harness) -> bool {
-    let (_, hdir) = matched_in(dir, h);
-    jenny::fs::valid_path(&hdir)
-}
-
 /// Whether one of `patterns`, the test file patterns of a registry of the
-/// harness `h`, matches a test file in `h`'s directory, from the corpus
-/// root `dir`, a slash path in `fsys`, as [`read_set`] matches them:
-/// within the directory `h`'s own path reaches, by [`matched_in`], by
-/// [`has_test_file`]. A harness whose path leaves `fsys` has none. A
-/// language's run asks it of the registry it writes, and [`read_set`] of
-/// each registry it reads, so a run writes no registry that a reader
-/// refuses as stale. What `fsys` can't read is the error. Go:
-/// HarnessTested.
-pub fn harness_tested(
+/// package in `pkg`, matches a test file in `pkg`, a directory of the
+/// repository whose top is `fsys`'s root, as [`read_set`] matches them, by
+/// [`has_test_file`]. A language's run asks it of the registry it writes,
+/// and read_set of each registry it reads, so a run writes no registry
+/// that a reader refuses as stale. What `fsys` can't read is the error.
+/// Go: PackageTested.
+pub fn package_tested(
     fsys: &dyn Fs,
-    dir: &str,
-    h: &Harness,
+    pkg: &RepoDir,
     patterns: &[String],
 ) -> Result<bool, jenny::Error> {
-    let (top, hdir) = matched_in(dir, h);
-    if !jenny::fs::valid_path(&hdir) {
-        return Ok(false);
-    }
-    let tree = jenny::fs::sub(fsys, &top)?;
-    has_test_file(&*tree, &hdir, patterns)
+    has_test_file(fsys, pkg.dir(), patterns)
 }
 
 /// The error `fsys` gave reading `p`, or a file under it, a slash path
-/// from the corpus root: what failed, named by `p`, whatever tree `fsys`
-/// is, and why. Go: readErr, which unwraps a `*fs.PathError` to its Err.
+/// from the repository's top: what failed, named by `p`, whatever tree
+/// `fsys` is, and why. Go: readErr, which unwraps a `*fs.PathError` to its Err.
 fn read_err(p: &str, err: jenny::Error) -> jenny::Error {
     let err = match err.find::<jenny::fs::PathError>() {
         Some(pe) => pe.err.clone(),

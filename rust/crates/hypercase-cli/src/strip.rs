@@ -109,8 +109,8 @@ pub(crate) struct Stripped {
     pub(crate) problem: bool,
 }
 
-/// A registry of the corpus root being stripped, in its
-/// `testdata/hypercase/`, and its harness's findings directory. Go:
+/// A registry of the corpus root being stripped, in the repository's
+/// `testdata/hypercase/`, and its package's findings directory. Go:
 /// ownRegistry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct OwnRegistry {
@@ -159,31 +159,7 @@ pub(crate) fn strip_root(
             );
         }
     };
-    // The testdata/ strip reads first, --root's or else the current
-    // directory's, where it looks for the corpus root's registries: a
-    // symbolic link there fails strip before it reads anything through it.
-    let mut first = dir.clone();
-    if !given.is_empty() {
-        first = given.to_owned();
-        if !is_abs(&first) {
-            first = join(&[dir.as_str(), &first]);
-        }
-    }
-    let link = root::testdata_in(&first);
-    if osfs::lstat(&link).is_ok_and(|fi| is_link(fi.mode())) {
-        let (reason, it) = walk::link_reason(&link, std::slice::from_ref(&link), &|p| {
-            root::rel(&first, p)
-        });
-        return fail(
-            stderr,
-            format!(
-                "{reason}. Nothing was removed.\n{}, then run {} again.",
-                link_fix(it),
-                rerun(&dir, &first, !given.is_empty(), sel)
-            ),
-        );
-    }
-    let corpus_root = match find_corpus_root(&dir, given) {
+    let corpus_root = match find_corpus_root(&dir, given, &rerun(&dir, "", false, sel)) {
         Ok(c) => c,
         Err(err) => return fail(stderr, err.to_string()),
     };
@@ -205,11 +181,14 @@ pub(crate) fn strip_root(
     let rel = |p: &str| root::rel(&corpus_root, p);
     // A line that says to run strip again names the root with --root,
     // unless strip run again from dir with no --root finds the same root.
-    // Strip removes registries, and leaves the directories they were in,
-    // so it finds the same root after this run as before it.
-    let bare = find_corpus_root(&dir, "");
+    // Strip leaves the registries where it leaves anything else as it was,
+    // so strip run again after a failure finds the same root as this run.
+    // A strip of every section removes the registries, so the commands it
+    // prints for marked cases, run after it, name the root.
+    let bare = find_corpus_root(&dir, "", "");
     let named = !bare.is_ok_and(|b| b == corpus_root);
     let again = rerun(&dir, &corpus_root, named, sel);
+    let removes_registries = sel.test.is_zero() && sel.perturbation.is_base();
     if is_link(td_info.mode()) {
         let (reason, it) = walk::link_reason(&td, std::slice::from_ref(&td), &rel);
         return fail(
@@ -222,14 +201,14 @@ pub(crate) fn strip_root(
     }
 
     // The corpus root's registries, read and merged before anything is
-    // removed, from the top of the git repository the corpus root is in, as
-    // a reader of the repository's tree reads them. A file the set can't
-    // take fails strip, since strip can't tell which of the tests it
+    // removed, from the top of the git repository the corpus root is in,
+    // as a reader of the repository's tree reads them. A file the set
+    // can't take fails strip, since strip can't tell which of the tests it
     // registers are file converters, and so do registries that disagree,
     // and a language none of whose registries records the root-package
     // check, as every other reader of the corpus root's registries but an
     // update refuses them.
-    let (top, root_rel) = match root::repo_on_disk(&corpus_root) {
+    let (top, at) = match repo_of(&corpus_root) {
         Ok(found) => found,
         Err(err) => {
             return fail(
@@ -240,23 +219,14 @@ pub(crate) fn strip_root(
             );
         }
     };
-    let d = match registry::read_declared(&osfs::dir_fs(&top), &root_rel, false) {
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &at, false) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
-            let lines: Vec<String> = errs
-                .iter()
-                .map(|e| match e.why {
-                    registry::Refusal::Stale(_) => {
-                        format!("{} is a registry, and {}.", e.path, e.why)
-                    }
-                    _ => format!("{} can't be read as a registry: {}.", e.path, e.why),
-                })
-                .collect();
             return fail(
                 stderr,
                 format!(
                     "{} Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run {again} again.",
-                    lines.join("\n")
+                    refused_lines(&errs)
                 ),
             );
         }
@@ -298,7 +268,7 @@ pub(crate) fn strip_root(
         .regs
         .iter()
         .map(|g| OwnRegistry {
-            path: on_disk(&g.path()),
+            path: join(&[top.as_str(), &g.path()]),
             findings: on_disk(&g.package.findings()),
             lang: g.lang.clone(),
             checked: g.registry.root_package,
@@ -308,12 +278,13 @@ pub(crate) fn strip_root(
 
     // The archives: the inputs of each corpus the registries declare, as
     // walk::inputs lists them, and every other *.txtar under the root's
-    // testdata/, as the root-package check walks it, past its registries
-    // and other corpus roots, in the walk's order. A symbolic link under
-    // testdata/ fails strip, and so does an entry of a corpus's directory
-    // that is no input.
+    // testdata/, as the root-package check walks it, past the registries,
+    // other corpus roots and other repositories' tops, in the walk's
+    // order. A symbolic link under testdata/ fails strip, and so does an
+    // entry of a corpus's directory that is no input.
     let declared: BTreeSet<String> = d.corpora.iter().map(|c| c.dir.clone()).collect();
-    let (mut paths, links, err) = walk::archives_outside(&td, &declared);
+    let others = walk::others(&top, &at, &d.roots);
+    let (mut paths, links, err) = walk::archives_outside(&td, &others, &declared);
     if let Some(err) = err {
         return fail(
             stderr,
@@ -439,22 +410,22 @@ pub(crate) fn strip_root(
                     "left the case {name}, which the gap on line {} of {} marks; {} strips it, and {reach}",
                     g.line,
                     g.gaps,
-                    rerun(&dir, &corpus_root, named, &gap_sel)
+                    rerun(&dir, &corpus_root, named || removes_registries, &gap_sel)
                 ),
                 false,
             );
         }
     }
-    if sel.test.is_zero() && sel.perturbation.is_base() {
-        // A registry goes only once its harness's findings files have, so
-        // that a strip run again finds those left, and only once no *.txtar
-        // file is left as it was, so that a strip run again, once it is
-        // fixed, moved into a corpus's directory or deleted, reads the
-        // registries as this one did. One that records the root-package
-        // check goes only once each registry of its language that records
-        // none has, so that a strip run again, which refuses a language
-        // none of whose registries records the check, finds the check this
-        // one records.
+    if removes_registries {
+        // A registry goes only once its package's findings files have, so
+        // that a strip run again finds those left, and only once no
+        // *.txtar file is left as it was, so that a strip run again, once
+        // it is fixed, moved into a corpus's directory or deleted, reads
+        // the registries as this one did. One that records the
+        // root-package check goes only once each registry of its language
+        // that records none has, so that a strip run again, which refuses
+        // a language none of whose registries records the check, finds the
+        // check this one records.
         let lock = root::lock_in(&corpus_root);
         // The languages this run left a registry of.
         let mut left_in: BTreeSet<&str> = BTreeSet::new();
@@ -574,10 +545,11 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
 }
 
 /// The corpus root, from `dir`, an absolute path: `given`, relative to
-/// `dir`; or else the nearest directory, from `dir` upward, with a
-/// `testdata/hypercase/` of its own, as every command finds it. Go:
-/// findCorpusRoot.
-pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> {
+/// `dir`; or else the nearest directory, from `dir` upward, that a registry
+/// of `dir`'s repository names as its corpus root, as every command finds
+/// it. `again` is the command that runs strip again, as an error that fixes
+/// what failed says to. Go: findCorpusRoot.
+pub(crate) fn find_corpus_root(dir: &str, given: &str, again: &str) -> Result<String, Error> {
     if !given.is_empty() {
         let mut p = given.to_owned();
         if !is_abs(&p) {
@@ -590,16 +562,51 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         }
         return Ok(p);
     }
-    match root::corpus_root_of(dir) {
-        Err(err) => Err(Error::new(format!(
-            "finding the corpus root failed: {err}.\nName the corpus root with --root, relative to the current directory or by an absolute path."
-        ))),
-        Ok(None) => Err(Error::new(format!(
-            "no directory, from the current one upward, has a {}/ of its own, the directory of a corpus root's registries.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.",
+    const NAME: &str = "Name the corpus root with --root, relative to the current directory or by an absolute path.";
+    let (top, at) = repo_of(dir)
+        .map_err(|err| Error::new(format!("finding the corpus root failed: {err}.\n{NAME}")))?;
+    let roots = match registry::read_roots(&osfs::dir_fs(&top)) {
+        Ok(roots) => roots,
+        Err(registry::SetFailure::Refused(errs)) => {
+            return Err(Error::new(format!(
+                "{} Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run {again} again.",
+                refused_lines(&errs)
+            )));
+        }
+        Err(registry::SetFailure::Reading(err)) => {
+            return Err(Error::new(format!(
+                "reading the repository's registries failed: {err}. Nothing was removed.\nFix what failed, then run {again} again."
+            )));
+        }
+    };
+    match root::nearest_root(&roots, &at) {
+        Some(c) => Ok(join(&[top.as_str(), c.dir()])),
+        None => Err(Error::new(format!(
+            "no registry in {}/, at the top of the repository, names a directory from the current one upward as its corpus root.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.",
             root::REGISTRIES
         ))),
-        Ok(Some(c)) => Ok(c),
     }
+}
+
+/// `dir`, on disk, as the top of its repository, on disk, and its path from
+/// there. Go: repoOf.
+fn repo_of(dir: &str) -> Result<(String, root::RepoDir), Error> {
+    let (top, rel) = root::repo_on_disk(dir)?;
+    let at = root::parse_repo_dir(&rel)?;
+    Ok((top, at))
+}
+
+/// Why strip can't read each file a set of registries refuses, a line for
+/// each. Go: refusedLines.
+fn refused_lines(refused: &[registry::SetError]) -> String {
+    let lines: Vec<String> = refused
+        .iter()
+        .map(|e| match e.why {
+            registry::Refusal::Stale(_) => format!("{} is a registry, and {}.", e.path, e.why),
+            _ => format!("{} can't be read as a registry: {}.", e.path, e.why),
+        })
+        .collect();
+    lines.join("\n")
 }
 
 /// Whether `sel` selects a section of an archive of the corpus root that

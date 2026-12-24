@@ -65,8 +65,8 @@ func TestViewRanks(t *testing.T) {
 // TestViewBaseUnregistered: a base from before the project used
 // hypercase, with no registry, is a base with no inputs, whose cases each
 // appear; a head with no registry is refused, saying so of the base too
-// where the base has one. With no testdata/hypercase/ at either, the view
-// finds no corpus root.
+// where the base has one. With no registry at either, the view finds no
+// corpus root.
 func TestViewBaseUnregistered(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -79,8 +79,8 @@ func TestViewBaseUnregistered(t *testing.T) {
 	if mc := memberAt(m, "testdata/sheet/x.txtar", goTest("calc"), "sheet/x"); mc == nil || !slices.Equal(mc.Kinds, []string{view.KindAppeared}) {
 		t.Errorf("x × calc: %+v, want appeared", mc)
 	}
-	fails(t, g, "", 1, []string{"view", "--base", c[1], "--rev", c[2]}, "hypercase view: no registry is in testdata/hypercase/ at "+c[2]+", though some are at "+c[1]+", and the view shows the corpus at "+c[2]+".\nName a corpus root with --root, relative to the current directory, or run the view inside one\n")
-	fails(t, g, "", 1, []string{"view", "--base", c[0], "--rev", c[2]}, "hypercase view: no directory, from . upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at "+c[0]+" or at "+c[2]+".\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n")
+	fails(t, g, "", 1, []string{"view", "--base", c[1], "--rev", c[2]}, "hypercase view: no registry in testdata/hypercase/ names the corpus root . at "+c[2]+", though some do at "+c[1]+", and the view shows the corpus at "+c[2]+".\nName a corpus root with --root, relative to the current directory, or run the view inside one\n")
+	fails(t, g, "", 1, []string{"view", "--base", c[0], "--rev", c[2]}, "hypercase view: no registry in testdata/hypercase/ names a directory from . upward as its corpus root, at "+c[0]+" or at "+c[2]+".\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n")
 }
 
 // memberAt returns a model's change of a variant in a hypercase, or nil.

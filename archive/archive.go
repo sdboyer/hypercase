@@ -95,9 +95,10 @@ const ParamsTree = "params"
 // directory has it.
 const ChecksDir = "checks"
 
-// RegistriesDir is the directory name reserved for a corpus root's
-// registries, testdata/hypercase/ under the corpus root, so no corpus
-// directory has it.
+// RegistriesDir is the directory name reserved for a repository's
+// registries, testdata/hypercase/ at its top, which may be a corpus root,
+// so no corpus directory has it, and the archive walk of every corpus root
+// passes over its testdata/hypercase/.
 const RegistriesDir = "hypercase"
 
 // ValidCorpusDir reports whether s is a name a corpus's directory may
@@ -113,7 +114,7 @@ func ValidCorpusDir(s string) bool {
 // that name.
 func ReservedFor(dir string) string {
 	if dir == RegistriesDir {
-		return "the corpus root's registries"
+		return "the repository's registries"
 	}
 	return "corpus checks' findings"
 }

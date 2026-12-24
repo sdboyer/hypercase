@@ -63,10 +63,10 @@ func newDeclaredTree() *declaredTree {
 	fromCSV.Corpora, fromCSV.Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 	calc := Suite{Name: "calc", Description: "Runs calc.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"},
 		Paths: []Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: stdout}
-	base := func(dir string) Registry {
-		return Registry{Harness: harnessAt(dir), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}}
+	base := func() Registry {
+		return Registry{CorpusRoot: root.TopDir(), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}}
 	}
-	tr := &declaredTree{dot: base("."), a: base("a"), ab: base("a-b"), r: base("r"), z: base("z")}
+	tr := &declaredTree{dot: base(), a: base(), ab: base(), r: base(), z: base()}
 	tr.dot.RootPackage = true
 	tr.dot.Flaws = []Flaw{{Name: "circular", Description: "A loop."}}
 	tr.dot.Properties = []Property{{Name: "loops", Description: "It loops."}}
@@ -89,19 +89,20 @@ func newDeclaredTree() *declaredTree {
 	return tr
 }
 
-// fsys returns the tree, whose root is the corpus root.
+// fsys returns the tree, whose root is the repository's top, and the
+// corpus root, the registries' packages in ., a, a-b, r and z.
 func (tr *declaredTree) fsys() fstest.MapFS {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
 	fsys := fstest.MapFS{}
 	for _, g := range []struct {
-		lang string
-		r    Registry
-	}{{lang.Go, tr.dot}, {lang.Go, tr.a}, {lang.Go, tr.ab}, {rust, tr.r}, {lang.Go, tr.z}} {
-		fsys[path.Join(g.r.Harness.Dir(), "x_test.go")] = test
-		fsys[PathOf(g.lang, g.r.Harness)] = &fstest.MapFile{Data: g.r.Marshal()}
+		lang, dir string
+		r         Registry
+	}{{lang.Go, ".", tr.dot}, {lang.Go, "a", tr.a}, {lang.Go, "a-b", tr.ab}, {rust, "r", tr.r}, {lang.Go, "z", tr.z}} {
+		fsys[path.Join(g.dir, "x_test.go")] = test
+		fsys[PathOf(g.lang, dirAt(g.dir))] = &fstest.MapFile{Data: g.r.Marshal()}
 	}
 	if tr.dotRust != nil {
-		fsys[PathOf(rust, tr.dotRust.Harness)] = &fstest.MapFile{Data: tr.dotRust.Marshal()}
+		fsys[PathOf(rust, root.TopDir())] = &fstest.MapFile{Data: tr.dotRust.Marshal()}
 	}
 	return fsys
 }
@@ -129,7 +130,7 @@ func pkgsOf(regs []Reg) []string {
 // takes its entry from its first user, and runs over every user's corpora,
 // by every user's paths.
 func TestDeclare(t *testing.T) {
-	d, err := ReadDeclared(newDeclaredTree().fsys(), ".", false)
+	d, err := ReadDeclared(newDeclaredTree().fsys(), root.TopDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,11 +264,11 @@ func TestDeclareOneHarness(t *testing.T) {
 	tr := newDeclaredTree()
 	tr.dot.Suites = append(tr.dot.Suites, Suite{Name: "count", Description: "Counts.", Consumes: RawInput, Corpora: []string{"loose"},
 		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}})
-	tr.dotRust = &Registry{Harness: harnessAt("."), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
+	tr.dotRust = &Registry{CorpusRoot: root.TopDir(), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
 		Flaws: tr.dot.Flaws, Properties: tr.dot.Properties,
 		Suites: []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
 			Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}}}}
-	d, err := ReadDeclared(tr.fsys(), ".", false)
+	d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +295,7 @@ func TestDeclareOneHarness(t *testing.T) {
 func TestUnchecked(t *testing.T) {
 	t.Parallel()
 	reg := func(lang string, rootPackage bool) Reg {
-		return Reg{Lang: lang, Package: root.RootHarness(), Registry: &Registry{RootPackage: rootPackage}}
+		return Reg{Lang: lang, Package: root.HarnessOf(root.TopDir(), root.TopDir()), Registry: &Registry{RootPackage: rootPackage}}
 	}
 	for _, tt := range []struct {
 		regs []Reg
@@ -421,7 +422,7 @@ func TestDeclareDisagreements(t *testing.T) {
 			"the property loops has two different entries:\n  . in go: \"It loops.\"\n  ./r in rust: \"It cycles.\"\nDeclare the property alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. " + stale,
 		}},
 		{"a flaw of a Go and a Rust package of one harness", func(tr *declaredTree) {
-			tr.dotRust = &Registry{Harness: harnessAt("."), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
+			tr.dotRust = &Registry{CorpusRoot: root.TopDir(), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
 				Flaws: []Flaw{{Name: "circular", Description: "Rust's loop."}}}
 		}, []string{
 			"the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  . in rust: \"Rust's loop.\"\nDeclare the flaw alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. " + stale,
@@ -452,7 +453,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
 			tr := newDeclaredTree()
 			tt.edit(tr)
-			d, err := ReadDeclared(tr.fsys(), ".", false)
+			d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 			var es Disagreements
 			if d != nil || !errors.As(err, &es) {
 				t.Fatalf("ReadDeclared gave %v and the error %v, want the disagreements alone", d, err)

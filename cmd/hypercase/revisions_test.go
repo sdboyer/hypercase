@@ -23,10 +23,10 @@ func TestObjectStore(t *testing.T) {
 	g, a, b := sheets(t)
 	want := ok(t, g, "step09", "report", "--format", "text", a, b)
 	g.Write(map[string]string{
-		sheetDir + "loop.txtar":    "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
-		sheetDir + "new.txtar":     "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
-		"step09/" + regPath("."):   `{"format": 99}`,
-		"step09/" + regPath("cli"): "not json",
+		sheetDir + "loop.txtar": "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
+		sheetDir + "new.txtar":  "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
+		regPath("step09"):       `{"format": 99}`,
+		regPath("step09/cli"):   "not json",
 	})
 	g.Remove(sheetDir+"div.txtar", "step09/format")
 	if got := ok(t, g, "step09", "report", "--format", "text", a, b); got != want {
@@ -40,8 +40,8 @@ func TestObjectStore(t *testing.T) {
 
 // TestRoot: --root names the corpus root relative to the current directory.
 // Without it, the corpus root is the nearest directory at or above the
-// current one with a testdata/hypercase/ of its own, as every command
-// finds it.
+// current one that a registry in the repository's testdata/hypercase/
+// names as its corpus root, as every command finds it.
 func TestRoot(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
@@ -62,8 +62,8 @@ func TestRoot(t *testing.T) {
 			t.Errorf("in %q with --root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
 		}
 	}
-	// No directory from the top of the repository, or from docs below it,
-	// upward has a testdata/hypercase/.
+	// No registry names a directory from the top of the repository, or from
+	// docs below it, upward.
 	if err := os.MkdirAll(filepath.Join(g.Dir, "docs"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -72,28 +72,21 @@ func TestRoot(t *testing.T) {
 		if dir != "" {
 			from = dir
 		}
-		fails(t, g, dir, 1, []string{"report", a, b}, "hypercase report: no directory, from "+from+" upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at "+a+" or at "+b+".\nName the corpus root with --root, relative to the current directory, or run the report inside one.\n")
+		fails(t, g, dir, 1, []string{"report", a, b}, "hypercase report: no registry in testdata/hypercase/ names a directory from "+from+" upward as its corpus root, at "+a+" or at "+b+".\nName the corpus root with --root, relative to the current directory, or run the report inside one.\n")
 	}
-	fails(t, g, "step09", 1, []string{"report", "--root", "cli", a, b}, "hypercase report: no registry is in step09/cli/testdata/hypercase/, at "+a+" or at "+b+".\nName a corpus root with --root, relative to the current directory, or run the report inside one\n")
+	fails(t, g, "step09", 1, []string{"report", "--root", "cli", a, b}, "hypercase report: no registry in testdata/hypercase/ names the corpus root step09/cli, at "+a+" or at "+b+".\nName a corpus root with --root, relative to the current directory, or run the report inside one\n")
 	fails(t, g, "step09", 1, []string{"report", "--root", g.Dir, a, b}, "is an absolute path. Name the corpus root relative to the current directory")
 	fails(t, g, "step09", 1, []string{"report", "--root", "../..", a, b}, "--root ../.. is outside the repository")
 }
 
 // TestNestedModule: a corpus root in a module below the top of the
 // repository is found as any is, from a directory in it or by --root, and
-// from the top, which has no testdata/hypercase/, none is.
+// from the top, which no registry names as its corpus root, none is.
 func TestNestedModule(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}
-	nest := func(files map[string]string) map[string]string {
-		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
-		for p, data := range files {
-			out["tools/"+p] = data
-		}
-		return out
-	}
-	c := revisions(t, g, nest(module(nil)), nest(module(arch)))
+	c := revisions(t, g, under(t, "tools", module(nil)), under(t, "tools", module(arch)))
 	want := "appeared\n  sheet/x calc/go: passed\n"
 	for _, tt := range []struct{ dir, root string }{{"tools", ""}, {"tools/testdata", ""}, {"", "tools"}, {"tools/testdata", ".."}} {
 		args := []string{"report", "--format", "text"}
@@ -104,7 +97,7 @@ func TestNestedModule(t *testing.T) {
 			t.Errorf("in %q with --root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
 		}
 	}
-	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: no directory, from . upward, has a testdata/hypercase/ of its own")
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: no registry in testdata/hypercase/ names a directory from . upward as its corpus root")
 }
 
 // TestSkippedDirectory: a directory go test ./... skips, .x or testdata/p,
@@ -129,17 +122,17 @@ func TestSkippedDirectory(t *testing.T) {
 }
 
 // TestNestedCorpusRoot: a corpus root inside a module nested in its
-// harness's module is a corpus root like any other. Run in it, or given
+// package's module is a corpus root like any other. Run in it, or given
 // it by --root, the report and the view read its registries, one of a
-// harness above it, whose test files they find there.
+// package above it, whose test files they find there.
 func TestNestedCorpusRoot(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	files := map[string]string{
-		"go.mod":                         "module example.com/top\n\ngo 1.27\n",
-		"a/x_test.go":                    "package a\n",
-		"sub/go.mod":                     "module example.com/sub\n\ngo 1.27\n",
-		"sub/corp/" + regPath("../../a"): regAt("../../a", moduleRegistry()),
+		"go.mod":      "module example.com/top\n\ngo 1.27\n",
+		"a/x_test.go": "package a\n",
+		"sub/go.mod":  "module example.com/sub\n\ngo 1.27\n",
+		regPath("a"):  regIn("sub/corp", moduleRegistry()),
 	}
 	head := maps.Clone(files)
 	head["sub/corp/testdata/sheet/x.txtar"] = mapped("An input.\n-- out/calc/go/outcome --\npassed\n")
@@ -159,21 +152,6 @@ func TestNestedCorpusRoot(t *testing.T) {
 	}
 }
 
-// TestCopiedRegistry: a registry whose file's name isn't the harness it
-// records, as a copy under another harness's name, is refused by the
-// report and the view: they can't tell whose registry it is.
-func TestCopiedRegistry(t *testing.T) {
-	t.Parallel()
-	g := gittest.New(t)
-	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	files["b/x_test.go"] = "package b\n"
-	files[regPath("a")] = regAt("b", registry.Registry{UpdateVar: "M_UPDATE_GOLDEN"})
-	c := revisions(t, g, module(nil), files)
-	const refused = "testdata/hypercase/go/a.json at %s can't be read: it records the harness b, whose registry is testdata/hypercase/go/b.json, so its file's name isn't its harness's path\n"
-	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
-	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
-}
-
 // TestLinkedTestFile: a test file that is a symbolic link to a regular
 // file in the module is a test file to the report and the view, as to
 // the toolchain, read from a commit and from the working tree, so the
@@ -182,19 +160,12 @@ func TestCopiedRegistry(t *testing.T) {
 func TestLinkedTestFile(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	nest := func(files map[string]string) map[string]string {
-		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
-		for p, data := range files {
-			out["tools/"+p] = data
-		}
-		return out
-	}
-	c := revisions(t, g, nest(module(nil)))
+	c := revisions(t, g, under(t, "tools", module(nil)))
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	files["shared/m_test.go"] = files["m_test.go"]
 	delete(files, "m_test.go")
 	g.Remove("tools/m_test.go")
-	g.Write(nest(files))
+	g.Write(under(t, "tools", files))
 	if err := os.Symlink("shared/m_test.go", filepath.Join(g.Dir, "tools", "m_test.go")); err != nil {
 		t.Skipf("no symbolic links here: %v", err)
 	}
@@ -210,20 +181,20 @@ func TestLinkedTestFile(t *testing.T) {
 	}
 }
 
-// TestBadCorpusRoot: a registry of today's format that records a corpus
-// root, as older formats did, is no registry, since its path gives its
-// corpus root: the report and the view can't read it, and say why.
-func TestBadCorpusRoot(t *testing.T) {
+// TestRecordedHarness: a registry of today's format that records its
+// harness, as older formats did, is no registry, since its path gives its
+// package: the report and the view can't read it, and say why.
+func TestRecordedHarness(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	recorded := strings.Replace(files[regPath(".")], `"harness": ".",`, `"harness": ".", "corpusRoot": "sheets/",`, 1)
+	recorded := strings.Replace(files[regPath(".")], `"corpusRoot": ".",`, `"corpusRoot": ".", "harness": ".",`, 1)
 	if recorded == files[regPath(".")] {
-		t.Fatalf("the registry records no harness to put a corpus root beside:\n%s", recorded)
+		t.Fatalf("the registry records no corpus root to put a harness beside:\n%s", recorded)
 	}
 	files[regPath(".")] = recorded
 	c := revisions(t, g, files, files)
-	const refused = "testdata/hypercase/go/..json at %s can't be read: it is not a registry: json: unknown field \"corpusRoot\""
+	const refused = "testdata/hypercase/go/..json at %s can't be read: it is not a registry: json: unknown field \"harness\""
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
 }
@@ -236,7 +207,7 @@ func TestBadCorpusRoot(t *testing.T) {
 // <b> is what it says of a revision it compares with none.
 func TestUnreadBase(t *testing.T) {
 	t.Parallel()
-	today := regAt(".", moduleRegistry())
+	today := regIn(".", moduleRegistry())
 	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
@@ -265,7 +236,7 @@ func TestUnreadBase(t *testing.T) {
 			head := module(arch)
 			reg := moduleRegistry()
 			reg.Checks = []registry.Check{{Name: "missing", Description: "Checks nothing it can find."}}
-			head[regPath(".")] = regAt(".", reg)
+			head[regPath(".")] = regIn(".", reg)
 			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
 				return fmt.Sprintf("testdata/hypercase/go/..json at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", c[0], base.format, registry.Format, cmd, c[0], head)
@@ -313,7 +284,7 @@ func TestRegistriesDisagree(t *testing.T) {
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	disagreeing := module(arch)
 	disagreeing["pkg/x_test.go"] = "package pkg\n"
-	disagreeing[regPath("pkg")] = regAt("pkg", other)
+	disagreeing[regPath("pkg")] = regIn(".", other)
 	const fact = "the test calc/go is owned by . and ./pkg, each as a suite. Test names are unique per language per corpus root, and one package owns each test."
 	const fix = "Rename one of the suites, or remove one."
 
@@ -363,9 +334,9 @@ func TestRegistriesUnchecked(t *testing.T) {
 		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
 	unchecked := module(arch)
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", Harness: harnessAt("r"), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
-	unchecked["r/tests/corpus.rs"] = "// A rust harness.\n"
-	unchecked[registry.PathOf("rust", other.Harness)] = string(other.Marshal())
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	unchecked["r/tests/corpus.rs"] = "// A rust package.\n"
+	unchecked[registry.PathOf("rust", dirAt("r"))] = string(other.Marshal())
 	const why = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it"
 	const fix = "Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry."
 
@@ -474,7 +445,7 @@ func TestCorpusDirLink(t *testing.T) {
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+what("the working tree"))
 }
 
-// TestUntestedRegistry: a registry of the corpus root in a package with no
+// TestUntestedRegistry: a registry of the corpus root of a package with no
 // _test.go file fails the report at <b>, and the view of the working tree,
 // naming it, as any registry they refuse does. TestUnreadBaseRefused has
 // one at <a>.
@@ -483,10 +454,10 @@ func TestUntestedRegistry(t *testing.T) {
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	files[regPath("z")] = regAt("z", z)
+	files[regPath("z")] = regIn(".", z)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
-	const refused = "testdata/hypercase/go/z.json at %s is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.\n"
+	const refused = "testdata/hypercase/go/z.json at %s is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n"
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
 }
@@ -495,11 +466,11 @@ func TestUntestedRegistry(t *testing.T) {
 // refuses leaves the whole of <a> unread, so a case whose outcome differs
 // there shows no change, and the report says why of each, in path order:
 // one of a format this hypercase doesn't read, older beside others, or
-// either recording no harness; one that is no registry; and one whose
-// harness has no _test.go file.
+// either recording no corpus root; one that is no registry; and one whose
+// package has no _test.go file.
 func TestUnreadBaseRefused(t *testing.T) {
 	t.Parallel()
-	today := regAt(".", moduleRegistry())
+	today := regIn(".", moduleRegistry())
 	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
@@ -508,7 +479,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 	// hypercase doesn't read.
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
-	zToday := regAt("z", z)
+	zToday := regIn(".", z)
 	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if zOlder == zToday {
 		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
@@ -527,12 +498,12 @@ func TestUnreadBaseRefused(t *testing.T) {
 		want string // %[1]s is <a>
 	}{
 		{"one of several", map[string]string{"z/z_test.go": zTest, regPath("z"): zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n"}, "testdata/hypercase/go/z.json at %[1]s " + older1 + ". The"},
-		{"older, of no harness", map[string]string{regPath("."): fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Format-1)}, "testdata/hypercase/go/..json at %[1]s " + older1 + ". The"},
+		{"older, of no corpus root", map[string]string{regPath("."): fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Format-1)}, "testdata/hypercase/go/..json at %[1]s " + older1 + ". The"},
 		{"no registry", map[string]string{regPath("."): "not json\n"}, "testdata/hypercase/go/..json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'). The"},
 		{"no registry after", map[string]string{regPath("."): older, "z/z_test.go": zTest, regPath("z"): "not json\n"}, "testdata/hypercase/go/..json at %[1]s " + older1 + "; testdata/hypercase/go/z.json at %[1]s can't be read: it is not a registry"},
 		{"no registry before", map[string]string{regPath("."): "not json\n", "z/z_test.go": zTest, regPath("z"): zOlder}, "testdata/hypercase/go/..json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'); testdata/hypercase/go/z.json at %[1]s " + older1 + ". The"},
-		{"newer, of no harness", map[string]string{regPath("sib"): fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, fmt.Sprintf("testdata/hypercase/go/sib.json at %%[1]s has registry format %d, and this hypercase reads format %d. The", registry.Format+1, registry.Format)},
-		{"untested", map[string]string{regPath("z"): zToday}, "testdata/hypercase/go/z.json at %[1]s is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. The"},
+		{"newer, of no corpus root", map[string]string{regPath("sib"): fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, fmt.Sprintf("testdata/hypercase/go/sib.json at %%[1]s has registry format %d, and this hypercase reads format %d. The", registry.Format+1, registry.Format)},
+		{"untested", map[string]string{regPath("z"): zToday}, "testdata/hypercase/go/z.json at %[1]s is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. The"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -557,10 +528,11 @@ func TestUnreadBaseRefused(t *testing.T) {
 // and, for a newer one, saying to run the report from that revision's
 // hypercase. It reads both revisions' registries before anything else, so
 // an archive it can't read never hides the refusal. TestUnreadBase has
-// such a registry at <a>. A registry of another corpus root, in its own
-// testdata/hypercase/, is left unread, whatever its format. A registry
-// that is none, that records no harness, or that the update couldn't have
-// written, is refused by name.
+// such a registry at <a>. A registry of another corpus root is taken by
+// that corpus root's readers alone, and checked as every registry of the
+// repository is, so one of another format fails the report too. A
+// registry that is none, that records no corpus root, or that the update
+// couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n"}
@@ -573,23 +545,28 @@ func TestFormats(t *testing.T) {
 	later := registry.Format + 1
 	// A registry as today's update writes it, at the format before the one
 	// the report reads.
-	today := regAt(".", moduleRegistry())
+	today := regIn(".", moduleRegistry())
 	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if before == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
 	}
 
+	// sibling gives files the registry data of the package sib, whose
+	// corpus root is sib.
 	sibling := func(files map[string]string, data string) map[string]string {
-		files["sib/"+regPath(".")] = data
+		files["sib/x_test.go"] = "package sib\n"
+		files[regPath("sib")] = data
 		return files
 	}
+	sib := regIn("sib", registry.Registry{UpdateVar: "M_UPDATE_GOLDEN"})
 	g := gittest.New(t)
-	c := revisions(t, g,
-		sibling(module(nil), strings.Replace(v1, `"corpusRoot": "."`, `"corpusRoot": "sib"`, 1)),
-		sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
+	c := revisions(t, g, sibling(module(nil), sib), sibling(module(arch), sib))
 	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "appeared\n  sheet/x calc/go: passed\n"; got != want {
-		t.Errorf("beside another corpus root's registries, the report is:\n%s\nwant:\n%s", got, want)
+		t.Errorf("beside another corpus root's registry, the report is:\n%s\nwant:\n%s", got, want)
 	}
+	g = gittest.New(t)
+	c = revisions(t, g, sibling(module(nil), sib), sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, fmt.Sprintf("hypercase report: testdata/hypercase/go/sib.json at %s has registry format %d, and this hypercase reads format %d.\n", c[1], later, registry.Format))
 
 	// An archive the report can't read, which it never reaches.
 	broken := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\nfine\n"}
@@ -623,21 +600,19 @@ func TestFormats(t *testing.T) {
 	stale := moduleRegistry()
 	stale.Suites[0].Paths = nil
 	g = gittest.New(t)
-	c = revisions(t, g, module(nil), withRegistry(module(arch), regAt(".", stale)))
+	c = revisions(t, g, module(nil), withRegistry(module(arch), regIn(".", stale)))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "testdata/hypercase/go/..json at "+c[1]+" can't be read: the suite calc runs over testdata/sheet/, and has paths from none,")
 
-	// A registry that records no harness is refused, not read as any
-	// harness's.
-	harnessless := strings.Replace(regAt("sib", registry.Registry{UpdateVar: "M_UPDATE_GOLDEN"}), `"harness": "sib",`, "", 1)
-	if strings.Contains(harnessless, "harness") {
-		t.Fatalf("the registry still records a harness:\n%s", harnessless)
+	// A registry that records no corpus root is refused, not read as any
+	// corpus root's.
+	rootless := strings.Replace(sib, `"corpusRoot": "sib",`, "", 1)
+	if strings.Contains(rootless, "corpusRoot") {
+		t.Fatalf("the registry still records a corpus root:\n%s", rootless)
 	}
 	g = gittest.New(t)
-	files := module(arch)
-	files[regPath("sib")] = harnessless
-	c = revisions(t, g, module(arch), files)
+	c = revisions(t, g, module(arch), sibling(module(arch), rootless))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]},
-		"hypercase report: testdata/hypercase/go/sib.json at "+c[1]+" can't be read: it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root")
+		"hypercase report: testdata/hypercase/go/sib.json at "+c[1]+" can't be read: it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top")
 }
 
 // TestDeclinedSection: a perturbation's declined section says the
@@ -653,7 +628,7 @@ func TestDeclinedSection(t *testing.T) {
 	reg = consuming(reg, "example.com/m.Sheet")
 	at := func(archives map[string]string) map[string]string {
 		files := module(archives)
-		files[regPath(".")] = regAt(".", reg)
+		files[regPath(".")] = regIn(".", reg)
 		return files
 	}
 	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/looped/go/declined --\nthe base's first cell already refers to itself\n"}

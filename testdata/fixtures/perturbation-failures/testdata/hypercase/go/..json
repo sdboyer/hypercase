@@ -1,6 +1,6 @@
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

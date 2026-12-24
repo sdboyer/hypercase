@@ -12,7 +12,7 @@ use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, Output, Path, Perturbation, Property,
     RAW_INPUT, Reg, Registry, Suite, Type, path_of,
 };
-use crate::internal::root::{parse_harness, root_harness};
+use crate::internal::root::{harness_of, parse_repo_dir, top_dir};
 use crate::toolchain::LANG;
 
 /// A language other than Go, whose registries sit beside Go's in one corpus
@@ -139,19 +139,19 @@ fn new_declared_tree() -> DeclaredTree {
         outputs: stdout.clone(),
         classifier: None,
     };
-    let base = |dir: &str| Registry {
-        harness: parse_harness(dir).unwrap_or_else(|err| panic!("{err}")),
+    let base = || Registry {
+        corpus_root: top_dir(),
         test_files: vec!["tests/x.rs".to_owned()],
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         checks: Some(Vec::<Check>::new()),
         ..Registry::default()
     };
     let mut tr = DeclaredTree {
-        dot: base("."),
-        a: base("a"),
-        ab: base("a-b"),
-        r: base("r"),
-        z: base("z"),
+        dot: base(),
+        a: base(),
+        ab: base(),
+        r: base(),
+        z: base(),
         dot_rust: None,
     };
     tr.dot.root_package = true;
@@ -210,33 +210,32 @@ fn flaw(name: &str, description: &str) -> Flaw {
 }
 
 impl DeclaredTree {
-    /// The tree, whose root is the corpus root: each harness's registry,
-    /// and its `tests/x.rs` file, where Go's has a `_test.go` file. Go:
-    /// fsys.
+    /// The tree, whose root is the repository's top, and the corpus root,
+    /// the registries' packages in ., a, a-b, r and z: each package's
+    /// registry, and its `tests/x.rs` file, where Go's has a `_test.go`
+    /// file. Go: fsys.
     fn fsys(&self) -> View {
         let mut files = BTreeMap::new();
-        for (lang, r) in [
-            (LANG.go, &self.dot),
-            (LANG.go, &self.a),
-            (LANG.go, &self.ab),
-            (RUST, &self.r),
-            (LANG.go, &self.z),
+        for (lang, dir, r) in [
+            (LANG.go, ".", &self.dot),
+            (LANG.go, "a", &self.a),
+            (LANG.go, "a-b", &self.ab),
+            (RUST, "r", &self.r),
+            (LANG.go, "z", &self.z),
         ] {
-            files.insert(
-                jenny::fs::join(&[r.harness.dir(), "tests/x.rs"]),
-                Vec::new(),
-            );
-            files.insert(path_of(lang, &r.harness), r.marshal());
+            files.insert(jenny::fs::join(&[dir, "tests/x.rs"]), Vec::new());
+            let pkg = parse_repo_dir(dir).unwrap_or_else(|err| panic!("{err}"));
+            files.insert(path_of(lang, &pkg), r.marshal());
         }
         if let Some(r) = &self.dot_rust {
-            files.insert(path_of(RUST, &r.harness), r.marshal());
+            files.insert(path_of(RUST, &top_dir()), r.marshal());
         }
         View::new(files)
     }
 
     /// The tree's registries, merged, or what refuses them.
     fn declared(&self) -> Result<Declared, DeclaredFailure> {
-        read_declared(&self.fsys(), ".", false)
+        read_declared(&self.fsys(), &top_dir(), false)
     }
 }
 
@@ -456,7 +455,7 @@ fn test_declare_one_harness() {
         ..tally.clone()
     });
     tr.dot_rust = Some(Registry {
-        harness: root_harness(),
+        corpus_root: top_dir(),
         test_files: vec![own("tests/x.rs")],
         update_var: own("M_UPDATE_GOLDEN"),
         checks: Some(Vec::new()),
@@ -502,7 +501,8 @@ const STALE: &str = "If they register one declaration already, a registry is sta
 fn test_unchecked() {
     let reg = |lang: &str, root_package: bool| Reg {
         lang: lang.to_owned(),
-        package: root_harness(),
+        dir: top_dir(),
+        package: harness_of(&top_dir(), &top_dir()),
         registry: Rc::new(Registry {
             root_package,
             ..Registry::default()
@@ -711,7 +711,7 @@ fn test_declare_disagreements() {
             name: "a flaw of a Go and a Rust package of one harness",
             edit: |tr| {
                 tr.dot_rust = Some(Registry {
-                    harness: root_harness(),
+                    corpus_root: top_dir(),
                     test_files: vec![own("tests/x.rs")],
                     update_var: own("M_UPDATE_GOLDEN"),
                     checks: Some(Vec::new()),

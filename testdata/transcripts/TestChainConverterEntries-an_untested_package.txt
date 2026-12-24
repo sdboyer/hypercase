@@ -44,8 +44,8 @@ PASS
 $ edit testdata/hypercase/go/b.json  # b's registry records another description for import
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # chain-a
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
-        Delete it, or restore its harness's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete it, or restore its package's tests.
     what ran, in order:
         import ran
         parse ran on prices

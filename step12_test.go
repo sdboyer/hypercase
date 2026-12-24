@@ -40,10 +40,10 @@ func (s *sandbox) git(args ...string) string {
 }
 
 // commit commits everything in the sandbox, in a repository it makes on
-// the first commit.
+// the first commit, in the sandbox's .git.
 func (s *sandbox) commit(msg string) {
 	s.t.Helper()
-	if !s.exists(".git") {
+	if !s.exists(".git/HEAD") {
 		s.git("init", "-q", "-b", "main", "--object-format=sha1")
 	}
 	s.git("add", "-A")

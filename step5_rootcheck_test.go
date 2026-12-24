@@ -8,6 +8,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // Step 5: the root-package check, over the fixture shared.
@@ -187,12 +188,12 @@ const staleRegistry = " If they register one declaration already, a registry is 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
 // from the module root, when its package holds no _test.go file.
 func untestedRefusal(reg string) string {
-	return reg + " is a registry, and " + untestedWhy + ".\nDelete it, or restore its harness's tests."
+	return reg + " is a registry, and " + untestedWhy + ".\nDelete it, or restore its package's tests."
 }
 
 // untestedWhy is why the run refuses a registry in a package with no
 // _test.go file.
-const untestedWhy = "its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers"
+const untestedWhy = "its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers"
 
 // updateRefusal is what an update logs of the registries the run refuses,
 // each given as its path, a colon and why.
@@ -354,30 +355,74 @@ func TestRootCheckRegistries(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckOtherRoots: a registry of another corpus root is that
-// root's check's to read, whatever its format: an older one, as an earlier
-// step's example commits, or a newer one. This root's update and its
-// normal run agree on it, and pass.
+// repoDir returns dir, a slash path from the sandbox's top, as a directory
+// of the repository.
+func (s *sandbox) repoDir(dir string) introot.RepoDir {
+	s.t.Helper()
+	d, err := introot.ParseRepoDir(dir)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return d
+}
+
+// TestRootCheckOtherRoots: the archives under another corpus root are
+// that root's check's to read, so the root-package check of a corpus root
+// passes over each directory below its testdata/ that a registry names as
+// another corpus root, and over each with a testdata/hypercase/ of its
+// own, the top of another repository, or of a copy of one, as each of
+// hypercase's fixtures is. Archives under either, in a directory no
+// registry of the module-root corpus declares, add no archive to the
+// module-root corpus's check: its update and its normal run pass. Without
+// the registry, the directory of the corpus root's archives is one no
+// registry declares, and the normal run fails on it.
 func TestRootCheckOtherRoots(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
+	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root testdata/sib")
+	s.write("testdata/hypercase/go/sib.json", registry.Registry{CorpusRoot: s.repoDir("testdata/sib"), TestFiles: []string{introot.TestFiles}}.Marshal(), "sib's registry, which names the corpus root testdata/sib")
+	s.write("testdata/sib/testdata/script/twice.txtar", s.read(twice), "an archive under the corpus root testdata/sib")
+	s.write("testdata/fx/testdata/hypercase/go/..json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}}.Marshal(), "a registry at testdata/fx, so testdata/fx is the top of a repository's copy")
+	s.write("testdata/fx/testdata/script/twice.txtar", s.read(twice), "an archive of the copy's corpus root")
+	s.passes(s.update("pkg-a"))
+	s.passes(s.normal("pkg-a"))
+	s.passes(s.run("b", "pkg-b", false))
+	s.remove("testdata/hypercase/go/sib.json", "sib's registry is deleted")
+	s.fails(s.normal("pkg-a"), "testdata/sib/testdata/script/ holds archives, and no registry declares the directory")
+	s.done()
+}
+
+// TestRootCheckOtherRootsFormat: a registry of another corpus root is in
+// the repository's one directory of registries, which every reader reads
+// whole, so one in a format this hypercase doesn't read, an older one or a
+// newer one, fails the normal run over the module-root corpus as one of
+// its own would.
+func TestRootCheckOtherRootsFormat(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "shared")
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
-	for _, tt := range []struct{ why, data string }{
-		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
+	s.write("sib/README", []byte("The corpus root sib.\n"), "the corpus root sib")
+	for _, tt := range []struct {
+		why    string
+		format int
+		data   string
+	}{
+		{"its registry, in format 1", 1, `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
 			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
-		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "harness": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
+		{"its registry, from a later hypercase", registry.Format + 1, fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
-		s.write("sib/testdata/hypercase/go/..json", []byte(tt.data), tt.why)
-		s.passes(s.update("pkg-a"))
-		s.passes(s.normal("pkg-a"))
-		s.passes(s.run("b", "pkg-b", false))
+		s.write("testdata/hypercase/go/sib.json", []byte(tt.data), tt.why)
+		want := fmt.Sprintf("testdata/hypercase/go/sib.json can't be read: it holds format %d, and this hypercase reads format %d.", tt.format, registry.Format)
+		s.fails(s.normal("pkg-a"), want)
+		s.fails(s.run("b", "pkg-b", false), want)
 	}
 	s.done()
 }
 
 // TestRootCheckRequired: every package's normal run over a corpus root
 // fails while no registry of its language records a root-package check
-// for it.
+// for it. A package's update over another corpus root rewrites its one
+// registry, and leaves none that names the corpus root it left.
 func TestRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
@@ -392,10 +437,11 @@ func TestRootCheckRequired(t *testing.T) {
 	s.passes(s.update("pkg-a"))
 	s.passes(s.run("b", "pkg-b-other", true))
 	s.fails(s.run("b", "pkg-b-other", false), uncheckedRefusal("the corpus root other", lang.Go))
-	// a's root has its check. What it reports is b's sections, which no
-	// test over it claims once the registry b left there is deleted. What
-	// becomes of that registry waits on hypercase#245.
-	s.remove("testdata/hypercase/go/b.json", "the registry b left under the module-root corpus, which it no longer runs over")
+	// b's update rewrote its one registry to name the corpus root other,
+	// and left nothing that names the module-root corpus. a's root has its
+	// check, and what it reports is b's sections, which no test over it
+	// claims.
+	s.namesRoot("testdata/hypercase/go/b.json", "other")
 	r := s.normal("pkg-a")
 	s.fails(r, "no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt")
 	s.lacks(r, "no go registry records a root-package check")

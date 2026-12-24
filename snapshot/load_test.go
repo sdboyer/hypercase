@@ -141,7 +141,7 @@ func TestLoadRefuses(t *testing.T) {
 		{at("sheet/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"it is not under the corpus root's testdata/"}},
 		{at("testdata/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is directly in testdata/"}},
 		{at("testdata/sheet/old/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is below testdata/sheet/"}},
-		{at("testdata/checks/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"testdata/checks/ holds corpus checks' findings, so no corpus has the directory"}},
+		{at("testdata/checks/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"testdata/checks/ is reserved for corpus checks' findings, so no corpus has the directory"}},
 		{at("testdata/Grid/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the directory's name, "Grid", breaks the naming rule`}},
 		{filepath.Join(root, "testdata", "sheet", "gone.txtar"), []string{"reading " + filepath.Join(root, "testdata", "sheet", "gone.txtar")}},
 	} {

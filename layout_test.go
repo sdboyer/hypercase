@@ -24,6 +24,23 @@ var layoutRegistrations = map[string]func(){
 	"layout-gone":   func() { hypercase.Register(project, hypercase.Root("gone"), rootPkg, scriptType, own(echo)) },
 }
 
+// namesRoot fails the test unless reg, a slash path from the sandbox's
+// top, is a registry that records the corpus root root.
+func (s *sandbox) namesRoot(reg, root string) {
+	s.t.Helper()
+	if !s.exists(reg) {
+		s.t.Errorf("the update wrote no registry %s", reg)
+		return
+	}
+	g, err := registry.Parse(s.read(reg))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if got := g.CorpusRoot.Dir(); got != root {
+		s.t.Errorf("%s records the corpus root %s, want %s", reg, got, root)
+	}
+}
+
 // TestRunSkippedPackage: a run refuses a package in a directory go test
 // ./... skips, below testdata/, below one whose name starts with _ or .,
 // or below vendor/, since no run of go test ./... would compare its
@@ -51,7 +68,8 @@ func TestRunSkippedPackage(t *testing.T) {
 
 // TestRunPackageOwnModule: a package in a directory go test ./... skips
 // runs once its directory is a module of its own, as the refusal of it
-// says, and its update writes its registry under its corpus root, the
+// says, and its update writes its registry at the top of its repository,
+// named by the package's path from there, recording its corpus root, the
 // root of its module.
 func TestRunPackageOwnModule(t *testing.T) {
 	s := newSandbox(t, "basic")
@@ -59,47 +77,60 @@ func TestRunPackageOwnModule(t *testing.T) {
 	s.write("testdata/p/go.mod", []byte("module example.com/p\n\ngo 1.27\n"), "the package's directory, a module of its own")
 	s.write("testdata/p/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive of the package's module")
 	s.passes(s.run("testdata/p", "echo", true))
-	if !s.exists("testdata/p/testdata/hypercase/go/..json") {
-		t.Error("the update wrote no registry under the package's corpus root")
-	}
+	s.namesRoot("testdata/hypercase/go/testdata~p.json", "testdata/p")
 }
 
 // TestRunNestedCorpusRoot: a package may pass hypercase.Root a corpus
-// root inside a module nested in its own. Its registry is under that
-// corpus root, named by the package's path from it, .., where each reader
-// of the corpus root finds it, whatever module the corpus root lies in.
-// The update writes it there, and a normal run passes.
+// root inside a module nested in its own. Its registry is at the top of
+// the repository, as every registry is, named by the package's path from
+// there, recording the corpus root sub, where each reader of the corpus
+// root finds it, whatever module the corpus root lies in. The update
+// writes it there, and a normal run passes.
 func TestRunNestedCorpusRoot(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("sub/go.mod", []byte("module example.com/sub\n\ngo 1.27\n"), "a module nested in the fixture's")
 	s.write("sub/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root sub")
 	s.passes(s.update("layout-nested"))
-	if !s.exists("sub/testdata/hypercase/go/...json") {
-		t.Error("the update wrote no registry under the corpus root sub")
-	}
+	s.namesRoot("testdata/hypercase/go/..json", "sub")
 	s.passes(s.normal("layout-nested"))
 }
 
+// TestRunNoRepository: a package in no git repository, no directory from
+// it upward with a .git, has no top for its registry to be at, as in a
+// module download. So the run refuses it, in an update and a normal run,
+// writes nothing, and says to run the package's tests in a git checkout.
+// With a .git at the top again, the update and a normal run pass.
+func TestRunNoRepository(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.remove(".git", "the sandbox is a repository no more")
+	const refusal = "the run finds no repository of the package: no directory, from $SANDBOX upward, has a .git, so it is in no git repository. A repository's registries are at its top, the nearest directory with a .git, so the run writes nothing. A module download is in no repository, so a run from one finds none.\nRun the package's tests in a git checkout of its repository."
+	before := s.snapshot()
+	s.fails(s.update("echo"), refusal)
+	s.unchanged(before)
+	s.fails(s.normal("echo"), refusal)
+	s.write(".git/HEAD", []byte("ref: refs/heads/main\n"), "the sandbox is a repository again")
+	s.passes(s.update("echo"))
+	s.passes(s.normal("echo"))
+}
+
 // TestRunOtherRepository: a corpus root may lie in a git repository nested
-// in the package's, as a submodule does. Every reader of the corpus root's
-// registries reads them from the top of that repository, on disk as in the
-// repository's tree, so the package, outside it, is outside the tree each
-// reads, and each would refuse the package's registry, as one it can't
-// tell the owner of. So the run refuses the package, in an update and a
-// normal run, writes nothing, and says to pass a corpus root in the
-// package's repository. The normal run refuses it so too where another
-// hypercase wrote its registry. With the corpus root in the package's
-// repository, the update writes the registry, and a normal run passes.
+// in the package's, as a submodule does. Every reader of the corpus root
+// reads the registries at the top of that repository, and the package's
+// registry is at the top of the package's, where none of them reads it.
+// So the run refuses the package, in an update and a normal run, writes
+// nothing, and says to pass a corpus root in the package's repository. The
+// normal run refuses it so too where another hypercase wrote its registry.
+// With the corpus root in the package's repository, the update writes the
+// registry, and a normal run passes.
 func TestRunOtherRepository(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("sub/.git", []byte("gitdir: ../.git/modules/sub\n"), "a git repository at sub, nested in the fixture's, as a submodule is")
 	s.write("sub/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root sub")
-	const outside = "sub/testdata/hypercase/go/...json"
-	const refusal = "every reader would refuse the package's registry: its harness's directory, .., is outside the tree it is read from, the corpus root's repository, sub. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
+	const refusal = "the corpus root sub is outside the package's repository, whose top is ., from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
 	before := s.snapshot()
 	s.fails(s.update("layout-nested"), refusal)
 	s.unchanged(before)
-	s.write(outside, fmt.Appendf(nil, `{"format": %d, "harness": "..", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
+	s.write("testdata/hypercase/go/..json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
 	s.fails(s.normal("layout-nested"), refusal)
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.update("layout-nested"))
@@ -107,29 +138,29 @@ func TestRunOtherRepository(t *testing.T) {
 }
 
 // TestRunNestedRepository: a package may lie in a git repository nested in
-// its corpus root's, as a submodule does. Its test files are on disk, and
-// in no commit of the corpus root's repository, which records only the
-// nested repository's commit, so every reader of the corpus root's
-// registries refuses the package's, as one it can't tell the owner of. So
-// the run refuses the package, in an update and a normal run, writes
-// nothing, and says to pass a corpus root in the package's repository. A
-// registry of the package, as another hypercase may have written it, fails
-// the root package's normal run, which says what every reader says of it.
-// With the package in the corpus root's repository, its update writes its
-// registry, and a normal run passes.
+// its corpus root's, as a submodule does. Its registry is at the top of its
+// own repository, where no reader of the corpus root reads it, so the run
+// refuses the package, in an update and a normal run, writes nothing, and
+// says to pass a corpus root in the package's repository. A registry of
+// the package at the top of the corpus root's repository, as another
+// hypercase may have written it, has the package's test files on disk, and
+// in no commit of that repository, which records only the nested
+// repository's commit, so every reader refuses it, and the root package's
+// normal run says what every reader says of it. With the package in the
+// corpus root's repository, its update writes its registry, and a normal
+// run passes.
 func TestRunNestedRepository(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("sub/.git", []byte("gitdir: ../.git/modules/sub\n"), "a git repository at sub, nested in the fixture's, as a submodule is")
 	s.write("sub/pkg/corpus_test.go", []byte(packageTestFile), "a package with tests, in sub")
 	const nested = "testdata/hypercase/go/sub~pkg.json"
-	const why = "its harness's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files"
-	const refusal = "every reader would refuse the package's registry: " + why + ". The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
+	const refusal = "the module-root corpus is outside the package's repository, whose top is sub, from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
 	before := s.snapshot()
 	s.fails(s.run("sub/pkg", "pkg-b", true), refusal)
 	s.unchanged(before)
 	s.fails(s.run("sub/pkg", "pkg-b", false), refusal)
-	s.write(nested, fmt.Appendf(nil, `{"format": %d, "harness": "sub/pkg", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
-	s.fails(s.normal("echo"), nested+" can't be read: "+why+", so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it.")
+	s.write(nested, fmt.Appendf(nil, `{"format": %d, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
+	s.fails(s.normal("echo"), nested+" is a registry, and its package's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.")
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.run("sub/pkg", "pkg-b", true))
 	s.passes(s.run("sub/pkg", "pkg-b", false))
@@ -141,56 +172,49 @@ func TestRunNestedRepository(t *testing.T) {
 // root's, wherever the .git that parts them lies: at the package's
 // directory or one above it, below the corpus root or beside it, and at
 // the corpus root's directory or one above it, below the package's. The
-// run tells it by the readers' rules, as a harness outside the tree they
-// read, or in a repository nested in it, and refuses each such package,
-// in the words of the rule that finds it, and writes nothing. A .git off
-// the package's path, or above both, parts nothing, and the update writes
-// the package's registry. The test checks each layout's refusal, or none,
-// against the nearest .git of each, so the readers' rules and that one
-// agree on each.
+// package's registry is at the top of the package's repository, the
+// nearest from the package's directory, so no directory of its path from
+// there is another repository's. The run refuses each such package,
+// naming the top of the package's repository, and writes nothing. A .git
+// off the package's path, or above both, parts nothing, and the update
+// writes the package's registry. The sandbox's top has its .git, above
+// every other. The test checks each layout's refusal, or none, against
+// the nearest .git of each.
 func TestRunPackageRepository(t *testing.T) {
-	// nearest is the nearest directory of gits from dir upward, or "" where
-	// none is.
+	// nearest is the nearest directory of gits, or the sandbox's top, from
+	// dir upward.
 	nearest := func(gits []string, dir string) string {
-		for d := dir; ; d = path.Dir(d) {
+		for d := dir; d != "."; d = path.Dir(d) {
 			if slices.Contains(gits, d) {
 				return d
 			}
-			if d == "." {
-				return ""
-			}
 		}
+		return "."
 	}
-	nested := func(harness, repo string) string {
-		return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from, in the git repository %s nested in it, and no revision of the tree has that repository's files", harness, repo)
-	}
-	above := func(harness, top string) string {
-		return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from, the corpus root's repository, %s", harness, top)
-	}
+	rootNames := map[string]string{".": "the module-root corpus", "other": "the corpus root other", "x/other": "the corpus root x/other"}
 	registrations := map[string]string{".": "pkg-b", "other": "pkg-b-other", "x/other": "layout-deep"}
 	for _, tt := range []struct {
 		root, pkg string
-		gits      []string // the directories with a .git
-		why       string   // why every reader would refuse the package's registry, or "" where none would
+		gits      []string // the directories below the sandbox's top with a .git
+		refused   bool     // whether the run refuses the package
 	}{
-		{".", "p", nil, ""},
-		{".", "p", []string{"."}, ""},
-		{".", "p", []string{"p/x", "q"}, ""},
-		{".", "p", []string{"p"}, nested("p", "p")},
-		{".", "a/b/p", []string{"a/b"}, nested("a/b/p", "a/b")},
-		{".", "a/b/p", []string{".", "a", "a/b/p"}, nested("a/b/p", "a")},
-		{"other", ".", []string{"other"}, above("..", "other")},
-		{"other", "p", []string{"."}, ""},
-		{"other", "p", []string{"p"}, nested("../p", "../p")},
-		{"other", "a/p", []string{"a"}, nested("../a/p", "../a")},
-		{"other", "p", []string{"other"}, above("../p", "other")},
-		{"other", "p", []string{".", "other", "p"}, above("../p", "other")},
-		{"other", "other/p", []string{"other"}, ""},
-		{"other", "other/p", []string{"other", "other/p"}, nested("p", "p")},
-		{"x/other", "p", []string{"x"}, above("../../p", "x")},
-		{"x/other", "x/p", []string{"x"}, ""},
-		{"x/other", "x/p", []string{"x/other"}, above("../p", "x/other")},
-		{"x/other", "x/p", []string{"x/p"}, nested("../p", "../p")},
+		{".", "p", nil, false},
+		{".", "p", []string{"p/x", "q"}, false},
+		{".", "p", []string{"p"}, true},
+		{".", "a/b/p", []string{"a/b"}, true},
+		{".", "a/b/p", []string{"a", "a/b/p"}, true},
+		{"other", ".", []string{"other"}, true},
+		{"other", "p", nil, false},
+		{"other", "p", []string{"p"}, true},
+		{"other", "a/p", []string{"a"}, true},
+		{"other", "p", []string{"other"}, true},
+		{"other", "p", []string{"other", "p"}, true},
+		{"other", "other/p", []string{"other"}, false},
+		{"other", "other/p", []string{"other", "other/p"}, true},
+		{"x/other", "p", []string{"x"}, true},
+		{"x/other", "x/p", []string{"x"}, false},
+		{"x/other", "x/p", []string{"x/other"}, true},
+		{"x/other", "x/p", []string{"x/p"}, true},
 	} {
 		gits := strings.Join(tt.gits, ",")
 		if gits == "" {
@@ -198,8 +222,9 @@ func TestRunPackageRepository(t *testing.T) {
 		}
 		name := fmt.Sprintf("%s from %s with .git in %s", tt.pkg, tt.root, gits)
 		t.Run(name, func(t *testing.T) {
-			if parted := nearest(tt.gits, tt.pkg) != nearest(tt.gits, tt.root); parted != (tt.why != "") {
-				t.Fatalf("the nearest .git of %s and of %s differ: %v, but the case wants the package refused: %v", tt.pkg, tt.root, parted, tt.why != "")
+			top := nearest(tt.gits, tt.pkg)
+			if parted := top != nearest(tt.gits, tt.root); parted != tt.refused {
+				t.Fatalf("the nearest .git of %s and of %s differ: %v, but the case wants the package refused: %v", tt.pkg, tt.root, parted, tt.refused)
 			}
 			s := newSandbox(t, "basic")
 			for _, g := range tt.gits {
@@ -211,11 +236,11 @@ func TestRunPackageRepository(t *testing.T) {
 			s.write(tt.pkg+"/corpus_test.go", []byte(packageTestFile), "a package with tests")
 			before := s.snapshot()
 			r := s.run(tt.pkg, registrations[tt.root], true)
-			if tt.why == "" {
+			if !tt.refused {
 				s.passes(r)
 				return
 			}
-			s.fails(r, "every reader would refuse the package's registry: "+tt.why+". The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.")
+			s.fails(r, rootNames[tt.root]+" is outside the package's repository, whose top is "+top+", from the module root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.")
 			s.unchanged(before)
 		})
 	}
@@ -240,7 +265,7 @@ func TestRunLinkedPackage(t *testing.T) {
 	// The child's working directory is the link's target, unless PWD names
 	// the link, as go test sets it.
 	pwd := "PWD=" + s.path("link")
-	const why = "its harness's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files"
+	const why = "its package's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the package's test files"
 	const refusal = "every reader would refuse the package's registry: " + why + ". The run writes nothing.\nRun the package's tests by its real path."
 	s.fails(s.runEnv("link", "pkg-b", []string{pwd, fixtureUpdate + "=1"}), refusal)
 	if s.exists("testdata/hypercase/go/link.json") {
@@ -252,8 +277,8 @@ func TestRunLinkedPackage(t *testing.T) {
 		t.Error("the update by the package's real path wrote no registry")
 	}
 	s.passes(s.run("real", "pkg-b", false))
-	s.write("testdata/hypercase/go/link.json", fmt.Appendf(nil, `{"format": %d, "harness": "link", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry named by the link's path")
-	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link.json is a registry, and "+why+".\nDelete it, and run its harness's tests by the harness's real path.")
+	s.write("testdata/hypercase/go/link.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry named by the link's path")
+	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link.json is a registry, and "+why+".\nDelete it, and run its package's tests by the package's real path.")
 }
 
 // TestRunNoTestFile: a run refuses a package none of whose files its
@@ -266,7 +291,7 @@ func TestRunLinkedPackage(t *testing.T) {
 func TestRunNoTestFile(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("p/doc.go", []byte("package p\n"), "a package with no test file")
-	const refusal = "every reader would refuse the package's registry: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. The run writes nothing.\nRun hypercase.Test from a test file those patterns cover."
+	const refusal = "every reader would refuse the package's registry: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. The run writes nothing.\nRun hypercase.Test from a test file those patterns cover."
 	before := s.snapshot()
 	s.fails(s.run("p", "pkg-b", true), refusal)
 	s.unchanged(before)
@@ -279,24 +304,22 @@ func TestRunNoTestFile(t *testing.T) {
 	s.passes(s.run("p", "pkg-b", false))
 }
 
-// TestRunNoCorpusRoot: a run that can't find its corpus root fails,
-// saying where it looked, and writes nothing. An update looks for the
-// directory the package passes to hypercase.Root. A normal run reads the
-// corpus root's registries, so it looks for the corpus root's
-// testdata/hypercase/, and says to run the update where the corpus root
-// is new, which writes the package's registry there. Then a normal run
+// TestRunNoCorpusRoot: a run that can't find its corpus root's directory
+// fails, saying where it looked, and writes nothing, in an update and a
+// normal run. Once the directory is there, a normal run fails on the
+// package's registry, which records another corpus root, and says to run
+// the update, which writes the package's registry. Then a normal run
 // passes.
 func TestRunNoCorpusRoot(t *testing.T) {
 	s := newSandbox(t, "basic")
+	const gone = "the run can't find the corpus root gone, which the package passes to hypercase.Root: it looked for the directory gone, from the module root, and none is there, so it writes nothing.\nMake the directory, or pass hypercase.Root the corpus root's path from the module root."
 	before := s.snapshot()
-	s.fails(s.update("layout-gone"), "the run can't find the corpus root gone, which the package passes to hypercase.Root: it looked for the directory gone, from the module root, and none is there, so it writes nothing. A module download has no files outside its module, so a run from one finds no corpus root outside it.\nMake the directory, or pass hypercase.Root the corpus root's path from the module root.")
+	s.fails(s.update("layout-gone"), gone)
 	s.unchanged(before)
-	s.fails(s.normal("layout-gone"), "the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the module root, the directory of the corpus root's registries, and none is there. A module download has no files outside its module, so a run from one finds no corpus root outside it.\nIf the corpus root is new, run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write the package's registry there.")
+	s.fails(s.normal("layout-gone"), gone)
 	s.write("gone/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "the corpus root gone, new, with an archive")
-	s.fails(s.normal("layout-gone"), "the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the module root")
+	s.fails(s.normal("layout-gone"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `-   "corpusRoot": ".",`, `+   "corpusRoot": "gone",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it")
 	s.passes(s.update("layout-gone"))
-	if !s.exists("gone/testdata/hypercase/go/...json") {
-		t.Error("the update wrote no registry under the corpus root gone")
-	}
+	s.namesRoot("testdata/hypercase/go/..json", "gone")
 	s.passes(s.normal("layout-gone"))
 }

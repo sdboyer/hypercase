@@ -147,91 +147,69 @@ func TestFindModule(t *testing.T) {
 	}
 }
 
-// TestFindCorpusRoot: a corpus root is a directory whose
-// testdata/hypercase/ is a directory, whatever language's registries are
-// in it, and a directory's corpus root is the nearest one from it upward.
-// A directory named hypercase anywhere else marks none, nor does a file
-// at testdata/hypercase. A tree with none above a directory gives none.
-func TestFindCorpusRoot(t *testing.T) {
-	fsys := fstest.MapFS{
-		"testdata/hypercase/go/..json":         {},
-		"a/b/c/x.txt":                          {},
-		"go/testdata/hypercase/rust/x.json":    {},
-		"go/sheet/x.txt":                       {},
-		"go/testdata/sheet/x.txtar":            {},
-		"empty/testdata/hypercase/.keep":       {},
-		"empty/p/x.txt":                        {},
-		"file/testdata/hypercase":              {}, // a file, which marks no corpus root
-		"file/p/x.txt":                         {},
-		"named/hypercase/go/..json":            {}, // no testdata/ above it
-		"named/p/x.txt":                        {},
-		"deep/testdata/x/testdata/hypercase/x": {},
+// TestNearestRoot: a directory's corpus root is the nearest one from it
+// upward among the corpus roots a repository's registries name, the
+// directory itself among them, and a directory with none above it has
+// none.
+func TestNearestRoot(t *testing.T) {
+	var roots []RepoDir
+	for _, s := range []string{".", "go", "deep/testdata/x", "a~b"} {
+		d, err := ParseRepoDir(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roots = append(roots, d)
 	}
 	for _, tt := range []struct{ dir, want string }{
 		{".", "."},
 		{"a/b/c", "."},
 		{"go", "go"},
 		{"go/sheet", "go"},
-		{"go/testdata/sheet", "go"},
-		{"empty/p", "empty"},
-		{"file/p", "."},
-		{"named/p", "."},
-		{"deep/testdata/x", "deep/testdata/x"},
+		{"gone", "."},
+		{"deep/testdata/x/y", "deep/testdata/x"},
+		{"deep/testdata", "."},
+		{"a~b/c", "a~b"},
 	} {
-		if got, ok := FindCorpusRoot(fsys, tt.dir); !ok || got != tt.want {
-			t.Errorf("FindCorpusRoot(%s) = %q, %v; want %q", tt.dir, got, ok, tt.want)
+		d, err := ParseRepoDir(tt.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := NearestRoot(roots, d); !ok || got.Dir() != tt.want {
+			t.Errorf("NearestRoot(%s) = %q, %v; want %q", tt.dir, got, ok, tt.want)
 		}
 	}
-	for _, d := range []string{".", "go", "empty", "deep/testdata/x"} {
-		if !IsCorpusRoot(fsys, d) {
-			t.Errorf("IsCorpusRoot(%s) = false, want true", d)
-		}
+	if got, ok := NearestRoot(roots[1:], TopDir()); ok {
+		t.Errorf("NearestRoot of the top, which no registry names = %q, want none", got)
 	}
-	for _, d := range []string{"a", "file", "named", "deep", "missing"} {
-		if IsCorpusRoot(fsys, d) {
-			t.Errorf("IsCorpusRoot(%s) = true, want false", d)
-		}
-	}
-	delete(fsys, "testdata/hypercase/go/..json")
-	if got, ok := FindCorpusRoot(fsys, "a/b/c"); ok {
-		t.Errorf("FindCorpusRoot with no corpus root above = %q, want none", got)
+	if got, ok := NearestRoot(nil, roots[1]); ok {
+		t.Errorf("NearestRoot with no corpus root = %q, want none", got)
 	}
 }
 
-// TestCorpusRootOf: on disk, a directory's corpus root is the nearest one
-// from it upward, as FindCorpusRoot finds it in a tree, and a directory
-// with none above it has none.
-func TestCorpusRootOf(t *testing.T) {
+// TestHasRegistries: a directory has registries of its own where its
+// testdata/hypercase/ is a directory, as the top of a repository, or of a
+// copy of one, has, and not where it is a file, or missing.
+func TestHasRegistries(t *testing.T) {
 	dir := t.TempDir()
-	for _, d := range []string{"testdata/hypercase/go", "a/b", "go/testdata/hypercase", "go/sheet"} {
+	for _, d := range []string{"top/testdata/hypercase", "a/b", "file/testdata"} {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d)), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, tt := range []struct{ from, want string }{
-		{"a/b", "."},
-		{".", "."},
-		{"go/sheet", "go"},
-		{"go", "go"},
-	} {
-		got, ok, err := CorpusRootOf(filepath.Join(dir, filepath.FromSlash(tt.from)))
-		if err != nil || !ok || mustEval(t, got) != mustEval(t, filepath.Join(dir, filepath.FromSlash(tt.want))) {
-			t.Errorf("CorpusRootOf(%s) = %s, %v, %v; want %s", tt.from, got, ok, err, tt.want)
+	if err := os.WriteFile(filepath.Join(dir, "file", "testdata", "hypercase"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for d, want := range map[string]bool{"top": true, "a": false, "file": false, "missing": false} {
+		if got := HasRegistries(filepath.Join(dir, d)); got != want {
+			t.Errorf("HasRegistries(%s) = %v, want %v", d, got, want)
 		}
-	}
-	if !IsCorpusRootDir(filepath.Join(dir, "go")) || IsCorpusRootDir(filepath.Join(dir, "a")) {
-		t.Errorf("IsCorpusRootDir: got %v for go and %v for a; want true and false", IsCorpusRootDir(filepath.Join(dir, "go")), IsCorpusRootDir(filepath.Join(dir, "a")))
-	}
-	if got, ok, err := CorpusRootOf(t.TempDir()); ok || err != nil {
-		t.Errorf("CorpusRootOf of a temp dir with no corpus root above it = %s, %v, %v; want none", got, ok, err)
 	}
 }
 
 // TestRepoOnDisk: on disk, a directory is read from the top of its git
 // repository, the nearest directory from it upward with a .git, a
 // directory or a file, as git finds a working tree's top, and its path is
-// from there. A directory in no repository is read from its volume's
-// root, as OnDisk reads it.
+// from there. A directory in no repository is refused, naming it.
 func TestRepoOnDisk(t *testing.T) {
 	dir := t.TempDir()
 	for _, d := range []string{"r/.git", "r/a/b", "r/s/c"} {
@@ -255,9 +233,9 @@ func TestRepoOnDisk(t *testing.T) {
 	}
 	none := t.TempDir()
 	top, rel, err := RepoOnDisk(none)
-	wantTop, wantRel, wantErr := OnDisk(none)
-	if top != wantTop || rel != wantRel || err != nil || wantErr != nil {
-		t.Errorf("RepoOnDisk of a temp dir in no repository = %s, %s, %v; want OnDisk's %s, %s, %v", top, rel, err, wantTop, wantRel, wantErr)
+	var nr *NoRepoError
+	if !errors.As(err, &nr) || nr.Dir != none || err.Error() != "no directory, from "+none+" upward, has a .git, so it is in no git repository" {
+		t.Errorf("RepoOnDisk of a temp dir in no repository = %q, %q, %v; want it refused, naming the temp dir", top, rel, err)
 	}
 }
 
@@ -318,84 +296,127 @@ func TestSkippedError(t *testing.T) {
 	}
 }
 
-// TestParseHarness: a harness is a clean slash path from its corpus root,
-// which may start with .., and has no ~, and nothing else is, whether
-// parsed or decoded. It encodes as its path, and reads back as itself. Its
-// registry's file is named by its path, each / written ~, then .json, and
-// the name reads back as the harness; a name that is no harness's file
-// reads as none.
-func TestParseHarness(t *testing.T) {
-	for _, tt := range []struct {
-		dir, file string
-		up        int
-	}{
-		{".", "..json", 0},
-		{"a", "a.json", 0},
-		{"cmd/sheet", "cmd~sheet.json", 0},
-		{"..", "...json", 1},
-		{"../go", "..~go.json", 1},
-		{"../../go/sheet", "..~..~go~sheet.json", 2},
-		{"_x/.y/testdata", "_x~.y~testdata.json", 0},
-		{"a.json", "a.json.json", 0},
+// TestParseRepoDir: a directory of a repository is a clean slash path from
+// its top that doesn't start with .., and nothing else is, whether parsed
+// or decoded. It encodes as its path, and reads back as itself. A
+// package's is one with no ~ too, and its registry's file is named by its
+// path, each / written ~, then .json, and the name reads back as the
+// package; a name that is no package's file reads as none.
+func TestParseRepoDir(t *testing.T) {
+	for _, tt := range []struct{ dir, file string }{
+		{".", "..json"},
+		{"a", "a.json"},
+		{"cmd/sheet", "cmd~sheet.json"},
+		{"walkthrough/sheets/step05", "walkthrough~sheets~step05.json"},
+		{"_x/.y/testdata", "_x~.y~testdata.json"},
+		{"a.json", "a.json.json"},
+		{"a..b", "a..b.json"},
 	} {
-		h, err := ParseHarness(tt.dir)
-		if err != nil || h.Dir() != tt.dir || h.String() != tt.dir || h.Up() != tt.up {
-			t.Errorf("ParseHarness(%q) = %q (up %d), %v; want it accepted, %d up", tt.dir, h.Dir(), h.Up(), err, tt.up)
+		d, err := ParseRepoDir(tt.dir)
+		if err != nil || d.Dir() != tt.dir || d.String() != tt.dir {
+			t.Errorf("ParseRepoDir(%q) = %q, %v; want it accepted", tt.dir, d.Dir(), err)
 		}
-		data, err := json.Marshal(h)
+		if p, err := ParsePackage(tt.dir); err != nil || p != d {
+			t.Errorf("ParsePackage(%q) = %q, %v; want it accepted", tt.dir, p.Dir(), err)
+		}
+		data, err := json.Marshal(d)
 		if err != nil || string(data) != strconv.Quote(tt.dir) {
-			t.Errorf("the harness %s encodes as %s, %v", tt.dir, data, err)
+			t.Errorf("the directory %s encodes as %s, %v", tt.dir, data, err)
 		}
-		var back Harness
-		if err := json.Unmarshal(data, &back); err != nil || back != h {
-			t.Errorf("the harness %s reads back as %q, %v", tt.dir, back.Dir(), err)
+		var back RepoDir
+		if err := json.Unmarshal(data, &back); err != nil || back != d {
+			t.Errorf("the directory %s reads back as %q, %v", tt.dir, back.Dir(), err)
 		}
-		if got := h.File(); got != tt.file {
-			t.Errorf("the harness %s's registry is named %s, want %s", tt.dir, got, tt.file)
+		if got := d.File(); got != tt.file {
+			t.Errorf("the package %s's registry is named %s, want %s", tt.dir, got, tt.file)
 		}
-		if back, ok := HarnessOfFile(tt.file); !ok || back != h {
-			t.Errorf("HarnessOfFile(%s) = %q, %v; want %s", tt.file, back.Dir(), ok, tt.dir)
+		if back, ok := PackageOfFile(tt.file); !ok || back != d {
+			t.Errorf("PackageOfFile(%s) = %q, %v; want %s", tt.file, back.Dir(), ok, tt.dir)
 		}
 	}
-	if RootHarness().Dir() != "." {
-		t.Errorf("RootHarness() = %q, want .", RootHarness().Dir())
+	if TopDir().Dir() != "." {
+		t.Errorf("TopDir() = %q, want .", TopDir().Dir())
 	}
-	for _, s := range []string{"", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b"} {
-		want := fmt.Sprintf("%q is no clean slash path from the corpus root, such as cmd/sheet or ../go", s)
-		if _, err := ParseHarness(s); err == nil || err.Error() != want {
-			t.Errorf("ParseHarness(%q) = %v, want %s", s, err, want)
+	for _, s := range []string{"", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b", "..", "../go", "../../a"} {
+		want := fmt.Sprintf("%q is no clean slash path from the repository's top, such as walkthrough/sheets or .", s)
+		if _, err := ParseRepoDir(s); err == nil || err.Error() != want {
+			t.Errorf("ParseRepoDir(%q) = %v, want %s", s, err, want)
 		}
-		var h Harness
-		if err := json.Unmarshal([]byte(strconv.Quote(s)), &h); err == nil || err.Error() != want {
+		if _, err := ParsePackage(s); err == nil || err.Error() != want {
+			t.Errorf("ParsePackage(%q) = %v, want %s", s, err, want)
+		}
+		var d RepoDir
+		if err := json.Unmarshal([]byte(strconv.Quote(s)), &d); err == nil || err.Error() != want {
 			t.Errorf("decoding %q = %v, want %s", s, err, want)
 		}
 	}
-	if _, err := ParseHarness("a~b/c"); err == nil || err.Error() != `"a~b/c" has a ~, which the name of a registry's file writes for each /` {
-		t.Errorf("ParseHarness(a~b/c) = %v, want it refused for its ~", err)
+	if d, err := ParseRepoDir("a~b/c"); err != nil || d.Dir() != "a~b/c" {
+		t.Errorf("ParseRepoDir(a~b/c) = %q, %v; want it accepted, as a corpus root may have a ~", d.Dir(), err)
 	}
-	for _, name := range []string{"a", "a.txt", ".json", "~a.json", "a~~b.json", "a~.json", "a~..~b.json", "..~.json", "README.md"} {
-		if h, ok := HarnessOfFile(name); ok {
-			t.Errorf("HarnessOfFile(%s) = %q, want none", name, h.Dir())
+	if _, err := ParsePackage("a~b/c"); err == nil || err.Error() != `"a~b/c" has a ~, which the name of a registry's file writes for each /` {
+		t.Errorf("ParsePackage(a~b/c) = %v, want it refused for its ~", err)
+	}
+	for _, name := range []string{"a", "a.txt", ".json", "~a.json", "a~~b.json", "a~.json", "a~..~b.json", "..~.json", "...json", "..~go.json", "README.md"} {
+		if d, ok := PackageOfFile(name); ok {
+			t.Errorf("PackageOfFile(%s) = %q, want none", name, d.Dir())
 		}
 	}
-	if got, want := RootHarness().Findings(), "testdata/checks"; got != want {
-		t.Errorf("the root harness's findings are in %s, want %s", got, want)
+}
+
+// TestHarnessOf: a package's harness is its path from its corpus root,
+// which starts with .. where the package is outside it, and its findings
+// are in its testdata/checks/, from the corpus root.
+func TestHarnessOf(t *testing.T) {
+	for _, tt := range []struct {
+		root, pkg, harness string
+		up                 int
+	}{
+		{".", ".", ".", 0},
+		{".", "cmd/sheet", "cmd/sheet", 0},
+		{"step05", "step05/format", "format", 0},
+		{"step05", "step05", ".", 0},
+		{"step05", ".", "..", 1},
+		{"a/b", "a/go", "../go", 1},
+		{"a/b/c", "x/y", "../../../x/y", 3},
+		{"ab", "a", "../a", 1},
+		{"a", "ab", "../ab", 1},
+	} {
+		c, err := ParseRepoDir(tt.root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg, err := ParseRepoDir(tt.pkg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := HarnessOf(c, pkg)
+		if h.Dir() != tt.harness || h.String() != tt.harness || h.Up() != tt.up {
+			t.Errorf("HarnessOf(%s, %s) = %q, %d up; want %q, %d up", tt.root, tt.pkg, h.Dir(), h.Up(), tt.harness, tt.up)
+		}
 	}
-	if h, _ := ParseHarness("../go"); h.Findings() != "../go/testdata/checks" {
-		t.Errorf("the harness ../go's findings are in %s, want ../go/testdata/checks", h.Findings())
+	if got := HarnessOf(TopDir(), TopDir()).Findings(); got != "testdata/checks" {
+		t.Errorf("the corpus root's own harness's findings are in %s, want testdata/checks", got)
+	}
+	a, _ := ParseRepoDir("a")
+	if got := HarnessOf(a, TopDir()).Findings(); got != "../testdata/checks" {
+		t.Errorf("the harness ..'s findings are in %s, want ../testdata/checks", got)
 	}
 }
 
 // TestCompareHarness: harnesses are ordered by their paths, a name at a
 // time, as a walk of the tree meets them.
 func TestCompareHarness(t *testing.T) {
+	c, err := ParseRepoDir("r")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var hs []Harness
-	for _, s := range []string{"cmd-x", "cmd/sheet", "..", "cmd", ".", "../go", "a/b/c", "a/b"} {
-		h, err := ParseHarness(s)
+	for _, s := range []string{"r/cmd-x", "r/cmd/sheet", ".", "r/cmd", "r", "go", "r/a/b/c", "r/a/b"} {
+		pkg, err := ParseRepoDir(s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		hs = append(hs, h)
+		hs = append(hs, HarnessOf(c, pkg))
 	}
 	slices.SortFunc(hs, CompareHarness)
 	var got []string
@@ -450,20 +471,20 @@ func TestParseCorpusRoot(t *testing.T) {
 }
 
 // TestCorpusRootPaths: a corpus root's testdata/, lock, corpus
-// directories, archives and registries, from the module root, a corpus's
+// directories and archives, from the module root, a corpus's
 // directory from the corpus root, and its lock and testdata/ on disk.
 func TestCorpusRootPaths(t *testing.T) {
-	for _, tt := range []struct{ root, testdata, lock, corpus, archive, registries string }{
-		{".", "testdata", "testdata/.hypercase.lock", "testdata/sheet", "testdata/sheet/twice.txtar", "testdata/hypercase"},
-		{"walkthrough/step05", "walkthrough/step05/testdata", "walkthrough/step05/testdata/.hypercase.lock", "walkthrough/step05/testdata/sheet", "walkthrough/step05/testdata/sheet/twice.txtar", "walkthrough/step05/testdata/hypercase"},
-		{"..", "../testdata", "../testdata/.hypercase.lock", "../testdata/sheet", "../testdata/sheet/twice.txtar", "../testdata/hypercase"},
+	for _, tt := range []struct{ root, testdata, lock, corpus, archive string }{
+		{".", "testdata", "testdata/.hypercase.lock", "testdata/sheet", "testdata/sheet/twice.txtar"},
+		{"walkthrough/step05", "walkthrough/step05/testdata", "walkthrough/step05/testdata/.hypercase.lock", "walkthrough/step05/testdata/sheet", "walkthrough/step05/testdata/sheet/twice.txtar"},
+		{"..", "../testdata", "../testdata/.hypercase.lock", "../testdata/sheet", "../testdata/sheet/twice.txtar"},
 	} {
 		c, err := ParseCorpusRoot(tt.root)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := [5]string{tt.testdata, tt.lock, tt.corpus, tt.archive, tt.registries}
-		if got := [5]string{c.Testdata(), c.Lock(), c.Corpus("sheet"), c.Archive("sheet", "twice"), c.Registries()}; got != want {
+		want := [4]string{tt.testdata, tt.lock, tt.corpus, tt.archive}
+		if got := [4]string{c.Testdata(), c.Lock(), c.Corpus("sheet"), c.Archive("sheet", "twice")}; got != want {
 			t.Errorf("the corpus root %s gives %q, want %q", tt.root, got, want)
 		}
 	}

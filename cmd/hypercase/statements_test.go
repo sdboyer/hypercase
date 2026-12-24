@@ -75,19 +75,19 @@ func TestPageStatements(t *testing.T) {
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: ".", false: "unsupplied"}[supplied]
-		files[regPath(dir)] = regAt(dir, reg)
+		files[regPath(dir)] = regIn(".", reg)
 	}
 	// A test whose error.txt only A declares, where only A's registry
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
-		return regAt("moved", registry.Registry{
+		return regIn(".", registry.Registry{
 			UpdateVar: "M_UPDATE_GOLDEN", Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		})
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}
 	atA := module(nil)
-	atA[regPath(".")] = regAt(".", consuming(moduleRegistry(), sheet.GoType))
+	atA[regPath(".")] = regIn(".", consuming(moduleRegistry(), sheet.GoType))
 	atA["moved/x_test.go"] = files["moved/x_test.go"]
 	atA[regPath("moved")] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
 	files[regPath("moved")] = moved(false, stay)
@@ -155,9 +155,9 @@ func TestInputLinesKept(t *testing.T) {
 			"m_test.go":   "package m\n",
 			"p/x_test.go": "package p\n",
 			"q/x_test.go": "package q\n",
-			regPath("."):  regAt(".", consuming(supplied, "example.com/m.Sheet")),
-			regPath("p"):  regAt("p", consuming(unsupplied, "example.com/m.Sheet")),
-			regPath("q"):  regAt("q", converter),
+			regPath("."):  regIn(".", consuming(supplied, "example.com/m.Sheet")),
+			regPath("p"):  regIn(".", consuming(unsupplied, "example.com/m.Sheet")),
+			regPath("q"):  regIn(".", converter),
 			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
 				"-- via/import/go/sheet/A1 --\n" + v,
 		}

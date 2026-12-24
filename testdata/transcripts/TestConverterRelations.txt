@@ -12,8 +12,8 @@ FAIL
 [exit 1]
 $ cat testdata/hypercase/go/..json
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

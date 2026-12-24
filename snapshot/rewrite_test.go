@@ -284,7 +284,7 @@ func TestRewriteJudgesWhatItRead(t *testing.T) {
 func TestRewriteDuringUpdate(t *testing.T) {
 	corp, path := corpus(t)
 	before := readFile(t, path)
-	registries := dirs(t, filepath.Join(corp.Dir(), "testdata", "hypercase"))
+	registries := dirs(t, filepath.Join(corp.Module(), "testdata", "hypercase"))
 	var steps []string
 	hooks.Modify = func(step string) { steps = append(steps, step) }
 	defer func() { hooks.Modify = nil }()
@@ -305,7 +305,7 @@ func TestRewriteDuringUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, path, replaced(t, "in/sheet/B1", "3\n", "4\n"))
-	if got := dirs(t, filepath.Join(corp.Dir(), "testdata", "hypercase")); !slices.Equal(got, registries) {
+	if got := dirs(t, filepath.Join(corp.Module(), "testdata", "hypercase")); !slices.Equal(got, registries) {
 		t.Errorf("RewriteInputs left the registries %q, not %q", got, registries)
 	}
 }

@@ -1,7 +1,7 @@
 $ rm b/corpus_test.go  # b's tests are deleted, and its registry left behind
 $ go test  # pkg-a
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
-        Delete it, or restore its harness's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete it, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -11,8 +11,8 @@ FAIL
 $ edit b/_corpus_test.go  # a test file Go ignores, by its leading _
 $ edit b/.corpus_test.go  # a test file Go ignores, by its leading .
 $ go test  # pkg-a
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
-        Delete it, or restore its harness's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete it, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -32,7 +32,7 @@ $ rm b/x_test.go  # remove the excluded file
 $ edit b/corpus_test.go  # restore b's tests
 $ edit testdata/hypercase/go/b.json  # a registry from a later hypercase
 $ go test  # pkg-a
-    testdata/hypercase/go/b.json can't be read: it holds format 19, and this hypercase reads format 18.
+    testdata/hypercase/go/b.json can't be read: it holds format 20, and this hypercase reads format 19.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

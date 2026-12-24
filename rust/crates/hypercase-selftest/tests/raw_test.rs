@@ -274,7 +274,7 @@ fn test_raw_refusals() {
             ),
             (
                 "raw-hypercase",
-                "hypercase: the suite echo names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.",
+                "hypercase: the suite echo names the corpus hypercase, a name reserved for the repository's registries. Name another directory.",
             ),
             (
                 "raw-of-type",

@@ -509,7 +509,7 @@ fn test_rewrite_during_update() {
     }
     let t = Temps::default();
     let (corp, path) = corpus(&t);
-    let registries = dirs(&join(&corp.dir(), "testdata/hypercase"));
+    let registries = dirs(&join(corp.workspace(), "testdata/hypercase"));
     rerun(
         module_path!(),
         "test_rewrite_during_update",
@@ -519,7 +519,7 @@ fn test_rewrite_during_update() {
         .unwrap_or_else(|err| panic!("{err}"));
     same(&path, &replaced("in/sheet/B1", "3\n", "4\n"));
     assert_eq!(
-        dirs(&join(&corp.dir(), "testdata/hypercase")),
+        dirs(&join(corp.workspace(), "testdata/hypercase")),
         registries,
         "the registries rewrite_inputs left"
     );

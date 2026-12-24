@@ -22,7 +22,8 @@ var step = reporttest.Step{
 	Dir:       "step12",
 	UpdateVar: sheetcorpus.Project.UpdateVar,
 	Read: []string{
-		":(glob)step12/testdata/hypercase/*/*.json",
+		":(glob)testdata/hypercase/*/step12.json",
+		":(glob)testdata/hypercase/*/step12~*.json",
 		":(glob)step12/**/*_test.go",
 		":(glob)step12/testdata/*/*.txtar",
 		":(glob)step12/**/testdata/checks/*",
@@ -131,11 +132,11 @@ func TestCommit(t *testing.T) {
 		"internal/reporttest/reporttest.go",
 		"step12/corpus_test.go",
 		"step12/cli/corpus_test.go",
-		"step12/testdata/hypercase/go/..json",
-		"step12/testdata/hypercase/go/cli.json",
+		"testdata/hypercase/go/step12.json",
+		"testdata/hypercase/go/step12~cli.json",
 		"step12/testdata/checks/circular.txt",
 		"step12/testdata/checks/codes.txt",
 		"step12/testdata/report.txt",
 		"step12/testdata/sheet/notes.txtar",
-	}, "go.mod\nstep12/cli/corpus_test.go\nstep12/corpus_test.go\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/hypercase/go/..json\nstep12/testdata/hypercase/go/cli.json\nstep12/testdata/sheet/notes.txtar\n")
+	}, "go.mod\nstep12/cli/corpus_test.go\nstep12/corpus_test.go\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step12.json\ntestdata/hypercase/go/step12~cli.json\n")
 }

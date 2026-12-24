@@ -1,0 +1,42 @@
+{
+  "format": 19,
+  "corpusRoot": "walkthrough/sheets/step03",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "converters": [],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": "io/fs.FS",
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

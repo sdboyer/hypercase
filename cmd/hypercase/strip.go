@@ -124,8 +124,8 @@ type stripped struct {
 	problem    bool
 }
 
-// ownRegistry is a registry of the corpus root being stripped, in its
-// testdata/hypercase/, and its harness's findings directory.
+// ownRegistry is a registry of the corpus root being stripped, in the
+// repository's testdata/hypercase/, and its package's findings directory.
 type ownRegistry struct {
 	path, findings string
 	lang           string // the registry's language
@@ -143,22 +143,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	if err != nil {
 		return fail("finding the current directory failed: %v.\nRun strip from a directory that exists.", err)
 	}
-	// The testdata/ strip reads first, --root's or else the current
-	// directory's, where it looks for the corpus root's registries: a
-	// symbolic link there fails strip before it reads anything through it.
-	first := dir
-	if given != "" {
-		first = given
-		if !filepath.IsAbs(first) {
-			first = filepath.Join(dir, first)
-		}
-	}
-	link := root.TestdataIn(first)
-	if fi, err := os.Lstat(link); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-		reason, it := walk.LinkReason(link, []string{link}, func(p string) string { return root.Rel(first, p) })
-		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, rerun(dir, first, given != "", sel))
-	}
-	corpusRoot, err := findCorpusRoot(dir, given)
+	corpusRoot, err := findCorpusRoot(dir, given, rerun(dir, "", false, sel))
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -173,42 +158,37 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	rel := func(p string) string { return root.Rel(corpusRoot, p) }
 	// A line that says to run strip again names the root with --root,
 	// unless strip run again from dir with no --root finds the same root.
-	// Strip removes registries, and leaves the directories they were in,
-	// so it finds the same root after this run as before it.
-	bare, err := findCorpusRoot(dir, "")
+	// Strip leaves the registries where it leaves anything else as it was,
+	// so strip run again after a failure finds the same root as this run.
+	// A strip of every section removes the registries, so the commands it
+	// prints for marked cases, run after it, name the root.
+	bare, err := findCorpusRoot(dir, "", "")
 	named := err != nil || bare != corpusRoot
 	again := rerun(dir, corpusRoot, named, sel)
+	removesRegistries := sel.Test.IsZero() && sel.Perturbation.IsBase()
 	if tdInfo.Mode()&fs.ModeSymlink != 0 {
 		reason, it := walk.LinkReason(td, []string{td}, rel)
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
 	}
 
 	// The corpus root's registries, read and merged before anything is
-	// removed, from the top of the git repository the corpus root is in, as
-	// a reader of the repository's tree reads them. A file the set can't
-	// take fails strip, since strip can't tell which of the tests it
+	// removed, from the top of the git repository the corpus root is in,
+	// as a reader of the repository's tree reads them. A file the set
+	// can't take fails strip, since strip can't tell which of the tests it
 	// registers are file converters, and so do registries that disagree,
 	// and a language none of whose registries records the root-package
 	// check, as every other reader of the corpus root's registries but an
 	// update refuses them.
-	top, rootRel, err := root.RepoOnDisk(corpusRoot)
+	top, at, err := repoOf(corpusRoot)
 	if err != nil {
 		return fail("finding the corpus root %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", corpusRoot, err, again)
 	}
-	d, err := registry.ReadDeclared(os.DirFS(top), rootRel, false)
+	d, err := registry.ReadDeclared(os.DirFS(top), at, false)
 	var refused registry.SetErrors
 	var disagree registry.Disagreements
 	switch {
 	case errors.As(err, &refused):
-		var lines []string
-		for _, e := range refused {
-			if errors.As(e.Err, new(*registry.StaleError)) {
-				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", e.Path, e.Err))
-				continue
-			}
-			lines = append(lines, fmt.Sprintf("%s can't be read as a registry: %v.", e.Path, e.Err))
-		}
-		return fail("%s Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run %s again.", strings.Join(lines, "\n"), again)
+		return fail("%s Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run %s again.", refusedLines(refused), again)
 	case errors.As(err, &disagree):
 		return fail("the registries of %s disagree: %v\nNothing was removed. End each disagreement as it says, then run %s again.", rootName, disagree, again)
 	case err != nil:
@@ -226,7 +206,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// do, as their removal below goes.
 	var own, checked []ownRegistry
 	for _, g := range d.Regs {
-		r := ownRegistry{path: onDisk(g.Path()), findings: onDisk(g.Package.Findings()), lang: g.Lang, checked: g.Registry.RootPackage}
+		r := ownRegistry{path: filepath.Join(top, filepath.FromSlash(g.Path())), findings: onDisk(g.Package.Findings()), lang: g.Lang, checked: g.Registry.RootPackage}
 		if r.checked {
 			checked = append(checked, r)
 		} else {
@@ -237,15 +217,15 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 
 	// The archives: the inputs of each corpus the registries declare, as
 	// walk.Inputs lists them, and every other *.txtar under the root's
-	// testdata/, as the root-package check walks it, past its registries
-	// and other corpus roots, in the walk's order. A symbolic link under
-	// testdata/ fails strip, and so does an entry of a corpus's directory
-	// that is no input.
+	// testdata/, as the root-package check walks it, past the registries,
+	// other corpus roots and other repositories' tops, in the walk's
+	// order. A symbolic link under testdata/ fails strip, and so does an
+	// entry of a corpus's directory that is no input.
 	declared := map[string]bool{}
 	for _, c := range d.Corpora {
 		declared[c.Dir] = true
 	}
-	paths, links, err := walk.ArchivesOutside(td, declared)
+	paths, links, err := walk.ArchivesOutside(td, walk.Others(top, at, d.Roots), declared)
 	if err != nil {
 		return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(td), err, again)
 	}
@@ -318,19 +298,19 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 				gapSel.Perturbation = g.Input
 				reach += " under " + g.Input.Prefix()
 			}
-			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
+			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), reach), false)
 		}
 	}
-	if sel.Test.IsZero() && sel.Perturbation.IsBase() {
-		// A registry goes only once its harness's findings files have, so
-		// that a strip run again finds those left, and only once no *.txtar
-		// file is left as it was, so that a strip run again, once it is
-		// fixed, moved into a corpus's directory or deleted, reads the
-		// registries as this one did. One that records the root-package
-		// check goes only once each registry of its language that records
-		// none has, so that a strip run again, which refuses a language
-		// none of whose registries records the check, finds the check this
-		// one records.
+	if removesRegistries {
+		// A registry goes only once its package's findings files have, so
+		// that a strip run again finds those left, and only once no
+		// *.txtar file is left as it was, so that a strip run again, once
+		// it is fixed, moved into a corpus's directory or deleted, reads
+		// the registries as this one did. One that records the
+		// root-package check goes only once each registry of its language
+		// that records none has, so that a strip run again, which refuses
+		// a language none of whose registries records the check, finds the
+		// check this one records.
 		lock := root.LockIn(corpusRoot)
 		leftIn := map[string]bool{} // language → whether this run left a registry of it
 		for _, g := range own {
@@ -401,8 +381,10 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 
 // findCorpusRoot returns the corpus root, from dir, an absolute path:
 // given, relative to dir; or else the nearest directory, from dir upward,
-// with a testdata/hypercase/ of its own, as every command finds it.
-func findCorpusRoot(dir, given string) (string, error) {
+// that a registry of dir's repository names as its corpus root, as every
+// command finds it. again is the command that runs strip again, as an
+// error that fixes what failed says to.
+func findCorpusRoot(dir, given, again string) (string, error) {
 	if given != "" {
 		p := given
 		if !filepath.IsAbs(p) {
@@ -413,14 +395,52 @@ func findCorpusRoot(dir, given string) (string, error) {
 		}
 		return p, nil
 	}
-	c, ok, err := root.CorpusRootOf(dir)
-	switch {
-	case err != nil:
-		return "", fmt.Errorf("finding the corpus root failed: %v.\nName the corpus root with --root, relative to the current directory or by an absolute path.", err)
-	case !ok:
-		return "", fmt.Errorf("no directory, from the current one upward, has a %s/ of its own, the directory of a corpus root's registries.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.", root.Registries)
+	const name = "Name the corpus root with --root, relative to the current directory or by an absolute path."
+	top, at, err := repoOf(dir)
+	if err != nil {
+		return "", fmt.Errorf("finding the corpus root failed: %v.\n%s", err, name)
 	}
-	return c, nil
+	roots, err := registry.ReadRoots(os.DirFS(top))
+	var refused registry.SetErrors
+	switch {
+	case errors.As(err, &refused):
+		return "", fmt.Errorf("%s Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run %s again.", refusedLines(refused), again)
+	case err != nil:
+		return "", fmt.Errorf("reading the repository's registries failed: %v. Nothing was removed.\nFix what failed, then run %s again.", err, again)
+	}
+	c, ok := root.NearestRoot(roots, at)
+	if !ok {
+		return "", fmt.Errorf("no registry in %s/, at the top of the repository, names a directory from the current one upward as its corpus root.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.", root.Registries)
+	}
+	return filepath.Join(top, filepath.FromSlash(c.Dir())), nil
+}
+
+// repoOf returns dir, on disk, as the top of its repository, on disk, and
+// its path from there.
+func repoOf(dir string) (string, root.RepoDir, error) {
+	top, rel, err := root.RepoOnDisk(dir)
+	if err != nil {
+		return "", root.RepoDir{}, err
+	}
+	at, err := root.ParseRepoDir(rel)
+	if err != nil {
+		return "", root.RepoDir{}, err
+	}
+	return top, at, nil
+}
+
+// refusedLines says, a line for each, why strip can't read each file a
+// set of registries refuses.
+func refusedLines(refused registry.SetErrors) string {
+	var lines []string
+	for _, e := range refused {
+		if errors.As(e.Err, new(*registry.StaleError)) {
+			lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", e.Path, e.Err))
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("%s can't be read as a registry: %v.", e.Path, e.Err))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // matches reports whether sel selects a section of an archive of the

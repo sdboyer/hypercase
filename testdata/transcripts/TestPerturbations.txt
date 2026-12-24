@@ -109,8 +109,8 @@ the base states malformed, which looped neither gives nor keeps
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase/go/..json
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

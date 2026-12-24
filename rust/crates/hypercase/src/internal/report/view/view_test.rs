@@ -23,7 +23,7 @@ use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
     Suite, Type,
 };
-use crate::internal::root::root_harness;
+use crate::internal::root::top_dir;
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
@@ -1354,10 +1354,10 @@ fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
     out
 }
 
-/// The path of the registry of a Go package at the corpus root, from the
-/// corpus root. Go: rootRegistry.
+/// The path of the registry of a Go package at the top of the repository.
+/// Go: rootRegistry.
 fn root_registry_path() -> String {
-    registry::path_of(LANG.go, &root_harness())
+    registry::path_of(LANG.go, &top_dir())
 }
 
 /// The registry of a project whose root package is at the corpus root, with
@@ -1372,11 +1372,11 @@ fn root_registry(suites: Vec<Suite>) -> String {
     String::from_utf8(at_root(reg).marshal()).expect("a registry's JSON is UTF-8")
 }
 
-/// `reg` with the harness and the test file patterns the registry of a
-/// package at the corpus root records, which [`workspace`]'s test file
-/// matches. Go: atRoot.
+/// `reg` with the corpus root and the test file patterns the registry of a
+/// package at the top of the repository records, whose corpus root is the
+/// top, which [`workspace`]'s test file matches. Go: atRoot.
 fn at_root(mut reg: Registry) -> Registry {
-    reg.harness = root_harness();
+    reg.corpus_root = top_dir();
     reg.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
     reg
 }
@@ -1513,7 +1513,7 @@ impl Drop for Unlock {
 }
 
 /// Go: TestViewUnreadableDir. The view of the working tree reads one
-/// directory of registries, the corpus root's testdata/hypercase/, and
+/// directory of registries, the repository's testdata/hypercase/, and
 /// walks no tree, so an untracked directory it can't read, which a commit's
 /// tree doesn't have, fails it no more than it fails the view of the
 /// commit.

@@ -105,20 +105,19 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	locs := make([]located, len(revs))
 	var unread *unreadSet
 	for i := range revs {
-		if locs[i] = locate(trees[i], root); locs[i].ok {
-			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
-				continue
-			} else if err != nil {
-				return nil, err
-			}
+		locs[i] = locate(root)
+		if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
+			continue
+		} else if err != nil {
+			return nil, err
 		}
 	}
 	const advice = "Name a corpus root with --root, relative to the current directory, or run the view inside one"
 	switch {
 	case !registered(regs[head]) && head > 0 && (registered(regs[0]) || unread != nil):
-		return nil, fmt.Errorf("no registry is in %s at %s, though some are at %s, and the view shows the corpus at %s.\n%s", registriesOf(root), rev.Name, revs[0].Name, rev.Name, advice)
+		return nil, fmt.Errorf("%s at %s, though some do at %s, and the view shows the corpus at %s.\n%s", namesNone(root), rev.Name, revs[0].Name, rev.Name, advice)
 	case !registered(regs[head]):
-		return nil, fmt.Errorf("no registry is in %s at %s.\n%s", registriesOf(root), rev.Name, advice)
+		return nil, fmt.Errorf("%s at %s.\n%s", namesNone(root), rev.Name, advice)
 	}
 	if unread != nil {
 		// The base is left unread, and the view shows the revision alone.
@@ -259,7 +258,7 @@ func viewPackages(s *snapshot, d *registry.Declared, text func(string) view.Text
 	for _, g := range d.Regs {
 		pkg := s.loc.at(g.Package.Dir())
 		p := view.Package{
-			Dir: pkg, Registry: s.loc.at(g.Path()), Format: g.Registry.Format,
+			Dir: pkg, Registry: g.Path(), Format: g.Registry.Format,
 			RootPackage: g.Registry.RootPackage, Codes: g.Registry.Codes, Positions: g.Registry.Positions,
 			Checks: []view.Check{},
 		}
@@ -457,7 +456,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		}
 		if t.Owner != nil {
 			c.Owner = s.loc.at(t.Owner.Package.Dir())
-			c.Registries = []string{s.loc.at(t.Owner.Path())}
+			c.Registries = []string{t.Owner.Path()}
 			codes[t.ID] = t.Owner.Registry.Codes
 		} else {
 			// A converter that packages only use: the first user's entry,

@@ -48,9 +48,9 @@ type Options struct {
 	Env []string
 	// Root is the corpus root, relative to Dir and inside the repository;
 	// an absolute path is refused. When it is empty, the corpus root is
-	// found as a test finds it: the one the registry of the package in Dir
-	// records, at B, or at A where B has no module there, or, with no
-	// registry there, the module root, from any directory of the module.
+	// found as every command finds it: the nearest directory, from Dir
+	// upward, that a registry at B names as its corpus root, or at A where
+	// none at B does.
 	Root string
 	// A and B are the revisions to compare.
 	A, B string
@@ -256,21 +256,20 @@ func Build(opts Options) (*Report, error) {
 	var locs [2]located
 	var unread *unreadSet
 	for i := range revs {
-		if locs[i] = locate(trees[i], root); locs[i].ok {
-			if regs[i], err = readRegistries(command, revs[i], trees[i], locs[i]); i == 0 && errors.As(err, &unread) {
-				continue
-			} else if err != nil {
-				return nil, err
-			}
+		locs[i] = locate(root)
+		if regs[i], err = readRegistries(command, revs[i], trees[i], locs[i]); i == 0 && errors.As(err, &unread) {
+			continue
+		} else if err != nil {
+			return nil, err
 		}
 	}
 	const advice = "Name a corpus root with --root, relative to the current directory, or run the report inside one"
 	switch {
 	case registered(regs[1]):
 	case registered(regs[0]) || unread != nil:
-		return nil, fmt.Errorf("no registry is in %s at %s, though some are at %s, and the report shows the corpus at its second revision.\n%s", registriesOf(root), revs[1].Name, revs[0].Name, advice)
+		return nil, fmt.Errorf("%s at %s, though some do at %s, and the report shows the corpus at its second revision.\n%s", namesNone(root), revs[1].Name, revs[0].Name, advice)
 	default:
-		return nil, fmt.Errorf("no registry is in %s, at %s or at %s.\n%s", registriesOf(root), revs[0].Name, revs[1].Name, advice)
+		return nil, fmt.Errorf("%s, at %s or at %s.\n%s", namesNone(root), revs[0].Name, revs[1].Name, advice)
 	}
 	var snaps [2]*snapshot
 	var refused *refusedEntry
@@ -287,7 +286,7 @@ func Build(opts Options) (*Report, error) {
 	}
 	a, b := snaps[0], snaps[1]
 	links := b.linker()
-	r := &Report{A: a.rev, B: b.rev, Root: root}
+	r := &Report{A: a.rev, B: b.rev, Root: root.Dir()}
 	if unread != nil || refused != nil {
 		if unread != nil {
 			r.Unread = unreadBase(unread, b.rev)
@@ -336,26 +335,44 @@ func (s *snapshot) linker() *linker {
 	return links
 }
 
-// corpusRoot returns the corpus root, as a slash path from the top of the
-// repository. Given one, it is relative to the directory the command runs
-// in, whose path from the top is prefix. Without one, it is found as every
-// command finds it, by root.FindCorpusRoot: the nearest directory, from
-// prefix upward, with a testdata/hypercase/ of its own, at the last of
-// revs, or at the one before it where that has none, and so on. trees are
-// the revisions' trees, and cmd names the command, in what it says.
-func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
+// corpusRoot returns the corpus root, as a directory of the repository.
+// Given one, it is relative to the directory the command runs in, whose
+// path from the top is prefix. Without one, it is found as every command
+// finds it, by root.NearestRoot: the nearest directory, from prefix
+// upward, that a registry at the last of revs names as its corpus root,
+// or at the one before it where none there does, and so on. The
+// registries are read and checked by registry.ReadRoots, so that a file
+// at the last revision that no reader takes fails the command, as an
+// *unreadSet, and an earlier revision with such a file names no corpus
+// root. trees are the revisions' trees, and cmd names the command, in
+// what it says.
+func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (introot.RepoDir, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
-			return "", fmt.Errorf("--root %s is an absolute path. Name the corpus root relative to the current directory", given)
+			return introot.RepoDir{}, fmt.Errorf("--root %s is an absolute path. Name the corpus root relative to the current directory", given)
 		}
-		root := path.Join(prefix, filepath.ToSlash(given))
-		if root == ".." || strings.HasPrefix(root, "../") {
-			return "", fmt.Errorf("--root %s is outside the repository", given)
+		root, err := introot.ParseRepoDir(path.Join(prefix, filepath.ToSlash(given)))
+		if err != nil {
+			return introot.RepoDir{}, fmt.Errorf("--root %s is outside the repository", given)
 		}
 		return root, nil
 	}
+	here, err := introot.ParseRepoDir(prefix)
+	if err != nil {
+		return introot.RepoDir{}, err
+	}
 	for i := len(revs) - 1; i >= 0; i-- {
-		if root, ok := introot.FindCorpusRoot(trees[i], prefix); ok {
+		roots, err := registry.ReadRoots(trees[i])
+		var errs registry.SetErrors
+		switch {
+		case errors.As(err, &errs) && i == len(revs)-1:
+			return introot.RepoDir{}, &unreadSet{cmd: cmd, rev: revs[i], errs: errs}
+		case errors.As(err, &errs):
+			continue
+		case err != nil:
+			return introot.RepoDir{}, fmt.Errorf("finding the registries at %s: %w", revs[i].Name, err)
+		}
+		if root, ok := introot.NearestRoot(roots, here); ok {
 			return root, nil
 		}
 	}
@@ -363,29 +380,26 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, e
 	for _, r := range revs {
 		names = append(names, r.Name)
 	}
-	return "", fmt.Errorf("no directory, from %s upward, has a %s/ of its own, the directory of a corpus root's registries, at %s.\nName the corpus root with --root, relative to the current directory, or run the %s inside one.", prefix, introot.Registries, strings.Join(names, " or at "), cmd)
+	return introot.RepoDir{}, fmt.Errorf("no registry in %s/ names a directory from %s upward as its corpus root, at %s.\nName the corpus root with --root, relative to the current directory, or run the %s inside one.", introot.Registries, prefix, strings.Join(names, " or at "), cmd)
 }
 
-// registriesOf returns the directory of the registries of the corpus root
-// root, a slash path from the top of the repository, as the command says
-// it: its testdata/hypercase/.
-func registriesOf(root string) string { return path.Join(root, introot.Registries) + "/" }
+// namesNone says that no registry names the corpus root root, as the
+// command says it.
+func namesNone(root introot.RepoDir) string {
+	return fmt.Sprintf("no registry in %s/ names the corpus root %s", introot.Registries, root)
+}
 
 // A located corpus root is the corpus root of one revision.
 type located struct {
-	path string // the corpus root, a slash path from the top of the repository
-	ok   bool   // whether the revision has its testdata/hypercase/
+	dir introot.RepoDir // the corpus root, as a directory of the repository
 }
 
-// locate locates the corpus root at p, a slash path from the top of the
-// repository, in tree.
-func locate(tree fs.FS, p string) located {
-	return located{path: p, ok: introot.IsCorpusRoot(tree, p)}
-}
+// locate locates the corpus root root.
+func locate(root introot.RepoDir) located { return located{dir: root} }
 
 // at returns rel, a slash path from the corpus root, from the top of the
 // repository.
-func (l located) at(rel string) string { return path.Join(l.path, rel) }
+func (l located) at(rel string) string { return path.Join(l.dir.Dir(), rel) }
 
 // changes compares every case of the two snapshots, and ranks those that
 // changed. A case whose product either revision leaves out has no product

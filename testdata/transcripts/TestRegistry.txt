@@ -6,8 +6,8 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase/go/..json
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
@@ -298,8 +298,8 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase/go/..json
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

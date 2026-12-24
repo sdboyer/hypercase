@@ -223,7 +223,7 @@ fn suites() {
         || vec![suite::<View>("raw").raw(Name::new("checks")).into()],
     );
     refused(
-        "the suite raw names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.",
+        "the suite raw names the corpus hypercase, a name reserved for the repository's registries. Name another directory.",
         || vec![suite::<View>("raw").raw(Name::new("hypercase")).into()],
     );
     let corpus_of_type = format!(
@@ -470,7 +470,7 @@ fn corpus_types() {
     );
     refused(
         &format!(
-            "the corpus type {SHEET} declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory."
+            "the corpus type {SHEET} declares the directory hypercase, a name reserved for the repository's registries. Name another directory."
         ),
         || {
             vec![

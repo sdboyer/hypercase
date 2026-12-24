@@ -285,10 +285,9 @@ func TestRootCheckConverterSuiteNameMany(t *testing.T) {
 // corpus root are registries that disagree, which fails the run. Once the
 // package of one loses its tests, the run refuses its registry, and says
 // nothing of the types. Under two roots, neither refuses: once b runs over
-// the corpus root other, its update writes its registry there. The one it
-// left under the module-root corpus is no update's to rewrite, and b still
-// has tests, so it keeps the disagreement until it is deleted. What becomes
-// of that registry waits on hypercase#245.
+// the corpus root other, its update rewrites its one registry to name
+// other, and leaves none that names the module-root corpus, so the
+// disagreement ends.
 func TestRootCheckCorpusTypes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
@@ -306,11 +305,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	}
 	s.note("other is a directory, the corpus root b's registration names")
 	s.run("b", "ladder-b-grid-other", true)
-	if !s.exists("other/testdata/hypercase/go/..~b.json") {
-		t.Error("b's update wrote no registry under the corpus root other")
-	}
-	s.fails(s.normal("ladder-a"), twoTypes)
-	s.remove("testdata/hypercase/go/b.json", "the registry b left under the module-root corpus, which it no longer runs over")
+	s.namesRoot("testdata/hypercase/go/b.json", "other")
 	s.lacks(s.normal("ladder-a"), "two different corpus types")
 	s.done()
 }

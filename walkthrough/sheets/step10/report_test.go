@@ -20,7 +20,8 @@ var step = reporttest.Step{
 	Dir:       "step10",
 	UpdateVar: sheetcorpus.Project.UpdateVar,
 	Read: []string{
-		":(glob)step10/testdata/hypercase/*/*.json",
+		":(glob)testdata/hypercase/*/step10.json",
+		":(glob)testdata/hypercase/*/step10~*.json",
 		":(glob)step10/**/*_test.go",
 		":(glob)step10/testdata/*/*.txtar",
 		":(glob)step10/**/testdata/checks/*",
@@ -112,10 +113,10 @@ func TestCommit(t *testing.T) {
 		"internal/reporttest/reporttest.go",
 		"step10/corpus_test.go",
 		"step10/cli/corpus_test.go",
-		"step10/testdata/hypercase/go/..json",
-		"step10/testdata/hypercase/go/cli.json",
+		"testdata/hypercase/go/step10.json",
+		"testdata/hypercase/go/step10~cli.json",
 		"step10/testdata/checks/codes.txt",
 		"step10/testdata/report.txt",
 		"step10/testdata/sheet/notes.txtar",
-	}, "go.mod\nstep10/cli/corpus_test.go\nstep10/corpus_test.go\nstep10/testdata/checks/codes.txt\nstep10/testdata/hypercase/go/..json\nstep10/testdata/hypercase/go/cli.json\nstep10/testdata/sheet/notes.txtar\n")
+	}, "go.mod\nstep10/cli/corpus_test.go\nstep10/corpus_test.go\nstep10/testdata/checks/codes.txt\nstep10/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step10.json\ntestdata/hypercase/go/step10~cli.json\n")
 }

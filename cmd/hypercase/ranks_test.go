@@ -176,7 +176,7 @@ func productModule(archives map[string]string) map[string]string {
 	files := map[string]string{
 		"go.mod":     "module example.com/m\n\ngo 1.27\n",
 		"m_test.go":  "package m\n",
-		regPath("."): regAt(".", productRegistry()),
+		regPath("."): regIn(".", productRegistry()),
 	}
 	for name, data := range archives {
 		files["testdata/csv/"+name+".txtar"] = mapped(data)
@@ -363,7 +363,7 @@ func TestProductsLeftOut(t *testing.T) {
 				productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "4")}),
 				productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")}),
 			}
-			mods[tt.at][regPath(".")] = regAt(".", plain)
+			mods[tt.at][regPath(".")] = regIn(".", plain)
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
 			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/go/sheet/A1: the section is a product of import/go, and no go registry declares a file converter named import over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"

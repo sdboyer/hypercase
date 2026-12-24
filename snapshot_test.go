@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -70,15 +69,15 @@ func (s *sandbox) serialize(trees map[string]fs.FS) []archive.Section {
 }
 
 // registers runs the first update of a registration of the module's
-// root package over the corpus root rel, a slash path from the module
-// root, which writes the package's registry there, and notes it. With no
-// input yet, the update fails on each suite, which applies to no input,
-// and writes the registry still.
-func (s *sandbox) registers(registration, rel string) {
+// root package over a corpus root, which writes the package's registry at
+// the top of the repository, the module root, and notes it. With no input
+// yet, the update fails on each suite, which applies to no input, and
+// writes the registry still.
+func (s *sandbox) registers(registration string) {
 	s.t.Helper()
-	s.note("the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet")
+	s.note("the first update writes the package's registry, which names the corpus root Create writes under, and fails, since no suite has an input yet")
 	s.fails(s.update(registration), "applies to no input: its corpus, ")
-	if !s.exists(path.Join(rel, registry.PathOf(lang.Go, s.harnessOf(introot.Rel(rel, "."))))) {
+	if !s.exists(registry.PathOf(lang.Go, introot.TopDir())) {
 		s.t.Fatal("the first update wrote no registry")
 	}
 }
@@ -92,7 +91,7 @@ func (s *sandbox) registers(registration, rel string) {
 func TestSnapshotFlaws(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder", ".")
+	s.registers("ladder")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
@@ -119,7 +118,7 @@ func TestSnapshotFlaws(t *testing.T) {
 func TestSnapshotDescription(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder", ".")
+	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.passes(s.update("ladder"))
 	s.cat(rel)
@@ -135,7 +134,7 @@ func TestSnapshotDescription(t *testing.T) {
 func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder", ".")
+	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("calc gives 6.\n")
@@ -180,7 +179,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			s.registers(c.registration, c.rel)
+			s.registers(c.registration)
 			other, err := root.Find(cmd, c.other)
 			if err != nil {
 				t.Fatal(err)
@@ -225,7 +224,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.registers("corp-a", "corp")
+	s.registers("corp-a")
 	if s.exists("corp/testdata/script") {
 		t.Fatal("corp/testdata/script/ exists before any Create")
 	}
@@ -264,7 +263,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
-	s.registers("ladder", ".")
+	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
 	s.passes(s.run("b", "grid-converter", true))
 	if !s.exists("testdata/hypercase/go/b.json") {

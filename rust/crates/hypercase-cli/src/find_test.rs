@@ -357,7 +357,7 @@ fn test_find_usage() {
         1,
         &["find", "--root", "nope", "negative"],
         &[
-            "hypercase find: no registry is in step11/nope/testdata/hypercase/ at the working tree.\nName a corpus root with --root, relative to the current directory, or run the view inside one\n",
+            "hypercase find: no registry in testdata/hypercase/ names the corpus root step11/nope at the working tree.\nName a corpus root with --root, relative to the current directory, or run the view inside one\n",
         ],
     );
     let outside = Repo { dir: temp_dir() };

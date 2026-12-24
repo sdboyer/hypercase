@@ -25,6 +25,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
@@ -32,11 +33,17 @@ import (
 // toyDir is the sheets toy's module, in this repository's working tree.
 const toyDir = "../../walkthrough/sheets"
 
-// toy makes a scratch repository holding what hypercase view reads of the
-// sheets toy's step 11: its go.mod, and each registry, _test.go file,
-// archive and findings file under step11/, as this repository's working
-// tree holds them, uncommitted. So the view's model moves when the toy
-// does, and never with where this repository is checked out.
+// hcTop is the top of this repository's working tree, whose
+// testdata/hypercase/ has the toy's registries, and toyAt is the toy's
+// module, by its slash path from there.
+const hcTop, toyAt = "../..", "walkthrough/sheets"
+
+// toy makes a scratch repository with what hypercase view reads of the
+// sheets toy's step 11: its go.mod, each _test.go file, archive and
+// findings file under step11/, and the registry of each package there, as
+// this repository's working tree has them, uncommitted, with the toy's
+// module root the scratch repository's top. So the view's model moves when
+// the toy does, and never with where this repository is checked out.
 func toy(t *testing.T) *gittest.Repo {
 	t.Helper()
 	files := map[string]string{}
@@ -54,8 +61,7 @@ func toy(t *testing.T) *gittest.Repo {
 		}
 		dir := path.Dir(p)
 		switch {
-		case strings.HasSuffix(p, ".json") && path.Base(path.Dir(dir)) == archive.RegistriesDir && path.Base(path.Dir(path.Dir(dir))) == "testdata",
-			strings.HasSuffix(p, "_test.go"),
+		case strings.HasSuffix(p, "_test.go"),
 			strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
 			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks":
 			add(p)
@@ -65,9 +71,67 @@ func toy(t *testing.T) *gittest.Repo {
 	if err != nil {
 		t.Fatal(err)
 	}
+	maps.Copy(files, toyRegistries(t, "step11"))
 	g := gittest.New(t)
 	g.Write(files)
 	return g
+}
+
+// toyRegistries returns the registries, in this repository's working
+// tree, of the toy's packages in dir or below it, a slash path from the
+// toy's module root, each as it is in a repository whose top is the toy's
+// module root: at the path that names its package from there, recording
+// its corpus root's path from there.
+func toyRegistries(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	// fromToy returns p, a slash path from this repository's top, from the
+	// toy's module root, if it is there or below it.
+	fromToy := func(p string) (string, bool) {
+		if p == toyAt {
+			return ".", true
+		}
+		return strings.CutPrefix(p, toyAt+"/")
+	}
+	files := map[string]string{}
+	regs := filepath.Join(hcTop, filepath.FromSlash(root.Registries))
+	langs, err := os.ReadDir(regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range langs {
+		entries, err := os.ReadDir(filepath.Join(regs, l.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			pkg, ok := root.PackageOfFile(e.Name())
+			if !ok {
+				continue
+			}
+			rel, ok := fromToy(pkg.Dir())
+			if !ok || rel != dir && !strings.HasPrefix(rel, dir+"/") {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(regs, l.Name(), e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := registry.Parse(data)
+			if err != nil {
+				t.Fatalf("the registry %s: %v", e.Name(), err)
+			}
+			c, ok := fromToy(g.CorpusRoot.Dir())
+			if !ok {
+				t.Fatalf("the registry %s names the corpus root %s, outside the toy", e.Name(), g.CorpusRoot)
+			}
+			g.CorpusRoot = dirAt(c)
+			files[registry.PathOf(l.Name(), dirAt(rel))] = string(g.Marshal())
+		}
+	}
+	if len(files) == 0 {
+		t.Fatalf("no registry of this repository is of a package of the toy's %s", dir)
+	}
+	return files
 }
 
 // model runs hypercase view --json and decodes the model it writes.
@@ -314,8 +378,8 @@ func TestViewOutputUnderVia(t *testing.T) {
 
 // TestViewRoot: the view finds the corpus root as the report does: --root,
 // relative to the current directory, or the nearest directory, from the
-// current one upward, with a testdata/hypercase/ of its own. With none, it
-// asks for --root.
+// current one upward, that a registry names as its corpus root. With none,
+// it asks for --root.
 func TestViewRoot(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -329,7 +393,7 @@ func TestViewRoot(t *testing.T) {
 			t.Errorf("in %q with --root %q, the model differs from step11's", tt.dir, tt.root)
 		}
 	}
-	fails(t, g, "", 1, []string{"view"}, "hypercase view: no directory, from . upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n")
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: no registry in testdata/hypercase/ names a directory from . upward as its corpus root, at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n")
 }
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
@@ -352,11 +416,11 @@ func TestViewUsage(t *testing.T) {
 	}
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
-	g.Write(map[string]string{"step11/" + regPath("."): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
+	g.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "corpusRoot": "step11"}`+"\n", registry.Format+1)})
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
 	older := toy(t)
-	older.Write(map[string]string{"step11/" + regPath("."): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
-	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
+	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
+	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
 	bad := gittest.New(t)
 	bad.Write(module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/go/outcome: an outcome starts with its state")
@@ -394,7 +458,7 @@ func TestViewCorpusDirRefused(t *testing.T) {
 		files := map[string]string{
 			"go.mod":     "module example.com/m\n\ngo 1.27\n",
 			"m_test.go":  "package m\n",
-			regPath("."): regAt(".", reg),
+			regPath("."): regIn(".", reg),
 		}
 		// testdata/hypercase/ is the registries' directory, where no
 		// archive is.
@@ -475,7 +539,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"no-outcome": "An input whose case has a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
 		"idle":       "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	g.Write(files)
 	return g
@@ -575,9 +639,9 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	files["b/x_test.go"] = "package b\n"
-	files[regPath("b")] = regAt("b", other)
+	files[regPath("b")] = regIn(".", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n")
 	g := gittest.New(t)
 	g.Write(files)
@@ -604,9 +668,9 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 func TestViewFlawTwoLanguages(t *testing.T) {
 	t.Parallel()
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, Harness: harnessAt("."), TestFiles: []string{"tests/[^.]*.rs"}, Flaws: moduleRegistry().Flaws}
-	files["tests/corpus.rs"] = "// A rust harness.\n"
-	files[registry.PathOf("rust", other.Harness)] = string(other.Marshal())
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"}, Flaws: moduleRegistry().Flaws}
+	files["tests/corpus.rs"] = "// A rust package.\n"
+	files[registry.PathOf("rust", dirAt("."))] = string(other.Marshal())
 	g := gittest.New(t)
 	g.Write(files)
 	m := model(t, g, "")
@@ -942,9 +1006,9 @@ func TestViewUsedConverter(t *testing.T) {
 		used("sheet2", "convert"),
 	}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n"})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	files["b/x_test.go"] = "package b\n"
-	files[regPath("b")] = regAt("b", other)
+	files[regPath("b")] = regIn(".", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n")
 	g := gittest.New(t)
 	g.Write(files)
@@ -1024,8 +1088,8 @@ func TestViewUnownedConverterNoCorpus(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	edits := map[string]string{}
-	for _, p := range []string{"step11/" + regPath("."), "step11/" + regPath("cli"), "step11/" + regPath("format")} {
-		data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(p)))
+	for _, p := range []string{regPath("step11"), regPath("step11/cli"), regPath("step11/format")} {
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
 		if err != nil {
 			t.Fatal(err)
 		}

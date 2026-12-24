@@ -25,7 +25,7 @@ func TestPageStates(t *testing.T) {
 	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n" +
 		"-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n-- out/format/go/outcome --\nskipped no formulas\n" +
 		"-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n"})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	_, cases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
@@ -75,7 +75,7 @@ func TestPageRows(t *testing.T) {
 			"-- variant/one/about --\nA1 is 1 again.\n-- variant/one/in/sheet/B1 --\n1\n" + out(archive.VariantID("one")),
 		"x-and": "Another input.\n-- in/sheet/A1 --\n1\n" + out(archive.InputID{}),
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -100,7 +100,7 @@ func TestTwoCorpora(t *testing.T) {
 	reg := moduleRegistry()
 	reg.Suites = append(reg.Suites, registry.Suite{Name: "export", Description: "Exports a CSV.", Consumes: registry.RawInput, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}, Probe: new(false)})
 	a := module(map[string]string{"x": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
-	a[regPath(".")] = regAt(".", reg)
+	a[regPath(".")] = regIn(".", reg)
 	a["testdata/csv/x.txtar"] = mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n")
 	b := module(map[string]string{"x": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nfailed\n"})
 	b[regPath(".")] = a[regPath(".")]
@@ -120,9 +120,9 @@ func TestTwoCorpora(t *testing.T) {
 }
 
 // TestTwoRoots: two corpus roots in one module. Each root's report merges
-// only the registries in its own testdata/hypercase/, and shows only its
-// own cases. Run in a corpus root, the report finds it; --root names the
-// second root, relative to the current directory.
+// only the registries that name it, and shows only its own cases. Run in a
+// corpus root, the report finds it; --root names the second root,
+// relative to the current directory.
 func TestTwoRoots(t *testing.T) {
 	t.Parallel()
 	root := func(dir string, archive, desc string) map[string]string {
@@ -130,7 +130,7 @@ func TestTwoRoots(t *testing.T) {
 		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 		return map[string]string{
 			dir + "/x_test.go":                 "package " + dir + "\n",
-			dir + "/" + regPath("."):           regAt(".", reg),
+			regPath(dir):                       regIn(dir, reg),
 			dir + "/testdata/sheet/" + archive: mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"),
 		}
 	}
@@ -176,10 +176,10 @@ func TestCorpusMissing(t *testing.T) {
 	}
 	holds(t, "the page", ok(t, g, "", "report", c[0], c[1]), `<h3 class="rank appeared">appeared <span class="count">2</span></h3>`)
 	fails(t, g, "", 1, []string{"report", c[1], c[0]},
-		"hypercase report: no registry is in testdata/hypercase/ at "+c[0]+", though some are at "+c[1]+", and the report shows the corpus at its second revision.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n")
+		"hypercase report: no registry in testdata/hypercase/ names the corpus root . at "+c[0]+", though some do at "+c[1]+", and the report shows the corpus at its second revision.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n")
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"})
-	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: no registry is in testdata/hypercase/ at "+c[1]+", though some are at "+c[0]+",")
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: no registry in testdata/hypercase/ names the corpus root . at "+c[1]+", though some do at "+c[0]+",")
 }
 
 // TestProblems: what the report can't show as it is, it lists as a problem
@@ -202,7 +202,7 @@ func TestProblems(t *testing.T) {
 			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
 			"-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
 	})
-	files[regPath(".")] = regAt(".", reg)
+	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -398,9 +398,9 @@ func TestPageDescriptions(t *testing.T) {
 		"gone": "An input only a has.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n" +
 			"-- variant/w/about --\nA variant only a has.\n-- variant/w/in/sheet/A1 --\n2\n-- variant/w/out/calc/go/outcome --\npassed\n",
 	})
-	a[regPath(".")] = regAt(".", ra)
+	a[regPath(".")] = regIn(".", ra)
 	b := module(map[string]string{"kept": strings.ReplaceAll(kept, "%s", "b")})
-	b[regPath(".")] = regAt(".", rb)
+	b[regPath(".")] = regIn(".", rb)
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -442,7 +442,7 @@ func TestPageProducts(t *testing.T) {
 	ra := productRegistry()
 	ra.Converters[0].ProductFiles = append(ra.Converters[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
 	a := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "4")})
-	a[regPath(".")] = regAt(".", ra)
+	a[regPath(".")] = regIn(".", ra)
 	b := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")})
 	b["testdata/sheet/y.txtar"] = mapped("A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/go/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n")
 	g := gittest.New(t)

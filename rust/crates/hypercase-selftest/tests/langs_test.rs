@@ -2,21 +2,22 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The registries of two languages' hypercases under one corpus root. Each
-//! language's readers take every language's registries, from the corpus
-//! root's testdata/hypercase/: a registry's directory there names its
-//! language, its file's name its harness, and the registry the patterns of
-//! its harness's test files. The fixture langs is a workspace whose root
-//! package runs echo over testdata/script/, and whose archive has the
-//! sections of the other language's shout too. Each test gives the
-//! workspace the other language's harness, as [`other_harness`] writes it.
-//! The other language is Go here, where Go's tests give Rust's.
+//! language's readers take every language's registries, from the
+//! repository's testdata/hypercase/: a registry's directory there names its
+//! language, its file's name its package, and the registry its corpus root
+//! and the patterns of its package's test files. The fixture langs is a
+//! workspace, the top of its repository, whose root package runs echo over
+//! testdata/script/, and whose archive has the sections of the other
+//! language's shout too. Each test gives the workspace the other language's
+//! package, as [`other_harness`] writes it. The other language is Go here,
+//! where Go's tests give Rust's.
 
 mod common;
 
 use common::*;
 use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::registry::{self, Registry};
-use hypercase::internal::root::{Harness, parse_harness};
+use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::fixtures::raw::raw_shout;
 use hypercase_selftest::sandbox::{PACKAGE_TEST_FILE, PACKAGE_TEST_PATH, rust_registry, set};
@@ -37,25 +38,24 @@ fn patterns(ps: &[&str]) -> Vec<String> {
     ps.iter().map(|p| p.to_string()).collect()
 }
 
-/// The harness in `dir`, a slash path from the workspace root, which is
-/// the corpus root. Go: harnessOf.
-fn harness_of(dir: &str) -> Harness {
-    parse_harness(dir).unwrap_or_else(|err| panic!("{err}"))
+/// The package in `dir`, a slash path from the workspace root, which is
+/// the top of the repository and the corpus root. Go: pkgOf.
+fn pkg_of(dir: &str) -> RepoDir {
+    parse_package(dir).unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// The path, from the workspace root, of the registry of the language
-/// `lang` of the harness in `dir`. Go: registryOf.
+/// `lang` of the package in `dir`. Go: registryOf.
 fn registry_of(lang: &str, dir: &str) -> String {
-    registry::path_of(lang, &harness_of(dir))
+    registry::path_of(lang, &pkg_of(dir))
 }
 
-/// The root package's registry, as the update wrote it, made the registry
-/// of the harness in `dir`, with the test file patterns given, and its
-/// root-package check registered or not: the update of a run of shout,
-/// over the workspace-root corpus, writes it so. Go: harnessRegistry.
-fn harness_registry(s: &Sandbox, dir: &str, test_files: &[&str], root: bool) -> Registry {
+/// The root package's registry, as the update wrote it, with the test file
+/// patterns given, and its root-package check registered or not: the
+/// update of a run of shout, over the workspace-root corpus, writes it so
+/// for a package of any directory. Go: harnessRegistry.
+fn harness_registry(s: &Sandbox, test_files: &[&str], root: bool) -> Registry {
     let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
-    g.harness = harness_of(dir);
     g.test_files = patterns(test_files);
     g.root_package = root;
     let shout = raw_shout().suite;
@@ -73,7 +73,7 @@ fn other_harness(s: &mut Sandbox, dir: &str, root: bool) {
         b"// The other language's harness.\n",
         "the test file of the other language's harness",
     );
-    let reg = harness_registry(s, dir, TEST_FILES.go, root).marshal();
+    let reg = harness_registry(s, TEST_FILES.go, root).marshal();
     s.write(
         &registry_of(OTHER_LANG, dir),
         &reg,
@@ -120,7 +120,7 @@ fn test_langs_test_files() {
             b"// No test of the harness.\n",
             "a file that no pattern of the harness's registry matches",
         );
-        const OTHER_STALE: &str = "testdata/hypercase/go/r.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.\nDelete it, or restore its harness's tests.";
+        const OTHER_STALE: &str = "testdata/hypercase/go/r.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore its package's tests.";
         let r = s.normal("raw-pkg-a", &[]);
         s.fails(&r, &[OTHER_STALE]);
         s.write_package_tests("b", "a package b of the root package's language");
@@ -168,14 +168,13 @@ fn test_langs_linked_test_files() {
     });
 }
 
-/// A reader takes the registries in the corpus root's testdata/hypercase/
-/// only, and each only where its file's name is the path of the harness it
-/// records. A copy of the root package's registry, as c's, is refused, and
-/// says whose registry it is. A registry anywhere else is none a reader
-/// takes: one in c's own testdata/, and the other language's registry of a
-/// corpus root nested at n. With its harness made c's, the copy is c's
-/// registry, a second root package of its language, which the check
-/// refuses. Go: TestLangsNames.
+/// A reader takes the registries in the repository's testdata/hypercase/
+/// only, each the registry of the package its file's name gives. A copy of
+/// the root package's registry, as c's, is c's registry, whose suites the
+/// root package's owns too, so the registries disagree. A registry anywhere
+/// else is none a reader takes: one in c's own testdata/, and the other
+/// language's registry in n's testdata/hypercase/, the registries of a
+/// repository whose top is n. Go: TestLangsNames.
 #[test]
 fn test_langs_names() {
     run("TestLangsNames", || {
@@ -195,7 +194,7 @@ fn test_langs_names() {
         let r = s.normal("raw-pkg-a", &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/c.json can't be read: it records the harness ., whose registry is testdata/hypercase/rust/..json, so its file's name isn't its harness's path, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."],
+            &["the registries of the workspace-root corpus disagree: the test echo/rust is owned by . and ./c, each as a suite."],
         );
         s.remove("testdata/hypercase/rust/c.json", "remove the copy");
         s.write(
@@ -205,8 +204,8 @@ fn test_langs_names() {
         );
         s.write(
             &format!("n/r/{OTHER_TEST_FILE}"),
-            b"// The nested corpus root's harness.\n",
-            "the test file of the other language's harness r over a corpus root nested at n",
+            b"// The nested repository's package.\n",
+            "the test file of the other language's package r of a repository whose top is n",
         );
         let nested = s.read(&registry_of(OTHER_LANG, "r"));
         s.write(
@@ -216,20 +215,6 @@ fn test_langs_names() {
         );
         let r = s.normal("raw-pkg-a", &[]);
         s.passes(&r);
-        let mut c = harness_registry(&s, "c", TEST_FILES.rust, true);
-        c.suites = Vec::new();
-        s.write(
-            "testdata/hypercase/rust/c.json",
-            &c.marshal(),
-            "c's own registry, with no suite",
-        );
-        let r = s.normal("raw-pkg-a", &[]);
-        s.fails(
-            &r,
-            &[
-                ". and ./c, each in a rust registry, register the root-package check for the workspace-root corpus. It runs once per corpus root in each language.\nRegister it in one package of the language.",
-            ],
-        );
         s.done();
     });
 }
@@ -261,7 +246,7 @@ fn test_langs_any_language() {
             b"# The py harness.\n",
             "the test file of a py harness",
         );
-        let p = harness_registry(&s, "p", &["test_*.py"], true).marshal();
+        let p = harness_registry(&s, &["test_*.py"], true).marshal();
         s.write(
             &registry_of("py", "p"),
             &p,
@@ -314,7 +299,7 @@ fn test_langs_one_directory() {
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/go/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."],
+            &["testdata/hypercase/go/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it."],
         );
         s.remove(&rust_registry("r"), "remove r's registry");
         let r = s.run("r", "raw-pkg-b", true, &[]);
@@ -388,7 +373,7 @@ fn test_langs_root_packages() {
         other_harness(&mut s, "r", true);
         let r = s.normal("raw-pkg-a", &[]);
         s.passes(&r);
-        let mut q = harness_registry(&s, "q", TEST_FILES.go, true);
+        let mut q = harness_registry(&s, TEST_FILES.go, true);
         q.suites = Vec::new();
         s.write(
             &format!("q/{OTHER_TEST_FILE}"),
@@ -423,10 +408,10 @@ fn test_langs_root_packages() {
 /// Where each language's harness lies is free. In the fixture langs-apart,
 /// the Rust harness is in rust/, a workspace of its own, and the other
 /// language's in go/, and each passes the directory above it, the
-/// fixture's root, as its corpus root. Rust's update writes its registry
-/// there, named by the harness's path from the corpus root, rust. Until
-/// the other language's registry is there too, its sections are no
-/// registry's. With it, named go, a normal run takes both, and passes. Go:
+/// fixture's root, as its corpus root. Rust's update writes its registry,
+/// named by its package's path from the fixture's top, rust. Until the
+/// other language's registry is there too, its sections are no registry's.
+/// With it, named go, a normal run takes both, and passes. Go:
 /// TestLangsApart.
 #[test]
 fn test_langs_apart() {
@@ -448,7 +433,6 @@ fn test_langs_apart() {
             ],
         );
         let mut g = registry::parse(&s.read(&reg)).unwrap_or_else(|err| panic!("{err}"));
-        g.harness = harness_of("go");
         g.test_files = patterns(TEST_FILES.go);
         let shout = raw_shout().suite;
         g.suites[0].name = shout.name.to_string();

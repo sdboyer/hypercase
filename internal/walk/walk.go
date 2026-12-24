@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -22,32 +23,47 @@ import (
 )
 
 // Testdata calls file with each file under td, a corpus root's testdata/,
-// in lexical order. It knows no language. It passes over the corpus
-// root's registries, td's hypercase/, and over each directory below td
-// that is another corpus root, as root.IsCorpusRootDir tells one: one
-// with a testdata/hypercase/ of its own. It returns the walk's error,
-// which ends it.
+// in lexical order. It knows no language. It passes over td's hypercase/,
+// the repository's registries where the corpus root is the repository's
+// top; over each directory in others, by its path on disk, the other
+// corpus roots the repository's registries name; and over each directory
+// below td with a testdata/hypercase/ of its own, as root.HasRegistries
+// tells one: the top of another repository, or of a copy of one, as each
+// of hypercase's fixtures is. It returns the walk's error, which ends it.
 //
 // No file under a corpus root's testdata/, td included, is a symbolic
 // link. Testdata follows none: it returns, in links, each one it reaches,
 // whatever it names, and calls file with none of them.
-func Testdata(td string, file func(p string, d fs.DirEntry)) (links []string, err error) {
-	return walkTestdata(td, true, file)
+func Testdata(td string, others []string, file func(p string, d fs.DirEntry)) (links []string, err error) {
+	return walkTestdata(td, others, true, file)
+}
+
+// Others returns the corpus roots among roots, the corpus roots of the
+// repository whose top is top, on disk, other than own, each by its path
+// on disk, as [Testdata] takes them.
+func Others(top string, own root.RepoDir, roots []root.RepoDir) []string {
+	var out []string
+	for _, c := range roots {
+		if c != own {
+			out = append(out, filepath.Join(top, filepath.FromSlash(c.Dir())))
+		}
+	}
+	return out
 }
 
 // Links returns each symbolic link under dir, dir included, and the
 // walk's error, which ends it. It follows none, and passes over no
-// directory: an update writes in a corpus root's testdata/hypercase/ and
-// in each corpus's directory, which may be another corpus root, and a
-// run reads a corpus's directory whole, so each refuses a link anywhere
-// under the directory it writes in or reads.
+// directory: an update writes in the repository's testdata/hypercase/ and
+// in each corpus's directory, which may have another corpus root in it,
+// and a run reads a corpus's directory whole, so each refuses a link
+// anywhere under the directory it writes in or reads.
 func Links(dir string) (links []string, err error) {
-	return walkTestdata(dir, false, func(string, fs.DirEntry) {})
+	return walkTestdata(dir, nil, false, func(string, fs.DirEntry) {})
 }
 
-// walkTestdata walks td for Testdata, or for Links, where pass is false
-// and it passes over no directory.
-func walkTestdata(td string, pass bool, file func(p string, d fs.DirEntry)) (links []string, err error) {
+// walkTestdata walks td for Testdata, passing over others, or for Links,
+// where pass is false and it passes over no directory.
+func walkTestdata(td string, others []string, pass bool, file func(p string, d fs.DirEntry)) (links []string, err error) {
 	registries := filepath.Join(td, archive.RegistriesDir)
 	err = filepath.WalkDir(td, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -58,7 +74,7 @@ func walkTestdata(td string, pass bool, file func(p string, d fs.DirEntry)) (lin
 			return nil
 		}
 		if d.IsDir() {
-			if pass && (p == registries || p != td && root.IsCorpusRootDir(p)) {
+			if pass && (p == registries || p != td && (slices.Contains(others, p) || root.HasRegistries(p))) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -70,16 +86,16 @@ func walkTestdata(td string, pass bool, file func(p string, d fs.DirEntry)) (lin
 }
 
 // ArchivesOutside returns each file under td, a corpus root's testdata/,
-// that [Testdata] reaches and whose name [root.ArchiveName] takes as an
-// archive's, but those in the directory of one of corpora, by its name,
-// or below it: an archive directly in td, or in a directory of no corpus
-// among them. They come in the walk's order. It returns what Testdata
-// returns besides: each symbolic link it reaches, and the walk's error.
-// It is the one rule of which archives lie outside a set of corpora,
-// which the root-package check, hypercase strip and a hypothesis's hint
-// share.
-func ArchivesOutside(td string, corpora map[string]bool) (archives, links []string, err error) {
-	links, err = Testdata(td, func(p string, d fs.DirEntry) {
+// that [Testdata] reaches, passing over others, and whose name
+// [root.ArchiveName] takes as an archive's, but those in the directory of
+// one of corpora, by its name, or below it: an archive directly in td, or
+// in a directory of no corpus among them. They come in the walk's order.
+// It returns what Testdata returns besides: each symbolic link it reaches,
+// and the walk's error. It is the one rule of which archives lie outside a
+// set of corpora, which the root-package check, hypercase strip and a
+// hypothesis's hint share.
+func ArchivesOutside(td string, others []string, corpora map[string]bool) (archives, links []string, err error) {
+	links, err = Testdata(td, others, func(p string, d fs.DirEntry) {
 		dir := path.Dir(root.Rel(td, p))
 		top, _, _ := strings.Cut(dir, "/")
 		if _, ok := root.ArchiveName(d.Name()); ok && (dir == "." || !corpora[top]) {
@@ -177,7 +193,7 @@ func ArchivePath(rel string) *PathError {
 	case !archive.ValidName(parts[0]):
 		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
 	case !archive.ValidCorpusDir(parts[0]):
-		return &PathError{fmt.Sprintf("testdata/%s/ holds %s, so no corpus has the directory", parts[0], archive.ReservedFor(parts[0])), "Move the archive into a corpus's directory, or delete it"}
+		return &PathError{fmt.Sprintf("testdata/%s/ is reserved for %s, so no corpus has the directory", parts[0], archive.ReservedFor(parts[0])), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(name):
 		return &PathError{badName(name), renameArchive}
 	}

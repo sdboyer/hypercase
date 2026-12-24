@@ -7,8 +7,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase/go/..json
 {
-  "format": 18,
-  "harness": ".",
+  "format": 19,
+  "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],

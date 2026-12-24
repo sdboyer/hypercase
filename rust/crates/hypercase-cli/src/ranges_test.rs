@@ -8,7 +8,7 @@ use hypercase::internal::gittest::Repo;
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, module_registry, ok, reg_at, reg_path, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, module_registry, ok, reg_in, reg_path, revisions, with_tests,
 };
 use crate::page_test::{change, holds, lacks, matrix_row, section};
 use crate::ranks_test::problems_text;
@@ -19,7 +19,7 @@ use crate::ranks_test::problems_text;
 pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (reg_path("."), reg_at(".", &module_registry())),
+        (reg_path("."), reg_in(".", &module_registry())),
     ]);
     with_tests(&mut files, ".");
     for (name, data) in archives {

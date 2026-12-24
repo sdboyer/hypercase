@@ -104,6 +104,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -1188,7 +1189,7 @@ func (f *file) pseudo() bool { return f.kind == "shell" }
 
 // stepFiles returns the files of the step's directory that git tracks, but
 // for an HTML page, which shows in the view pane where it shows: Go files
-// first, then archives, then the rest, then the registry.
+// first, then archives, then the rest.
 func (g *gen) stepFiles(dir string) ([]*file, error) {
 	abs := filepath.Join(g.root, filepath.FromSlash(stepsDir), dir)
 	if _, err := os.Stat(abs); err != nil {
@@ -1316,8 +1317,6 @@ func fileRank(f *file) int {
 		return 0
 	case f.kind == "txtar":
 		return 1
-	case strings.HasPrefix(f.rel, introot.Registries+"/"):
-		return 3
 	}
 	return 2
 }
@@ -1526,10 +1525,14 @@ type view struct {
 const reportHow = "the page testdata/report.html, which report_test.go writes from the same two revisions"
 
 // registry returns the registry of the step whose package is dir, its own
-// corpus root, or nil where it has none.
+// corpus root, at the top of the repository, or nil where it has none.
 func (g *gen) registry(dir string) (*registry.Registry, error) {
-	rel := registry.PathOf(lang.Go, introot.RootHarness())
-	data, err := os.ReadFile(filepath.Join(g.sheets, "tutorial", dir, filepath.FromSlash(rel)))
+	pkg, err := introot.ParsePackage(path.Join(stepsDir, dir))
+	if err != nil {
+		return nil, err
+	}
+	rel := registry.PathOf(lang.Go, pkg)
+	data, err := os.ReadFile(filepath.Join(g.root, filepath.FromSlash(rel)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -1538,7 +1541,7 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 	}
 	r, err := registry.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s/%s/%s: %v", stepsDir, dir, rel, err)
+		return nil, fmt.Errorf("%s: %v", rel, err)
 	}
 	return r, nil
 }
@@ -1598,8 +1601,8 @@ func namesToKeep(r *registry.Registry) map[string]bool {
 }
 
 // renderView writes the step's view page, and its report's page where it
-// has one. A step whose directory has no registry has no corpus root, and
-// no view.
+// has one. A step whose package has no registry has no corpus root, and no
+// view.
 func (g *gen) renderView(s *step) (view, error) {
 	rel := "tutorial/" + s.dir
 	dir := filepath.Join(g.sheets, filepath.FromSlash(rel))
