@@ -3059,12 +3059,27 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "reading {}: {}",
-                "the package's manifest, which can't be read for its test files",
+                "the package's manifest, or the workspace's, which can't be read for the package's test files",
             ),
             (
                 "error",
-                "{}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing. Move the test file into the package's directory, and give its path relative to it.",
+                "{manifest}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing. Move the test file into the package's directory, and give its path relative to it.",
                 "a test target of the package's manifest whose file is outside the package's directory",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's. Give each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table.",
+                "a line of the package's manifest that gives a key that decides its test targets in a form hypercase doesn't read",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. The run writes nothing. Run hypercase::main from a test target that a [[test]] table of the manifest gives.",
+                "a package's manifest that turns off its tests directory's test targets and gives none in a [[test]] table",
+            ),
+            (
+                "error",
+                "{manifest}: {err}. The run writes nothing. Give the edition as a string on a line of the [package] table, or of the workspace's [workspace.package] table, in {}.",
+                "a package that inherits an edition the workspace's manifest gives in no form hypercase reads, where the edition decides its test targets",
             ),
             (
                 "error",
@@ -3080,6 +3095,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "every reader would refuse the package's registry: {}. The run writes nothing. Run the package's tests by its real path.",
                 "a package whose path from the corpus root goes through a symbolic link, as registry::LinkError words it",
+            ),
+            (
+                "error",
+                "reading the package's test files: {err}",
+                "the package's test files, which can't be read",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {}. The run writes nothing. Run hypercase::main from a test file those patterns cover.",
+                "a package none of whose files its registry's test file patterns match, as registry::StaleError words it",
             ),
             (
                 "error",

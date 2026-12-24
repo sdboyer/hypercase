@@ -91,8 +91,8 @@ pub const WORKSPACE: Fact = Fact {
 /// ends in _test.go, but those the go command ignores. Rust's are each
 /// file of the package's tests directory whose name ends in .rs, and each
 /// main.rs of a directory of it, whose names don't start with a dot, as
-/// Cargo makes a test target of each, beside which a registry records the
-/// path each [`TEST_TABLE`] gives.
+/// Cargo makes a test target of each, unless [`AUTOTESTS`] turns them off,
+/// beside which a registry records the file each [`TEST_TABLE`] gives.
 pub const TEST_FILES: ListFact = ListFact {
     go: &["[^._]*_test.go"],
     rust: &["tests/[^.]*.rs", "tests/[^.]*/main.rs"],
@@ -105,6 +105,31 @@ pub const TEST_TABLE: &str = "test";
 
 /// The key of a [`TEST_TABLE`] that gives its target's file.
 pub const TEST_PATH: &str = "path";
+
+/// The key of a [`TEST_TABLE`] that names its target. Where the table
+/// gives no [`TEST_PATH`], Cargo finds the target's file by its name, in
+/// the package's tests directory, as [`TEST_FILES`] lays the directory out.
+pub const TEST_NAME: &str = "name";
+
+/// The table of a [`MANIFEST`] that describes its package, and, under the
+/// [`WORKSPACE_TABLE`], what the workspace's packages may inherit.
+pub const PACKAGE_TABLE: &str = "package";
+
+/// The key of the [`PACKAGE_TABLE`] that turns on or off Cargo's test
+/// targets of the files of the package's tests directory that
+/// [`TEST_FILES`] matches. Where the table has none, they are on, but in
+/// [`EDITION_2015`] where the manifest declares a [`TEST_TABLE`].
+pub const AUTOTESTS: &str = "autotests";
+
+/// The key of the [`PACKAGE_TABLE`] that gives the package's edition, or
+/// inherits the workspace's, the same key of the workspace's
+/// [`PACKAGE_TABLE`].
+pub const EDITION: &str = "edition";
+
+/// The edition in which a manifest that declares a [`TEST_TABLE`], and has
+/// no [`AUTOTESTS`] key, turns off the test targets of its tests
+/// directory. A package whose manifest has no [`EDITION`] key has it.
+pub const EDITION_2015: &str = "2015";
 
 /// The names of the directories where a run registers no package, in one
 /// or below one, beside nested workspaces: it refuses a package there, and

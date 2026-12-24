@@ -18,7 +18,7 @@ use super::{
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
-use crate::internal::root::{Harness, parse_harness, repo_on_disk, root_harness};
+use crate::internal::root::{Harness, TestFilesError, parse_harness, repo_on_disk, root_harness};
 use crate::internal::testutil::{TempDir, write};
 use crate::internal::{diff, gitfs, gittest, json, osfs};
 use crate::toolchain::TEST_FILES;
@@ -1961,40 +1961,48 @@ fn test_has_test_file() {
 /// The patterns a Rust run's registry records, by [`root::test_files`] of a
 /// package's manifest, match a regular file of a package that has tests
 /// where Cargo lists a test target of it, by the cargo that runs the test:
-/// `cargo metadata` of a workspace with a package of each layout. They part
-/// where Cargo lists a target whose file is missing or a directory, which
-/// it then fails to build, so no test of it runs; where a `[[test]]` path
+/// `cargo metadata` of a workspace with a package of each layout, each
+/// with an edition of its own or the workspace's. They part where Cargo
+/// lists a target whose file is missing or a directory, which it then
+/// fails to build, so no test of it runs; and where a `[[test]]` path
 /// leaves the package's directory, under which a reader matches the
-/// patterns, so the run refuses the manifest and writes no registry; and
-/// where the manifest's `autotests` key turns off the targets of the tests
-/// directory, a key the run doesn't read. Go has no counterpart: a Go
-/// package's tests are its `_test.go` files.
+/// patterns, or the package has no test target, so the run refuses the
+/// manifest and writes no registry. Where the tests directory's targets
+/// are off, by the `autotests` key or by a `[[test]]` table in the 2015
+/// edition, a file of the directory that Cargo makes no target of matches
+/// no pattern: of each package's files, those a pattern matches are the
+/// files of its test targets. Go has no counterpart: a Go package's tests
+/// are its `_test.go` files.
 ///
 /// [`root::test_files`]: crate::internal::root::test_files
 #[test]
 fn test_test_files_as_cargo_finds_them() {
     let cargo = std::env::var("CARGO").expect("cargo sets CARGO for the tests it runs");
     const TABLE: &str = "\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
-    // Each package's name, what its manifest adds to its package table,
-    // its files, whether Cargo lists a test target of it, and whether one
-    // of the patterns its registry records matches a file.
-    let table: [(&str, &str, &[&str], bool, bool); 17] = [
-        ("none", "", &[], false, false),
-        ("rsfile", "", &["tests/a.rs"], true, true),
-        ("dotfile", "", &["tests/.z.rs"], false, false),
-        ("underfile", "", &["tests/_w.rs"], true, true),
-        ("main", "", &["tests/it/main.rs"], true, true),
-        ("dotmain", "", &["tests/.y/main.rs"], false, false),
-        ("undermain", "", &["tests/_x/main.rs"], true, true),
-        ("helpers", "", &["tests/sub/helper.rs"], false, false),
-        ("notrs", "", &["tests/notes.txt"], false, false),
-        ("dirrs", "", &["tests/a.rs/x"], false, false),
-        ("dirmain", "", &["tests/it/main.rs/x"], true, false),
-        ("tabled", TABLE, &["check/it.rs"], true, true),
-        ("tablemissing", TABLE, &[], true, false),
-        ("tabledir", TABLE, &["check/it.rs/x"], true, false),
+    const NAMED: &str = "\n[[test]]\nname = \"it\"\n";
+    const ED: &str = "edition = \"2021\"\n";
+    const INHERIT: &str = "edition.workspace = true\n";
+    // Each package's name, its edition key, what its manifest adds to its
+    // package table, its files, whether Cargo lists a test target of it,
+    // and whether one of the patterns its registry records matches a file.
+    let table: [(&str, &str, &str, &[&str], bool, bool); 25] = [
+        ("none", ED, "", &[], false, false),
+        ("rsfile", ED, "", &["tests/a.rs"], true, true),
+        ("dotfile", ED, "", &["tests/.z.rs"], false, false),
+        ("underfile", ED, "", &["tests/_w.rs"], true, true),
+        ("main", ED, "", &["tests/it/main.rs"], true, true),
+        ("dotmain", ED, "", &["tests/.y/main.rs"], false, false),
+        ("undermain", ED, "", &["tests/_x/main.rs"], true, true),
+        ("helpers", ED, "", &["tests/sub/helper.rs"], false, false),
+        ("notrs", ED, "", &["tests/notes.txt"], false, false),
+        ("dirrs", ED, "", &["tests/a.rs/x"], false, false),
+        ("dirmain", ED, "", &["tests/it/main.rs/x"], true, false),
+        ("tabled", ED, TABLE, &["check/it.rs"], true, true),
+        ("tablemissing", ED, TABLE, &[], true, false),
+        ("tabledir", ED, TABLE, &["check/it.rs/x"], true, false),
         (
             "tableup",
+            ED,
             "\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
             &[],
             true,
@@ -2002,6 +2010,7 @@ fn test_test_files_as_cargo_finds_them() {
         ),
         (
             "tableother",
+            ED,
             "\n[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
             &["check/it.rs"],
             false,
@@ -2009,26 +2018,62 @@ fn test_test_files_as_cargo_finds_them() {
         ),
         (
             "autotests",
+            ED,
             "autotests = false\n",
             &["tests/a.rs"],
             false,
+            false,
+        ),
+        (
+            "autotabled",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+            &["tests/a.rs"],
+            true,
+            false,
+        ),
+        (
+            "autonamed",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\n",
+            &["tests/it.rs"],
+            true,
             true,
         ),
+        (
+            "autonamedmain",
+            ED,
+            "autotests = false\n[[test]]\nname = \"it\"\n",
+            &["tests/it/main.rs"],
+            true,
+            true,
+        ),
+        (
+            "ed2015",
+            "edition = \"2015\"\n",
+            TABLE,
+            &["tests/a.rs"],
+            true,
+            false,
+        ),
+        ("noedition", "", TABLE, &["tests/a.rs"], true, false),
+        ("noeditionnamed", "", NAMED, &["tests/it.rs"], true, true),
+        ("inherited", INHERIT, TABLE, &["tests/a.rs"], true, true),
+        ("inheritedalone", INHERIT, "", &["tests/a.rs"], true, true),
     ];
     let dir = TempDir::new();
     let members: Vec<String> = table.iter().map(|(n, ..)| quote(n)).collect();
-    write(
-        &dir.join("Cargo.toml"),
-        format!("[workspace]\nmembers = [{}]\n", members.join(", ")).as_bytes(),
+    let workspace = format!(
+        "[workspace]\nmembers = [{}]\n\n[workspace.package]\nedition = \"2021\"\n",
+        members.join(", ")
     );
+    write(&dir.join("Cargo.toml"), workspace.as_bytes());
     write(&dir.join("shared/it.rs"), b"");
-    for (name, extra, files, ..) in table {
+    for (name, edition, extra, files, ..) in table {
         write(
             &dir.join(&format!("{name}/Cargo.toml")),
-            format!(
-                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{extra}"
-            )
-            .as_bytes(),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n{edition}{extra}")
+                .as_bytes(),
         );
         write(&dir.join(&format!("{name}/src/lib.rs")), b"");
         for f in files {
@@ -2052,7 +2097,10 @@ fn test_test_files_as_cargo_finds_them() {
         String::from_utf8_lossy(&out.stderr)
     );
     let meta: Value = serde_json::from_slice(&out.stdout).expect("cargo metadata's JSON");
-    let listed = |name: &str| -> bool {
+    let top = std::fs::canonicalize(dir.path()).expect("the workspace's real path");
+    // The files of a package's test targets, by their paths from its
+    // directory.
+    let targets = |name: &str| -> Vec<String> {
         let pkg = meta["packages"]
             .as_array()
             .expect("cargo metadata's packages")
@@ -2063,16 +2111,25 @@ fn test_test_files_as_cargo_finds_them() {
             .as_array()
             .expect("the package's targets")
             .iter()
-            .any(|t| {
+            .filter(|t| {
                 t["kind"]
                     .as_array()
                     .is_some_and(|k| k.iter().any(|k| k == "test"))
             })
+            .map(|t| {
+                let src = PathBuf::from(t["src_path"].as_str().expect("a target's src_path"));
+                src.strip_prefix(top.join(name))
+                    .unwrap_or_else(|_| panic!("{name}'s target {src:?} is outside it"))
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect()
     };
     let fsys = osfs::dir_fs(dir.path());
     let mut wrong = Vec::new();
-    for (name, _, _, lists, has) in table {
-        if listed(name) != lists {
+    for (name, _, _, files, lists, has) in table {
+        let targets = targets(name);
+        if !targets.is_empty() != lists {
             wrong.push(format!(
                 "{name}: cargo lists a test target: {}, and the test expects {lists}",
                 !lists
@@ -2081,11 +2138,17 @@ fn test_test_files_as_cargo_finds_them() {
         let manifest = fsys
             .read_file(&format!("{name}/Cargo.toml"))
             .unwrap_or_else(|err| panic!("{err}"));
-        // tableup's [[test]] path leaves its directory, which the run
-        // refuses.
-        let patterns = match (name, crate::internal::root::test_files(&manifest)) {
-            ("tableup", Err(err)) if err.path == "../shared/it.rs" => continue,
-            (_, Ok(ps)) if name != "tableup" => ps,
+        // tableup's [[test]] path leaves its directory, and autotests has
+        // no test target, which the run refuses.
+        let patterns = match (
+            name,
+            crate::internal::root::test_files(&manifest, workspace.as_bytes()),
+        ) {
+            ("tableup", Err(TestFilesError::Outside(err))) if err.path == "../shared/it.rs" => {
+                continue;
+            }
+            ("autotests", Err(TestFilesError::NoTarget)) => continue,
+            (_, Ok(ps)) if name != "tableup" && name != "autotests" => ps,
             (_, got) => {
                 wrong.push(format!("test_files({name}) = {got:?}"));
                 continue;
@@ -2097,6 +2160,24 @@ fn test_test_files_as_cargo_finds_them() {
                 "has_test_file({name}, {patterns:?}): got {:?}, want {has}",
                 got.map_err(|e| e.to_string())
             )),
+        }
+        // Each of the package's files is a test target's where a pattern
+        // matches its path.
+        for f in files {
+            let elems: Vec<&str> = f.split('/').collect();
+            let matched = patterns.iter().any(|p| {
+                let pe: Vec<&str> = p.split('/').collect();
+                pe.len() == elems.len()
+                    && pe
+                        .iter()
+                        .zip(&elems)
+                        .all(|(p, e)| jenny::fs::r#match(p, e).unwrap_or(false))
+            });
+            if matched != targets.iter().any(|t| t == f) {
+                wrong.push(format!(
+                    "{name}/{f}: a pattern of {patterns:?} matches it: {matched}, and cargo's test targets are {targets:?}"
+                ));
+            }
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

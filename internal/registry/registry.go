@@ -957,8 +957,10 @@ func Peek(data []byte) (Head, error) {
 }
 
 // A StaleError is why a [Set] refuses a registry none of whose test file
-// patterns matches a test file in its harness's directory: no test
-// compares it with what the harness registers, so nothing keeps it so.
+// patterns matches a test file in its harness's directory: no test compares
+// it with what the harness registers, so nothing keeps it so. Each
+// language's run refuses to write such a registry, by [HarnessTested], so a
+// harness has one only once its test files are gone.
 type StaleError struct {
 	// Patterns are the registry's test file patterns, as it records them.
 	Patterns []string
@@ -1145,15 +1147,7 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	for _, hd := range heads {
 		p := PathOf(hd.lang, hd.h.Harness)
 		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err}) }
-		// The directory the harness's test files are matched in, top, the
-		// one its path reaches, and the corpus root's path from there.
-		top, rel := dir, "."
-		for up := hd.h.Harness.Up(); up > 0 && top != "."; up-- {
-			rel = path.Join(path.Base(top), rel)
-			top = path.Dir(top)
-		}
-		hdir := path.Join(rel, hd.h.Harness.Dir())
-		if !fs.ValidPath(hdir) {
+		if _, hdir := matchedIn(dir, hd.h.Harness); !fs.ValidPath(hdir) {
 			unowned(p, fmt.Errorf("its harness's directory, %s, is outside the tree it is read from", hd.h.Harness))
 			continue
 		}
@@ -1164,11 +1158,7 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 			unowned(p, &LinkError{Harness: hd.h.Harness, Link: link})
 			continue
 		}
-		tree, err := fs.Sub(fsys, top)
-		if err != nil {
-			return nil, err
-		}
-		tested, err := hasTestFile(tree, hdir, hd.h.TestFiles)
+		tested, err := HarnessTested(fsys, dir, hd.h.Harness, hd.h.TestFiles)
 		switch {
 		case err != nil:
 			return nil, readErr(hd.h.Harness.Dir(), err)
@@ -1223,6 +1213,40 @@ func HarnessLink(fsys fs.FS, dir string, h root.Harness) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// matchedIn returns the directory the harness h's test files are matched
+// in, top, the one h's path from the corpus root dir reaches: dir, or the
+// directory above it that h's path starts at, a slash path in the same
+// tree as dir. And h's directory, hdir, by its path from top, which is no
+// valid path where h's path leaves the tree.
+func matchedIn(dir string, h root.Harness) (top, hdir string) {
+	top, rel := dir, "."
+	for up := h.Up(); up > 0 && top != "."; up-- {
+		rel = path.Join(path.Base(top), rel)
+		top = path.Dir(top)
+	}
+	return top, path.Join(rel, h.Dir())
+}
+
+// HarnessTested reports whether one of patterns, the test file patterns of
+// a registry of the harness h, matches a test file in h's directory, from
+// the corpus root dir, a slash path in fsys, as [ReadSet] matches them:
+// within the directory h's own path reaches, by matchedIn, by
+// hasTestFile. A harness whose path leaves fsys has none. A language's run
+// asks it of the registry it writes, and ReadSet of each registry it
+// reads, so a run writes no registry that a reader refuses as stale. What
+// fsys can't read is the error.
+func HarnessTested(fsys fs.FS, dir string, h root.Harness, patterns []string) (bool, error) {
+	top, hdir := matchedIn(dir, h)
+	if !fs.ValidPath(hdir) {
+		return false, nil
+	}
+	tree, err := fs.Sub(fsys, top)
+	if err != nil {
+		return false, err
+	}
+	return hasTestFile(tree, hdir, patterns)
 }
 
 // readErr is the error fsys gave reading p, or a file under it, a slash

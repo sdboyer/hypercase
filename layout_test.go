@@ -136,6 +136,29 @@ func TestRunLinkedPackage(t *testing.T) {
 	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link.json is a registry, and "+why+".\nDelete it, and run its harness's tests by the harness's real path.")
 }
 
+// TestRunNoTestFile: a run refuses a package none of whose files its
+// registry's test file pattern matches, since every reader would refuse
+// the registry as stale: go test builds no test binary for such a
+// package, but a package's test binary may run in another package's
+// directory. The update writes nothing, and a normal run fails the same
+// way, naming the pattern. With a test file in the directory, the update
+// writes the registry, and a normal run passes.
+func TestRunNoTestFile(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("p/doc.go", []byte("package p\n"), "a package with no test file")
+	const refusal = "every reader would refuse the package's registry: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. The run writes nothing.\nRun hypercase.Test from a test file those patterns cover."
+	before := s.snapshot()
+	s.fails(s.run("p", "pkg-b", true), refusal)
+	s.unchanged(before)
+	s.fails(s.run("p", "pkg-b", false), refusal)
+	s.write("p/corpus_test.go", []byte(packageTestFile), "the package's test file")
+	s.passes(s.run("p", "pkg-b", true))
+	if !s.exists("testdata/hypercase/go/p.json") {
+		t.Error("the update wrote no registry for the package with a test file")
+	}
+	s.passes(s.run("p", "pkg-b", false))
+}
+
 // TestRunNoCorpusRoot: a run that can't find its corpus root fails,
 // saying where it looked, and writes nothing. An update looks for the
 // directory the package passes to hypercase.Root. A normal run reads the

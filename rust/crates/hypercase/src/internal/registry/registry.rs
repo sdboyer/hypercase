@@ -1238,9 +1238,10 @@ struct PeekHead {
 }
 
 /// Why a [`Set`] refuses a registry none of whose test file patterns
-/// matches a test file in its harness's directory: no test compares it
-/// with what the harness registers, so nothing keeps it so. Go:
-/// StaleError.
+/// matches a test file in its harness's directory: no test compares it with
+/// what the harness registers, so nothing keeps it so. Each language's run
+/// refuses to write such a registry, by [`harness_tested`], so a harness
+/// has one only once its test files are gone. Go: StaleError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StaleError {
     /// The registry's test file patterns, as it records them.
@@ -1554,16 +1555,7 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
     let mut s = Set::default();
     for hd in heads {
         let p = path_of(&hd.lang, &hd.h.harness);
-        // The directory the harness's test files are matched in, top, the
-        // one its path reaches, and the corpus root's path from there.
-        let mut up = hd.h.harness.up();
-        let (mut top, mut rel) = (dir.to_owned(), ".".to_owned());
-        while up > 0 && top != "." {
-            rel = jenny::fs::join(&[&jenny::fs::base(&top), &rel]);
-            top = jenny::fs::dir(&top);
-            up -= 1;
-        }
-        let hdir = jenny::fs::join(&[&rel, hd.h.harness.dir()]);
+        let (_, hdir) = matched_in(dir, &hd.h.harness);
         if !jenny::fs::valid_path(&hdir) {
             let err = jenny::Error::new(format!(
                 "its harness's directory, {}, is outside the tree it is read from",
@@ -1582,8 +1574,7 @@ pub fn read_set(fsys: &dyn Fs, dir: &str, in_flight: bool) -> Result<Set, SetFai
             unowned(&mut errs, p, err.into());
             continue;
         }
-        let tree = jenny::fs::sub(fsys, &top).map_err(SetFailure::Reading)?;
-        let tested = has_test_file(&*tree, &hdir, &hd.h.test_files)
+        let tested = harness_tested(fsys, dir, &hd.h.harness, &hd.h.test_files)
             .map_err(|err| SetFailure::Reading(read_err(hd.h.harness.dir(), err)))?;
         if !tested {
             errs.push(SetError {
@@ -1646,6 +1637,46 @@ pub fn harness_link(fsys: &dyn Fs, dir: &str, h: &Harness) -> Result<String, jen
         }
     }
     Ok(String::new())
+}
+
+/// The directory the harness `h`'s test files are matched in, `top`, the
+/// one `h`'s path from the corpus root `dir` reaches: `dir`, or the
+/// directory above it that `h`'s path starts at, a slash path in the same
+/// tree as `dir`. And `h`'s directory, by its path from `top`, which is no
+/// valid path where `h`'s path leaves the tree. Go: matchedIn.
+fn matched_in(dir: &str, h: &Harness) -> (String, String) {
+    let mut up = h.up();
+    let (mut top, mut rel) = (dir.to_owned(), ".".to_owned());
+    while up > 0 && top != "." {
+        rel = jenny::fs::join(&[&jenny::fs::base(&top), &rel]);
+        top = jenny::fs::dir(&top);
+        up -= 1;
+    }
+    let hdir = jenny::fs::join(&[&rel, h.dir()]);
+    (top, hdir)
+}
+
+/// Whether one of `patterns`, the test file patterns of a registry of the
+/// harness `h`, matches a test file in `h`'s directory, from the corpus
+/// root `dir`, a slash path in `fsys`, as [`read_set`] matches them:
+/// within the directory `h`'s own path reaches, by [`matched_in`], by
+/// [`has_test_file`]. A harness whose path leaves `fsys` has none. A
+/// language's run asks it of the registry it writes, and [`read_set`] of
+/// each registry it reads, so a run writes no registry that a reader
+/// refuses as stale. What `fsys` can't read is the error. Go:
+/// HarnessTested.
+pub fn harness_tested(
+    fsys: &dyn Fs,
+    dir: &str,
+    h: &Harness,
+    patterns: &[String],
+) -> Result<bool, jenny::Error> {
+    let (top, hdir) = matched_in(dir, h);
+    if !jenny::fs::valid_path(&hdir) {
+        return Ok(false);
+    }
+    let tree = jenny::fs::sub(fsys, &top)?;
+    has_test_file(&*tree, &hdir, patterns)
 }
 
 /// The error `fsys` gave reading `p`, or a file under it, a slash path
