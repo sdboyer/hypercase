@@ -21,7 +21,7 @@ fn step() -> Step {
         dir: "step12",
         update_var: step12::project().update_var.as_str().to_owned(),
         read: &[
-            ":(glob)step12/**/testdata/hypercase.json",
+            ":(glob)step12/testdata/hypercase/*/*.json",
             ":(glob)step12/**/Cargo.toml",
             ":(glob)step12/**/tests/*.rs",
             ":(glob)step12/testdata/*/*.txtar",
@@ -182,13 +182,13 @@ fn test_commit() {
             "step12/tests/corpus_test.rs",
             "step12/cli/Cargo.toml",
             "step12/cli/tests/corpus_test.rs",
-            "step12/cli/testdata/hypercase.json",
-            "step12/testdata/hypercase.json",
+            "step12/testdata/hypercase/rust/..json",
+            "step12/testdata/hypercase/rust/cli.json",
             "step12/testdata/checks/circular.txt",
             "step12/testdata/checks/codes.txt",
             "step12/testdata/report.txt",
             "step12/testdata/sheet/notes.txtar",
         ],
-        "Cargo.toml\nstep12/Cargo.toml\nstep12/cli/Cargo.toml\nstep12/cli/testdata/hypercase.json\nstep12/cli/tests/corpus_test.rs\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/hypercase.json\nstep12/testdata/sheet/notes.txtar\nstep12/tests/corpus_test.rs\n",
+        "Cargo.toml\nstep12/Cargo.toml\nstep12/cli/Cargo.toml\nstep12/cli/tests/corpus_test.rs\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/hypercase/rust/..json\nstep12/testdata/hypercase/rust/cli.json\nstep12/testdata/sheet/notes.txtar\nstep12/tests/corpus_test.rs\n",
     );
 }
