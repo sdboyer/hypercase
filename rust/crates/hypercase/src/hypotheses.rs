@@ -16,6 +16,7 @@ use crate::internal::registry;
 use crate::register::{Registrations, refuse};
 use crate::run::{AnInput, Runner, and_list, call, indent};
 use crate::suite::{Ty, test_id, typed};
+use crate::toolchain::LANG;
 
 /// A claim that relates many runs: it names a property, classifies every
 /// input under the corpus root by it, and predicts, test by test, the
@@ -463,31 +464,32 @@ struct HypothesisFault {
 }
 
 /// The directories under the corpus root's `testdata/` whose archives are
-/// inputs of no case, and the inputs there that state a property, as
-/// [`Runner::uncovered_corpora`] gives them.
+/// inputs of no case of this language's tests, and the inputs there that
+/// state a property, as [`Runner::uncovered_corpora`] gives them.
 pub(crate) type Uncovered = Result<(Vec<String>, Vec<UncoveredInput>), jenny::Error>;
 
-/// An input of no case: its corpus's directory under testdata/, and its
-/// name, as a case's name gives it. Go: uncoveredInput.
+/// An input no test of this language runs over: its corpus's directory
+/// under testdata/, and its name, as a case's name gives it. Go:
+/// uncoveredInput.
 pub(crate) struct UncoveredInput {
     pub(crate) dir: String,
     pub(crate) name: String,
 }
 
 impl Runner {
-    /// Classifies every input under the corpus root, and gives the
-    /// hypothesis's findings: a line for each input, its polarity and where
-    /// it came from, and one for each violated prediction. An input whose
-    /// node ended before the predicate, a predicate's failure, a
-    /// disagreement between the sources, a prediction of a test no case is
-    /// of or of a stopped converter on none of the test's paths, and a
-    /// hypothesis that classifies no input P or anti-P, are errors. The
-    /// error is [`HypothesisError::Unsettled`] when a registry yet to be
-    /// written may settle every fault it names: one of a test the package
-    /// doesn't register, or one that an input of no case may change by
-    /// becoming a case. `uncovered` gives the corpus directories whose
-    /// archives are inputs of no case, and the inputs there that state a
-    /// property. Go: evaluateHypothesis.
+    /// Classifies every input of `cases`, the cases of this language's
+    /// tests, and gives the hypothesis's findings: a line for each input,
+    /// its polarity and where it came from, and one for each violated
+    /// prediction. An input whose node ended before the predicate, a
+    /// predicate's failure, a disagreement between the sources, a
+    /// prediction of a test no case is of or of a stopped converter on none
+    /// of the test's paths, and a hypothesis that classifies no input P or
+    /// anti-P, are errors. The error is [`HypothesisError::Unsettled`] when
+    /// a registry yet to be written may settle every fault it names: one of
+    /// a test the package doesn't register, or one that an input of no case
+    /// may change by becoming a case. `uncovered` gives the corpus
+    /// directories whose archives are inputs of none of `cases`, and the
+    /// inputs there that state a property. Go: evaluateHypothesis.
     pub(crate) fn evaluate_hypothesis(
         &self,
         h: &RegisteredHypothesis,
@@ -683,11 +685,12 @@ impl Runner {
                 },
             ),
         }
-        // An input exists here only as cases. Where an input of no case
-        // would be classified P or anti-P, by a statement in its archive or
-        // by the predicate, which ran on it, another package's registry,
-        // missing or stale, may yet make it a case. One the hypothesis
-        // wouldn't classify can't change what it classifies.
+        // An input exists here only as cases, the cases of this language's
+        // tests. Where an input of none of them would be classified P or
+        // anti-P, by a statement in its archive or by the predicate, which
+        // ran on it, another package's registry of this language, missing
+        // or stale, may yet make it a case. One the hypothesis wouldn't
+        // classify can't change what it classifies.
         if !classifies {
             let (dirs, stating) =
                 uncovered(h.property.name.as_str()).map_err(HypothesisError::Read)?;
@@ -713,8 +716,10 @@ impl Runner {
             let mut state = if dirs.is_empty() {
                 "State the property in some input's properties section".to_owned()
             } else {
-                "State the property in the properties section of an input a test runs over"
-                    .to_owned()
+                format!(
+                    "State the property in the properties section of an input a {} test runs over",
+                    LANG.rust
+                )
             };
             if h.predicate.is_none() {
                 state += ", or give the hypothesis a predicate";
@@ -736,20 +741,27 @@ impl Runner {
                 };
                 let would_names: Vec<String> = would.keys().cloned().collect();
                 text += &format!(
-                    ", and {}, which it would classify, {is} of no case",
-                    and_list(&would_names)
+                    ", and {}, which it would classify, {is} no {} test runs over",
+                    and_list(&would_names),
+                    LANG.rust
                 );
                 if !names.is_empty() {
-                    text += &format!(", since no registry has a test over {}", and_list(&names));
+                    text += &format!(
+                        ", since no {} registry has a test over {}",
+                        LANG.rust,
+                        and_list(&names)
+                    );
                 }
                 text += &format!(
                     ". Register a test over {corpus}, or run the update that writes its registry"
                 );
             } else if !dirs.is_empty() {
                 text += &format!(
-                    ". {state}: no registry has a test over {}, so {} inputs of no case",
+                    ". {state}: no {} registry has a test over {}, so {} inputs no {} test runs over",
+                    LANG.rust,
                     and_list(&names),
-                    its_their(dirs.len())
+                    its_their(dirs.len()),
+                    LANG.rust
                 );
             } else {
                 text += &format!(". {state}");

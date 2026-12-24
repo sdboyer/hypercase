@@ -233,15 +233,16 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 					return
 				}
 				if h := c.hypothesis; h != nil {
-					if missing := r.unrunInputs(h, cases); len(missing) > 0 {
+					own := ownCases(cases)
+					if missing := r.unrunInputs(h, own); len(missing) > 0 {
 						t.Skipf("the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
 					}
 					var findings []string
 					var err error
 					uncovered := func(property string) ([]string, []uncoveredInput, error) {
-						return r.uncoveredCorpora(cases, property)
+						return r.uncoveredCorpora(own, property)
 					}
-					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(ownCases(cases)), uncovered) })
+					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(own), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write a registry this one has read after
 					// it reads it.
@@ -371,16 +372,17 @@ func (r *runner) orphanFindings(t *testing.T) {
 	}
 }
 
-// An uncoveredInput is an input of no case: its corpus's directory under
-// testdata/, and its name, as a case's name gives it.
+// An uncoveredInput is an input no test of this language runs over: its
+// corpus's directory under testdata/, and its name, as a case's name gives
+// it.
 type uncoveredInput struct{ dir, name string }
 
 // uncoveredCorpora names the directories under the corpus root's
-// testdata/ whose archives are inputs of no case, since no registry read
-// has a test over their corpus, and the inputs there, as walk.Inputs lists
-// them, that state property, P or anti-P, in their properties sections.
-// An entry of such a directory that walk.Inputs refuses is a
-// *walk.EntryError.
+// testdata/ whose archives are inputs of none of cases, the cases of this
+// language's tests, since no registry of the language has a test over
+// their corpus, and the inputs there, as walk.Inputs lists them, that
+// state property, P or anti-P, in their properties sections. An entry of
+// such a directory that walk.Inputs refuses is a *walk.EntryError.
 func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string, stating []uncoveredInput, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {

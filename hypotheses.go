@@ -10,6 +10,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -323,18 +324,18 @@ type hypothesisInput struct {
 	sources string // where pol came from, as a finding says
 }
 
-// evaluateHypothesis classifies every input under the corpus root, and
-// gives the hypothesis's findings: a line for each input, its polarity and
-// where it came from, and one for each violated prediction. An input whose
-// subtest ended before the predicate, a predicate's failure, a
-// disagreement between the sources, a prediction of a test no case is of
-// or of a stopped converter on none of the test's paths, and a hypothesis that
-// classifies no input P or anti-P, are errors. The error is an
-// *unsettledError when a registry yet to be written may settle every
-// fault it names: one of a test the package doesn't register, or one
-// that an input of no case may change by becoming a case. uncovered gives the corpus directories whose
-// archives are inputs of no case, and the inputs there that state a
-// property, as uncoveredCorpora does.
+// evaluateHypothesis classifies every input of cases, the cases of this
+// language's tests, and gives the hypothesis's findings: a line for each input,
+// its polarity and where it came from, and one for each violated prediction. An
+// input whose subtest ended before the predicate, a predicate's failure, a
+// disagreement between the sources, a prediction of a test no case is of or of
+// a stopped converter on none of the test's paths, and a hypothesis that
+// classifies no input P or anti-P, are errors. The error is an *unsettledError
+// when a registry yet to be written may settle every fault it names: one of a
+// test the package doesn't register, or one that an input of no case may change
+// by becoming a case. uncovered gives the corpus directories whose archives are
+// inputs of none of cases, and the inputs there that state a property, as
+// uncoveredCorpora does.
 func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(property string) (dirs []string, stating []uncoveredInput, err error)) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
@@ -442,11 +443,12 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	default:
 		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(unknown)), !ownUnknown}}, faults...)
 	}
-	// An input exists here only as cases. Where an input of no case
-	// would be classified P or anti-P, by a statement in its archive or by
-	// the predicate, which ran on it, another package's registry, missing
-	// or stale, may yet make it a case. One the hypothesis wouldn't
-	// classify can't change what it classifies.
+	// An input exists here only as cases, the cases of this language's
+	// tests. Where an input of none of them would be classified P or
+	// anti-P, by a statement in its archive or by the predicate, which ran
+	// on it, another package's registry of this language, missing or
+	// stale, may yet make it a case. One the hypothesis wouldn't classify
+	// can't change what it classifies.
 	if !classified {
 		dirs, stating, err := uncovered(h.property.Name)
 		if err != nil {
@@ -474,7 +476,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 		}
 		state := "State the property in some input's properties section"
 		if len(dirs) > 0 {
-			state = "State the property in the properties section of an input a test runs over"
+			state = fmt.Sprintf("State the property in the properties section of an input a %s test runs over", lang.Go)
 		}
 		if h.predicate == nil {
 			state += ", or give the hypothesis a predicate"
@@ -489,13 +491,13 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			if len(names) > 1 {
 				corpus = "each corpus"
 			}
-			text += fmt.Sprintf(", and %s, which it would classify, %s of no case", andList(wouldNames), inputs)
+			text += fmt.Sprintf(", and %s, which it would classify, %s no %s test runs over", andList(wouldNames), inputs, lang.Go)
 			if len(names) > 0 {
-				text += ", since no registry has a test over " + andList(names)
+				text += fmt.Sprintf(", since no %s registry has a test over %s", lang.Go, andList(names))
 			}
 			text += ". Register a test over " + corpus + ", or run the update that writes its registry"
 		case len(dirs) > 0:
-			text += fmt.Sprintf(". %s: no registry has a test over %s, so %s inputs of no case", state, andList(names), itsTheir(len(dirs)))
+			text += fmt.Sprintf(". %s: no %s registry has a test over %s, so %s inputs no %s test runs over", state, lang.Go, andList(names), itsTheir(len(dirs)), lang.Go)
 		default:
 			text += ". " + state
 		}

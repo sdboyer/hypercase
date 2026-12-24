@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -475,7 +476,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	reg := s.read("testdata/hypercase/go/b.json")
 	s.remove("testdata/hypercase/go/b.json", "./b's update hasn't written its registry yet")
 	later := ".\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it."
-	noRows := "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry"
+	noRows := "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry"
 	r := s.update("hyp-unsettled")
 	s.passes(r)
 	s.contains(r,
@@ -530,12 +531,12 @@ func TestHypothesisUnsettled(t *testing.T) {
 	// state nothing: no registry yet to be written can change what the
 	// hypothesis classifies.
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
-	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+none+". State the property in the properties section of an input a test runs over, or give the hypothesis a predicate: no registry has a test over testdata/grid/, so its archives are inputs of no case.\nAn update writes no findings.")
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+none+". State the property in the properties section of an input a go test runs over, or give the hypothesis a predicate: no go registry has a test over testdata/grid/, so its archives are inputs no go test runs over.\nAn update writes no findings.")
 	// Where one of them states the property, a registry yet to be written
 	// may make it a case, so an update skips the hypothesis, and a normal
 	// run fails on it.
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n"), "state first-row-empty")
-	grid := none + ", and grid/one, which it would classify, is an input of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
+	grid := none + ", and grid/one, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
 	r = s.update("hyp-unsettled-none")
 	s.passes(r)
 	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+later)
@@ -552,7 +553,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.write("testdata/x/y/a.txtar", []byte("An input two directories down.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n"), "state first-row-empty two directories down")
 	r = s.update("hyp-unsettled-none")
 	s.passes(r)
-	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+none+", and grid/one and x/y/a, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry"+later)
+	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+none+", and grid/one and x/y/a, which it would classify, are inputs no go test runs over, since no go registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry"+later)
 	// One below the directory of a corpus a test runs over is no input of
 	// that corpus: the run refuses the directory it is in as it lists the
 	// corpus, and no check runs.
@@ -639,5 +640,94 @@ func TestHypothesisShared(t *testing.T) {
 	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b, each in a go registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements.")
 	s.passes(s.run("b", "hyp-b-other-description", true))
 	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  . in go: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"")
+	s.done()
+}
+
+// otherHypothesisHarness gives r the other language's harness, its test
+// file and its registry: the root package's registry, as the update wrote
+// it, made r's, with its root-package check, listing the corpus types
+// given and running the suite given, and registering nothing else.
+func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.Suite, why string) {
+	s.t.Helper()
+	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	g.Harness, g.TestFiles, g.RootPackage = s.harnessOf("r"), otherTestFiles, true
+	g.Properties, g.Types, g.Converters, g.Suites, g.Checks = []registry.Property{}, types, []registry.Converter{}, []registry.Suite{suite}, []registry.Check{}
+	s.write("r/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of the other language's harness")
+	s.write(s.registryOf(otherLang, "r"), g.Marshal(), why)
+}
+
+// TestHypothesisOtherLanguageVariants: a hypothesis is evaluated on the
+// cases of its own language's tests, and only those. The other language's
+// harness r lists looped over testdata/cells/ too, and runs list over it,
+// so twice has the other language's looped variant and its cases, which
+// this language's run never runs. circular, whose predicate classifies
+// the inputs of its own language's cases, is evaluated still, and its
+// findings are as they were.
+func TestHypothesisOtherLanguageVariants(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses")
+	s.passes(s.update("hyp"))
+	findings := s.read(circularFindings)
+	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	typ := g.Types[0]
+	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
+		Name: "list", Description: "Lists the sheet's values.", Consumes: typ.Type,
+		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Converters: []string{}}},
+		Probe: new(false), Outputs: []registry.Output{},
+	}, "the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it")
+	list, looped := archive.NewTestID("list", otherLang), archive.PerturbationID("looped", otherLang)
+	s.edit(twiceSheet, "sections the other language's hypercase writes: its looped variant, and list's outcomes on the base and on the variant", func(a *archive.Archive) {
+		set(looped.In("c/A1").String(), "3\n")(a)
+		set(looped.In("c/B1").String(), "=B1\n")(a)
+		set(archive.InputID{}.Out(list, archive.OutcomeFile).String(), "passed\n")(a)
+		set(looped.Out(list, archive.OutcomeFile).String(), "passed\n")(a)
+		*a = *a.Place()
+	})
+	for _, r := range []result{s.normal("hyp"), s.update("hyp")} {
+		s.passes(r)
+		s.contains(r, "--- PASS: TestCorpus/checks/circular\n")
+	}
+	s.same(circularFindings, findings)
+	s.done()
+}
+
+// TestHypothesisOtherLanguageCorpus: a corpus that only the other
+// language's tests run over has no case of this language's tests, so a
+// hypothesis looks there for inputs that state its property. The other
+// language's harness r runs tally over testdata/grid/, and no test of this
+// language runs over it. While grid/one states nothing, first-row-empty
+// classifies no input, and no registry yet to be written can change that,
+// so it fails, and names testdata/grid/. Once grid/one states
+// first-row-empty, it is an input the hypothesis would classify that no
+// test of its language runs over: the update skips the hypothesis, and a
+// normal run fails on it.
+func TestHypothesisOtherLanguageCorpus(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses")
+	const one = "testdata/grid/one.txtar"
+	tally := archive.NewTestID("tally", otherLang)
+	s.write(one, []byte(fmt.Sprintf("An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- %s --\npassed\n", archive.InputID{}.Out(tally, archive.OutcomeFile))), "a corpus only the other language's tally runs over")
+	s.otherHypothesisHarness([]registry.Type{}, registry.Suite{
+		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "io/fs.FS"},
+		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Converters: []string{}}},
+		Probe: new(false), Outputs: []registry.Output{},
+	}, "the registry the other language's update writes for its harness: tally, over testdata/grid/")
+	none := "it classifies no input as P or anti-P for first-row-empty, so it predicts nothing"
+	s.fails(s.update("hyp-classifies-none"), "the hypothesis first-row-empty fails: "+none+". State the property in the properties section of an input a go test runs over, or give the hypothesis a predicate: no go registry has a test over testdata/grid/, so its archives are inputs no go test runs over.\nAn update writes no findings.")
+	s.edit(one, "state first-row-empty", func(a *archive.Archive) {
+		set(archive.InputID{}.Section(archive.Properties).String(), "first-row-empty\n")(a)
+		*a = *a.Place()
+	})
+	grid := none + ", and grid/one, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
+	r := s.update("hyp-classifies-none")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+".\nThe module's update runs packages at once")
+	s.fails(s.normal("hyp-classifies-none"), "the hypothesis first-row-empty fails: "+grid+".\nAn update writes no findings.")
 	s.done()
 }
