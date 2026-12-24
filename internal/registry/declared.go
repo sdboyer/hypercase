@@ -18,13 +18,12 @@ import (
 // none walking them on its own. Declare refuses registries that disagree,
 // so where two registries list one thing, they list it alike.
 //
-// Its lists are in one order: the registries, and the harnesses of each
-// entry, in their harnesses' order, as root.CompareHarness orders them;
-// flaws and
-// properties by name; corpora by directory; tests by
-// [archive.TestID.Compare]; and a corpus's perturbations by
-// [archive.InputID.Compare]. The entries it gives are the registries' own,
-// which no reader changes.
+// Its lists are in one order: the registries, and the packages of each
+// entry, in the registries' order, by harness, as root.CompareHarness
+// orders them, and by language for one harness; flaws and properties by
+// name; corpora by directory; tests by [archive.TestID.Compare]; and a
+// corpus's perturbations by [archive.InputID.Compare]. The entries it gives
+// are the registries' own, which no reader changes.
 type Declared struct {
 	// UpdateVar is the project's update variable, which every registry
 	// that records one records alike, or "" where none records one.
@@ -48,10 +47,11 @@ type Declared struct {
 }
 
 // A Listed is an entry that one or more registries list alike, and the
-// packages whose registries list it, in their order.
+// packages whose registries list it, in their order, each by its registry,
+// which gives its language and its harness.
 type Listed[T any] struct {
 	Entry    T
-	Packages []root.Harness
+	Packages []Reg
 }
 
 // A Corpus is a corpus directory the registries declare, under the corpus
@@ -62,8 +62,9 @@ type Corpus struct {
 	// it lists it, less its perturbations, which Perturbations gives, or
 	// nil for the corpus of suites over the raw input view.
 	Type *Type
-	// Packages are the packages whose registries declare the directory.
-	Packages []root.Harness
+	// Packages are the packages whose registries declare the directory,
+	// each by its registry, which gives its language and its harness.
+	Packages []Reg
 	// Perturbations are the corpus type's perturbations, each by its
 	// variant in the language of the registries that list it: one for each
 	// language of a registry that declares the type.
@@ -76,9 +77,9 @@ type CorpusPerturbation struct {
 	ID archive.InputID
 	// Entry is the perturbation, as its owner's registry lists it.
 	Entry Perturbation
-	// Owner is the one package of its language that owns it, and writes
-	// and judges its variants' inputs.
-	Owner root.Harness
+	// Owner is the registry of the one package of its language that owns
+	// it, and writes and judges its variants' inputs.
+	Owner Reg
 }
 
 // A Test is a test the registries list: a suite, or a converter a package
@@ -517,11 +518,12 @@ func pkgsAs(pkgs []string, kind string) string {
 func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	// An entry is one way the registries declare a directory: its words,
 	// as the disagreement shows them, its type, nil for the raw input
-	// view, and the packages whose registries declare it so.
+	// view, and the registries that declare it so, each a package's, by
+	// its language and its harness.
 	type entry struct {
 		words string
 		typ   *Type
-		pkgs  []root.Harness
+		pkgs  []Reg
 	}
 	byDir := map[string][]*entry{} // each in the order the packages first declare it
 	type trKey struct {
@@ -529,7 +531,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 		id  archive.InputID
 	}
 	type owner struct {
-		pkg root.Harness
+		reg Reg
 		tr  Perturbation
 	}
 	owners := map[trKey][]owner{} // each perturbation a registry lists, in a language → the packages that own it
@@ -545,8 +547,8 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 				i = len(byDir[dc.Dir]) - 1
 			}
 			e := byDir[dc.Dir][i]
-			if len(e.pkgs) == 0 || e.pkgs[len(e.pkgs)-1] != g.Package {
-				e.pkgs = append(e.pkgs, g.Package)
+			if len(e.pkgs) == 0 || e.pkgs[len(e.pkgs)-1] != g {
+				e.pkgs = append(e.pkgs, g)
 			}
 		}
 		for _, ct := range g.Registry.Types {
@@ -556,7 +558,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 					owners[k] = nil
 				}
 				if tr.Owned {
-					owners[k] = append(owners[k], owner{g.Package, tr})
+					owners[k] = append(owners[k], owner{g, tr})
 				}
 			}
 		}
@@ -568,7 +570,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 			var lines []string
 			raw := false
 			for _, e := range entries {
-				lines = append(lines, fmt.Sprintf("  %s: %s", andList(pkgNames(e.pkgs)), e.words))
+				lines = append(lines, fmt.Sprintf("  %s: %s", regNames(e.pkgs), e.words))
 				raw = raw || e.typ == nil
 			}
 			fix := "Declare the type once, in a package the others import, and register that declaration. " + stale
@@ -597,7 +599,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 		case len(os) > 1:
 			var pkgs []root.Harness
 			for _, o := range os {
-				pkgs = append(pkgs, o.pkg)
+				pkgs = append(pkgs, o.reg.Package)
 			}
 			es = append(es, &Disagreement{
 				Fact: fmt.Sprintf("the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation.", k.id.NameAndLang(), k.dir, andList(pkgNames(pkgs))),
@@ -605,7 +607,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 			})
 		default:
 			if c := d.Corpus(k.dir); c != nil {
-				c.Perturbations = append(c.Perturbations, CorpusPerturbation{ID: k.id, Entry: os[0].tr, Owner: os[0].pkg})
+				c.Perturbations = append(c.Perturbations, CorpusPerturbation{ID: k.id, Entry: os[0].tr, Owner: os[0].reg})
 			}
 		}
 	}
@@ -631,9 +633,10 @@ func typeEntry(ct Type) string {
 }
 
 // alike lists the entries the registries list of one kind, by name, each
-// once, with the packages that list it, and returns too the names whose
-// entries differ, sorted. A name whose entries differ is listed once for
-// each entry, in the order the packages first list them.
+// once, with the packages that list it, each by its registry, and returns
+// too the names whose entries differ, sorted. A name whose entries differ
+// is listed once for each entry, in the order the packages first list
+// them.
 func alike[T comparable](regs []Reg, list func(*Registry) []T, name func(T) string) (out []Listed[T], differ []string) {
 	for _, g := range regs {
 		for _, e := range list(g.Registry) {
@@ -642,8 +645,8 @@ func alike[T comparable](regs []Reg, list func(*Registry) []T, name func(T) stri
 				out = append(out, Listed[T]{Entry: e})
 				i = len(out) - 1
 			}
-			if ps := out[i].Packages; len(ps) == 0 || ps[len(ps)-1] != g.Package {
-				out[i].Packages = append(ps, g.Package)
+			if ps := out[i].Packages; len(ps) == 0 || ps[len(ps)-1] != g {
+				out[i].Packages = append(ps, g)
 			}
 		}
 	}
@@ -658,17 +661,27 @@ func alike[T comparable](regs []Reg, list func(*Registry) []T, name func(T) stri
 
 // entriesDiffer is the disagreement of the entries of the flaw or the
 // property named name, which listed lists by name, with the description
-// of each.
+// of each. Where packages of more than one language list it, no package
+// imports another language's declaration, so the fix declares it alike in
+// each language.
 func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, description func(T) string, stale string) *Disagreement {
 	var lines []string
+	langs := map[string]bool{}
 	for _, l := range listed {
 		if nameOf(l.Entry) == name {
-			lines = append(lines, fmt.Sprintf("  %s: %q", andList(pkgNames(l.Packages)), description(l.Entry)))
+			lines = append(lines, fmt.Sprintf("  %s: %q", regNames(l.Packages), description(l.Entry)))
+			for _, g := range l.Packages {
+				langs[g.Lang] = true
+			}
 		}
+	}
+	fix := fmt.Sprintf("Declare the %s once, in a package the others import, and register that declaration. %s", kind, stale)
+	if len(langs) > 1 {
+		fix = fmt.Sprintf("Declare the %s alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. %s", kind, stale)
 	}
 	return &Disagreement{
 		Fact: fmt.Sprintf("the %s %s has two different entries:\n%s", kind, name, strings.Join(lines, "\n")),
-		Fix:  fmt.Sprintf("Declare the %s once, in a package the others import, and register that declaration. %s", kind, stale),
+		Fix:  fix,
 	}
 }
 
@@ -778,6 +791,22 @@ func pkgNames(ps []root.Harness) []string {
 		out[i] = pkgName(p)
 	}
 	return out
+}
+
+// regNames names the packages of registries, as a line of a disagreement
+// gives them: for each language, in the languages' order, its packages, as
+// pkgName names them, in their order, then the language, as ". and ./a in
+// go", or ". and ./a in go, and . in rust".
+func regNames(regs []Reg) string {
+	byLang := map[string][]string{} // language → its packages' names
+	for _, g := range regs {
+		byLang[g.Lang] = append(byLang[g.Lang], pkgName(g.Package))
+	}
+	var each []string
+	for _, l := range slices.Sorted(maps.Keys(byLang)) {
+		each = append(each, andList(byLang[l])+" in "+l)
+	}
+	return strings.Join(each, ", and ")
 }
 
 // andList joins names as a list in prose: a, b and c.

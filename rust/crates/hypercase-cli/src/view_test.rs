@@ -25,7 +25,7 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, fails, golden, hypercase, mapped, module,
+    WORKSPACE_MANIFEST, cases, consuming, fails, golden, harness_at, hypercase, mapped, module,
     module_registry, ok, reg_at, reg_path, revisions, temp_dir, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
@@ -1000,6 +1000,33 @@ fn test_view_one_type_two_corpora() {
     assert!(
         corpora == want,
         "the corpora are {corpora:?}, want {want:?}"
+    );
+    check_references(&m);
+}
+
+/// Go: TestViewFlawTwoLanguages. A flaw that a Go and a Rust package of one
+/// directory, the workspace's root, both register gives that directory
+/// once among its packages, as the view gives packages by directory.
+#[test]
+fn test_view_flaw_two_languages() {
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
+    let other = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        root_package: true,
+        flaws: module_registry().flaws,
+        ..Registry::default()
+    };
+    files.insert(
+        registry::path_of(LANG.rust, &harness_at(".")),
+        reg_at(".", &other),
+    );
+    let g = Repo::new();
+    g.write(&files);
+    let m = model(&g, "", &[]);
+    assert!(
+        m.flaws.len() == 1 && m.flaws[0].name == "circular" && m.flaws[0].packages == ["."],
+        "the flaws are {:?}, want circular, of the package . alone",
+        m.flaws
     );
     check_references(&m);
 }

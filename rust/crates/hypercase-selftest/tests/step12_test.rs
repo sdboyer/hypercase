@@ -1057,7 +1057,7 @@ fn test_hypothesis_shared() {
         let r = s.normal("hyp", &[]);
         s.fails(
             &r,
-            &["the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\""],
+            &["the property circular has two different entries:\n  . in rust: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\""],
         );
         s.done();
     });

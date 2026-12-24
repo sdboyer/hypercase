@@ -35,8 +35,11 @@ const rust = "rust"
 //     type it declares, named as Rust names a type, m::Grid, and owns
 //     grid's perturbation upper.
 //   - z declares the corpus loose, of a suite over the raw input view.
+//
+// dotRust, where a test gives one, is a Rust registry of ., beside Go's.
 type declaredTree struct {
 	dot, a, ab, r, z Registry
+	dotRust          *Registry
 }
 
 func newDeclaredTree() *declaredTree {
@@ -97,21 +100,27 @@ func (tr *declaredTree) fsys() fstest.MapFS {
 		fsys[path.Join(g.r.Harness.Dir(), "x_test.go")] = test
 		fsys[PathOf(g.lang, g.r.Harness)] = &fstest.MapFile{Data: g.r.Marshal()}
 	}
+	if tr.dotRust != nil {
+		fsys[PathOf(rust, tr.dotRust.Harness)] = &fstest.MapFile{Data: tr.dotRust.Marshal()}
+	}
 	return fsys
 }
 
-func dirsOf(ps []root.Harness) []string {
+// pkgsOf names the packages of registries, each by its language and its
+// harness's directory, as "go a".
+func pkgsOf(regs []Reg) []string {
 	out := []string{}
-	for _, p := range ps {
-		out = append(out, p.Dir())
+	for _, g := range regs {
+		out = append(out, g.Lang+" "+g.Package.Dir())
 	}
 	return out
 }
 
 // TestDeclare: the registries of a corpus root merge into one Declared, in
-// one order: the registries, and the harnesses of each entry, in their
-// harnesses' order, as root.CompareHarness orders them, and every other
-// list sorted by its key. A test is keyed by its name and the language of
+// one order: the registries, and the packages of each entry, by harness,
+// as root.CompareHarness orders them, and by language for one harness, and
+// every other list sorted by its key. Each entry gives its packages, and a
+// perturbation its owner, by language and harness. A test is keyed by its name and the language of
 // its registry, so a Go suite and a Rust suite of one name are two tests,
 // and a perturbation's variant is keyed by language too, as
 // perturbation/upper/rust. The Rust registry declares a corpus directory of
@@ -137,9 +146,9 @@ func TestDeclare(t *testing.T) {
 
 	var flaws []string
 	for _, f := range d.Flaws {
-		flaws = append(flaws, fmt.Sprintf("%s %q %q", f.Entry.Name, f.Entry.Description, dirsOf(f.Packages)))
+		flaws = append(flaws, fmt.Sprintf("%s %q %q", f.Entry.Name, f.Entry.Description, pkgsOf(f.Packages)))
 	}
-	if want := []string{`circular "A loop." ["." "a"]`}; !slices.Equal(flaws, want) {
+	if want := []string{`circular "A loop." ["go ." "go a"]`}; !slices.Equal(flaws, want) {
 		t.Errorf("the flaws are %q, want %q", flaws, want)
 	}
 	if f, ok := d.Flaw("circular"); !ok || f.Description != "A loop." {
@@ -148,13 +157,13 @@ func TestDeclare(t *testing.T) {
 	if _, ok := d.Flaw("dangling"); ok {
 		t.Errorf("Flaw(dangling) finds a flaw no registry lists")
 	}
-	if p, ok := d.Property("loops"); !ok || p.Description != "It loops." || len(d.Properties) != 1 || !slices.Equal(dirsOf(d.Properties[0].Packages), []string{"."}) {
+	if p, ok := d.Property("loops"); !ok || p.Description != "It loops." || len(d.Properties) != 1 || !slices.Equal(pkgsOf(d.Properties[0].Packages), []string{"go ."}) {
 		t.Errorf("the properties are %v", d.Properties)
 	}
 
 	var corpora []string
 	for _, c := range d.Corpora {
-		s := fmt.Sprintf("%s %q", c.Dir, dirsOf(c.Packages))
+		s := fmt.Sprintf("%s %q", c.Dir, pkgsOf(c.Packages))
 		if c.Type != nil {
 			s += " " + c.Type.GoType
 			if c.Type.Perturbations != nil {
@@ -162,7 +171,7 @@ func TestDeclare(t *testing.T) {
 			}
 		}
 		for _, p := range c.Perturbations {
-			s += fmt.Sprintf("; %s, %q, owned by %s", p.ID, p.Entry.Description, p.Owner.Dir())
+			s += fmt.Sprintf("; %s, %q, owned by %s", p.ID, p.Entry.Description, pkgsOf([]Reg{p.Owner})[0])
 		}
 		corpora = append(corpora, s)
 		if d.Corpus(c.Dir) != &d.Corpora[len(corpora)-1] {
@@ -170,10 +179,10 @@ func TestDeclare(t *testing.T) {
 		}
 	}
 	if want := []string{
-		`csv ["a-b"] example.com/m.CSV`,
-		`grid ["r"] m::Grid; perturbation/upper/rust, "Uppercases.", owned by r`,
-		`loose ["z"]`,
-		`sheet ["." "a"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by .`,
+		`csv ["go a-b"] example.com/m.CSV`,
+		`grid ["rust r"] m::Grid; perturbation/upper/rust, "Uppercases.", owned by rust r`,
+		`loose ["go z"]`,
+		`sheet ["go ." "go a"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by go .`,
 	}; !slices.Equal(corpora, want) {
 		t.Errorf("the corpora are\n%s\nwant\n%s", strings.Join(corpora, "\n"), strings.Join(want, "\n"))
 	}
@@ -245,6 +254,38 @@ func TestDeclare(t *testing.T) {
 	}
 }
 
+// TestDeclareOneHarness: a Go and a Rust package of one harness, ., are
+// two packages. Where both list a flaw, a property or a corpus alike, here
+// loose, of suites over the raw input view, the entry gives both, each by
+// its language, in the registries' order.
+func TestDeclareOneHarness(t *testing.T) {
+	t.Parallel()
+	tr := newDeclaredTree()
+	tr.dot.Suites = append(tr.dot.Suites, Suite{Name: "count", Description: "Counts.", Consumes: RawInput, Corpora: []string{"loose"},
+		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}})
+	tr.dotRust = &Registry{Harness: harnessAt("."), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
+		Flaws: tr.dot.Flaws, Properties: tr.dot.Properties,
+		Suites: []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
+			Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}}}}
+	d, err := ReadDeclared(tr.fsys(), ".", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		what string
+		got  []Reg
+		want []string
+	}{
+		{"the flaw circular", d.Flaws[0].Packages, []string{"go .", "rust .", "go a"}},
+		{"the property loops", d.Properties[0].Packages, []string{"go .", "rust ."}},
+		{"the corpus loose", d.Corpus("loose").Packages, []string{"go .", "rust .", "go z"}},
+	} {
+		if got := pkgsOf(tt.got); !slices.Equal(got, tt.want) {
+			t.Errorf("%s is listed by %q, want %q", tt.what, got, tt.want)
+		}
+	}
+}
+
 // TestUnchecked: a language whose registries over the corpus root record
 // no root-package check is unchecked, whatever other languages' record,
 // and one of its registries that records it is enough. Each unchecked
@@ -289,6 +330,10 @@ func TestUnchecked(t *testing.T) {
 // converter's entries that differ. Registries of two languages disagree
 // on none of their tests, which are keyed by language, but do on a corpus
 // directory both declare, since each names its type as its language does.
+// Each line of a flaw's, a property's or a corpus directory's entries names
+// its packages' languages, and where the entries are of more than one
+// language, as a Go and a Rust package of one harness give them, the fix
+// declares the entry alike in each language.
 func TestDeclareDisagreements(t *testing.T) {
 	const stale = "If they register one declaration already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 	for _, tt := range []struct {
@@ -311,8 +356,8 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 			tr.a.Flaws[0].Description = "Another loop."
 		}, []string{
-			"the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
-			"the flaw circular has two different entries:\n  .: \"A loop.\"\n  ./a: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
+			"the corpus directory csv has two different corpus types:\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\n  ./z in go: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
+			"the flaw circular has two different entries:\n  . in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
 		}},
 		{"a suite two packages own", func(tr *declaredTree) {
 			tr.z.Suites = append(tr.z.Suites, tr.dot.Suites[0])
@@ -336,12 +381,12 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.ab.Types[0].Dir = "sheet"
 			tr.ab.Converters[0].Corpora, tr.ab.Converters[0].Paths = []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
 		}, []string{
-			"the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+			"the corpus directory sheet has two different corpus types:\n  . and ./a in go: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
 		}},
 		{"a corpus type and the raw input view", func(tr *declaredTree) {
 			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 		}, []string{
-			"the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
+			"the corpus directory csv has two different corpus types:\n  ./a-b in go: example.com/m.CSV: \"A CSV.\"\n  ./z in go: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
 		// A Go registry and a Rust registry that declare one corpus
 		// directory name its type as each language does, so they
@@ -352,7 +397,7 @@ func TestDeclareDisagreements(t *testing.T) {
 			sheet.GoType = "m::Sheet"
 			tr.r.Types = append(tr.r.Types, sheet)
 		}, []string{
-			"the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r: m::Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+			"the corpus directory sheet has two different corpus types:\n  . and ./a in go: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r in rust: m::Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
 		}},
 		{"a perturbation no package owns", func(tr *declaredTree) {
 			tr.r.Types[0].Perturbations[0].Owned = false
@@ -368,12 +413,18 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.a.Flaws[0].Description = "Another loop."
 			tr.z.Flaws = []Flaw{{Name: "circular", Description: "A loop."}}
 		}, []string{
-			"the flaw circular has two different entries:\n  . and ./z: \"A loop.\"\n  ./a: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. " + stale,
+			"the flaw circular has two different entries:\n  . and ./z in go: \"A loop.\"\n  ./a in go: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. " + stale,
 		}},
 		{"a property's entries", func(tr *declaredTree) {
 			tr.r.Properties = []Property{{Name: "loops", Description: "It cycles."}}
 		}, []string{
-			"the property loops has two different entries:\n  .: \"It loops.\"\n  ./r: \"It cycles.\"\nDeclare the property once, in a package the others import, and register that declaration. " + stale,
+			"the property loops has two different entries:\n  . in go: \"It loops.\"\n  ./r in rust: \"It cycles.\"\nDeclare the property alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. " + stale,
+		}},
+		{"a flaw of a Go and a Rust package of one harness", func(tr *declaredTree) {
+			tr.dotRust = &Registry{Harness: harnessAt("."), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}, RootPackage: true,
+				Flaws: []Flaw{{Name: "circular", Description: "Rust's loop."}}}
+		}, []string{
+			"the flaw circular has two different entries:\n  . and ./a in go: \"A loop.\"\n  . in rust: \"Rust's loop.\"\nDeclare the flaw alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. " + stale,
 		}},
 		{"a converter's entries", func(tr *declaredTree) {
 			tr.a.Converters[0].Description = "Parses, as a says."

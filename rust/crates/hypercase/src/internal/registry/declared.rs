@@ -21,13 +21,14 @@ use crate::toolchain::{TEST_COMMAND, WORKSPACE};
 /// its own. [`declare`] refuses registries that disagree, so where two
 /// registries list one thing, they list it alike.
 ///
-/// Its lists are in one order: the registries, and the harnesses of each
-/// entry, in their harnesses' order, as
-/// [`compare_harness`](crate::internal::root::compare_harness) orders them;
-/// flaws and properties by name; corpora by directory; tests by
-/// [`TestId`]'s order; and a corpus's perturbations by [`InputId`]'s
-/// order. The entries it gives are the registries' own, which no reader
-/// changes. The default Declared has no registry. Go: Declared.
+/// Its lists are in one order: the registries, and the packages of each
+/// entry, in the registries' order, by harness, as
+/// [`compare_harness`](crate::internal::root::compare_harness) orders them,
+/// and by language for one harness; flaws and properties by name; corpora
+/// by directory; tests by [`TestId`]'s order; and a corpus's perturbations
+/// by [`InputId`]'s order. The entries it gives are the registries' own,
+/// which no reader changes. The default Declared has no registry. Go:
+/// Declared.
 #[derive(Clone, Debug, Default)]
 pub struct Declared {
     /// The project's update variable, which every registry that records
@@ -53,11 +54,12 @@ pub struct Declared {
 }
 
 /// An entry that one or more registries list alike, and the packages whose
-/// registries list it, in their order. Go: Listed.
+/// registries list it, in their order, each by its registry, which gives
+/// its language and its harness. Go: Listed.
 #[derive(Clone, Debug)]
 pub struct Listed<T> {
     pub entry: T,
-    pub packages: Vec<Harness>,
+    pub packages: Vec<Reg>,
 }
 
 /// A corpus directory the registries declare, under the corpus root's
@@ -69,8 +71,9 @@ pub struct Corpus {
     /// lists it, less its perturbations, which `perturbations` gives, or
     /// `None` for the corpus of suites over the raw input view.
     pub r#type: Option<Type>,
-    /// The packages whose registries declare the directory.
-    pub packages: Vec<Harness>,
+    /// The packages whose registries declare the directory, each by its
+    /// registry, which gives its language and its harness.
+    pub packages: Vec<Reg>,
     /// The corpus type's perturbations, each by its variant in the
     /// language of the registries that list it: one for each language of a
     /// registry that declares the type.
@@ -84,9 +87,9 @@ pub struct CorpusPerturbation {
     pub id: InputId,
     /// The perturbation, as its owner's registry lists it.
     pub entry: Perturbation,
-    /// The one package of its language that owns it, and writes and judges
-    /// its variants' inputs.
-    pub owner: Harness,
+    /// The registry of the one package of its language that owns it, and
+    /// writes and judges its variants' inputs.
+    pub owner: Reg,
 }
 
 /// A test the registries list: a suite, or a converter a package owns or
@@ -645,19 +648,20 @@ impl Declared {
     fn declare_corpora(&mut self, update: &str, stale: &str) -> Vec<Disagreement> {
         /// One way the registries declare a directory: its words, as the
         /// disagreement shows them, its type, `None` for the raw input
-        /// view, and the packages whose registries declare it so.
+        /// view, and the registries that declare it so, each a package's,
+        /// by its language and its harness.
         struct DirEntry {
             words: String,
             r#type: Option<Type>,
-            pkgs: Vec<Harness>,
+            pkgs: Vec<Reg>,
         }
         // directory → its entries, each in the order the packages first
         // declare it
         let mut by_dir: BTreeMap<String, Vec<DirEntry>> = BTreeMap::new();
         // each perturbation a registry lists, by its directory and its
-        // variant in a language → the packages that own it, each with its
-        // entry
-        let mut owners: BTreeMap<(String, InputId), Vec<(Harness, Perturbation)>> = BTreeMap::new();
+        // variant in a language → the registries of the packages that own
+        // it, each with its entry
+        let mut owners: BTreeMap<(String, InputId), Vec<(Reg, Perturbation)>> = BTreeMap::new();
         for g in &self.regs {
             for dc in g.registry.declarations() {
                 let words = match dc.r#type {
@@ -677,8 +681,8 @@ impl Declared {
                     }
                 };
                 let e = &mut entries[i];
-                if e.pkgs.last() != Some(&g.package) {
-                    e.pkgs.push(g.package.clone());
+                if !e.pkgs.last().is_some_and(|last| same_package(last, g)) {
+                    e.pkgs.push(g.clone());
                 }
             }
             for ct in &g.registry.types {
@@ -686,7 +690,7 @@ impl Declared {
                     let k = (ct.dir.clone(), InputId::perturbation(&tr.name, &g.lang));
                     let os = owners.entry(k).or_default();
                     if tr.owned {
-                        os.push((g.package.clone(), tr.clone()));
+                        os.push((g.clone(), tr.clone()));
                     }
                 }
             }
@@ -697,7 +701,7 @@ impl Declared {
                 let mut lines = Vec::new();
                 let mut raw = false;
                 for e in &entries {
-                    lines.push(format!("  {}: {}", and_list(&pkg_names(&e.pkgs)), e.words));
+                    lines.push(format!("  {}: {}", reg_names(&e.pkgs), e.words));
                     raw = raw || e.r#type.is_none();
                 }
                 let fix = if raw {
@@ -750,7 +754,7 @@ impl Declared {
                     }
                 }
                 _ => {
-                    let pkgs: Vec<Harness> = os.into_iter().map(|(p, _)| p).collect();
+                    let pkgs: Vec<Harness> = os.into_iter().map(|(g, _)| g.package).collect();
                     es.push(Disagreement {
                         fact: format!(
                             "the perturbation {}, of testdata/{dir}/, is owned by {}. One package owns each perturbation.",
@@ -791,9 +795,9 @@ fn type_entry(ct: &Type) -> String {
 }
 
 /// The entries the registries list of one kind, by name, each once, with
-/// the packages that list it, and the names whose entries differ, sorted.
-/// A name whose entries differ is listed once for each entry, in the order
-/// the packages first list them. Go: alike.
+/// the packages that list it, each by its registry, and the names whose
+/// entries differ, sorted. A name whose entries differ is listed once for
+/// each entry, in the order the packages first list them. Go: alike.
 fn alike<T: Clone + PartialEq>(
     regs: &[Reg],
     list: impl Fn(&Registry) -> &Vec<T>,
@@ -813,8 +817,8 @@ fn alike<T: Clone + PartialEq>(
                 }
             };
             let ps = &mut out[i].packages;
-            if ps.last() != Some(&g.package) {
-                ps.push(g.package.clone());
+            if !ps.last().is_some_and(|last| same_package(last, g)) {
+                ps.push(g.clone());
             }
         }
     }
@@ -831,8 +835,10 @@ fn alike<T: Clone + PartialEq>(
 }
 
 /// The disagreement of the entries of the flaw or the property named
-/// `name`, which `listed` lists by name, with the description of each. Go:
-/// entriesDiffer.
+/// `name`, which `listed` lists by name, with the description of each.
+/// Where packages of more than one language list it, no package imports
+/// another language's declaration, so the fix declares it alike in each
+/// language. Go: entriesDiffer.
 fn entries_differ<T>(
     kind: &str,
     name: &str,
@@ -841,25 +847,31 @@ fn entries_differ<T>(
     description: impl Fn(&T) -> &String,
     stale: &str,
 ) -> Disagreement {
-    let lines: Vec<String> = listed
-        .iter()
-        .filter(|l| name_of(&l.entry) == name)
-        .map(|l| {
-            format!(
-                "  {}: {}",
-                and_list(&pkg_names(&l.packages)),
-                quote(description(&l.entry))
-            )
-        })
-        .collect();
+    let mut lines = Vec::new();
+    let mut langs = BTreeSet::new();
+    for l in listed.iter().filter(|l| name_of(&l.entry) == name) {
+        lines.push(format!(
+            "  {}: {}",
+            reg_names(&l.packages),
+            quote(description(&l.entry))
+        ));
+        langs.extend(l.packages.iter().map(|g| g.lang.as_str()));
+    }
+    let fix = if langs.len() > 1 {
+        format!(
+            "Declare the {kind} alike in each language: once in each language, in a package its other packages import, with the same description in every language, and register each declaration. {stale}"
+        )
+    } else {
+        format!(
+            "Declare the {kind} once, in a package the others import, and register that declaration. {stale}"
+        )
+    };
     Disagreement {
         fact: format!(
             "the {kind} {name} has two different entries:\n{}",
             lines.join("\n")
         ),
-        fix: format!(
-            "Declare the {kind} once, in a package the others import, and register that declaration. {stale}"
-        ),
+        fix,
     }
 }
 
@@ -1001,6 +1013,32 @@ fn pkg_name(p: &Harness) -> String {
 /// Names packages as [`pkg_name`] does. Go: pkgNames.
 fn pkg_names(ps: &[Harness]) -> Vec<String> {
     ps.iter().map(pkg_name).collect()
+}
+
+/// Whether two registries are one package's: of one language and one
+/// harness. Go: Reg's ==.
+fn same_package(a: &Reg, b: &Reg) -> bool {
+    a.lang == b.lang && a.package == b.package
+}
+
+/// Names the packages of registries, as a line of a disagreement gives
+/// them: for each language, in the languages' order, its packages, as
+/// [`pkg_name`] names them, in their order, then the language, as ". and
+/// ./a in go", or ". and ./a in go, and . in rust". Go: regNames.
+fn reg_names(regs: &[Reg]) -> String {
+    // language → its packages' names
+    let mut by_lang: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for g in regs {
+        by_lang
+            .entry(g.lang.as_str())
+            .or_default()
+            .push(pkg_name(&g.package));
+    }
+    by_lang
+        .iter()
+        .map(|(l, pkgs)| format!("{} in {l}", and_list(pkgs)))
+        .collect::<Vec<_>>()
+        .join(", and ")
 }
 
 /// Joins names as a list in prose: a, b and c. Go: andList.

@@ -1428,6 +1428,13 @@ pub const RULES: &[Rule] = &[
         fires: 4,
     },
     Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_ENTRY.go,
+        to: LANG_ENTRY.rust,
+        why: LANG_WHY,
+        fires: 36,
+    },
+    Rule {
         scope: "testdata/fixtures/",
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
@@ -1873,6 +1880,7 @@ const LANG_NO_REGISTRY: Fact = lang!("no ", " registry");
 const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
 const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
 const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
+const LANG_ENTRY: Fact = lang!(" in ", ": ");
 
 /// Why a rule names a findings file's blob hash as Rust's.
 const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";

@@ -20,8 +20,8 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-loop
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the flaw circular has two different entries:
-            .: "Some cell's formula refers back to itself, directly or through other cells."
-            ./b: "A loop."
+            . in go: "Some cell's formula refers back to itself, directly or through other cells."
+            ./b in go: "A loop."
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -30,8 +30,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-loop
 PASS
 $ go test  # pkg-a-circular
     the registries of the module-root corpus disagree: the flaw circular has two different entries:
-          .: "Some cell's formula refers back to itself, directly or through other cells."
-          ./b: "A loop."
+          . in go: "Some cell's formula refers back to itself, directly or through other cells."
+          ./b in go: "A loop."
         Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

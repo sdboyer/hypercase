@@ -18,7 +18,6 @@ use crate::archive::{
 };
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry::{self, RAW_INPUT};
-use crate::internal::root::Harness;
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
 
 #[cfg(test)]
@@ -509,10 +508,19 @@ fn view_flaws(
 }
 
 impl Snapshot {
-    /// The directories of harnesses, from the top of the repository, in
-    /// their order. Go: snapshot.pkgDirs.
-    fn pkg_dirs(&self, pkgs: &[Harness]) -> Vec<String> {
-        pkgs.iter().map(|p| self.loc.at(p.dir())).collect()
+    /// The directories of registries' harnesses, from the top of the
+    /// repository, in their order, each once: the view gives packages by
+    /// directory, and packages of two languages may share one. Go:
+    /// snapshot.pkgDirs.
+    fn pkg_dirs(&self, regs: &[registry::Reg]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for g in regs {
+            let dir = self.loc.at(g.package.dir());
+            if !out.contains(&dir) {
+                out.push(dir);
+            }
+        }
+        out
     }
 }
 
@@ -740,7 +748,7 @@ fn view_corpora(
     let mut owners: BTreeMap<(&str, &InputId), String> = BTreeMap::new();
     for c in &d.corpora {
         for tr in &c.perturbations {
-            owners.insert((&c.dir, &tr.id), s.loc.at(tr.owner.dir()));
+            owners.insert((&c.dir, &tr.id), s.loc.at(tr.owner.package.dir()));
         }
     }
     // type_of is each corpus's type node: its corpus type, not the raw input

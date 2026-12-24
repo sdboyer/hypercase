@@ -281,8 +281,8 @@ func TestCreateRegistriesDisagree(t *testing.T) {
 	before := dirs(t, mod)
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
 	is(t, err, `the registries of the corpus root "corp" disagree: the flaw circular has two different entries:`+"\n"+
-		`  ..: "A loop."`+"\n"+
-		`  ../pkg: "A cycle."`+"\n"+
+		`  .. in go: "A loop."`+"\n"+
+		`  ../pkg in go: "A cycle."`+"\n"+
 		"Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run "+updateVar+"=1 go test ./..., which rewrites the registry of every package with tests.\n"+
 		"Create writes nothing until each disagreement is ended, as it says. Each path is from the module root, "+mod+".")
 	if got := dirs(t, mod); !slices.Equal(got, before) {

@@ -17,7 +17,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
-	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -381,12 +380,15 @@ func viewFlaws(s *snapshot, d *registry.Declared, text func(string) view.Text) [
 	return out
 }
 
-// pkgDirs returns the directories of harnesses, from the top of the
-// repository, in their order.
-func (s *snapshot) pkgDirs(pkgs []root.Harness) []string {
+// pkgDirs returns the directories of registries' harnesses, from the top
+// of the repository, in their order, each once: the view gives packages by
+// directory, and packages of two languages may share one.
+func (s *snapshot) pkgDirs(regs []registry.Reg) []string {
 	out := []string{}
-	for _, p := range pkgs {
-		out = append(out, s.loc.at(p.Dir()))
+	for _, g := range regs {
+		if dir := s.loc.at(g.Package.Dir()); !slices.Contains(out, dir) {
+			out = append(out, dir)
+		}
 	}
 	return out
 }
@@ -582,7 +584,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 	owners := map[trKey]string{} // corpus, perturbation's variant → the package that owns its perturbation
 	for _, c := range d.Corpora {
 		for _, tr := range c.Perturbations {
-			owners[trKey{c.Dir, tr.ID}] = s.loc.at(tr.Owner.Dir())
+			owners[trKey{c.Dir, tr.ID}] = s.loc.at(tr.Owner.Package.Dir())
 		}
 	}
 	// typeOf is each corpus's type node: its corpus type, not the raw input

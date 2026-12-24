@@ -598,6 +598,24 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	checkReferences(t, m)
 }
 
+// TestViewFlawTwoLanguages: a flaw that a Go and a Rust package of one
+// directory, the module's root, both register gives that directory once
+// among its packages, as the view gives packages by directory.
+func TestViewFlawTwoLanguages(t *testing.T) {
+	t.Parallel()
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", RootPackage: true, Harness: harnessAt("."), TestFiles: []string{"tests/[^.]*.rs"}, Flaws: moduleRegistry().Flaws}
+	files["tests/corpus.rs"] = "// A rust harness.\n"
+	files[registry.PathOf("rust", other.Harness)] = string(other.Marshal())
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	if len(m.Flaws) != 1 || m.Flaws[0].Name != "circular" || !reflect.DeepEqual(m.Flaws[0].Packages, []string{"."}) {
+		t.Errorf("the flaws are %+v, want circular, of the package . alone", m.Flaws)
+	}
+	checkReferences(t, m)
+}
+
 // TestViewReferences: every case of the model is of a test the model
 // has and its corpus shows, in the corpus's test order, and its
 // outcome file, its files, its product's, its inputs file and the sections

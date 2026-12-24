@@ -15,8 +15,8 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-grid
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the corpus directory script has two different corpus types:
-            .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
-            ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
+            . in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+            ./b in go: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
           An archive's directory gives its type.
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
@@ -26,8 +26,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-grid
 PASS
 $ go test  # ladder-a
     the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
-          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
-          ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
+          . in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          ./b in go: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
         An archive's directory gives its type.
         Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
@@ -72,8 +72,8 @@ FAIL
 [exit 1]
 $ go test  # ladder-a
     the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
-          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
-          ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
+          . in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          ./b in go: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
         An archive's directory gives its type.
         Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:

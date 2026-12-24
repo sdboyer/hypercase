@@ -294,7 +294,7 @@ fn test_root_check_flaw_entries() {
         s.fails(
             &r,
             &[&disagree(
-                "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"",
+                "the flaw circular has two different entries:\n  . in rust: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\"",
                 &format!("Declare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"),
             )],
         );
@@ -333,7 +333,7 @@ fn test_root_check_stale_entries() {
                 |g| g.types[0].description = "Scripts.".to_owned(),
                 disagree(
                     &format!(
-                        "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type."
+                        "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type."
                     ),
                     &format!(
                         "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
@@ -344,7 +344,7 @@ fn test_root_check_stale_entries() {
                 "the flaw circular's description",
                 |g| g.flaws[0].description = "A loop.".to_owned(),
                 disagree(
-                    "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"",
+                    "the flaw circular has two different entries:\n  . in rust: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in rust: \"A loop.\"",
                     &format!(
                         "Declare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
                     ),

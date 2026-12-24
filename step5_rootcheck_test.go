@@ -168,7 +168,7 @@ func TestRootCheckFlawEntries(t *testing.T) {
 	// One flaw declared once and registered by both is one flaw.
 	s.passes(s.normal("pkg-a-circular"))
 	s.passes(s.run("b", "pkg-b-loop", true))
-	s.fails(s.normal("pkg-a-circular"), disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry))
+	s.fails(s.normal("pkg-a-circular"), disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry))
 	s.done()
 }
 
@@ -244,8 +244,8 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		change func(g *registry.Registry)
 		want   string
 	}{
-		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
-		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  . in go: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
 		{"update variable", func(g *registry.Registry) { g.UpdateVar = "B_UPDATE_GOLDEN" }, disagree("they record different update variables: B_UPDATE_GOLDEN, in testdata/hypercase/go/b.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase/go/..json.", "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.")},
 	} {
 		g, err := registry.Parse(clean)

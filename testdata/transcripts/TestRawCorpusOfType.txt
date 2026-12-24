@@ -1,8 +1,8 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the corpus directory script has two different corpus types:
-            .: the raw input view, fs.FS, which a suite's Corpus names
-            ./b: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+            . in go: the raw input view, fs.FS, which a suite's Corpus names
+            ./b in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
           An archive's directory gives its type.
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -14,8 +14,8 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the corpus directory script has two different corpus types:
-            .: the raw input view, fs.FS, which a suite's Corpus names
-            ./b: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+            . in go: the raw input view, fs.FS, which a suite's Corpus names
+            ./b in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
           An archive's directory gives its type.
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
@@ -25,8 +25,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
 PASS
 $ go test  # raw-pkg-a
     the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
-          .: the raw input view, fs.FS, which a suite's Corpus names
-          ./b: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          . in go: the raw input view, fs.FS, which a suite's Corpus names
+          ./b in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
         An archive's directory gives its type.
         A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
@@ -37,8 +37,8 @@ FAIL
 [exit 1]
 $ go test ./b  # pkg-b
     the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
-          .: the raw input view, fs.FS, which a suite's Corpus names
-          ./b: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          . in go: the raw input view, fs.FS, which a suite's Corpus names
+          ./b in go: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
         An archive's directory gives its type.
         A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
