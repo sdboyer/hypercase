@@ -854,8 +854,9 @@ fn table(name: Option<&str>, path: Option<&str>) -> TestTable {
 /// What manifests' lines say of their test targets: the autotests and
 /// edition keys of the package table, and the name and path of each
 /// `[[test]]` table, in the forms the scan reads, and nothing of other
-/// tables. A key that decides the test targets in another form is
-/// refused, by its line.
+/// tables, or of a line inside a multi-line string, basic or literal,
+/// whatever it reads as. A key that decides the test targets in another
+/// form is refused, by its line.
 #[test]
 fn test_test_targets() {
     let tables = |ts: Vec<TestTable>| TestTargets {
@@ -959,6 +960,30 @@ fn test_test_targets() {
             "[package]\nedition = { workspace = true } # inherited",
             package(None, Edition::Workspace),
         ),
+        (
+            "[package]\ndescription = \"\"\"\n[[test]]\npath = \"x\"\n\"\"\"",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = '''\n[[test]]\npath = \"x\"\n'''",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = \"\"\"a\n\\\"\"\"\n'''\n[[test]]\npath = \"x\"\n\"\"\"\n[[test]]\npath = \"a.rs\"",
+            tables(vec![table(None, Some("a.rs"))]),
+        ),
+        (
+            "[package.metadata]\nx = [\"\"\"\n[[test]]\n\"\"\"\", \"\"\"\n[[test]]\npath = \"x\"\n\"\"\"]\n[[test]]\nname = \"it\"",
+            tables(vec![table(Some("it"), None)]),
+        ),
+        (
+            "[package]\ndescription = \"\"\"a\"\"\" # '''\nedition = \"2021\"\nkeywords = ['\"\"\"', \"'''\"]\nautotests = false",
+            package(Some(false), given("2021")),
+        ),
+        (
+            "[package.metadata]\nx = [\"\"\"\na\"\"\", '''\n[[test]]\npath = \"x\"\n''']\n[[test]]\nname = \"it\"",
+            tables(vec![table(Some("it"), None)]),
+        ),
     ] {
         assert_eq!(test_targets(m.as_bytes()), Ok(want), "{m:?}");
     }
@@ -983,6 +1008,10 @@ fn test_test_targets() {
         ("[[test]]\npath = \"a.rs\" x", 2),
         ("[[test]]\nname.x = \"a\"", 2),
         ("[[test]]\nname = \"a\"\n\n  name = { x = 1 }", 4),
+        (
+            "[package]\ndescription = \"\"\"\n[[test]]\n\"\"\"\n[[test]]\npath = a.rs",
+            6,
+        ),
     ] {
         let text = m.lines().nth(line - 1).unwrap().trim_start().to_owned();
         assert_eq!(
@@ -1056,9 +1085,10 @@ fn test_test_targets_round_trip() {
     }
 }
 
-/// The edition a workspace's manifest gives the packages that inherit it:
-/// a string on a line of its `[workspace.package]` table, and none in any
-/// other form.
+/// The edition a workspace's manifest gives the packages that inherit it: a
+/// string on a line of its `[workspace.package]` table, and none in any
+/// other form. A line inside a multi-line string is neither a header nor a
+/// key.
 #[test]
 fn test_workspace_edition() {
     for (m, want) in [
@@ -1079,6 +1109,14 @@ fn test_workspace_edition() {
         ("[workspace.package.x]\nedition = \"2021\"", None),
         ("[[workspace.package]]\nedition = \"2021\"", None),
         ("[package]\nedition = \"2021\"", None),
+        (
+            "[workspace.package]\ndescription = \"\"\"\n[workspace]\n\"\"\"\nedition = \"2024\"",
+            Some("2024"),
+        ),
+        (
+            "[workspace]\ndescription = '''\n[workspace.package]\nedition = \"2015\"\n'''",
+            None,
+        ),
     ] {
         assert_eq!(
             workspace_edition(m.as_bytes()),

@@ -388,29 +388,26 @@ enum Section {
 }
 
 /// What a manifest's bytes say of its package's test targets, by its lines,
-/// not its whole TOML, as [`has_workspace_table`] reads them: the
-/// [`AUTOTESTS`] and [`EDITION`] keys of its [`PACKAGE_TABLE`], and each
-/// [`TEST_TABLE`] table, which a `[[test]]` header starts and any other
-/// header ends, with its [`TEST_NAME`] and [`TEST_PATH`] keys. A key's
-/// value is read on its line: a string, basic with no escape or literal, a
-/// bare `true` or `false`, or, for the edition, the workspace's.
+/// not its whole TOML, as [`manifest_lines`] gives them: the [`AUTOTESTS`]
+/// and [`EDITION`] keys of its [`PACKAGE_TABLE`], and each [`TEST_TABLE`]
+/// table, which a `[[test]]` header starts and any other header ends, with
+/// its [`TEST_NAME`] and [`TEST_PATH`] keys. A key's value is read on its
+/// line: a string, basic with no escape or literal, a bare `true` or
+/// `false`, or, for the edition, the workspace's.
 ///
 /// A line that gives these keys in another form, which the lines alone
 /// can't be read in, is refused, as an [`UnreadError`], rather than read
 /// wrong: a key of the root table whose first part is [`TEST_TABLE`] or
 /// [`PACKAGE_TABLE`], as an inline `test = [{ name = "it" }]` array or
 /// `package.autotests = false`, and a value of one of these keys in any
-/// other form, as a multi-line string. A line inside a multi-line string
-/// that reads as such a header or key is read as one. Go has no
-/// counterpart.
+/// other form, as a multi-line string. Go has no counterpart.
 pub fn test_targets(manifest: &[u8]) -> Result<TestTargets, UnreadError> {
     let text = String::from_utf8_lossy(manifest);
     let mut t = TestTargets::default();
     let mut section = Section::Root;
-    for (i, raw) in text.lines().enumerate() {
-        let line = raw.trim_start_matches([' ', '\t']);
+    for (n, line) in manifest_lines(&text) {
         let unread = || UnreadError {
-            line: i + 1,
+            line: n,
             text: line.to_owned(),
         };
         if let Some(header) = line.strip_prefix('[') {
@@ -429,8 +426,8 @@ pub fn test_targets(manifest: &[u8]) -> Result<TestTargets, UnreadError> {
             continue;
         };
         let rest = line[key_len(line)..].trim_start_matches([' ', '\t']);
-        // A line of an array or a string that spans lines may start with
-        // what reads as a key, but no = or . follows it.
+        // A line of an array that spans lines may start with what reads as
+        // a key, but no = or . follows it.
         if !rest.starts_with(['=', '.']) {
             continue;
         }
@@ -472,8 +469,7 @@ pub fn workspace_edition(manifest: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(manifest);
     let mut in_table = false;
     let mut edition = None;
-    for line in text.lines() {
-        let line = line.trim_start_matches([' ', '\t']);
+    for (_, line) in manifest_lines(&text) {
         if let Some(header) = line.strip_prefix('[') {
             let h = header.trim_start_matches([' ', '\t']);
             in_table = !header.starts_with('[')
@@ -533,6 +529,90 @@ fn workspace_value(rest: &str) -> bool {
     [format!(".{inherit}"), format!("={{{inherit}}}")]
         .iter()
         .any(|form| v.strip_prefix(form.as_str()).is_some_and(ends_line))
+}
+
+/// Each line of a manifest's text, `text`, that starts outside a multi-line
+/// string, by its number, from 1, and its text after any space it starts
+/// with. A line that starts inside a multi-line string, basic (`"""`) or
+/// literal (`'''`), is part of a value, not a header or a key, whatever it
+/// reads as. Where such a string opens, and where it closes, is read as
+/// TOML reads it: quotes in another string or in a comment open none.
+fn manifest_lines(text: &str) -> Vec<(usize, &str)> {
+    let mut lines = Vec::new();
+    let mut open = None;
+    for (i, raw) in text.lines().enumerate() {
+        let rest = match open {
+            Some(q) => match closes(raw, q) {
+                Some(n) => &raw[n..],
+                None => continue,
+            },
+            None => {
+                lines.push((i + 1, raw.trim_start_matches([' ', '\t'])));
+                raw
+            }
+        };
+        open = left_open(rest);
+    }
+    lines
+}
+
+/// The quote of the multi-line string that `s`, a line's text read from
+/// outside any string, leaves open at its end: `"` for a basic one, `'` for
+/// a literal one, or `None` where it leaves none open.
+fn left_open(s: &str) -> Option<u8> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'#' => return None,
+            q @ (b'"' | b'\'') if b[i..].starts_with(&[q; 3]) => match closes(&s[i + 3..], q) {
+                Some(n) => i += 3 + n,
+                None => return Some(q),
+            },
+            q @ (b'"' | b'\'') => i += 1 + ends_one(&s[i + 1..], q)?,
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// The length of the text of `s`, a line's text inside a multi-line string
+/// of the quote `q`, through the quotes that close it, or `None` where it
+/// doesn't close on the line. A backslash escapes the character after it in
+/// a basic string. Up to two quotes may stand just before the three that
+/// close it, so the string ends after the last of a run of three or more.
+fn closes(s: &str, q: u8) -> Option<usize> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if q == b'"' && b[i] == b'\\' {
+            i += 2;
+        } else if b[i..].starts_with(&[q; 3]) {
+            return Some(i + b[i..].iter().take_while(|&&c| c == q).count());
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// The length of the text of `s`, a line's text inside a string of the
+/// quote `q` on one line, through the quote that closes it, or `None` where
+/// the line doesn't close it. A backslash escapes the character after it in
+/// a basic string.
+fn ends_one(s: &str, q: u8) -> Option<usize> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if q == b'"' && b[i] == b'\\' {
+            i += 2;
+        } else if b[i] == q {
+            return Some(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+    None
 }
 
 /// Whether `rest`, what follows a value on its line, is nothing but space
