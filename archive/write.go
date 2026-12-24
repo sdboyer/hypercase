@@ -23,6 +23,15 @@ func IsTemp(name string) bool {
 	return strings.HasPrefix(filepath.Base(name), tempPrefix)
 }
 
+// IsTempOf reports whether a file name is that of a temp file a write of
+// the file named file creates beside it: its name is file's, with the
+// temp prefix before and a random number after. A temp file of another
+// file in the same directory is none of file's, whatever its name.
+func IsTempOf(name, file string) bool {
+	rest, ok := strings.CutPrefix(filepath.Base(name), tempPrefix+file+"-")
+	return ok && rest != "" && strings.Trim(rest, "0123456789") == ""
+}
+
 // WriteFile writes data to the named file through a temp file in the same
 // directory, synced and renamed over it, so a reader sees the old file or
 // the new one, never part of one. The file keeps its mode; a new one is

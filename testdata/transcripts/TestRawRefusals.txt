@@ -7,7 +7,11 @@ panic: hypercase: the suite echo names the corpus "Script", which breaks the nam
 [stack]
 [exit 2]
 $ go test  # raw-checks
-panic: hypercase: the suite echo names the corpus checks, a name reserved for the findings of corpus checks. Name another directory.
+panic: hypercase: the suite echo names the corpus checks, a name reserved for corpus checks' findings. Name another directory.
+[stack]
+[exit 2]
+$ go test  # raw-hypercase
+panic: hypercase: the suite echo names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.
 [stack]
 [exit 2]
 $ go test  # raw-of-type

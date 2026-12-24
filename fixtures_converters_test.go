@@ -451,6 +451,9 @@ var converterRegistrations = map[string]func(){
 		hypercase.Register(project, scriptType, own(l))
 	},
 	"checks-dir": func() { hypercase.Register(project, decl.Type[Script]{Dir: "checks", Description: "A script."}) },
+	"hypercase-dir": func() {
+		hypercase.Register(project, decl.Type[Script]{Dir: "hypercase", Description: "A script."})
+	},
 	"type-twice": func() { hypercase.Register(project, scriptType, scriptType) },
 	"type-two-dirs": func() {
 		hypercase.Register(project, scriptType, decl.Type[Script]{Dir: "grid", Description: "A script, in a grid."})

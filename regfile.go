@@ -21,11 +21,9 @@ import (
 // ownRegistry is what the package registered, as its registry records it.
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
-		Lang:        lang.Go,
-		Harness:     r.pkg,
+		Harness:     r.harness,
 		TestFiles:   []string{introot.TestFiles},
 		UpdateVar:   r.updateVar,
-		CorpusRoot:  r.root,
 		RootPackage: r.rootPackage,
 		Codes:       r.codes != nil,
 		Positions:   r.positions != nil,
@@ -141,47 +139,25 @@ func goTypeName(t reflect.Type) string {
 	return t.String()
 }
 
-// refuseOther reports whether the package's registry, testdata/
-// hypercase.json, is another language's hypercase's, or may be, and fails
-// the run if so: a directory has one language's registry, so the run
-// writes nothing. A registry whose head Peek can't read may be another
-// language's, so the run refuses it too. A registry that is missing, or
-// whose file can't be read, is checkRegistry's to report.
-func (r *runner) refuseOther(t *testing.T) bool {
-	t.Helper()
-	p := r.abs(registry.PathOf(r.pkg))
-	data, err := os.ReadFile(p)
-	if err != nil {
-		return false
-	}
-	h, err := registry.Peek(data)
-	switch {
-	case err != nil:
-		t.Errorf("%s can't be read: %v. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run %s to write it again.", r.rel(p), err, r.updateCmd())
-		return true
-	case h.Lang == "" || h.Lang == lang.Go:
-		return false
-	}
-	t.Errorf("%s is a %s registry, and a directory has one language's registry, so the run writes nothing.\nMove the package, or the %s harness, to a directory of its own.", r.rel(p), h.Lang, h.Lang)
-	return true
-}
-
-// checkRegistry compares the package's registry, testdata/hypercase.json,
-// with what it registered, like a golden, and an update writes it. A temp
-// file beside it, left by a write that was cut short, fails every run.
+// checkRegistry compares the package's registry, under the corpus root at
+// testdata/hypercase/go/, named by the package's path from there, with
+// what it registered, like a golden, and an update writes it. A temp file
+// of its own registry beside it, left by a write that was cut short, fails
+// every run of the package. Another harness's temp file there is that
+// harness's to report: in an update, it may be a write still running.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
-	dir := r.abs(r.pkg.Testdata())
+	p := filepath.Join(r.corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, r.harness)))
+	dir := filepath.Dir(p)
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("reading %s: %v", r.rel(dir), err)
 	}
 	for _, e := range entries {
-		if archive.IsTemp(e.Name()) {
+		if archive.IsTempOf(e.Name(), filepath.Base(p)) {
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
 		}
 	}
-	p := r.abs(registry.PathOf(r.pkg))
 	want := r.ownRegistry().Marshal()
 	got, err := os.ReadFile(p)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

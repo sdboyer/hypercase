@@ -458,7 +458,7 @@ func TestPerturbations(t *testing.T) {
 	for _, a := range []string{"twice", "errs", "garbled"} {
 		s.cat("testdata/script/" + a + ".txtar")
 	}
-	s.cat("testdata/hypercase.json")
+	s.cat("testdata/hypercase/go/..json")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }
@@ -1087,12 +1087,12 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 	s.passes(s.run("b", "tr-b-owns", false))
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
-	refusedB := untestedRefusal("b/testdata/hypercase.json")
+	refusedB := untestedRefusal("testdata/hypercase/go/b.json")
 	r := s.normal("tr-owns-looped")
 	s.fails(r, refusedB)
 	s.lacks(r, "is owned by no package")
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"))
-	loggedB := updateRefusal("b/testdata/hypercase.json: " + untestedWhy)
+	loggedB := updateRefusal("testdata/hypercase/go/b.json: " + untestedWhy)
 	r = s.update("tr-owns-looped")
 	s.passes(r)
 	s.contains(r, loggedB)
@@ -1105,7 +1105,7 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 	s.contains(r, loggedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("tr-owns-looped")
-	s.fails(r, refusedB, untestedRefusal("c/testdata/hypercase.json"))
+	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c.json"))
 	s.lacks(r, "is owned by no package")
 	s.done()
 }
@@ -1127,7 +1127,7 @@ func TestPerturbationListedUntested(t *testing.T) {
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("root-only")
-	s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
 	s.lacks(r, "is owned by no package", "no registry claims", "lists a perturbation")
 	s.done()
 }
@@ -1147,7 +1147,7 @@ func TestPerturbationOwnerDropped(t *testing.T) {
 	s.passes(s.normal("tr-owns-looped"))
 
 	// b drops upper from Own, and runs no update.
-	s.fails(s.run("b", "tr-b", false), "b/testdata/hypercase.json differs from what the package registers (-committed +registered):",
+	s.fails(s.run("b", "tr-b", false), "testdata/hypercase/go/b.json differs from what the package registers (-committed +registered):",
 		"-           \"owned\": true\n+           \"owned\": false",
 		"Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.")
 	s.passes(s.normal("tr-owns-looped"))

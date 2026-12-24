@@ -173,7 +173,7 @@ func TestFindUsage(t *testing.T) {
 	}
 	// find fails as view does, saying so in view's words, which name the
 	// view: a known gap, hypercase#230.
-	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry records the corpus root step11/nope at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it\n")
+	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry is in step11/nope/testdata/hypercase/ at the working tree.\nName a corpus root with --root, relative to the current directory, or run the view inside one\n")
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"find", "negative"}, "hypercase find: git rev-parse: fatal: not a git repository")
 }

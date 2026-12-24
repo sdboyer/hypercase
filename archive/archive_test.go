@@ -458,3 +458,37 @@ func TestParseProperties(t *testing.T) {
 		}
 	}
 }
+
+// TestIsTempOf: the temp file WriteFile makes for a file is that file's,
+// and no other file's in the directory: not that of a file whose name
+// starts with the first's, nor one whose name is the first's and more.
+func TestIsTempOf(t *testing.T) {
+	dir := t.TempDir()
+	var temp string
+	hooks.AfterTemp = func(tmp string) error {
+		temp = tmp
+		return errors.New("stop")
+	}
+	err := WriteFile(filepath.Join(dir, "a.json"), []byte("{}\n"))
+	hooks.AfterTemp = nil
+	if err == nil || temp == "" {
+		t.Fatalf("WriteFile = %v, and the hook saw %q", err, temp)
+	}
+	for _, tt := range []struct {
+		name, file string
+		want       bool
+	}{
+		{temp, "a.json", true},
+		{filepath.Base(temp), "a.json", true},
+		{temp, "b.json", false},
+		{temp, "a.jso", false},
+		{".hypercase-tmp-a.json-b.json-123", "a.json", false},
+		{".hypercase-tmp-a.json-b.json-123", "a.json-b.json", true},
+		{".hypercase-tmp-a.json-", "a.json", false},
+		{"a.json", "a.json", false},
+	} {
+		if got := IsTempOf(tt.name, tt.file); got != tt.want {
+			t.Errorf("IsTempOf(%q, %q) = %t, want %t", tt.name, tt.file, got, tt.want)
+		}
+	}
+}

@@ -634,9 +634,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the package registered no decl.Project. Register the project, with its UpdateVar, from an init function.", "a package that registers no project"},
 		{"Errorf", "%s is set to %q. Set it to 1 to run an update, or unset it.", "an update variable set to other than 1"},
 		{"Errorf", "finding the package's directory: %v", "the package's directory, which can't be found"},
-		{"Errorf", "%v: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the module it lies in, so none of them would find the package's registry. Move the corpus root out of the module at %s, or move the package into that module.", "a corpus root inside a module nested in the package's"},
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
 		{"Errorf", "%v, so no run of it would compare the package's registry with what the package registers. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
+		{"Errorf", "the package's path from %s is %v, so no registry is named for it. The run writes nothing. Rename the package's directory.", "a package whose path from the corpus root names no registry's file"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {
@@ -672,9 +672,10 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the cross-check %s has no description. Add one: it says what the cross-check's tests have in common, in prose.", "a cross-check with no description"},
 		{"Errorf", "the hypothesis %s's predicate has no description. Add one: it says how the predicate classifies an input, in prose.", "a predicate with no description"},
 	},
-	"runner.refuseOther": {
-		{"Errorf", "%s can't be read: %v. The run can't tell which language's hypercase wrote it, so it writes nothing. If it is the package's own registry, damaged, delete it, then run %s to write it again.", "a registry, where the package's would go, whose head can't be read"},
-		{"Errorf", "%s is a %s registry, and a directory has one language's registry, so the run writes nothing. Move the package, or the %s harness, to a directory of its own.", "a registry another language wrote, where the package's would go"},
+	"runner.findRoot": {
+		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "a symbolic link in place of the corpus root's testdata/, through which a normal run finds no testdata/hypercase/, as walk.LinkReason words it"},
+		{"Errorf", "the run can't find %s, which the package passes to hypercase.Root: it looked for the directory %s, from the module root, and none is there, so it writes nothing. %s Make the directory, or pass hypercase.Root the corpus root's path from the module root.", "an update's corpus root, whose directory isn't there"},
+		{"Errorf", "the run can't find %s: it looked for %s/, from the module root, the directory of the corpus root's registries, and none is there. %s If the corpus root is new, run %s to write the package's registry there.", "a normal run's corpus root, which has no testdata/hypercase/"},
 	},
 	"runner.checkRegistry": {
 		{"Errorf", "reading %s: %v", "the package's directory, which can't be read"},
@@ -737,10 +738,10 @@ var messageSites = map[string][]messageSite{
 	"runner.refuseRegistries": {
 		{"Logf", "The update fails on none of the disagreements of the registries of %s: %s The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...", "the disagreements of the corpus root's registries, in an update, which fails on none of them"},
 		{"Errorf", "the registries of %s disagree: %s %s", "a disagreement of the corpus root's registries, as registry.Declare words it, with how to end it, before any case runs"},
-		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found or read, before any case runs"},
+		{"Errorf", "reading the registries of %s: %v", "the corpus root's registries, which can't be read, before any case runs"},
 		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
-		{"Errorf", "%s is a registry, and %v. Delete it, or restore the package's tests.", "a registry of the corpus root in a package with no tests, before any case runs"},
-		{"Errorf", "%s can't be read: %v, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.", "a registry whose head can't be read, so its corpus root can't be told, before any case runs"},
+		{"Errorf", "%s is a registry, and %v. Delete it, or restore its harness's tests.", "a registry of the corpus root whose harness has no tests, before any case runs"},
+		{"Errorf", "%s can't be read: %v, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.", "a registry no update writes, by its place, its name or its head, before any case runs"},
 		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
 	},
 	"runner.requireRootCheck": {

@@ -1,4 +1,4 @@
-# the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet
+# the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # corp-a
     The root-package check for the corpus root corp runs in normal runs, so it runs after the update: go test ./...
     the suite echo applies to no input: its corpus, corp/testdata/script/, holds no archive whose cases run.
@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # corp-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-# a normal run, with no corp/testdata/
+# a normal run, with no corp/testdata/script/
 $ go test  # corp-a
     the suite echo applies to no input: its corpus, corp/testdata/script/, holds no archive whose cases run.
         A suite that applies to no input checks nothing. Add an input it applies to.

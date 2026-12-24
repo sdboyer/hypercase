@@ -1168,17 +1168,15 @@ whether the project supplies `Codes`, stays `false`, `evaluate`'s
 stays empty, until step 8. `properties`, the facts its hypotheses classify
 inputs by, stays empty until step 12:
 
-<!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
+<!-- source: walkthrough/sheets/step05/testdata/hypercase/go/..json -->
 ```json
 {
   "format": 18,
-  "lang": "go",
-  "harness": "step05",
+  "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
-  "corpusRoot": "step05",
   "rootPackage": true,
   "codes": false,
   "positions": true,

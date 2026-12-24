@@ -163,14 +163,17 @@ func Use(converters ...any) Option {
 	}}
 }
 
-// Root is the option that passes the package's corpus root, as a slash
-// path relative to the module root that [fs.ValidPath] accepts, such as
-// tutorial/step03: no element of it is empty, . or .., so it has no slash
-// at either end. Without it, the corpus root is the module root. Corpora live under the corpus root, at
+// Root is the option that passes the package's corpus root, as a clean
+// slash path relative to the module root, such as tutorial/step03, or ..
+// for the directory above it: no name of it is empty or ., and each ..
+// comes first, so it has no slash at either end. Without it, the corpus
+// root is the module root. Corpora live under the corpus root, at
 // testdata/<corpus>/, and every package over one corpus root shares its
-// archives. The corpus root lies in the package's module: [Test] refuses
-// one inside a module nested in it, as the report, the view and hypercase
-// strip read a corpus root's registries in the module it lies in.
+// archives. Its registries live there too, at testdata/hypercase/, where
+// each command finds the corpus root. A corpus root outside the module
+// lets a project keep each language's code in a directory of its own. A
+// module download has no files outside its module, so [Test] run from
+// one finds no such corpus root, and fails.
 func Root(dir string) Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootSet {
@@ -178,7 +181,7 @@ func Root(dir string) Option {
 		}
 		c, err := introot.ParseCorpusRoot(dir)
 		if err != nil {
-			refuse(fmt.Sprintf("hypercase.Root was given %q, which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.", dir))
+			refuse(fmt.Sprintf("hypercase.Root was given %q, which is not a clean slash path relative to the module root, such as walkthrough/step05, or .. for the directory above it. Pass the corpus root's path.", dir))
 		}
 		r.root, r.rootSet = c, true
 	}}
@@ -266,9 +269,9 @@ func (r *registrations) addTest(c *aTest) {
 	case c.corpus != "" && !validName(c.corpus):
 		refuse(fmt.Sprintf("the suite %s names the corpus %q, which breaks the naming rule: %s. Rename the corpus's directory.", c.name, c.corpus, nameRule))
 	// The corpus follows the naming rule, as the case before checked, so
-	// one archive.ValidCorpusDir refuses is the reserved one.
+	// one archive.ValidCorpusDir refuses is a reserved one.
 	case c.corpus != "" && !archive.ValidCorpusDir(c.corpus):
-		refuse(fmt.Sprintf("the suite %s names the corpus %s, a name reserved for the findings of corpus checks. Name another directory.", c.name, c.corpus))
+		refuse(fmt.Sprintf("the suite %s names the corpus %s, a name reserved for %s. Name another directory.", c.name, c.corpus, archive.ReservedFor(c.corpus)))
 	}
 	for _, t := range r.types {
 		if c.corpus != "" && t.dir == c.corpus {
@@ -412,9 +415,9 @@ func (r *registrations) addType(e *erase.Type) {
 	case !validName(t.dir):
 		refuse(fmt.Sprintf("the corpus type %s declares the directory %q, which breaks the naming rule: %s. Rename the directory.", t.goType, t.dir, nameRule))
 	// The directory follows the naming rule, as the case before checked,
-	// so one archive.ValidCorpusDir refuses is the reserved one.
+	// so one archive.ValidCorpusDir refuses is a reserved one.
 	case !archive.ValidCorpusDir(t.dir):
-		refuse(fmt.Sprintf("the corpus type %s declares the directory %s, a name reserved for the findings of corpus checks. Name another directory.", t.goType, t.dir))
+		refuse(fmt.Sprintf("the corpus type %s declares the directory %s, a name reserved for %s. Name another directory.", t.goType, t.dir, archive.ReservedFor(t.dir)))
 	}
 	for _, o := range r.types {
 		switch {

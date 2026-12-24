@@ -1,5 +1,5 @@
 $ go test  # has-unregistered
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
             "codes": false,
             "positions": true,
             "issueLinks": [],
@@ -73,7 +73,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # has-unregistered
 FAIL
 [exit 1]
 $ go test  # has-other-description
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
             "codes": false,
             "positions": true,
             "issueLinks": [],
@@ -119,7 +119,7 @@ $ go test  # has-other-description
 FAIL
 [exit 1]
 $ go test  # has-registered-later
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
             "codes": false,
             "positions": true,
             "issueLinks": [],

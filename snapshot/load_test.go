@@ -12,7 +12,6 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
-	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -95,7 +94,7 @@ func TestRelativePath(t *testing.T) {
 func TestTestdataCorpus(t *testing.T) {
 	typ := decl.Type[Sheet]{Dir: "testdata", Description: sheetType.Description}
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: typ.Dir}}}, true)
+	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: typ.Dir}}}, true)
 	corp := corpusIn(t, mod, "corp")
 	path := filepath.Join(corp.Dir(), "testdata", "testdata", "twice.txtar")
 	writeFile(t, path, twice(t))

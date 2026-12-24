@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -18,11 +19,10 @@ import (
 // one corpus root.
 const rust = "rust"
 
-// declaredTree is a module whose corpus root, the module root, has five
-// registries, in packages whose order as root.Packages walks them is .,
-// a, a-b, r and z, where a path sort would put a-b before a: four in Go
-// and one, r's, in Rust. A sixth records another corpus root. Each is in a
-// package with a _test.go file.
+// declaredTree is a corpus root with five registries, of harnesses whose
+// order, as root.CompareHarness orders them, is ., a, a-b, r and z, where a
+// sort of their files' names would put a-b before a: four in Go and one,
+// r's, in Rust. Each harness has a _test.go file.
 //
 //   - . owns the suite calc and the converter parse over the sheet corpus,
 //     and the perturbation upper in Go, and lists the flaw circular and the
@@ -36,7 +36,7 @@ const rust = "rust"
 //     grid's perturbation upper.
 //   - z declares the corpus loose, of a suite over the raw input view.
 type declaredTree struct {
-	dot, a, ab, r, z, other Registry
+	dot, a, ab, r, z Registry
 }
 
 func newDeclaredTree() *declaredTree {
@@ -60,10 +60,10 @@ func newDeclaredTree() *declaredTree {
 	fromCSV.Corpora, fromCSV.Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 	calc := Suite{Name: "calc", Description: "Runs calc.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"},
 		Paths: []Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: stdout}
-	base := func(l, dir string) Registry {
-		return Registry{Lang: l, Harness: pkgAt(dir), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: root.ModuleRoot(), Checks: []Check{}}
+	base := func(dir string) Registry {
+		return Registry{Harness: harnessAt(dir), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", Checks: []Check{}}
 	}
-	tr := &declaredTree{dot: base(lang.Go, "."), a: base(lang.Go, "a"), ab: base(lang.Go, "a-b"), r: base(rust, "r"), z: base(lang.Go, "z"), other: base(lang.Go, "other")}
+	tr := &declaredTree{dot: base("."), a: base("a"), ab: base("a-b"), r: base("r"), z: base("z")}
 	tr.dot.RootPackage = true
 	tr.dot.Flaws = []Flaw{{Name: "circular", Description: "A loop."}}
 	tr.dot.Properties = []Property{{Name: "loops", Description: "It loops."}}
@@ -83,34 +83,24 @@ func newDeclaredTree() *declaredTree {
 	tr.r.Suites = []Suite{rustCalc}
 	tr.z.Suites = []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
 		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: stdout}}
-	tr.other.CorpusRoot = mustCorpusRoot("other")
 	return tr
 }
 
-func mustCorpusRoot(s string) root.CorpusRoot {
-	r, err := root.ParseCorpusRoot(s)
-	if err != nil {
-		panic(err)
-	}
-	return r
-}
-
-// fsys returns the tree's module.
+// fsys returns the tree, whose root is the corpus root.
 func (tr *declaredTree) fsys() fstest.MapFS {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
-	fsys := fstest.MapFS{"go.mod": {Data: []byte("module example.com/m\n")}}
-	for dir, r := range map[string]Registry{".": tr.dot, "a": tr.a, "a-b": tr.ab, "r": tr.r, "z": tr.z, "other": tr.other} {
-		pre := ""
-		if dir != "." {
-			pre = dir + "/"
-		}
-		fsys[pre+"x_test.go"] = test
-		fsys[pre+"testdata/"+Name] = &fstest.MapFile{Data: r.Marshal()}
+	fsys := fstest.MapFS{}
+	for _, g := range []struct {
+		lang string
+		r    Registry
+	}{{lang.Go, tr.dot}, {lang.Go, tr.a}, {lang.Go, tr.ab}, {rust, tr.r}, {lang.Go, tr.z}} {
+		fsys[path.Join(g.r.Harness.Dir(), "x_test.go")] = test
+		fsys[PathOf(g.lang, g.r.Harness)] = &fstest.MapFile{Data: g.r.Marshal()}
 	}
 	return fsys
 }
 
-func dirsOf(ps []root.Pkg) []string {
+func dirsOf(ps []root.Harness) []string {
 	out := []string{}
 	for _, p := range ps {
 		out = append(out, p.Dir())
@@ -118,31 +108,31 @@ func dirsOf(ps []root.Pkg) []string {
 	return out
 }
 
-// TestDeclare: the registries of a corpus root merge into one Declared,
-// in one order: the registries, and the packages of each entry, in their
-// packages' order, as root.Packages walks them, and every other list
-// sorted by its key. A test is keyed by its name and the language of its
-// registry, so a Go suite and a Rust suite of one name are two tests, and
-// a perturbation's variant is keyed by language too, as
-// perturbation/upper/rust. The Rust registry declares a corpus directory
-// of its own: a Go and a Rust registry that declare one directory
-// disagree on its type (TestDeclareDisagreements). A converter that
-// packages only use takes its entry from its first user, and runs over
-// every user's corpora, by every user's paths.
+// TestDeclare: the registries of a corpus root merge into one Declared, in
+// one order: the registries, and the harnesses of each entry, in their
+// harnesses' order, as root.CompareHarness orders them, and every other
+// list sorted by its key. A test is keyed by its name and the language of
+// its registry, so a Go suite and a Rust suite of one name are two tests,
+// and a perturbation's variant is keyed by language too, as
+// perturbation/upper/rust. The Rust registry declares a corpus directory of
+// its own: a Go and a Rust registry that declare one directory disagree on
+// its type (TestDeclareDisagreements). A converter that packages only use
+// takes its entry from its first user, and runs over every user's corpora,
+// by every user's paths.
 func TestDeclare(t *testing.T) {
-	d, err := ReadDeclared(newDeclaredTree().fsys(), root.ModuleRoot())
+	d, err := ReadDeclared(newDeclaredTree().fsys(), ".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var regs []string
 	for _, g := range d.Regs {
-		regs = append(regs, g.Package.Dir())
+		regs = append(regs, g.Lang+" "+g.Package.Dir())
 	}
-	if want := []string{".", "a", "a-b", "r", "z"}; !slices.Equal(regs, want) {
+	if want := []string{"go .", "go a", "go a-b", "rust r", "go z"}; !slices.Equal(regs, want) {
 		t.Errorf("the registries are those of %q, want %q", regs, want)
 	}
-	if d.UpdateVar != "M_UPDATE_GOLDEN" || d.Root != root.ModuleRoot() || len(d.Others) != 1 || d.Others[0].String() != "other" {
-		t.Errorf("the update variable is %q, the root %s and the others %v", d.UpdateVar, d.Root, d.Others)
+	if d.UpdateVar != "M_UPDATE_GOLDEN" {
+		t.Errorf("the update variable is %q", d.UpdateVar)
 	}
 
 	var flaws []string
@@ -275,7 +265,7 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.a.UpdateVar, tr.z.UpdateVar = "A_UPDATE", "A_UPDATE"
 			tr.dot.Flaws[0].Description = "Another loop."
 		}, []string{
-			"they record different update variables: A_UPDATE, in a/testdata/hypercase.json and z/testdata/hypercase.json; M_UPDATE_GOLDEN, in testdata/hypercase.json, a-b/testdata/hypercase.json and r/testdata/hypercase.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
+			"they record different update variables: A_UPDATE, in testdata/hypercase/go/a.json and testdata/hypercase/go/z.json; M_UPDATE_GOLDEN, in testdata/hypercase/go/..json, testdata/hypercase/go/a-b.json and testdata/hypercase/rust/r.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
 		}},
 		// Where no registry records an update variable, the fix names the
 		// project's update, with no command, as strip does.
@@ -376,7 +366,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
 			tr := newDeclaredTree()
 			tt.edit(tr)
-			d, err := ReadDeclared(tr.fsys(), root.ModuleRoot())
+			d, err := ReadDeclared(tr.fsys(), ".")
 			var es Disagreements
 			if d != nil || !errors.As(err, &es) {
 				t.Fatalf("ReadDeclared gave %v and the error %v, want the disagreements alone", d, err)

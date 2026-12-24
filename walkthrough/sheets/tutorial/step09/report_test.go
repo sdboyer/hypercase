@@ -13,7 +13,7 @@ var step = reporttest.Step{
 	Dir:       "tutorial/step09",
 	UpdateVar: tutorial.Project.UpdateVar,
 	Read: []string{
-		"tutorial/step09/testdata/hypercase.json",
+		"tutorial/step09/testdata/hypercase/go/..json",
 		":(glob)tutorial/step09/*_test.go",
 		":(glob)tutorial/step09/testdata/*/*.txtar",
 	},
@@ -49,8 +49,8 @@ func TestCommit(t *testing.T) {
 		"go.mod",
 		"sheet/sheet.go",
 		"tutorial/step09/evaluate_test.go",
-		"tutorial/step09/testdata/hypercase.json",
+		"tutorial/step09/testdata/hypercase/go/..json",
 		"tutorial/step09/testdata/report.txt",
 		"tutorial/step09/testdata/sheet/negative.txtar",
-	}, "go.mod\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n")
+	}, "go.mod\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/hypercase/go/..json\ntutorial/step09/testdata/sheet/negative.txtar\n")
 }

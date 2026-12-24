@@ -23,7 +23,9 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
@@ -599,7 +601,7 @@ func TestViews(t *testing.T) {
 		name := fmt.Sprintf("step%02d.html", k+1)
 		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
 		frames := p.find(func(n *node) bool { return n.name == "iframe" })
-		if !exists(t, filepath.Join(dir, "testdata", "hypercase.json")) {
+		if !exists(t, filepath.Join(dir, "testdata", "hypercase")) {
 			if len(frames) > 0 || p.byID("view") != nil {
 				t.Errorf("%s has a view, though %s has no corpus root", name, stepDir(k))
 			}
@@ -781,7 +783,7 @@ func TestFreshNames(t *testing.T) {
 // from 0, or nil where it has none.
 func stepRegistry(t *testing.T, k int) *registry.Registry {
 	t.Helper()
-	name := filepath.Join(root, filepath.FromSlash(stepDir(k)), "testdata", registry.Name)
+	name := filepath.Join(root, filepath.FromSlash(stepDir(k)), filepath.FromSlash(registry.PathOf(lang.Go, introot.RootHarness())))
 	if !exists(t, name) {
 		return nil
 	}

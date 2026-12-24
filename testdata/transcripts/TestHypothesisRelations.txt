@@ -17,7 +17,7 @@ $ go test  # hyp-no-descriptions
         Add one: it says what the hypothesis claims, in prose.
     the hypothesis circular's predicate has no description.
         Add one: it says how the predicate classifies an input, in prose.
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
             "properties": [
               {
                 "name": "circular",

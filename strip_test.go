@@ -296,17 +296,16 @@ func TestStripRootCheckVia(t *testing.T) {
 
 // viaDisputed sets up TestStripRootCheckViaFileDisagree and
 // TestStripRootCheckViaUntested: a via/parse/go/… in parse's case, which a
-// gap marks, as in TestStripRootCheckVia, and a registry at reg, a
-// copy of ./b's that records its own package as its harness's directory,
-// and parse, which ./b uses, as a file converter, where the root package,
-// its owner, records none. One registry that says parse is a file
-// converter is enough for strip to read the via/ as part of the marked
-// case, and leave it.
+// gap marks, as in TestStripRootCheckVia, and a registry at reg, a copy of
+// ./b's that records the harness its file's name gives, and parse, which
+// ./b uses, as a file converter, where the root package, its owner, records
+// none. One registry that says parse is a file converter is enough for
+// strip to read the via/ as part of the marked case, and leave it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
 	s.settle(stripModule...)
-	const b = "b/testdata/hypercase.json"
+	const b = "testdata/hypercase/go/b.json"
 	g, err := registry.Parse(s.read(b))
 	if err != nil {
 		t.Fatal(err)
@@ -316,10 +315,12 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 		t.Fatalf("%s records no parse that b uses and that is no file converter:\n%s", b, s.read(b))
 	}
 	g.Converters[i].File = true
-	if g.Harness, err = introot.ParsePkg(path.Dir(path.Dir(reg))); err != nil {
-		t.Fatal(err)
+	h, ok := introot.HarnessOfFile(path.Base(reg))
+	if !ok {
+		t.Fatalf("%s is no registry's file", reg)
 	}
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording its own package and parse as a file converter")
+	g.Harness = h
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording the harness its name gives and parse as a file converter")
 	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/go/quote/A1", "3\n", "out/"))
 	return s
 }
@@ -363,15 +364,15 @@ var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", la
 // in gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "b/testdata/hypercase.json", false)
+	s := viaDisputed(t, "testdata/hypercase/go/b.json", false)
 	const claims = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
-	const disagree = "the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
+	const disagree = "disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
 	r := s.normal("strip-a")
-	s.fails(r, disagree)
+	s.fails(r, "the registries of the module-root corpus "+disagree)
 	s.lacks(r, "no registry claims", "remove the gap")
 	before := s.snapshot()
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "hypercase strip: "+disagree, "Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/go again.")
+	s.fails(r, "hypercase strip: the registries of the corpus root . "+disagree, "Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/go again.")
 	s.unchanged(before)
 
 	s.note("run the update, as the disagreement says")
@@ -404,7 +405,7 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 // leaves the check passing.
 func TestStripRootCheckViaUntested(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "c/testdata/hypercase.json", true)
+	s := viaDisputed(t, "testdata/hypercase/go/c.json", true)
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/go/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
 		claims      = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
@@ -412,13 +413,13 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	)
 	gaps := map[string]string{"gaps": viaGaps, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
-	s.fails(r, untestedRefusal("c/testdata/hypercase.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/c.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "c/testdata/hypercase.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
+	s.fails(r, "testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. Nothing was removed.")
 	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
-	s.remove("c/testdata/hypercase.json", "delete c's registry, as its failure says")
+	s.remove("testdata/hypercase/go/c.json", "delete c's registry, as its failure says")
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
 	s.lacks(r, "remove the gap")
@@ -448,44 +449,6 @@ func (s *sandbox) printedStrip(r result, flag ...string) []string {
 	}
 	s.t.Fatalf("no message says to run hypercase strip %s at the module root:\n%s", strings.Join(flag, " "), r.out)
 	return nil
-}
-
-// TestStripRootCheckNamesRoot: the module root's registry is stale, and
-// records another corpus root, step09, whose archive holds the same
-// out/nobody/go/… as the module-root corpus's. A strip at the module root
-// with no --root reads that registry, and strips step09. So the
-// root-package check's strip command names the module-root corpus with
-// --root: run as printed, it strips that corpus's sections, and leaves
-// step09's.
-func TestStripRootCheckNamesRoot(t *testing.T) {
-	t.Parallel()
-	s := newSandbox(t, "strip")
-	s.settle(stripModule...)
-	const (
-		reg     = "testdata/hypercase.json"
-		step09  = "step09/" + prices
-		section = "out/nobody/go/outcome"
-	)
-	g, err := registry.Parse(s.read(reg))
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.CorpusRoot = mustRoot("step09")
-	s.write(reg, g.Marshal(), "the module root's registry, recording another corpus root, step09")
-	s.write(step09, s.read(prices), "a copy of prices under step09")
-	for _, p := range []string{prices, step09} {
-		s.edit(p, "a removed test's outcome", insert(section, "passed\n", "out/parse/go/"))
-	}
-	r := s.normal("strip-a")
-	s.fails(r, "testdata/export/prices.txtar: no registry claims out/nobody/go/outcome: no go test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip ")
-	s.passes(s.strip(s.printedStrip(r, "--test", archive.NewTestID("nobody", lang.Go).String())...))
-	if _, ok := archive.Parse(s.read(prices)).Section(section); ok {
-		t.Errorf("the printed strip left %s in %s:\n%s", section, prices, s.read(prices))
-	}
-	if _, ok := archive.Parse(s.read(step09)).Section(section); !ok {
-		t.Errorf("the printed strip removed %s from %s, under the corpus root the registry records:\n%s", section, step09, s.read(step09))
-	}
-	s.done()
 }
 
 // TestStripRootCheckRefusedName: sections of tests whose names break the
@@ -743,7 +706,7 @@ func TestUpdateLinks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const reg = "testdata/hypercase.json"
+	const reg = "testdata/hypercase/go/..json"
 	settled, settledReg := s.read(prices), s.read(reg)
 	staleA, staleB := archive.Parse(settled), archive.Parse(settled)
 	move("out/parse/go/outcome", "out/import/go/")(staleA)
@@ -805,19 +768,19 @@ func TestUpdateLinks(t *testing.T) {
 	s.done()
 }
 
-// TestUpdateLinkOtherRoot: a registry in a package with no tests, c,
-// records another corpus root, testdata/export, a corpus's directory of
-// the module-root corpus. The root-package check leaves that directory to
-// that root's check, which no package runs, but a run refuses a symbolic
-// link in a corpus's directory it reads, so a normal run fails on one in
-// place of an archive there. The update's walk skips no other corpus
-// root, so the update refuses the link too and writes nothing, where it
-// would write the archive in the link's place.
+// TestUpdateLinkOtherRoot: testdata/export, a corpus's directory of the
+// module-root corpus, is a corpus root too, with a testdata/hypercase/ of
+// its own. The root-package check leaves that directory to that root's
+// check, which no package runs, but a run refuses a symbolic link in a
+// corpus's directory it reads, so a normal run fails on one in place of
+// an archive there. The update's walk passes over no other corpus root,
+// so the update refuses the link too and writes nothing, where it would
+// write the archive in the link's place.
 func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("c/testdata/hypercase.json", registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("testdata/export")}.Marshal(), "a registry of another corpus root, testdata/export, in a package with no tests")
+	s.write("testdata/export/testdata/hypercase/go/..json", registry.Registry{Harness: introot.RootHarness(), TestFiles: []string{introot.TestFiles}}.Marshal(), "a registry of testdata/export's own harness, which has no tests, so testdata/export is a corpus root")
 	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()
@@ -832,15 +795,16 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	s.done()
 }
 
-// TestUpdateLinkInnerRoot: the update's walk skips no other corpus root,
-// so it refuses a symbolic link inside a nested corpus root's directory,
-// outside that root's own testdata/, where no normal run reports one: the
-// module-root corpus's check leaves the directory to that root's check,
-// which reads only its testdata/. That is strict on purpose. The walk
-// can't tell a corpus root a package checks from one a stray registry
-// records, where it would miss a link a write goes through
-// (TestUpdateLinkOtherRoot), so it skips neither. The nested root's own
-// update walks only its testdata/, and passes.
+// TestUpdateLinkInnerRoot: the update's walk passes over no other corpus
+// root, so it refuses a symbolic link inside a nested corpus root's
+// directory, outside that root's own testdata/, where no normal run
+// reports one: the module-root corpus's check leaves the directory to
+// that root's check, which reads only its testdata/. That is strict on
+// purpose. The walk doesn't tell a corpus root a package checks from a
+// corpus's directory that is a corpus root too, where it would miss a
+// link a write goes through (TestUpdateLinkOtherRoot), so it passes over
+// neither. The nested root's own update walks only its testdata/, and
+// passes.
 func TestUpdateLinkInnerRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -911,13 +875,4 @@ func TestGoModInCorpusDir(t *testing.T) {
 	s.contains(r, "hypercase strip: testdata/export/go.mod is no archive a run reads: an archive's file name ends in .txtar, and go.mod doesn't. Nothing was removed.")
 	s.unchanged(before)
 	s.done()
-}
-
-// mustRoot is the corpus root s, which the test states.
-func mustRoot(s string) introot.CorpusRoot {
-	c, err := introot.ParseCorpusRoot(s)
-	if err != nil {
-		panic(err)
-	}
-	return c
 }

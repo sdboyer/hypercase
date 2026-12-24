@@ -15,7 +15,11 @@ panic: hypercase: the converter name "Parse" breaks the naming rule: lowercase A
 [stack]
 [exit 2]
 $ go test  # checks-dir
-panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory.
+panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.
+[stack]
+[exit 2]
+$ go test  # hypercase-dir
+panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory.
 [stack]
 [exit 2]
 $ go test  # type-twice
@@ -67,10 +71,10 @@ panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the pa
 [stack]
 [exit 2]
 $ go test  # converter-txt
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+              "[^._]*_test.go"
             ],
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
-            "corpusRoot": ".",
         -   "rootPackage": true,
         +   "rootPackage": false,
             "codes": false,

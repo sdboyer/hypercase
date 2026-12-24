@@ -279,11 +279,12 @@ func TestRewriteJudgesWhatItRead(t *testing.T) {
 // TestRewriteDuringUpdate: while the variable the project's UpdateVar
 // names is set, RewriteInputs fails, naming it, takes no lock, and leaves
 // the archive byte-identical. With it unset, the same call replaces the
-// section, with no registry under the corpus root. A project with no
+// section, and writes no registry. A project with no
 // UpdateVar fails, and the archive is byte-identical.
 func TestRewriteDuringUpdate(t *testing.T) {
 	corp, path := corpus(t)
 	before := readFile(t, path)
+	registries := dirs(t, filepath.Join(corp.Dir(), "testdata", "hypercase"))
 	var steps []string
 	hooks.Modify = func(step string) { steps = append(steps, step) }
 	defer func() { hooks.Modify = nil }()
@@ -304,8 +305,8 @@ func TestRewriteDuringUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, path, replaced(t, "in/sheet/B1", "3\n", "4\n"))
-	for _, reg := range []string{"hypercase.json", filepath.Join("sheet", "hypercase.json")} {
-		absent(t, filepath.Join(corp.Dir(), "testdata", reg))
+	if got := dirs(t, filepath.Join(corp.Dir(), "testdata", "hypercase")); !slices.Equal(got, registries) {
+		t.Errorf("RewriteInputs left the registries %q, not %q", got, registries)
 	}
 }
 

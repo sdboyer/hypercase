@@ -46,9 +46,8 @@ func twice(t *testing.T) []byte {
 	return data
 }
 
-// newModule makes a module whose root package's registry records the
-// corpus root corp and declares the corpus type sheet, and returns the
-// module root.
+// newModule makes a module whose root package's registry, over the corpus
+// root corp, declares the corpus type sheet, and returns the module root.
 func newModule(t *testing.T) string {
 	t.Helper()
 	mod := newBareModule(t)
@@ -68,31 +67,37 @@ func newBareModule(t *testing.T) string {
 // registry, so that what the registry records is tested.
 const testFile = "corpus_test.go"
 
-// writeRegistry writes, in the package directory pkg, a registry that
-// records the corpus root rel and declares the corpus type sheet, and the
-// package's _test.go file.
+// writeRegistry writes the registry of the package directory pkg over
+// the corpus root rel, a slash path from the package's module root, which
+// declares the corpus type sheet, and the package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot(rel), Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	writeRegistryOf(t, pkg, rel, registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
 }
 
-// writeRegistryOf writes g as the registry of the package directory pkg,
-// recording pkg as its harness's directory and Go's test file pattern, with
-// the package's _test.go file when tested is set.
-func writeRegistryOf(t *testing.T, pkg string, g registry.Registry, tested bool) {
+// writeRegistryOf writes g as the Go registry of the package directory
+// pkg over the corpus root rel, a slash path from the package's module
+// root, where the package's run writes it, recording pkg's path from the
+// corpus root as its harness's directory and Go's test file pattern, with
+// the package's _test.go file when tested is set. It returns the
+// registry's path.
+func writeRegistryOf(t *testing.T, pkg, rel string, g registry.Registry, tested bool) string {
 	t.Helper()
 	mod, err := introot.Module(pkg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Harness, err = introot.ParsePkg(introot.Rel(mod, pkg)); err != nil {
+	corpusRoot := filepath.Join(mod, filepath.FromSlash(rel))
+	if g.Harness, err = introot.ParseHarness(introot.Rel(corpusRoot, pkg)); err != nil {
 		t.Fatal(err)
 	}
 	g.TestFiles = []string{introot.TestFiles}
-	writeFile(t, filepath.Join(pkg, "testdata", registry.Name), g.Marshal())
+	p := filepath.Join(corpusRoot, filepath.FromSlash(registry.PathOf(lang.Go, g.Harness)))
+	writeFile(t, p, g.Marshal())
 	if tested {
 		writeFile(t, filepath.Join(pkg, testFile), []byte("package corpus\n"))
 	}
+	return p
 }
 
 // corpusIn returns the corpus root rel of the module mod.
@@ -105,15 +110,11 @@ func corpusIn(t *testing.T, mod, rel string) root.Corpus {
 	return c
 }
 
-// newCorpus makes a module holding the empty corpus root corp, and
-// returns that root.
+// newCorpus makes a module with the corpus root corp, and no input in it,
+// and returns that root.
 func newCorpus(t *testing.T) root.Corpus {
 	t.Helper()
-	mod := newModule(t)
-	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return corpusIn(t, mod, "corp")
+	return corpusIn(t, newModule(t), "corp")
 }
 
 // corpus makes a corpus root holding twice, and returns the root and the
@@ -216,13 +217,4 @@ func names(ss []archive.Section) []string {
 		ns = append(ns, s.Name)
 	}
 	return ns
-}
-
-// mustRoot is the corpus root s, which the test states.
-func mustRoot(s string) introot.CorpusRoot {
-	c, err := introot.ParseCorpusRoot(s)
-	if err != nil {
-		panic(err)
-	}
-	return c
 }

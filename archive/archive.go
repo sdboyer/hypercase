@@ -95,10 +95,28 @@ const ParamsTree = "params"
 // directory has it.
 const ChecksDir = "checks"
 
+// RegistriesDir is the directory name reserved for a corpus root's
+// registries, testdata/hypercase/ under the corpus root, so no corpus
+// directory has it.
+const RegistriesDir = "hypercase"
+
 // ValidCorpusDir reports whether s is a name a corpus's directory may
-// have: one the naming rule accepts, other than ChecksDir. Registration
-// refuses any other directory of a corpus type or of a suite's Corpus.
-func ValidCorpusDir(s string) bool { return ValidName(s) && s != ChecksDir }
+// have: one the naming rule accepts, other than ChecksDir and
+// RegistriesDir. Registration refuses any other directory of a corpus
+// type or of a suite's Corpus.
+func ValidCorpusDir(s string) bool {
+	return ValidName(s) && s != ChecksDir && s != RegistriesDir
+}
+
+// ReservedFor says what a reserved directory name, ChecksDir or
+// RegistriesDir, is reserved for, in a refusal of a corpus's directory of
+// that name.
+func ReservedFor(dir string) string {
+	if dir == RegistriesDir {
+		return "the corpus root's registries"
+	}
+	return "corpus checks' findings"
+}
 
 // topLevel is the closed set.
 var topLevel = map[string]bool{

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"path"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -1437,7 +1436,7 @@ func (tp topology) startCorpora() []int {
 // with their paths.
 func registryTests(t *testing.T, s *sandbox, dir string) map[string][]registry.Path {
 	t.Helper()
-	g, err := registry.Parse(s.read(path.Join(dir, "testdata/hypercase.json")))
+	g, err := registry.Parse(s.read(goRegistry(t, dir)))
 	if err != nil {
 		t.Fatal(err)
 	}

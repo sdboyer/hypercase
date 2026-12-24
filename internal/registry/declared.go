@@ -18,17 +18,14 @@ import (
 // none walking them on its own. Declare refuses registries that disagree,
 // so where two registries list one thing, they list it alike.
 //
-// Its lists are in one order: the registries, and the packages of each
-// entry, in their packages' order, as root.Packages walks them; flaws and
+// Its lists are in one order: the registries, and the harnesses of each
+// entry, in their harnesses' order, as root.CompareHarness orders them;
+// flaws and
 // properties by name; corpora by directory; tests by
 // [archive.TestID.Compare]; and a corpus's perturbations by
 // [archive.InputID.Compare]. The entries it gives are the registries' own,
 // which no reader changes.
 type Declared struct {
-	Root root.CorpusRoot
-	// Others are the corpus roots the tree's other registries record,
-	// sorted, each once.
-	Others []root.CorpusRoot
 	// UpdateVar is the project's update variable, which every registry
 	// that records one records alike, or "" where none records one.
 	UpdateVar string
@@ -54,7 +51,7 @@ type Declared struct {
 // packages whose registries list it, in their order.
 type Listed[T any] struct {
 	Entry    T
-	Packages []root.Pkg
+	Packages []root.Harness
 }
 
 // A Corpus is a corpus directory the registries declare, under the corpus
@@ -66,7 +63,7 @@ type Corpus struct {
 	// nil for the corpus of suites over the raw input view.
 	Type *Type
 	// Packages are the packages whose registries declare the directory.
-	Packages []root.Pkg
+	Packages []root.Harness
 	// Perturbations are the corpus type's perturbations, each by its
 	// variant in the language of the registries that list it: one for each
 	// language of a registry that declares the type.
@@ -81,7 +78,7 @@ type CorpusPerturbation struct {
 	Entry Perturbation
 	// Owner is the one package of its language that owns it, and writes
 	// and judges its variants' inputs.
-	Owner root.Pkg
+	Owner root.Harness
 }
 
 // A Test is a test the registries list: a suite, or a converter a package
@@ -266,11 +263,11 @@ func (es Disagreements) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// ReadDeclared reads the registries of the corpus root r from fsys, as
-// ReadSet does, and merges them, as Declare does. Its error is ReadSet's,
-// or the Disagreements Declare finds.
-func ReadDeclared(fsys fs.FS, r root.CorpusRoot) (*Declared, error) {
-	s, err := ReadSet(fsys, r)
+// ReadDeclared reads the registries of the corpus root dir, a slash path
+// in fsys, as ReadSet does, and merges them, as Declare does. Its error is
+// ReadSet's, or the Disagreements Declare finds.
+func ReadDeclared(fsys fs.FS, dir string) (*Declared, error) {
+	s, err := ReadSet(fsys, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +293,7 @@ func Declare(s *Set) (*Declared, error) {
 	if e := updateVars(s.Regs); e != nil {
 		return nil, Disagreements{e}
 	}
-	d := &Declared{Root: s.Root, Others: s.Others, Regs: s.Regs, tests: map[archive.TestID]int{}, corpora: map[string]int{}}
+	d := &Declared{Regs: s.Regs, tests: map[archive.TestID]int{}, corpora: map[string]int{}}
 	for _, g := range s.Regs {
 		if d.UpdateVar == "" {
 			d.UpdateVar = g.Registry.UpdateVar
@@ -354,7 +351,7 @@ func updateVars(regs []Reg) *Disagreement {
 // package claims, as duplicateTest words it.
 func (d *Declared) declareTests() Disagreements {
 	type claims struct {
-		suites, owners, users []root.Pkg
+		suites, owners, users []root.Harness
 		test                  Test
 	}
 	byID := map[archive.TestID]*claims{}
@@ -370,13 +367,13 @@ func (d *Declared) declareTests() Disagreements {
 		g := &d.Regs[gi]
 		r := g.Registry
 		for i := range r.Suites {
-			h := at(archive.NewTestID(r.Suites[i].Name, r.Lang))
+			h := at(archive.NewTestID(r.Suites[i].Name, g.Lang))
 			h.suites = append(h.suites, g.Package)
 			h.test.Owner, h.test.Suite = g, &r.Suites[i]
 		}
 		for i := range r.Converters {
 			l := &r.Converters[i]
-			h := at(archive.NewTestID(l.Name, r.Lang))
+			h := at(archive.NewTestID(l.Name, g.Lang))
 			if l.Owned {
 				h.owners = append(h.owners, g.Package)
 				h.test.Owner, h.test.Converter = g, l
@@ -486,7 +483,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	type entry struct {
 		words string
 		typ   *Type
-		pkgs  []root.Pkg
+		pkgs  []root.Harness
 	}
 	byDir := map[string][]*entry{} // each in the order the packages first declare it
 	type trKey struct {
@@ -494,7 +491,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 		id  archive.InputID
 	}
 	type owner struct {
-		pkg root.Pkg
+		pkg root.Harness
 		tr  Perturbation
 	}
 	owners := map[trKey][]owner{} // each perturbation a registry lists, in a language → the packages that own it
@@ -516,7 +513,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 		}
 		for _, ct := range g.Registry.Types {
 			for _, tr := range ct.Perturbations {
-				k := trKey{ct.Dir, archive.PerturbationID(tr.Name, g.Registry.Lang)}
+				k := trKey{ct.Dir, archive.PerturbationID(tr.Name, g.Lang)}
 				if _, ok := owners[k]; !ok {
 					owners[k] = nil
 				}
@@ -560,7 +557,7 @@ func (d *Declared) declareCorpora(update, stale string) Disagreements {
 				Fix:  "Give it to hypercase.Own in one package that registers its corpus type.",
 			})
 		case len(os) > 1:
-			var pkgs []root.Pkg
+			var pkgs []root.Harness
 			for _, o := range os {
 				pkgs = append(pkgs, o.pkg)
 			}
@@ -642,14 +639,14 @@ func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, descrip
 // converterFields.
 func (d *Declared) converterEntries(stale string) Disagreements {
 	type entry struct {
-		pkg root.Pkg
+		pkg root.Harness
 		l   *Converter
 	}
 	byID := map[archive.TestID][]entry{} // in the packages' order
 	for _, g := range d.Regs {
 		for i := range g.Registry.Converters {
 			l := &g.Registry.Converters[i]
-			id := archive.NewTestID(l.Name, g.Registry.Lang)
+			id := archive.NewTestID(l.Name, g.Lang)
 			byID[id] = append(byID[id], entry{g.Package, l})
 		}
 	}
@@ -727,16 +724,17 @@ func outputsEntry(outs []Output) string {
 	return strings.Join(es, ", ")
 }
 
-// pkgName names a package as go test does: ., ./format.
-func pkgName(p root.Pkg) string {
-	if p.Dir() == "." {
-		return "."
+// pkgName names a harness by its path from the corpus root, as go test
+// names a package: ., ./format, and .. and ../go for those outside it.
+func pkgName(p root.Harness) string {
+	if p.Dir() == "." || p.Up() > 0 {
+		return p.Dir()
 	}
 	return "./" + p.Dir()
 }
 
 // pkgNames names packages as pkgName does.
-func pkgNames(ps []root.Pkg) []string {
+func pkgNames(ps []root.Harness) []string {
 	out := make([]string, len(ps))
 	for i, p := range ps {
 		out[i] = pkgName(p)

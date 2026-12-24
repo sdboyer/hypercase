@@ -38,7 +38,6 @@ converters[].productFiles
 converters[].productFiles[].description
 converters[].productFiles[].inputs
 converters[].productFiles[].pattern
-corpusRoot
 flaws
 flaws[].description
 flaws[].name
@@ -47,7 +46,6 @@ harness
 issueLinks
 issueLinks[].pattern
 issueLinks[].url
-lang
 positions
 properties
 properties[].description

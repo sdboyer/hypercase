@@ -44,8 +44,8 @@ func TestOutcomes(t *testing.T) {
 	}
 	// The registry records the classifier, and that the project gives
 	// Codes.
-	s.cat("testdata/hypercase.json")
-	reg := string(s.read("testdata/hypercase.json"))
+	s.cat("testdata/hypercase/go/..json")
+	reg := string(s.read("testdata/hypercase/go/..json"))
 	for _, want := range []string{`"codes": true`, `"classifier": {`, `"name": "steered"`} {
 		if !strings.Contains(reg, want) {
 			t.Errorf("the registry doesn't hold %s:\n%s", want, reg)
@@ -887,7 +887,7 @@ func TestCheckPaths(t *testing.T) {
 	s := newSandbox(t, "two-types")
 	s.passes(s.update("two-types-paths"))
 	s.passes(s.normal("two-types-paths"))
-	const reg, findings = "testdata/hypercase.json", "testdata/checks/paths.txt"
+	const reg, findings = "testdata/hypercase/go/..json", "testdata/checks/paths.txt"
 	s.cat(findings)
 	const want = "grid format/go: through grid-parse/go\ngrid grid-parse/go: through no converter\nscript format/go: through parse/go\nscript parse/go: through no converter\n"
 	if got := string(s.read(findings)); got != want {
@@ -913,7 +913,7 @@ func TestCheckPaths(t *testing.T) {
 	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Converters = []string{"grid-parse"}
 	s.write(reg, g.Marshal(), "record format's path from script as grid-parse's, by hand")
 	s.fails(s.normal("two-types-paths"),
-		"testdata/hypercase.json differs from what the package registers (-committed +registered):",
+		"testdata/hypercase/go/..json differs from what the package registers (-committed +registered):",
 		"-             \"grid-parse\"\n+             \"parse\"",
 		"testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
 		"- script format/go: through parse/go\n+ script format/go: grid-parse/go has no case of script/a\n+ script format/go: through grid-parse/go")

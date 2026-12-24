@@ -31,7 +31,7 @@ PASS
 $ go test  # cl-no-description
     the suite echo's classifier steered has no description.
         Add one: it says what the classifier's details mean, in prose.
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 ],
                 "classifier": {
                   "name": "steered",

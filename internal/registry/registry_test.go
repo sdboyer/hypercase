@@ -18,12 +18,12 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/internal/diff"
-	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// olderData is a registry of an older format, whose head Peek reads.
+// olderData is a registry of an older format, of which Peek reads only
+// the format.
 const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
 		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}`
@@ -144,7 +144,7 @@ func TestParse(t *testing.T) {
 		}
 		if data, err := json.Marshal(noHarness); err != nil {
 			t.Fatal(err)
-		} else if _, err := Parse(data); err == nil || err.Error() != "the registry records no harness, where a registry records the directory of its package's harness, from the module root" {
+		} else if _, err := Parse(data); err == nil || err.Error() != "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root" {
 			t.Errorf("a registry without a harness, null %t: got %v", null, err)
 		}
 	}
@@ -177,16 +177,32 @@ func TestParse(t *testing.T) {
 		`{"format": 0}`,
 		`{"updateVar": "X"}`,
 		`{"format": "3"}`,
-		fmt.Sprintf(`{"format": %d, "a field this hypercase doesn't know": []}`, Format),
 		`[]`,
 	} {
 		if _, err := Parse([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
 		}
 	}
-	// A registry whose corpus root Peek reads, and that gives no format
-	// version, is no registry, and no FormatError.
-	for _, bad := range []string{`{"format": 0, "corpusRoot": "."}`, `{"format": -1, "corpusRoot": "."}`, `{"corpusRoot": "."}`} {
+	// A registry of today's format that has a key the format doesn't
+	// is no registry: its path gives its language and its corpus root, so
+	// one that records either, as older formats did, is refused.
+	for _, key := range []string{"lang", "corpusRoot", "a field this hypercase doesn't know"} {
+		var m map[string]any
+		if err := json.Unmarshal(now.Marshal(), &m); err != nil {
+			t.Fatal(err)
+		}
+		m[key] = "."
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Parse(data); err == nil || err.Error() != fmt.Sprintf("it is not a registry: json: unknown field %q", key) {
+			t.Errorf("a registry with the key %s: got %v, want it refused as no registry", key, err)
+		}
+	}
+	// A registry that gives no format version is no registry, and no
+	// FormatError, whatever else it records.
+	for _, bad := range []string{`{"format": 0, "harness": "."}`, `{"format": -1, "harness": "."}`, `{"harness": "."}`} {
 		if _, err := Parse([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
 			t.Errorf("%s: got %v, want it refused as no registry, for no format version", bad, err)
 		}
@@ -198,8 +214,8 @@ func TestParse(t *testing.T) {
 // paths and output declarations of each kind Parse checks.
 func parseNow() Registry {
 	return Registry{
-		Lang: lang.Go, Harness: pkgAt("."), TestFiles: []string{"[^._]*_test.go"},
-		UpdateVar: "X", CorpusRoot: root.ModuleRoot(), Positions: true,
+		Harness: root.RootHarness(), TestFiles: []string{"[^._]*_test.go"},
+		UpdateVar: "X", Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
 		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
@@ -238,13 +254,14 @@ func parseNow() Registry {
 	}
 }
 
-// pkgAt is the package directory dir, which root.ParsePkg accepts.
-func pkgAt(dir string) root.Pkg {
-	p, err := root.ParsePkg(dir)
+// harnessAt is the harness directory dir, which root.ParseHarness
+// accepts.
+func harnessAt(dir string) root.Harness {
+	h, err := root.ParseHarness(dir)
 	if err != nil {
 		panic(err)
 	}
-	return p
+	return h
 }
 
 // byHand are edits of parseNow's registry, read back by Parse, that the
@@ -254,22 +271,9 @@ var byHand = []struct {
 	edit func(r *Registry)
 	want string
 }{
-	{func(r *Registry) { r.Lang = "Go" }, `the registry records the language "Go", where the language of the hypercase that wrote it follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter`},
-	{func(r *Registry) { r.Lang = "" }, `the registry records the language "", where the language of the hypercase that wrote it follows the naming rule,`},
-	// Peek refuses an empty harness first, as no registry, and test file
-	// patterns the update couldn't have written, but for none at all.
-	{func(r *Registry) { r.Harness = root.Pkg{} }, `it is not a registry: the harness "" is no slash path from the module root, such as internal/registry`},
-	{func(r *Registry) { r.TestFiles = nil }, "the registry records no test file patterns, where a registry records the patterns of its harness's test files"},
-	{func(r *Registry) { r.TestFiles = []string{"../x_test.go"} }, `it is not a registry: the registry records the test file pattern "../x_test.go", where each is a slash path relative to the harness's directory, other than ., each of whose elements is a pattern in the syntax of path.Match`},
-	{func(r *Registry) { r.TestFiles = []string{"tests/"} }, `it is not a registry: the registry records the test file pattern "tests/", where`},
-	{func(r *Registry) { r.TestFiles = []string{"."} }, `it is not a registry: the registry records the test file pattern ".", where`},
-	{func(r *Registry) { r.TestFiles = []string{"tests/[a-.rs"} }, `it is not a registry: the registry records the test file pattern "tests/[a-.rs", where`},
-	// An element of a pattern is a pattern of its own, so an escaped
-	// slash is none.
-	{func(r *Registry) { r.TestFiles = []string{`a\/b_test.go`} }, `it is not a registry: the registry records the test file pattern "a\\/b_test.go", where`},
-	{func(r *Registry) { r.TestFiles = []string{"x_test.go", "x_test.go"} }, "it is not a registry: the registry records the test file pattern x_test.go twice, where it records each once"},
-	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings`},
+	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the corpus root's registries`},
 	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
+	{func(r *Registry) { r.Types[0].Dir = "hypercase" }, `the corpus type example.com/m.Sheet declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) {
 		r.Suites[0].Corpora[0], r.Suites[0].Paths[0].Corpus = "sheet/x", "sheet/x"
 	}, `the suite calc runs over the corpus "sheet/x", where a corpus's directory has a name that follows the naming rule,`},
@@ -347,7 +351,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "dae17117a971ce9011e1ea0b8b0f31971b0b68f7165b99b8df28da2646b932a6"
+const keysSum = "71a23d91aecfd277dbf655a0f1d2ea2c02bfcc126c54dae90986d85e3a110cdb"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum
@@ -394,89 +398,114 @@ func TestFormatKeys(t *testing.T) {
 	}
 }
 
-// TestPeek: a registry's corpus root is read whatever its format, an older
-// or a newer one's included, so a reader can leave another root's registry
-// unread. Its update variable, its language, its harness and its test file
-// patterns are read too, each "", the zero Pkg or nil when it records none. A
-// harness that isn't a slash path from the module root is refused as no
-// registry, and so are test file patterns the update couldn't have
-// written, but in a newer format, which may record them otherwise, either
-// is a FormatError.
+// TestPeek: a registry's head, its harness and the patterns of its test
+// files, is read once its format is today's, a harness outside the corpus
+// root included. One that gives no format version is no registry, and one
+// of another format, older or newer, is a FormatError that names it,
+// whatever else it records, since its format may record its head
+// otherwise. Of today's format, one that records no harness, a harness
+// that isn't a clean slash path from the corpus root or that has a ~, or
+// test file patterns the update couldn't have written, is refused as no
+// registry, by Peek and Parse alike.
 func TestPeek(t *testing.T) {
-	newer := fmt.Sprintf(`{"format": %d, "corpusRoot": "step09", "rootPackage": true, "a field of a later hypercase": {}}`, Format+1)
-	rust := Registry{Lang: "rust", Harness: pkgAt("a/b"), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}, CorpusRoot: root.ModuleRoot(), UpdateVar: "Y"}
-	for _, tt := range []struct {
-		data, root, updateVar, lang, harness string
-		testFiles                            []string
-	}{
-		{olderData, "step05", "X", "", "", nil},
-		{string(rust.Marshal()), ".", "Y", "rust", "a/b", rust.TestFiles},
-		{newer, "step09", "", "", "", nil},
-	} {
-		h, err := Peek([]byte(tt.data))
-		if err != nil || h.CorpusRoot.String() != tt.root || h.UpdateVar != tt.updateVar || h.Lang != tt.lang || h.Harness.Dir() != tt.harness || !slices.Equal(h.TestFiles, tt.testFiles) {
-			t.Errorf("Peek(%.40s…) = %+v, %v; want the corpus root %s, the update variable %q, the language %q, the harness %q and the test file patterns %q", tt.data, h, err, tt.root, tt.updateVar, tt.lang, tt.harness, tt.testFiles)
-		}
-	}
-	for _, bad := range []string{`[]`, `["../a"]`, `["a", "a"]`, `["[a-"]`} {
-		data := fmt.Appendf(nil, `{"format": %d, "harness": ".", "testFiles": %s, "corpusRoot": "."}`, Format, bad)
-		if _, err := Peek(data); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: the registry records") {
-			t.Errorf("Peek with the test file patterns %s: got %v, want it refused as no registry", bad, err)
-		}
-		var fe *FormatError
-		if _, err := Peek(fmt.Appendf(nil, `{"format": %d, "testFiles": %s, "corpusRoot": "."}`, Format+1, bad)); !errors.As(err, &fe) {
-			t.Errorf("Peek of a newer format with the test file patterns %s: got %v, want a FormatError", bad, err)
-		}
-	}
-	for _, bad := range []string{"", "./a", "a/", "../a"} {
-		data := fmt.Appendf(nil, `{"format": %d, "harness": %q, "corpusRoot": "."}`, Format, bad)
-		want := fmt.Sprintf(`it is not a registry: the harness %q is no slash path from the module root, such as internal/registry`, bad)
-		if _, err := Peek(data); err == nil || err.Error() != want {
-			t.Errorf("Peek with the harness %q: got %v, want %s", bad, err, want)
-		}
-		var fe *FormatError
-		if _, err := Peek(fmt.Appendf(nil, `{"format": %d, "harness": %q, "corpusRoot": "."}`, Format+1, bad)); !errors.As(err, &fe) {
-			t.Errorf("Peek of a newer format with the harness %q: got %v, want a FormatError", bad, err)
-		}
-	}
-	if h, _ := Peek([]byte(newer)); h.Format != Format+1 || !h.RootPackage {
-		t.Errorf("Peek of a newer format = %+v", h)
+	rust := parseNow()
+	rust.Harness, rust.TestFiles = harnessAt("../a/b"), []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}
+	if h, err := Peek(rust.Marshal()); err != nil || h.Harness != harnessAt("../a/b") || !slices.Equal(h.TestFiles, rust.TestFiles) {
+		t.Errorf("Peek of a registry of ../a/b = %+v, %v; want the harness ../a/b and the test file patterns %q", h, err, rust.TestFiles)
 	}
 
-	_, err := Peek(fmt.Appendf(nil, `{"format": %d}`, Format+1))
-	var fe *FormatError
-	if !errors.As(err, &fe) || fe.Format != Format+1 {
-		t.Errorf("a newer format that names no corpus root: got %v, want a FormatError", err)
+	for _, tt := range []struct {
+		data   string
+		format int
+	}{
+		{olderData, 1},
+		{fmt.Sprintf(`{"format": %d, "lang": "go", "harness": "a", "corpusRoot": "."}`, Format-1), Format - 1},
+		{fmt.Sprintf(`{"format": %d}`, Format+1), Format + 1},
+		{fmt.Sprintf(`{"format": %d, "harness": 7, "testFiles": "x"}`, Format+1), Format + 1},
+		{fmt.Sprintf(`{"format": %d, "harness": "./a", "a field of a later hypercase": {}}`, Format+1), Format + 1},
+	} {
+		var fe *FormatError
+		if _, err := Peek([]byte(tt.data)); !errors.As(err, &fe) || fe.Format != tt.format {
+			t.Errorf("Peek(%.50s…): got %v, want a FormatError of format %d", tt.data, err, tt.format)
+		}
 	}
-	null := fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format)
-	for _, bad := range []string{`{"format": 1}`, `{"format": 3, "corpusRoot": 7}`, null, `not json`} {
-		if _, err := Peek([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
-			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
+	for _, bad := range []string{`{"format": 0, "harness": "."}`, `{"format": -1}`, `{"harness": "."}`} {
+		if _, err := Peek([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
+			t.Errorf("Peek(%s): got %v, want it refused as no registry, for no format version", bad, err)
+		}
+	}
+	for _, bad := range []string{`not json`, `[]`, `{"format": "18"}`} {
+		if _, err := Peek([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: ") {
+			t.Errorf("Peek(%s): got %v, want it refused as no registry", bad, err)
+		}
+	}
+
+	// Each edit is of parseNow's registry, which Parse reads: it sets a
+	// key of the head to a JSON value, or removes it where the value is
+	// "".
+	const pattern = "where each is a slash path relative to the harness's directory, other than ., each of whose elements is a pattern in the syntax of path.Match"
+	for _, tt := range []struct {
+		key, value, want string
+	}{
+		{"harness", "", "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root"},
+		{"harness", `null`, "it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root"},
+		{"harness", `""`, `it is not a registry: the harness "" is no clean slash path from the corpus root, such as cmd/sheet or ../go`},
+		{"harness", `"./a"`, `it is not a registry: the harness "./a" is no clean slash path from the corpus root, such as cmd/sheet or ../go`},
+		{"harness", `"a/"`, `it is not a registry: the harness "a/" is no clean slash path from the corpus root, such as cmd/sheet or ../go`},
+		{"harness", `"/a"`, `it is not a registry: the harness "/a" is no clean slash path from the corpus root, such as cmd/sheet or ../go`},
+		{"harness", `"a/../b"`, `it is not a registry: the harness "a/../b" is no clean slash path from the corpus root, such as cmd/sheet or ../go`},
+		{"harness", `"a~b"`, `it is not a registry: the harness "a~b" has a ~, which the name of a registry's file writes for each /`},
+		{"testFiles", "", "it is not a registry: the registry records no test file patterns, where a registry records the patterns of its harness's test files"},
+		{"testFiles", `null`, "it is not a registry: the registry records no test file patterns, where a registry records the patterns of its harness's test files"},
+		{"testFiles", `[]`, "it is not a registry: the registry records no test file patterns, where a registry records the patterns of its harness's test files"},
+		{"testFiles", `["../x_test.go"]`, `it is not a registry: the registry records the test file pattern "../x_test.go", ` + pattern},
+		{"testFiles", `["tests/"]`, `it is not a registry: the registry records the test file pattern "tests/", ` + pattern},
+		{"testFiles", `["."]`, `it is not a registry: the registry records the test file pattern ".", ` + pattern},
+		{"testFiles", `["tests/[a-.rs"]`, `it is not a registry: the registry records the test file pattern "tests/[a-.rs", ` + pattern},
+		// An element of a pattern is a pattern of its own, so an escaped
+		// slash is none.
+		{"testFiles", `["a\\/b_test.go"]`, `it is not a registry: the registry records the test file pattern "a\\/b_test.go", ` + pattern},
+		{"testFiles", `["x_test.go", "x_test.go"]`, "it is not a registry: the registry records the test file pattern x_test.go twice, where it records each once"},
+	} {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(parseNow().Marshal(), &m); err != nil {
+			t.Fatal(err)
+		}
+		delete(m, tt.key)
+		if tt.value != "" {
+			m[tt.key] = json.RawMessage(tt.value)
+		}
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Peek(data); err == nil || err.Error() != tt.want {
+			t.Errorf("Peek with %s %s: got %v, want %s", tt.key, tt.value, err, tt.want)
+		}
+		if _, err := Parse(data); err == nil || err.Error() != tt.want {
+			t.Errorf("Parse with %s %s: got %v, want %s", tt.key, tt.value, err, tt.want)
 		}
 	}
 }
 
-// TestPeekHandEdited records how Peek reads four heads a person might
+// TestPeekHandEdited records how Peek reads three heads a person might
 // write by hand, which Go and Rust read differently, until hypercase#243
-// settles how both read them. Go reads "lang": null as no language, a key
-// that differs from a field's name only in case, "Harness", as that
-// field, and the last of two keys of one field. A value of another type
-// than a field's is no registry, though the registry's format is newer
-// than this hypercase's, whose fields may have other types.
+// settles how both read them. Go reads "format": null as no format
+// version, a key that differs from a field's name only in case,
+// "Harness", as that field, and the last of two keys of one field.
 func TestPeekHandEdited(t *testing.T) {
-	const files = `"testFiles": ["[^._]*_test.go"], "corpusRoot": "."`
-	head := func(lang, harness string) Head {
-		return Head{Format: Format, Lang: lang, Harness: pkgAt(harness), TestFiles: []string{root.TestFiles}, CorpusRoot: root.ModuleRoot()}
+	const files = `"testFiles": ["[^._]*_test.go"]`
+	head := func(harness string) Head {
+		return Head{Harness: harnessAt(harness), TestFiles: []string{root.TestFiles}}
 	}
 	for _, tt := range []struct {
 		name, data string
 		want       Head
 		err        string
 	}{
-		{"a null language", fmt.Sprintf(`{"format": %d, "lang": null, "harness": "p", %s}`, Format, files), head("", "p"), ""},
-		{"a key in another case", fmt.Sprintf(`{"format": %d, "lang": "go", "Harness": "p", %s}`, Format, files), head("go", "p"), ""},
-		{"a key twice", fmt.Sprintf(`{"format": %d, "lang": "go", "harness": "p", "harness": "q", %s}`, Format, files), head("go", "q"), ""},
-		{"a value of another type in a newer format", fmt.Sprintf(`{"format": %d, "lang": "go", "harness": 7, "corpusRoot": "."}`, Format+1), Head{}, "it is not a registry: json: cannot unmarshal number into Go struct field .harness of type string"},
+		{"a null format", fmt.Sprintf(`{"format": null, "harness": "p", %s}`, files), Head{}, "it is not a registry: it holds no format version"},
+		{"a key in another case", fmt.Sprintf(`{"format": %d, "Harness": "p", %s}`, Format, files), head("p"), ""},
+		{"a key twice", fmt.Sprintf(`{"format": %d, "harness": "p", "harness": "q", %s}`, Format, files), head("q"), ""},
 	} {
 		got, err := Peek([]byte(tt.data))
 		var gotErr string
@@ -486,39 +515,6 @@ func TestPeekHandEdited(t *testing.T) {
 		if gotErr != tt.err || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: Peek(%s) = %+v, %q; want %+v, %q", tt.name, tt.data, got, gotErr, tt.want, tt.err)
 		}
-	}
-}
-
-// TestCorpusRoot: a registry whose corpus root isn't a slash path
-// relative to the module root that fs.ValidPath accepts, "" or "./" or
-// "sheets/", is refused as no registry by Parse and Peek, so no reader
-// takes it for another corpus root's (sdboyer/hypercase#105). So is one
-// that names no corpus root (sdboyer/hypercase#106), and one of a newer
-// format whose corpus root Peek can't read is a FormatError, as one that
-// names none is.
-func TestCorpusRoot(t *testing.T) {
-	now := string(parseNow().Marshal())
-	for _, bad := range []string{"", "./", "sheets/"} {
-		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, bad), 1))
-		want := fmt.Sprintf(`it is not a registry: the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05`, bad)
-		if _, err := Parse(data); err == nil || err.Error() != want {
-			t.Errorf("Parse with the corpus root %q: got %v, want it refused: %s", bad, err, want)
-		}
-		if _, err := Peek(data); err == nil || err.Error() != want {
-			t.Errorf("Peek with the corpus root %q: got %v, want it refused: %s", bad, err, want)
-		}
-		newer := fmt.Sprintf(`{"format": %d, "corpusRoot": %q}`, Format+1, bad)
-		var fe *FormatError
-		if _, err := Peek([]byte(newer)); !errors.As(err, &fe) {
-			t.Errorf("Peek of a newer format with the corpus root %q: got %v, want a FormatError", bad, err)
-		}
-	}
-	rootless := strings.Replace(now, `"corpusRoot": ".",`, "", 1)
-	if rootless == now {
-		t.Fatal("the registry names no corpus root to remove")
-	}
-	if _, err := Parse([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
-		t.Errorf("Parse with no corpusRoot: got %v, want it refused", err)
 	}
 }
 
@@ -555,108 +551,74 @@ func TestDeclarations(t *testing.T) {
 	}
 }
 
-// TestFindFS: registries are found in every directory but those below a
-// directory named testdata, or one whose name starts with ., whatever a
-// toolchain skips: below vendor/, a directory whose name starts with _,
-// and a nested module are walked too.
-func TestFindFS(t *testing.T) {
-	reg := &fstest.MapFile{Data: []byte("{}\n")}
-	fsys := fstest.MapFS{
-		"go.mod":                             {Data: []byte("module x\n")},
-		"testdata/hypercase.json":            reg,
-		"a/testdata/hypercase.json":          reg,
-		"a/b/testdata/hypercase.json":        reg,
-		"testdata/c/testdata/hypercase.json": reg,
-		"vendor/v/testdata/hypercase.json":   reg,
-		".hidden/testdata/hypercase.json":    reg,
-		"a/.x/testdata/hypercase.json":       reg,
-		"_skip/testdata/hypercase.json":      reg,
-		"nested/go.mod":                      {Data: []byte("module y\n")},
-		"nested/testdata/hypercase.json":     reg,
-		"target/t/testdata/hypercase.json":   reg,
-		"dir/testdata/hypercase.json/x":      reg, // a directory, not a registry
-	}
-	pkgs, err := FindFS(fsys)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got, paths []string
-	for _, p := range pkgs {
-		got, paths = append(got, p.Dir()), append(paths, PathOf(p))
-	}
-	if want := []string{".", "_skip", "a", "a/b", "nested", "target/t", "vendor/v"}; !slices.Equal(got, want) {
-		t.Errorf("FindFS = %q, want %q", got, want)
-	}
-	if want := []string{"testdata/hypercase.json", "_skip/testdata/hypercase.json", "a/testdata/hypercase.json", "a/b/testdata/hypercase.json", "nested/testdata/hypercase.json", "target/t/testdata/hypercase.json", "vendor/v/testdata/hypercase.json"}; !slices.Equal(paths, want) {
-		t.Errorf("the registries' paths are %q, want %q", paths, want)
-	}
-}
-
-// at is parseNow's registry, as the package in dir writes it, of the
-// language lang, with the test file patterns given.
-func at(dir, lang string, testFiles ...string) *fstest.MapFile {
+// at is parseNow's registry, as the harness h writes it, with the test
+// file patterns given.
+func at(h string, testFiles ...string) *fstest.MapFile {
 	r := parseNow()
-	r.Harness, r.Lang, r.TestFiles = pkgAt(dir), lang, testFiles
+	r.Harness, r.TestFiles = harnessAt(h), testFiles
 	return &fstest.MapFile{Data: r.Marshal()}
 }
 
-// TestReadSet: a corpus root's set is its registries, read whole, in
-// their packages' order, each where it records its harness, whatever its
-// language, one of whose test file patterns matches a regular file, and
-// the corpus roots of the others, read only by their heads, whatever
-// their format, with or without tests. A registry that records another
-// harness than its package's directory is a nested project's, or a copy,
-// and is left out, its corpus root too. A registry the set can't take
-// refuses the set, each with its reason, in their packages' order: a
-// stale one, none of whose patterns matches, one whose head can't be
-// read, marked RootUnknown, since its corpus root can't be told, one of
-// another format, and one Parse refuses. A stale one is refused as stale
-// though Parse would refuse it too, as its head tells.
+// goTests and rustTests are the test file patterns of Go's harnesses and
+// of Rust's, as each language's update writes them.
+const goTests = "[^._]*_test.go"
+
+var rustTests = []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}
+
+// TestReadSet: a corpus root's set is the registries in its
+// testdata/hypercase/, read whole, in their harnesses' order, and by
+// language for one harness: every language's, in a directory named by
+// the language, a language neither port writes among them, each in a file
+// named by its harness, one of whose test file patterns matches a test
+// file in the harness's directory, a harness above the corpus root too.
+// ReadSet walks no tree: a registry elsewhere, in a nested corpus root or
+// where an older format kept it, isn't read. A temp file a write left is
+// passed over, and a corpus root with no testdata/hypercase/ has no
+// registry.
 func TestReadSet(t *testing.T) {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
-	goTests := "[^._]*_test.go"
-	s, err := ReadSet(fstest.MapFS{
-		"go.mod":                       {Data: []byte("module x\n")},
-		"x_test.go":                    test,
-		"testdata/hypercase.json":      at(".", lang.Go, goTests),
-		"a/x_test.go":                  test,
-		"a/testdata/hypercase.json":    at("a", lang.Go, goTests),
-		"b/x_test.go":                  test,
-		"b/testdata/hypercase.json":    {Data: fmt.Appendf(nil, `{"format": %d, "corpusRoot": "step05", "a field of a later hypercase": {}}`, Format+1)},
-		"c/testdata/hypercase.json":    {Data: []byte(`{"format": 1, "corpusRoot": "c"}`)},
-		"copy/x_test.go":               test,
-		"copy/testdata/hypercase.json": at(".", lang.Go, goTests),
-		"d/x_test.go":                  test,
-		"d/testdata/hypercase.json":    {Data: []byte(`{"format": 1, "corpusRoot": "step05"}`)},
-		// A nested project's registry, which records its own harness and
-		// corpus root.
-		"nested/p/x_test.go":               test,
-		"nested/p/testdata/hypercase.json": {Data: fmt.Appendf(nil, `{"format": %d, "harness": "p", "corpusRoot": "elsewhere"}`, Format)},
-		// Rust's registry, beside Go's, in a directory Go's toolchain
-		// skips, and a language neither writes.
-		"_r/tests/a/main.rs":         test,
-		"_r/testdata/hypercase.json": at("_r", "rust", "tests/[^.]*.rs", "tests/[^.]*/main.rs"),
-		"py/test_x.py":               test,
-		"py/testdata/hypercase.json": at("py", "py", "test_*.py"),
-	}, root.ModuleRoot())
+	fsys := fstest.MapFS{
+		"c/x_test.go":                              test,
+		"c/testdata/hypercase/go/..json":           at(".", goTests),
+		"c/a/x_test.go":                            test,
+		"c/testdata/hypercase/go/a.json":           at("a", goTests),
+		"c/a/b/x_test.go":                          test,
+		"c/testdata/hypercase/go/a~b.json":         at("a/b", goTests),
+		"c/a/tests/t/main.rs":                      test,
+		"c/testdata/hypercase/rust/a.json":         at("a", rustTests...),
+		"c/py/test_x.py":                           test,
+		"c/testdata/hypercase/py/py.json":          at("py", "test_*.py"),
+		"go/x_test.go":                             test,
+		"c/testdata/hypercase/go/..~go.json":       at("../go", goTests),
+		"c/testdata/hypercase/go/.hypercase-tmp-1": {Data: []byte("{")},
+		"c/n/testdata/hypercase/go/..json":         {Data: []byte("not json\n")},
+		"c/testdata/hypercase.json":                {Data: []byte("not json\n")},
+		"c/a/testdata/hypercase.json":              {Data: []byte("not json\n")},
+	}
+	s, err := ReadSet(fsys, "c")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var dirs, others []string
+	var got []string
 	for _, g := range s.Regs {
-		dirs = append(dirs, g.Package.Dir())
+		got = append(got, g.Lang+" "+g.Package.Dir()+" "+g.Path())
 		if g.Registry.Harness != g.Package {
-			t.Errorf("the registry at %s records the harness %s", g.Path(), g.Registry.Harness.Dir())
+			t.Errorf("the registry at %s records the harness %s", g.Path(), g.Registry.Harness)
 		}
 	}
-	for _, c := range s.Others {
-		others = append(others, c.String())
+	want := []string{
+		"go . testdata/hypercase/go/..json",
+		"go ../go testdata/hypercase/go/..~go.json",
+		"go a testdata/hypercase/go/a.json",
+		"rust a testdata/hypercase/rust/a.json",
+		"go a/b testdata/hypercase/go/a~b.json",
+		"py py testdata/hypercase/py/py.json",
 	}
-	if want := []string{".", "_r", "a", "py"}; !slices.Equal(dirs, want) || s.Root != root.ModuleRoot() {
-		t.Errorf("the set of %s holds the registries of %q, want %q", s.Root, dirs, want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the set of c is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if want := []string{"c", "step05"}; !slices.Equal(others, want) {
-		t.Errorf("the other corpus roots are %q, want %q", others, want)
+	if s, err := ReadSet(fsys, "c/a"); err != nil || len(s.Regs) != 0 {
+		t.Errorf("ReadSet of a corpus root with no testdata/hypercase/ = %+v, %v; want no registry", s, err)
 	}
 
 	edited, err := Parse(parseNow().Marshal())
@@ -664,86 +626,158 @@ func TestReadSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	byHand[0].edit(edited)
-	edited.Harness = pkgAt("d")
-	data, err := json.Marshal(edited)
-	if err != nil {
-		t.Fatal(err)
-	}
-	edited.Harness = pkgAt("s")
-	staleData, err := json.Marshal(edited)
+	edited.Harness = harnessAt("e")
+	parseRefuses, err := json.Marshal(edited)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s, err = ReadSet(fstest.MapFS{
-		"go.mod":                    {Data: []byte("module x\n")},
-		"testdata/hypercase.json":   at(".", lang.Go, goTests),
-		"a/x_test.go":               test,
-		"a/testdata/hypercase.json": {Data: []byte("not json\n")},
-		"b/x_test.go":               test,
-		"b/testdata/hypercase.json": {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
-		"c/x_test.go":               test,
-		"c/testdata/hypercase.json": at("c", lang.Go, goTests),
-		"d/x_test.go":               test,
-		"d/testdata/hypercase.json": {Data: data},
+		"x_test.go":                       test,
+		"testdata/hypercase/go/..json":    at(".", goTests),
+		"testdata/hypercase/notes.txt":    test,
+		"testdata/hypercase/Go/..json":    at(".", goTests),
+		"testdata/hypercase/go/x.txt":     test,
+		"testdata/hypercase/go/a~~b.json": at(".", goTests),
+		"testdata/hypercase/go/d.json/x":  test,
+		"testdata/hypercase/go/l.json":    {Mode: fs.ModeSymlink, Data: []byte("..json")},
+		"testdata/hypercase/go/n.json":    {Data: []byte("not json\n")},
+		"testdata/hypercase/go/f.json":    {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
+		"testdata/hypercase/go/m.json":    at("a", goTests),
+		"testdata/hypercase/go/s.json":    at("s", goTests),
+		"t":                               test,
+		"testdata/hypercase/go/t.json":    at("t", goTests),
 		// Rust's test file is a directory, which matches no pattern.
-		"r/tests/a.rs/x":            test,
-		"r/testdata/hypercase.json": at("r", "rust", "tests/[^.]*.rs", "tests/[^.]*/main.rs"),
-		"s/testdata/hypercase.json": {Data: staleData},
-	}, root.ModuleRoot())
+		"r/tests/a.rs/x":                     test,
+		"testdata/hypercase/rust/r.json":     at("r", rustTests...),
+		"e/x_test.go":                        test,
+		"testdata/hypercase/go/e.json":       {Data: parseRefuses},
+		"testdata/hypercase/go/..~..~x.json": at("../../x", goTests),
+	}, ".")
 	var errs SetErrors
-	if s != nil || !errors.As(err, &errs) || len(errs) != 6 {
-		t.Fatalf("ReadSet of a tree with six registries it can't take gave the set %v and the error %v", s, err)
+	if s != nil || !errors.As(err, &errs) {
+		t.Fatalf("ReadSet of a corpus root with registries it can't take gave the set %v and the error %v", s, err)
 	}
 	var fe *FormatError
+	is := func(want string) func(error) bool {
+		return func(err error) bool { return err.Error() == want }
+	}
+	notFile := is("it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json")
 	stale := func(patterns ...string) func(error) bool {
 		return func(err error) bool {
 			var se *StaleError
 			return errors.As(err, &se) && slices.Equal(se.Patterns, patterns)
 		}
 	}
-	for i, tt := range []struct {
-		path        string
-		is          func(error) bool
-		rootUnknown bool
+	wantErrs := []struct {
+		path    string
+		is      func(error) bool
+		unowned bool
 	}{
-		{"testdata/hypercase.json", stale(goTests), false},
-		{"a/testdata/hypercase.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry") }, true},
-		{"b/testdata/hypercase.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
-		{"d/testdata/hypercase.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
-		{"r/testdata/hypercase.json", stale("tests/[^.]*.rs", "tests/[^.]*/main.rs"), false},
-		{"s/testdata/hypercase.json", stale(goTests), false},
-	} {
-		if e := errs[i]; e.Path != tt.path || e.Package.Dir() != path.Dir(path.Dir(tt.path)) || !tt.is(e.Err) || e.RootUnknown != tt.rootUnknown {
-			t.Errorf("refusal %d is of %s, in %s, for %v, with RootUnknown %t; want one of %s, with RootUnknown %t", i, e.Path, e.Package.Dir(), e.Err, e.RootUnknown, tt.path, tt.rootUnknown)
+		{"testdata/hypercase/Go", is(`its name, "Go", breaks the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, which a language's directory of registries follows`), true},
+		{"testdata/hypercase/go/..~..~x.json", is("its harness's directory, ../../x, is outside the tree it is read from"), true},
+		{"testdata/hypercase/go/a~~b.json", notFile, true},
+		{"testdata/hypercase/go/d.json", notFile, true},
+		{"testdata/hypercase/go/e.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
+		{"testdata/hypercase/go/f.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
+		{"testdata/hypercase/go/l.json", notFile, true},
+		{"testdata/hypercase/go/m.json", is("it records the harness a, whose registry is testdata/hypercase/go/a.json, so its file's name isn't its harness's path"), true},
+		{"testdata/hypercase/go/n.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry: ") }, true},
+		{"testdata/hypercase/go/s.json", stale(goTests), false},
+		{"testdata/hypercase/go/t.json", stale(goTests), false},
+		{"testdata/hypercase/go/x.txt", notFile, true},
+		{"testdata/hypercase/notes.txt", is("it is no registry's file: testdata/hypercase has a directory for each language, of its registries"), true},
+		{"testdata/hypercase/rust/r.json", stale(rustTests...), false},
+	}
+	if len(errs) != len(wantErrs) {
+		t.Fatalf("ReadSet refused %d files, want %d:\n%v", len(errs), len(wantErrs), errs)
+	}
+	for i, tt := range wantErrs {
+		if e := errs[i]; e.Path != tt.path || !tt.is(e.Err) || e.Unowned != tt.unowned {
+			t.Errorf("refusal %d is of %s, for %v, with Unowned %t; want one of %s, with Unowned %t", i, e.Path, e.Err, e.Unowned, tt.path, tt.unowned)
 		}
 	}
-	const want = "r/testdata/hypercase.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file in its package's directory, so no test compares it with what the package registers"
-	if got := errs[4].Error(); got != want {
-		t.Errorf("the stale registry's refusal reads\n%s\nwant\n%s", got, want)
+	const wantStale = "testdata/hypercase/rust/r.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers"
+	if got := errs[13].Error(); got != wantStale {
+		t.Errorf("the stale registry's refusal reads\n%s\nwant\n%s", got, wantStale)
 	}
 
-	// A registry, or a package's directory, the tree can't read fails
-	// ReadSet at once, as no registry it refuses: the tree's reading is
-	// what is wrong. FindFS opens each first, as it finds the registries,
-	// so the open that fails is the second.
+	// A file, or a directory, the tree can't read fails ReadSet at once, as
+	// no registry it refuses: the tree's reading is what is wrong.
 	good := fstest.MapFS{
-		"go.mod":                    {Data: []byte("module x\n")},
-		"x_test.go":                 test,
-		"testdata/hypercase.json":   at(".", lang.Go, goTests),
-		"a/x_test.go":               test,
-		"a/testdata/hypercase.json": at("a", lang.Go, goTests),
+		"x_test.go":                    test,
+		"testdata/hypercase/go/..json": at(".", goTests),
+		"a/x_test.go":                  test,
+		"testdata/hypercase/go/a.json": at("a", goTests),
 	}
 	for _, tt := range []struct {
-		name string
-		from int
-		want string
+		name, want string
 	}{
-		{"a/testdata/hypercase.json", 2, "reading a/testdata/hypercase.json: open a/testdata/hypercase.json: permission denied"},
-		{"a", 2, "reading a: open a: permission denied"},
+		{"testdata/hypercase", "reading testdata/hypercase: permission denied"},
+		{"testdata/hypercase/go", "reading testdata/hypercase/go: permission denied"},
+		{"testdata/hypercase/go/a.json", "reading testdata/hypercase/go/a.json: permission denied"},
+		{"a", "reading a: permission denied"},
 	} {
-		s, err := ReadSet(&failing{FS: good, name: tt.name, from: tt.from}, root.ModuleRoot())
+		s, err := ReadSet(&failing{FS: good, name: tt.name, from: 1}, ".")
 		if s != nil || err == nil || errors.As(err, &errs) || err.Error() != tt.want {
 			t.Errorf("ReadSet of a tree that can't read %s gave the set %v and the error %v, want %q alone", tt.name, s, err, tt.want)
+		}
+	}
+	// What fails is named by its path from the corpus root, whatever tree
+	// it is read from: here a harness above the corpus root.
+	above := fstest.MapFS{"w/c/testdata/hypercase/go/..~g.json": at("../g", goTests), "w/g/x_test.go": test}
+	if s, err := ReadSet(&failing{FS: above, name: "w/g", from: 1}, "w/c"); s != nil || err == nil || err.Error() != "reading ../g: permission denied" {
+		t.Errorf("ReadSet of a tree that can't read the harness ../g gave the set %v and the error %v", s, err)
+	}
+}
+
+// TestReadSetLinks: ReadSet matches the test files of every harness in one
+// directory, the corpus root, or the directory above it that its
+// harnesses' paths reach, so a symbolic link to a test file resolves alike
+// whatever tree a reader reads the corpus root from, the corpus root's own
+// or one above it, that has every harness under it. A link that leaves that
+// directory counts for no test file.
+func TestReadSetLinks(t *testing.T) {
+	test := &fstest.MapFile{Data: []byte("package x\n")}
+	link := &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte("../shared/x_test.go")}
+	// reads are the trees a reader reads the corpus root w/c from, each by
+	// its path in the files and the corpus root's path in it.
+	type read struct{ from, dir string }
+	for _, tt := range []struct {
+		name  string
+		files fstest.MapFS
+		reads []read
+		stale bool
+	}{
+		{"a link out of the corpus root", fstest.MapFS{
+			"w/c/x_test.go":                    link,
+			"w/c/testdata/hypercase/go/..json": at(".", goTests),
+			"w/shared/x_test.go":               test,
+		}, []read{{".", "w/c"}, {"w", "c"}, {"w/c", "."}}, true},
+		{"a link out of the corpus root, to the directory a harness above it reaches", fstest.MapFS{
+			"w/c/x_test.go":                       link,
+			"w/c/testdata/hypercase/go/..json":    at(".", goTests),
+			"w/c/testdata/hypercase/go/..~g.json": at("../g", goTests),
+			"w/g/x_test.go":                       test,
+			"w/shared/x_test.go":                  test,
+		}, []read{{".", "w/c"}, {"w", "c"}}, false},
+		{"a link within the corpus root", fstest.MapFS{
+			"w/c/x_test.go":                    {Mode: fs.ModeSymlink, Data: []byte("shared/x_test.go")},
+			"w/c/shared/x_test.go":             test,
+			"w/c/testdata/hypercase/go/..json": at(".", goTests),
+		}, []read{{".", "w/c"}, {"w", "c"}, {"w/c", "."}}, false},
+	} {
+		for _, r := range tt.reads {
+			fsys, err := fs.Sub(tt.files, r.from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err := ReadSet(fsys, r.dir)
+			var errs SetErrors
+			var se *StaleError
+			stale := errors.As(err, &errs) && len(errs) == 1 && errs[0].Path == "testdata/hypercase/go/..json" && errors.As(errs[0], &se)
+			if stale != tt.stale || !tt.stale && err != nil {
+				t.Errorf("%s, read from %s: got %+v, %v; want it stale %t", tt.name, r.from, s, err, tt.stale)
+			}
 		}
 	}
 }
@@ -829,9 +863,15 @@ func TestHasTestFile(t *testing.T) {
 	}
 	// One pattern that matches is enough.
 	file := &fstest.MapFile{}
-	fsys := fstest.MapFS{"p/tests/a/main.rs": file}
+	fsys := fstest.MapFS{"p/tests/a/main.rs": file, "f": file}
 	if got, err := hasTestFile(fsys, "p", []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}); err != nil || !got {
 		t.Errorf("Rust's patterns over tests/a/main.rs: got %t, %v; want true", got, err)
+	}
+	// A harness's directory that is gone, or is a file, has no test file.
+	for _, dir := range []string{"gone", "f"} {
+		if got, err := hasTestFile(fsys, dir, []string{"*"}); err != nil || got {
+			t.Errorf("the pattern * in %s: got %t, %v; want false", dir, got, err)
+		}
 	}
 	// A directory the tree can't read is the error.
 	if _, err := hasTestFile(&failing{FS: fsys, name: "p/tests", from: 1}, "p", []string{"tests/[^.]*.rs"}); err == nil || err.Error() != "open p/tests: permission denied" {

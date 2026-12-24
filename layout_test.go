@@ -1,7 +1,6 @@
 package hypercase_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -9,11 +8,13 @@ import (
 
 // layoutRegistrations are the declaration sets of the tests of where a
 // run looks: echo over the module-root corpus, with no root-package check,
-// for a package away from the module root; and echo over the corpus root
-// sub.
+// for a package away from the module root; and echo, with the
+// root-package check, over the corpus root sub, and over the corpus root
+// gone.
 var layoutRegistrations = map[string]func(){
 	"layout-echo":   func() { hypercase.Register(project, scriptType, own(echo)) },
-	"layout-nested": func() { hypercase.Register(project, hypercase.Root("sub"), scriptType, own(echo)) },
+	"layout-nested": func() { hypercase.Register(project, hypercase.Root("sub"), rootPkg, scriptType, own(echo)) },
+	"layout-gone":   func() { hypercase.Register(project, hypercase.Root("gone"), rootPkg, scriptType, own(echo)) },
 }
 
 // TestRunSkippedPackage: a run refuses a package in a directory go test
@@ -43,43 +44,53 @@ func TestRunSkippedPackage(t *testing.T) {
 
 // TestRunPackageOwnModule: a package in a directory go test ./... skips
 // runs once its directory is a module of its own, as the refusal of it
-// says, and its update writes its registry where the readers of its module
-// find it.
+// says, and its update writes its registry under its corpus root, the
+// root of its module.
 func TestRunPackageOwnModule(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("testdata/p/corpus_test.go", []byte(packageTestFile), "a package with tests, below testdata/")
 	s.write("testdata/p/go.mod", []byte("module example.com/p\n\ngo 1.27\n"), "the package's directory, a module of its own")
 	s.write("testdata/p/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive of the package's module")
 	s.passes(s.run("testdata/p", "echo", true))
-	if !s.exists("testdata/p/testdata/hypercase.json") {
-		t.Error("the update wrote no registry in the package's module")
+	if !s.exists("testdata/p/testdata/hypercase/go/..json") {
+		t.Error("the update wrote no registry under the package's corpus root")
 	}
 }
 
-// TestRunNestedCorpusRoot: a run refuses a corpus root that lies inside a
-// module nested in the package's, since the report, the view and strip
-// read a corpus root's registries in the module it lies in, and the
-// package's is another: an update writes nothing, and a normal run fails
-// the same way.
+// TestRunNestedCorpusRoot: a package may pass hypercase.Root a corpus
+// root inside a module nested in its own. Its registry is under that
+// corpus root, named by the package's path from it, .., where each reader
+// of the corpus root finds it, whatever module the corpus root lies in.
+// The update writes it there, and a normal run passes.
 func TestRunNestedCorpusRoot(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("sub/go.mod", []byte("module example.com/sub\n\ngo 1.27\n"), "a module nested in the fixture's")
 	s.write("sub/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root sub")
-	const refusal = "the corpus root sub lies inside the module at sub, nested in the module the corpus root is relative to: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the module it lies in, so none of them would find the package's registry.\nMove the corpus root out of the module at sub, or move the package into that module."
-	before := s.snapshot()
-	s.fails(s.update("layout-nested"), refusal)
-	s.unchanged(before)
-	s.fails(s.normal("layout-nested"), refusal)
+	s.passes(s.update("layout-nested"))
+	if !s.exists("sub/testdata/hypercase/go/...json") {
+		t.Error("the update wrote no registry under the corpus root sub")
+	}
+	s.passes(s.normal("layout-nested"))
 }
 
-// TestRootCheckBadCorpusRoot: the run reads a registry whose corpus root
-// is no slash path relative to the module root, such as sheets/, as no
-// registry, and fails on it. It can't tell which corpus root the registry
-// records, so it names no update to write it.
-func TestRootCheckBadCorpusRoot(t *testing.T) {
+// TestRunNoCorpusRoot: a run that can't find its corpus root fails,
+// saying where it looked, and writes nothing. An update looks for the
+// directory the package passes to hypercase.Root. A normal run reads the
+// corpus root's registries, so it looks for the corpus root's
+// testdata/hypercase/, and says to run the update where the corpus root
+// is new, which writes the package's registry there. Then a normal run
+// passes.
+func TestRunNoCorpusRoot(t *testing.T) {
 	s := newSandbox(t, "basic")
-	s.write("c/corpus_test.go", []byte(packageTestFile), "a package with tests")
-	reg := strings.Replace(string(s.read("testdata/hypercase.json")), `"corpusRoot": "."`, `"corpusRoot": "sheets/"`, 1)
-	s.write("c/testdata/hypercase.json", []byte(reg), "a registry whose corpus root is no slash path relative to the module root")
-	s.fails(s.normal("echo"), "c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.")
+	before := s.snapshot()
+	s.fails(s.update("layout-gone"), "the run can't find the corpus root gone, which the package passes to hypercase.Root: it looked for the directory gone, from the module root, and none is there, so it writes nothing. A module download has no files outside its module, so a run from one finds no corpus root outside it.\nMake the directory, or pass hypercase.Root the corpus root's path from the module root.")
+	s.unchanged(before)
+	s.fails(s.normal("layout-gone"), "the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the module root, the directory of the corpus root's registries, and none is there. A module download has no files outside its module, so a run from one finds no corpus root outside it.\nIf the corpus root is new, run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write the package's registry there.")
+	s.write("gone/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "the corpus root gone, new, with an archive")
+	s.fails(s.normal("layout-gone"), "the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the module root")
+	s.passes(s.update("layout-gone"))
+	if !s.exists("gone/testdata/hypercase/go/...json") {
+		t.Error("the update wrote no registry under the corpus root gone")
+	}
+	s.passes(s.normal("layout-gone"))
 }

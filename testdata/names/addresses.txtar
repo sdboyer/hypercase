@@ -59,13 +59,13 @@ address, with no test; and addresses that are no case's.
   archive: twice
   input: the perturbation looped, made by the go hypercase
 "csv"
-  refused: "csv" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
+  refused: "csv" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
 "csv#evaluate/go"
-  refused: "csv#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
+  refused: "csv#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
 "Csv/prices#evaluate/go"
-  refused: "Csv/prices#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
+  refused: "Csv/prices#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
 "checks/prices#calc/go"
-  refused: "checks/prices#calc/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
+  refused: "checks/prices#calc/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
 "csv/prices#"
   refused: "csv/prices#" is no case's address: a test follows #, and "" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
 "csv/prices#evaluate"

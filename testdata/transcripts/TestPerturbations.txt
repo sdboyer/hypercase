@@ -107,16 +107,14 @@ x
 the base states malformed, which looped neither gives nor keeps
 -- perturbation/upper/go/declined --
 the base states malformed, which upper neither gives nor keeps
-$ cat testdata/hypercase.json
+$ cat testdata/hypercase/go/..json
 {
   "format": 18,
-  "lang": "go",
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
-  "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,

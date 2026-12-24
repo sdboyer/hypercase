@@ -35,16 +35,14 @@ $ go test  # two-types
             --- PASS: TestCorpus/script/a/format
             --- PASS: TestCorpus/script/a/parse
 PASS
-$ cat testdata/hypercase.json
+$ cat testdata/hypercase/go/..json
 {
   "format": 18,
-  "lang": "go",
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
   ],
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
-  "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,

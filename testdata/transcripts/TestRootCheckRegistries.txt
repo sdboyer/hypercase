@@ -1,7 +1,7 @@
 $ rm b/corpus_test.go  # b's tests are deleted, and its registry left behind
 $ go test  # pkg-a
-    b/testdata/hypercase.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore the package's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
+        Delete it, or restore its harness's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -11,8 +11,8 @@ FAIL
 $ edit b/_corpus_test.go  # a test file Go ignores, by its leading _
 $ edit b/.corpus_test.go  # a test file Go ignores, by its leading .
 $ go test  # pkg-a
-    b/testdata/hypercase.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore the package's tests.
+    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers.
+        Delete it, or restore its harness's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -30,10 +30,10 @@ $ go test  # pkg-a
 PASS
 $ rm b/x_test.go  # remove the excluded file
 $ edit b/corpus_test.go  # restore b's tests
-$ edit b/testdata/hypercase.json  # a registry from a later hypercase
+$ edit testdata/hypercase/go/b.json  # a registry from a later hypercase
 $ go test  # pkg-a
-    b/testdata/hypercase.json can't be read: it holds format 19, and this hypercase reads format 18, so the run can't tell which corpus root it records, or the update that writes it.
-        Fix the file, or delete it.
+    testdata/hypercase/go/b.json can't be read: it holds format 19, and this hypercase reads format 18.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

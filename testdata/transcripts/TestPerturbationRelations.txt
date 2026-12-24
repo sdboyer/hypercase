@@ -50,7 +50,7 @@ FAIL
 $ go test  # tr-no-description
     the perturbation looped, of the corpus type hypercase_test.Script, has no description.
         Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "perturbations": [
                   {
                     "name": "looped",

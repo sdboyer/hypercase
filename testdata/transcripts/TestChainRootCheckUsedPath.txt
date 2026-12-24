@@ -104,9 +104,9 @@ $ go test ./b  # used-fewer-b
             --- PASS: TestCorpus/export/prices/import
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase.json  # drop export from the corpora and paths of parse and resolve in .'s registry, by hand
+$ edit testdata/hypercase/go/..json  # drop export from the corpora and paths of parse and resolve in .'s registry, by hand
 $ go test  # used-fewer-a-fixed
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "owned": true,
                 "file": false,
                 "corpora": [

@@ -6,7 +6,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
-$ edit r/testdata/hypercase.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
 # corpus_test.go moves to shared/, and a symbolic link to shared/corpus_test.go.d takes its place
 $ go test  # raw-pkg-a
 --- PASS: TestCorpus

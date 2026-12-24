@@ -771,7 +771,15 @@ var fixturePackages = map[string][]fixturePkg{
 	"cross-checks":        {{".", "cross-checks"}},
 	"cross-checks-shared": {{".", "cross-checks-a"}, {"b", "cross-checks-b"}},
 
-	"langs": {{".", "raw-pkg-a"}},
+	"langs":       {{".", "raw-pkg-a"}},
+	"langs-apart": {{"go", "apart-go"}},
+}
+
+// fixtureModules names, for each fixture whose Go harness isn't at its
+// root, the directory of the module the harness runs in, where it commits
+// its go.mod and its root package's test file.
+var fixtureModules = map[string]string{
+	"langs-apart": "go",
 }
 
 type fixturePkg struct{ dir, registration string }

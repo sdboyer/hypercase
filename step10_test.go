@@ -69,7 +69,7 @@ func TestChain(t *testing.T) {
 	s.cat(prices)
 	s.cat(names)
 	s.cat("testdata/export/empty.txtar")
-	s.cat("testdata/hypercase.json")
+	s.cat("testdata/hypercase/go/..json")
 
 	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("the base's via/ sections are %q, want %q", got, want)
@@ -111,8 +111,8 @@ func TestChain(t *testing.T) {
 		"out/import/go/outcome": "passed\n",
 		"out/list/go/files.txt": "0 files\n",
 	}, "via/")
-	s.hasSections("testdata/hypercase.json", map[string]string{})
-	reg := string(s.read("testdata/hypercase.json"))
+	s.hasSections("testdata/hypercase/go/..json", map[string]string{})
+	reg := string(s.read("testdata/hypercase/go/..json"))
 	for _, want := range []string{
 		fmt.Sprintf(`"format": %d,`, registry.Format),
 		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"github.com/sdboyer/hypercase_test.Export\",\n      \"product\": \"github.com/sdboyer/hypercase_test.Script\",\n      \"owned\": true,\n      \"file\": true,",
@@ -1244,7 +1244,7 @@ func TestChainCheckPaths(t *testing.T) {
 			if got := string(s.read(findings)); got != tt.findings {
 				t.Errorf("the cases' paths are\n%s\nwant\n%s", got, tt.findings)
 			}
-			s.wantPaths("testdata/hypercase.json", tt.paths)
+			s.wantPaths("testdata/hypercase/go/..json", tt.paths)
 			s.done()
 		})
 	}
@@ -1272,7 +1272,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	s.passes(s.run("b", "chain-b", true))
 	s.passes(s.normal("chain-a-paths"))
 	s.passes(s.run("b", "chain-b", false))
-	const findings, reg = "testdata/checks/paths.txt", "b/testdata/hypercase.json"
+	const findings, reg = "testdata/checks/paths.txt", "testdata/hypercase/go/b.json"
 	s.cat(findings)
 	const want = "export evaluate/go: through resolve/go, parse/go, import/go\n" +
 		"export import/go: through no converter\n" +
@@ -1310,7 +1310,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	// findings stay as they were.
 	refused := func(why string) {
 		s.fails(s.normal("chain-a-paths"),
-			"b/testdata/hypercase.json can't be read: "+why+".\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.",
+			"testdata/hypercase/go/b.json can't be read: "+why+".\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.",
 			refusedCheck("paths"))
 		s.same(findings, []byte(want))
 	}
@@ -1320,7 +1320,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	refused(evaluateRuns + "testdata/script/" + rule)
 	up := s.update("chain-a-paths")
 	s.passes(up)
-	s.contains(up, updateRefusal("b/testdata/hypercase.json: "+evaluateRuns+"testdata/script/"+rule), skippedCheck("paths"))
+	s.contains(up, updateRefusal("testdata/hypercase/go/b.json: "+evaluateRuns+"testdata/script/"+rule), skippedCheck("paths"))
 	s.same(findings, []byte(want))
 	edit("give evaluate a second path from script in b's registry, by hand", evaluate(func(c *registry.Suite) { c.Paths[0].Corpus = "script" }))
 	refused(evaluateRuns + "testdata/script/ and testdata/script/" + rule)
@@ -1402,7 +1402,7 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 	// .'s registry, edited by hand so that . runs parse and resolve over
 	// script alone, though it registers what it takes to reach them from
 	// export as ./b does: the failures are back, and the update ends them.
-	clean := s.read("testdata/hypercase.json")
+	clean := s.read("testdata/hypercase/go/..json")
 	g, err := registry.Parse(clean)
 	if err != nil {
 		t.Fatal(err)
@@ -1413,10 +1413,10 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 			g.Converters[i].Paths = slices.DeleteFunc(l.Paths, func(p registry.Path) bool { return p.Corpus == "export" })
 		}
 	}
-	s.write("testdata/hypercase.json", g.Marshal(), "drop export from the corpora and paths of parse and resolve in .'s registry, by hand")
+	s.write("testdata/hypercase/go/..json", g.Marshal(), "drop export from the corpora and paths of parse and resolve in .'s registry, by hand")
 	s.fails(s.normal("used-fewer-a-fixed"), failures...)
 	s.passes(s.update("used-fewer-a-fixed"))
-	s.same("testdata/hypercase.json", clean)
+	s.same("testdata/hypercase/go/..json", clean)
 	s.passes(s.normal("used-fewer-a-fixed"))
 	s.passes(s.run("b", "used-fewer-b", false))
 	s.done()
@@ -1468,24 +1468,24 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 	s.passes(s.update("ladder-a-paths"))
 	s.passes(s.normal("ladder-a-paths"))
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
-	g, err := registry.Parse(s.read("b/testdata/hypercase.json"))
+	g, err := registry.Parse(s.read("testdata/hypercase/go/b.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := range g.Converters {
 		g.Converters[i].Paths = nil
 	}
-	s.write("b/testdata/hypercase.json", g.Marshal(), "drop the paths of b's converters, by hand")
-	refused, check := untestedRefusal("b/testdata/hypercase.json"), refusedCheck("paths")
+	s.write("testdata/hypercase/go/b.json", g.Marshal(), "drop the paths of b's converters, by hand")
+	refused, check := untestedRefusal("testdata/hypercase/go/b.json"), refusedCheck("paths")
 	r := s.normal("ladder-a-paths")
 	s.fails(r, refused, check)
 	s.lacks(r, "has paths from none")
 	for range 2 {
 		up := s.update("ladder-a-paths")
 		s.passes(up)
-		s.contains(up, updateRefusal("b/testdata/hypercase.json: "+untestedWhy), skippedCheck("paths"))
+		s.contains(up, updateRefusal("testdata/hypercase/go/b.json: "+untestedWhy), skippedCheck("paths"))
 	}
-	s.remove("b/testdata/hypercase.json", "delete b's registry, which no update writes")
+	s.remove("testdata/hypercase/go/b.json", "delete b's registry, which no update writes")
 	s.passes(s.update("ladder-a-paths"))
 	s.fails(s.normal("ladder-a-paths"), "testdata/script/x.txtar: no registry claims out/evaluate/go/inputs, out/evaluate/go/outcome and out/evaluate/go/values.txt: no go test named evaluate runs over the corpus script.")
 	s.edit("testdata/script/x.txtar", "delete ./b's cases, which no package writes", drop("out/evaluate/go/"))
@@ -1510,7 +1510,7 @@ func TestUpdateMalformedPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const regA, regB = "testdata/hypercase.json", "b/testdata/hypercase.json"
+	const regA, regB = "testdata/hypercase/go/..json", "testdata/hypercase/go/b.json"
 	cleanA, cleanB := s.read(regA), s.read(regB)
 	for _, reg := range []string{regA, regB} {
 		g, err := registry.Parse(s.read(reg))
@@ -1822,7 +1822,7 @@ func TestChainConverterEntries(t *testing.T) {
 		}
 		update()
 		s.passes(s.normal("chain-a"))
-		const reg = "b/testdata/hypercase.json"
+		const reg = "testdata/hypercase/go/b.json"
 		clean := s.read(reg)
 		edit := func(converter, why string, change func(l *registry.Converter)) result {
 			g, err := registry.Parse(clean)
@@ -1893,7 +1893,7 @@ func TestChainConverterEntries(t *testing.T) {
 		for _, r := range s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b", true}) {
 			s.passes(r)
 		}
-		const reg = "b/testdata/hypercase.json"
+		const reg = "testdata/hypercase/go/b.json"
 		g, err := registry.Parse(s.read(reg))
 		if err != nil {
 			t.Fatal(err)
@@ -1903,7 +1903,7 @@ func TestChainConverterEntries(t *testing.T) {
 		s.write(reg, g.Marshal(), "b's registry records another description for import")
 		s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 		r := s.normal("chain-a")
-		s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
+		s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
 		s.lacks(r, "the registries that own or use the converter")
 		s.done()
 	})

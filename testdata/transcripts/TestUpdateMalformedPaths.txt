@@ -85,8 +85,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase.json  # drop parse's path from export, by hand
-$ edit b/testdata/hypercase.json  # drop parse's path from export, by hand
+$ edit testdata/hypercase/go/..json  # drop parse's path from export, by hand
+$ edit testdata/hypercase/go/b.json  # drop parse's path from export, by hand
 $ rm testdata/.hypercase.lock  # the lock, which the update takes to write an archive
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
@@ -98,7 +98,7 @@ FAIL
 # testdata/export moves back, in place of the link
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The update fails on none of the registries the run refuses:
-          b/testdata/hypercase.json: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
+          testdata/hypercase/go/b.json: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the corpus check cases can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.

@@ -10,7 +10,7 @@
   "packages": [
     {
       "dir": "step11",
-      "registry": "step11/testdata/hypercase.json",
+      "registry": "step11/testdata/hypercase/go/..json",
       "format": 18,
       "rootPackage": true,
       "codes": true,
@@ -37,7 +37,7 @@
     },
     {
       "dir": "step11/cli",
-      "registry": "step11/cli/testdata/hypercase.json",
+      "registry": "step11/testdata/hypercase/go/cli.json",
       "format": 18,
       "rootPackage": false,
       "codes": true,
@@ -46,7 +46,7 @@
     },
     {
       "dir": "step11/format",
-      "registry": "step11/format/testdata/hypercase.json",
+      "registry": "step11/testdata/hypercase/go/format.json",
       "format": 18,
       "rootPackage": false,
       "codes": true,
@@ -194,7 +194,7 @@
       "owner": "step11/cli",
       "users": [],
       "registries": [
-        "step11/cli/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/cli.json"
       ],
       "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
@@ -314,7 +314,7 @@
       "owner": "step11",
       "users": [],
       "registries": [
-        "step11/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/..json"
       ],
       "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
       "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
@@ -408,7 +408,7 @@
       "owner": "step11/format",
       "users": [],
       "registries": [
-        "step11/format/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/format.json"
       ],
       "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "goType": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
@@ -495,7 +495,7 @@
         "step11/format"
       ],
       "registries": [
-        "step11/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/..json"
       ],
       "from": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
       "to": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
@@ -590,7 +590,7 @@
         "step11/format"
       ],
       "registries": [
-        "step11/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/..json"
       ],
       "from": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "to": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
@@ -686,7 +686,7 @@
       "owner": "step11",
       "users": [],
       "registries": [
-        "step11/testdata/hypercase.json"
+        "step11/testdata/hypercase/go/..json"
       ],
       "from": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "to": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",

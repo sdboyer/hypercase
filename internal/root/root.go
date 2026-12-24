@@ -1,10 +1,11 @@
-// Package root says where hypercase's files are in a Go module: which
-// directory is a module root, which directories the readers of registries
-// walk, which go test ./... looks in, what a corpus root is, and the paths
-// of the files under a package's directory and under a corpus root. Each
-// is defined here once, and every reader and writer of those files uses
-// it. A path it gives is a slash path from the module root, which a caller
-// joins to its base: the module root's directory on disk, or its path in a
+// Package root says where hypercase's files are: which directory is a Go
+// module root, which directories go test ./... looks in, what a corpus
+// root is, how a command finds one, where its registries are and how
+// each is named, and the paths of the files under a package's directory
+// and under a corpus root. Each is defined here once, and every reader
+// and writer of those files uses it. A path it gives is a slash path,
+// which a caller joins to its base: from the module root for a Go run, and
+// from the corpus root for a registry's harness, on disk or in a
 // revision's tree. It doesn't import testing, so a command finds them the
 // same way a test does.
 package root
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -30,10 +32,6 @@ func IsModule(fsys fs.FS, dir string) bool {
 	fi, err := fs.Stat(fsys, path.Join(dir, "go.mod"))
 	return err == nil && !fi.IsDir()
 }
-
-// IsModuleDir reports whether dir, on disk, is a module root, by
-// [IsModule].
-func IsModuleDir(dir string) bool { return IsModule(os.DirFS(dir), ".") }
 
 // FindModule returns the module root of dir, a slash path in fsys: the
 // nearest directory, from dir upward, that is one, as the go command finds
@@ -53,20 +51,194 @@ func FindModule(fsys fs.FS, dir string) (string, bool) {
 // volume's root, so the disk and a tree share it. The module root is an
 // absolute path.
 func Module(dir string) (string, error) {
-	dir, err := filepath.Abs(dir)
+	top, rel, err := OnDisk(dir)
 	if err != nil {
 		return "", err
 	}
-	top := filepath.VolumeName(dir) + string(filepath.Separator)
-	rel, err := filepath.Rel(top, dir)
-	if err != nil {
-		return "", err
-	}
-	m, ok := FindModule(os.DirFS(top), filepath.ToSlash(rel))
+	m, ok := FindModule(os.DirFS(top), rel)
 	if !ok {
-		return "", fmt.Errorf("no go.mod in %s or any directory above it", dir)
+		return "", fmt.Errorf("no go.mod in %s or any directory above it", filepath.Join(top, filepath.FromSlash(rel)))
 	}
 	return filepath.Join(top, filepath.FromSlash(m)), nil
+}
+
+// OnDisk returns dir, on disk, as the root of its volume, top, and its
+// slash path from there, rel, so that a reader of os.DirFS(top) reads it
+// and every directory above it.
+func OnDisk(dir string) (top, rel string, err error) {
+	dir, err = filepath.Abs(dir)
+	if err != nil {
+		return "", "", err
+	}
+	top = filepath.VolumeName(dir) + string(filepath.Separator)
+	r, err := filepath.Rel(top, dir)
+	if err != nil {
+		return "", "", err
+	}
+	return top, filepath.ToSlash(r), nil
+}
+
+// Registries is the directory of a corpus root's registries, relative to
+// the corpus root: testdata/hypercase/. It has a directory for each
+// language, named by it, of the registries of that language's harnesses
+// over the corpus root, each named by its harness, as [Harness.File]
+// names it.
+const Registries = testdata + "/" + archive.RegistriesDir
+
+// IsCorpusRoot reports whether dir, a slash path in fsys, is a corpus
+// root: its testdata/hypercase/ is a directory, as [fs.Stat] tells one.
+// Each command finds its corpus root by it, and the archive walk passes
+// over each directory below a corpus root's testdata/ that is one.
+func IsCorpusRoot(fsys fs.FS, dir string) bool {
+	fi, err := fs.Stat(fsys, path.Join(dir, Registries))
+	return err == nil && fi.IsDir()
+}
+
+// IsCorpusRootDir reports whether dir, on disk, is a corpus root, by
+// [IsCorpusRoot].
+func IsCorpusRootDir(dir string) bool { return IsCorpusRoot(os.DirFS(dir), ".") }
+
+// FindCorpusRoot returns the corpus root of dir, a slash path in fsys:
+// the nearest directory, from dir upward, that is one, by [IsCorpusRoot].
+// It reports false where none is.
+func FindCorpusRoot(fsys fs.FS, dir string) (string, bool) {
+	for d := dir; ; d = path.Dir(d) {
+		if IsCorpusRoot(fsys, d) {
+			return d, true
+		}
+		if d == "." {
+			return "", false
+		}
+	}
+}
+
+// CorpusRootOf returns the corpus root of dir, on disk: [FindCorpusRoot]
+// over the volume's root, so the disk and a tree share it. The corpus root
+// is an absolute path, and false says none is.
+func CorpusRootOf(dir string) (string, bool, error) {
+	top, rel, err := OnDisk(dir)
+	if err != nil {
+		return "", false, err
+	}
+	c, ok := FindCorpusRoot(os.DirFS(top), rel)
+	if !ok {
+		return "", false, nil
+	}
+	return filepath.Join(top, filepath.FromSlash(c)), true, nil
+}
+
+// relPath reports whether s is a clean slash path relative to a
+// directory: ".", for the directory itself, or names joined by single
+// slashes, none of them empty or ., where each .. comes before every other
+// name, to start above the directory, as path.Clean leaves a relative path.
+func relPath(s string) bool { return s != "" && !path.IsAbs(s) && path.Clean(s) == s }
+
+// up counts the .. names that start s, a path relPath accepts: how many
+// directories above its base it starts.
+func up(s string) int {
+	n := 0
+	for e := range strings.SplitSeq(s, "/") {
+		if e != ".." {
+			break
+		}
+		n++
+	}
+	return n
+}
+
+// fileSep is what the name of a registry's file writes for each / of its
+// harness's path, and registryExt ends the name.
+const (
+	fileSep     = "~"
+	registryExt = ".json"
+)
+
+// A Harness is a harness's directory, where the code that registers with
+// hypercase is, as a slash path from the harness's corpus root: "." for
+// the corpus root itself, and one that starts with .. for a directory
+// outside it. A registry records it, and its file is named by it. Only
+// [ParseHarness], [HarnessOfFile] and decoding make one. The zero Harness
+// is none.
+type Harness struct {
+	dir string
+}
+
+// RootHarness returns the harness that is its corpus root, ".".
+func RootHarness() Harness { return Harness{dir: "."} }
+
+// ParseHarness returns the harness directory s, a slash path from the
+// corpus root, or why it is none: s is a clean path, as relPath says, with
+// no ~, which the name of the harness's registry's file writes for each /.
+func ParseHarness(s string) (Harness, error) {
+	switch {
+	case !relPath(s):
+		return Harness{}, fmt.Errorf("%q is no clean slash path from the corpus root, such as cmd/sheet or ../go", s)
+	case strings.Contains(s, fileSep):
+		return Harness{}, fmt.Errorf("%q has a %s, which the name of a registry's file writes for each /", s, fileSep)
+	}
+	return Harness{dir: s}, nil
+}
+
+// HarnessOfFile returns the harness whose registry's file is named name,
+// as [Harness.File] names it, and reports false where name is the file of
+// none.
+func HarnessOfFile(name string) (Harness, bool) {
+	stem, ok := strings.CutSuffix(name, registryExt)
+	if !ok {
+		return Harness{}, false
+	}
+	h, err := ParseHarness(strings.ReplaceAll(stem, fileSep, "/"))
+	return h, err == nil
+}
+
+// FileRule says how a registry's file is named, as [Harness.File] names it.
+const FileRule = "its harness's path from the corpus root, each / written " + fileSep + ", then " + registryExt
+
+// Dir returns the harness's directory, a slash path from the corpus root.
+func (h Harness) Dir() string { return h.dir }
+
+// String returns the harness's directory, as Dir does.
+func (h Harness) String() string { return h.dir }
+
+// File returns the name of the harness's registry's file: its path from
+// the corpus root, each / written ~, then .json, as ..json for the corpus
+// root's own and cmd~sheet.json for cmd/sheet.
+func (h Harness) File() string { return strings.ReplaceAll(h.dir, "/", fileSep) + registryExt }
+
+// Up returns how many directories above the corpus root the harness's path
+// starts: the .. names it starts with.
+func (h Harness) Up() int { return up(h.dir) }
+
+// CompareHarness orders harnesses by their paths, a name at a time, so a
+// harness comes before those below it, as a walk of the tree meets them:
+// ".", then "..", "../go", "cmd", "cmd/sheet" and "cmd-x".
+func CompareHarness(a, b Harness) int { return slices.Compare(names(a.dir), names(b.dir)) }
+
+// names splits a slash path into its names, none for ".".
+func names(p string) []string {
+	if p == "." {
+		return nil
+	}
+	return strings.Split(p, "/")
+}
+
+// Findings returns the directory of the harness's findings, its
+// testdata/checks/, a slash path from the corpus root.
+func (h Harness) Findings() string { return path.Join(h.dir, testdata, archive.ChecksDir) }
+
+// MarshalText returns the harness's directory, a slash path from the
+// corpus root.
+func (h Harness) MarshalText() ([]byte, error) { return []byte(h.dir), nil }
+
+// UnmarshalText sets h to the harness directory text names, by
+// [ParseHarness], and refuses text that names none.
+func (h *Harness) UnmarshalText(text []byte) error {
+	g, err := ParseHarness(string(text))
+	if err != nil {
+		return err
+	}
+	*h = g
+	return nil
 }
 
 // Rel returns target relative to base, with slashes.
@@ -127,36 +299,11 @@ func LockIn(dir string) string { return filepath.Join(dir, filepath.FromSlash(lo
 // lockRel is a corpus root's lock, relative to the corpus root.
 const lockRel = testdata + "/" + archive.LockFile
 
-// A Pkg is a package's directory: the directory of a registry's
-// testdata/, which the registry records as its harness's path, whether
-// or not it has Go files. Only [Packages], [PackageOf], [Walked],
-// [ParsePkg] and decoding make one. The zero Pkg is none.
+// A Pkg is a package's directory: one that go test ./..., run at the
+// module root, looks in, whether or not it has Go files. Only [PackageOf]
+// makes one.
 type Pkg struct {
 	dir string // a slash path from the module root, "." for the root package
-}
-
-// ParsePkg returns the package directory s, a slash path from the module
-// root that fs.ValidPath accepts, or why it is none.
-func ParsePkg(s string) (Pkg, error) {
-	if !fs.ValidPath(s) {
-		return Pkg{}, fmt.Errorf("%q is no slash path from the module root, such as internal/registry", s)
-	}
-	return Pkg{dir: s}, nil
-}
-
-// MarshalText returns the package's directory, a slash path from the
-// module root.
-func (p Pkg) MarshalText() ([]byte, error) { return []byte(p.dir), nil }
-
-// UnmarshalText sets p to the package directory text names, by
-// [ParsePkg], and refuses text that names none.
-func (p *Pkg) UnmarshalText(text []byte) error {
-	q, err := ParsePkg(string(text))
-	if err != nil {
-		return err
-	}
-	*p = q
-	return nil
 }
 
 // Dir returns the package's directory, a slash path from the module root:
@@ -170,83 +317,6 @@ func (p Pkg) Testdata() string { return path.Join(p.dir, testdata) }
 // Findings returns the directory of the package's findings, its
 // testdata/checks/, a slash path from the module root.
 func (p Pkg) Findings() string { return path.Join(p.dir, testdata, archive.ChecksDir) }
-
-// Packages returns the directories of the module whose root is fsys's
-// root where a registry may sit, in lexical order: every directory under
-// the module root but those named testdata and those whose names start
-// with ., whatever language's toolchain runs tests there. It is the walk
-// of every reader of registries, which knows no language: it goes into
-// the directories a toolchain skips, such as vendor, nested modules and
-// build output, where a registry that records another path than its own
-// is a nested project's or a copy, which the reader leaves out. It
-// follows no symbolic link.
-func Packages(fsys fs.FS) ([]Pkg, error) {
-	var pkgs []Pkg
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			return nil
-		}
-		if p != "." && unwalked(d.Name()) != "" {
-			return fs.SkipDir
-		}
-		pkgs = append(pkgs, Pkg{dir: p})
-		return nil
-	})
-	return pkgs, err
-}
-
-// unwalked says why [Packages] doesn't go into a directory of this name
-// below the module root, or "" where it does.
-func unwalked(name string) string {
-	switch {
-	case name == testdata:
-		return "it skips each directory named testdata"
-	case strings.HasPrefix(name, "."):
-		return "it skips each directory whose name starts with ."
-	}
-	return ""
-}
-
-// An UnwalkedError is a directory that [Packages] doesn't go into, so no
-// reader of registries reads one there.
-type UnwalkedError struct {
-	Dir  string // the directory, a slash path from the module root
-	Skip string // the directory the walk skips: Dir, or one above it
-	Why  string // why it skips Skip
-}
-
-// Testdata returns the testdata/ a package in the directory would have, a
-// slash path from the module root.
-func (e *UnwalkedError) Testdata() string { return path.Join(e.Dir, testdata) }
-
-func (e *UnwalkedError) Error() string {
-	if e.Skip == e.Dir {
-		return fmt.Sprintf("hypercase reads no registry in %s: %s", e.Dir, e.Why)
-	}
-	return fmt.Sprintf("hypercase reads no registry in %s, or in %s below it: %s", e.Skip, e.Dir, e.Why)
-}
-
-// Walked returns the package directory dir, a slash path from the module
-// root, as [Packages] walks it, or an [*UnwalkedError] where the walk
-// doesn't go into it.
-func Walked(dir string) (Pkg, error) {
-	if !fs.ValidPath(dir) {
-		return Pkg{}, fmt.Errorf("%q is no slash path from the module root", dir)
-	}
-	if dir == "." {
-		return Pkg{dir: dir}, nil
-	}
-	elems := strings.Split(dir, "/")
-	for i, name := range elems {
-		if why := unwalked(name); why != "" {
-			return Pkg{}, &UnwalkedError{Dir: dir, Skip: strings.Join(elems[:i+1], "/"), Why: why}
-		}
-	}
-	return Pkg{dir: dir}, nil
-}
 
 // A SkippedError is a directory that go test ./..., run at the module
 // root, doesn't look in, so [PackageOf] refuses it as a package's.
@@ -266,10 +336,8 @@ func (e *SkippedError) Error() string {
 // PackageOf returns the package directory dir, a slash path from the root
 // of the module whose root is fsys's root, or a [*SkippedError] where go
 // test ./... doesn't look in it: in or below a directory named testdata
-// or vendor, or one whose name starts with . or _, or a nested module.
-// [Packages] goes into each of those but testdata and those whose names
-// start with ., so it is a Go run's rule of where it registers, which no
-// reader applies.
+// or vendor, or one whose name starts with . or _, or a nested module. It
+// is a Go run's rule of where it registers, which no reader applies.
 func PackageOf(fsys fs.FS, dir string) (Pkg, error) {
 	if !fs.ValidPath(dir) {
 		return Pkg{}, fmt.Errorf("%q is no slash path from the module root", dir)
@@ -291,19 +359,19 @@ func PackageOf(fsys fs.FS, dir string) (Pkg, error) {
 }
 
 // A CorpusRoot is a corpus root: the directory a package's tests read
-// their inputs under, as a slash path relative to the module root that
-// [fs.ValidPath] accepts, "." for the module root itself. Only
-// [ParseCorpusRoot], [ModuleRoot] and decoding make one. The zero
-// CorpusRoot is none.
+// their inputs under, as a slash path relative to the module root, "."
+// for the module root itself, and one that starts with .. for a directory
+// outside the module. Only [ParseCorpusRoot] and [ModuleRoot] make one.
+// The zero CorpusRoot is none.
 type CorpusRoot struct {
 	dir string
 }
 
-// ParseCorpusRoot returns the corpus root s, a slash path relative to the
-// module root, or why it is none.
+// ParseCorpusRoot returns the corpus root s, a clean slash path relative
+// to the module root, as relPath says, or why it is none.
 func ParseCorpusRoot(s string) (CorpusRoot, error) {
-	if !fs.ValidPath(s) {
-		return CorpusRoot{}, fmt.Errorf("the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05", s)
+	if !relPath(s) {
+		return CorpusRoot{}, fmt.Errorf("the corpus root %q isn't a clean slash path relative to the module root, such as walkthrough/step05 or ..", s)
 	}
 	return CorpusRoot{dir: s}, nil
 }
@@ -316,20 +384,6 @@ func ModuleRoot() CorpusRoot { return CorpusRoot{dir: "."} }
 // package passes it to hypercase.Root: "." for the module root itself.
 func (c CorpusRoot) String() string { return c.dir }
 
-// MarshalText returns the corpus root's path relative to the module root.
-func (c CorpusRoot) MarshalText() ([]byte, error) { return []byte(c.dir), nil }
-
-// UnmarshalText sets c to the corpus root text names, by
-// [ParseCorpusRoot], and refuses text that names none.
-func (c *CorpusRoot) UnmarshalText(text []byte) error {
-	r, err := ParseCorpusRoot(string(text))
-	if err != nil {
-		return err
-	}
-	*c = r
-	return nil
-}
-
 // Testdata returns the corpus root's testdata/, a slash path from the
 // module root.
 func (c CorpusRoot) Testdata() string { return path.Join(c.dir, testdata) }
@@ -339,7 +393,15 @@ func (c CorpusRoot) Lock() string { return path.Join(c.dir, lockRel) }
 
 // Corpus returns the directory of a corpus, testdata/<dir>/ under the
 // corpus root, a slash path from the module root.
-func (c CorpusRoot) Corpus(dir string) string { return path.Join(c.dir, testdata, dir) }
+func (c CorpusRoot) Corpus(dir string) string { return path.Join(c.dir, Corpus(dir)) }
+
+// Registries returns the directory of the corpus root's registries,
+// testdata/hypercase/ under it, a slash path from the module root.
+func (c CorpusRoot) Registries() string { return path.Join(c.dir, Registries) }
+
+// Corpus returns the directory of a corpus, testdata/<dir>/, a slash path
+// from its corpus root.
+func Corpus(dir string) string { return path.Join(testdata, dir) }
 
 // Archive returns the path of an archive, testdata/<corpus>/<name>.txtar
 // under the corpus root, a slash path from the module root.
@@ -358,40 +420,3 @@ func ArchiveFile(name string) string { return name + archiveExt }
 // the file's name less .txtar, and reports whether file ends in .txtar,
 // as only an archive's file does.
 func ArchiveName(file string) (name string, ok bool) { return strings.CutSuffix(file, archiveExt) }
-
-// A NestedError is a corpus root that lies inside a module nested in the
-// module it is relative to.
-type NestedError struct {
-	Root   CorpusRoot
-	Nested string // the nested module's root, a slash path from the module root
-}
-
-func (e *NestedError) Error() string {
-	return fmt.Sprintf("the corpus root %s lies inside the module at %s, nested in the module the corpus root is relative to", e.Root, e.Nested)
-}
-
-// In joins the corpus root to its module, whose root is fsys's root. It
-// refuses, with a [*NestedError], a corpus root that lies inside a module
-// nested in that one: the report, the view and strip read a corpus root's
-// registries in the module it lies in, and the registries that record it
-// are in another.
-func (c CorpusRoot) In(fsys fs.FS) error {
-	if m, ok := FindModule(fsys, c.dir); ok && m != "." {
-		return &NestedError{Root: c, Nested: m}
-	}
-	return nil
-}
-
-// Find returns the module root of a package in dir, on disk, whose corpus
-// root is c: the nearest directory, from dir upward, that is a module
-// root. It refuses c where [CorpusRoot.In] does.
-func Find(dir string, c CorpusRoot) (string, error) {
-	m, err := Module(dir)
-	if err != nil {
-		return "", err
-	}
-	if err := c.In(os.DirFS(m)); err != nil {
-		return "", err
-	}
-	return m, nil
-}

@@ -32,7 +32,7 @@ FAIL
 $ go test  # file-product-nodesc
     the converter import declares the product file parse/* with no description.
         Add one: it says what the files hold, in prose.
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
             "issueLinks": [],
             "flaws": [
               {

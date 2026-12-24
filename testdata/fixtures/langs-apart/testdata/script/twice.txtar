@@ -1,0 +1,20 @@
+A1 is twice B1. The Go harness in go/ prints it with echo, and the other
+language's harness in rust/ with shout, each in sections of its own.
+-- in/do/out/values.txt --
+A1 6
+-- in/shout/out/values.txt --
+A1 SIX
+-- out/echo/go/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/go/outcome --
+passed
+-- out/echo/go/values.txt --
+A1 6
+-- out/shout/rust/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/rust/outcome --
+passed
+-- out/shout/rust/values.txt --
+A1 SIX

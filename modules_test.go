@@ -1,7 +1,7 @@
 package hypercase_test
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -14,6 +14,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/root"
@@ -21,11 +22,10 @@ import (
 )
 
 // The module trees of hypercase's own corpus, and the suites over them. A
-// package's registry is written by the run, and read by the report, the
-// view, hypercase strip and the root-package check, the readers. The suites
-// check that the readers find each registry the run writes, and that the
-// run and the readers agree on the corpus root each registry the readers
-// take records.
+// package's run writes its registry under its corpus root, and the
+// report, the view, hypercase strip and the root-package check, the
+// readers, read a corpus root's registries. The suites check that the
+// readers take each registry the run writes, where the run writes it.
 
 // A ModuleTree is a Go module's directory tree, as it is on disk: the
 // input view's one tree, module/.
@@ -36,24 +36,14 @@ const treeDir = "module"
 
 var moduleTreeType = decl.Type[ModuleTree]{
 	Dir:           "module",
-	Description:   "A Go module's directory tree, under in/module/: its go.mod, the test files that make its packages, their registries, and any module nested in it.",
+	Description:   "A Go module's directory tree, under in/module/: its go.mod, the test files that make its packages, the registries under its corpus roots, and any module nested in it.",
 	Perturbations: []decl.Perturbation[ModuleTree]{underscored, inTestdata, nestedModule},
 }
 
-var (
-	skippedPackage = decl.Flaw{
-		Name:        "skipped-package",
-		Description: "A directory with a test file lies where go test ./... skips it: in or below a directory named testdata or vendor, or one whose name starts with . or _.",
-	}
-	invalidCorpusRoot = decl.Flaw{
-		Name:        "invalid-corpus-root",
-		Description: "A registry records a corpus root that isn't a slash path relative to the module root, such as sheets/.",
-	}
-	nestedCorpusRoot = decl.Flaw{
-		Name:        "nested-corpus-root",
-		Description: "A registry records a corpus root that lies inside a module nested in the registry's own module.",
-	}
-)
+var skippedPackage = decl.Flaw{
+	Name:        "skipped-package",
+	Description: "A directory with a test file lies where go test ./... skips it: in or below a directory named testdata or vendor, or one whose name starts with . or _.",
+}
 
 var (
 	underscored = decl.Perturbation[ModuleTree]{
@@ -77,7 +67,7 @@ var (
 	nestedModule = decl.Perturbation[ModuleTree]{
 		Name:        "nested-module",
 		Description: "Every file of the tree but its go.mod moved under inner/, with a go.mod of its own, so they make a module nested in the tree's.",
-		Keeps:       []decl.Flaw{skippedPackage, invalidCorpusRoot, nestedCorpusRoot},
+		Keeps:       []decl.Flaw{skippedPackage},
 		Jenny: jenny.For[ModuleTree]().New("nested-module", func(base ModuleTree) (jenny.Files, error) {
 			return moveUnder(base, "inner", map[string]string{"inner/go.mod": "module example.com/sheets/inner\n"})
 		}),
@@ -134,9 +124,9 @@ func moveUnder(base ModuleTree, dir string, extra map[string]string) (jenny.File
 
 var packagesSuite = hypercase.Suite[ModuleTree]{
 	Name:        "packages",
-	Description: "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where the run writes a registry the readers don't find. The readers' walk knows no language, so they find registries in directories the run refuses too.",
+	Description: "For each directory of the tree, in the module the go command finds for it, whether the run would take a package there, and, over its module root and each corpus root at or above it, where the run writes the package's registry and whether the readers of that corpus root take a registry written there. It fails where the run takes a package with a test file whose registry the readers refuse. The readers know no language, so they take registries of directories the run refuses too.",
 	Outputs: []decl.Output{
-		{Pattern: "dirs.txt", Description: "Each directory of the tree, its module, whether the run writes its registry and where, or why the run refuses it, and whether the readers find a registry there.", Inputs: decl.AllInputs},
+		{Pattern: "dirs.txt", Description: "Each directory of the tree, its module, why the run refuses a package there, if it does, and over each corpus root, where the run writes its registry, or why it names none, and whether the readers take a registry written there, or why they refuse it.", Inputs: decl.AllInputs},
 	},
 	Run: func(t *hypercase.T, in ModuleTree) {
 		tree, err := fs.Sub(in, treeDir)
@@ -161,43 +151,31 @@ var packagesSuite = hypercase.Suite[ModuleTree]{
 				continue
 			}
 			fmt.Fprintf(&b, "  in the module at %s\n", m)
-			rel := relIn(m, d)
-			// Where a registry of d's package lies, from the module root.
-			at := path.Join(rel, "testdata", registry.Name)
 			mod, err := fs.Sub(tree, m)
 			if err != nil {
 				t.Fatal(err)
 			}
-			pkg, refusal := introot.PackageOf(mod, rel)
-			switch {
-			case refusal != nil:
+			_, refusal := introot.PackageOf(mod, relIn(m, d))
+			if refusal != nil {
 				fmt.Fprintf(&b, "  the run refuses it: %v\n", refusal)
 				if hasTestFile(tree, d) {
 					refused = append(refused, d)
 				}
-			case registry.PathOf(pkg) != at:
-				t.Errorf("%s: the run writes its registry at %s, and the suite reads it at %s", d, path.Join(m, registry.PathOf(pkg)), path.Join(m, at))
-			default:
-				fmt.Fprintf(&b, "  the run writes its registry at %s\n", path.Join(m, at))
 			}
-			withRegistry := maps.Clone(files)
-			withRegistry[path.Join(m, at)] = []byte("{}\n")
-			readMod, err := fs.Sub(archive.NewFS(withRegistry), m)
-			if err != nil {
-				t.Fatal(err)
-			}
-			pkgs, err := registry.FindFS(readMod)
-			if err != nil {
-				t.Fatal(err)
-			}
-			found := slices.ContainsFunc(pkgs, func(p introot.Pkg) bool { return p.Dir() == rel })
-			if found {
-				fmt.Fprintf(&b, "  the readers find a registry at %s\n", path.Join(m, at))
-			} else {
-				fmt.Fprintf(&b, "  the readers find no registry at %s\n", path.Join(m, at))
-			}
-			if refusal == nil && !found {
-				t.Errorf("%s: the run writes its registry at %s, and the readers don't find it", d, path.Join(m, at))
+			for _, c := range rootsOf(tree, m, d) {
+				h, err := introot.ParseHarness(introot.Rel(c, d))
+				if err != nil {
+					fmt.Fprintf(&b, "  over the corpus root %s, the run names no registry for it: %v\n", c, err)
+					continue
+				}
+				at := path.Join(c, registry.PathOf(lang.Go, h))
+				withRegistry := maps.Clone(files)
+				withRegistry[at] = registry.Registry{Harness: h, TestFiles: []string{introot.TestFiles}}.Marshal()
+				took, why := readersTake(archive.NewFS(withRegistry), c, registry.PathOf(lang.Go, h))
+				fmt.Fprintf(&b, "  over the corpus root %s, the run writes its registry at %s, and the readers %s\n", c, at, why)
+				if refusal == nil && hasTestFile(tree, d) && !took {
+					t.Errorf("%s: the run writes its registry at %s, and the readers refuse it", d, at)
+				}
 			}
 		}
 		switch has := t.Has(skippedPackage); {
@@ -210,27 +188,62 @@ var packagesSuite = hypercase.Suite[ModuleTree]{
 	},
 }
 
-// A rootVerdict is what the run or the readers make of a registry's corpus
-// root: they take it, as the corpus root at dir, a slash path in the tree,
-// or refuse it at a step, for why.
-type rootVerdict struct {
-	step int // 0 takes it; 1 refuses its path; 2 refuses it where it lies
-	dir  string
-	why  string
+// rootsOf returns the corpus roots over which the suite writes the
+// registry of the package in d, a slash path in a tree: its module root
+// m, and each corpus root at or above d, in the order treeDirs gives.
+func rootsOf(tree fs.FS, m, d string) []string {
+	roots := []string{m}
+	for c := d; ; c = path.Dir(c) {
+		if introot.IsCorpusRoot(tree, c) && !slices.Contains(roots, c) {
+			roots = append(roots, c)
+		}
+		if c == "." {
+			break
+		}
+	}
+	slices.SortFunc(roots, compareDirs)
+	return roots
 }
 
-func (v rootVerdict) String() string {
-	if v.step == 0 {
-		return "the corpus root at " + v.dir
+// compareDirs orders slash paths in a tree as treeDirs does: "." first,
+// then by name.
+func compareDirs(a, b string) int {
+	switch {
+	case a == b:
+		return 0
+	case a == ".":
+		return -1
+	case b == ".":
+		return 1
 	}
-	return "refused: " + v.why
+	return strings.Compare(a, b)
+}
+
+// readersTake reports whether the readers of the corpus root c, a slash
+// path in fsys, take its registry p, a slash path from c, and says what
+// they make of it: that they take it, or why they refuse it.
+func readersTake(fsys fs.FS, c, p string) (bool, string) {
+	_, err := registry.ReadSet(fsys, c)
+	var errs registry.SetErrors
+	switch {
+	case err == nil:
+		return true, "take it"
+	case !errors.As(err, &errs):
+		return false, fmt.Sprintf("can't read the corpus root: %v", err)
+	}
+	for _, e := range errs {
+		if e.Path == p {
+			return false, fmt.Sprintf("refuse it: %v", e.Err)
+		}
+	}
+	return true, "take it"
 }
 
 var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 	Name:        "corpus-roots",
-	Description: "For each registry the readers of each module find in the tree, whether they leave it out, as one that records its harness in another directory, and, for one they don't, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
+	Description: "For each registry under a corpus root's testdata/hypercase/ in the tree, whether the readers of the corpus root take it, where the run of its harness's package, passing the corpus root to hypercase.Root, would write it, and the corpus root a command run in the harness's directory finds. It fails where the readers take a registry the run would write elsewhere.",
 	Outputs: []decl.Output{
-		{Pattern: "registries.txt", Description: "Each registry the readers of each module find in the tree, and the harness it records, where the readers leave it out for it, or else the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.", Inputs: decl.AllInputs},
+		{Pattern: "registries.txt", Description: "Each registry under a corpus root of the tree, whether the readers take it, or why they refuse it, where the run of its harness would write it, or why it writes none, and the corpus root a command run in the harness's directory finds.", Inputs: decl.AllInputs},
 	},
 	Run: func(t *hypercase.T, in ModuleTree) {
 		tree, err := fs.Sub(in, treeDir)
@@ -257,84 +270,91 @@ var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 			}
 		}
 		var b strings.Builder
-		var refusedPath, refusedNested, found bool
-		for _, m := range dirs {
-			if !introot.IsModule(tree, m) {
+		found := false
+		for _, c := range dirs {
+			if !introot.IsCorpusRoot(tree, c) {
 				continue
 			}
-			mod, err := fs.Sub(tree, m)
+			regs, err := treeFiles(mustSub(t, tree, path.Join(c, introot.Registries)))
 			if err != nil {
 				t.Fatal(err)
 			}
-			pkgs, err := registry.FindFS(mod)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, pkg := range pkgs {
+			for _, rel := range slices.Sorted(maps.Keys(regs)) {
 				found = true
-				p := path.Join(m, registry.PathOf(pkg))
-				data := files[p]
-				if h, err := registry.Peek(data); err == nil && !h.At(pkg) {
-					fmt.Fprintf(&b, "%s records the harness %s, and the readers of the module at %s find it in %s, so they leave it out\n", p, h.Harness.Dir(), m, pkg.Dir())
+				p := path.Join(c, introot.Registries, rel)
+				took, why := readersTake(tree, c, path.Join(introot.Registries, rel))
+				fmt.Fprintf(&b, "%s, of the corpus root %s\n", p, c)
+				fmt.Fprintf(&b, "  the readers %s\n", why)
+				l, file := path.Split(rel)
+				h, ok := introot.HarnessOfFile(file)
+				switch {
+				case !ok:
+					fmt.Fprintln(&b, "  its name gives no harness")
+					continue
+				case path.Clean(l) != lang.Go:
+					fmt.Fprintf(&b, "  it is a %s registry, which no Go run writes\n", path.Clean(l))
 					continue
 				}
-				var head struct {
-					CorpusRoot *string `json:"corpusRoot"`
-				}
-				if err := json.Unmarshal(data, &head); err != nil || head.CorpusRoot == nil {
-					t.Errorf("%s records no corpus root as a string, and the suite compares what the run and the readers make of one", p)
+				d := path.Join(c, h.Dir())
+				if fi, err := fs.Stat(tree, d); err != nil || !fi.IsDir() {
+					fmt.Fprintf(&b, "  its harness's directory, %s, is no directory of the tree\n", d)
 					continue
 				}
-				given := *head.CorpusRoot
-
-				var run rootVerdict
-				if refusal := hypercase.RootRefusal(given); refusal != "" {
-					run = rootVerdict{step: 1, why: refusal}
-				} else if c, err := root.Find(filepath.Join(disk, filepath.FromSlash(path.Join(m, pkg.Dir()))), given); err != nil {
-					run = rootVerdict{step: 2, why: err.Error()}
+				run := runWrites(disk, tree, c, d)
+				fmt.Fprintf(&b, "  the run of the package at %s %s\n", d, run.say)
+				if took && run.at != p {
+					t.Errorf("%s: the readers take it, and the run of its harness %s", p, run.say)
+				}
+				if cr, ok := introot.FindCorpusRoot(tree, d); ok {
+					fmt.Fprintf(&b, "  a command run at %s finds the corpus root %s\n", d, cr)
 				} else {
-					run = rootVerdict{dir: introot.Rel(disk, c.Dir())}
+					fmt.Fprintf(&b, "  a command run at %s finds no corpus root\n", d)
 				}
-
-				var readers rootVerdict
-				if h, err := registry.Peek(data); err != nil {
-					readers = rootVerdict{step: 1, why: err.Error()}
-				} else if err := h.CorpusRoot.In(mod); err != nil {
-					readers = rootVerdict{step: 2, why: err.Error()}
-				} else {
-					readers = rootVerdict{dir: path.Join(m, h.CorpusRoot.String())}
-				}
-
-				fmt.Fprintf(&b, "%s records the corpus root %q\n", p, given)
-				fmt.Fprintf(&b, "  the run: %v\n", run)
-				fmt.Fprintf(&b, "  the readers of the module at %s: %v\n", m, readers)
-				if run.step != readers.step || run.dir != readers.dir {
-					t.Errorf("%s: the run and the readers disagree on its corpus root:\n  the run: %v\n  the readers: %v", p, run, readers)
-				}
-				refusedPath = refusedPath || run.step == 1 || readers.step == 1
-				refusedNested = refusedNested || run.step == 2 || readers.step == 2
 			}
 		}
 		if !found {
-			fmt.Fprintln(&b, "the readers find no registry in the tree")
-		}
-		for _, c := range []struct {
-			flaw    decl.Flaw
-			refused bool
-			what    string
-		}{
-			{invalidCorpusRoot, refusedPath, "for its path"},
-			{nestedCorpusRoot, refusedNested, "for the module it lies in"},
-		} {
-			switch has := t.Has(c.flaw); {
-			case has && !c.refused:
-				t.Errorf("the input states %s, and neither the run nor the readers refuse a corpus root %s", c.flaw.Name, c.what)
-			case !has && c.refused:
-				t.Errorf("a corpus root is refused %s, and the input states no %s", c.what, c.flaw.Name)
-			}
+			fmt.Fprintln(&b, "the tree has no registry under a corpus root")
 		}
 		t.WriteFile("registries.txt", []byte(b.String()))
 	},
+}
+
+// A runWrite is where the run of a package writes its registry, at, a
+// slash path in the tree, empty where it writes none, and what the suite
+// says of it.
+type runWrite struct{ at, say string }
+
+// runWrites returns where the run of the package in d, a slash path in
+// tree, which disk has a copy of, writes its registry when it passes the
+// corpus root c to hypercase.Root, as its path from the module root.
+func runWrites(disk string, tree fs.FS, c, d string) runWrite {
+	m, ok := introot.FindModule(tree, d)
+	if !ok {
+		return runWrite{say: "writes none: it is in no module"}
+	}
+	given := introot.Rel(m, c)
+	if refusal := hypercase.RootRefusal(given); refusal != "" {
+		return runWrite{say: fmt.Sprintf("writes none: it refuses %q, the corpus root's path from the module at %s: %s", given, m, refusal)}
+	}
+	corpus, err := root.Find(filepath.Join(disk, filepath.FromSlash(d)), given)
+	if err != nil {
+		return runWrite{say: "writes none: " + err.Error()}
+	}
+	h, err := introot.ParseHarness(introot.Rel(corpus.Dir(), filepath.Join(disk, filepath.FromSlash(d))))
+	if err != nil {
+		return runWrite{say: "writes none: " + err.Error()}
+	}
+	at := path.Join(introot.Rel(disk, corpus.Dir()), registry.PathOf(lang.Go, h))
+	return runWrite{at: at, say: fmt.Sprintf("passes %q to hypercase.Root, and writes its registry at %s", given, at)}
+}
+
+// mustSub returns the directory dir of a tree as a tree of its own.
+func mustSub(t *hypercase.T, tree fs.FS, dir string) fs.FS {
+	sub, err := fs.Sub(tree, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sub
 }
 
 // treeFiles returns the files of a tree, by their slash paths in it.

@@ -15,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -28,17 +29,13 @@ import (
 // one predicate.
 func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
-	otherRoots := map[string]bool{}
-	for _, c := range d.Others {
-		otherRoots[r.abs(c.String())] = true
-	}
 	// A language's name and a property's.
 	type named struct{ lang, name string }
 	rootPkgs := map[string][]string{}  // language → the packages whose registries of that language register the check
 	predicates := map[named][]string{} // property, by language → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
 	for _, g := range d.Regs {
-		pkg := r.pkgName(r.abs(g.Package.Dir()))
-		l := g.Registry.Lang
+		pkg := r.pkgName(r.underRoot(g.Package.Dir()))
+		l := g.Lang
 		if g.Registry.RootPackage {
 			rootPkgs[l] = append(rootPkgs[l], pkg)
 		}
@@ -60,7 +57,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		}
 		var users []string
 		for _, u := range c.Uses {
-			users = append(users, r.pkgName(r.abs(u.Package.Dir())))
+			users = append(users, r.pkgName(r.underRoot(u.Package.Dir())))
 		}
 		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", c.ID, andList(users))
 	}
@@ -85,7 +82,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 	undeclared := map[string]bool{}       // directories, relative to td
 	linked := false
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {
-		outside, links, err := walk.ArchivesOutside(td, otherRoots, declared)
+		outside, links, err := walk.ArchivesOutside(td, declared)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(td), err)
 		}
@@ -102,15 +99,15 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		if linked {
 			break
 		}
-		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(c.Dir), false)
+		inputs, err := walk.Inputs(r.rootFS(), introot.Corpus(c.Dir), false)
 		var e *walk.EntryError
 		switch {
 		case errors.As(err, &e) && e.Reason == "":
-			t.Errorf("%s is a temp file left by a write that was cut short.\n%s.", e.Path, e.Fix)
+			t.Errorf("%s is a temp file left by a write that was cut short.\n%s.", r.inRoot(e.Path), e.Fix)
 		case errors.As(err, &e):
-			t.Errorf("%s is no archive a run reads: %s.\n%s.", e.Path, e.Reason, e.Fix)
+			t.Errorf("%s is no archive a run reads: %s.\n%s.", r.inRoot(e.Path), e.Reason, e.Fix)
 		case err != nil:
-			t.Errorf("reading %s: %v", r.root.Corpus(c.Dir), err)
+			t.Errorf("reading %s: %v", r.inRoot(introot.Corpus(c.Dir)), err)
 		default:
 			archives[c.Dir] = inputs
 		}
@@ -141,7 +138,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		}
 		fileConverters := d.FileConverters(c.Dir)
 		for _, in := range archives[c.Dir] {
-			r.checkArchive(t, r.abs(in.Path), c.Dir, tests, products, fileConverters, variants, d)
+			r.checkArchive(t, r.underRoot(in.Path), c.Dir, tests, products, fileConverters, variants, d)
 		}
 	}
 }
@@ -166,13 +163,13 @@ func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 		if c.Owner == nil || c.Converter == nil {
 			continue
 		}
-		name, owner := c.ID.Name(), r.pkgName(r.abs(c.Owner.Package.Dir()))
+		name, owner := c.ID.Name(), r.pkgName(r.underRoot(c.Owner.Package.Dir()))
 		owned := map[string][]string{} // corpus → the owner's converters from it, from the corpus
 		for _, p := range c.Converter.Paths {
 			owned[p.Corpus] = reversed(p.Converters)
 		}
 		for _, u := range c.Uses {
-			user := r.pkgName(r.abs(u.Package.Dir()))
+			user := r.pkgName(r.underRoot(u.Package.Dir()))
 			for _, p := range u.Converter.Paths {
 				mine := reversed(p.Converters)
 				theirs, ok := owned[p.Corpus]
@@ -368,12 +365,15 @@ func stripKeeps(marks map[cases.Case]cases.Mark, m archive.Member, fileConverter
 	return fmt.Sprintf("the gap on line %d of %s", mark.Line, mark.Gaps), true
 }
 
-// pkgName names a package by its directory, as go test does: ., ./format.
+// pkgName names a package by its directory, as go test does: ., ./format,
+// and ../rust for one outside the module.
 func (r *runner) pkgName(dir string) string {
-	if rel := r.rel(dir); rel != "." {
+	switch rel := r.rel(dir); {
+	case rel == "." || rel == ".." || strings.HasPrefix(rel, "../"):
+		return rel
+	default:
 		return "./" + rel
 	}
-	return "."
 }
 
 func mustRel(base, target string) string {

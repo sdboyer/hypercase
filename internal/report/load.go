@@ -14,6 +14,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -314,15 +315,11 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 }
 
 // readRegistries reads the corpus root's registries at a revision, merged
-// as a registry.Declared of the revision's module, which a snapshot is
-// loaded from. Registries the set refuses, or that disagree, are an
-// *unreadSet, which says why, for cmd, the command.
+// as a registry.Declared, which a snapshot is loaded from. Registries the
+// set refuses, or that disagree, are an *unreadSet, which says why, for
+// cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
-	sub, err := fs.Sub(tree, loc.mod)
-	if err != nil {
-		return nil, err
-	}
-	d, err := registry.ReadDeclared(sub, loc.root)
+	d, err := registry.ReadDeclared(tree, loc.path)
 	var errs registry.SetErrors
 	var ds registry.Disagreements
 	switch {
@@ -337,7 +334,7 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Dec
 }
 
 // registered reports whether d, a revision's registries merged, has a
-// registry, which records the corpus root.
+// registry of the corpus root.
 func registered(d *registry.Declared) bool {
 	return d != nil && len(d.Regs) > 0
 }
@@ -532,7 +529,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	}
 	for _, c := range d.Corpora {
 		corpus := c.Dir
-		dir := loc.at(loc.root.Corpus(corpus))
+		dir := loc.at(introot.Corpus(corpus))
 		inputs, err := walk.Inputs(tree, dir, false)
 		var e *walk.EntryError
 		switch {
@@ -913,7 +910,7 @@ func (s *snapshot) unclaimedTests() {
 		if n := count[k]; n > 1 {
 			cases = fmt.Sprintf("%d cases", n)
 		}
-		s.problem(s.loc.at(s.loc.root.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
+		s.problem(s.loc.at(introot.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
 	}
 }
 
@@ -940,15 +937,4 @@ func andList(names []string) string {
 		return strings.Join(names, "")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-}
-
-// relTo returns p relative to dir, an ancestor of p or p itself.
-func relTo(dir, p string) string {
-	switch {
-	case dir == p:
-		return "."
-	case dir == ".":
-		return p
-	}
-	return strings.TrimPrefix(p, dir+"/")
 }

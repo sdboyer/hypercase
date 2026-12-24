@@ -13,7 +13,7 @@ panic: hypercase: two corpus checks are named none. Check names are unique per p
 $ go test  # check-no-description
     the corpus check none has no description.
         Add one: it says what the check asserts, in prose.
-    testdata/hypercase.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
                 "classifier": null
               }
             ],

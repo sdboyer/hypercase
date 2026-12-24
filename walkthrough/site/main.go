@@ -104,7 +104,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -116,6 +115,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view/page"
@@ -1316,7 +1316,7 @@ func fileRank(f *file) int {
 		return 0
 	case f.kind == "txtar":
 		return 1
-	case path.Base(f.rel) == registry.Name:
+	case strings.HasPrefix(f.rel, introot.Registries+"/"):
 		return 3
 	}
 	return 2
@@ -1525,14 +1525,11 @@ type view struct {
 // reportHow says where the report's page comes from.
 const reportHow = "the page testdata/report.html, which report_test.go writes from the same two revisions"
 
-// registry returns the registry of the step whose package is dir, or nil
-// where it has none.
+// registry returns the registry of the step whose package is dir, its own
+// corpus root, or nil where it has none.
 func (g *gen) registry(dir string) (*registry.Registry, error) {
-	pkg, err := introot.PackageOf(os.DirFS(g.sheets), path.Join("tutorial", dir))
-	if err != nil {
-		return nil, err
-	}
-	data, err := os.ReadFile(filepath.Join(g.sheets, filepath.FromSlash(registry.PathOf(pkg))))
+	rel := registry.PathOf(lang.Go, introot.RootHarness())
+	data, err := os.ReadFile(filepath.Join(g.sheets, "tutorial", dir, filepath.FromSlash(rel)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -1541,7 +1538,7 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 	}
 	r, err := registry.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s/%s/testdata/%s: %v", stepsDir, dir, registry.Name, err)
+		return nil, fmt.Errorf("%s/%s/%s: %v", stepsDir, dir, rel, err)
 	}
 	return r, nil
 }

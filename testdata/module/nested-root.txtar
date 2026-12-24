@@ -1,103 +1,246 @@
-A module whose package format records the corpus root cli/corpus, which lies
-inside the module at cli, nested in format's module. Its registry records
-format as its harness's directory.
+A module whose package format passes hypercase.Root the corpus root
+cli/corpus, which lies inside the module at cli, nested in format's
+module. Its registry is under cli/corpus, named by format's path from
+there, ../../format.
 -- in/module/go.mod --
 module example.com/sheets
 -- in/module/format/format_test.go --
 package format_test
--- in/module/format/testdata/hypercase.json --
-{"harness": "format", "corpusRoot": "cli/corpus"}
 -- in/module/cli/go.mod --
 module example.com/sheets/cli
 -- in/module/cli/cli_test.go --
 package cli_test
--- flaws --
-nested-corpus-root
+-- in/module/cli/corpus/testdata/hypercase/go/..~..~format.json --
+{"format": 18, "harness": "../../format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
 -- out/corpus-roots/go/outcome --
 passed
-reads nested-corpus-root
 -- out/corpus-roots/go/registries.txt --
-format/testdata/hypercase.json records the corpus root "cli/corpus"
-  the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
-  the readers of the module at .: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root cli/corpus
+  the readers take it
+  the run of the package at format passes "cli/corpus" to hypercase.Root, and writes its registry at cli/corpus/testdata/hypercase/go/..~..~format.json
+  a command run at format finds no corpus root
 -- out/packages/go/dirs.txt --
 .
   in the module at .
-  the run writes its registry at testdata/hypercase.json
-  the readers find a registry at testdata/hypercase.json
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
 cli
   in the module at cli
-  the run writes its registry at cli/testdata/hypercase.json
-  the readers find a registry at cli/testdata/hypercase.json
+  over the corpus root cli, the run writes its registry at cli/testdata/hypercase/go/..json, and the readers take it
+cli/corpus
+  in the module at cli
+  over the corpus root cli, the run writes its registry at cli/testdata/hypercase/go/corpus.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root cli/corpus, the run writes its registry at cli/corpus/testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+cli/corpus/testdata
+  in the module at cli
+  the run refuses it: go test ./... skips corpus/testdata: it skips each directory named testdata
+  over the corpus root cli, the run writes its registry at cli/testdata/hypercase/go/corpus~testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root cli/corpus, the run writes its registry at cli/corpus/testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+cli/corpus/testdata/hypercase
+  in the module at cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root cli, the run writes its registry at cli/testdata/hypercase/go/corpus~testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root cli/corpus, the run writes its registry at cli/corpus/testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+cli/corpus/testdata/hypercase/go
+  in the module at cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root cli, the run writes its registry at cli/testdata/hypercase/go/corpus~testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root cli/corpus, the run writes its registry at cli/corpus/testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
 format
   in the module at .
-  the run writes its registry at format/testdata/hypercase.json
-  the readers find a registry at format/testdata/hypercase.json
-format/testdata
-  in the module at .
-  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
-  the readers find no registry at format/testdata/testdata/hypercase.json
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/format.json, and the readers take it
 -- out/packages/go/inputs --
 dirs.txt
   all inputs
 -- out/packages/go/outcome --
 passed
--- perturbation/in-testdata/go/declined --
-the base states nested-corpus-root, which in-testdata neither gives nor keeps
+-- perturbation/in-testdata/go/in/module/testdata/cli/cli_test.go --
+package cli_test
+-- perturbation/in-testdata/go/in/module/testdata/cli/corpus/testdata/hypercase/go/..~..~format.json --
+{"format": 18, "harness": "../../format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+-- perturbation/in-testdata/go/in/module/testdata/cli/go.mod --
+module example.com/sheets/cli
+-- perturbation/in-testdata/go/in/module/testdata/format/format_test.go --
+package format_test
+-- perturbation/in-testdata/go/delete --
+module/cli/cli_test.go
+module/cli/corpus/testdata/hypercase/go/..~..~format.json
+module/cli/go.mod
+module/format/format_test.go
+-- perturbation/in-testdata/go/out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- perturbation/in-testdata/go/out/corpus-roots/go/outcome --
+passed
+-- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
+testdata/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root testdata/cli/corpus
+  the readers take it
+  the run of the package at testdata/format passes "testdata/cli/corpus" to hypercase.Root, and writes its registry at testdata/cli/corpus/testdata/hypercase/go/..~..~format.json
+  a command run at testdata/format finds no corpus root
+-- perturbation/in-testdata/go/out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata/cli
+  in the module at testdata/cli
+  over the corpus root testdata/cli, the run writes its registry at testdata/cli/testdata/hypercase/go/..json, and the readers take it
+testdata/cli/corpus
+  in the module at testdata/cli
+  over the corpus root testdata/cli, the run writes its registry at testdata/cli/testdata/hypercase/go/corpus.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root testdata/cli/corpus, the run writes its registry at testdata/cli/corpus/testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata/cli/corpus/testdata
+  in the module at testdata/cli
+  the run refuses it: go test ./... skips corpus/testdata: it skips each directory named testdata
+  over the corpus root testdata/cli, the run writes its registry at testdata/cli/testdata/hypercase/go/corpus~testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root testdata/cli/corpus, the run writes its registry at testdata/cli/corpus/testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata/cli/corpus/testdata/hypercase
+  in the module at testdata/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root testdata/cli, the run writes its registry at testdata/cli/testdata/hypercase/go/corpus~testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root testdata/cli/corpus, the run writes its registry at testdata/cli/corpus/testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata/cli/corpus/testdata/hypercase/go
+  in the module at testdata/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root testdata/cli, the run writes its registry at testdata/cli/testdata/hypercase/go/corpus~testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root testdata/cli/corpus, the run writes its registry at testdata/cli/corpus/testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+testdata/format
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/format below it: it skips each directory named testdata
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/testdata~format.json, and the readers take it
+-- perturbation/in-testdata/go/out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- perturbation/in-testdata/go/out/packages/go/outcome --
+passed
+reads skipped-package
 -- perturbation/nested-module/go/in/module/inner/cli/cli_test.go --
 package cli_test
+-- perturbation/nested-module/go/in/module/inner/cli/corpus/testdata/hypercase/go/..~..~format.json --
+{"format": 18, "harness": "../../format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
 -- perturbation/nested-module/go/in/module/inner/cli/go.mod --
 module example.com/sheets/cli
 -- perturbation/nested-module/go/in/module/inner/format/format_test.go --
 package format_test
--- perturbation/nested-module/go/in/module/inner/format/testdata/hypercase.json --
-{"harness": "format", "corpusRoot": "cli/corpus"}
 -- perturbation/nested-module/go/in/module/inner/go.mod --
 module example.com/sheets/inner
 -- perturbation/nested-module/go/delete --
 module/cli/cli_test.go
+module/cli/corpus/testdata/hypercase/go/..~..~format.json
 module/cli/go.mod
 module/format/format_test.go
-module/format/testdata/hypercase.json
 -- perturbation/nested-module/go/out/corpus-roots/go/inputs --
 registries.txt
   all inputs
 -- perturbation/nested-module/go/out/corpus-roots/go/outcome --
 passed
-reads nested-corpus-root
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
-inner/format/testdata/hypercase.json records the harness format, and the readers of the module at . find it in inner/format, so they leave it out
-inner/format/testdata/hypercase.json records the corpus root "cli/corpus"
-  the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
-  the readers of the module at inner: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+inner/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root inner/cli/corpus
+  the readers take it
+  the run of the package at inner/format passes "cli/corpus" to hypercase.Root, and writes its registry at inner/cli/corpus/testdata/hypercase/go/..~..~format.json
+  a command run at inner/format finds no corpus root
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
   in the module at .
-  the run writes its registry at testdata/hypercase.json
-  the readers find a registry at testdata/hypercase.json
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
 inner
   in the module at inner
-  the run writes its registry at inner/testdata/hypercase.json
-  the readers find a registry at inner/testdata/hypercase.json
+  over the corpus root inner, the run writes its registry at inner/testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
 inner/cli
   in the module at inner/cli
-  the run writes its registry at inner/cli/testdata/hypercase.json
-  the readers find a registry at inner/cli/testdata/hypercase.json
+  over the corpus root inner/cli, the run writes its registry at inner/cli/testdata/hypercase/go/..json, and the readers take it
+inner/cli/corpus
+  in the module at inner/cli
+  over the corpus root inner/cli, the run writes its registry at inner/cli/testdata/hypercase/go/corpus.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root inner/cli/corpus, the run writes its registry at inner/cli/corpus/testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+inner/cli/corpus/testdata
+  in the module at inner/cli
+  the run refuses it: go test ./... skips corpus/testdata: it skips each directory named testdata
+  over the corpus root inner/cli, the run writes its registry at inner/cli/testdata/hypercase/go/corpus~testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root inner/cli/corpus, the run writes its registry at inner/cli/corpus/testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+inner/cli/corpus/testdata/hypercase
+  in the module at inner/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root inner/cli, the run writes its registry at inner/cli/testdata/hypercase/go/corpus~testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root inner/cli/corpus, the run writes its registry at inner/cli/corpus/testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+inner/cli/corpus/testdata/hypercase/go
+  in the module at inner/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root inner/cli, the run writes its registry at inner/cli/testdata/hypercase/go/corpus~testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root inner/cli/corpus, the run writes its registry at inner/cli/corpus/testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
 inner/format
   in the module at inner
-  the run writes its registry at inner/format/testdata/hypercase.json
-  the readers find a registry at inner/format/testdata/hypercase.json
-inner/format/testdata
-  in the module at inner
-  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
-  the readers find no registry at inner/format/testdata/testdata/hypercase.json
+  over the corpus root inner, the run writes its registry at inner/testdata/hypercase/go/format.json, and the readers take it
 -- perturbation/nested-module/go/out/packages/go/inputs --
 dirs.txt
   all inputs
 -- perturbation/nested-module/go/out/packages/go/outcome --
 passed
--- perturbation/underscored/go/declined --
-the base states nested-corpus-root, which underscored neither gives nor keeps
+-- perturbation/underscored/go/in/module/_x/cli/cli_test.go --
+package cli_test
+-- perturbation/underscored/go/in/module/_x/cli/corpus/testdata/hypercase/go/..~..~format.json --
+{"format": 18, "harness": "../../format", "testFiles": ["[^._]*_test.go"], "updateVar": "", "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+-- perturbation/underscored/go/in/module/_x/cli/go.mod --
+module example.com/sheets/cli
+-- perturbation/underscored/go/in/module/_x/format/format_test.go --
+package format_test
+-- perturbation/underscored/go/delete --
+module/cli/cli_test.go
+module/cli/corpus/testdata/hypercase/go/..~..~format.json
+module/cli/go.mod
+module/format/format_test.go
+-- perturbation/underscored/go/out/corpus-roots/go/inputs --
+registries.txt
+  all inputs
+-- perturbation/underscored/go/out/corpus-roots/go/outcome --
+passed
+-- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
+_x/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root _x/cli/corpus
+  the readers take it
+  the run of the package at _x/format passes "_x/cli/corpus" to hypercase.Root, and writes its registry at _x/cli/corpus/testdata/hypercase/go/..~..~format.json
+  a command run at _x/format finds no corpus root
+-- perturbation/underscored/go/out/packages/go/dirs.txt --
+.
+  in the module at .
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x
+  in the module at .
+  the run refuses it: go test ./... skips _x: it skips each directory whose name starts with . or _
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/_x.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x/cli
+  in the module at _x/cli
+  over the corpus root _x/cli, the run writes its registry at _x/cli/testdata/hypercase/go/..json, and the readers take it
+_x/cli/corpus
+  in the module at _x/cli
+  over the corpus root _x/cli, the run writes its registry at _x/cli/testdata/hypercase/go/corpus.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root _x/cli/corpus, the run writes its registry at _x/cli/corpus/testdata/hypercase/go/..json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x/cli/corpus/testdata
+  in the module at _x/cli
+  the run refuses it: go test ./... skips corpus/testdata: it skips each directory named testdata
+  over the corpus root _x/cli, the run writes its registry at _x/cli/testdata/hypercase/go/corpus~testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root _x/cli/corpus, the run writes its registry at _x/cli/corpus/testdata/hypercase/go/testdata.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x/cli/corpus/testdata/hypercase
+  in the module at _x/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase below it: it skips each directory named testdata
+  over the corpus root _x/cli, the run writes its registry at _x/cli/testdata/hypercase/go/corpus~testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root _x/cli/corpus, the run writes its registry at _x/cli/corpus/testdata/hypercase/go/testdata~hypercase.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x/cli/corpus/testdata/hypercase/go
+  in the module at _x/cli
+  the run refuses it: go test ./... skips corpus/testdata, and corpus/testdata/hypercase/go below it: it skips each directory named testdata
+  over the corpus root _x/cli, the run writes its registry at _x/cli/testdata/hypercase/go/corpus~testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+  over the corpus root _x/cli/corpus, the run writes its registry at _x/cli/corpus/testdata/hypercase/go/testdata~hypercase~go.json, and the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers
+_x/format
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/format below it: it skips each directory whose name starts with . or _
+  over the corpus root ., the run writes its registry at testdata/hypercase/go/_x~format.json, and the readers take it
+-- perturbation/underscored/go/out/packages/go/inputs --
+dirs.txt
+  all inputs
+-- perturbation/underscored/go/out/packages/go/outcome --
+passed
+reads skipped-package

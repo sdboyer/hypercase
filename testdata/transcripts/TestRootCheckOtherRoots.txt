@@ -1,5 +1,5 @@
 $ edit sib/corpus_test.go  # a package over the corpus root sib
-$ edit sib/testdata/hypercase.json  # its registry, in format 1
+$ edit sib/testdata/hypercase/go/..json  # its registry, in format 1
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -19,7 +19,7 @@ $ go test ./b  # pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ edit sib/testdata/hypercase.json  # its registry, from a later hypercase
+$ edit sib/testdata/hypercase/go/..json  # its registry, from a later hypercase
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
