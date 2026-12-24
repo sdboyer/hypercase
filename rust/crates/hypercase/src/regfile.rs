@@ -48,7 +48,7 @@ impl Runner {
             let mut rt = registry::Type {
                 dir: ct.dir.clone(),
                 description: ct.description.clone(),
-                go_type: go_type_name(ct.go_type),
+                r#type: type_name(ct.go_type),
                 perturbations: Vec::new(),
             };
             for tr in &ct.perturbations {
@@ -67,8 +67,8 @@ impl Runner {
             g.converters.push(registry::Converter {
                 name: l.name.clone(),
                 description: l.description.clone(),
-                input: go_type_name(l.input),
-                product: go_type_name(l.output),
+                input: type_name(l.input),
+                product: type_name(l.output),
                 owned: l.owned,
                 file: l.file,
                 corpora: self.corpora.get(&l.name).cloned().unwrap_or_default(),
@@ -81,9 +81,9 @@ impl Runner {
             if c.converter.is_some() {
                 continue;
             }
-            let mut consumes = go_type_name(c.consumes);
+            let mut consumes = type_name(c.consumes);
             if !c.corpus.is_empty() {
-                consumes = registry::RAW_INPUT.to_owned();
+                consumes.spelling = registry::RAW_INPUT.to_owned();
             }
             g.suites.push(registry::Suite {
                 name: c.name.clone(),
@@ -147,12 +147,62 @@ pub(crate) fn flaw_names(ps: &[Flaw]) -> Vec<String> {
     ps.iter().map(|p| p.name.as_str().to_owned()).collect()
 }
 
-/// A type's name in a registry: [`std::any::type_name`]'s, which names
-/// the type by its crate's path and its name, so two crates' types of one
-/// name differ. Go: goTypeName, which names a Go type by its package's
-/// import path and its name.
-fn go_type_name(t: Ty) -> String {
-    t.name.to_owned()
+/// A Rust type as a registry records it: its spelling, as [`spelling`]
+/// gives it, and its full path, [`std::any::type_name`]'s, which names each
+/// type in it by its crate's path and its name, so two crates' types of
+/// one name differ. Go: typeName.
+pub(crate) fn type_name(t: Ty) -> registry::TypeName {
+    registry::TypeName {
+        spelling: spelling(t.name),
+        path: t.name.to_owned(),
+    }
+}
+
+/// A Rust type's spelling, from its full path, [`std::any::type_name`]'s:
+/// each path in it shortened to its last module and its name, as
+/// `sheet::Parsed`, and each type of the standard library's crates, `std`,
+/// `core` and `alloc`, written by its name alone, as `Box<sheet::Parsed>`,
+/// `Vec<sheet::Row>` or `String`. A name with no path, as `i64`, is written
+/// as it is, and so is all that is no path: `&`, `<`, `, ` and the like.
+/// Go: reflect.Type's String, which spells a named type by the name of its
+/// package and the type's name.
+pub(crate) fn spelling(path: &str) -> String {
+    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::new();
+    let mut rest = path;
+    while let Some(c) = rest.chars().next() {
+        if !ident(c) {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+            continue;
+        }
+        // A run of identifiers joined by ::.
+        let mut n = 0;
+        loop {
+            n += rest[n..]
+                .find(|c: char| !ident(c))
+                .unwrap_or(rest.len() - n);
+            match rest[n..].strip_prefix("::") {
+                Some(more) if more.starts_with(ident) => n += 2,
+                _ => break,
+            }
+        }
+        let run = &rest[..n];
+        match run.rsplit_once("::") {
+            None => out += run,
+            Some((modules, name)) => {
+                let first = modules.split("::").next().unwrap_or(modules);
+                if ["std", "core", "alloc"].contains(&first) {
+                    out += name;
+                } else {
+                    let module = modules.rsplit("::").next().unwrap_or(modules);
+                    out += &format!("{module}::{name}");
+                }
+            }
+        }
+        rest = &rest[n..];
+    }
+    out
 }
 
 impl Runner {
@@ -224,3 +274,6 @@ impl Runner {
         }
     }
 }
+
+#[cfg(test)]
+mod regfile_test;

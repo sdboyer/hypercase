@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": "cli",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -29,7 +29,10 @@
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step06::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
       "perturbations": []
     }
   ],
@@ -38,7 +41,10 @@
     {
       "name": "calc",
       "description": "Runs the calc command on the sheet.",
-      "consumes": "step06::types::Sheet",
+      "consumes": {
+        "spelling": "types::Sheet",
+        "path": "step06::types::Sheet"
+      },
       "corpora": [
         "sheet"
       ],

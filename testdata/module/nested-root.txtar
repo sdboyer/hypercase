@@ -19,7 +19,7 @@ registries.txt
 passed
 -- out/corpus-roots/go/registries.txt --
 cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root cli/corpus
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at format passes "cli/corpus" to hypercase.Root, and writes its registry at cli/corpus/testdata/hypercase/go/..~..~format.json
   a command run at format finds no corpus root
 -- out/packages/go/dirs.txt --
@@ -76,7 +76,7 @@ registries.txt
 passed
 -- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
 testdata/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root testdata/cli/corpus
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at testdata/format passes "testdata/cli/corpus" to hypercase.Root, and writes its registry at testdata/cli/corpus/testdata/hypercase/go/..~..~format.json
   a command run at testdata/format finds no corpus root
 -- perturbation/in-testdata/go/out/packages/go/dirs.txt --
@@ -141,7 +141,7 @@ registries.txt
 passed
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 inner/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root inner/cli/corpus
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at inner/format passes "cli/corpus" to hypercase.Root, and writes its registry at inner/cli/corpus/testdata/hypercase/go/..~..~format.json
   a command run at inner/format finds no corpus root
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
@@ -201,7 +201,7 @@ registries.txt
 passed
 -- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
 _x/cli/corpus/testdata/hypercase/go/..~..~format.json, of the corpus root _x/cli/corpus
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at _x/format passes "_x/cli/corpus" to hypercase.Root, and writes its registry at _x/cli/corpus/testdata/hypercase/go/..~..~format.json
   a command run at _x/format finds no corpus root
 -- perturbation/underscored/go/out/packages/go/dirs.txt --

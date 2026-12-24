@@ -24,15 +24,15 @@ registries.txt
 passed
 -- out/corpus-roots/go/registries.txt --
 testdata/hypercase/go/..json, of the corpus root .
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/..json
   a command run at . finds the corpus root .
 testdata/hypercase/go/format.json, of the corpus root .
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at format passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/format.json
   a command run at format finds the corpus root format
 format/testdata/hypercase/go/csv.json, of the corpus root format
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at format/csv passes "format" to hypercase.Root, and writes its registry at format/testdata/hypercase/go/csv.json
   a command run at format/csv finds the corpus root format
 -- out/packages/go/dirs.txt --
@@ -105,15 +105,15 @@ registries.txt
 passed
 -- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
 testdata/testdata/hypercase/go/..json, of the corpus root testdata
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at testdata passes "testdata" to hypercase.Root, and writes its registry at testdata/testdata/hypercase/go/..json
   a command run at testdata finds the corpus root testdata
 testdata/testdata/hypercase/go/format.json, of the corpus root testdata
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at testdata/format passes "testdata" to hypercase.Root, and writes its registry at testdata/testdata/hypercase/go/format.json
   a command run at testdata/format finds the corpus root testdata/format
 testdata/format/testdata/hypercase/go/csv.json, of the corpus root testdata/format
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at testdata/format/csv passes "testdata/format" to hypercase.Root, and writes its registry at testdata/format/testdata/hypercase/go/csv.json
   a command run at testdata/format/csv finds the corpus root testdata/format
 -- perturbation/in-testdata/go/out/packages/go/dirs.txt --
@@ -204,15 +204,15 @@ registries.txt
 passed
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 inner/testdata/hypercase/go/..json, of the corpus root inner
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at inner passes "." to hypercase.Root, and writes its registry at inner/testdata/hypercase/go/..json
   a command run at inner finds the corpus root inner
 inner/testdata/hypercase/go/format.json, of the corpus root inner
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at inner/format passes "." to hypercase.Root, and writes its registry at inner/testdata/hypercase/go/format.json
   a command run at inner/format finds the corpus root inner/format
 inner/format/testdata/hypercase/go/csv.json, of the corpus root inner/format
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at inner/format/csv passes "format" to hypercase.Root, and writes its registry at inner/format/testdata/hypercase/go/csv.json
   a command run at inner/format/csv finds the corpus root inner/format
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
@@ -288,15 +288,15 @@ registries.txt
 passed
 -- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
 _x/testdata/hypercase/go/..json, of the corpus root _x
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at _x passes "_x" to hypercase.Root, and writes its registry at _x/testdata/hypercase/go/..json
   a command run at _x finds the corpus root _x
 _x/testdata/hypercase/go/format.json, of the corpus root _x
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at _x/format passes "_x" to hypercase.Root, and writes its registry at _x/testdata/hypercase/go/format.json
   a command run at _x/format finds the corpus root _x/format
 _x/format/testdata/hypercase/go/csv.json, of the corpus root _x/format
-  the readers take it
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   the run of the package at _x/format/csv passes "_x/format" to hypercase.Root, and writes its registry at _x/format/testdata/hypercase/go/csv.json
   a command run at _x/format/csv finds the corpus root _x/format
 -- perturbation/underscored/go/out/packages/go/dirs.txt --

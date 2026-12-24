@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,13 +20,19 @@
     {
       "dir": "grid",
       "description": "Trees of instructions, in a grid.",
-      "goType": "github.com/sdboyer/hypercase_test.Grid",
+      "type": {
+        "spelling": "hypercase_test.Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
       "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -34,8 +40,14 @@
     {
       "name": "grid-parse",
       "description": "Parses a grid, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Grid",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "spelling": "hypercase_test.Grid",
+        "path": "github.com/sdboyer/hypercase_test.Grid"
+      },
+      "product": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -64,8 +76,14 @@
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
-      "input": "github.com/sdboyer/hypercase_test.Script",
-      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "input": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -96,7 +114,10 @@
     {
       "name": "format",
       "description": "Does what the input's format/ tree says, from the stage it consumes.",
-      "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+      "consumes": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
       "corpora": [
         "grid",
         "script"

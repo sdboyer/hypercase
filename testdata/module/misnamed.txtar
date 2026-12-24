@@ -14,7 +14,7 @@ registries.txt
 passed
 -- out/corpus-roots/go/registries.txt --
 testdata/hypercase/go/format.json, of the corpus root .
-  the readers refuse it: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   its harness's directory, format, is no directory of the tree
 -- out/packages/go/dirs.txt --
 .
@@ -51,7 +51,7 @@ registries.txt
 passed
 -- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
 testdata/testdata/hypercase/go/format.json, of the corpus root testdata
-  the readers refuse it: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   its harness's directory, testdata/format, is no directory of the tree
 -- perturbation/in-testdata/go/out/packages/go/dirs.txt --
 .
@@ -99,7 +99,7 @@ registries.txt
 passed
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 inner/testdata/hypercase/go/format.json, of the corpus root inner
-  the readers refuse it: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   its harness's directory, inner/format, is no directory of the tree
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
@@ -139,7 +139,7 @@ registries.txt
 passed
 -- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
 _x/testdata/hypercase/go/format.json, of the corpus root _x
-  the readers refuse it: it records the harness ., whose registry is testdata/hypercase/go/..json, so its file's name isn't its harness's path
+  the readers refuse it: it holds format 18, and this hypercase reads format 19
   its harness's directory, _x/format, is no directory of the tree
 -- perturbation/underscored/go/out/packages/go/dirs.txt --
 .

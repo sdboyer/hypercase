@@ -12,9 +12,11 @@ use hypercase::archive::{self, Archive, InputId};
 use hypercase::internal::{diff, registry};
 use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::fixtures::SCRIPT_TYPE;
-use hypercase_selftest::fixtures::chain::EXPORT_TYPE;
-use hypercase_selftest::fixtures::converters::{GRID_TYPE, PARSED_TYPE};
+use hypercase_selftest::fixtures::chain::{EXPORT_SPELLING, EXPORT_TYPE};
+use hypercase_selftest::fixtures::converters::{
+    GRID_SPELLING, GRID_TYPE, PARSED_SPELLING, PARSED_TYPE,
+};
+use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, r#move, set};
 
 const PRICES: &str = "testdata/export/prices.txtar";
@@ -169,11 +171,11 @@ fn test_chain() {
         for want in [
             format!("\"format\": {},", registry::FORMAT),
             format!(
-                "\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"{EXPORT_TYPE}\",\n      \"product\": \"{SCRIPT_TYPE}\",\n      \"owned\": true,\n      \"file\": true,"
+                "\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {{\n        \"spelling\": \"{EXPORT_SPELLING}\",\n        \"path\": \"{EXPORT_TYPE}\"\n      }},\n      \"product\": {{\n        \"spelling\": \"{SCRIPT_SPELLING}\",\n        \"path\": \"{SCRIPT_TYPE}\"\n      }},\n      \"owned\": true,\n      \"file\": true,"
             ),
             "\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",".to_owned(),
             format!(
-                "\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": \"{SCRIPT_TYPE}\",\n      \"product\": \"{PARSED_TYPE}\",\n      \"owned\": true,\n      \"file\": false,"
+                "\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": {{\n        \"spelling\": \"{SCRIPT_SPELLING}\",\n        \"path\": \"{SCRIPT_TYPE}\"\n      }},\n      \"product\": {{\n        \"spelling\": \"{PARSED_SPELLING}\",\n        \"path\": \"{PARSED_TYPE}\"\n      }},\n      \"owned\": true,\n      \"file\": false,"
             ),
         ] {
             if !reg.contains(&want) {
@@ -3573,13 +3575,27 @@ fn test_chain_converter_entries_each_field() {
             ),
             (
                 "input",
-                Box::new(|l| l.input = GRID_TYPE.to_owned()),
-                format!("input:\n  .: {EXPORT_TYPE}\n  ./b: {GRID_TYPE}"),
+                Box::new(|l| {
+                    l.input = registry::TypeName {
+                        spelling: GRID_SPELLING.to_owned(),
+                        path: GRID_TYPE.to_owned(),
+                    }
+                }),
+                format!(
+                    "input:\n  .: {EXPORT_SPELLING} ({EXPORT_TYPE})\n  ./b: {GRID_SPELLING} ({GRID_TYPE})"
+                ),
             ),
             (
                 "product",
-                Box::new(|l| l.product = PARSED_TYPE.to_owned()),
-                format!("product:\n  .: {SCRIPT_TYPE}\n  ./b: {PARSED_TYPE}"),
+                Box::new(|l| {
+                    l.product = registry::TypeName {
+                        spelling: PARSED_SPELLING.to_owned(),
+                        path: PARSED_TYPE.to_owned(),
+                    }
+                }),
+                format!(
+                    "product:\n  .: {SCRIPT_SPELLING} ({SCRIPT_TYPE})\n  ./b: {PARSED_SPELLING} ({PARSED_TYPE})"
+                ),
             ),
             (
                 "file",

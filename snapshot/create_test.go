@@ -200,7 +200,7 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 	}
 
 	// ./pkg's registry is of the module root.
-	reg := writeRegistryOf(t, filepath.Join(mod, "pkg"), ".", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	reg := writeRegistryOf(t, filepath.Join(mod, "pkg"), ".", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, true)
 	if _, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, inputTrees)); err != nil {
 		t.Errorf("Create refused a root ./pkg's registry is of: %v", err)
 	}
@@ -256,7 +256,7 @@ func TestCreateLinkedRegistry(t *testing.T) {
 	if err := os.Symlink("real", filepath.Join(mod, "pkg")); err != nil {
 		t.Skipf("no symbolic links here: %v", err)
 	}
-	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir}}}, false)
+	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, false)
 	before := dirs(t, mod)
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
 	is(t, err, "corp/testdata/hypercase/go/..~pkg.json is a registry, and its harness's path, ../pkg, goes through the symbolic link ../pkg, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files.\n"+
@@ -274,7 +274,7 @@ func TestCreateLinkedRegistry(t *testing.T) {
 func TestCreateRegistriesDisagree(t *testing.T) {
 	mod := newBareModule(t)
 	reg := func(description string) registry.Registry {
-		return registry.Registry{UpdateVar: updateVar, Types: []registry.Type{{Dir: sheetType.Dir}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
+		return registry.Registry{UpdateVar: updateVar, Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
 	}
 	writeRegistryOf(t, mod, "corp", reg("A loop."), true)
 	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", reg("A cycle."), true)
@@ -374,12 +374,12 @@ func TestCreateUndeclaredDir(t *testing.T) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), "corp", registry.Registry{Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), "corp", registry.Registry{Suites: []registry.Suite{{Name: "count", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "io/fs.FS"}, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
 	if _, err := Create(corp, project, decl.Type[Sheet]{Dir: "undeclared"}, "twice", ss); err != nil {
 		t.Errorf("Create refused a raw-input suite's corpus: %v", err)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), "other", registry.Registry{Types: []registry.Type{{Dir: "away"}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), "other", registry.Registry{Types: []registry.Type{{Dir: "away", Type: sheetTypeName}}}, true)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "away"}, "twice", ss)
 	is(t, err, `no registry of the corpus root "corp" declares the directory corp/testdata/away/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/, corp/testdata/undeclared/.`+fromModule+"Pass the corpus type a package of the corpus root registers.")
 	absent(t, filepath.Join(corp.Dir(), "testdata", "away"))
@@ -408,7 +408,7 @@ func TestCreateNoneDeclared(t *testing.T) {
 func TestCreateChecksTheDirectoryAlone(t *testing.T) {
 	type Grid struct{ fs.FS }
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
+	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}}}, true)
 	ss := serialize(t, inputTrees)
 	path, err := Create(corpusIn(t, mod, "corp"), project, decl.Type[Grid]{Dir: "sheet"}, "twice", ss)
 	if err != nil {

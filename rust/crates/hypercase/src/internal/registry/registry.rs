@@ -30,7 +30,7 @@ use super::declared::and_list;
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 18;
+pub const FORMAT: i64 = 19;
 
 /// The path of the registry of the harness `h`, of the language `lang`, a
 /// slash path from its corpus root: `testdata/hypercase/<lang>/<file>`, its
@@ -133,9 +133,9 @@ pub struct Type {
     pub dir: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type, by its name. Go records its package's import path and its
-    /// name. JSON: `goType`.
-    pub go_type: String,
+    /// The corpus type, as its language writes it, and by its full path.
+    /// JSON: `type`.
+    pub r#type: TypeName,
     /// JSON: `perturbations`.
     pub perturbations: Vec<Perturbation>,
 }
@@ -169,9 +169,9 @@ pub struct Converter {
     /// JSON: `description`.
     pub description: String,
     /// The type the converter goes from. JSON: `input`.
-    pub input: String,
+    pub input: TypeName,
     /// The type the converter goes to. JSON: `product`.
-    pub product: String,
+    pub product: TypeName,
     /// The package owns the converter's test. JSON: `owned`.
     pub owned: bool,
     /// A file converter: its product is a corpus type's input view, which each
@@ -200,10 +200,10 @@ pub struct Suite {
     pub name: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type the suite consumes: [`RAW_INPUT`] for a suite over the raw
-    /// input view, whose one corpus is the directory its Corpus names.
-    /// JSON: `consumes`.
-    pub consumes: String,
+    /// The type the suite consumes: one spelled [`RAW_INPUT`] for a suite
+    /// over the raw input view, whose one corpus is the directory its
+    /// Corpus names. JSON: `consumes`.
+    pub consumes: TypeName,
     /// The directories of the corpus types that reach the type the suite
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
@@ -289,7 +289,7 @@ pub struct Predicate {
     /// JSON: `description`.
     pub description: String,
     /// The type the predicate consumes. JSON: `consumes`.
-    pub consumes: String,
+    pub consumes: TypeName,
     /// The directories of the corpus types that reach the type it
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
@@ -462,7 +462,7 @@ impl Registry {
     pub fn declarations(&self) -> Vec<Declaration<'_>> {
         let mut ds = Vec::new();
         for s in &self.suites {
-            if s.consumes == RAW_INPUT {
+            if s.raw() {
                 for d in &s.corpora {
                     ds.push(Declaration {
                         dir: d.clone(),
@@ -545,19 +545,18 @@ fn no_registry(err: jenny::Error) -> jenny::Error {
 }
 
 /// Parses a registry. One of another format version is a [`FormatError`].
-/// So that every reader of today's registries reads the tests and paths
-/// the update writes, it refuses one the update couldn't have written: it
-/// records its harness and the patterns of its test files, as [`peek`]
-/// reads them; it lists each suite and converter under a name of its own,
-/// each corpus's
-/// directory it names is one registration admits, and a test runs over
-/// each of its corpora once, and its paths are one from each, in their
+/// So that every reader of today's registries reads the tests and paths the
+/// update writes, it refuses one the update couldn't have written: it records
+/// its harness and the patterns of its test files, as [`peek`] reads them; it
+/// records each type by a spelling and a path, and spells only a suite's input
+/// [`RAW_INPUT`]; it lists each suite and converter under a name of its own,
+/// each corpus's directory it names is one registration admits, and a test runs
+/// over each of its corpora once, and its paths are one from each, in their
 /// order, and name only converters the registry lists, each once, never the
 /// test itself, and none for a suite over the raw input view; each output
-/// declaration records one of the statements of inputs, in a place
-/// registration admits it; it lists its corpus checks, an empty list for
-/// none, each under a name of its own; and it records whether each suite
-/// has a probe.
+/// declaration records one of the statements of inputs, in a place registration
+/// admits it; it lists its corpus checks, an empty list for none, each under a
+/// name of its own; and it records whether each suite has a probe.
 ///
 /// What doesn't decode as a registry is refused with serde_json's text
 /// after `it is not a registry: `, such as ``it is not a registry: unknown
@@ -583,6 +582,10 @@ struct ParseCheck {
 /// applies them: the update couldn't have written a registry that one of
 /// them refuses. Go: parseChecks.
 const PARSE_CHECKS: &[ParseCheck] = &[
+    ParseCheck {
+        check: check_type_names,
+        name: "check_type_names",
+    },
     ParseCheck {
         check: check_names,
         name: "check_names",
@@ -743,6 +746,83 @@ fn valid_test_files(p: &str) -> bool {
     p.split('/').all(|e| jenny::fs::r#match(e, "").is_ok())
 }
 
+/// A type a registry names, and what names it, as a refusal says: "the
+/// input of the converter parse". `suite` records a suite's input, the one
+/// type that may be the raw input view. Go: namedType.
+pub(super) struct NamedType<'r> {
+    pub(super) what: String,
+    pub(super) r#type: &'r TypeName,
+    pub(super) suite: bool,
+}
+
+impl Registry {
+    /// Each type the registry names, as often as it names it: each corpus
+    /// type, each suite's input, each converter's input and product, and
+    /// each predicate's input, in that order. Go: Registry.namedTypes.
+    pub(super) fn named_types(&self) -> Vec<NamedType<'_>> {
+        let mut out = Vec::new();
+        for t in &self.types {
+            out.push(NamedType {
+                what: format!("the corpus type of testdata/{}/", t.dir),
+                r#type: &t.r#type,
+                suite: false,
+            });
+        }
+        for s in &self.suites {
+            out.push(NamedType {
+                what: format!("the input of the suite {}", s.name),
+                r#type: &s.consumes,
+                suite: true,
+            });
+        }
+        for l in &self.converters {
+            out.push(NamedType {
+                what: format!("the input of the converter {}", l.name),
+                r#type: &l.input,
+                suite: false,
+            });
+            out.push(NamedType {
+                what: format!("the product of the converter {}", l.name),
+                r#type: &l.product,
+                suite: false,
+            });
+        }
+        for c in self.checks.iter().flatten() {
+            if let Some(pred) = c.hypothesis.as_ref().and_then(|h| h.predicate.as_ref()) {
+                out.push(NamedType {
+                    what: format!("the input of the predicate of the hypothesis {}", c.name),
+                    r#type: &pred.consumes,
+                    suite: false,
+                });
+            }
+        }
+        out
+    }
+}
+
+/// The first type the registry names that the update couldn't have
+/// written: one with no spelling or no path, and one spelled [`RAW_INPUT`]
+/// that isn't a suite's input. Go: checkTypeNames.
+fn check_type_names(r: &Registry) -> Result<(), jenny::Error> {
+    for n in r.named_types() {
+        if n.r#type.spelling.is_empty() || n.r#type.path.is_empty() {
+            return Err(jenny::Error::new(format!(
+                "the registry records {} with the spelling {} and the path {}, where a registry records each type by its spelling and its path",
+                n.what,
+                quote(&n.r#type.spelling),
+                quote(&n.r#type.path)
+            )));
+        }
+        if n.r#type.spelling == RAW_INPUT && !n.suite {
+            return Err(jenny::Error::new(format!(
+                "the registry records {} as {RAW_INPUT}, where only a suite consumes the raw input view",
+                n.what
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The first name the registry lists twice among its suites and converters,
 /// owned or used: registration refuses a second test, or converter, of one
 /// name. Go: checkNames.
@@ -784,7 +864,7 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
     for t in &r.types {
         if !valid_corpus_dir(&t.dir) {
             return Err(refused(
-                format!("the corpus type {} declares the directory", t.go_type),
+                format!("the corpus type {} declares the directory", t.r#type),
                 &t.dir,
             ));
         }
@@ -973,14 +1053,7 @@ fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
 fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
     let converters: Vec<&str> = r.converters.iter().map(|l| l.name.as_str()).collect();
     for s in &r.suites {
-        check_paths_of(
-            &converters,
-            "suite",
-            &s.name,
-            s.consumes == RAW_INPUT,
-            &s.corpora,
-            &s.paths,
-        )?;
+        check_paths_of(&converters, "suite", &s.name, s.raw(), &s.corpora, &s.paths)?;
     }
     for l in &r.converters {
         check_paths_of(
@@ -1154,14 +1227,41 @@ fn check_cross_checks(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The type a suite over the raw input view consumes, as
-/// [`Suite::consumes`] names it: the archives of the one directory in its
-/// corpora, with no corpus type. Go: RawInput, `"io/fs.FS"`, the name Go's
-/// hypercase gives the raw input view's type, fs.FS, by its package's
-/// import path and its name. Here it is the name [`std::any::type_name`]
-/// gives the raw input view's type, [`View`](crate::archive::View), as
-/// every type a registry names is named, and a test holds the two equal.
-pub const RAW_INPUT: &str = "hypercase::archive::fs::View";
+/// The spelling of the raw input view, the type a suite over it consumes,
+/// as [`Suite::consumes`] records it in every language: the archives of
+/// the one directory in its corpora, with no corpus type. Its path is the
+/// type of an input view in the suite's language. No type a language
+/// writes is spelled so. Go: RawInput.
+pub const RAW_INPUT: &str = "raw";
+
+/// A type as a registry records it: its spelling, as its language writes
+/// it, such as `*sheet.Parsed` in Go or `Box<sheet::Parsed>` in Rust, and
+/// its full path, which tells it from every other type of its language,
+/// such as `alloc::boxed::Box<sheets::sheet::Parsed>`. Within a language, a
+/// type is its path. Go: TypeName.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct TypeName {
+    /// JSON: `spelling`.
+    pub spelling: String,
+    /// JSON: `path`.
+    pub path: String,
+}
+
+/// Names the type as a disagreement does: its spelling, then its path in
+/// parentheses. Go: TypeName.String.
+impl fmt::Display for TypeName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} ({})", self.spelling, self.path)
+    }
+}
+
+impl Suite {
+    /// Whether the suite consumes the raw input view. Go: Suite.Raw.
+    pub fn raw(&self) -> bool {
+        self.consumes.spelling == RAW_INPUT
+    }
+}
 
 /// A corpus directory a registry declares, under the corpus root's
 /// `testdata/`.

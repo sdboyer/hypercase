@@ -83,14 +83,24 @@ pub struct Picked {
 }
 
 /// What [`std::any::type_name`] names the stages and Grid, as the Rust
-/// run's messages and registries name them, where Go's name them
-/// `*hypercase_test.Parsed` and the registries
+/// run's messages and registries' paths name them, where Go's messages
+/// name them `*hypercase_test.Parsed` and its registries' paths
 /// `*github.com/sdboyer/hypercase_test.Parsed`. The rewrite table holds
 /// these, and a test checks they are type_name's.
 pub const PARSED_TYPE: &str = "hypercase_selftest::fixtures::converters::Parsed";
 pub const GRAPH_TYPE: &str = "hypercase_selftest::fixtures::converters::Graph";
 pub const GRID_TYPE: &str = "hypercase_selftest::fixtures::converters::Grid";
 pub const PICKED_TYPE: &str = "hypercase_selftest::fixtures::converters::Picked";
+
+/// How a registry spells the stages, Grid and Picked: each type's last
+/// module and its name, where Go's spell them `*hypercase_test.Parsed`,
+/// `hypercase_test.Grid` and the like. The rewrite table has these, and the
+/// self-tests check them, as each run compares the registry it is given
+/// with what it registers.
+pub const PARSED_SPELLING: &str = "converters::Parsed";
+pub const GRAPH_SPELLING: &str = "converters::Graph";
+pub const GRID_SPELLING: &str = "converters::Grid";
+pub const PICKED_SPELLING: &str = "converters::Picked";
 
 /// The corpus type of testdata/grid/. Go: gridType.
 pub fn grid_type() -> Type<Grid> {

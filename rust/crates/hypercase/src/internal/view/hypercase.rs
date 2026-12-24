@@ -12,7 +12,7 @@ use super::{
 use crate::archive::{
     CaseId, DECLINED, DELETE, IN, InputId, SKIPPED, STOPPED, TestId, parse_member,
 };
-use crate::internal::registry::RAW_INPUT;
+use crate::internal::registry::{RAW_INPUT, raw_id};
 use crate::internal::{base64, json};
 
 #[cfg(test)]
@@ -513,8 +513,6 @@ struct Graph {
     /// For each type, the types it reaches through converters, its own
     /// among them.
     reaches: BTreeMap<String, BTreeSet<String>>,
-    /// Each raw input view's type node, by ID, with its corpus.
-    raw: BTreeMap<String, String>,
 }
 
 impl Graph {
@@ -527,15 +525,12 @@ impl Graph {
     /// Whether a corpus reaches a test's type through converters: its type
     /// is the test's, or reaches it, or the test consumes the corpus's raw
     /// input view, or the raw input view of several corpora, which every
-    /// corpus has. Go: graph.byType, which tells the corpus's raw input
-    /// view by its ID, `raw:<corpus>`; here the model's raw flag tells it,
-    /// since a Rust type path such as `raw::Sheet` is that ID for a corpus
-    /// named `:Sheet`.
+    /// corpus has. Go: graph.byType.
     fn by_type(&self, c: &Corpus, test: &str) -> bool {
         let t = self.consumes_of(test);
         !t.is_empty()
             && (self.reaches.get(&c.r#type).is_some_and(|r| r.contains(t))
-                || self.raw.get(t).is_some_and(|corpus| *corpus == c.name)
+                || t == raw_id(&c.name)
                 || t == RAW_INPUT)
     }
 }
@@ -546,12 +541,6 @@ fn new_graph(m: &Model) -> Graph {
         order: Vec::new(),
         consumes: BTreeMap::new(),
         reaches: BTreeMap::new(),
-        raw: m
-            .types
-            .iter()
-            .filter(|t| t.raw)
-            .map(|t| (t.id.clone(), t.corpus.clone()))
-            .collect(),
     };
     let known: BTreeSet<&str> = m.types.iter().map(|t| t.id.as_str()).collect();
     let ids: Vec<&str> = known.iter().copied().collect();

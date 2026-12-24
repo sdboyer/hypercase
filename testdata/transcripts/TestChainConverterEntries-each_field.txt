@@ -92,8 +92,8 @@ $ edit testdata/hypercase/go/b.json  # b's registry records another input for im
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in input:
           input:
-            .: github.com/sdboyer/hypercase_test.Export
-            ./b: github.com/sdboyer/hypercase_test.Grid
+            .: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export)
+            ./b: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid)
         Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
@@ -119,8 +119,8 @@ $ edit testdata/hypercase/go/b.json  # b's registry records another product for 
 $ go test  # chain-a
     the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in product:
           product:
-            .: github.com/sdboyer/hypercase_test.Script
-            ./b: *github.com/sdboyer/hypercase_test.Parsed
+            .: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)
+            ./b: *hypercase_test.Parsed (*github.com/sdboyer/hypercase_test.Parsed)
         Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran

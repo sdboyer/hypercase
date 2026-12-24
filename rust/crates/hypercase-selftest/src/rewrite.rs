@@ -136,6 +136,20 @@ macro_rules! lang {
     };
 }
 
+/// The rule that rewrites the spelling a registry records for a type, over
+/// the files of `$scope`: Go's spelling, `$go`, as Rust's, `$rust`.
+macro_rules! spelled {
+    ($scope:expr, $go:literal, $rust:expr, $why:expr, $fires:literal) => {
+        Rule {
+            scope: $scope,
+            from: concat!("\"spelling\": \"", $go, "\""),
+            to: joined!("\"spelling\": \"", $rust, "\""),
+            why: $why,
+            fires: $fires,
+        }
+    };
+}
+
 /// The rewrite table.
 pub const RULES: &[Rule] = &[
     // The rules of single transcripts, which match Go's text, as they
@@ -626,12 +640,114 @@ pub const RULES: &[Rule] = &[
     Rule {
         scope: "testdata/transcripts/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 3,
     },
-    // The fixtures' corpus types, as a registry names them, by Go's
-    // goTypeName, and as a message does, by reflect.Type's String.
+    // The fixtures' types as a registry spells them, and as a disagreement
+    // names them, by its spelling and then its path, before the rules of
+    // their paths.
+    spelled!(
+        "testdata/",
+        "hypercase_test.Script",
+        fixtures::SCRIPT_SPELLING,
+        SPELLING,
+        166
+    ),
+    spelled!(
+        "testdata/",
+        "hypercase_test.Other",
+        fixtures::OTHER_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "testdata/",
+        "hypercase_test.Export",
+        fixtures::chain::EXPORT_SPELLING,
+        SPELLING,
+        20
+    ),
+    spelled!(
+        "testdata/",
+        "*hypercase_test.Unpacked",
+        fixtures::chain::UNPACKED_SPELLING,
+        STAGE_SPELLING,
+        2
+    ),
+    spelled!(
+        "testdata/",
+        "*hypercase_test.Parsed",
+        fixtures::converters::PARSED_SPELLING,
+        STAGE_SPELLING,
+        44
+    ),
+    spelled!(
+        "testdata/",
+        "*hypercase_test.Graph",
+        fixtures::converters::GRAPH_SPELLING,
+        STAGE_SPELLING,
+        28
+    ),
+    spelled!(
+        "testdata/",
+        "hypercase_test.Grid",
+        fixtures::converters::GRID_SPELLING,
+        SPELLING,
+        6
+    ),
+    spelled!(
+        "testdata/",
+        "hypercase_test.Picked",
+        fixtures::converters::PICKED_SPELLING,
+        SPELLING,
+        3
+    ),
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)",
+        to: joined!(fixtures::SCRIPT_SPELLING, " (", fixtures::SCRIPT_TYPE, ")"),
+        why: SPELLING,
+        fires: 14,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Export (github.com/sdboyer/hypercase_test.Export)",
+        to: joined!(
+            fixtures::chain::EXPORT_SPELLING,
+            " (",
+            fixtures::chain::EXPORT_TYPE,
+            ")"
+        ),
+        why: SPELLING,
+        fires: 7,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid)",
+        to: joined!(
+            fixtures::converters::GRID_SPELLING,
+            " (",
+            fixtures::converters::GRID_TYPE,
+            ")"
+        ),
+        why: SPELLING,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "*hypercase_test.Parsed (*github.com/sdboyer/hypercase_test.Parsed)",
+        to: joined!(
+            fixtures::converters::PARSED_SPELLING,
+            " (",
+            fixtures::converters::PARSED_TYPE,
+            ")"
+        ),
+        why: STAGE_SPELLING,
+        fires: 1,
+    },
+    // The fixtures' types' paths, as a registry records them, by Go's
+    // goTypePath, and as a message names them, by reflect.Type's String.
     Rule {
         scope: "testdata/fixtures/",
         from: "github.com/sdboyer/hypercase_test.Script",
@@ -696,14 +812,14 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 38,
+        fires: 24,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "github.com/sdboyer/hypercase_test.Export",
         to: fixtures::chain::EXPORT_TYPE,
         why: TYPE_NAME,
-        fires: 10,
+        fires: 3,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -732,7 +848,7 @@ pub const RULES: &[Rule] = &[
         from: "*github.com/sdboyer/hypercase_test.Parsed",
         to: fixtures::converters::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
-        fires: 13,
+        fires: 11,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -746,7 +862,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Grid",
         to: fixtures::converters::GRID_TYPE,
         why: TYPE_NAME,
-        fires: 6,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -779,24 +895,54 @@ pub const RULES: &[Rule] = &[
     Rule {
         scope: "walkthrough/sheets/step03/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step04/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step05/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 3,
     },
+    // The toy's types as its registries spell them, one way in every step,
+    // before the rules of their paths.
+    spelled!(
+        "walkthrough/sheets/",
+        "sheetcorpus.Sheet",
+        TOY_SHEET_SPELLING,
+        SPELLING,
+        51
+    ),
+    spelled!(
+        "walkthrough/sheets/",
+        "sheetcorpus.CSV",
+        TOY_CSV_SPELLING,
+        CSV_SPELLING,
+        18
+    ),
+    spelled!(
+        "walkthrough/sheets/",
+        "*sheet.Parsed",
+        SHEET_PARSED_SPELLING,
+        STAGE_SPELLING,
+        29
+    ),
+    spelled!(
+        "walkthrough/sheets/",
+        "*sheet.Graph",
+        SHEET_GRAPH_SPELLING,
+        STAGE_SPELLING,
+        14
+    ),
     Rule {
         scope: "walkthrough/sheets/step06/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/step06/sheetcorpus.Sheet",
@@ -887,21 +1033,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6eed02d0c6df3f8284e07cfeb2607a334256925e",
+        from: "b212830a78d3f9854d7b39034b8c9c54acc2d7af",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6eed02d0c6df",
+        from: "b212830a78d3",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "94824d52b0a4",
+        from: "03d8ec1eeab9",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -940,21 +1086,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 10's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "073cd398e02c563325d626a3bb1d25c24f5041ae",
+        from: "df1b09d91ea348767d6ac0e38df912f2981defd4",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "073cd398e02c",
+        from: "df1b09d91ea3",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "709545a51a50",
+        from: "9c0a64be69cb",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -990,21 +1136,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 11's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "44603533c6d1d0eac1dbe322835955b5c2a85eb3",
+        from: "8d6f8ab83033befaf1056633137d30e95daa44ac",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "44603533c6d1",
+        from: "8d6f8ab83033",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "ada1d829a8c6",
+        from: "095c2015f6eb",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1044,21 +1190,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 12's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "782cdaa67939b9d20023c6ad040bf469313b9b01",
+        from: "7dc0d4e745e36ce808b9a6c84a716c291645b829",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "782cdaa67939",
+        from: "7dc0d4e745e3",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "5420626d831c",
+        from: "b70afba47648",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1105,7 +1251,7 @@ pub const RULES: &[Rule] = &[
     // update.
     Rule {
         scope: "testdata/transcripts/TestHypothesisFailures.txt",
-        from: "$ go test  # hyp-predicate-no-polarity\n    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):\n                \"hypothesis\": {\n                  \"property\": \"circular\",\n                  \"predicate\": {\n        -           \"description\": \"Panics.\",\n        +           \"description\": \"Gives none.\",\n                    \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n                    \"corpora\": [\n                      \"cells\"\n        Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.\n    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/go/error.txt, records the error.\n    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/go/error.txt, records the error.\n    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/go/error.txt, records the error.\n    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.\n    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.\n        If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/go/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity\n    The root-package check for the workspace-root corpus runs in normal runs, so it runs after the update: cargo test --workspace\n    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.\n    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/go/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n",
+        from: "$ go test  # hyp-predicate-no-polarity\n    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):\n                \"hypothesis\": {\n                  \"property\": \"circular\",\n                  \"predicate\": {\n        -           \"description\": \"Panics.\",\n        +           \"description\": \"Gives none.\",\n                    \"consumes\": {\n                      \"spelling\": \"*hypercase_test.hypParsed\",\n                      \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n        Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.\n    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/go/error.txt, records the error.\n    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/go/error.txt, records the error.\n    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/go/error.txt, records the error.\n    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/go/out/parse/go/error.txt, records the error.\n    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.\n    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.\n    testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.\n        If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/go/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity\n    The root-package check for the workspace-root corpus runs in normal runs, so it runs after the update: cargo test --workspace\n    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.\n    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.\n    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped/go, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/go/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped/go\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n",
         to: "",
         why: "a Polarity is one of the three variants of its enum, and no predicate gives a value that is none of them, as a compile_fail doctest of hypercase's shapes shows",
         fires: 1,
@@ -1118,7 +1264,28 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     // Step 12's corpus type and stages, as the fixtures' registries and the
-    // transcripts name them.
+    // transcripts spell them and record their paths.
+    spelled!(
+        "testdata/",
+        "hypercase_test.Cells",
+        fixtures::hypotheses::CELLS_SPELLING,
+        SPELLING,
+        6
+    ),
+    spelled!(
+        "testdata/",
+        "*hypercase_test.hypParsed",
+        fixtures::hypotheses::HYP_PARSED_SPELLING,
+        STAGE_SPELLING,
+        15
+    ),
+    spelled!(
+        "testdata/",
+        "*hypercase_test.hypResolved",
+        fixtures::hypotheses::HYP_RESOLVED_SPELLING,
+        STAGE_SPELLING,
+        4
+    ),
     Rule {
         scope: "testdata/fixtures/hypotheses",
         from: "github.com/sdboyer/hypercase_test.Cells",
@@ -1205,24 +1372,38 @@ pub const RULES: &[Rule] = &[
     Rule {
         scope: "walkthrough/sheets/tutorial/step03/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step04/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step05/",
         from: "io/fs.FS",
-        to: hypercase::internal::registry::RAW_INPUT,
+        to: RAW_VIEW_PATH,
         why: RAW_INPUT_NAME,
         fires: 1,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step06/",
+        "step06.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step06/",
+        "step06.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        3
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step06/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Sheet",
@@ -1237,6 +1418,20 @@ pub const RULES: &[Rule] = &[
         why: TYPE_NAME,
         fires: 3,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step07/",
+        "step07.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step07/",
+        "step07.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        3
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step07/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet",
@@ -1251,6 +1446,20 @@ pub const RULES: &[Rule] = &[
         why: TYPE_NAME,
         fires: 3,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step08/",
+        "step08.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step08/",
+        "step08.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        3
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step08/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet",
@@ -1265,6 +1474,20 @@ pub const RULES: &[Rule] = &[
         why: TYPE_NAME,
         fires: 3,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step09/",
+        "step09.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step09/",
+        "step09.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        3
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
@@ -1283,25 +1506,39 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "08402a39e0429dee3e1f24575fc0c829a1b301cb",
+        from: "36e0a7fa6402784722f1d6e8b54edf8934e9aff3",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "08402a39e042",
+        from: "36e0a7fa6402",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "541dc8338358",
+        from: "ed6be483f884",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step10/",
+        "step10.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step10/",
+        "step10.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        4
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step10/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Sheet",
@@ -1316,6 +1553,20 @@ pub const RULES: &[Rule] = &[
         why: TYPE_NAME,
         fires: 4,
     },
+    spelled!(
+        "walkthrough/sheets/tutorial/step11/",
+        "step11.Sheet",
+        TUTORIAL_SHEET_SPELLING,
+        SPELLING,
+        2
+    ),
+    spelled!(
+        "walkthrough/sheets/tutorial/step11/",
+        "step11.Cells",
+        TUTORIAL_CELLS_SPELLING,
+        SPELLING,
+        4
+    ),
     Rule {
         scope: "walkthrough/sheets/tutorial/step11/",
         from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet",
@@ -2065,6 +2316,24 @@ const LANGS_UNCHECKED_B: Fact = Fact {
 const TUTORIAL_SHEET_TYPE: &str = "evaluate_test::parse_test::Sheet";
 const TUTORIAL_CELLS_TYPE: &str = "evaluate_test::parse_test::Cells";
 
+/// How the tutorial's registries spell its corpus types, by their last
+/// module and their names, where Go's spell them by the step's package, as
+/// `step06.Sheet`. The tutorial's corpus tests, which compare each registry
+/// it commits with what it registers, check them.
+const TUTORIAL_SHEET_SPELLING: &str = "parse_test::Sheet";
+const TUTORIAL_CELLS_SPELLING: &str = "parse_test::Cells";
+
+/// How the toy's registries spell its corpus types, each step's module
+/// types' Sheet and Csv, and the sheet crate's stages, by their last
+/// modules and their names, where Go's spell them `sheetcorpus.Sheet`,
+/// `sheetcorpus.CSV`, `*sheet.Parsed` and `*sheet.Graph`. The toy's corpus
+/// tests, which compare each registry it commits with what it registers,
+/// check them.
+const TOY_SHEET_SPELLING: &str = "types::Sheet";
+const TOY_CSV_SPELLING: &str = "types::Csv";
+const SHEET_PARSED_SPELLING: &str = "sheet::Parsed";
+const SHEET_GRAPH_SPELLING: &str = "resolve::Graph";
+
 /// Why a rule names the toy's corpus type of a CSV export as Rust does.
 const CSV_TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path, and Rust's naming conventions spell the acronym in a type's name as one word, Csv, where Go's spell it CSV";
 
@@ -2079,7 +2348,26 @@ const SHEET_PARSED_TYPE: &str = "sheet::Parsed";
 const SHEET_GRAPH_TYPE: &str = "sheet::resolve::Graph";
 
 /// Why a rule names the raw input view's type as Rust does.
-const RAW_INPUT_NAME: &str = "a registry names the raw input view's type as std::any::type_name names it, as it names every type, where Go names fs.FS by its import path";
+const RAW_INPUT_NAME: &str = "a registry spells the raw input view raw in every language, and records the path of its language's view type: Rust's records hypercase's View as std::any::type_name names it, where Go's records fs.FS by its import path";
+
+/// What std::any::type_name names hypercase's View, the raw input view's
+/// type, as a registry records its path. A test checks it is type_name's.
+const RAW_VIEW_PATH: &str = "hypercase::archive::fs::View";
+
+/// Why a rule spells a type as Rust does.
+const SPELLING: &str = "a registry records a type by its spelling, as its language writes it, and by its path, and a disagreement names it by both: Rust's spelling shortens each path in std::any::type_name's to its last module and the type's name, where Go's is reflect.Type's String, which names the type's package by its name";
+
+/// Why a rule spells a stage as Rust does.
+const STAGE_SPELLING: &str = joined!(
+    SPELLING,
+    "; a Rust converter makes the stage's value, where Go's makes a pointer to it"
+);
+
+/// Why a rule spells the toy's corpus type of a CSV export as Rust does.
+const CSV_SPELLING: &str = joined!(
+    SPELLING,
+    ", and Rust's naming conventions spell the acronym in a type's name as one word, Csv, where Go's spell it CSV"
+);
 
 /// Why a rule names a package's test file as a file of its tests/.
 const PACKAGE_TESTS: &str = "a package's tests are the files of its tests/, beside its manifest, so a self-test writes and removes tests/<name>.rs where Go's writes and removes <name>_test.go";
@@ -2425,6 +2713,14 @@ mod tests {
                 r#"rule 2 ("go.mod" in testdata/transcripts/) expects to fire no times"#,
                 r#"rule 3 ("go.mod" in testdata/nowhere/) applies to no file of Go's"#,
             ]
+        );
+    }
+
+    #[test]
+    fn the_raw_view_path_is_type_names() {
+        assert_eq!(
+            RAW_VIEW_PATH,
+            std::any::type_name::<hypercase::archive::View>()
         );
     }
 

@@ -148,13 +148,19 @@ fn test_view_changes() {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: registry::TypeName {
+                spelling: "a.Sheet".to_owned(),
+                path: "a.Sheet".to_owned(),
+            },
             ..Type::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
             description: "Parses the sheet.".to_owned(),
-            consumes: "a.Sheet".to_owned(),
+            consumes: registry::TypeName {
+                spelling: "a.Sheet".to_owned(),
+                path: "a.Sheet".to_owned(),
+            },
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
@@ -336,13 +342,19 @@ fn test_view_compares() {
         types: vec![Type {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            go_type: "a.Sheet".to_owned(),
+            r#type: registry::TypeName {
+                spelling: "a.Sheet".to_owned(),
+                path: "a.Sheet".to_owned(),
+            },
             ..Type::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
             description: "Parses the sheet.".to_owned(),
-            consumes: "a.Sheet".to_owned(),
+            consumes: registry::TypeName {
+                spelling: "a.Sheet".to_owned(),
+                path: "a.Sheet".to_owned(),
+            },
             corpora: vec!["sheet".to_owned()],
             paths: vec![Path {
                 corpus: "sheet".to_owned(),

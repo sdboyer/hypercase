@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": ".",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -46,13 +46,19 @@
     {
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
-      "goType": "step11::types::Csv",
+      "type": {
+        "spelling": "types::Csv",
+        "path": "step11::types::Csv"
+      },
       "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-      "goType": "step11::types::Sheet",
+      "type": {
+        "spelling": "types::Sheet",
+        "path": "step11::types::Sheet"
+      },
       "perturbations": [
         {
           "name": "looped",
@@ -82,8 +88,14 @@
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
-      "input": "step11::types::Csv",
-      "product": "step11::types::Sheet",
+      "input": {
+        "spelling": "types::Csv",
+        "path": "step11::types::Csv"
+      },
+      "product": {
+        "spelling": "types::Sheet",
+        "path": "step11::types::Sheet"
+      },
       "owned": true,
       "file": true,
       "corpora": [
@@ -113,8 +125,14 @@
     {
       "name": "parse",
       "description": "Parses every cell.",
-      "input": "step11::types::Sheet",
-      "product": "sheet::Parsed",
+      "input": {
+        "spelling": "types::Sheet",
+        "path": "step11::types::Sheet"
+      },
+      "product": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -150,8 +168,14 @@
     {
       "name": "resolve",
       "description": "Orders the cells so that each comes after the cells it refers to.",
-      "input": "sheet::Parsed",
-      "product": "sheet::resolve::Graph",
+      "input": {
+        "spelling": "sheet::Parsed",
+        "path": "sheet::Parsed"
+      },
+      "product": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
       "owned": true,
       "file": false,
       "corpora": [
@@ -192,7 +216,10 @@
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "sheet::resolve::Graph",
+      "consumes": {
+        "spelling": "resolve::Graph",
+        "path": "sheet::resolve::Graph"
+      },
       "corpora": [
         "csv",
         "sheet"

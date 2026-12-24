@@ -1,5 +1,5 @@
 {
-  "format": 18,
+  "format": 19,
   "harness": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -20,7 +20,10 @@
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
-      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "perturbations": []
     }
   ],
@@ -29,7 +32,10 @@
     {
       "name": "calc",
       "description": "Does what the input's calc/ tree says.",
-      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "consumes": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
       "corpora": [
         "script"
       ],

@@ -511,8 +511,8 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	}
 	for _, c := range d.Corpora {
 		s.dirs[c.Dir] = true
-		if c.Type != nil {
-			s.types[c.Dir] = c.Type.Description
+		if len(c.Types) > 0 {
+			s.types[c.Dir] = c.Description
 		}
 		s.perturbations[c.Dir] = map[archive.InputID]registry.Perturbation{}
 		for _, tr := range c.Perturbations {

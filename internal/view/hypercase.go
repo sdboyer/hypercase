@@ -574,11 +574,8 @@ func newGraph(m *Model) graph {
 // which every corpus has.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
-	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput)
+	return t != "" && (g.reaches[c.Type][t] || t == registry.RawID(c.Name) || t == registry.RawInput)
 }
-
-// rawID is the ID of the type node of a corpus's raw input view.
-func rawID(corpus string) string { return "raw:" + corpus }
 
 // reach returns what the corpora of one type reach of a test group.
 func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach {
