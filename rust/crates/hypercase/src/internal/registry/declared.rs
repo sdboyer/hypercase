@@ -165,6 +165,14 @@ impl Test {
         }
     }
 
+    /// "suite" for a suite, and "converter" for a converter. Go: Test.Kind.
+    pub fn kind(&self) -> &'static str {
+        match &self.entry {
+            TestEntry::Suite(_) => "suite",
+            TestEntry::Converter(_) => "converter",
+        }
+    }
+
     /// The packages whose registries list the test: its owner's, or, for a
     /// converter that packages only use, every user's, in their order. Go:
     /// Test.Packages.
@@ -374,8 +382,9 @@ pub fn read_declared(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Declared, Declared
 ///   - that each flaw, and each property, has one entry;
 ///   - that every registry that owns or uses a converter lists it alike,
 ///     but for whether it owns it, its corpora and its paths;
-///   - that a suite, and a converter, of one name in more than one language
-///     goes between types of the same names in each.
+///   - that a test of one name in more than one language is a suite in
+///     each or a converter in each, and goes between types of the same
+///     names in each.
 ///
 /// Go: Declare.
 pub fn declare(s: Set) -> Result<Declared, Disagreements> {
@@ -1161,16 +1170,19 @@ impl Declared {
 }
 
 impl Declared {
-    /// Refuses each suite, and each converter, of one name in more than one
-    /// language whose languages name the types it goes between otherwise: a
-    /// suite's input, and a converter's input and product. A test of one
-    /// name is one test, which each language runs, so each names its types
-    /// alike. Each language's entry is its owner's, or, for a converter
-    /// that packages only use, its first user's, which
-    /// [`converter_entries`](Declared::converter_entries) holds alike with
-    /// the others', and a disagreement lists the languages in the order of
-    /// those packages. `update` is the update's command, or the update
-    /// named. Go: testTypes.
+    /// Refuses each test of one name in more than one language that is a
+    /// suite in some and a converter in others, and each suite, and each
+    /// converter, of one name in more than one language whose languages
+    /// name the types it goes between otherwise: a suite's input, and a
+    /// converter's input and product. A test of one name is one test, which
+    /// each language runs, so it is a suite in every language or a
+    /// converter in every one, and each names its types alike. Each
+    /// language's entry is its owner's, or, for a converter that packages
+    /// only use, its first user's, which
+    /// [`converter_entries`](Declared::converter_entries) refuses where it
+    /// differs from the others', and a disagreement lists the languages in
+    /// the order of those packages. `update` is the update's command, or
+    /// the update named. Go: testTypes.
     fn test_types(&self, update: &str) -> Vec<Disagreement> {
         // each package's place in the packages' order
         let order = |p: &Pkg| self.regs.iter().position(|g| g.package == *p);
@@ -1192,31 +1204,42 @@ impl Declared {
         ];
         let mut es = Vec::new();
         for (name, ts) in &by_name {
-            for (kind, fields) in [("suite", SUITE), ("converter", CONVERTER)] {
-                let ts: Vec<&Test> = ts
+            if ts.len() < 2 {
+                continue;
+            }
+            let kind = ts[0].kind();
+            if ts.iter().any(|t| t.kind() != kind) {
+                let lines: Vec<String> = ts
                     .iter()
-                    .copied()
-                    .filter(|t| (kind == "suite") == t.suite().is_some())
+                    .map(|t| format!("  {}: a {}", pkgs_in(&t.packages(), t.id.lang()), t.kind()))
                     .collect();
-                if ts.len() < 2 {
+                es.push(Disagreement {
+                    fact: format!(
+                        "the test {name} is a suite in some languages and a converter in others:\n{}\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.",
+                        lines.join("\n")
+                    ),
+                    fix: format!(
+                        "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run {update}, which rewrites the registry of every package with tests."
+                    ),
+                });
+                continue;
+            }
+            let fields = if kind == "suite" { SUITE } else { CONVERTER };
+            for (field, of) in fields {
+                if ts.iter().all(|t| of(t).name == of(ts[0]).name) {
                     continue;
                 }
-                for (field, of) in fields {
-                    if ts.iter().all(|t| of(t).name == of(ts[0]).name) {
-                        continue;
-                    }
-                    let lines: Vec<String> = ts
-                        .iter()
-                        .map(|t| format!("  {}: {}", pkgs_in(&t.packages(), t.id.lang()), of(t)))
-                        .collect();
-                    es.push(Disagreement {
-                        fact: format!(
-                            "the {kind} {name}'s {field} has different names in different languages:\n{}\nA test of one name is one test, which each language runs, so its {field} has one name.",
-                            lines.join("\n")
-                        ),
-                        fix: name_fix(ts.iter().map(|t| of(t).name.as_str()), update),
-                    });
-                }
+                let lines: Vec<String> = ts
+                    .iter()
+                    .map(|t| format!("  {}: {}", pkgs_in(&t.packages(), t.id.lang()), of(t)))
+                    .collect();
+                es.push(Disagreement {
+                    fact: format!(
+                        "the {kind} {name}'s {field} has different names in different languages:\n{}\nA test of one name is one test, which each language runs, so its {field} has one name.",
+                        lines.join("\n")
+                    ),
+                    fix: name_fix(ts.iter().map(|t| of(t).name.as_str()), update),
+                });
             }
         }
         es

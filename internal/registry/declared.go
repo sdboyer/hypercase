@@ -326,8 +326,9 @@ func ReadDeclared(fsys fs.FS, r root.CorpusRoot) (*Declared, error) {
 //   - that each flaw, and each property, has one entry;
 //   - that every registry that owns or uses a converter lists it alike,
 //     but for whether it owns it, its corpora and its paths;
-//   - that a suite, and a converter, of one name in more than one language
-//     goes between types of the same names in each.
+//   - that a test of one name in more than one language is a suite in
+//     each or a converter in each, and goes between types of the same
+//     names in each.
 func Declare(s *Set) (*Declared, error) {
 	if e := updateVars(s.Regs); e != nil {
 		return nil, Disagreements{e}
@@ -922,15 +923,17 @@ func (d *Declared) converterEntries(stale string) Disagreements {
 	return es
 }
 
-// testTypes refuses each suite, and each converter, of one name in more
-// than one language whose languages name the types it goes between
-// otherwise: a suite's input, and a converter's input and product. A test
-// of one name is one test, which each language runs, so each names its
-// types alike. Each language's entry is its owner's, or, for a converter
-// that packages only use, its first user's, which converterEntries holds
-// alike with the others', and a disagreement lists the languages in the
-// order of those packages. update is the update's command, or the update
-// named.
+// testTypes refuses each test of one name in more than one language that
+// is a suite in some and a converter in others, and each suite, and each
+// converter, of one name in more than one language whose languages name the
+// types it goes between otherwise: a suite's input, and a converter's input
+// and product. A test of one name is one test, which each language runs,
+// so it is a suite in every language or a converter in every one, and each
+// names its types alike. Each language's entry is its owner's, or, for a
+// converter that packages only use, its first user's, which
+// converterEntries refuses where it differs from the others', and a
+// disagreement lists the languages in the order of those packages. update
+// is the update's command, or the update named.
 func (d *Declared) testTypes(update string) Disagreements {
 	order := map[root.Pkg]int{} // each package's place in the packages' order
 	for i, g := range d.Regs {
@@ -946,35 +949,45 @@ func (d *Declared) testTypes(update string) Disagreements {
 	}
 	var es Disagreements
 	for _, name := range slices.Sorted(maps.Keys(byName)) {
-		for _, kind := range []string{"suite", "converter"} {
-			ts := slices.DeleteFunc(slices.Clone(byName[name]), func(t *Test) bool { return t.Kind() != kind })
-			if len(ts) < 2 {
-				continue
+		ts := byName[name]
+		if len(ts) < 2 {
+			continue
+		}
+		kind := ts[0].Kind()
+		if slices.ContainsFunc(ts, func(t *Test) bool { return t.Kind() != kind }) {
+			var lines []string
+			for _, t := range ts {
+				lines = append(lines, fmt.Sprintf("  %s: a %s", pkgsIn(t.Packages(), t.ID.Lang()), t.Kind()))
 			}
-			fields := []struct {
+			es = append(es, &Disagreement{
+				Fact: fmt.Sprintf("the test %s is a suite in some languages and a converter in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.", name, strings.Join(lines, "\n")),
+				Fix:  fmt.Sprintf("Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update),
+			})
+			continue
+		}
+		fields := []struct {
+			name string
+			of   func(*Test) TypeName
+		}{{"input", func(t *Test) TypeName { return t.Suite.Consumes }}}
+		if kind == "converter" {
+			fields = []struct {
 				name string
 				of   func(*Test) TypeName
-			}{{"input", func(t *Test) TypeName { return t.Suite.Consumes }}}
-			if kind == "converter" {
-				fields = []struct {
-					name string
-					of   func(*Test) TypeName
-				}{{"input", func(t *Test) TypeName { return t.Converter.Input }}, {"product", func(t *Test) TypeName { return t.Converter.Product }}}
+			}{{"input", func(t *Test) TypeName { return t.Converter.Input }}, {"product", func(t *Test) TypeName { return t.Converter.Product }}}
+		}
+		for _, f := range fields {
+			if !slices.ContainsFunc(ts, func(t *Test) bool { return f.of(t).Name != f.of(ts[0]).Name }) {
+				continue
 			}
-			for _, f := range fields {
-				if !slices.ContainsFunc(ts, func(t *Test) bool { return f.of(t).Name != f.of(ts[0]).Name }) {
-					continue
-				}
-				var lines, names []string
-				for _, t := range ts {
-					lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.Packages(), t.ID.Lang()), f.of(t)))
-					names = append(names, f.of(t).Name)
-				}
-				es = append(es, &Disagreement{
-					Fact: fmt.Sprintf("the %s %s's %s has different names in different languages:\n%s\nA test of one name is one test, which each language runs, so its %s has one name.", kind, name, f.name, strings.Join(lines, "\n"), f.name),
-					Fix:  nameFix(names, update),
-				})
+			var lines, names []string
+			for _, t := range ts {
+				lines = append(lines, fmt.Sprintf("  %s: %s", pkgsIn(t.Packages(), t.ID.Lang()), f.of(t)))
+				names = append(names, f.of(t).Name)
 			}
+			es = append(es, &Disagreement{
+				Fact: fmt.Sprintf("the %s %s's %s has different names in different languages:\n%s\nA test of one name is one test, which each language runs, so its %s has one name.", kind, name, f.name, strings.Join(lines, "\n"), f.name),
+				Fix:  nameFix(names, update),
+			})
 		}
 	}
 	return es

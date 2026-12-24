@@ -688,6 +688,20 @@ fn test_declare_disagreements() {
                 "the converter parse's product has different names in different languages:\n  ., in a go registry: Pair[int,string] (example.com/m.Pair[int,string])\n  ./r, in a rust registry: Pair<i64, String> (m::Pair<i64, alloc::string::String>)\nA test of one name is one test, which each language runs, so its product has one name.\nName the type alike in every language: a registry names a type by its own name, without its package's path and through any pointer. A generic type is named with its type arguments, which each language spells its own way: declare a type that isn't generic in each language. If the code names it alike already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             )],
         },
+        // A test of one name is a suite in every language or a converter in
+        // every one.
+        DisagreementCase {
+            name: "a suite in one language and a converter in another",
+            edit: |tr| {
+                let mut c = tr.r.converters[0].clone();
+                c.name = own("calc");
+                tr.r.suites = vec![];
+                tr.r.converters.push(c);
+            },
+            want: vec![own(
+                "the test calc is a suite in some languages and a converter in others:\n  ., in a go registry: a suite\n  ./r, in a rust registry: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            )],
+        },
         // Registries of one language name one type by each name, and where
         // they name more, that is what declare gives.
         DisagreementCase {
