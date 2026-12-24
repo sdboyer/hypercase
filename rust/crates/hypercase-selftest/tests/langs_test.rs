@@ -137,6 +137,32 @@ fn test_langs_test_files() {
     });
 }
 
+/// A test file may be a symbolic link, which each toolchain compiles where
+/// it resolves to a regular file, and a pattern matches it by the link's
+/// name, whatever its language. With the root package's test file a link,
+/// and then the other language's harness's too, neither registry is stale.
+/// Go: TestLangsLinkedTestFiles.
+#[test]
+fn test_langs_linked_test_files() {
+    run("TestLangsLinkedTestFiles", || {
+        let mut s = sandbox("TestLangsLinkedTestFiles", "langs");
+        let r = s.update("raw-pkg-a", &[]);
+        s.passes(&r);
+        other_harness(&mut s, "r", false);
+        if !s.link(PACKAGE_TEST_PATH, "") {
+            return;
+        }
+        let r = s.normal("raw-pkg-a", &[]);
+        s.passes(&r);
+        if !s.link(&format!("r/{OTHER_TEST_FILE}"), "") {
+            return;
+        }
+        let r = s.normal("raw-pkg-a", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
 /// A reader takes a registry only where it sits at the harness it records.
 /// A copy of the root package's registry, in c, and the other language's
 /// registry of a project nested at n, which records its harness from n,

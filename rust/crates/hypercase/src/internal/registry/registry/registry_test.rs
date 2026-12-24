@@ -1472,8 +1472,10 @@ fn test_read_set() {
 }
 
 /// A tree whose reads of `name`, by read_file, read_dir or stat, fail from
-/// its `from`th on, as permission denied. Go: failing, whose Open of name
-/// fails so; Go's fs.ReadFile, fs.ReadDir and fs.Stat each open the file.
+/// its `from`th on, as permission denied; its lstat is its stat. Go:
+/// failing, whose Open of name fails so; Go's fs.ReadFile, fs.ReadDir and
+/// fs.Stat each open the file, and fs.Lstat is fs.Stat of a tree that
+/// can't read a link.
 struct Failing<'a> {
     fs: &'a dyn Fs,
     name: &'a str,
@@ -1512,18 +1514,22 @@ impl Fs for Failing<'_> {
     }
 }
 
-/// TestHasTestFile: a test file pattern matches a regular file under the
+/// TestHasTestFile: a test file pattern matches a test file under the
 /// package's directory, an element at a time, each by Go's path.Match,
 /// through directories, as the directories list each entry, so no symbolic
-/// link is followed. A * matches no slash, and an escaped meta character
-/// matches itself. Go's patterns and Rust's are matched by the same rule,
-/// with no knowledge of either toolchain. The table is Go's. Each link is
-/// on disk, and points at what the pattern would match through it: a
-/// regular file, for a link whose name ends in .go or .rs, and else a
-/// directory that has a.rs, where Go's links point nowhere.
+/// link to a directory is followed on the way. A test file is a regular
+/// file, or a symbolic link that resolves to one in the tree, as each
+/// toolchain compiles it: not a link to a directory, to nothing, to an
+/// absolute path, out of the tree, or in a loop. A * matches no slash, and
+/// an escaped meta character matches itself. Go's patterns and Rust's are
+/// matched by the same rule, with no knowledge of either toolchain. The
+/// table is Go's. Each tree is on disk, and has the regular file shared/f
+/// and the directory shared/d, which has a.rs and main.rs; beside it,
+/// outside it, is the regular file f, which an absolute target names.
 #[test]
 fn test_has_test_file() {
-    let table: [(&str, &[&str], &[&str], bool); 14] = [
+    type Links = &'static [(&'static str, &'static str)];
+    let table: [(&str, &[&str], Links, bool); 24] = [
         ("[^._]*_test.go", &["p/x_test.go"], &[], true),
         (
             "[^._]*_test.go",
@@ -1537,7 +1543,50 @@ fn test_has_test_file() {
             &[],
             false,
         ),
-        ("[^._]*_test.go", &[], &["p/x_test.go"], false),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/f")],
+            true,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "y"), ("p/y", "../shared/f")],
+            true,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../d/a.rs"), ("d", "shared/d")],
+            true,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/d")],
+            false,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/missing")],
+            false,
+        ),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "../shared/f/")],
+            false,
+        ),
+        ("[^._]*_test.go", &[], &[("p/x_test.go", "../../f")], false),
+        ("[^._]*_test.go", &[], &[("p/x_test.go", "/f")], false),
+        (
+            "[^._]*_test.go",
+            &[],
+            &[("p/x_test.go", "y"), ("p/y", "x_test.go")],
+            false,
+        ),
         ("tests/[^.]*.rs", &["p/tests/a.rs"], &[], true),
         (
             "tests/[^.]*.rs",
@@ -1550,12 +1599,24 @@ fn test_has_test_file() {
             &[],
             false,
         ),
-        ("tests/[^.]*.rs", &[], &["p/tests"], false),
+        (
+            "tests/[^.]*.rs",
+            &[],
+            &[("p/tests/a.rs", "../../shared/f")],
+            true,
+        ),
+        ("tests/[^.]*.rs", &[], &[("p/tests", "../shared/d")], false),
         ("tests/[^.]*/main.rs", &["p/tests/a/main.rs"], &[], true),
         (
             "tests/[^.]*/main.rs",
             &["p/tests/.a/main.rs", "p/tests/a/b/main.rs"],
             &[],
+            false,
+        ),
+        (
+            "tests/[^.]*/main.rs",
+            &[],
+            &[("p/tests/a", "../../shared/d")],
             false,
         ),
         ("*", &["p/a/b"], &[], false),
@@ -1568,22 +1629,29 @@ fn test_has_test_file() {
     let mut wrong = Vec::new();
     for (pattern, files, links, want) in table {
         let dir = TempDir::new();
-        write(&dir.join("outside/a.rs"), b"");
-        for f in files {
+        for f in [
+            "f",
+            "tree/shared/f",
+            "tree/shared/d/a.rs",
+            "tree/shared/d/main.rs",
+        ] {
             write(&dir.join(f), b"");
         }
-        for l in links {
-            let target = if l.ends_with(".go") || l.ends_with(".rs") {
-                dir.join("outside/a.rs")
+        for f in files {
+            write(&dir.join(&format!("tree/{f}")), b"");
+        }
+        for (l, target) in links {
+            let link = dir.join(&format!("tree/{l}"));
+            let target = if target.starts_with('/') {
+                format!("{}{target}", dir.path())
             } else {
-                dir.join("outside")
+                (*target).to_owned()
             };
-            let link = dir.join(l);
             std::fs::create_dir_all(jenny::fs::dir(&link)).expect("the link's directory");
             std::os::unix::fs::symlink(&target, &link)
                 .unwrap_or_else(|err| panic!("linking {l}: {err}"));
         }
-        let fsys = osfs::dir_fs(dir.path());
+        let fsys = osfs::dir_fs(&dir.join("tree"));
         match has_test_file(&fsys, "p", &strs(&[pattern])) {
             Ok(got) if got == want => {}
             got => wrong.push(format!(
@@ -1613,6 +1681,25 @@ fn test_has_test_file() {
         Err(err) if err.to_string() == "open p/tests: permission denied" => {}
         got => panic!(
             "a directory the tree can't read: got {:?}",
+            got.map_err(|e| e.to_string())
+        ),
+    }
+    // So is a link the tree can't read.
+    let dir = TempDir::new();
+    write(&dir.join("shared/f"), b"");
+    std::fs::create_dir_all(dir.join("p")).expect("p");
+    std::os::unix::fs::symlink("../shared/f", dir.join("p/x_test.go")).expect("the link");
+    let linked = osfs::dir_fs(dir.path());
+    let failing = Failing {
+        fs: &linked,
+        name: "p/x_test.go",
+        from: 1,
+        reads: Cell::new(0),
+    };
+    match has_test_file(&failing, "p", &strs(&["[^._]*_test.go"])) {
+        Err(err) if err.to_string() == "open p/x_test.go: permission denied" => {}
+        got => panic!(
+            "a link the tree can't read: got {:?}",
             got.map_err(|e| e.to_string())
         ),
     }

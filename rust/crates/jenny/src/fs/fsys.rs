@@ -13,7 +13,8 @@ use crate::Error;
 
 /// A file system of slash-separated paths, which an [`FS`](crate::FS) is,
 /// and which [`FS::verify_fs`](crate::FS::verify_fs) reads. Go: `io/fs.FS`,
-/// with the methods of `fs.ReadFileFS`, `fs.ReadDirFS` and `fs.StatFS`.
+/// with the methods of `fs.ReadFileFS`, `fs.ReadDirFS`, `fs.StatFS` and
+/// `fs.ReadLinkFS`.
 ///
 /// Paths are those [`valid_path`] accepts. Errors should be
 /// [`PathError`]s, as Go's are, so that [`Error::is_not_exist`] finds a
@@ -28,6 +29,20 @@ pub trait Fs {
 
     /// Returns a description of the named file. Go: `fs.Stat`.
     fn stat(&self, path: &str) -> Result<FileInfo, Error>;
+
+    /// Returns the target of the named symbolic link. A file system with no
+    /// links fails, as by default, with an [`Invalid`] error. Go:
+    /// `fs.ReadLink`.
+    fn read_link(&self, path: &str) -> Result<String, Error> {
+        Err(PathError::new("readlink", path, Invalid).into())
+    }
+
+    /// Returns a description of the named file, which, of a symbolic link,
+    /// describes the link, not following it. A file system with no links
+    /// gives its [`Fs::stat`], as by default. Go: `fs.Lstat`.
+    fn lstat(&self, path: &str) -> Result<FileInfo, Error> {
+        self.stat(path)
+    }
 
     /// The root directory of the file system as an OS file path, or `None`
     /// if it has none, as by default.
@@ -52,6 +67,14 @@ macro_rules! fs_through {
                 (**self).stat(path)
             }
 
+            fn read_link(&self, path: &str) -> Result<String, Error> {
+                (**self).read_link(path)
+            }
+
+            fn lstat(&self, path: &str) -> Result<FileInfo, Error> {
+                (**self).lstat(path)
+            }
+
             fn os_root(&self) -> Option<&str> {
                 (**self).os_root()
             }
@@ -74,6 +97,14 @@ impl<F: Fs + ?Sized> Fs for &F {
 
     fn stat(&self, path: &str) -> Result<FileInfo, Error> {
         (**self).stat(path)
+    }
+
+    fn read_link(&self, path: &str) -> Result<String, Error> {
+        (**self).read_link(path)
+    }
+
+    fn lstat(&self, path: &str) -> Result<FileInfo, Error> {
+        (**self).lstat(path)
     }
 
     fn os_root(&self) -> Option<&str> {

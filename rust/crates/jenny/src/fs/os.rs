@@ -211,6 +211,27 @@ impl Fs for DirFs {
         let md = std::fs::metadata(&full).map_err(|e| PathError::new("stat", name, OsError(e)))?;
         Ok(file_info(os_base(&full), &md))
     }
+
+    /// Go: dirFS.ReadLink. A target that is not UTF-8 has U+FFFD in place
+    /// of its invalid bytes.
+    fn read_link(&self, name: &str) -> Result<String, Error> {
+        let full = self
+            .join(name)
+            .map_err(|err| PathError::new("readlink", name, err))?;
+        let target =
+            std::fs::read_link(&full).map_err(|e| PathError::new("readlink", name, OsError(e)))?;
+        Ok(target.to_string_lossy().into_owned())
+    }
+
+    /// Go: dirFS.Lstat, which follows no symbolic link.
+    fn lstat(&self, name: &str) -> Result<FileInfo, Error> {
+        let full = self
+            .join(name)
+            .map_err(|err| PathError::new("lstat", name, err))?;
+        let md = std::fs::symlink_metadata(&full)
+            .map_err(|e| PathError::new("lstat", name, OsError(e)))?;
+        Ok(file_info(os_base(&full), &md))
+    }
 }
 
 /// The last element of the OS path p, as Go's os package names the file it
@@ -504,5 +525,72 @@ mod tests {
         mkdir_all(&format!("{dir}/e/f"), FileMode::PERM).unwrap();
         write_file(&format!("{dir}/e/f/g"), b"g", FileMode(0o644)).unwrap();
         assert_eq!(fsys.read_file("e/f/g").unwrap(), b"g");
+    }
+
+    /// A DirFs reads a symbolic link as Go's os.DirFS does: its target, by
+    /// read_link, and the link itself, by lstat, where stat follows it.
+    /// The texts are Go's. So do a pointer to it and a subtree of it, by
+    /// crate::iofs::sub.
+    #[test]
+    fn dir_fs_links() {
+        let tmp = TempDir::new("links");
+        let dir = tmp.path();
+        std::fs::create_dir(format!("{dir}/d")).unwrap();
+        std::fs::write(format!("{dir}/d/a.txt"), "a").unwrap();
+        std::os::unix::fs::symlink("a.txt", format!("{dir}/d/l")).unwrap();
+        let fsys = dir_fs(dir);
+
+        assert_eq!(fsys.read_link("d/l").unwrap(), "a.txt");
+        let link = fsys.lstat("d/l").unwrap();
+        assert_eq!(
+            (link.name(), link.mode().type_bits()),
+            ("l", FileMode::SYMLINK)
+        );
+        assert!(fsys.stat("d/l").unwrap().mode().is_regular());
+        assert!(fsys.lstat("d/a.txt").unwrap().mode().is_regular());
+        for (err, want) in [
+            (
+                fsys.read_link("d/a.txt").err(),
+                "readlink d/a.txt: invalid argument",
+            ),
+            (
+                fsys.read_link("missing").err(),
+                "readlink missing: no such file or directory",
+            ),
+            (
+                fsys.read_link("../x").err(),
+                "readlink ../x: invalid argument",
+            ),
+            (
+                fsys.lstat("missing").map(|_| ()).err(),
+                "lstat missing: no such file or directory",
+            ),
+        ] {
+            let err = err.map(|e| e.to_string());
+            assert_eq!(err.as_deref(), Some(want));
+        }
+
+        // So does a pointer to it, as a file system.
+        fn read(f: impl Fs) -> (String, FileMode) {
+            let target = f.read_link("d/l").unwrap_or_else(|e| e.to_string());
+            let mode = f.lstat("d/l").map(|fi| fi.mode().type_bits());
+            (target, mode.unwrap_or_default())
+        }
+        let want = ("a.txt".to_owned(), FileMode::SYMLINK);
+        assert_eq!(read(&fsys), want);
+        assert_eq!(read(Box::new(fsys.clone())), want);
+        assert_eq!(read(std::rc::Rc::new(fsys.clone())), want);
+        assert_eq!(read(std::sync::Arc::new(fsys.clone())), want);
+
+        let sub = crate::iofs::sub(fsys, "d").unwrap();
+        assert_eq!(sub.read_link("l").unwrap(), "a.txt");
+        assert_eq!(
+            sub.lstat("l").unwrap().mode().type_bits(),
+            FileMode::SYMLINK
+        );
+        assert_eq!(
+            sub.read_link("a.txt").unwrap_err().to_string(),
+            "readlink a.txt: invalid argument"
+        );
     }
 }

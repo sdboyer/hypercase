@@ -86,6 +86,23 @@ func TestLangsTestFiles(t *testing.T) {
 	s.done()
 }
 
+// TestLangsLinkedTestFiles: a test file may be a symbolic link, which
+// each toolchain compiles where it resolves to a regular file, and a
+// pattern matches it by the link's name, whatever its language. With the
+// root package's test file a link, and then the other language's
+// harness's too, neither registry is stale.
+func TestLangsLinkedTestFiles(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "langs")
+	s.passes(s.update("raw-pkg-a"))
+	s.otherHarness("r", false)
+	s.link("corpus_test.go", "")
+	s.passes(s.normal("raw-pkg-a"))
+	s.link("r/"+otherTestFile, "")
+	s.passes(s.normal("raw-pkg-a"))
+	s.done()
+}
+
 // TestLangsLeftOut: a reader takes a registry only where it sits at the
 // harness it records. A copy of the root package's registry, in c, and
 // the other language's registry of a project nested at n, which records

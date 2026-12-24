@@ -87,7 +87,9 @@ func TestTreeIsTheCommit(t *testing.T) {
 	}
 }
 
-// TestSymlink: a symbolic link is listed with its mode, and not followed.
+// TestSymlink: a symbolic link is listed with its mode, and not followed:
+// reading it is refused, and ReadLink gives its target, which ReadLink of
+// what is no link refuses.
 func TestSymlink(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -106,6 +108,15 @@ func TestSymlink(t *testing.T) {
 	}
 	if _, err := fs.ReadFile(tree, "link.txt"); err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Errorf("reading link.txt: got %v, want a refusal", err)
+	}
+	if target, err := fs.ReadLink(tree, "link.txt"); err != nil || target != "target.txt" {
+		t.Errorf("the target of link.txt: got %q, %v; want target.txt", target, err)
+	}
+	if fi, err := fs.Lstat(tree, "link.txt"); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		t.Errorf("link.txt, not followed: got %v, %v; want a symbolic link", fi, err)
+	}
+	if _, err := fs.ReadLink(tree, "target.txt"); !errors.Is(err, fs.ErrInvalid) || err.Error() != "readlink target.txt: invalid argument" {
+		t.Errorf("the target of target.txt, which is no link: got %v, want a refusal", err)
 	}
 }
 
@@ -431,9 +442,10 @@ exec "$GIT" "$@"
 
 // TestWorkTreeAgrees: a clean checkout's symbolic links read in its
 // working tree as in its commit's tree: a link is a file of its mode,
-// which Open and ReadFile refuse and ReadDir doesn't list into, and no
-// path goes through one, to a file or to a directory. A top reached
-// through a link is the tree's root all the same.
+// which Open and ReadFile refuse, ReadDir doesn't list into, and ReadLink
+// gives the target of, and no path goes through one, to a file or to a
+// directory. A top reached through a link is the tree's root all the
+// same.
 func TestWorkTreeAgrees(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -448,14 +460,25 @@ func TestWorkTreeAgrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := gitfs.WorkTree(g.Dir)
-	// read says what the FS gives for name: its mode type, its bytes,
-	// whether it opens, and a directory's entries, or how each fails.
+	// read says what the FS gives for name: its mode type, by Stat and
+	// by Lstat, a link's target, its bytes, whether it opens, and a
+	// directory's entries, or how each fails.
 	read := func(fsys fs.FS, name string) string {
 		var b strings.Builder
 		if fi, err := fs.Stat(fsys, name); err != nil {
 			fmt.Fprintf(&b, "stat: %s; ", failure(err))
 		} else {
 			fmt.Fprintf(&b, "stat: %v; ", fi.Mode().Type())
+		}
+		if fi, err := fs.Lstat(fsys, name); err != nil {
+			fmt.Fprintf(&b, "lstat: %s; ", failure(err))
+		} else {
+			fmt.Fprintf(&b, "lstat: %v; ", fi.Mode().Type())
+		}
+		if target, err := fs.ReadLink(fsys, name); err != nil {
+			fmt.Fprintf(&b, "readlink: %s; ", failure(err))
+		} else {
+			fmt.Fprintf(&b, "readlink: %q; ", target)
 		}
 		if data, err := fs.ReadFile(fsys, name); err != nil {
 			fmt.Fprintf(&b, "read: %s; ", failure(err))
@@ -485,6 +508,9 @@ func TestWorkTreeAgrees(t *testing.T) {
 	}
 	if got := read(work, "dir"); !strings.Contains(got, "up L---------") {
 		t.Errorf("dir: the working tree gives %s, want the link up listed as a link", got)
+	}
+	if got := read(work, "dir/up"); !strings.Contains(got, `readlink: ".."`) {
+		t.Errorf("dir/up: the working tree gives %s, want the link's target", got)
 	}
 	top := filepath.Join(t.TempDir(), "top")
 	if err := os.Symlink(g.Dir, top); err != nil {

@@ -162,8 +162,8 @@ impl Repo {
     /// the working tree. Its files are read from the object store when they
     /// are first read. A symbolic link is a file of mode
     /// [`FileMode::SYMLINK`], which reading and
-    /// [`Tree::open`] refuse, and a submodule is left out. Go: Tree,
-    /// returning an `fs.FS`.
+    /// [`Tree::open`] refuse, and whose target [`Fs::read_link`] gives, and
+    /// a submodule is left out. Go: Tree, returning an `fs.FS`.
     pub fn tree(&self, commit: &str) -> Result<Tree, jenny::Error> {
         let out = self
             .0
@@ -700,6 +700,30 @@ impl Fs for Tree {
         Err(PathError::new("stat", name, jenny::Error::from(NotExist)).into())
     }
 
+    /// The target of the symbolic link `name`, its blob, with U+FFFD in
+    /// place of bytes that aren't UTF-8; what is no link is refused with
+    /// [`Invalid`]. Its [`Fs::lstat`] is its stat, which follows no link.
+    /// Go: tree.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
+        if !valid_path(name) {
+            return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+        }
+        let e = match self.files.get(name.as_bytes()) {
+            None if !self.dirs.contains_key(name.as_bytes()) => {
+                return Err(PathError::new("readlink", name, jenny::Error::from(NotExist)).into());
+            }
+            Some(e) if e.mode.0 & FileMode::SYMLINK.0 != 0 => e,
+            _ => {
+                return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+            }
+        };
+        let data = self
+            .repo
+            .blob(&e.hash)
+            .map_err(|err| jenny::Error::from(PathError::new("readlink", name, err)))?;
+        Ok(text(&data))
+    }
+
     /// A tree is no OS directory: Go's tree doesn't implement OSRootFS.
     fn os_root(&self) -> Option<&str> {
         None
@@ -862,14 +886,14 @@ impl Dir {
 
 /// The working tree whose top is `top`, as a read-only file system, read as
 /// a revision's [`Tree`] is: a symbolic link is a file of mode
-/// [`FileMode::SYMLINK`], which reading and [`WorkTree::open`] refuse, no
-/// path in the tree goes through one, and reading finds no file at a
-/// directory. The top is the tree's root even when `top` is reached through
-/// a link. So a clean checkout's links read as its commit's do. Its files
-/// are read from disk when they are read, untracked ones included, and each
-/// path is checked for links before it is read, so a link put in its way
-/// between the two is followed, which no test shows. Go: WorkTree,
-/// returning an `fs.FS`.
+/// [`FileMode::SYMLINK`], which reading and [`WorkTree::open`] refuse, and
+/// whose target [`Fs::read_link`] gives, no path in the tree goes through
+/// one, and reading finds no file at a directory. The top is the tree's
+/// root even when `top` is reached through a link. So a clean checkout's
+/// links read as its commit's do. Its files are read from disk when they
+/// are read, untracked ones included, and each path is checked for links
+/// before it is read, so a link put in its way between the two is followed,
+/// which no test shows. Go: WorkTree, returning an `fs.FS`.
 pub fn work_tree(top: &str) -> WorkTree {
     WorkTree {
         top: top.to_owned(),
@@ -973,5 +997,21 @@ impl Fs for WorkTree {
     /// Go: workTree.Stat.
     fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
         self.lstat("stat", name)
+    }
+
+    /// Go: workTree.Lstat.
+    fn lstat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        WorkTree::lstat(self, "lstat", name)
+    }
+
+    /// The target of the symbolic link `name`, with U+FFFD in place of
+    /// bytes that aren't UTF-8; what is no link is refused with
+    /// [`Invalid`]. Go: workTree.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
+        let fi = WorkTree::lstat(self, "readlink", name)?;
+        if fi.mode().0 & FileMode::SYMLINK.0 == 0 {
+            return Err(PathError::new("readlink", name, jenny::Error::from(Invalid)).into());
+        }
+        osfs::readlink(&self.path(name)).map_err(|err| on_name("readlink", name, err))
     }
 }

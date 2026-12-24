@@ -189,6 +189,42 @@ func TestCopiedRegistry(t *testing.T) {
 	}
 }
 
+// TestLinkedTestFile: a test file that is a symbolic link to a regular
+// file in the module is a test file to the report and the view, as to
+// the toolchain, read from a commit and from the working tree, so the
+// package's registry is no stale one. The module is below the top of the
+// repository, so each reads it as a subtree of the revision's.
+func TestLinkedTestFile(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	nest := func(files map[string]string) map[string]string {
+		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
+		for p, data := range files {
+			out["tools/"+p] = data
+		}
+		return out
+	}
+	c := revisions(t, g, nest(module(nil)))
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
+	files["shared/m_test.go"] = files["m_test.go"]
+	delete(files, "m_test.go")
+	g.Remove("tools/m_test.go")
+	g.Write(nest(files))
+	if err := os.Symlink("shared/m_test.go", filepath.Join(g.Dir, "tools", "m_test.go")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	c = append(c, g.Commit("a linked test file"))
+	want := "appeared\n  sheet/x calc/go: passed\n"
+	if got := ok(t, g, "tools", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("the report is:\n%s\nwant:\n%s", got, want)
+	}
+	for _, args := range [][]string{nil, {"--rev", c[1]}} {
+		if got := model(t, g, "tools", args...).Root; got != "tools" {
+			t.Errorf("the view %q shows the corpus root %q, want tools", args, got)
+		}
+	}
+}
+
 // TestBadCorpusRoot: a registry whose corpus root is no slash path
 // relative to the module root, such as sheets/, is no registry: the report
 // and the view, run in its package, can't read it, and say why.

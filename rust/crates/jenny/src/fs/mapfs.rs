@@ -197,4 +197,21 @@ mod tests {
         );
         assert!(MapFs::default().read_dir(".").unwrap().is_empty());
     }
+
+    /// A MapFs has no symbolic links: read_link refuses every name, as Go's
+    /// MapFS refuses what is no link, and lstat is stat.
+    #[test]
+    fn map_fs_no_links() {
+        const FILES: &[(&str, &[u8])] = &[("d/b.txt", b"bb")];
+        let fsys = MapFs::from(FILES);
+        assert_eq!(
+            fsys.read_link("d/b.txt").unwrap_err().to_string(),
+            "readlink d/b.txt: invalid argument"
+        );
+        assert_eq!(
+            fsys.lstat("d/b.txt").unwrap(),
+            fsys.stat("d/b.txt").unwrap()
+        );
+        assert_eq!(fsys.lstat("d").unwrap(), fsys.stat("d").unwrap());
+    }
 }

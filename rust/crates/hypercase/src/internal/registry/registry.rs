@@ -6,7 +6,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::rc::Rc;
 
-use jenny::fs::Fs;
+use jenny::fs::{FileMode, Fs};
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
@@ -81,9 +81,9 @@ pub struct Registry {
     /// [`harness`](Registry::harness), sorted: slash paths each of whose
     /// elements is a pattern in the syntax of Go's path.Match. The
     /// language's run writes them by its toolchain's rules, so a reader
-    /// knows none: a registry none of whose patterns matches a regular file
-    /// is stale, as [`read_set`] reads it. Adding a test file changes no
-    /// pattern. JSON: `testFiles`.
+    /// knows none: a registry none of whose patterns matches a test file, a
+    /// regular file or a symbolic link to one, is stale, as [`read_set`]
+    /// reads it. Adding a test file changes no pattern. JSON: `testFiles`.
     pub test_files: Vec<String>,
     /// The project's update variable, so a tool can print the update
     /// command. JSON: `updateVar`.
@@ -1417,7 +1417,7 @@ pub enum Refusal {
     /// corpus root it records, can't be told, and nor can the update that
     /// writes it. Go: RootUnknown, with Peek's error.
     Head(jenny::Error),
-    /// None of the registry's test file patterns matches a regular file, by
+    /// None of the registry's test file patterns matches a test file, by
     /// [`has_test_file`]. Go: a `*StaleError`.
     Stale(StaleError),
     /// [`parse`] refuses the registry, a [`FormatError`] among its
@@ -1494,7 +1494,7 @@ impl Reg {
 /// finds, it reads the head, whatever its format, and leaves out one that
 /// records another harness than its package's directory, by [`Head::at`],
 /// as a nested project's or a copy. Of each other that records `r`, one of
-/// the test file patterns its head records must match a regular file, by
+/// the test file patterns its head records must match a test file, by
 /// [`has_test_file`], and [`parse`] must accept the whole registry. It
 /// refuses the set with [`SetFailure::Refused`], a [`SetError`] for each
 /// registry it can't take: one whose head [`peek`] refuses,
@@ -1573,7 +1573,7 @@ pub fn read_set(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Set, SetFailure> {
 }
 
 /// Whether one of `patterns`, a registry's test file patterns, matches a
-/// regular file under the directory `dir` of `fsys`, by [`match_file`]. Go:
+/// test file under the directory `dir` of `fsys`, by [`match_file`]. Go:
 /// hasTestFile.
 fn has_test_file(fsys: &dyn Fs, dir: &str, patterns: &[String]) -> Result<bool, jenny::Error> {
     for p in patterns {
@@ -1585,20 +1585,22 @@ fn has_test_file(fsys: &dyn Fs, dir: &str, patterns: &[String]) -> Result<bool, 
     Ok(false)
 }
 
-/// Whether `elems`, the elements of a test file pattern, match a regular
-/// file under the directory `dir` of `fsys`: the first matches the name of
-/// an entry of `dir`, by Go's path.Match, which is a regular file where it
-/// is the last element, and else a directory, under which the rest match
-/// one. An entry's kind is the one `dir` lists for it, so no symbolic link
-/// is followed. What `fsys` can't read is the error. Go: matchFile.
+/// Whether `elems`, the elements of a test file pattern, match a test file
+/// under the directory `dir` of `fsys`: the first matches the name of an
+/// entry of `dir`, by Go's path.Match, which is a test file, by
+/// [`is_test_file`], where it is the last element, and else a directory,
+/// under which the rest match one. An entry's kind is the one `dir` lists
+/// for it, so no symbolic link to a directory takes matching out of `dir`.
+/// What `fsys` can't read is the error. Go: matchFile.
 fn match_file(fsys: &dyn Fs, dir: &str, elems: &[&str]) -> Result<bool, jenny::Error> {
     for e in fsys.read_dir(dir)? {
         // Parse refuses a pattern that path.Match refuses.
         if !jenny::fs::r#match(elems[0], e.name()).unwrap_or(false) {
             continue;
         }
+        let name = jenny::fs::join(&[dir, e.name()]);
         if elems.len() == 1 {
-            if e.type_bits().is_regular() {
+            if is_test_file(fsys, &name, e.type_bits())? {
                 return Ok(true);
             }
             continue;
@@ -1606,10 +1608,81 @@ fn match_file(fsys: &dyn Fs, dir: &str, elems: &[&str]) -> Result<bool, jenny::E
         if !e.is_dir() {
             continue;
         }
-        if match_file(fsys, &jenny::fs::join(&[dir, e.name()]), &elems[1..])? {
+        if match_file(fsys, &name, &elems[1..])? {
             return Ok(true);
         }
     }
+    Ok(false)
+}
+
+/// Whether `name`, a file of `fsys` of the type `typ`, is a test file, one
+/// each toolchain compiles: a regular file, or a symbolic link that
+/// resolves to one, by [`resolves_to_file`]. What `fsys` can't read is the
+/// error. Go: isTestFile.
+fn is_test_file(fsys: &dyn Fs, name: &str, typ: FileMode) -> Result<bool, jenny::Error> {
+    if typ.is_regular() {
+        return Ok(true);
+    }
+    if typ.0 & FileMode::SYMLINK.0 == 0 {
+        return Ok(false);
+    }
+    resolves_to_file(fsys, name)
+}
+
+/// How many symbolic links [`resolves_to_file`] follows before it takes
+/// the links for a loop, as Linux does. Go: maxLinks.
+const MAX_LINKS: usize = 40;
+
+/// Whether `name` resolves to a regular file of `fsys`, as the operating
+/// system resolves a path, an element at a time, through each symbolic
+/// link, by [`Fs::lstat`] and [`Fs::read_link`], but in `fsys` alone: a
+/// link whose target is absolute, or a path that leaves the root of
+/// `fsys`, resolves to nothing, as does a missing file, or a loop of links.
+/// What `fsys` can't read is the error. Go: resolvesToFile.
+fn resolves_to_file(fsys: &dyn Fs, name: &str) -> Result<bool, jenny::Error> {
+    // cur is the directory resolved so far, and todo the elements left to
+    // resolve in it, the next last.
+    let mut cur = ".".to_owned();
+    let mut todo: Vec<String> = name.split('/').rev().map(str::to_owned).collect();
+    let mut links = 0;
+    while let Some(e) = todo.pop() {
+        match e.as_str() {
+            "" | "." => continue,
+            ".." => {
+                if cur == "." {
+                    return Ok(false);
+                }
+                cur = jenny::fs::dir(&cur);
+                continue;
+            }
+            _ => {}
+        }
+        let next = jenny::fs::join(&[&cur, &e]);
+        let fi = match fsys.lstat(&next) {
+            Err(err) if err.is_not_exist() => return Ok(false),
+            Err(err) => return Err(err),
+            Ok(fi) => fi,
+        };
+        if fi.mode().0 & FileMode::SYMLINK.0 != 0 {
+            links += 1;
+            if links > MAX_LINKS {
+                return Ok(false);
+            }
+            let target = fsys.read_link(&next)?;
+            if target.starts_with('/') {
+                return Ok(false);
+            }
+            // The target is relative to the link's directory, cur.
+            todo.extend(target.split('/').rev().map(str::to_owned));
+        } else if todo.is_empty() {
+            return Ok(fi.mode().is_regular());
+        } else if !fi.is_dir() {
+            return Ok(false);
+        } else {
+            cur = next;
+        }
+    }
+    // name resolves to a directory, which cur is.
     Ok(false)
 }
 

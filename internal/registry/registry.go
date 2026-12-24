@@ -74,8 +74,9 @@ type Registry struct {
 	// Harness, sorted: slash paths each of whose elements is a pattern in
 	// the syntax of path.Match. The language's run writes them by its
 	// toolchain's rules, so a reader knows none: a registry none of whose
-	// patterns matches a regular file is stale, as [ReadSet] reads it. Adding a
-	// test file changes no pattern.
+	// patterns matches a test file, a regular file or a symbolic link to
+	// one, is stale, as [ReadSet] reads it. Adding a test file changes no
+	// pattern.
 	TestFiles []string `json:"testFiles"`
 	// UpdateVar names the project's update variable, so a tool can print
 	// the update command.
@@ -1117,7 +1118,7 @@ func (g Reg) Path() string { return PathOf(g.Package) }
 // finds, it reads the head, whatever its format, and leaves out one that
 // records another harness than its package's directory, as a nested
 // project's or a copy. Of each other that records r, one of the test file
-// patterns its head records must match a regular file, and Parse must
+// patterns its head records must match a test file, and Parse must
 // accept the whole registry. It refuses the set with SetErrors, a
 // *SetError for each registry it can't take: one whose head Peek refuses,
 // marked RootUnknown, since then it can't tell where the registry belongs,
@@ -1180,7 +1181,7 @@ func ReadSet(fsys fs.FS, r root.CorpusRoot) (*Set, error) {
 }
 
 // hasTestFile reports whether one of patterns, a registry's test file
-// patterns, matches a regular file under the directory dir of fsys, by
+// patterns, matches a test file under the directory dir of fsys, by
 // matchFile.
 func hasTestFile(fsys fs.FS, dir string, patterns []string) (bool, error) {
 	for _, p := range patterns {
@@ -1192,11 +1193,12 @@ func hasTestFile(fsys fs.FS, dir string, patterns []string) (bool, error) {
 }
 
 // matchFile reports whether elems, the elements of a test file pattern,
-// match a regular file under the directory dir of fsys: the first matches
-// the name of an entry of dir, by path.Match, which is a regular file
-// where it is the last element, and else a directory, under which the
-// rest match one. An entry's kind is the one dir lists for it, so no
-// symbolic link is followed. What fsys can't read is the error.
+// match a test file under the directory dir of fsys: the first matches
+// the name of an entry of dir, by path.Match, which is a test file, by
+// isTestFile, where it is the last element, and else a directory, under
+// which the rest match one. An entry's kind is the one dir lists for it,
+// so no symbolic link to a directory takes matching out of dir. What fsys
+// can't read is the error.
 func matchFile(fsys fs.FS, dir string, elems []string) (bool, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
@@ -1207,19 +1209,94 @@ func matchFile(fsys fs.FS, dir string, elems []string) (bool, error) {
 		if ok, _ := path.Match(elems[0], e.Name()); !ok {
 			continue
 		}
+		name := path.Join(dir, e.Name())
 		if len(elems) == 1 {
-			if e.Type().IsRegular() {
-				return true, nil
+			if ok, err := isTestFile(fsys, name, e.Type()); ok || err != nil {
+				return ok, err
 			}
 			continue
 		}
 		if !e.IsDir() {
 			continue
 		}
-		if ok, err := matchFile(fsys, path.Join(dir, e.Name()), elems[1:]); ok || err != nil {
+		if ok, err := matchFile(fsys, name, elems[1:]); ok || err != nil {
 			return ok, err
 		}
 	}
+	return false, nil
+}
+
+// isTestFile reports whether name, a file of fsys of the type typ, is a
+// test file, one each toolchain compiles: a regular file, or a symbolic
+// link that resolves to one, by resolvesToFile. What fsys can't read is
+// the error.
+func isTestFile(fsys fs.FS, name string, typ fs.FileMode) (bool, error) {
+	switch {
+	case typ.IsRegular():
+		return true, nil
+	case typ&fs.ModeSymlink == 0:
+		return false, nil
+	}
+	return resolvesToFile(fsys, name)
+}
+
+// maxLinks is how many symbolic links resolvesToFile follows before it
+// takes the links for a loop, as Linux does.
+const maxLinks = 40
+
+// resolvesToFile reports whether name resolves to a regular file of fsys,
+// as the operating system resolves a path, an element at a time, through
+// each symbolic link, by fs.Lstat and fs.ReadLink, but in fsys alone: a
+// link whose target is absolute, or a path that leaves the root of fsys,
+// resolves to nothing, as does a missing file, or a loop of links. What
+// fsys can't read is the error.
+func resolvesToFile(fsys fs.FS, name string) (bool, error) {
+	// cur is the directory resolved so far, and todo the elements left to
+	// resolve in it.
+	cur, todo := ".", strings.Split(name, "/")
+	links := 0
+	for len(todo) > 0 {
+		e := todo[0]
+		todo = todo[1:]
+		switch e {
+		case "", ".":
+			continue
+		case "..":
+			if cur == "." {
+				return false, nil
+			}
+			cur = path.Dir(cur)
+			continue
+		}
+		next := path.Join(cur, e)
+		fi, err := fs.Lstat(fsys, next)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return false, nil
+		case err != nil:
+			return false, err
+		case fi.Mode()&fs.ModeSymlink != 0:
+			if links++; links > maxLinks {
+				return false, nil
+			}
+			target, err := fs.ReadLink(fsys, next)
+			if err != nil {
+				return false, err
+			}
+			if path.IsAbs(target) {
+				return false, nil
+			}
+			// The target is relative to the link's directory, cur.
+			todo = append(strings.Split(target, "/"), todo...)
+		case len(todo) == 0:
+			return fi.Mode().IsRegular(), nil
+		case !fi.IsDir():
+			return false, nil
+		default:
+			cur = next
+		}
+	}
+	// name resolves to a directory, which cur is.
 	return false, nil
 }
 

@@ -94,7 +94,7 @@ pub const NAMED_WORKSPACE: Fact = Fact {
 /// The patterns of a package's test files, relative to its directory, in
 /// the syntax of Go's path.Match, as a run's registry records them, so
 /// that a reader, which knows no toolchain, tells a stale registry, none
-/// of whose patterns matches a regular file. Go's is each file whose name
+/// of whose patterns matches a test file. Go's is each file whose name
 /// ends in _test.go, but those the go command ignores. Rust's are each
 /// file of the package's tests directory whose name ends in .rs, and each
 /// main.rs of a directory of it, whose names don't start with a dot, as

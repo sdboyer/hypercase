@@ -310,6 +310,46 @@ fn test_copied_registry() {
     );
 }
 
+/// Go: TestLinkedTestFile. A test file that is a symbolic link to a
+/// regular file in the workspace is a test file to the report and the
+/// view, as to the toolchain, read from a commit and from the working
+/// tree, so the package's registry is no stale one. The workspace is below
+/// the top of the repository, so each reads it as a subtree of the
+/// revision's.
+#[test]
+fn test_linked_test_file() {
+    let g = Repo::new();
+    let nest = |files: BTreeMap<String, String>| {
+        let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
+        for (p, data) in files {
+            out.insert(format!("tools/{p}"), data);
+        }
+        out
+    };
+    let mut c = revisions(&g, &[nest(module(&[]))]);
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
+    let test = files.remove("tests/x.rs").expect("the package's test file");
+    files.insert("shared/x.rs".to_owned(), test);
+    g.remove(&["tools/tests/x.rs"]);
+    g.write(&nest(files));
+    let link = format!("{}/tools/tests/x.rs", g.dir);
+    if let Err(err) = std::os::unix::fs::symlink("../shared/x.rs", &link) {
+        eprintln!("skipped: no symbolic links here: {err}");
+        return;
+    }
+    c.push(g.commit("a linked test file"));
+    let want = "appeared\n  sheet/x calc/go: passed\n";
+    let got = ok(&g, "tools", &["report", "--format", "text", &c[0], &c[1]]);
+    assert!(got == want, "the report is:\n{got}\nwant:\n{want}");
+    for args in [&[][..], &["--rev", c[1].as_str()][..]] {
+        let root = model(&g, "tools", args).root;
+        assert!(
+            root == "tools",
+            "the view {args:?} shows the corpus root {root:?}, want tools"
+        );
+    }
+}
+
 /// Go: TestBadCorpusRoot. A registry whose corpus root is no slash path
 /// relative to the workspace root, such as sheets/, is no registry: the
 /// report and the view, run in its package, can't read it, and say why.

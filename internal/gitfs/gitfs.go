@@ -106,8 +106,8 @@ func (r *Repo) Subject(commit string) (string, error) {
 // Tree returns a commit's tree as a read-only file system, whose root is
 // the top of the working tree. Its files are read from the object store
 // when they are first opened. A symbolic link is a file of mode
-// [fs.ModeSymlink], which Open and ReadFile refuse, and a submodule is
-// left out.
+// [fs.ModeSymlink], which Open and ReadFile refuse, and whose target
+// ReadLink gives, and a submodule is left out.
 func (r *Repo) Tree(commit string) (fs.FS, error) {
 	out, err := r.git("ls-tree", "-r", "-z", "--full-tree", commit)
 	if err != nil {
@@ -346,6 +346,30 @@ func (t *tree) read(op, name string, e entry) ([]byte, error) {
 	return data, nil
 }
 
+// ReadLink returns the target of the symbolic link name, its blob, and
+// refuses what is no link with [fs.ErrInvalid].
+func (t *tree) ReadLink(name string) (string, error) {
+	if !fs.ValidPath(name) {
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
+	}
+	e, ok := t.files[name]
+	_, isDir := t.dirs[name]
+	switch {
+	case !ok && !isDir:
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrNotExist}
+	case !ok || e.mode&fs.ModeSymlink == 0:
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
+	}
+	data, err := t.repo.blob(e.hash)
+	if err != nil {
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: err}
+	}
+	return string(data), nil
+}
+
+// Lstat is Stat, which follows no symbolic link.
+func (t *tree) Lstat(name string) (fs.FileInfo, error) { return t.Stat(name) }
+
 func (t *tree) Stat(name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrInvalid}
@@ -451,13 +475,13 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 
 // WorkTree returns the working tree whose top is top as a read-only file
 // system, read as a revision's tree is: a symbolic link is a file of mode
-// [fs.ModeSymlink], which Open and ReadFile refuse, no path in the tree
-// goes through one, and ReadFile finds no file at a directory. The top is
-// the tree's root even when top is reached through a link. So a clean
-// checkout's links read as its commit's do. Its files are read from disk
-// when they are opened, untracked ones included, and each path is checked
-// for links before it is read, so a link put in its way between the two
-// is followed, which no test shows.
+// [fs.ModeSymlink], which Open and ReadFile refuse, and whose target
+// ReadLink gives, no path in the tree goes through one, and ReadFile finds
+// no file at a directory. The top is the tree's root even when top is
+// reached through a link. So a clean checkout's links read as its commit's
+// do. Its files are read from disk when they are opened, untracked ones
+// included, and each path is checked for links before it is read, so a link
+// put in its way between the two is followed, which no test shows.
 func WorkTree(top string) fs.FS { return workTree{top} }
 
 type workTree struct{ top string }
@@ -513,6 +537,25 @@ func (w workTree) Open(name string) (fs.File, error) {
 }
 
 func (w workTree) Stat(name string) (fs.FileInfo, error) { return w.lstat("stat", name) }
+
+func (w workTree) Lstat(name string) (fs.FileInfo, error) { return w.lstat("lstat", name) }
+
+// ReadLink returns the target of the symbolic link name, and refuses what
+// is no link with [fs.ErrInvalid].
+func (w workTree) ReadLink(name string) (string, error) {
+	fi, err := w.lstat("readlink", name)
+	if err != nil {
+		return "", err
+	}
+	if fi.Mode()&fs.ModeSymlink == 0 {
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
+	}
+	target, err := os.Readlink(filepath.Join(w.top, filepath.FromSlash(name)))
+	if err != nil {
+		return "", &fs.PathError{Op: "readlink", Path: name, Err: errors.Unwrap(err)}
+	}
+	return target, nil
+}
 
 func (w workTree) ReadFile(name string) ([]byte, error) {
 	fi, err := w.lstat("readfile", name)

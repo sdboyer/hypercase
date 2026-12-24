@@ -748,30 +748,44 @@ func TestReadSet(t *testing.T) {
 	}
 }
 
-// TestHasTestFile: a test file pattern matches a regular file under the
+// TestHasTestFile: a test file pattern matches a test file under the
 // package's directory, an element at a time, each by path.Match, through
-// directories, as the directories list each entry, so no symbolic link is
-// followed. A * matches no slash, and an escaped meta character matches
-// itself. Go's patterns and Rust's are matched by the same rule, with no
-// knowledge of either toolchain.
+// directories, as the directories list each entry, so no symbolic link to
+// a directory is followed on the way. A test file is a regular file, or a
+// symbolic link that resolves to one in the tree, as each toolchain
+// compiles it: not a link to a directory, to nothing, to an absolute
+// path, out of the tree, or in a loop. A * matches no slash, and an
+// escaped meta character matches itself. Go's patterns and Rust's are
+// matched by the same rule, with no knowledge of either toolchain. Each
+// tree is on disk, and has the regular file shared/f and the directory
+// shared/d, which has a.rs and main.rs; beside it, outside it, is the
+// regular file f, which an absolute target names.
 func TestHasTestFile(t *testing.T) {
 	t.Parallel()
-	file := &fstest.MapFile{}
-	link := &fstest.MapFile{Mode: fs.ModeSymlink}
 	for _, tt := range []struct {
 		pattern string
 		files   []string
-		links   []string
+		links   [][2]string // each link's path, then its target
 		want    bool
 	}{
 		{"[^._]*_test.go", []string{"p/x_test.go"}, nil, true},
 		{"[^._]*_test.go", []string{"p/_x_test.go", "p/.x_test.go", "p/x_test.go/a", "p/a/x_test.go", "p/x.go"}, nil, false},
-		{"[^._]*_test.go", nil, []string{"p/x_test.go"}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../shared/f"}}, true},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "y"}, {"p/y", "../shared/f"}}, true},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../d/a.rs"}, {"d", "shared/d"}}, true},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../shared/d"}}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../shared/missing"}}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../shared/f/"}}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "../../f"}}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "/f"}}, false},
+		{"[^._]*_test.go", nil, [][2]string{{"p/x_test.go", "y"}, {"p/y", "x_test.go"}}, false},
 		{"tests/[^.]*.rs", []string{"p/tests/a.rs"}, nil, true},
 		{"tests/[^.]*.rs", []string{"p/tests/.a.rs", "p/tests/a.rs/x", "p/tests/b/a.rs", "p/a.rs"}, nil, false},
-		{"tests/[^.]*.rs", nil, []string{"p/tests"}, false},
+		{"tests/[^.]*.rs", nil, [][2]string{{"p/tests/a.rs", "../../shared/f"}}, true},
+		{"tests/[^.]*.rs", nil, [][2]string{{"p/tests", "../shared/d"}}, false},
 		{"tests/[^.]*/main.rs", []string{"p/tests/a/main.rs"}, nil, true},
 		{"tests/[^.]*/main.rs", []string{"p/tests/.a/main.rs", "p/tests/a/b/main.rs"}, nil, false},
+		{"tests/[^.]*/main.rs", nil, [][2]string{{"p/tests/a", "../../shared/d"}}, false},
 		{"*", []string{"p/a/b"}, nil, false},
 		{"*/*", []string{"p/a/b"}, nil, true},
 		{"src/t.rs", []string{"p/src/t.rs"}, nil, true},
@@ -779,19 +793,42 @@ func TestHasTestFile(t *testing.T) {
 		{`a\*.rs`, []string{"p/ab.rs"}, nil, false},
 		{"test_*.py", []string{"p/test_x.py"}, nil, true},
 	} {
-		fsys := fstest.MapFS{}
+		dir := t.TempDir()
+		tree := filepath.Join(dir, "tree")
+		write := func(name string) {
+			p := filepath.Join(dir, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, f := range []string{"f", "tree/shared/f", "tree/shared/d/a.rs", "tree/shared/d/main.rs"} {
+			write(f)
+		}
 		for _, f := range tt.files {
-			fsys[f] = file
+			write("tree/" + f)
 		}
 		for _, l := range tt.links {
-			fsys[l] = link
+			link, target := filepath.Join(tree, filepath.FromSlash(l[0])), filepath.FromSlash(l[1])
+			if path.IsAbs(l[1]) {
+				target = filepath.Join(dir, target)
+			}
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, link); err != nil {
+				t.Skipf("no symbolic links here: %v", err)
+			}
 		}
-		got, err := hasTestFile(fsys, "p", []string{tt.pattern})
+		got, err := hasTestFile(os.DirFS(tree), "p", []string{tt.pattern})
 		if err != nil || got != tt.want {
 			t.Errorf("%s over %q and the links %q: got %t, %v; want %t", tt.pattern, tt.files, tt.links, got, err, tt.want)
 		}
 	}
 	// One pattern that matches is enough.
+	file := &fstest.MapFile{}
 	fsys := fstest.MapFS{"p/tests/a/main.rs": file}
 	if got, err := hasTestFile(fsys, "p", []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}); err != nil || !got {
 		t.Errorf("Rust's patterns over tests/a/main.rs: got %t, %v; want true", got, err)
@@ -799,6 +836,11 @@ func TestHasTestFile(t *testing.T) {
 	// A directory the tree can't read is the error.
 	if _, err := hasTestFile(&failing{FS: fsys, name: "p/tests", from: 1}, "p", []string{"tests/[^.]*.rs"}); err == nil || err.Error() != "open p/tests: permission denied" {
 		t.Errorf("a directory the tree can't read: got %v", err)
+	}
+	// So is a link the tree can't read.
+	linked := fstest.MapFS{"p/x_test.go": &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte("../shared/f")}, "shared/f": file}
+	if _, err := hasTestFile(&failing{FS: linked, name: "p/x_test.go", from: 1}, "p", []string{"[^._]*_test.go"}); err == nil || err.Error() != "open p/x_test.go: permission denied" {
+		t.Errorf("a link the tree can't read: got %v", err)
 	}
 }
 

@@ -613,6 +613,18 @@ impl Fs for SubTree<'_> {
             .map_err(|err| self.fix_err(err))
     }
 
+    /// Go: subFS.ReadLink.
+    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
+        let full = self.full_name("readlink", name)?;
+        Fs::read_link(self.parts().0, &full).map_err(|err| self.fix_err(err))
+    }
+
+    /// Go: subFS.Lstat.
+    fn lstat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        let full = self.full_name("lstat", name)?;
+        Fs::lstat(self.parts().0, &full).map_err(|err| self.fix_err(err))
+    }
+
     /// A subFS does not implement OSRootFS.
     fn os_root(&self) -> Option<&str> {
         None

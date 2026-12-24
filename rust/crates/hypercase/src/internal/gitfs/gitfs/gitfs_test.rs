@@ -262,7 +262,9 @@ fn test_tree_is_the_commit() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// TestSymlink: a symbolic link is listed with its mode, and not followed.
+/// TestSymlink: a symbolic link is listed with its mode, and not followed:
+/// reading it is refused, and read_link gives its target, which read_link
+/// of what is no link refuses.
 #[test]
 fn test_symlink() {
     let g = gittest::Repo::new();
@@ -282,6 +284,18 @@ fn test_symlink() {
     match tree.read_file("link.txt") {
         Err(err) if err.to_string().contains("symbolic link") => {}
         got => panic!("reading link.txt: got {got:?}, want a refusal"),
+    }
+    match tree.read_link("link.txt") {
+        Ok(target) if target == "target.txt" => {}
+        got => panic!("the target of link.txt: got {got:?}; want target.txt"),
+    }
+    match tree.lstat("link.txt") {
+        Ok(fi) if fi.mode() & FileMode::SYMLINK != FileMode(0) => {}
+        got => panic!("link.txt, not followed: got {got:?}; want a symbolic link"),
+    }
+    match tree.read_link("target.txt") {
+        Err(err) if err.to_string() == "readlink target.txt: invalid argument" => {}
+        got => panic!("the target of target.txt, which is no link: got {got:?}, want a refusal"),
     }
 }
 
@@ -1034,14 +1048,22 @@ fn failure(err: &jenny::Error) -> &'static str {
     }
 }
 
-/// What the Fs gives for name: its mode type, its bytes, whether it opens,
-/// and a directory's entries, or how each fails. Go: TestWorkTreeAgrees'
-/// read.
+/// What the Fs gives for name: its mode type, by stat and by lstat, a
+/// link's target, its bytes, whether it opens, and a directory's entries,
+/// or how each fails. Go: TestWorkTreeAgrees' read.
 fn work_tree_read(fsys: &impl Opens, name: &str) -> String {
     let mut b = String::new();
     match fsys.stat(name) {
         Ok(fi) => b += &format!("stat: {}; ", mode_type(fi.mode().type_bits())),
         Err(err) => b += &format!("stat: {}; ", failure(&err)),
+    }
+    match fsys.lstat(name) {
+        Ok(fi) => b += &format!("lstat: {}; ", mode_type(fi.mode().type_bits())),
+        Err(err) => b += &format!("lstat: {}; ", failure(&err)),
+    }
+    match fsys.read_link(name) {
+        Ok(target) => b += &format!("readlink: {}; ", jenny::quote::quote(&target)),
+        Err(err) => b += &format!("readlink: {}; ", failure(&err)),
     }
     match fsys.read_file(name) {
         Ok(data) => b += &format!("read: {}; ", jenny::quote::quote_bytes(&data)),
@@ -1065,9 +1087,10 @@ fn work_tree_read(fsys: &impl Opens, name: &str) -> String {
 
 /// TestWorkTreeAgrees: a clean checkout's symbolic links read in its
 /// working tree as in its commit's tree: a link is a file of its mode,
-/// which open and read_file refuse and read_dir doesn't list into, and no
-/// path goes through one, to a file or to a directory. A top reached
-/// through a link is the tree's root all the same.
+/// which open and read_file refuse, read_dir doesn't list into, and
+/// read_link gives the target of, and no path goes through one, to a file
+/// or to a directory. A top reached through a link is the tree's root all
+/// the same.
 #[test]
 fn test_work_tree_agrees() {
     let g = gittest::Repo::new();
@@ -1112,6 +1135,12 @@ fn test_work_tree_agrees() {
     if !got.contains("up L---------") {
         failures.push(format!(
             "dir: the working tree gives {got}, want the link up listed as a link"
+        ));
+    }
+    let got = work_tree_read(&work, "dir/up");
+    if !got.contains(r#"readlink: "..""#) {
+        failures.push(format!(
+            "dir/up: the working tree gives {got}, want the link's target"
         ));
     }
     let outside = TempDir::new();
