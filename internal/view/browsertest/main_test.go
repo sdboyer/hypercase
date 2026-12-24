@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +25,8 @@ import (
 
 	"github.com/chromedp/chromedp"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
@@ -186,11 +189,16 @@ func TestStartOutput(t *testing.T) {
 // toyDir is the sheets toy's module, in this repository's working tree.
 const toyDir = "../../../walkthrough/sheets"
 
+// hcTop is the top of this repository's working tree, whose
+// testdata/hypercase/ has the toy's registries, and toyAt is the toy's
+// module, by its slash path from there.
+const hcTop, toyAt = "../../..", "walkthrough/sheets"
+
 // toy makes a scratch repository of what hypercase view reads of the
-// sheets toy's step 11, as cmd/hypercase's tests make it: its go.mod, and
-// each registry, archive, findings file and _test.go file under step11/,
-// as they are in this repository's working tree, uncommitted. The view
-// reads a registry only where its harness has a _test.go file.
+// sheets toy's step 11, as cmd/hypercase's tests make it: its go.mod, each
+// archive, findings file and _test.go file under step11/, and the registry
+// of each package there, as they are in this repository's working tree,
+// uncommitted, with the toy's module root the scratch repository's top.
 func toy(t *testing.T) *gittest.Repo {
 	t.Helper()
 	files := map[string]string{}
@@ -208,8 +216,7 @@ func toy(t *testing.T) *gittest.Repo {
 		}
 		dir := path.Dir(p)
 		switch {
-		case strings.HasPrefix(p, path.Join("step11", introot.Registries)+"/"),
-			strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
+		case strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
 			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks",
 			strings.HasSuffix(p, "_test.go"):
 			add(p)
@@ -219,9 +226,67 @@ func toy(t *testing.T) *gittest.Repo {
 	if err != nil {
 		t.Fatal(err)
 	}
+	maps.Copy(files, toyRegistries(t, "step11"))
 	g := gittest.New(t)
 	g.Write(files)
 	return g
+}
+
+// toyRegistries returns the Go registries, in this repository's working
+// tree, of the toy's packages in dir or below it, a slash path from the
+// toy's module root, each as it is in a repository whose top is the toy's
+// module root: at the path that names its package from there, recording
+// its corpus root's path from there.
+func toyRegistries(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	// fromToy returns p, a slash path from this repository's top, from the
+	// toy's module root, if it is there or below it.
+	fromToy := func(p string) (string, bool) {
+		if p == toyAt {
+			return ".", true
+		}
+		return strings.CutPrefix(p, toyAt+"/")
+	}
+	regs := filepath.Join(hcTop, filepath.FromSlash(introot.Registries), lang.Go)
+	entries, err := os.ReadDir(regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, e := range entries {
+		pkg, ok := introot.PackageOfFile(e.Name())
+		if !ok {
+			continue
+		}
+		rel, ok := fromToy(pkg.Dir())
+		if !ok || rel != dir && !strings.HasPrefix(rel, dir+"/") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(regs, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := registry.Parse(data)
+		if err != nil {
+			t.Fatalf("the registry %s: %v", e.Name(), err)
+		}
+		c, ok := fromToy(g.CorpusRoot.Dir())
+		if !ok {
+			t.Fatalf("the registry %s names the corpus root %s, outside the toy", e.Name(), g.CorpusRoot)
+		}
+		if g.CorpusRoot, err = introot.ParseRepoDir(c); err != nil {
+			t.Fatal(err)
+		}
+		at, err := introot.ParsePackage(rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[registry.PathOf(lang.Go, at)] = string(g.Marshal())
+	}
+	if len(files) == 0 {
+		t.Fatalf("no Go registry of this repository is of a package of the toy's %s", dir)
+	}
+	return files
 }
 
 // serve builds the view of the toy's step 11 in g, given a base or not,
