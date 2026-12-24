@@ -809,6 +809,16 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             },
         ]
     }),
+    ("hypercase-dir", || {
+        register![
+            project(),
+            Type::<Script> {
+                dir: Name::new("hypercase"),
+                description: "A script.".to_owned(),
+                perturbations: Vec::new(),
+            },
+        ]
+    }),
     ("type-twice", || {
         register![project(), script_type(), script_type()]
     }),

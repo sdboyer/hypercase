@@ -323,7 +323,7 @@ fn test_root_check_stale_entries() {
         update(&mut s);
         let r = s.normal("pkg-a-circular", &[]);
         s.passes(&r);
-        let reg = "b/testdata/hypercase.json";
+        let reg = "testdata/hypercase/rust/b.json";
         let clean = s.read(reg);
         type Change = fn(&mut registry::Registry);
         let cases: [(&str, Change, String); 3] = [
@@ -353,7 +353,7 @@ fn test_root_check_stale_entries() {
                 "update variable",
                 |g| g.update_var = "B_UPDATE_GOLDEN".to_owned(),
                 disagree(
-                    "they record different update variables: B_UPDATE_GOLDEN, in b/testdata/hypercase.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase.json.",
+                    "they record different update variables: B_UPDATE_GOLDEN, in testdata/hypercase/rust/b.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase/rust/..json.",
                     "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
                 ),
             ),
@@ -517,7 +517,7 @@ fn test_root_check_registries() {
             &format!("b/{PACKAGE_TEST_PATH}"),
             "b's tests are deleted, and its registry left behind",
         );
-        let untested = untested_refusal("b/testdata/hypercase.json");
+        let untested = untested_refusal("testdata/hypercase/rust/b.json");
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[&untested]);
         // The check reads no cfg attributes, so a test file they exclude still
@@ -533,7 +533,7 @@ fn test_root_check_registries() {
         s.write_package_tests("b", "restore b's tests");
         let later = registry::FORMAT + 1;
         s.write(
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             format!("{{\n  \"format\": {later}\n}}\n").as_bytes(),
             "a registry from a later hypercase",
         );
@@ -541,7 +541,7 @@ fn test_root_check_registries() {
         s.fails(
             &r,
             &[&format!(
-                "b/testdata/hypercase.json can't be read: it holds format {later}, and this hypercase reads format {}, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.",
+                "testdata/hypercase/rust/b.json can't be read: it holds format {later}, and this hypercase reads format {}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.",
                 registry::FORMAT
             )],
         );
@@ -559,7 +559,7 @@ fn test_root_check_other_roots() {
         let mut s = sandbox("TestRootCheckOtherRoots", "shared");
         s.write_package_tests("sib", "a package over the corpus root sib");
         let later = format!(
-            "{{\"format\": {}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n",
+            "{{\"format\": {}, \"harness\": \".\", \"a field of a later hypercase\": {{}}}}\n",
             registry::FORMAT + 1
         );
         let cases = [
@@ -575,7 +575,7 @@ fn test_root_check_other_roots() {
             ("its registry, from a later hypercase", later),
         ];
         for (why, data) in cases {
-            s.write("sib/testdata/hypercase.json", data.as_bytes(), why);
+            s.write("sib/testdata/hypercase/rust/..json", data.as_bytes(), why);
             let r = s.update("pkg-a", &[]);
             s.passes(&r);
             let r = s.normal("pkg-a", &[]);
@@ -620,7 +620,12 @@ fn test_root_check_required() {
             &["no rust registry records a root-package check for the corpus root other"],
         );
         // a's root has its check. What it reports is b's sections, which no
-        // test over it claims now.
+        // test over it claims once the registry b left there is deleted. What
+        // becomes of that registry waits on hypercase#245.
+        s.remove(
+            "testdata/hypercase/rust/b.json",
+            "the registry b left under the workspace-root corpus, which it no longer runs over",
+        );
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
@@ -648,7 +653,7 @@ fn test_root_check_stale() {
             "the root package's tests are deleted, and its registry left behind",
         );
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/..json")]);
         s.lacks(&r, &["root-package check"]);
         s.done();
     });

@@ -12,7 +12,7 @@ use super::{
     Type, read_set,
 };
 use crate::archive::{InputId, TestId};
-use crate::internal::root::{CorpusRoot, Pkg};
+use crate::internal::root::Harness;
 use crate::toolchain::{TEST_COMMAND, WORKSPACE};
 
 /// What the registries of one corpus root declare, merged once. Every rule
@@ -21,20 +21,15 @@ use crate::toolchain::{TEST_COMMAND, WORKSPACE};
 /// its own. [`declare`] refuses registries that disagree, so where two
 /// registries list one thing, they list it alike.
 ///
-/// Its lists are in one order: the registries, and the packages of each
-/// entry, in their packages' order, as [`root::packages`] walks them;
+/// Its lists are in one order: the registries, and the harnesses of each
+/// entry, in their harnesses' order, as
+/// [`compare_harness`](crate::internal::root::compare_harness) orders them;
 /// flaws and properties by name; corpora by directory; tests by
 /// [`TestId`]'s order; and a corpus's perturbations by [`InputId`]'s
 /// order. The entries it gives are the registries' own, which no reader
 /// changes. The default Declared has no registry. Go: Declared.
-///
-/// [`root::packages`]: crate::internal::root::packages
 #[derive(Clone, Debug, Default)]
 pub struct Declared {
-    pub root: CorpusRoot,
-    /// The corpus roots the tree's other registries record, sorted, each
-    /// once.
-    pub others: Vec<CorpusRoot>,
     /// The project's update variable, which every registry that records
     /// one records alike, or "" where none records one.
     pub update_var: String,
@@ -62,7 +57,7 @@ pub struct Declared {
 #[derive(Clone, Debug)]
 pub struct Listed<T> {
     pub entry: T,
-    pub packages: Vec<Pkg>,
+    pub packages: Vec<Harness>,
 }
 
 /// A corpus directory the registries declare, under the corpus root's
@@ -75,7 +70,7 @@ pub struct Corpus {
     /// `None` for the corpus of suites over the raw input view.
     pub r#type: Option<Type>,
     /// The packages whose registries declare the directory.
-    pub packages: Vec<Pkg>,
+    pub packages: Vec<Harness>,
     /// The corpus type's perturbations, each by its variant in the
     /// language of the registries that list it: one for each language of a
     /// registry that declares the type.
@@ -91,7 +86,7 @@ pub struct CorpusPerturbation {
     pub entry: Perturbation,
     /// The one package of its language that owns it, and writes and judges
     /// its variants' inputs.
-    pub owner: Pkg,
+    pub owner: Harness,
 }
 
 /// A test the registries list: a suite, or a converter a package owns or
@@ -307,10 +302,11 @@ pub enum DeclaredFailure {
     Disagree(Disagreements),
 }
 
-/// Reads the registries of the corpus root `r` from `fsys`, as [`read_set`]
-/// does, and merges them, as [`declare`] does. Go: ReadDeclared.
-pub fn read_declared(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Declared, DeclaredFailure> {
-    let s = read_set(fsys, r).map_err(DeclaredFailure::Set)?;
+/// Reads the registries of the corpus root `dir`, a slash path in `fsys`,
+/// as [`read_set`] does, and merges them, as [`declare`] does. Go:
+/// ReadDeclared.
+pub fn read_declared(fsys: &dyn Fs, dir: &str) -> Result<Declared, DeclaredFailure> {
+    let s = read_set(fsys, dir).map_err(DeclaredFailure::Set)?;
     declare(s).map_err(DeclaredFailure::Disagree)
 }
 
@@ -343,8 +339,6 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
         .unwrap_or_default()
         .to_owned();
     let mut d = Declared {
-        root: s.root,
-        others: s.others,
         update_var,
         regs: s.regs,
         ..Declared::default()
@@ -438,13 +432,13 @@ impl Declared {
             let r = &g.registry;
             for s in &r.suites {
                 by_id
-                    .entry(TestId::new(&s.name, &r.lang))
+                    .entry(TestId::new(&s.name, &g.lang))
                     .or_default()
                     .suites
                     .push((g.clone(), s.clone()));
             }
             for l in &r.converters {
-                let h = by_id.entry(TestId::new(&l.name, &r.lang)).or_default();
+                let h = by_id.entry(TestId::new(&l.name, &g.lang)).or_default();
                 if l.owned {
                     h.owners.push((g.clone(), l.clone()));
                 } else {
@@ -598,7 +592,7 @@ impl Declared {
         struct DirEntry {
             words: String,
             r#type: Option<Type>,
-            pkgs: Vec<Pkg>,
+            pkgs: Vec<Harness>,
         }
         // directory → its entries, each in the order the packages first
         // declare it
@@ -606,7 +600,7 @@ impl Declared {
         // each perturbation a registry lists, by its directory and its
         // variant in a language → the packages that own it, each with its
         // entry
-        let mut owners: BTreeMap<(String, InputId), Vec<(Pkg, Perturbation)>> = BTreeMap::new();
+        let mut owners: BTreeMap<(String, InputId), Vec<(Harness, Perturbation)>> = BTreeMap::new();
         for g in &self.regs {
             for dc in g.registry.declarations() {
                 let words = match dc.r#type {
@@ -632,10 +626,7 @@ impl Declared {
             }
             for ct in &g.registry.types {
                 for tr in &ct.perturbations {
-                    let k = (
-                        ct.dir.clone(),
-                        InputId::perturbation(&tr.name, &g.registry.lang),
-                    );
+                    let k = (ct.dir.clone(), InputId::perturbation(&tr.name, &g.lang));
                     let os = owners.entry(k).or_default();
                     if tr.owned {
                         os.push((g.package.clone(), tr.clone()));
@@ -702,7 +693,7 @@ impl Declared {
                     }
                 }
                 _ => {
-                    let pkgs: Vec<Pkg> = os.into_iter().map(|(p, _)| p).collect();
+                    let pkgs: Vec<Harness> = os.into_iter().map(|(p, _)| p).collect();
                     es.push(Disagreement {
                         fact: format!(
                             "the perturbation {}, of testdata/{dir}/, is owned by {}. One package owns each perturbation.",
@@ -822,11 +813,11 @@ impl Declared {
     fn converter_entries(&self, stale: &str) -> Vec<Disagreement> {
         // test → each registry's entry, and its package, in the packages'
         // order
-        let mut by_id: BTreeMap<TestId, Vec<(&Pkg, &Converter)>> = BTreeMap::new();
+        let mut by_id: BTreeMap<TestId, Vec<(&Harness, &Converter)>> = BTreeMap::new();
         for g in &self.regs {
             for l in &g.registry.converters {
                 by_id
-                    .entry(TestId::new(&l.name, &g.registry.lang))
+                    .entry(TestId::new(&l.name, &g.lang))
                     .or_default()
                     .push((&g.package, l));
             }
@@ -940,17 +931,18 @@ fn outputs_entry(outs: &[Output]) -> String {
         .join(", ")
 }
 
-/// Names a package by its directory, relative to the workspace root: `.`,
-/// `./format`. Go: pkgName, which names it as go test does.
-fn pkg_name(p: &Pkg) -> String {
-    if p.dir() == "." {
-        return ".".to_owned();
+/// Names a harness by its path from the corpus root, as go test names a
+/// package: `.`, `./format`, and `..` and `../go` for those outside it.
+/// Go: pkgName.
+fn pkg_name(p: &Harness) -> String {
+    if p.dir() == "." || p.up() > 0 {
+        return p.dir().to_owned();
     }
     format!("./{}", p.dir())
 }
 
 /// Names packages as [`pkg_name`] does. Go: pkgNames.
-fn pkg_names(ps: &[Pkg]) -> Vec<String> {
+fn pkg_names(ps: &[Harness]) -> Vec<String> {
     ps.iter().map(pkg_name).collect()
 }
 

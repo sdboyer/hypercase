@@ -16,8 +16,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
+use hypercase::internal::registry;
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
-use hypercase::internal::root::{CorpusRoot, parse_corpus_root, parse_pkg};
+use hypercase::internal::root::{Harness, parse_harness};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
 use jenny::fs;
@@ -91,16 +92,13 @@ pub(crate) fn with_tests(files: &mut BTreeMap<String, String>, dir: &str) {
 }
 
 /// A workspace whose corpus root is its root, with one registry, over the
-/// corpus sheet, in a package with tests, by [`with_tests`], as the update
-/// writes one, and the archives given by name, each with the inputs files
-/// of [`mapped`]. Go: module.
+/// corpus sheet, of a package at the root with tests, by [`with_tests`], as
+/// the update writes one, and the archives given by name, each with the
+/// inputs files of [`mapped`]. Go: module.
 pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (
-            "testdata/hypercase.json".to_owned(),
-            reg_at(".", &module_registry()),
-        ),
+        (reg_path("."), reg_at(".", &module_registry())),
     ]);
     with_tests(&mut files, ".");
     for (name, data) in archives {
@@ -109,21 +107,33 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     files
 }
 
-/// The registry `r`, as the update of the package in `dir` writes it: with
-/// its harness, `dir`, and its test file patterns, Rust's, which
-/// [`with_tests`] gives a file of. Go: regAt.
+/// The registry `r`, as the update of the harness in `dir`, a slash path
+/// from its corpus root, writes it: with `dir` as its harness's directory,
+/// and Rust's test file patterns, which [`with_tests`] gives a file of. Go:
+/// regAt.
 pub(crate) fn reg_at(dir: &str, r: &Registry) -> String {
     let mut r = r.clone();
-    r.harness = parse_pkg(dir).unwrap_or_else(|err| panic!("{err}"));
+    r.harness = harness_at(dir);
     r.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
     marshal(&r)
+}
+
+/// The path of the Go registry of the harness in `dir`, a slash path from
+/// its corpus root, from the corpus root. Go: regPath.
+pub(crate) fn reg_path(dir: &str) -> String {
+    registry::path_of(LANG.go, &harness_at(dir))
+}
+
+/// The harness directory `dir`, which parse_harness accepts. Go: harnessAt.
+pub(crate) fn harness_at(dir: &str) -> Harness {
+    parse_harness(dir).unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// Why a reader refuses a stale registry of Rust's, whose test file
 /// patterns, as [`reg_at`] records them, match no file.
 pub(crate) fn stale_why() -> String {
     format!(
-        "its test file patterns, {}, match no regular file in its package's directory, so no test compares it with what the package registers",
+        "its test file patterns, {}, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers",
         TEST_FILES.rust.join(" and ")
     )
 }
@@ -232,9 +242,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
 /// The registry of [`module`]. Go: moduleRegistry.
 pub(crate) fn module_registry() -> Registry {
     Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
         root_package: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -511,8 +519,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "85389d151b57")
-            .replace(&c[1][..12], "8285ba5201a4"),
+        &md.replace(&c[0][..12], "4b7aef506a9b")
+            .replace(&c[1][..12], "7b977fcf3192"),
     );
 }
 
@@ -571,9 +579,4 @@ fn test_markdown_misplaced_gap() {
             ),
         ],
     );
-}
-
-/// The corpus root `s`, which the test states. Go: mustRoot.
-pub(crate) fn must_root(s: &str) -> CorpusRoot {
-    parse_corpus_root(s).expect("the test states a corpus root")
 }

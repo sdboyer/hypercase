@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Check, FORMAT, Registry};
 use hypercase::internal::view::Problem;
-use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE};
+use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE};
 use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, fails, hypercase, mapped, module, module_registry,
-    must_root, ok, reg_at, revisions, stale_why, suite, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, fails, hypercase, mapped, module, module_registry, ok,
+    reg_at, reg_path, revisions, stale_why, suite, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -41,8 +41,8 @@ fn test_object_store() {
             &format!("{SHEET_DIR}new.txtar"),
             "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
         ),
-        ("step09/testdata/hypercase.json", r#"{"format": 99}"#),
-        ("step09/cli/testdata/hypercase.json", "not json"),
+        (&format!("step09/{}", reg_path(".")), r#"{"format": 99}"#),
+        (&format!("step09/{}", reg_path("cli")), "not json"),
     ]));
     g.remove(&[&format!("{SHEET_DIR}div.txtar"), "step09/format"]);
     let got = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
@@ -56,9 +56,9 @@ fn test_object_store() {
 }
 
 /// Go: TestRoot. --root names the corpus root relative to the current
-/// directory. Without it, the corpus root is found as a test finds it: the
-/// one that the registry of the package in the current directory records,
-/// or else the workspace root.
+/// directory. Without it, the corpus root is the nearest directory at or
+/// above the current one with a testdata/hypercase/ of its own, as every
+/// command finds it.
 #[test]
 fn test_root() {
     let (g, a, b) = sheets();
@@ -68,6 +68,7 @@ fn test_root() {
         ("step09", ""),
         ("step09", "."),
         ("step09/cli", ""),
+        ("step09/testdata/sheet", ""),
         ("step09/format", ".."),
     ] {
         let mut args = vec!["report", "--format", "text"];
@@ -81,17 +82,19 @@ fn test_root() {
             "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
         );
     }
-    // The workspace root holds no registry over itself.
+    // No directory from the top of the repository, or from docs below it,
+    // upward has a testdata/hypercase/.
     std::fs::create_dir_all(jenny::fs::join(&[g.dir.as_str(), "docs"]))
         .unwrap_or_else(|err| panic!("{err}"));
     for dir in ["", "docs"] {
+        let from = if dir.is_empty() { "." } else { dir };
         fails(
             &g,
             dir,
             1,
             &["report", &a, &b],
             &[&format!(
-                "no registry records the corpus root ., at {a} or at {b}."
+                "hypercase report: no directory, from {from} upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at {a} or at {b}.\nName the corpus root with --root, relative to the current directory, or run the report inside one.\n"
             )],
         );
     }
@@ -100,7 +103,9 @@ fn test_root() {
         "step09",
         1,
         &["report", "--root", "cli", &a, &b],
-        &["no registry records the corpus root step09/cli,"],
+        &[&format!(
+            "hypercase report: no registry is in step09/cli/testdata/hypercase/, at {a} or at {b}.\nName a corpus root with --root, relative to the current directory, or run the report inside one\n"
+        )],
     );
     fails(
         &g,
@@ -118,9 +123,9 @@ fn test_root() {
     );
 }
 
-/// Go: TestNestedModule. A workspace below the top of the repository has
-/// its own workspace root, which its registries' corpus roots are relative
-/// to.
+/// Go: TestNestedModule. A corpus root in a workspace below the top of the
+/// repository is found as any is, from a directory in it or by --root, and
+/// from the top, which has no testdata/hypercase/, none is.
 #[test]
 fn test_nested_module() {
     let g = Repo::new();
@@ -134,7 +139,12 @@ fn test_nested_module() {
     };
     let c = revisions(&g, &[nest(module(&[])), nest(module(&arch))]);
     let want = "appeared\n  sheet/x calc/go: passed\n";
-    for (dir, root) in [("tools", ""), ("", "tools"), ("tools/testdata", "..")] {
+    for (dir, root) in [
+        ("tools", ""),
+        ("tools/testdata", ""),
+        ("", "tools"),
+        ("tools/testdata", ".."),
+    ] {
         let mut args = vec!["report", "--format", "text"];
         if !root.is_empty() {
             args.extend(["--root", root]);
@@ -146,77 +156,25 @@ fn test_nested_module() {
             "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
         );
     }
-    // From the top, the workspace root is the top's, and its corpus has no
-    // registry.
     fails(
         &g,
         "",
         1,
         &["report", &c[0], &c[1]],
-        &["no registry records the corpus root .,"],
+        &["hypercase report: no directory, from . upward, has a testdata/hypercase/ of its own"],
     );
 }
 
-/// Go: TestSkippedDirectory. A directory the readers' walk doesn't go into
-/// is no package's, so a registry file there is none the report or the
-/// view reads. Run there, they refuse it, saying why, as strip does. With
-/// no registry file there, the report shows the workspace-root corpus, as
-/// from any directory with no registry.
+/// Go: TestSkippedDirectory. A directory where hypercase registers no
+/// package, .x or testdata/p, is like any other to the report and the
+/// view, which know no language's rules: run there, they find the corpus
+/// root above it.
 #[test]
 fn test_skipped_directory() {
     let g = Repo::new();
-    let mut stray = module_registry();
-    stray.corpus_root = must_root("elsewhere");
     let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
-    files.insert(
-        ".x/testdata/hypercase.json".to_owned(),
-        reg_at(".x", &stray),
-    );
-    files.insert(
-        "testdata/p/testdata/hypercase.json".to_owned(),
-        reg_at("testdata/p", &stray),
-    );
-    let c = revisions(&g, &[module(&[]), files]);
-    for (dir, skips) in [
-        (
-            ".x",
-            "hypercase reads no registry in .x: it skips each directory whose name starts with .",
-        ),
-        (
-            "testdata/p",
-            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
-        ),
-    ] {
-        let refused = |cmd: &str, rev: &str| {
-            format!(
-                "hypercase {cmd}: {skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at {rev} is no registry a run writes or the {cmd} reads.\nName the corpus root with --root, relative to the current directory, or run the {cmd} from the directory of a package that registers it.\n"
-            )
-        };
-        fails(
-            &g,
-            dir,
-            1,
-            &["report", &c[0], &c[1]],
-            &[&refused("report", &c[1])],
-        );
-        fails(
-            &g,
-            dir,
-            1,
-            &["view"],
-            &[&refused("view", "the working tree")],
-        );
-    }
-    // A skipped directory with no registry file, or with a directory named
-    // as one, is like any other with no registry: the report shows the
-    // workspace-root corpus.
-    let g = Repo::new();
-    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
-    files.insert(".x/x.txt".to_owned(), "not a package\n".to_owned());
-    files.insert(
-        "testdata/p/testdata/hypercase.json/x".to_owned(),
-        "not a registry\n".to_owned(),
-    );
+    with_tests(&mut files, ".x");
+    with_tests(&mut files, "testdata/p");
     let c = revisions(&g, &[module(&[]), files]);
     let want = "appeared\n  sheet/x calc/go: passed\n";
     for dir in [".x", "testdata/p"] {
@@ -225,88 +183,100 @@ fn test_skipped_directory() {
             got == want,
             "in {dir:?}, the report is:\n{got}\nwant:\n{want}"
         );
+        let root = model(&g, dir, &[]).root;
+        assert!(
+            root == ".",
+            "in {dir:?}, the view shows the corpus root {root:?}, want ."
+        );
     }
 }
 
-/// Go: TestNestedCorpusRoot. A registry whose corpus root lies inside a
-/// workspace nested in its package's is refused by the report and the
-/// view, run in that package, as strip refuses it: they read a corpus
-/// root's registries in the workspace it lies in, and the registry is in
-/// another. Named with --root, the corpus root is one of the nested
-/// workspace, whose corpus no registry records.
+/// Go: TestNestedCorpusRoot. A corpus root inside a workspace nested in
+/// its harness's workspace is a corpus root like any other. Run in it, or
+/// given it by --root, the report and the view read its registries, one of
+/// a harness above it, whose test files they find there.
 #[test]
 fn test_nested_corpus_root() {
     let g = Repo::new();
-    let mut reg = module_registry();
-    reg.corpus_root = must_root("sub/corp");
-    let sub_manifest = format!("sub/{}", MANIFEST.rust);
-    let a_manifest = format!("a/{}", MANIFEST.rust);
     let files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (a_manifest, "[package]\nname = \"a\"\n".to_owned()),
-        ("a/tests/corpus.rs".to_owned(), String::new()),
-        ("a/testdata/hypercase.json".to_owned(), reg_at("a", &reg)),
-        (sub_manifest, WORKSPACE_MANIFEST.to_owned()),
         (
-            "sub/corp/testdata/sheet/x.txtar".to_owned(),
-            mapped("An input.\n-- out/calc/go/outcome --\npassed\n"),
+            format!("a/{}", MANIFEST.rust),
+            "[package]\nname = \"a\"\n".to_owned(),
+        ),
+        ("a/tests/corpus.rs".to_owned(), String::new()),
+        (
+            format!("sub/{}", MANIFEST.rust),
+            WORKSPACE_MANIFEST.to_owned(),
+        ),
+        (
+            format!("sub/corp/{}", reg_path("../../a")),
+            reg_at("../../a", &module_registry()),
         ),
     ]);
-    let c = revisions(&g, &[files.clone(), files]);
-    let refused = |rev: &str, cmd: &str| {
+    let mut head = files.clone();
+    head.insert(
+        "sub/corp/testdata/sheet/x.txtar".to_owned(),
+        mapped("An input.\n-- out/calc/go/outcome --\npassed\n"),
+    );
+    let c = revisions(&g, &[files, head]);
+    let want = "appeared\n  sheet/x calc/go: passed\n";
+    for (dir, root) in [("sub/corp", ""), ("", "sub/corp"), ("a", "../sub/corp")] {
+        let mut args = vec!["report", "--format", "text"];
+        if !root.is_empty() {
+            args.extend(["--root", root]);
+        }
+        args.extend([c[0].as_str(), &c[1]]);
+        let got = ok(&g, dir, &args);
+        assert!(
+            got == want,
+            "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
+        );
+    }
+    let root = model(&g, "sub/corp", &[]).root;
+    assert!(
+        root == "sub/corp",
+        "in sub/corp, the view shows the corpus root {root:?}, want sub/corp"
+    );
+}
+
+/// Go: TestCopiedRegistry. A registry whose file's name isn't the harness
+/// it records, as a copy under another harness's name, is refused by the
+/// report and the view: they can't tell whose registry it is.
+#[test]
+fn test_copied_registry() {
+    let g = Repo::new();
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
+    with_tests(&mut files, "b");
+    files.insert(
+        reg_path("a"),
+        reg_at(
+            "b",
+            &Registry {
+                update_var: "M_UPDATE_GOLDEN".to_owned(),
+                ..Registry::default()
+            },
+        ),
+    );
+    let c = revisions(&g, &[module(&[]), files]);
+    let refused = |rev: &str| {
         format!(
-            "a/testdata/hypercase.json at {rev} records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the {cmd} reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.\n"
+            "testdata/hypercase/go/a.json at {rev} can't be read: it records the harness b, whose registry is testdata/hypercase/go/b.json, so its file's name isn't its harness's path\n"
         )
     };
     fails(
         &g,
-        "a",
+        "",
         1,
         &["report", &c[0], &c[1]],
-        &[&format!("hypercase report: {}", refused(&c[1], "report"))],
-    );
-    fails(
-        &g,
-        "a",
-        1,
-        &["view"],
-        &[&format!(
-            "hypercase view: {}",
-            refused("the working tree", "view")
-        )],
+        &[&format!("hypercase report: {}", refused(&c[1]))],
     );
     fails(
         &g,
         "",
         1,
-        &["report", "--root", "sub/corp", &c[0], &c[1]],
-        &[&format!(
-            "no registry records the corpus root sub/corp, at {} or at {}.",
-            c[0], c[1]
-        )],
-    );
-}
-
-/// Go: TestCopiedRegistry. A registry that records another harness than
-/// the package it sits in is a nested project's, or a copy, which the
-/// readers leave out. Run in that package, the report and the view take no
-/// corpus root from it, and show the workspace-root corpus, as from any
-/// directory with no registry.
-#[test]
-fn test_copied_registry() {
-    let g = Repo::new();
-    let mut copied = module_registry();
-    copied.corpus_root = must_root("elsewhere");
-    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
-    files.insert("a/testdata/hypercase.json".to_owned(), reg_at("b", &copied));
-    let c = revisions(&g, &[module(&[]), files]);
-    let want = "appeared\n  sheet/x calc/go: passed\n";
-    let got = ok(&g, "a", &["report", "--format", "text", &c[0], &c[1]]);
-    assert!(got == want, "in a, the report is:\n{got}\nwant:\n{want}");
-    let root = model(&g, "a", &[]).root;
-    assert!(
-        root == ".",
-        "in a, the view shows the corpus root {root:?}, want ."
+        &["view"],
+        &[&format!("hypercase view: {}", refused("the working tree"))],
     );
 }
 
@@ -350,23 +320,29 @@ fn test_linked_test_file() {
     }
 }
 
-/// Go: TestBadCorpusRoot. A registry whose corpus root is no slash path
-/// relative to the workspace root, such as sheets/, is no registry: the
-/// report and the view, run in its package, can't read it, and say why.
+/// Go: TestBadCorpusRoot. A registry of today's format that records a
+/// corpus root, as older formats did, is no registry, since its path gives
+/// its corpus root: the report and the view can't read it, and say why.
+/// Serde names the fields it expects after the unknown one, where Go's
+/// encoding/json doesn't.
 #[test]
 fn test_bad_corpus_root() {
     let g = Repo::new();
     let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
-    let reg = files["testdata/hypercase.json"].replacen(
-        r#""corpusRoot": ".""#,
-        r#""corpusRoot": "sheets/""#,
+    let recorded = files[&reg_path(".")].replacen(
+        r#""harness": ".","#,
+        r#""harness": ".", "corpusRoot": "sheets/","#,
         1,
     );
-    files.insert("testdata/hypercase.json".to_owned(), reg);
+    assert!(
+        recorded != files[&reg_path(".")],
+        "the registry records no harness to put a corpus root beside:\n{recorded}"
+    );
+    files.insert(reg_path("."), recorded);
     let c = revisions(&g, &[files.clone(), files]);
     let refused = |rev: &str| {
         format!(
-            "testdata/hypercase.json at {rev} can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05"
+            "testdata/hypercase/go/..json at {rev} can't be read: it is not a registry: unknown field `corpusRoot`, expected one of"
         )
     };
     fails(
@@ -425,7 +401,7 @@ fn test_unread_base() {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             let mut files = module(&broken);
-            files.insert("testdata/hypercase.json".to_owned(), base);
+            files.insert(reg_path("."), base);
             // A check with no findings file, of which the report says what
             // it says at a revision it compares with none.
             let mut head = module(&arch);
@@ -435,15 +411,15 @@ fn test_unread_base() {
                 description: "Checks nothing it can find.".to_owned(),
                 ..Check::default()
             }]);
-            head.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
+            head.insert(reg_path("."), reg_at(".", &reg));
             let c = revisions(&g, &[files, head]);
             let says = |cmd: &str, head: &str| {
                 format!(
-                    "testdata/hypercase.json at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
+                    "testdata/hypercase/go/..json at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
                     c[0], c[0]
                 )
             };
-            let missing = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
+            let missing = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             let want = format!(
                 "{}\nproblems\n  at {}\n    testdata/checks/missing.txt: {missing}\n",
@@ -490,7 +466,7 @@ fn test_unread_base() {
                 m.changes
             );
             let want = Problem {
-                r#where: "testdata/hypercase.json".to_owned(),
+                r#where: "testdata/hypercase/go/..json".to_owned(),
                 msg: says("view", &c[1]),
                 ..Problem::default()
             };
@@ -522,9 +498,7 @@ fn test_registries_disagree() {
         ),
     ];
     let other = Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
         suites: vec![suite(
             "calc",
             "Runs calc, as another package says.",
@@ -534,10 +508,7 @@ fn test_registries_disagree() {
     };
     let mut disagreeing = module(&arch);
     with_tests(&mut disagreeing, "pkg");
-    disagreeing.insert(
-        "pkg/testdata/hypercase.json".to_owned(),
-        reg_at("pkg", &other),
-    );
+    disagreeing.insert(reg_path("pkg"), reg_at("pkg", &other));
     const FACT: &str = "the test calc/go is owned by . and ./pkg, each as a suite. Test names are unique per language per corpus root, and one package owns each test.";
     const FIX: &str = "Rename one of the suites, or remove one.";
 
@@ -792,12 +763,12 @@ fn test_untested_registry() {
     z.root_package = false;
     z.suites = Vec::new();
     let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
-    files.insert("z/testdata/hypercase.json".to_owned(), reg_at("z", &z));
+    files.insert(reg_path("z"), reg_at("z", &z));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let refused = |rev: &str| {
         format!(
-            "z/testdata/hypercase.json at {rev} is a registry, and {}.\n",
+            "testdata/hypercase/go/z.json at {rev} is a registry, and {}.\n",
             stale_why()
         )
     };
@@ -821,8 +792,8 @@ fn test_untested_registry() {
 /// refuses leaves the whole of <a> unread, so a case whose outcome differs
 /// there shows no change, and the report says why of each, in path order:
 /// one of a format this hypercase doesn't read, older beside others, or
-/// newer naming no corpus root; one that is no registry, an older one
-/// naming no corpus root among them; and one in a package with no tests.
+/// either recording no harness; one that is no registry; and one whose
+/// harness has no tests.
 #[test]
 fn test_unread_base_refused() {
     let today = reg_at(".", &module_registry());
@@ -873,72 +844,73 @@ fn test_unread_base_refused() {
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (invalid character 'o' in literal null (expecting 'u')).
     const NOT_JSON: &str = "it is not a registry: expected ident at line 1 column 2";
-    let older_rootless = format!("{{\"format\": {}, \"suites\": []}}\n", FORMAT - 1);
-    let newer_rootless = format!("{{\"format\": {}}}\n", FORMAT + 1);
+    let older_harnessless = format!("{{\"format\": {}, \"suites\": []}}\n", FORMAT - 1);
+    let newer_harnessless = format!("{{\"format\": {}}}\n", FORMAT + 1);
+    let (root_reg, z_reg, sib_reg) = (reg_path("."), reg_path("z"), reg_path("sib"));
     // Each base's registries, whether z has tests, and what the report
     // says, with {a} for the base's commit.
     let table: Vec<(&str, Vec<(&str, &str)>, bool, String)> = vec![
         (
             "one of several",
             vec![
-                ("z/testdata/hypercase.json", z_older.as_str()),
+                (z_reg.as_str(), z_older.as_str()),
                 (
                     "testdata/sheet/x.txtar",
                     "An input about sheets#4.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
                 ),
             ],
             true,
-            format!("z/testdata/hypercase.json at {{a}} {older1}. The"),
+            format!("testdata/hypercase/go/z.json at {{a}} {older1}. The"),
         ),
         (
-            "older, of no corpus root",
-            vec![("testdata/hypercase.json", older_rootless.as_str())],
+            "older, of no harness",
+            vec![(root_reg.as_str(), older_harnessless.as_str())],
             false,
-            "testdata/hypercase.json at {a} can't be read: it is not a registry: it names no corpus root. The".to_owned(),
+            format!("testdata/hypercase/go/..json at {{a}} {older1}. The"),
         ),
         (
             "no registry",
-            vec![("testdata/hypercase.json", "not json\n")],
+            vec![(root_reg.as_str(), "not json\n")],
             false,
-            format!("testdata/hypercase.json at {{a}} can't be read: {NOT_JSON}. The"),
+            format!("testdata/hypercase/go/..json at {{a}} can't be read: {NOT_JSON}. The"),
         ),
         (
             "no registry after",
             vec![
-                ("testdata/hypercase.json", older.as_str()),
-                ("z/testdata/hypercase.json", "not json\n"),
+                (root_reg.as_str(), older.as_str()),
+                (z_reg.as_str(), "not json\n"),
             ],
             true,
             format!(
-                "testdata/hypercase.json at {{a}} {older1}; z/testdata/hypercase.json at {{a}} can't be read: it is not a registry"
+                "testdata/hypercase/go/..json at {{a}} {older1}; testdata/hypercase/go/z.json at {{a}} can't be read: it is not a registry"
             ),
         ),
         (
             "no registry before",
             vec![
-                ("testdata/hypercase.json", "not json\n"),
-                ("z/testdata/hypercase.json", z_older.as_str()),
+                (root_reg.as_str(), "not json\n"),
+                (z_reg.as_str(), z_older.as_str()),
             ],
             true,
             format!(
-                "testdata/hypercase.json at {{a}} can't be read: {NOT_JSON}; z/testdata/hypercase.json at {{a}} {older1}. The"
+                "testdata/hypercase/go/..json at {{a}} can't be read: {NOT_JSON}; testdata/hypercase/go/z.json at {{a}} {older1}. The"
             ),
         ),
         (
-            "newer, of no corpus root",
-            vec![("sib/testdata/hypercase.json", newer_rootless.as_str())],
+            "newer, of no harness",
+            vec![(sib_reg.as_str(), newer_harnessless.as_str())],
             false,
             format!(
-                "sib/testdata/hypercase.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
+                "testdata/hypercase/go/sib.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
                 FORMAT + 1
             ),
         ),
         (
             "untested",
-            vec![("z/testdata/hypercase.json", z_today.as_str())],
+            vec![(z_reg.as_str(), z_today.as_str())],
             false,
             format!(
-                "z/testdata/hypercase.json at {{a}} is a registry, and {}. The",
+                "testdata/hypercase/go/z.json at {{a}} is a registry, and {}. The",
                 stale_why()
             ),
         ),
@@ -974,10 +946,10 @@ fn test_unread_base_refused() {
 /// and, for a newer one, saying to run the report from that revision's
 /// hypercase. It reads both revisions' registries before anything else, so
 /// an archive it can't read never hides the refusal. [`test_unread_base`]
-/// has such a registry at <a>. A registry of another corpus root is left
-/// unread, whatever its format. A registry that is none, that names no
-/// corpus root, or that the update couldn't have written, is refused by
-/// name.
+/// has such a registry at <a>. A registry of another corpus root, in its
+/// own testdata/hypercase/, is left unread, whatever its format. A registry
+/// that is none, that records no harness, or that the update couldn't have
+/// written, is refused by name.
 #[test]
 fn test_formats() {
     let arch = [(
@@ -990,7 +962,7 @@ fn test_formats() {
         "\n"
     );
     let with_registry = |mut files: BTreeMap<String, String>, data: &str| {
-        files.insert("testdata/hypercase.json".to_owned(), data.to_owned());
+        files.insert(reg_path("."), data.to_owned());
         files
     };
     let later = FORMAT + 1;
@@ -1008,7 +980,7 @@ fn test_formats() {
     );
 
     let sibling = |mut files: BTreeMap<String, String>, data: String| {
-        files.insert("sib/testdata/hypercase.json".to_owned(), data);
+        files.insert(format!("sib/{}", reg_path(".")), data);
         files
     };
     let g = Repo::new();
@@ -1058,7 +1030,7 @@ fn test_formats() {
         let c = revisions(&g, &[module(&broken), with_registry(module(&arch), &data)]);
         // A newer format is read by the revision's own hypercase.
         let mut want = format!(
-            "hypercase report: testdata/hypercase.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/..json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
             c[1]
         );
         if format > FORMAT {
@@ -1095,7 +1067,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase.json at {} can't be read: it is not a registry",
+            "testdata/hypercase/go/..json at {} can't be read: it is not a registry",
             c[1]
         )],
     );
@@ -1115,35 +1087,36 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase.json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
+            "testdata/hypercase/go/..json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
             c[1]
         )],
     );
 
-    // A registry that names no corpus root is refused, not read as the
-    // report's corpus root's, wherever it is.
-    let rootless = reg_at(
+    // A registry that records no harness is refused, not read as any
+    // harness's.
+    let harnessless = reg_at(
         "sib",
         &Registry {
-            lang: LANG.go.to_owned(),
-            update_var: "S_UPDATE_GOLDEN".to_owned(),
+            update_var: "M_UPDATE_GOLDEN".to_owned(),
             ..Registry::default()
         },
     )
-    .replacen(r#""corpusRoot": "","#, "", 1);
+    .replacen(r#""harness": "sib","#, "", 1);
     assert!(
-        !rootless.contains("corpusRoot"),
-        "the registry still names a corpus root:\n{rootless}"
+        !harnessless.contains("harness"),
+        "the registry still records a harness:\n{harnessless}"
     );
     let g = Repo::new();
-    let c = revisions(&g, &[module(&arch), sibling(module(&arch), rootless)]);
+    let mut files = module(&arch);
+    files.insert(reg_path("sib"), harnessless);
+    let c = revisions(&g, &[module(&arch), files]);
     fails(
         &g,
         "",
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: sib/testdata/hypercase.json at {} can't be read: it is not a registry: it names no corpus root",
+            "hypercase report: testdata/hypercase/go/sib.json at {} can't be read: it is not a registry: it records no harness, where a registry records its harness's directory, from the corpus root",
             c[1]
         )],
     );
@@ -1172,7 +1145,7 @@ fn test_declined_section() {
     let reg = consuming(reg, "example.com/m.Sheet");
     let at = |archives: &[(&str, &str)]| {
         let mut files = module(archives);
-        files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
+        files.insert(reg_path("."), reg_at(".", &reg));
         files
     };
     let arch = [(

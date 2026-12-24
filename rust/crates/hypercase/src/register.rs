@@ -6,7 +6,7 @@ use std::rc::Rc;
 use jenny::fs::valid_path;
 use jenny::quote::quote;
 
-use crate::archive::{PARAMS_TREE, valid_corpus_dir, valid_test_name};
+use crate::archive::{PARAMS_TREE, reserved_for, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
@@ -333,19 +333,20 @@ pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
     }
 }
 
-/// The option that passes the package's corpus root, as a slash path
-/// relative to the workspace root that
-/// [`valid_path`](jenny::fs::valid_path) accepts, such as tutorial/step03:
-/// no element of it is empty, `.` or `..`, so it has no slash at either
-/// end. Without it, the corpus root is the workspace root. Corpora live
-/// under the corpus root, at `testdata/<corpus>/`, and every package over
-/// one corpus root shares its archives. The corpus root lies in the
-/// package's workspace: [`main`](crate::main) refuses one inside a
-/// workspace nested in it, as the report, the view and hypercase strip
-/// read a corpus root's registries in the workspace it lies in.
-/// Registering it panics with hypercase's refusal when `dir` is not a
-/// slash path relative to the workspace root, or when the registration
-/// already has a corpus root. Go: Root.
+/// The option that passes the package's corpus root, as a clean slash path
+/// relative to the workspace root, such as tutorial/step03, or `..` for
+/// the directory above it: no name of it is empty or `.`, and each `..`
+/// comes first, so it has no slash at either end. Without it, the corpus
+/// root is the workspace root. Corpora live under the corpus root, at
+/// `testdata/<corpus>/`, and every package over one corpus root shares its
+/// archives. Its registries live there too, at `testdata/hypercase/`, where
+/// each command finds the corpus root. A corpus root outside the workspace
+/// lets a project keep each language's code in a directory of its own. A
+/// package download has no files outside its package, so
+/// [`main`](crate::main) run from one finds no such corpus root, and
+/// fails. Registering it panics with hypercase's refusal when `dir` is not
+/// a clean slash path relative to the workspace root, or when the
+/// registration already has a corpus root. Go: Root.
 pub fn root(dir: &str) -> RegisterOption {
     let dir = dir.to_owned();
     RegisterOption {
@@ -358,7 +359,7 @@ pub fn root(dir: &str) -> RegisterOption {
             }
             let Ok(c) = parse_corpus_root(&dir) else {
                 refuse(&format!(
-                    "hypercase.Root was given {}, which is not a slash path relative to the {}, such as walkthrough/step05. Pass the corpus root's path.",
+                    "hypercase.Root was given {}, which is not a clean slash path relative to the {}, such as walkthrough/step05, or .. for the directory above it. Pass the corpus root's path.",
                     quote(&dir),
                     ROOT.rust
                 ));
@@ -465,11 +466,13 @@ impl Registrations {
             ));
         }
         // The corpus follows the naming rule, as a Name does, so one
-        // valid_corpus_dir refuses is the reserved one.
+        // valid_corpus_dir refuses is a reserved one.
         if !c.corpus.is_empty() && !valid_corpus_dir(&c.corpus) {
             refuse(&format!(
-                "the suite {} names the corpus {}, a name reserved for the findings of corpus checks. Name another directory.",
-                c.name, c.corpus
+                "the suite {} names the corpus {}, a name reserved for {}. Name another directory.",
+                c.name,
+                c.corpus,
+                reserved_for(&c.corpus)
             ));
         }
         for t in &self.types {
@@ -593,11 +596,13 @@ impl Registrations {
             }
         }
         // The directory follows the naming rule, as a Name does, so one
-        // valid_corpus_dir refuses is the reserved one.
+        // valid_corpus_dir refuses is a reserved one.
         if !valid_corpus_dir(&t.dir) {
             refuse(&format!(
-                "the corpus type {} declares the directory {}, a name reserved for the findings of corpus checks. Name another directory.",
-                t.go_type, t.dir
+                "the corpus type {} declares the directory {}, a name reserved for {}. Name another directory.",
+                t.go_type,
+                t.dir,
+                reserved_for(&t.dir)
             ));
         }
         for o in &self.types {

@@ -2426,6 +2426,26 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
+        "Runner::find_root",
+        &[
+            (
+                "error",
+                "{reason}. Remove {}, or replace it with a copy of what it names, if it names anything.",
+                "a symbolic link in place of the corpus root's testdata/, through which a normal run finds no testdata/hypercase/, as walk::link_reason words it",
+            ),
+            (
+                "error",
+                "the run can't find {}, which the package passes to hypercase.Root: it looked for the directory {}, from the workspace root, and none is there, so it writes nothing. A package download has no files outside its package, so a run from one finds no corpus root outside it. Make the directory, or pass hypercase.Root the corpus root's path from the workspace root.",
+                "an update's corpus root, whose directory isn't there",
+            ),
+            (
+                "error",
+                "the run can't find {}: it looked for {}/, from the workspace root, the directory of the corpus root's registries, and none is there. A package download has no files outside its package, so a run from one finds no corpus root outside it. If the corpus root is new, run {} to write the package's registry there.",
+                "a normal run's corpus root, which has no testdata/hypercase/",
+            ),
+        ],
+    ),
+    (
         "Runner::check_registry",
         &[
             (
@@ -2588,7 +2608,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "reading {dir}: {err}",
+                "reading {}: {err}",
                 "a corpus directory that can't be read, before any case runs",
             ),
             (
@@ -2655,21 +2675,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::refuse_other",
-        &[
-            (
-                "error",
-                "{} can't be read: {err}. The run can't tell which language's hypercase wrote it, so it writes nothing. If it is the package's own registry, damaged, delete it, then run {} to write it again.",
-                "a registry, where the package's would go, whose head can't be read",
-            ),
-            (
-                "error",
-                "{} is a {} registry, and a directory has one language's registry, so the run writes nothing. Move the package, or the {} harness, to a directory of its own.",
-                "a registry another language wrote, where the package's would go",
-            ),
-        ],
-    ),
-    (
         "Runner::refuse_registries",
         &[
             (
@@ -2684,8 +2689,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "finding the workspace's registries: {}",
-                "the workspace's registries that can't be found or read, before any case runs",
+                "reading the registries of {}: {}",
+                "the corpus root's registries, which can't be read, before any case runs",
             ),
             (
                 "log",
@@ -2694,13 +2699,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{reg} is a registry, and {}. Delete it, or restore the package's tests.",
-                "a registry of the corpus root in a package with no tests, before any case runs",
+                "{reg} is a registry, and {}. Delete it, or restore its harness's tests.",
+                "a registry of the corpus root whose harness has no tests, before any case runs",
             ),
             (
                 "error",
-                "{reg} can't be read: {err}, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.",
-                "a registry whose head can't be read, so its corpus root can't be told, before any case runs",
+                "{reg} can't be read: {err}, so the run can't tell whose registry it is, or the update that writes it. Fix the file, or delete it.",
+                "a registry no update writes, by its place, its name or its head, before any case runs",
             ),
             (
                 "error",
@@ -2747,7 +2752,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "reading {dir}: {err}",
+                "reading {}: {err}",
                 "a corpus's directory, which can't be read, in the root-package check",
             ),
             (
@@ -3033,11 +3038,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry. Move the corpus root out of the workspace at {}, or move the package into that workspace.",
-                "a corpus root inside a workspace nested in the package's",
-            ),
-            (
-                "error",
                 "finding the workspace root: {}",
                 "the workspace root, which can't be found",
             ),
@@ -3055,6 +3055,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing. Move the test file into the package's directory, and give its path relative to it.",
                 "a test target of the package's manifest whose file is outside the package's directory",
+            ),
+            (
+                "error",
+                "the package's path from {} is {err}, so no registry is named for it. The run writes nothing. Rename the package's directory.",
+                "a package whose path from the corpus root names no registry's file",
             ),
             (
                 "error",

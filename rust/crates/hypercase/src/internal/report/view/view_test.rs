@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, load, unreadable,
+    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load, reg_at, unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -23,7 +23,7 @@ use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
     Suite, Type,
 };
-use crate::internal::root::{CorpusRoot, parse_pkg};
+use crate::internal::root::root_harness;
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
@@ -36,7 +36,6 @@ use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 /// converter, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             dir: "sheet".to_owned(),
@@ -471,7 +470,6 @@ fn test_view_cross_checks() {
         ..Check::default()
     };
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -649,8 +647,7 @@ fn test_view_cross_checks() {
 /// has, make a group of Rust's twins, and none of Go's.
 #[test]
 fn test_view_cross_checks_by_language() {
-    let reg = |l: &str, tests: &[&str]| Registry {
-        lang: l.to_owned(),
+    let reg = |tests: &[&str]| Registry {
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -682,19 +679,17 @@ fn test_view_cross_checks_by_language() {
         ]),
         ..Registry::default()
     };
-    let d = declare(vec![
-        (".", reg(LANG.go, &["evaluate", "evaluate-iterative"])),
-        (
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg(&["evaluate", "evaluate-iterative"])),
+        reg_at(
+            LANG.rust,
             "sheets",
-            reg(
-                LANG.rust,
-                &[
-                    "evaluate",
-                    "evaluate-iterative",
-                    "format",
-                    "format-iterative",
-                ],
-            ),
+            reg(&[
+                "evaluate",
+                "evaluate-iterative",
+                "format",
+                "format-iterative",
+            ]),
         ),
     ]);
     let kase = |l: &str, test: &str, values: &str| {
@@ -793,8 +788,7 @@ fn test_view_cross_checks_by_language() {
 /// Showing their languages waits on hypercase#212.
 #[test]
 fn test_view_perturbations_by_language() {
-    let reg = |l: &str| Registry {
-        lang: l.to_owned(),
+    let reg = || Registry {
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -808,7 +802,10 @@ fn test_view_perturbations_by_language() {
         }],
         ..Registry::default()
     };
-    let d = declare(vec![(".", reg(LANG.go)), ("sheets", reg(LANG.rust))]);
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg()),
+        reg_at(LANG.rust, "sheets", reg()),
+    ]);
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -908,7 +905,6 @@ fn test_no_probe_agrees() {
         ..sheet_type()
     };
     let a = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![ty.clone()],
         converters: vec![
@@ -921,7 +917,6 @@ fn test_no_probe_agrees() {
         ..Registry::default()
     };
     let b = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![ty],
         converters: vec![converter("ownedused", false), converter("usedtwice", false)],
@@ -979,7 +974,6 @@ fn test_no_probe_agrees() {
 fn test_view_closed_gap() {
     let suite = |name: &str, probe: bool| runs(name, "a.Sheet", &[], Some(probe));
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -1040,7 +1034,7 @@ fn test_view_closed_gap() {
 }
 
 /// The files of a revision of TestViewBaseLinks' repository: a project
-/// whose root package records the corpus root, with the link patterns and
+/// whose root package is at the corpus root, with the link patterns and
 /// the corpus checks given, each check with a findings file, and an archive
 /// whose case under calc failed with a gap of the text given. Go:
 /// TestViewBaseLinks' rev.
@@ -1050,9 +1044,7 @@ fn base_links_rev(
     checks: Vec<Check>,
 ) -> BTreeMap<String, String> {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
         issue_links: links,
         checks: Some(checks.clone()),
@@ -1072,7 +1064,7 @@ fn base_links_rev(
     };
     let mut files = vec![
         (
-            "testdata/hypercase.json".to_owned(),
+            root_registry_path(),
             String::from_utf8(at_root(reg).marshal()).expect("a registry's JSON is UTF-8"),
         ),
         (
@@ -1207,7 +1199,7 @@ fn test_view_since() {
             ..Suite::default()
         };
         workspace(&[
-            ("testdata/hypercase.json", root_registry(vec![suite])),
+            (&root_registry_path(), root_registry(vec![suite])),
             (
                 "testdata/sheet/x.txtar",
                 format!(
@@ -1281,7 +1273,7 @@ fn test_view_todo() {
     };
     let g = gittest::Repo::new();
     g.write(&workspace(&[
-        ("testdata/hypercase.json", root_registry(vec![suite])),
+        (&root_registry_path(), root_registry(vec![suite])),
         (
             "testdata/sheet/x.txtar",
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n".to_owned(),
@@ -1336,7 +1328,7 @@ fn test_unreadable_advice() {
         });
         let err = unreadable(
             VIEW_COMMAND,
-            "step11/testdata/hypercase.json",
+            "step11/testdata/hypercase/go/..json",
             &rev,
             &Refusal::Parse(newer),
         );
@@ -1362,13 +1354,17 @@ fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
     out
 }
 
-/// The registry of a project whose root package records the corpus root,
-/// `.`, with the suites given.
+/// The path of the registry of a Go package at the corpus root, from the
+/// corpus root. Go: rootRegistry.
+fn root_registry_path() -> String {
+    registry::path_of(LANG.go, &root_harness())
+}
+
+/// The registry of a project whose root package is at the corpus root, with
+/// the suites given.
 fn root_registry(suites: Vec<Suite>) -> String {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
         suites,
         ..Registry::default()
@@ -1376,11 +1372,11 @@ fn root_registry(suites: Vec<Suite>) -> String {
     String::from_utf8(at_root(reg).marshal()).expect("a registry's JSON is UTF-8")
 }
 
-/// `reg` with the harness and the test file patterns the registry of the
-/// workspace root's package records, which [`workspace`]'s test file
+/// `reg` with the harness and the test file patterns the registry of a
+/// package at the corpus root records, which [`workspace`]'s test file
 /// matches. Go: atRoot.
 fn at_root(mut reg: Registry) -> Registry {
-    reg.harness = parse_pkg(".").unwrap_or_else(|err| panic!("{err}"));
+    reg.harness = root_harness();
     reg.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
     reg
 }
@@ -1405,29 +1401,29 @@ fn test_view_work_tree_links() {
         ..Suite::default()
     }]);
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n";
+    let root_reg = root_registry_path();
     // Each case's files, then its link and the link's target.
     let cases = [
         (
             "registry",
             workspace(&[
-                ("shared/hypercase.json", reg.clone()),
+                ("shared/..json", reg.clone()),
                 ("testdata/sheet/x.txtar", x.to_owned()),
             ]),
-            ["testdata/hypercase.json", "../shared/hypercase.json"],
+            [root_reg.as_str(), "../../../shared/..json"],
         ),
         (
             "corpus",
-            workspace(&[
-                ("testdata/hypercase.json", reg.clone()),
-                ("shared/x.txtar", x.to_owned()),
-            ]),
+            workspace(&[(&root_reg, reg.clone()), ("shared/x.txtar", x.to_owned())]),
             ["testdata/sheet", "../shared"],
         ),
     ];
     for (name, files, link) in cases {
         let g = gittest::Repo::new();
         g.write(&files);
-        if let Err(err) = osfs::symlink(link[1], &jenny::fs::join(&[g.dir.as_str(), link[0]])) {
+        let at = jenny::fs::join(&[g.dir.as_str(), link[0]]);
+        std::fs::create_dir_all(jenny::fs::dir(&at)).expect("the link's directory");
+        if let Err(err) = osfs::symlink(link[1], &at) {
             eprintln!("skipped: no symbolic links here: {err}");
             return;
         }
@@ -1479,7 +1475,7 @@ fn test_view_work_tree_name_not_utf8() {
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n";
     let g = gittest::Repo::new();
     g.write(&workspace(&[
-        ("testdata/hypercase.json", reg),
+        (&root_registry_path(), reg),
         ("testdata/sheet/x.txtar", x.to_owned()),
     ]));
     let p = [g.dir.as_bytes(), b"/testdata/sheet/\xff.txtar"].concat();
@@ -1516,15 +1512,16 @@ impl Drop for Unlock {
     }
 }
 
-/// Go: TestViewUnreadableDir. It records today's: the view of the working
-/// tree looks for registries through the whole workspace, untracked
-/// directories included, so one it can't read fails the view, where a
-/// commit's tree has none (hypercase#123).
+/// Go: TestViewUnreadableDir. The view of the working tree reads one
+/// directory of registries, the corpus root's testdata/hypercase/, and
+/// walks no tree, so an untracked directory it can't read, which a commit's
+/// tree doesn't have, fails it no more than it fails the view of the
+/// commit.
 #[test]
 fn test_view_unreadable_dir() {
     let g = gittest::Repo::new();
     g.write(&workspace(&[(
-        "testdata/hypercase.json",
+        &root_registry_path(),
         root_registry(vec![]),
     )]));
     g.commit("a workspace");
@@ -1546,10 +1543,8 @@ fn test_view_unreadable_dir() {
     if let Err(err) = build_view(&opts("HEAD")) {
         panic!("the view of HEAD: {err}");
     }
-    let want = "finding the registries at the working tree: stat scratch/testdata/hypercase.json: permission denied";
-    match build_view(&opts("")) {
-        Err(err) => assert_eq!(err.to_string(), want, "the view of the working tree"),
-        Ok(_) => panic!("the view of the working tree: got no error, want today's {want:?}"),
+    if let Err(err) = build_view(&opts("")) {
+        panic!("the view of the working tree: {err}");
     }
 }
 
@@ -1563,7 +1558,6 @@ fn test_view_unreadable_dir() {
 #[test]
 fn test_view_archives() {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -1660,7 +1654,6 @@ fn test_view_archives() {
 /// suite, calc, consumes over `corpora`.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
     let reg = Registry {
-        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a::Sheet".to_owned(),

@@ -1,10 +1,10 @@
 // Ported from github.com/sdboyer/hypercase/layout_test.go (160facc3).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Where a run looks: the package's directory, which hypercase must read
-//! registries in, and the corpus root, which must lie in the package's
-//! workspace. These tests have no transcripts: each fails on any error it
-//! notes.
+//! Where a run looks: the package's directory, which must be one where
+//! hypercase registers packages, and the corpus root the package passes
+//! to hypercase::root, whose testdata/hypercase/ has its registries. These
+//! tests have no transcripts: each fails on any error it notes.
 
 mod common;
 
@@ -91,10 +91,10 @@ fn test_run_test_target_outside() {
     s.finish();
 }
 
-/// A package in a directory hypercase skips runs once its
-/// directory is a workspace of its own, as the refusal of it says, and its
-/// update writes its registry where the readers of its workspace find it.
-/// Go: TestRunPackageOwnModule.
+/// A package in a directory hypercase skips runs once its directory is a
+/// workspace of its own, as the refusal of it says, and its update writes
+/// its registry under its corpus root, the root of its workspace. Go:
+/// TestRunPackageOwnModule.
 #[test]
 fn test_run_package_own_module() {
     run("TestRunPackageOwnModule", || {
@@ -113,18 +113,18 @@ fn test_run_package_own_module() {
         );
         let r = s.run("testdata/p", "echo", true, &[]);
         s.passes(&r);
-        if !s.exists("testdata/p/testdata/hypercase.json") {
-            s.error("the update wrote no registry in the package's workspace");
+        if !s.exists("testdata/p/testdata/hypercase/rust/..json") {
+            s.error("the update wrote no registry under the package's corpus root");
         }
         s.finish();
     });
 }
 
-/// A run refuses a corpus root that lies inside a workspace nested in the
-/// package's, since the report, the view and strip read a corpus root's
-/// registries in the workspace it lies in, and the package's is another:
-/// an update writes nothing, and a normal run fails the same way. Go:
-/// TestRunNestedCorpusRoot.
+/// A package may pass hypercase::root a corpus root inside a workspace
+/// nested in its own. Its registry is under that corpus root, named by the
+/// package's path from it, .., where each reader of the corpus root finds
+/// it, whatever workspace the corpus root lies in. The update writes it
+/// there, and a normal run passes. Go: TestRunNestedCorpusRoot.
 #[test]
 fn test_run_nested_corpus_root() {
     run("TestRunNestedCorpusRoot", || {
@@ -140,39 +140,57 @@ fn test_run_nested_corpus_root() {
             &twice,
             "an archive under the corpus root sub",
         );
-        let refusal = "the corpus root sub lies inside the workspace at sub, nested in the workspace the corpus root is relative to: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry.\nMove the corpus root out of the workspace at sub, or move the package into that workspace.";
-        let before = s.snapshot();
         let r = s.update("layout-nested", &[]);
-        s.fails(&r, &[refusal]);
-        s.unchanged(&before);
+        s.passes(&r);
+        if !s.exists("sub/testdata/hypercase/rust/...json") {
+            s.error("the update wrote no registry under the corpus root sub");
+        }
         let r = s.normal("layout-nested", &[]);
-        s.fails(&r, &[refusal]);
+        s.passes(&r);
         s.finish();
     });
 }
 
-/// The run reads a registry whose corpus root is no slash path relative to
-/// the workspace root, such as sheets/, as no registry, and fails on it. It
-/// can't tell which corpus root the registry records, so it names no update
-/// to write it. Go: TestRootCheckBadCorpusRoot.
+/// A run that can't find its corpus root fails, saying where it looked,
+/// and writes nothing. An update looks for the directory the package passes
+/// to hypercase::root. A normal run reads the corpus root's registries, so
+/// it looks for the corpus root's testdata/hypercase/, and says to run the
+/// update where the corpus root is new, which writes the package's
+/// registry there. Then a normal run passes. Go: TestRunNoCorpusRoot.
 #[test]
-fn test_root_check_bad_corpus_root() {
-    run("TestRootCheckBadCorpusRoot", || {
-        let mut s = sandbox("TestRootCheckBadCorpusRoot", "basic");
-        s.write_package_tests("c", "a package with tests");
-        let reg = String::from_utf8(s.read("testdata/hypercase.json"))
-            .expect("a UTF-8 registry")
-            .replacen(r#""corpusRoot": ".""#, r#""corpusRoot": "sheets/""#, 1);
-        s.write(
-            "c/testdata/hypercase.json",
-            reg.as_bytes(),
-            "a registry whose corpus root is no slash path relative to the workspace root",
-        );
-        let r = s.normal("echo", &[]);
+fn test_run_no_corpus_root() {
+    run("TestRunNoCorpusRoot", || {
+        let mut s = sandbox("TestRunNoCorpusRoot", "basic");
+        let before = s.snapshot();
+        let r = s.update("layout-gone", &[]);
         s.fails(
             &r,
-            &["c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it."],
+            &["the run can't find the corpus root gone, which the package passes to hypercase.Root: it looked for the directory gone, from the workspace root, and none is there, so it writes nothing. A package download has no files outside its package, so a run from one finds no corpus root outside it.\nMake the directory, or pass hypercase.Root the corpus root's path from the workspace root."],
         );
+        s.unchanged(&before);
+        let r = s.normal("layout-gone", &[]);
+        s.fails(
+            &r,
+            &["the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the workspace root, the directory of the corpus root's registries, and none is there. A package download has no files outside its package, so a run from one finds no corpus root outside it.\nIf the corpus root is new, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write the package's registry there."],
+        );
+        let twice = s.read("testdata/script/twice.txtar");
+        s.write(
+            "gone/testdata/script/twice.txtar",
+            &twice,
+            "the corpus root gone, new, with an archive",
+        );
+        let r = s.normal("layout-gone", &[]);
+        s.fails(
+            &r,
+            &["the run can't find the corpus root gone: it looked for gone/testdata/hypercase/, from the workspace root"],
+        );
+        let r = s.update("layout-gone", &[]);
+        s.passes(&r);
+        if !s.exists("gone/testdata/hypercase/rust/...json") {
+            s.error("the update wrote no registry under the corpus root gone");
+        }
+        let r = s.normal("layout-gone", &[]);
+        s.passes(&r);
         s.finish();
     });
 }

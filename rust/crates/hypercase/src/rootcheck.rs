@@ -8,6 +8,7 @@ use crate::archive::{
     Statement, TestId, VARIANT, VIA, parse_member, valid_name,
 };
 use crate::harness::NodeRun;
+use crate::internal::root as introot;
 use crate::internal::{cases, osfs, registry, walk};
 use crate::run::{Runner, and_list, problem_lines, problem_list};
 use crate::toolchain::ROOT;
@@ -22,7 +23,6 @@ impl Runner {
     /// language: each language registers the check in one package, and
     /// gives each property one predicate. Go: rootCheck.
     pub(crate) fn root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
-        let other_roots: BTreeSet<String> = d.others.iter().map(|c| self.abs(c.as_str())).collect();
         // language → the packages whose registries of that language
         // register the check
         let mut root_pkgs: BTreeMap<&str, Vec<String>> = BTreeMap::new();
@@ -30,8 +30,8 @@ impl Runner {
         // it, each as "the hypothesis <name> in <package>"
         let mut predicates: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
         for g in &d.regs {
-            let pkg = self.pkg_name(&self.abs(g.package.dir()));
-            let l = g.registry.lang.as_str();
+            let pkg = self.pkg_name(&self.under_root(g.package.dir()));
+            let l = g.lang.as_str();
             if g.registry.root_package {
                 root_pkgs.entry(l).or_default().push(pkg.clone());
             }
@@ -62,7 +62,7 @@ impl Runner {
             let users: Vec<String> = c
                 .uses
                 .iter()
-                .map(|u| self.pkg_name(&self.abs(u.reg.package.dir())))
+                .map(|u| self.pkg_name(&self.under_root(u.reg.package.dir())))
                 .collect();
             t.error(format_args!(
                 "the converter {} is used by {}, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.",
@@ -94,7 +94,7 @@ impl Runner {
         let mut undeclared: BTreeSet<String> = BTreeSet::new();
         let mut linked = false;
         if !osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
-            let (outside, links, err) = walk::archives_outside(&td, &other_roots, &declared);
+            let (outside, links, err) = walk::archives_outside(&td, &declared);
             if let Some(err) = err {
                 t.error(format_args!("reading {}: {}", self.rel(&td), err));
             }
@@ -115,21 +115,24 @@ impl Runner {
             if linked {
                 break;
             }
-            let dir = self.root.corpus(&c.dir);
-            match walk::inputs(&walk::OsDir(&self.workspace_root), &dir, false) {
+            let dir = introot::corpus(&c.dir);
+            match walk::inputs(&self.root_fs(), &dir, false) {
                 Ok(inputs) => {
                     archives.insert(c.dir.clone(), inputs);
                 }
                 Err(err) => match err.find::<walk::EntryError>() {
                     Some(e) if e.reason.is_empty() => t.error(format_args!(
                         "{} is a temp file left by a write that was cut short.\n{}.",
-                        e.path, e.fix
+                        self.in_root(&e.path),
+                        e.fix
                     )),
                     Some(e) => t.error(format_args!(
                         "{} is no archive a run reads: {}.\n{}.",
-                        e.path, e.reason, e.fix
+                        self.in_root(&e.path),
+                        e.reason,
+                        e.fix
                     )),
-                    None => t.error(format_args!("reading {dir}: {err}")),
+                    None => t.error(format_args!("reading {}: {err}", self.in_root(&dir))),
                 },
             }
         }
@@ -170,7 +173,7 @@ impl Runner {
             for input in inputs {
                 self.check_archive(
                     t,
-                    &self.abs(&input.path),
+                    &self.under_root(&input.path),
                     &ArchiveContext {
                         corpus: &c.dir,
                         tests: &tests,
@@ -219,7 +222,7 @@ impl Runner {
                 continue;
             };
             let name = c.id.name();
-            let owner = self.pkg_name(&self.abs(owner.package.dir()));
+            let owner = self.pkg_name(&self.under_root(owner.package.dir()));
             // corpus → the owner's converters from it, from the corpus
             let owned: HashMap<&str, Vec<String>> = l
                 .paths
@@ -227,7 +230,7 @@ impl Runner {
                 .map(|p| (p.corpus.as_str(), reversed(&p.converters)))
                 .collect();
             for u in &c.uses {
-                let user = self.pkg_name(&self.abs(u.reg.package.dir()));
+                let user = self.pkg_name(&self.under_root(u.reg.package.dir()));
                 for p in &u.converter.paths {
                     let mine = reversed(&p.converters);
                     match owned.get(p.corpus.as_str()) {
@@ -555,13 +558,14 @@ fn strip_keeps(
 
 impl Runner {
     /// Names a package by its directory, relative to the workspace root:
-    /// `.`, `./format`. Go: pkgName, which names it as go test does.
+    /// `.`, `./format`, and `../rust` for one outside the workspace. Go:
+    /// pkgName, which names it as go test does.
     pub(crate) fn pkg_name(&self, dir: &str) -> String {
         let rel = self.rel(dir);
-        if rel != "." {
-            return format!("./{rel}");
+        if rel == "." || rel == ".." || rel.starts_with("../") {
+            return rel;
         }
-        ".".to_owned()
+        format!("./{rel}")
     }
 }
 

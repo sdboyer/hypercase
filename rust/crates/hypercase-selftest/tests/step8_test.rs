@@ -57,8 +57,8 @@ fn test_outcomes() {
         }
         // The registry records the classifier, and that the project gives
         // Codes.
-        s.cat("testdata/hypercase.json");
-        let reg = text(s.read("testdata/hypercase.json"));
+        s.cat("testdata/hypercase/rust/..json");
+        let reg = text(s.read("testdata/hypercase/rust/..json"));
         for want in [
             r#""codes": true"#,
             r#""classifier": {"#,
@@ -1551,7 +1551,10 @@ fn test_check_paths() {
         s.passes(&r);
         let r = s.normal("two-types-paths", &[]);
         s.passes(&r);
-        let (reg, findings) = ("testdata/hypercase.json", "testdata/checks/paths.txt");
+        let (reg, findings) = (
+            "testdata/hypercase/rust/..json",
+            "testdata/checks/paths.txt",
+        );
         s.cat(findings);
         let want = "grid format/rust: through grid-parse/rust\ngrid grid-parse/rust: through no converter\nscript format/rust: through parse/rust\nscript parse/rust: through no converter\n";
         let got = text(s.read(findings));
@@ -1595,7 +1598,7 @@ fn test_check_paths() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
                 "-             \"grid-parse\"\n+             \"parse\"",
                 "testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
                 "- script format/rust: through parse/rust\n+ script format/rust: grid-parse/rust has no case of script/a\n+ script format/rust: through grid-parse/rust",

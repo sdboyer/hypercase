@@ -15,14 +15,14 @@ fn test_issue_links() {
         let mut s = sandbox("TestIssueLinks", "basic");
         let r = s.update("echo-links", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         let r = s.normal("echo-links", &[]);
         s.passes(&r);
         let r = s.normal("echo", &[]);
         s.fails(
             &r,
             &[
-                "testdata/hypercase.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
                 r#"-       "pattern": "recipes#(\\d+)","#,
             ],
         );

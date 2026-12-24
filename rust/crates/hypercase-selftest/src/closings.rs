@@ -46,7 +46,7 @@ use hypercase::toolchain::{LANG, TEST_COMMAND};
 
 use crate::claim_checks::CLAIM_CHECKS;
 use crate::fixtures::FIXTURE_UPDATE;
-use crate::sandbox::{Run, Sandbox, show};
+use crate::sandbox::{Run, Sandbox, rust_registry, show};
 use observe::Updated;
 
 /// An edit of an archive. Go: a gridEdit's fn.
@@ -301,8 +301,7 @@ impl ClosingGrid {
     pub fn owners(&self, s: &Sandbox) -> BTreeSet<String> {
         let mut out = BTreeSet::new();
         for c in &self.pkgs {
-            let p = Path::new(&c.pkg).join("testdata").join(registry::NAME);
-            let reg = registry::parse(&s.read(&p.to_string_lossy()))
+            let reg = registry::parse(&s.read(&rust_registry(&c.pkg)))
                 .unwrap_or_else(|e| panic!("reading {}'s registry: {e}", c.registration));
             for typ in &reg.types {
                 for tr in &typ.perturbations {

@@ -1,9 +1,11 @@
 // Ported from github.com/sdboyer/hypercase/internal/registry/registry.go (368a072).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! A package's registry, `testdata/hypercase.json` in the package's
-//! directory: everything the package registers with hypercase, each with
-//! its description. Tools read a registry instead of parsing source.
+//! A harness's registry: everything the harness registers with hypercase,
+//! each with its description. It lives under the harness's corpus root, at
+//! `testdata/hypercase/<lang>/<harness>.json`, named by the harness's path
+//! from there, so the readers of a corpus root's registries read one
+//! directory. Tools read a registry instead of parsing source.
 //!
 //! Nothing here is harness-related, so a command reads registries the same
 //! way a test does. A corpus root's registries are read as a [`Set`], and

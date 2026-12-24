@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use jenny::fs::{DirEntry, FileInfo, FileMode, Fs, Invalid, PathError, valid_path};
+use jenny::fs::{FileMode, Fs};
 
 use super::findings::CheckKey;
 use super::report::Located;
@@ -18,8 +18,9 @@ use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{
     self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, SetError, SetFailure,
 };
+use crate::internal::revmap;
+use crate::internal::root as introot;
 use crate::internal::walk::{self, Entry, EntryError, Listing};
-use crate::internal::{osfs, revmap};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
 /// A corpus root as one revision commits it: its registries, and the inputs
@@ -458,191 +459,16 @@ impl Revision for crate::archive::View {
     }
 }
 
-/// A name for a file system's method, from a path's bytes: Go's
-/// fs.ValidPath refuses a name that isn't UTF-8, as a tree's methods do
-/// with `op`, so such a name is that refusal here.
-pub(super) fn fs_name<'a>(op: &str, name: &'a [u8]) -> Result<&'a str, jenny::Error> {
-    std::str::from_utf8(name).map_err(|_| {
-        PathError::new(
-            op,
-            &String::from_utf8_lossy(name),
-            jenny::Error::from(Invalid),
-        )
-        .into()
-    })
-}
-
-/// What [`read_registries`] reads a revision's tree through: Go's fs.FS,
-/// of which [`sub`] gives a subtree. Go dispatches fs.Stat of a subtree,
-/// which has no Stat method, to the tree's Open; here the tree says how it
-/// opens a name and states what it opened.
-pub(super) trait SubFs: Fs {
-    /// Go: fs.Stat of a subFS of the tree: the tree's Open, then the
-    /// opened file's Stat.
-    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error>;
-}
-
-/// Go: Tree.Open, which reads a file's blob and refuses a symbolic link,
-/// then the opened file's Stat, which can't fail.
-impl SubFs for Tree {
-    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
-        self.open(name)?.stat()
-    }
-}
-
-/// Go: workTree.Open, which refuses a symbolic link, then the opened
-/// os.File's Stat.
-impl SubFs for WorkTree {
-    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
-        let f = self.open(name)?;
-        osfs::fstat(&f, name)
-    }
-}
-
-/// The subtree of a revision's tree under the directory `dir`. Go:
-/// fs.Sub(tree, dir), which gives the tree itself for `.`; for another
-/// directory it gives Go's subFS, since neither a commit's tree nor the
-/// working tree has a Sub method of its own.
-/// A directory that isn't UTF-8 is no valid path, as Go's fs.ValidPath
-/// says.
-pub(super) fn sub<'a>(tree: &'a dyn SubFs, dir: &[u8]) -> Result<SubTree<'a>, jenny::Error> {
-    let dir = fs_name("sub", dir)?;
-    if !valid_path(dir) {
-        return Err(PathError::new("sub", dir, jenny::Error::from(Invalid)).into());
-    }
-    if dir == "." {
-        return Ok(SubTree::Whole(tree));
-    }
-    Ok(SubTree::Sub {
-        fsys: tree,
-        dir: dir.to_owned(),
-    })
-}
-
-/// A subtree of a revision's tree, as [`sub`] gives it. Go: the tree, or
-/// the subFS that fs.Sub wraps it in.
-///
-/// Go's subFS has no Stat method, so fs.Stat of a name in it opens the
-/// name in the tree and states what it opened ([`SubFs::open_stat`]): it
-/// inherits the refusals of the tree's Open, which, in a commit's tree,
-/// reads a file's blob, and refuses a symbolic link with the op `open`.
-/// [`jenny::fs::sub`] states the name through the tree's own stat, which
-/// refuses neither, so this one is the tree's own. A commit's tree lists
-/// its directories by its [`Fs::read_dir`], which reads every file's blob
-/// as it lists them, as Go's entries' Info would; Go's subFS lists them
-/// without.
-pub(super) enum SubTree<'a> {
-    /// Go: fs.Sub of `.`, the tree itself.
-    Whole(&'a dyn SubFs),
-    /// Go: subFS.
-    Sub { fsys: &'a dyn SubFs, dir: String },
-}
-
-impl SubTree<'_> {
-    /// The subtree as a file system.
-    pub(super) fn as_fs(&self) -> &dyn Fs {
-        match self {
-            SubTree::Whole(tree) => *tree,
-            SubTree::Sub { .. } => self,
-        }
-    }
-
-    fn parts(&self) -> (&dyn SubFs, &str) {
-        match self {
-            SubTree::Whole(tree) => (*tree, "."),
-            SubTree::Sub { fsys, dir } => (*fsys, dir),
-        }
-    }
-
-    /// Maps `name` to the fully-qualified name `dir/name`. Go:
-    /// subFS.fullName.
-    fn full_name(&self, op: &str, name: &str) -> Result<String, jenny::Error> {
-        if !valid_path(name) {
-            return Err(PathError::new(op, name, jenny::Error::from(Invalid)).into());
-        }
-        let (_, dir) = self.parts();
-        Ok(jenny::fs::join(&[dir, name]))
-    }
-
-    /// Maps `name`, which should start with dir, back to the suffix after
-    /// dir. Go: subFS.shorten.
-    fn shorten<'n>(&self, name: &'n str) -> Option<&'n str> {
-        let (_, dir) = self.parts();
-        if name == dir {
-            return Some(".");
-        }
-        let (n, d) = (name.as_bytes(), dir.as_bytes());
-        if n.len() >= d.len() + 2 && n[d.len()] == b'/' && &n[..d.len()] == d {
-            return Some(&name[d.len() + 1..]);
-        }
-        None
-    }
-
-    /// Shortens any error's path name to remove the leading dir. Go:
-    /// subFS.fixErr, whose type assertion this downcast is.
-    fn fix_err(&self, err: jenny::Error) -> jenny::Error {
-        if let Some(e) = err.downcast_ref::<PathError>()
-            && let Some(short) = self.shorten(&e.path)
-        {
-            return PathError::new(&e.op, short, e.err.clone()).into();
-        }
-        err
-    }
-}
-
-impl Fs for SubTree<'_> {
-    /// Go: subFS.ReadFile.
-    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
-        let full = self.full_name("read", name)?;
-        Fs::read_file(self.parts().0, &full).map_err(|err| self.fix_err(err))
-    }
-
-    /// Go: subFS.ReadDir.
-    fn read_dir(&self, name: &str) -> Result<Vec<DirEntry>, jenny::Error> {
-        let full = self.full_name("read", name)?;
-        Fs::read_dir(self.parts().0, &full).map_err(|err| self.fix_err(err))
-    }
-
-    /// Go: fs.Stat of a subFS, which has no Stat method: subFS.Open, then
-    /// the opened file's Stat, which can't fail.
-    fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
-        let full = self.full_name("open", name)?;
-        self.parts()
-            .0
-            .open_stat(&full)
-            .map_err(|err| self.fix_err(err))
-    }
-
-    /// Go: subFS.ReadLink.
-    fn read_link(&self, name: &str) -> Result<String, jenny::Error> {
-        let full = self.full_name("readlink", name)?;
-        Fs::read_link(self.parts().0, &full).map_err(|err| self.fix_err(err))
-    }
-
-    /// Go: subFS.Lstat.
-    fn lstat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
-        let full = self.full_name("lstat", name)?;
-        Fs::lstat(self.parts().0, &full).map_err(|err| self.fix_err(err))
-    }
-
-    /// A subFS does not implement OSRootFS.
-    fn os_root(&self) -> Option<&str> {
-        None
-    }
-}
-
 /// Reads the corpus root's registries at a revision, merged as a
-/// [`registry::Declared`] of the revision's workspace, which a snapshot is
-/// loaded from. Registries the set refuses, or that disagree, are an
-/// [`UnreadSet`], which says why, for `cmd`, the command. Go:
-/// readRegistries, whose module is a Go module.
+/// [`registry::Declared`], which a snapshot is loaded from. Registries the
+/// set refuses, or that disagree, are an [`UnreadSet`], which says why, for
+/// `cmd`, the command. Go: readRegistries.
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
-    tree: &dyn SubFs,
+    tree: &dyn Fs,
     loc: &Located,
 ) -> Result<registry::Declared, jenny::Error> {
-    let sub = sub(tree, loc.module.as_bytes())?;
     let unread = |errs, disagreements| {
         jenny::Error::typed(UnreadSet {
             cmd: cmd.to_owned(),
@@ -652,7 +478,9 @@ pub(super) fn read_registries(
             disagreements,
         })
     };
-    match registry::read_declared(sub.as_fs(), &loc.root) {
+    // A located corpus root is one whose testdata/hypercase/ the tree
+    // states, so its path is UTF-8.
+    match registry::read_declared(tree, &String::from_utf8_lossy(&loc.path)) {
         Ok(d) => Ok(d),
         Err(DeclaredFailure::Set(SetFailure::Refused(errs))) => Err(unread(errs, Vec::new())),
         Err(DeclaredFailure::Disagree(ds)) => Err(unread(Vec::new(), ds.0)),
@@ -663,27 +491,36 @@ pub(super) fn read_registries(
     }
 }
 
-/// The registries of packages, each by its directory, merged as
-/// [`registry::declare`] merges them, the packages in the order of their
-/// directories. Go: declare, of view_test.go, which the tests that load a
-/// snapshot load from.
+/// The Go registries of harnesses, each by its directory, merged as
+/// [`registry::declare`] merges them, in the order of their directories.
+/// Go: declare, of view_test.go, which the tests that load a snapshot load
+/// from.
 #[cfg(test)]
 pub(super) fn declare(regs: Vec<(&str, registry::Registry)>) -> registry::Declared {
     let regs: BTreeMap<&str, registry::Registry> = regs.into_iter().collect();
-    let empty = crate::archive::View::new(BTreeMap::new());
-    let set = registry::Set {
-        root: crate::internal::root::CorpusRoot::workspace_root(),
-        regs: regs
-            .into_iter()
-            .map(|(dir, g)| registry::Reg {
-                package: crate::internal::root::package_of(&empty, dir)
-                    .unwrap_or_else(|err| panic!("{err}")),
-                registry: std::rc::Rc::new(g),
-            })
+    declare_regs(
+        regs.into_iter()
+            .map(|(dir, g)| reg_at(crate::toolchain::LANG.go, dir, g))
             .collect(),
-        others: Vec::new(),
-    };
-    registry::declare(set).unwrap_or_else(|err| panic!("{err}"))
+    )
+}
+
+/// `regs`, merged in their order, as [`registry::declare`] merges them.
+/// Go: declareRegs, of view_test.go.
+#[cfg(test)]
+pub(super) fn declare_regs(regs: Vec<registry::Reg>) -> registry::Declared {
+    registry::declare(registry::Set { regs }).unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// The registry `g`, of the language `lang`, of the harness `dir`. Go: a
+/// registry.Reg of view_test.go, with harnessAt's harness.
+#[cfg(test)]
+pub(super) fn reg_at(lang: &str, dir: &str, g: registry::Registry) -> registry::Reg {
+    registry::Reg {
+        lang: lang.to_owned(),
+        package: crate::internal::root::parse_harness(dir).unwrap_or_else(|err| panic!("{err}")),
+        registry: std::rc::Rc::new(g),
+    }
 }
 
 /// Whether `d`, a revision's registries merged, has a registry, which
@@ -709,7 +546,7 @@ impl UnreadSet {
     /// repository, or "" for registries that disagree. Go: path.
     pub(super) fn path(&self) -> String {
         match self.errs.first() {
-            Some(se) => self.loc.at(&se.path()),
+            Some(se) => self.loc.at(&se.path),
             None => String::new(),
         }
     }
@@ -722,9 +559,7 @@ impl fmt::Display for UnreadSet {
         let mut msgs: Vec<String> = self
             .errs
             .iter()
-            .map(|se| {
-                unreadable(&self.cmd, &self.loc.at(&se.path()), &self.rev, &se.why).to_string()
-            })
+            .map(|se| unreadable(&self.cmd, &self.loc.at(&se.path), &self.rev, &se.why).to_string())
             .collect();
         for d in &self.disagreements {
             msgs.push(format!(
@@ -758,7 +593,7 @@ pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
     let whats: Vec<String> = e
         .errs
         .iter()
-        .map(|se| refusal(&e.loc.at(&se.path()), &e.rev, &se.why))
+        .map(|se| refusal(&e.loc.at(&se.path), &e.rev, &se.why))
         .collect();
     format!("{}. {shows}", whats.join("; "))
 }
@@ -776,7 +611,7 @@ fn refusal(p: &str, rev: &Rev, why: &Refusal) -> String {
     }
     match why {
         Refusal::Stale(_) => format!("{p} at {} is a registry, and {why}", rev.name),
-        Refusal::Head(err) | Refusal::Parse(err) => {
+        Refusal::Unowned(err) | Refusal::Parse(err) => {
             format!("{p} at {} can't be read: {err}", rev.name)
         }
     }
@@ -828,7 +663,7 @@ pub(super) fn path_join(elem: &[&str]) -> String {
 pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, why: &Refusal) -> jenny::Error {
     let err = match why {
         Refusal::Stale(_) => return jenny::Error::new(format!("{}.", refusal(p, rev, why))),
-        Refusal::Head(err) | Refusal::Parse(err) => err,
+        Refusal::Unowned(err) | Refusal::Parse(err) => err,
     };
     match err.find::<FormatError>() {
         Some(fe) if fe.format > registry::FORMAT => {
@@ -971,7 +806,7 @@ pub(super) fn load(
     }
     for c in &d.corpora {
         let corpus = &c.dir;
-        let dir = loc.at(&loc.root.corpus(corpus));
+        let dir = loc.at(&introot::corpus(corpus));
         let inputs =
             walk::inputs(tree, &dir, false).map_err(|err| match err.find::<EntryError>() {
                 Some(e) => jenny::Error::typed(RefusedEntry {
@@ -1572,7 +1407,7 @@ impl Snapshot {
             } else {
                 "1 case".to_owned()
             };
-            let dir = self.loc.at(&self.loc.root.corpus(&corpus));
+            let dir = self.loc.at(&introot::corpus(&corpus));
             let msg = format!(
                 "the directory holds {cases} of the test {test}, and no {} registry claims a test named {} over it.",
                 test.lang(),
@@ -1618,19 +1453,6 @@ pub(super) fn and_list(names: &[String]) -> String {
         [one] => one.clone(),
         [head @ .., last] => format!("{} and {last}", head.join(", ")),
     }
-}
-
-/// `p` relative to `dir`, an ancestor of `p` or `p` itself. Go: relTo.
-pub(super) fn rel_to(dir: &[u8], p: &[u8]) -> Vec<u8> {
-    if dir == p {
-        return b".".to_vec();
-    }
-    if dir == b"." {
-        return p.to_vec();
-    }
-    let mut prefix = dir.to_vec();
-    prefix.push(b'/');
-    p.strip_prefix(prefix.as_slice()).unwrap_or(p).to_vec()
 }
 
 /// The bad range, as [`super::inputs`] reads it.

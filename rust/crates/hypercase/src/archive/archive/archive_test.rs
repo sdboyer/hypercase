@@ -8,7 +8,9 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 
 use super::{Section, holds, holds_name, parse, placed};
-use crate::archive::{Statement, is_temp, parse_properties, paths, valid_name, write, write_file};
+use crate::archive::{
+    Statement, is_temp, is_temp_of, parse_properties, paths, valid_name, write, write_file,
+};
 use crate::internal::hooks;
 use crate::internal::testutil::{TempDir, test_fs};
 
@@ -498,5 +500,45 @@ fn test_parse_properties() {
     for st in [p("circular"), anti("circular")] {
         let (got, _) = parse_properties(format!("{st}\n").as_bytes());
         assert_eq!(got, [st.clone()], "{st} reads back from its line");
+    }
+}
+
+/// The temp file [`write_file`] makes for a file is that file's, and no
+/// other file's in the directory: not that of a file whose name starts
+/// with the first's, nor one whose name is the first's and more. Go:
+/// TestIsTempOf.
+#[test]
+fn test_is_temp_of() {
+    let dir = TempDir::new();
+    let saw = Rc::new(RefCell::new(String::new()));
+    let seen = saw.clone();
+    hooks::AFTER_TEMP.set(Some(Rc::new(move |tmp: &str| {
+        *seen.borrow_mut() = tmp.to_owned();
+        Err(jenny::Error::new("stop"))
+    })));
+    let err = write_file(&dir.join("a.json"), b"{}\n");
+    hooks::AFTER_TEMP.set(None);
+    let temp = saw.borrow().clone();
+    assert!(
+        err.is_err() && !temp.is_empty(),
+        "write_file = {err:?}, and the hook saw {temp:?}"
+    );
+    let base = jenny::fs::base(&temp);
+    let cases: [(&str, &str, bool); 8] = [
+        (&temp, "a.json", true),
+        (&base, "a.json", true),
+        (&temp, "b.json", false),
+        (&temp, "a.jso", false),
+        (".hypercase-tmp-a.json-b.json-123", "a.json", false),
+        (".hypercase-tmp-a.json-b.json-123", "a.json-b.json", true),
+        (".hypercase-tmp-a.json-", "a.json", false),
+        ("a.json", "a.json", false),
+    ];
+    for (name, file, want) in cases {
+        assert_eq!(
+            is_temp_of(name, file),
+            want,
+            "is_temp_of({name:?}, {file:?})"
+        );
     }
 }

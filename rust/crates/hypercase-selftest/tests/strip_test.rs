@@ -17,8 +17,8 @@ mod common;
 use common::*;
 use hypercase::archive::{self, InputId};
 use hypercase::internal::registry;
-use hypercase::internal::root::{CorpusRoot, parse_corpus_root, parse_pkg};
-use hypercase::toolchain::LANG;
+use hypercase::internal::root::{harness_of_file, root_harness};
+use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
 
@@ -317,12 +317,12 @@ fn test_strip_root_check_via() {
 
 /// Sets up TestStripRootCheckViaFileDisagree and
 /// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
-/// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a
-/// copy of ./b's that records its own package as its harness's directory,
-/// and parse, which ./b uses, as a file converter, where the root package,
-/// its owner, records none. One registry that says parse is a file
-/// converter is enough for strip to read the via/ as part of the marked
-/// case, and leave it. Go: viaDisputed.
+/// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a copy
+/// of ./b's that records the harness its file's name gives, and parse,
+/// which ./b uses, as a file converter, where the root package, its owner,
+/// records none. One registry that says parse is a file converter is
+/// enough for strip to read the via/ as part of the marked case, and leave
+/// it. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
@@ -331,7 +331,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         |a| mark_parse(a, variant),
     );
     s.settle(&STRIP_MODULE);
-    let b = "b/testdata/hypercase.json";
+    let b = "testdata/hypercase/rust/b.json";
     let mut g = registry::parse(&s.read(b)).unwrap_or_else(|e| panic!("{e}"));
     let i = g.converters.iter().position(|l| l.name == "parse");
     let Some(i) = i.filter(|&i| !g.converters[i].owned && !g.converters[i].file) else {
@@ -341,12 +341,12 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         );
     };
     g.converters[i].file = true;
-    let dir = jenny::fs::dir(&jenny::fs::dir(reg));
-    g.harness = parse_pkg(&dir).unwrap_or_else(|e| panic!("{e}"));
+    g.harness = harness_of_file(jenny::fs::base(reg))
+        .unwrap_or_else(|| panic!("{reg} is no registry's file"));
     s.write(
         reg,
         &g.marshal(),
-        "a copy of b's registry, recording its own package and parse as a file converter",
+        "a copy of b's registry, recording the harness its name gives and parse as a file converter",
     );
     s.edit(
         PRICES,
@@ -410,20 +410,25 @@ fn test_strip_root_check_via_file_disagree() {
     run("TestStripRootCheckViaFileDisagree", || {
         let mut s = via_disputed(
             "TestStripRootCheckViaFileDisagree",
-            "b/testdata/hypercase.json",
+            "testdata/hypercase/rust/b.json",
             false,
         );
         let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
-        let disagree = "the registries of the workspace-root corpus disagree: the registries that own or use the converter parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
+        let disagree = "disagree: the registries that own or use the converter parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
         let r = s.normal("strip-a", &[]);
-        s.fails(&r, &[disagree]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the registries of the workspace-root corpus {disagree}"
+            )],
+        );
         s.lacks(&r, &["no registry claims", "remove the gap"]);
         let before = s.snapshot();
         let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.fails(
             &r,
             &[
-                &format!("hypercase strip: {disagree}"),
+                &format!("hypercase strip: the registries of the corpus root . {disagree}"),
                 "Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/rust again.",
             ],
         );
@@ -471,7 +476,7 @@ fn test_strip_root_check_via_untested() {
     run("TestStripRootCheckViaUntested", || {
         let mut s = via_disputed(
             "TestStripRootCheckViaUntested",
-            "c/testdata/hypercase.json",
+            "testdata/hypercase/rust/c.json",
             true,
         );
         s.edit(
@@ -491,7 +496,7 @@ fn test_strip_root_check_via_untested() {
             ("variant/doubled/gaps", VIA_GAP),
         ];
         let r = s.normal("strip-a", &[]);
-        s.fails(&r, &[&untested_refusal("c/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/c.json")]);
         s.lacks(
             &r,
             &["no registry claims", "differ in file", "remove the gap"],
@@ -500,7 +505,7 @@ fn test_strip_root_check_via_untested() {
         s.fails(
             &r,
             &[&format!(
-                "c/testdata/hypercase.json is a registry, and {UNTESTED_WHY}. Nothing was removed."
+                "testdata/hypercase/rust/c.json is a registry, and {UNTESTED_WHY}. Nothing was removed."
             )],
         );
         s.has_sections(
@@ -513,7 +518,7 @@ fn test_strip_root_check_via_untested() {
         );
 
         s.remove(
-            "c/testdata/hypercase.json",
+            "testdata/hypercase/rust/c.json",
             "delete c's registry, as its failure says",
         );
         let r = s.normal("strip-a", &[]);
@@ -545,58 +550,6 @@ fn test_strip_root_check_via_untested() {
         s.passes(&r);
         let r = s.run("b", "strip-b", false, &[]);
         s.passes(&r);
-        s.done();
-    });
-}
-
-/// The workspace root's registry is stale, and records another corpus
-/// root, step09, whose archive holds the same out/nobody/… as the
-/// workspace-root corpus's. A strip at the workspace root with no -root
-/// reads that registry, and strips step09. So the root-package check's
-/// strip command names the workspace-root corpus with -root: run as
-/// printed, it strips that corpus's sections, and leaves step09's.
-#[test]
-fn test_strip_root_check_names_root() {
-    run("TestStripRootCheckNamesRoot", || {
-        let mut s = sandbox("TestStripRootCheckNamesRoot", "strip");
-        s.settle(&STRIP_MODULE);
-        let reg = "testdata/hypercase.json";
-        let step09 = format!("step09/{PRICES}");
-        let section = "out/nobody/rust/outcome";
-        let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-        g.corpus_root = must_root("step09");
-        s.write(
-            reg,
-            &g.marshal(),
-            "the workspace root's registry, recording another corpus root, step09",
-        );
-        let data = s.read(PRICES);
-        s.write(&step09, &data, "a copy of prices under step09");
-        for p in [PRICES, step09.as_str()] {
-            s.edit(
-                p,
-                "a removed test's outcome",
-                insert(section, "passed\n", "out/parse/rust/"),
-            );
-        }
-        let r = s.normal("strip-a", &[]);
-        s.fails(
-            &r,
-            &["testdata/export/prices.txtar: no registry claims out/nobody/rust/outcome: no rust test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip "],
-        );
-        let args = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
-        if archive::parse(&s.read(PRICES)).section(section).is_some() {
-            let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
-            s.error(format!(
-                "the printed strip left {section} in {PRICES}:\n{text}"
-            ));
-        }
-        if archive::parse(&s.read(&step09)).section(section).is_none() {
-            let text = String::from_utf8_lossy(&s.read(&step09)).into_owned();
-            s.error(format!("the printed strip removed {section} from {step09}, under the corpus root the registry records:\n{text}"));
-        }
         s.done();
     });
 }
@@ -989,7 +942,7 @@ fn test_update_links() {
     run("TestUpdateLinks", || {
         let mut s = sandbox("TestUpdateLinks", "strip");
         s.settle(&STRIP_MODULE);
-        let reg = "testdata/hypercase.json";
+        let reg = "testdata/hypercase/rust/..json";
         let (settled, settled_reg) = (s.read(PRICES), s.read(reg));
         let (mut stale_a, mut stale_b) = (archive::parse(&settled), archive::parse(&settled));
         r#move("out/parse/rust/outcome", "out/import/rust/")(&mut stale_a);
@@ -1073,28 +1026,28 @@ fn test_update_links() {
     });
 }
 
-/// A registry in a package with no tests, c, records another corpus root,
-/// testdata/export, a corpus's directory of the workspace-root corpus. The
+/// testdata/export, a corpus's directory of the workspace-root corpus, is
+/// a corpus root too, with a testdata/hypercase/ of its own. The
 /// root-package check leaves that directory to that root's check, which no
 /// package runs, but a run refuses a symbolic link in a corpus's directory
 /// it reads, so a normal run fails on one in place of an archive there.
-/// The update's walk skips no other corpus root, so the update refuses the
-/// link too and writes nothing, where it would write the archive in the
-/// link's place.
+/// The update's walk passes over no other corpus root, so the update
+/// refuses the link too and writes nothing, where it would write the
+/// archive in the link's place.
 #[test]
 fn test_update_link_other_root() {
     run("TestUpdateLinkOtherRoot", || {
         let mut s = sandbox("TestUpdateLinkOtherRoot", "strip");
         s.settle(&STRIP_MODULE);
         let other = registry::Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("testdata/export"),
+            harness: root_harness(),
+            test_files: TEST_FILES.rust.iter().map(|p| p.to_string()).collect(),
             ..registry::Registry::default()
         };
         s.write(
-            "c/testdata/hypercase.json",
+            "testdata/export/testdata/hypercase/rust/..json",
             &other.marshal(),
-            "a registry of another corpus root, testdata/export, in a package with no tests",
+            "a registry of testdata/export's own harness, which has no tests, so testdata/export is a corpus root",
         );
         s.edit(
             PRICES,
@@ -1130,15 +1083,15 @@ fn test_update_link_other_root() {
     });
 }
 
-/// The update's walk skips no other corpus root, so it refuses a symbolic
-/// link inside a nested corpus root's directory, outside that root's own
-/// testdata/, where no normal run reports one: the workspace-root corpus's
-/// check leaves the directory to that root's check, which reads only its
-/// testdata/. That is strict on purpose. The walk can't tell a corpus root
-/// a package checks from one a stray registry records, where it would miss
-/// a link a write goes through (TestUpdateLinkOtherRoot), so it skips
-/// neither. The nested root's own update walks only its testdata/, and
-/// passes.
+/// The update's walk passes over no other corpus root, so it refuses a
+/// symbolic link inside a nested corpus root's directory, outside that
+/// root's own testdata/, where no normal run reports one: the
+/// workspace-root corpus's check leaves the directory to that root's
+/// check, which reads only its testdata/. That is strict on purpose. The
+/// walk doesn't tell a corpus root a package checks from a corpus's
+/// directory that is a corpus root too, where it would miss a link a write
+/// goes through (TestUpdateLinkOtherRoot), so it passes over neither. The
+/// nested root's own update walks only its testdata/, and passes.
 #[test]
 fn test_update_link_inner_root() {
     run("TestUpdateLinkInnerRoot", || {
@@ -1273,9 +1226,4 @@ fn test_go_mod_in_corpus_dir() {
         s.unchanged(&before);
         s.done();
     });
-}
-
-/// The corpus root `s`, which the test states. Go: mustRoot.
-fn must_root(s: &str) -> CorpusRoot {
-    parse_corpus_root(s).expect("the test states a corpus root")
 }

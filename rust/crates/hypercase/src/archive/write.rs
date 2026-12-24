@@ -17,6 +17,18 @@ pub fn is_temp(name: &str) -> bool {
     jenny::fs::base(name).starts_with(TEMP_PREFIX)
 }
 
+/// Whether a file name is that of a temp file a write of the file named
+/// `file` creates beside it: its name is `file`'s, with the temp prefix
+/// before and a random number after. A temp file of another file in the
+/// same directory is none of `file`'s, whatever its name. Go: IsTempOf.
+pub fn is_temp_of(name: &str, file: &str) -> bool {
+    jenny::fs::base(name)
+        .strip_prefix(TEMP_PREFIX)
+        .and_then(|r| r.strip_prefix(file))
+        .and_then(|r| r.strip_prefix('-'))
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Writes `data` to the named file through a temp file in the same
 /// directory, synced and renamed over it, so a reader sees the old file or
 /// the new one, never part of one. The file keeps its mode; a new one is

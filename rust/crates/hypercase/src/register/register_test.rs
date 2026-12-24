@@ -219,8 +219,12 @@ fn suites() {
         || vec![suite::<View>("raw").into()],
     );
     refused(
-        "the suite raw names the corpus checks, a name reserved for the findings of corpus checks. Name another directory.",
+        "the suite raw names the corpus checks, a name reserved for corpus checks' findings. Name another directory.",
         || vec![suite::<View>("raw").raw(Name::new("checks")).into()],
+    );
+    refused(
+        "the suite raw names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.",
+        || vec![suite::<View>("raw").raw(Name::new("hypercase")).into()],
     );
     let corpus_of_type = format!(
         "the suite raw names the Corpus sheet, and the corpus type {SHEET} declares that directory. An archive's directory gives its type: make the suite consume {SHEET}, or a stage it reaches, and remove Corpus."
@@ -452,12 +456,26 @@ fn a_value_converter_to_a_corpus_type() {
 fn corpus_types() {
     refused(
         &format!(
-            "the corpus type {SHEET} declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."
+            "the corpus type {SHEET} declares the directory checks, a name reserved for corpus checks' findings. Name another directory."
         ),
         || {
             vec![
                 Type::<Sheet> {
                     dir: Name::new("checks"),
+                    ..sheet_type()
+                }
+                .into(),
+            ]
+        },
+    );
+    refused(
+        &format!(
+            "the corpus type {SHEET} declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory."
+        ),
+        || {
+            vec![
+                Type::<Sheet> {
+                    dir: Name::new("hypercase"),
                     ..sheet_type()
                 }
                 .into(),
@@ -574,10 +592,10 @@ fn options_and_checks() {
         "Register was given hypercase.Root a second time, with \"/b\". A package has one corpus root; pass it once.",
         || vec![root("a").into(), root("/b").into()],
     );
-    for bad in ["/abs", "../up", "a/", ""] {
+    for bad in ["/abs", "a/", "", "./a", "a/../b"] {
         refused(
             &format!(
-                "hypercase.Root was given {bad:?}, which is not a slash path relative to the workspace root, such as walkthrough/step05. Pass the corpus root's path."
+                "hypercase.Root was given {bad:?}, which is not a clean slash path relative to the workspace root, such as walkthrough/step05, or .. for the directory above it. Pass the corpus root's path."
             ),
             || vec![root(bad).into()],
         );

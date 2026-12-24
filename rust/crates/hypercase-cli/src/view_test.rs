@@ -26,7 +26,7 @@ use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, fails, golden, hypercase, mapped, module,
-    module_registry, ok, reg_at, revisions, temp_dir, with_tests,
+    module_registry, ok, reg_at, reg_path, revisions, temp_dir, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -85,7 +85,9 @@ pub(crate) fn toy() -> Repo {
                 .go
                 .iter()
                 .any(|t| jenny::fs::r#match(t, &name).unwrap_or(false))
-                || (name == registry::NAME && base_name(&dir) == "testdata")
+                || (name.ends_with(".json")
+                    && base_name(dir_name(&dir)) == archive::REGISTRIES_DIR
+                    && base_name(dir_name(dir_name(&dir))) == "testdata")
                 || (name.ends_with(".txtar") && base_name(dir_name(&dir)) == "testdata")
                 || (name.ends_with(".txt") && base_name(&dir) == "checks")
             {
@@ -425,8 +427,9 @@ fn test_view_output_under_via() {
 }
 
 /// Go: TestViewRoot. The view finds the corpus root as the report does:
-/// --root, relative to the current directory, or the one the registry of
-/// the package in it records.
+/// --root, relative to the current directory, or the nearest directory,
+/// from the current one upward, with a testdata/hypercase/ of its own.
+/// With none, it asks for --root.
 #[test]
 fn test_view_root() {
     let g = toy();
@@ -447,7 +450,7 @@ fn test_view_root() {
         1,
         &["view"],
         &[
-            "hypercase view: no registry records the corpus root . at the working tree.\nName the corpus root with --root",
+            "hypercase view: no directory, from . upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n",
         ],
     );
 }
@@ -533,9 +536,9 @@ fn test_view_usage() {
         &["view"],
         &["hypercase view: git rev-parse: fatal: not a git repository"],
     );
-    let registry_of = |format: i64| format!("{{\"format\": {format}, \"corpusRoot\": \".\"}}\n");
+    let registry_of = |format: i64| format!("{{\"format\": {format}, \"harness\": \".\"}}\n");
     g.write(&files(&[(
-        "step11/testdata/hypercase.json",
+        &format!("step11/{}", reg_path(".")),
         &registry_of(registry::FORMAT + 1),
     )]));
     fails(
@@ -544,7 +547,7 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: step11/testdata/hypercase.json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
+            "hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
             registry::FORMAT + 1,
             registry::FORMAT,
             WORKSPACE.rust,
@@ -553,7 +556,7 @@ fn test_view_usage() {
     );
     let older = toy();
     older.write(&files(&[(
-        "step11/testdata/hypercase.json",
+        &format!("step11/{}", reg_path(".")),
         &registry_of(registry::FORMAT - 1),
     )]));
     fails(
@@ -562,7 +565,7 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: step11/testdata/hypercase.json at the working tree has registry format {}, and this hypercase reads format {}.\n",
+            "hypercase view: step11/testdata/hypercase/go/..json at the working tree has registry format {}, and this hypercase reads format {}.\n",
             registry::FORMAT - 1,
             registry::FORMAT
         )],
@@ -596,11 +599,11 @@ fn test_view_usage() {
 /// Go: TestViewCorpusDirRefused. A registry that names a corpus's directory
 /// registration refuses, as a suite's corpus or a corpus type's directory,
 /// can't be read, and the view says so, though an archive is there for it
-/// to show.
+/// to show. The names checks and hypercase are reserved.
 #[test]
 fn test_view_corpus_dir_refused() {
     type Edit = fn(&mut Registry, &str);
-    let table: [(&str, Edit, &str); 3] = [
+    let table: [(&str, Edit, &str); 4] = [
         (
             "Sheet",
             |r, dir| {
@@ -636,18 +639,34 @@ fn test_view_corpus_dir_refused() {
             },
             r#"the corpus type example.com/m.Sheet declares the directory "checks", where"#,
         ),
+        (
+            "hypercase",
+            |r, dir| {
+                r.types = vec![corpus_type(
+                    dir,
+                    "A sheet.",
+                    "example.com/m.Sheet",
+                    Vec::new(),
+                )]
+            },
+            r#"the corpus type example.com/m.Sheet declares the directory "hypercase", where"#,
+        ),
     ];
     for (dir, edit, want) in table {
         let mut reg = module_registry();
         edit(&mut reg, dir);
         let mut tree = BTreeMap::from([
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-            ("testdata/hypercase.json".to_owned(), reg_at(".", &reg)),
-            (
+            (reg_path("."), reg_at(".", &reg)),
+        ]);
+        // testdata/hypercase/ is the registries' directory, where no
+        // archive is.
+        if dir != archive::REGISTRIES_DIR {
+            tree.insert(
                 format!("testdata/{dir}/x.txtar"),
                 "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n".to_owned(),
-            ),
-        ]);
+            );
+        }
         with_tests(&mut tree, ".");
         let g = Repo::new();
         g.write(&tree);
@@ -657,7 +676,7 @@ fn test_view_corpus_dir_refused() {
             1,
             &["view"],
             &[&format!(
-                "hypercase view: testdata/hypercase.json at the working tree can't be read: {want}"
+                "hypercase view: testdata/hypercase/go/..json at the working tree can't be read: {want}"
             )],
         );
     }
@@ -784,7 +803,7 @@ fn odd_module() -> Repo {
             "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
         ),
     ]);
-    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_at(".", &reg));
     let binary = found
         .remove("testdata/sheet/binary.txtar")
         .expect("module writes binary");
@@ -955,9 +974,9 @@ fn test_view_one_type_two_corpora() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_at(".", &reg));
     with_tests(&mut found, "b");
-    found.insert("b/testdata/hypercase.json".to_owned(), reg_at("b", &other));
+    found.insert(reg_path("b"), reg_at("b", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n"),
@@ -1456,8 +1475,8 @@ fn test_view_lock_file() {
 
 /// Go has no counterpart. The view of a workspace that is a Go module too,
 /// by [`go_module`], takes Go's registry as any other: Go's test file
-/// matches its patterns, so it is no stale registry, and its corpus root
-/// is the workspace root's. The view shows its package, and no problem.
+/// matches its patterns, so it is no stale registry. The view shows its
+/// package, and no problem.
 #[test]
 fn test_view_go_module() {
     let g = Repo::new();
@@ -1468,7 +1487,7 @@ fn test_view_go_module() {
         .iter()
         .map(|p| (p.dir.as_str(), p.registry.as_str()))
         .collect();
-    let want = [(".", "testdata/hypercase.json")];
+    let want = [(".", "testdata/hypercase/go/..json")];
     assert!(
         got == want && m.problems.is_empty(),
         "the view shows the packages {got:?}, with the problems {:?}; want {want:?}, and none",
@@ -1540,9 +1559,9 @@ fn test_view_used_converter() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n",
     )]);
-    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
+    found.insert(reg_path("."), reg_at(".", &reg));
     with_tests(&mut found, "b");
-    found.insert("b/testdata/hypercase.json".to_owned(), reg_at("b", &other));
+    found.insert(reg_path("b"), reg_at("b", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped(
@@ -1673,12 +1692,12 @@ fn test_view_unowned_converter_no_corpus() {
     let g = toy();
     let mut edits = BTreeMap::new();
     for p in [
-        "step11/testdata/hypercase.json",
-        "step11/cli/testdata/hypercase.json",
-        "step11/format/testdata/hypercase.json",
+        format!("step11/{}", reg_path(".")),
+        format!("step11/{}", reg_path("cli")),
+        format!("step11/{}", reg_path("format")),
     ] {
         let mut reg: serde_json::Value =
-            serde_json::from_str(&toy_file(p)).unwrap_or_else(|err| panic!("{p}: {err}"));
+            serde_json::from_str(&toy_file(&p)).unwrap_or_else(|err| panic!("{p}: {err}"));
         let mut found = false;
         let converters = reg["converters"]
             .as_array_mut()
@@ -1692,7 +1711,7 @@ fn test_view_unowned_converter_no_corpus() {
             }
         }
         assert!(found, "{p} lists no converter import");
-        edits.insert(p.to_owned(), serde_json::to_string(&reg).expect("JSON"));
+        edits.insert(p, serde_json::to_string(&reg).expect("JSON"));
     }
     g.write(&edits);
     let m = model(&g, "step11", &[]);

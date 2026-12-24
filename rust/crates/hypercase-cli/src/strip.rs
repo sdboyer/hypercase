@@ -6,12 +6,9 @@ use std::io::Write;
 
 use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, valid_name};
 use hypercase::internal::registry;
-use hypercase::internal::root::{CorpusRoot, NestedError, Pkg, UnwalkedError, parse_corpus_root};
 use hypercase::internal::{osfs, root, shell, walk};
 use hypercase::strip::{self, Selection};
-use hypercase::toolchain::{
-    NAMED_WORKSPACE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, WORKSPACE,
-};
+use hypercase::toolchain::{ROOT, TEST_COMMAND, WORKSPACE};
 use jenny::Error;
 use jenny::fs::{FileMode, is_abs, join};
 
@@ -112,8 +109,9 @@ pub(crate) struct Stripped {
     pub(crate) problem: bool,
 }
 
-/// A registry that records the corpus root being stripped, and its
-/// package's findings directory. Go: ownRegistry.
+/// A registry of the corpus root being stripped, in its
+/// `testdata/hypercase/`, and its harness's findings directory. Go:
+/// ownRegistry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct OwnRegistry {
     pub(crate) path: String,
@@ -158,11 +156,8 @@ pub(crate) fn strip_root(
         }
     };
     // The testdata/ strip reads first, --root's or else the current
-    // directory's, where it finds the registry that records the corpus
-    // root: a symbolic link there fails strip before it reads anything
-    // through it. With --root, the current directory's is a package's
-    // testdata/ like any other, which strip reads for its registry, through
-    // a link too.
+    // directory's, where it looks for the corpus root's registries: a
+    // symbolic link there fails strip before it reads anything through it.
     let mut first = dir.clone();
     if !given.is_empty() {
         first = given.to_owned();
@@ -175,21 +170,10 @@ pub(crate) fn strip_root(
         let (reason, it) = walk::link_reason(&link, std::slice::from_ref(&link), &|p| {
             root::rel(&first, p)
         });
-        // Run again with no --root inside a workspace, away from its root,
-        // strip finds the corpus root only by a registry in testdata/,
-        // which the fix may leave out. Outside a workspace, a registry is
-        // no help, and strip run again says what is.
-        let mut more = String::new();
-        if given.is_empty() && root::workspace(&dir).is_ok_and(|m| m != dir) {
-            more = format!(
-                " If the current directory then holds no registry, testdata/{}, name the corpus root with --root, relative to the current directory or by an absolute path.",
-                registry::NAME
-            );
-        }
         return fail(
             stderr,
             format!(
-                "{reason}. Nothing was removed.\n{}, then run {} again.{more}",
+                "{reason}. Nothing was removed.\n{}, then run {} again.",
                 link_fix(it),
                 rerun(&dir, &first, !given.is_empty(), sel)
             ),
@@ -199,8 +183,8 @@ pub(crate) fn strip_root(
         Ok(c) => c,
         Err(err) => return fail(stderr, err.to_string()),
     };
-    // A symbolic link in place of the corpus root's testdata/, which the
-    // registry read first may name, is refused below, whatever it names.
+    // A symbolic link in place of the corpus root's testdata/ is refused
+    // below.
     let td = root::testdata_in(&corpus_root);
     let td_info = match osfs::lstat(&td) {
         Ok(fi) if fi.is_dir() || is_link(fi.mode()) => fi,
@@ -213,37 +197,14 @@ pub(crate) fn strip_root(
             );
         }
     };
-    let module = match root::workspace(&corpus_root) {
-        Ok(m) => m,
-        Err(err) => {
-            return fail(
-                stderr,
-                format!(
-                    "finding the {} of {corpus_root} failed: {err}.\nName a corpus root inside a {} with --root, relative to the current directory or by an absolute path.",
-                    ROOT.rust, NAMED_WORKSPACE.rust
-                ),
-            );
-        }
-    };
-    // corpus_root is below module, which root::workspace found from it, so
-    // its path from there is a corpus root.
-    let root_rel = match parse_corpus_root(&root::rel(&module, &corpus_root)) {
-        Ok(c) => c,
-        Err(err) => return fail(stderr, err.to_string()),
-    };
-    let root_name = if root_rel == CorpusRoot::workspace_root() {
-        format!("the {} corpus", ROOT_MODIFIER.rust)
-    } else {
-        format!("the corpus root {root_rel}")
-    };
+    let root_name = format!("the corpus root {}", root::rel(&dir, &corpus_root));
     let rel = |p: &str| root::rel(&corpus_root, p);
     // A line that says to run strip again names the root with --root,
-    // unless strip run again from dir with no --root finds the same root
-    // whether or not this run removes the registry there: dir is the
-    // workspace root, the corpus root the workspace-root corpus, and the
-    // registry there, if any, records it.
+    // unless strip run again from dir with no --root finds the same root.
+    // Strip removes registries, and leaves the directories they were in,
+    // so it finds the same root after this run as before it.
     let bare = find_corpus_root(&dir, "");
-    let named = dir != module || corpus_root != module || !bare.is_ok_and(|b| b == corpus_root);
+    let named = !bare.is_ok_and(|b| b == corpus_root);
     let again = rerun(&dir, &corpus_root, named, sel);
     if is_link(td_info.mode()) {
         let (reason, it) = walk::link_reason(&td, std::slice::from_ref(&td), &rel);
@@ -256,22 +217,31 @@ pub(crate) fn strip_root(
         );
     }
 
-    // The registries, read before anything is removed: those that record
-    // the corpus root, merged, and the corpus roots the others record. A
-    // registry the set can't take fails strip, since strip can't tell which
-    // corpus root it records, or which of the tests it registers are file
-    // converters, and so do registries that disagree.
-    let d = match registry::read_declared(&osfs::dir_fs(&module), &root_rel) {
+    // The corpus root's registries, read and merged before anything is
+    // removed. A file the set can't take fails strip, since strip can't
+    // tell which of the tests it registers are file converters, and so do
+    // registries that disagree.
+    let (top, root_rel) = match root::on_disk(&corpus_root) {
+        Ok(found) => found,
+        Err(err) => {
+            return fail(
+                stderr,
+                format!(
+                    "finding the corpus root {corpus_root} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again."
+                ),
+            );
+        }
+    };
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &root_rel) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let lines: Vec<String> = errs
                 .iter()
-                .map(|e| {
-                    let p = rel(&join(&[module.as_str(), &e.path()]));
-                    match e.why {
-                        registry::Refusal::Stale(_) => format!("{p} is a registry, and {}.", e.why),
-                        _ => format!("{p} can't be read as a registry: {}.", e.why),
+                .map(|e| match e.why {
+                    registry::Refusal::Stale(_) => {
+                        format!("{} is a registry, and {}.", e.path, e.why)
                     }
+                    _ => format!("{} can't be read as a registry: {}.", e.path, e.why),
                 })
                 .collect();
             return fail(
@@ -294,33 +264,28 @@ pub(crate) fn strip_root(
             return fail(
                 stderr,
                 format!(
-                    "finding the {} registries failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
-                    ROOT_POSSESSIVE.rust
+                    "reading the registries of {root_name} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again."
                 ),
             );
         }
     };
+    let on_disk = |p: &str| join(&[corpus_root.as_str(), p]);
     let mut own: Vec<OwnRegistry> = Vec::new();
-    let others: BTreeSet<String> = d
-        .others
-        .iter()
-        .map(|c| join(&[module.as_str(), c.as_str()]))
-        .collect();
     for g in &d.regs {
         own.push(OwnRegistry {
-            path: join(&[module.as_str(), &g.path()]),
-            findings: join(&[module.as_str(), &g.package.findings()]),
+            path: on_disk(&g.path()),
+            findings: on_disk(&g.package.findings()),
         });
     }
 
     // The archives: the inputs of each corpus the registries declare, as
     // walk::inputs lists them, and every other *.txtar under the root's
-    // testdata/, as the root-package check walks it, past nested
-    // workspaces and other corpus roots, in the walk's order. A symbolic
-    // link under testdata/ fails strip, and so does an entry of a corpus's
-    // directory that is no input.
+    // testdata/, as the root-package check walks it, past its registries
+    // and other corpus roots, in the walk's order. A symbolic link under
+    // testdata/ fails strip, and so does an entry of a corpus's directory
+    // that is no input.
     let declared: BTreeSet<String> = d.corpora.iter().map(|c| c.dir.clone()).collect();
-    let (mut paths, links, err) = walk::archives_outside(&td, &others, &declared);
+    let (mut paths, links, err) = walk::archives_outside(&td, &declared);
     if let Some(err) = err {
         return fail(
             stderr,
@@ -340,21 +305,19 @@ pub(crate) fn strip_root(
             ),
         );
     }
-    let on_disk = |p: &str| join(&[module.as_str(), p]);
     for corpus in &declared {
-        let dir = root_rel.corpus(corpus);
-        match walk::inputs(&walk::OsDir(&module), &dir, false) {
+        let dir = root::corpus(corpus);
+        match walk::inputs(&walk::OsDir(&corpus_root), &dir, false) {
             Ok(inputs) => paths.extend(inputs.iter().map(|input| on_disk(&input.path))),
             Err(err) => {
                 let msg = match err.find::<walk::EntryError>() {
                     Some(e) => format!(
                         "{}. Nothing was removed.\n{}, then run {again} again.",
-                        e.what(&rel(&on_disk(&e.path))),
+                        e.what(&e.path),
                         e.fix
                     ),
                     None => format!(
-                        "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
-                        rel(&on_disk(&dir))
+                        "reading {dir} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again."
                     ),
                 };
                 return fail(stderr, msg);
@@ -455,7 +418,7 @@ pub(crate) fn strip_root(
         }
     }
     if sel.test.is_zero() && sel.perturbation.is_base() {
-        // A registry goes only once its package's findings files have, so
+        // A registry goes only once its harness's findings files have, so
         // that a strip run again finds those left, and only once no
         // *.txtar file is left as it was, so that a strip run again, once
         // it is fixed, moved into a corpus's directory or deleted, reads
@@ -536,7 +499,7 @@ pub(crate) fn strip_root(
     } else {
         let _ = writeln!(
             stdout,
-            "Next, run the project's update over the whole {}, at its root, and again until it changes nothing: no registry records {root_name}, so strip can't name its update variable.",
+            "Next, run the project's update over the whole {}, at its root, and again until it changes nothing: no registry of {root_name} records the update variable, so strip can't name it.",
             WORKSPACE.rust
         );
     }
@@ -562,17 +525,10 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
     cmd.join(" ")
 }
 
-/// The corpus root, from `dir`, an absolute path: `given`, relative to `dir`;
-/// or else the one that the registry of the package in `dir` records; or else,
-/// when `dir` is the workspace root, the workspace root. A directory the
-/// walk of every reader doesn't go into has no registry a reader reads:
-/// strip says so of a registry file there. A registry that records another
-/// harness than `dir` is a nested project's, or a copy, and strip leaves it
-/// out, as the walk does. Anywhere else with no registry, strip can't tell
-/// the package's corpus root, and asks for `--root`. A registry's corpus root
-/// inside another workspace, one nested in the package's, is refused, by
-/// [`CorpusRoot::within`]: strip reads a corpus root's registries in its own
-/// workspace, and the package's is another. Go: findCorpusRoot.
+/// The corpus root, from `dir`, an absolute path: `given`, relative to
+/// `dir`; or else the nearest directory, from `dir` upward, with a
+/// `testdata/hypercase/` of its own, as every command finds it. Go:
+/// findCorpusRoot.
 pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> {
     if !given.is_empty() {
         let mut p = given.to_owned();
@@ -586,99 +542,16 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         }
         return Ok(p);
     }
-    let module = root::workspace(dir).map_err(|err| {
-        Error::new(format!(
-            "finding the {} failed: {err}.\nRun strip inside a {}, or name the corpus root with --root, relative to the current directory or by an absolute path.",
-            ROOT.rust, NAMED_WORKSPACE.rust
-        ))
-    })?;
-    let mod_fs = osfs::dir_fs(&module);
-    let (pkg, p, read) = match root::walked(&root::rel(&module, dir)) {
-        Ok(pkg) => {
-            let p = join(&[module.as_str(), &registry::path_of(&pkg)]);
-            let read = osfs::read_file(&p);
-            (pkg, p, Some(read))
-        }
-        Err(err) => {
-            let Some(unwalked) = err.find::<UnwalkedError>() else {
-                return Err(err);
-            };
-            let (stray, ok) = registry::stray(&mod_fs, unwalked);
-            match ok {
-                Err(serr) => {
-                    return Err(Error::new(format!(
-                        "reading {} failed: {serr}, so strip can't tell whether it is a registry.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.",
-                        root::rel(dir, &join(&[module.as_str(), &stray]))
-                    )));
-                }
-                Ok(true) => {
-                    return Err(Error::new(format!(
-                        "{unwalked}, so the current directory is no package's, and testdata/{} in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
-                        registry::NAME,
-                        ROOT.rust
-                    )));
-                }
-                Ok(false) => (Pkg::default(), String::new(), None),
-            }
-        }
-    };
-    // A directory the walk doesn't go into has no registry to read.
-    let data = match read {
-        Some(Ok(data)) => data,
-        Some(Err(err)) if !err.is_not_exist() => {
-            return Err(Error::new(format!(
-                "reading {} failed: {err}, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.",
-                root::rel(dir, &p)
-            )));
-        }
-        _ if dir == module => return Ok(module),
-        _ => {
-            return Err(Error::new(format!(
-                "the current directory holds no registry, testdata/{}, to say which corpus root its package's tests read, and it isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
-                registry::NAME,
-                ROOT.rust,
-                root::rel(dir, &module),
-                ROOT_MODIFIER.rust,
-                ROOT.rust
-            )));
-        }
-    };
-    let h = registry::peek(&data).map_err(|err| {
-        Error::new(format!(
-            "{} can't be read as a registry: {err}, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.",
-            root::rel(dir, &p)
-        ))
-    })?;
-    if !h.at(&pkg) {
-        if dir == module {
-            return Ok(module);
-        }
-        return Err(Error::new(format!(
-            "{} records the harness {}, and not {}, the current directory, so it is a nested project's registry, or a copy, which strip leaves out, and the current directory isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
-            root::rel(dir, &p),
-            h.harness.dir(),
-            pkg.dir(),
-            ROOT.rust,
-            root::rel(dir, &module),
-            ROOT_MODIFIER.rust,
-            ROOT.rust
-        )));
+    match root::corpus_root_of(dir) {
+        Err(err) => Err(Error::new(format!(
+            "finding the corpus root failed: {err}.\nName the corpus root with --root, relative to the current directory or by an absolute path."
+        ))),
+        Ok(None) => Err(Error::new(format!(
+            "no directory, from the current one upward, has a {}/ of its own, the directory of a corpus root's registries.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.",
+            root::REGISTRIES
+        ))),
+        Ok(Some(c)) => Ok(c),
     }
-    if let Err(err) = h.corpus_root.within(&mod_fs)
-        && let Some(nested) = err.find::<NestedError>()
-    {
-        let m = join(&[module.as_str(), &nested.nested]);
-        let w = WORKSPACE.rust;
-        return Err(Error::new(format!(
-            "{} records the corpus root {}, which lies inside the {w} at {}, and not in the {w} at {}, the package's.\nMove the corpus root out of the {w} at {}, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that {w}.",
-            root::rel(dir, &p),
-            h.corpus_root,
-            root::rel(dir, &m),
-            root::rel(dir, &module),
-            root::rel(dir, &m)
-        )));
-    }
-    Ok(join(&[module.as_str(), h.corpus_root.as_str()]))
 }
 
 /// Whether `sel` selects a section of an archive of the corpus root that
@@ -751,9 +624,9 @@ pub(crate) fn what(sel: &Selection) -> String {
     format!("{}… or {}…", input.out_dir(c), input.via_dir(c))
 }
 
-/// The findings files in `dir`, a package's findings directory,
+/// The findings files in `dir`, a harness's findings directory,
 /// `testdata/checks/`: each regular file whose name is a check's, under the
-/// naming rule, then `.txt`. A package with no `testdata/checks/` has none.
+/// naming rule, then `.txt`. A harness with no `testdata/checks/` has none.
 /// Go: findings, which returns the files of the entries read before an
 /// error with the error; [`osfs::read_dir`] returns no entries with its
 /// error, so this returns the error alone.

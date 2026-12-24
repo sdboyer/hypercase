@@ -84,13 +84,6 @@ pub const WORKSPACE: Fact = Fact {
     rust: "workspace",
 };
 
-/// [`WORKSPACE`] with its toolchain's name, as in a corpus root inside a
-/// Cargo workspace. Like [`WORKSPACE`], no transcript of Go's names it.
-pub const NAMED_WORKSPACE: Fact = Fact {
-    go: "Go module",
-    rust: "Cargo workspace",
-};
-
 /// The patterns of a package's test files, relative to its directory, in
 /// the syntax of Go's path.Match, as a run's registry records them, so
 /// that a reader, which knows no toolchain, tells a stale registry, none
@@ -151,6 +144,15 @@ pub const NESTED_WHY: Fact = Fact {
 pub const OWN_ROOT: Fact = Fact {
     go: "a module of its own, with a go.mod",
     rust: "a workspace of its own, with a workspace table in its Cargo.toml",
+};
+
+/// Why a run from a download of a project's code finds no corpus root
+/// outside what was downloaded, as a refusal of a run that can't find its
+/// corpus root tells a person: a module download has no files outside its
+/// module, and a package Cargo downloads has none outside its package.
+pub const DOWNLOAD: Fact = Fact {
+    go: "A module download has no files outside its module, so a run from one finds no corpus root outside it.",
+    rust: "A package download has no files outside its package, so a run from one finds no corpus root outside it.",
 };
 
 /// The command, run at the root, that runs every test of the workspace.

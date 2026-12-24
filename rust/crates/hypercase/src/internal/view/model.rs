@@ -131,7 +131,7 @@ pub struct Segment {
     pub url: String,
 }
 
-/// A package whose registry records the corpus root.
+/// A harness with a registry under the corpus root. Go: Package.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Package {

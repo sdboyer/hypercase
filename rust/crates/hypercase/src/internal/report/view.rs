@@ -3,12 +3,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use jenny::fs::Fs;
+
 use super::links::{Linker, Text};
 use super::load::{
-    CaseKey, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadSet, load, read_registries,
+    CaseKey, InputKey, RefusedEntry, Revision, Snapshot, UnreadSet, load, read_registries,
     registered, unlisted_base, unread_base,
 };
-use super::report::{Located, corpus_root, locate};
+use super::report::{Located, corpus_root, locate, registries_of};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{
     FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
@@ -16,7 +18,7 @@ use crate::archive::{
 };
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry::{self, RAW_INPUT};
-use crate::internal::root::Pkg;
+use crate::internal::root::Harness;
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
 
 #[cfg(test)]
@@ -61,7 +63,7 @@ enum RevTree {
 impl RevTree {
     /// The tree, as [`corpus_root`], [`locate`] and [`read_registries`]
     /// read it.
-    fn sub_fs(&self) -> &dyn SubFs {
+    fn fs(&self) -> &dyn Fs {
         match self {
             RevTree::Commit(tree) => tree,
             RevTree::Work(tree) => tree,
@@ -130,7 +132,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     };
     revs.push(rev.clone());
     trees.push(tree);
-    let fss: Vec<&dyn SubFs> = trees.iter().map(RevTree::sub_fs).collect();
+    let fss: Vec<&dyn Fs> = trees.iter().map(RevTree::fs).collect();
     let root = corpus_root(VIEW_COMMAND, &opts.root, repo.prefix(), &revs, &fss)?;
     let mut head = revs.len() - 1;
     let mut regs: Vec<registry::Declared> =
@@ -138,7 +140,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
     let mut unread: Option<UnreadSet> = None;
     for i in 0..revs.len() {
-        locs[i] = locate(fss[i], &revs[i], &root)?;
+        locs[i] = locate(fss[i], &root);
         if !locs[i].ok {
             continue;
         }
@@ -150,17 +152,20 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             Err(err) => return Err(err),
         }
     }
-    const ADVICE: &str = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it";
-    let shown = String::from_utf8_lossy(&root);
+    const ADVICE: &str = "Name a corpus root with --root, relative to the current directory, or run the view inside one";
     if !registered(&regs[head]) {
         if head > 0 && (registered(&regs[0]) || unread.is_some()) {
             return Err(jenny::Error::new(format!(
-                "no registry records the corpus root {shown} at {}, though some do at {}, and the view shows the corpus at {}.\n{ADVICE}",
-                rev.name, revs[0].name, rev.name
+                "no registry is in {} at {}, though some are at {}, and the view shows the corpus at {}.\n{ADVICE}",
+                registries_of(&root),
+                rev.name,
+                revs[0].name,
+                rev.name
             )));
         }
         return Err(jenny::Error::new(format!(
-            "no registry records the corpus root {shown} at {}.\n{ADVICE}",
+            "no registry is in {} at {}.\n{ADVICE}",
+            registries_of(&root),
             rev.name
         )));
     }
@@ -414,7 +419,7 @@ fn view_cross_checks(
         by_input.entry(&k.c).or_default().insert(&k.test, files);
     }
     for g in &d.regs {
-        let lang = g.registry.lang.as_str();
+        let lang = g.lang.as_str();
         let tests: Vec<String> = s
             .cases
             .keys()
@@ -504,9 +509,9 @@ fn view_flaws(
 }
 
 impl Snapshot {
-    /// The directories of packages, from the top of the repository, in
+    /// The directories of harnesses, from the top of the repository, in
     /// their order. Go: snapshot.pkgDirs.
-    fn pkg_dirs(&self, pkgs: &[Pkg]) -> Vec<String> {
+    fn pkg_dirs(&self, pkgs: &[Harness]) -> Vec<String> {
         pkgs.iter().map(|p| self.loc.at(p.dir())).collect()
     }
 }

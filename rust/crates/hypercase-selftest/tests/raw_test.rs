@@ -10,6 +10,7 @@ mod common;
 use std::panic::{self, AssertUnwindSafe};
 
 use hypercase::internal::diff;
+use hypercase::internal::root::REGISTRIES;
 use hypercase_selftest::fixtures::{
     self, FIXTURE_PACKAGES, FIXTURE_UPDATE, FixturePkg, SCRIPT_TYPE, TEMP_DIR_PREFIX, raw::raw_form,
 };
@@ -167,7 +168,7 @@ fn raw_form_pair(p: &Pair) {
     let before = typed.snapshot();
     let after = raw.snapshot();
     for (f, data) in &before {
-        if f.rsplit('/').next() == Some("hypercase.json") {
+        if format!("/{f}").contains(&format!("/{REGISTRIES}/")) {
             continue;
         }
         match after.get(f) {
@@ -212,7 +213,7 @@ fn test_raw_registry() {
         let mut s = sandbox("TestRawRegistry", "basic");
         let r = s.update("raw-echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         let r = s.normal("raw-echo", &[]);
         s.passes(&r);
         s.write(
@@ -269,7 +270,11 @@ fn test_raw_refusals() {
             ),
             (
                 "raw-checks",
-                "hypercase: the suite echo names the corpus checks, a name reserved for the findings of corpus checks. Name another directory.",
+                "hypercase: the suite echo names the corpus checks, a name reserved for corpus checks' findings. Name another directory.",
+            ),
+            (
+                "raw-hypercase",
+                "hypercase: the suite echo names the corpus hypercase, a name reserved for the corpus root's registries. Name another directory.",
             ),
             (
                 "raw-of-type",

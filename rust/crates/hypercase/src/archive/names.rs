@@ -10,7 +10,8 @@ use jenny::quote::quote;
 use super::archive::{TOP_LEVEL, cut, top_level_list};
 use super::{
     ABOUT, CHECKS_DIR, DECLINED, DELETE, FLAWS, GAPS, IN, NAME_RULE, OUT, PARAMS_TREE,
-    PERTURBATION, PROPERTIES, VARIANT, VIA, valid_corpus_dir, valid_name, valid_test_name,
+    PERTURBATION, PROPERTIES, REGISTRIES_DIR, VARIANT, VIA, valid_corpus_dir, valid_name,
+    valid_test_name,
 };
 use crate::toolchain::LANG;
 
@@ -718,7 +719,7 @@ pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
     let (name, input) = cut(rest, "/");
     if !valid_corpus_dir(corpus) || !valid_name(name) {
         return Err(grammar(format!(
-            "{} is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each {NAME_RULE}, and no corpus's directory is {CHECKS_DIR}",
+            "{} is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each {NAME_RULE}, and no corpus's directory is {CHECKS_DIR} or {REGISTRIES_DIR}",
             quote(s)
         )));
     }

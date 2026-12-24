@@ -5,11 +5,13 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, NestedError, OutsideTestError, Pkg, SkippedError, UnwalkedError, archive_file,
-    archive_name, cut_testdata, find, find_workspace, has_workspace_table, ignored, is_testdata,
-    is_workspace_dir, lock_in, package_of, packages, parse_corpus_root, parse_pkg, rel, test_files,
-    test_paths, testdata_in, walked, workspace,
+    CorpusRoot, FILE_RULE, FILE_SEP, Harness, OutsideTestError, REGISTRIES, REGISTRY_EXT,
+    SkippedError, TESTDATA, archive_file, archive_name, compare_harness, corpus, corpus_root_of,
+    cut_testdata, find_corpus_root, find_workspace, harness_of_file, has_workspace_table, ignored,
+    is_corpus_root, is_corpus_root_dir, is_testdata, lock_in, package_of, parse_corpus_root,
+    parse_harness, rel, root_harness, test_files, test_paths, testdata_in, workspace,
 };
+use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, eval, mkdir_all, write};
 use crate::toolchain::{NESTED_WHY, TEST_FILES};
@@ -44,15 +46,6 @@ fn test_workspace() {
         rel(dir.path(), &jenny::fs::join(&[&deep, "x.txtar"])),
         "a/b/c/x.txtar",
         "rel"
-    );
-    let ab = dir.join("a/b");
-    let (top, ab) = (
-        is_workspace_dir(dir.path()).expect("the workspace root's manifest read"),
-        is_workspace_dir(&ab).expect("no manifest to read"),
-    );
-    assert!(
-        top && !ab,
-        "is_workspace_dir: got {top} for the workspace root and {ab} for a directory whose Cargo.toml is a directory; want true and false"
     );
 }
 
@@ -231,13 +224,11 @@ impl jenny::fs::Fs for Unreadable {
     }
 }
 
-/// A manifest that exists and can't be read is an error for each reader
+/// A manifest that exists and can't be read is an error for the reader
 /// that asks whether its directory is a workspace's root, not a directory
-/// that is none: package_of and within fail with it, where taking it for no
-/// workspace would make a package of a nested workspace's directory and
-/// find the corpus root in the outer workspace. The readers' walk,
-/// packages, asks no such thing, so it goes past the manifest. Go has no
-/// such error, as IsModule reads no go.mod.
+/// that is none: package_of fails with it, where taking it for no
+/// workspace would make a package of a nested workspace's directory. Go
+/// has no such error, as IsModule reads no go.mod.
 #[test]
 fn test_unreadable_manifest() {
     let fsys = Unreadable {
@@ -248,127 +239,98 @@ fn test_unreadable_manifest() {
         ]),
         unreadable: &["a/n/Cargo.toml"],
     };
-    let want = "open a/n/Cargo.toml: permission denied";
-    let (pkgs, err) = packages(&fsys);
-    assert_eq!(
-        (
-            pkgs.iter().map(|p| p.dir().to_owned()).collect::<Vec<_>>(),
-            err.map(|e| e.to_string())
-        ),
-        (
-            vec![
-                ".".to_owned(),
-                "a".to_owned(),
-                "a/n".to_owned(),
-                "a/n/d".to_owned()
-            ],
-            None
-        ),
-        "packages"
-    );
     assert_eq!(
         package_of(&fsys, "a/n/d").map_err(|e| e.to_string()),
-        Err(want.to_owned()),
+        Err("open a/n/Cargo.toml: permission denied".to_owned()),
         "package_of"
     );
-    let root = parse_corpus_root("a/n/d").expect("a corpus root");
+}
+
+/// A corpus root is a directory whose `testdata/hypercase/` is a
+/// directory, whatever language's registries are in it, and a directory's
+/// corpus root is the nearest one from it upward. A directory named
+/// hypercase anywhere else marks none, nor does a file at
+/// `testdata/hypercase`. A tree with none above a directory gives none.
+/// Go: TestFindCorpusRoot.
+#[test]
+fn test_find_corpus_root() {
+    let files = [
+        ("testdata/hypercase/go/..json", ""),
+        ("a/b/c/x.txt", ""),
+        ("go/testdata/hypercase/rust/x.json", ""),
+        ("go/sheet/x.txt", ""),
+        ("go/testdata/sheet/x.txtar", ""),
+        ("empty/testdata/hypercase/.keep", ""),
+        ("empty/p/x.txt", ""),
+        ("file/testdata/hypercase", ""), // a file, which marks no corpus root
+        ("file/p/x.txt", ""),
+        ("named/hypercase/go/..json", ""), // no testdata/ above it
+        ("named/p/x.txt", ""),
+        ("deep/testdata/x/testdata/hypercase/x", ""),
+    ];
+    let fsys = map_fs(&files);
+    for (dir, want) in [
+        (".", "."),
+        ("a/b/c", "."),
+        ("go", "go"),
+        ("go/sheet", "go"),
+        ("go/testdata/sheet", "go"),
+        ("empty/p", "empty"),
+        ("file/p", "."),
+        ("named/p", "."),
+        ("deep/testdata/x", "deep/testdata/x"),
+    ] {
+        assert_eq!(
+            find_corpus_root(&fsys, dir).as_deref(),
+            Some(want),
+            "find_corpus_root({dir})"
+        );
+    }
+    for d in [".", "go", "empty", "deep/testdata/x"] {
+        assert!(is_corpus_root(&fsys, d), "is_corpus_root({d}) = false");
+    }
+    for d in ["a", "file", "named", "deep", "missing"] {
+        assert!(!is_corpus_root(&fsys, d), "is_corpus_root({d}) = true");
+    }
+    // The tree less the corpus root's registries, the first file.
+    let fsys = map_fs(&files[1..]);
     assert_eq!(
-        root.within(&fsys).map_err(|e| e.to_string()),
-        Err(want.to_owned()),
-        "within"
+        find_corpus_root(&fsys, "a/b/c"),
+        None,
+        "find_corpus_root with no corpus root above"
     );
 }
 
-/// The walk of every reader of registries goes into every directory but
-/// those named testdata, or whose names start with ., and below them,
-/// whether or not they have manifests: below target, a nested workspace and
-/// a directory whose name starts with _ too, since it knows no toolchain.
-/// walked accepts each of them, and refuses each directory packages leaves
-/// out, saying which directory the walk skips, and why. Go: TestPackages,
-/// whose directories named vendor are named target here.
+/// On disk, a directory's corpus root is the nearest one from it upward,
+/// as find_corpus_root finds it in a tree, and a directory with none above
+/// it has none. Go: TestCorpusRootOf.
 #[test]
-fn test_packages() {
-    let fsys = map_fs(&[
-        ("Cargo.toml", WORKSPACE),
-        ("a/b/x.rs", ""),
-        ("a/empty/.keep", ""),
-        ("testdata/c/x.rs", ""),
-        ("target/v/x.rs", ""),
-        (".hidden/x.rs", ""),
-        ("_skip/x.rs", ""),
-        ("a/target/x.rs", ""),
-        ("a/.x/p/x.rs", ""),
-        ("nested/Cargo.toml", WORKSPACE),
-        ("nested/p/x.rs", ""),
-        ("member/Cargo.toml", PACKAGE),
-    ]);
-    let (got, err) = packages(&fsys);
-    if let Some(err) = err {
-        panic!("{err}");
-    }
-    let dirs: Vec<&str> = got.iter().map(|p| p.dir()).collect();
-    let want = [
-        ".", "_skip", "a", "a/b", "a/empty", "a/target", "member", "nested", "nested/p", "target",
-        "target/v",
-    ];
-    assert_eq!(dirs, want, "packages");
-    for d in want {
-        match walked(d) {
-            Ok(p) if p.dir() == d => {}
-            got => panic!(
-                "walked({d}) = {:?}; want it accepted",
-                got.map_err(|e| e.to_string())
-            ),
-        }
-    }
-    let named = "it skips each directory named testdata";
-    let dot = "it skips each directory whose name starts with .";
-    for (dir, skip, why) in [
-        ("testdata", "testdata", named),
-        ("testdata/c", "testdata", named),
-        (".hidden", ".hidden", dot),
-        ("a/.x/p", "a/.x", dot),
+fn test_corpus_root_of() {
+    let dir = TempDir::new();
+    for d in [
+        "testdata/hypercase/go",
+        "a/b",
+        "go/testdata/hypercase",
+        "go/sheet",
     ] {
-        let err = walked(dir).expect_err("a refusal");
-        let ue = err.find::<UnwalkedError>();
-        assert!(
-            ue.is_some_and(|ue| ue.dir == dir && ue.skip == skip && ue.why == why),
-            "walked({dir}) = {err}; want it refused, as the walk skips {skip}: {why}"
-        );
+        mkdir_all(&dir.join(d));
     }
-    for bad in ["", "/a", "a/", "../a"] {
-        assert!(
-            walked(bad).is_err(),
-            "walked({bad:?}) accepted no slash path"
-        );
+    for (from, want) in [("a/b", "."), (".", "."), ("go/sheet", "go"), ("go", "go")] {
+        let got = corpus_root_of(&dir.join(from))
+            .unwrap_or_else(|err| panic!("corpus_root_of({from}): {err}"))
+            .unwrap_or_else(|| panic!("corpus_root_of({from}) found none"));
+        assert_eq!(eval(&got), eval(&dir.join(want)), "corpus_root_of({from})");
     }
-}
-
-/// The refusal names the directory the walk skips, and the package's, when
-/// it is below that one. Go: TestUnwalkedError.
-#[test]
-fn test_unwalked_error() {
-    for (e, want) in [
-        (
-            UnwalkedError {
-                dir: ".x".to_owned(),
-                skip: ".x".to_owned(),
-                why: "it skips each directory whose name starts with .".to_owned(),
-            },
-            "hypercase reads no registry in .x: it skips each directory whose name starts with .",
-        ),
-        (
-            UnwalkedError {
-                dir: "testdata/p".to_owned(),
-                skip: "testdata".to_owned(),
-                why: "it skips each directory named testdata".to_owned(),
-            },
-            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
-        ),
-    ] {
-        assert_eq!(e.to_string(), want);
-        assert_eq!(e.testdata(), format!("{}/testdata", e.dir), "testdata");
-    }
+    assert!(
+        is_corpus_root_dir(&dir.join("go")) && !is_corpus_root_dir(&dir.join("a")),
+        "is_corpus_root_dir: want true for go and false for a"
+    );
+    let lone = TempDir::new();
+    assert_eq!(
+        corpus_root_of(lone.path()).map_err(|e| e.to_string()),
+        Ok(None),
+        "corpus_root_of of a temp dir with no corpus root above it"
+    );
 }
 
 /// A Rust run registers only in a package where the readers' walk goes,
@@ -462,48 +424,142 @@ fn test_skipped_error() {
     }
 }
 
-/// A struct with a package directory, as a registry has one, its harness.
+/// A struct with a harness, as a registry has one.
 #[derive(Debug, Deserialize, Serialize)]
-struct WithPkg {
-    pkg: Pkg,
+struct WithHarness {
+    harness: Harness,
 }
 
-/// A package directory is a slash path from the workspace root that
-/// [`valid_path`](jenny::fs::valid_path) accepts, and nothing else is,
-/// whether parsed or decoded. It encodes as its path, and reads back as
-/// itself. Null decodes as none, as Go's decoding leaves a Pkg it reads
-/// null into. Go: TestParsePkg.
+/// A harness is a clean slash path from its corpus root, which may start
+/// with `..`, and has no `~`, and nothing else is, whether parsed or
+/// decoded. It encodes as its path, and reads back as itself. Its
+/// registry's file is named by its path, each `/` written `~`, then
+/// `.json`, and the name reads back as the harness; a name that is no
+/// harness's file reads as none. Go: TestParseHarness.
 #[test]
-fn test_parse_pkg() {
-    for s in [".", "a", "a/b", "_x/.y/testdata"] {
-        let p = parse_pkg(s).unwrap_or_else(|err| panic!("parse_pkg({s:?}): {err}"));
-        assert_eq!(p.dir(), s, "parse_pkg({s:?})");
-        let data = serde_json::to_string(&WithPkg { pkg: p.clone() })
+fn test_parse_harness() {
+    for (dir, file, up) in [
+        (".", "..json", 0),
+        ("a", "a.json", 0),
+        ("cmd/sheet", "cmd~sheet.json", 0),
+        ("..", "...json", 1),
+        ("../go", "..~go.json", 1),
+        ("../../go/sheet", "..~..~go~sheet.json", 2),
+        ("_x/.y/testdata", "_x~.y~testdata.json", 0),
+        ("a.json", "a.json.json", 0),
+    ] {
+        let h = parse_harness(dir).unwrap_or_else(|err| panic!("parse_harness({dir:?}): {err}"));
+        assert_eq!(
+            (h.dir(), h.to_string().as_str(), h.up()),
+            (dir, dir, up),
+            "parse_harness({dir:?})"
+        );
+        let data = serde_json::to_string(&WithHarness { harness: h.clone() })
             .unwrap_or_else(|err| panic!("{err}"));
-        assert_eq!(data, format!(r#"{{"pkg":"{s}"}}"#), "encoding {s:?}");
-        let back: WithPkg =
-            serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {s:?}: {err}"));
-        assert_eq!(back.pkg, p, "the package {s} read back");
+        assert_eq!(
+            data,
+            format!(r#"{{"harness":"{dir}"}}"#),
+            "the harness {dir} encodes"
+        );
+        let back: WithHarness =
+            serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {dir:?}: {err}"));
+        assert_eq!(back.harness, h, "the harness {dir} read back");
+        assert_eq!(h.file(), file, "the harness {dir}'s registry's name");
+        assert_eq!(harness_of_file(file), Some(h), "harness_of_file({file})");
     }
-    for s in ["", "./a", "a/", "/a", "../a", "a//b"] {
-        let want =
-            format!("{s:?} is no slash path from the workspace root, such as internal/registry");
-        match parse_pkg(s) {
+    assert_eq!(root_harness().dir(), ".", "root_harness");
+    for s in ["", "./a", "a/", "/a", "a//b", "a/../b", "a/..", "a/./b"] {
+        let want = format!(
+            "{s:?} is no clean slash path from the corpus root, such as cmd/sheet or ../go"
+        );
+        match parse_harness(s) {
             Err(err) if err.to_string() == want => {}
             got => panic!(
-                "parse_pkg({s:?}) = {:?}; want it refused: {want}",
+                "parse_harness({s:?}) = {:?}; want it refused: {want}",
                 got.map_err(|e| e.to_string())
             ),
         }
         // serde_json adds where in the JSON it failed, where Go's
         // encoding/json gives the error alone.
-        match serde_json::from_str::<WithPkg>(&format!(r#"{{"pkg": "{s}"}}"#)) {
+        match serde_json::from_str::<WithHarness>(&format!(r#"{{"harness": "{s}"}}"#)) {
             Err(err) if err.to_string().starts_with(&want) => {}
             got => panic!("decoding {s:?} = {got:?}; want it refused: {want}"),
         }
     }
-    let d: WithPkg = serde_json::from_str(r#"{"pkg": null}"#).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(d.pkg, Pkg::default(), "decoding null");
+    assert_eq!(
+        parse_harness("a~b/c").map_err(|e| e.to_string()),
+        Err(r#""a~b/c" has a ~, which the name of a registry's file writes for each /"#.to_owned()),
+        "parse_harness(a~b/c)"
+    );
+    for name in [
+        "a",
+        "a.txt",
+        ".json",
+        "~a.json",
+        "a~~b.json",
+        "a~.json",
+        "a~..~b.json",
+        "..~.json",
+        "README.md",
+    ] {
+        assert_eq!(harness_of_file(name), None, "harness_of_file({name})");
+    }
+    assert_eq!(
+        root_harness().findings(),
+        "testdata/checks",
+        "the root harness's findings"
+    );
+    let go = parse_harness("../go").unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        go.findings(),
+        "../go/testdata/checks",
+        "the harness ../go's findings"
+    );
+    let d: WithHarness =
+        serde_json::from_str(r#"{"harness": null}"#).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(d.harness, Harness::default(), "decoding null");
+    assert_eq!(
+        FILE_RULE,
+        format!(
+            "its harness's path from the corpus root, each / written {FILE_SEP}, then {REGISTRY_EXT}"
+        ),
+        "FILE_RULE"
+    );
+}
+
+/// Harnesses are ordered by their paths, a name at a time, as a walk of
+/// the tree meets them. Go: TestCompareHarness.
+#[test]
+fn test_compare_harness() {
+    let mut hs: Vec<Harness> = [
+        "cmd-x",
+        "cmd/sheet",
+        "..",
+        "cmd",
+        ".",
+        "../go",
+        "a/b/c",
+        "a/b",
+    ]
+    .into_iter()
+    .map(|s| parse_harness(s).unwrap_or_else(|err| panic!("{err}")))
+    .collect();
+    hs.sort_by(compare_harness);
+    let got: Vec<&str> = hs.iter().map(Harness::dir).collect();
+    assert_eq!(
+        got,
+        [
+            ".",
+            "..",
+            "../go",
+            "a/b",
+            "a/b/c",
+            "cmd",
+            "cmd/sheet",
+            "cmd-x"
+        ],
+        "sorted"
+    );
 }
 
 /// A package's testdata/ and findings directory, from the workspace root.
@@ -524,20 +580,21 @@ fn test_pkg_paths() {
     }
 }
 
-/// A struct with a corpus root, as a registry has one.
-#[derive(Debug, Deserialize, Serialize)]
-struct WithRoot {
-    root: CorpusRoot,
-}
-
-/// A corpus root is a slash path relative to the workspace root that
-/// [`valid_path`](jenny::fs::valid_path) accepts, and nothing else is,
-/// whether parsed or decoded. It gives back the path it was parsed from, and
-/// encodes as it. Null decodes as none, as Go's decoding leaves a
-/// CorpusRoot it reads null into. Go: TestParseCorpusRoot.
+/// A corpus root is a clean slash path relative to the workspace root,
+/// which may start with `..` for one outside the workspace, and nothing
+/// else is. It gives back the path it was parsed from. Go:
+/// TestParseCorpusRoot.
 #[test]
 fn test_parse_corpus_root() {
-    for s in [".", "sheets", "walkthrough/step05", "_x/.y/testdata"] {
+    for s in [
+        ".",
+        "sheets",
+        "walkthrough/step05",
+        "_x/.y/testdata",
+        "..",
+        "../sheets",
+        "../../a/b",
+    ] {
         let c =
             parse_corpus_root(s).unwrap_or_else(|err| panic!("parse_corpus_root({s:?}): {err}"));
         assert_eq!(
@@ -545,23 +602,12 @@ fn test_parse_corpus_root() {
             (s, s),
             "parse_corpus_root({s:?})"
         );
-        let d: WithRoot = serde_json::from_str(&format!(r#"{{"root": "{s}"}}"#))
-            .unwrap_or_else(|err| panic!("decoding {s:?}: {err}"));
-        assert_eq!(d.root, c, "decoding {s:?}");
-        let data = serde_json::to_string(&c).unwrap_or_else(|err| panic!("{err}"));
-        assert_eq!(data, format!("\"{s}\""), "encoding {s:?}");
     }
     for s in [
-        "",
-        "sheets/",
-        "./sheets",
-        "/sheets",
-        "../sheets",
-        "a//b",
-        "a/./b",
+        "", "sheets/", "./sheets", "/sheets", "a//b", "a/./b", "a/../b", "a/..",
     ] {
         let want = format!(
-            "the corpus root {s:?} isn't a slash path relative to the workspace root, such as walkthrough/step05"
+            "the corpus root {s:?} isn't a clean slash path relative to the workspace root, such as walkthrough/step05 or .."
         );
         match parse_corpus_root(s) {
             Err(err) if err.to_string() == want => {}
@@ -570,12 +616,7 @@ fn test_parse_corpus_root() {
                 got.map_err(|e| e.to_string())
             ),
         }
-        let got = serde_json::from_str::<WithRoot>(&format!(r#"{{"root": "{s}"}}"#));
-        assert!(got.is_err(), "decoding {s:?} = {got:?}; want it refused");
     }
-    let d: WithRoot =
-        serde_json::from_str(r#"{"root": null}"#).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(d.root, CorpusRoot::default(), "decoding null");
     assert_eq!(CorpusRoot::workspace_root().as_str(), ".", "workspace_root");
     assert!(
         CorpusRoot::default() != CorpusRoot::workspace_root(),
@@ -583,8 +624,9 @@ fn test_parse_corpus_root() {
     );
 }
 
-/// A corpus root's testdata/, lock, corpus directories and archives, from
-/// the workspace root, and its lock and testdata/ on disk. Go:
+/// A corpus root's testdata/, lock, corpus directories, archives and
+/// registries, from the workspace root, a corpus's directory from the
+/// corpus root, and its lock and testdata/ on disk. Go:
 /// TestCorpusRootPaths.
 #[test]
 fn test_corpus_root_paths() {
@@ -596,6 +638,7 @@ fn test_corpus_root_paths() {
                 "testdata/.hypercase.lock",
                 "testdata/sheet",
                 "testdata/sheet/twice.txtar",
+                "testdata/hypercase",
             ],
         ),
         (
@@ -605,6 +648,17 @@ fn test_corpus_root_paths() {
                 "walkthrough/step05/testdata/.hypercase.lock",
                 "walkthrough/step05/testdata/sheet",
                 "walkthrough/step05/testdata/sheet/twice.txtar",
+                "walkthrough/step05/testdata/hypercase",
+            ],
+        ),
+        (
+            "..",
+            [
+                "../testdata",
+                "../testdata/.hypercase.lock",
+                "../testdata/sheet",
+                "../testdata/sheet/twice.txtar",
+                "../testdata/hypercase",
             ],
         ),
     ] {
@@ -614,9 +668,16 @@ fn test_corpus_root_paths() {
             c.lock(),
             c.corpus("sheet"),
             c.archive("sheet", "twice"),
+            c.registries(),
         ];
         assert_eq!(got, want, "the corpus root {root}");
     }
+    assert_eq!(corpus("sheet"), "testdata/sheet", "corpus(sheet)");
+    assert_eq!(
+        REGISTRIES,
+        jenny::fs::join(&[TESTDATA, REGISTRIES_DIR]),
+        "REGISTRIES"
+    );
     assert_eq!(lock_in("x/y"), "x/y/testdata/.hypercase.lock", "lock_in");
     assert_eq!(testdata_in("x/y"), "x/y/testdata", "testdata_in");
 }
@@ -634,62 +695,6 @@ fn test_archive_file() {
     ] {
         assert_eq!(archive_name(file), want, "archive_name({file})");
     }
-}
-
-/// A corpus root lies in the workspace it is relative to, unless it lies
-/// inside a nested one, which the refusal names. A package's manifest is no
-/// nested workspace. find refuses it so on disk, after finding the
-/// package's workspace. Go: TestIn.
-#[test]
-fn test_within() {
-    let fsys = map_fs(&[
-        ("Cargo.toml", WORKSPACE),
-        ("sheets/x.txt", ""),
-        ("sub/Cargo.toml", WORKSPACE),
-        ("sub/c/testdata/x", ""),
-        ("dirmod/Cargo.toml/x", ""),
-        ("dirmod/c/testdata", ""),
-        ("member/Cargo.toml", PACKAGE),
-        ("member/c/testdata/x", ""),
-    ]);
-    for s in [".", "sheets", "missing/below", "dirmod/c", "member/c"] {
-        let c = parse_corpus_root(s).unwrap_or_else(|err| panic!("{err}"));
-        if let Err(err) = c.within(&fsys) {
-            panic!("the corpus root {s}: {err}; want it in the workspace");
-        }
-    }
-    for (root, nested) in [("sub", "sub"), ("sub/c", "sub"), ("sub/c/missing", "sub")] {
-        let c = parse_corpus_root(root).unwrap_or_else(|err| panic!("{err}"));
-        let err = c.within(&fsys).expect_err("a refusal");
-        assert!(
-            err.find::<NestedError>()
-                .is_some_and(|ne| ne.root == c && ne.nested == nested),
-            "the corpus root {root}: {err}; want it refused, inside the workspace at {nested}"
-        );
-    }
-    let c = parse_corpus_root("sub/c").unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(
-        c.within(&fsys).expect_err("a refusal").to_string(),
-        "the corpus root sub/c lies inside the workspace at sub, nested in the workspace the corpus root is relative to",
-        "the refusal"
-    );
-
-    let dir = TempDir::new();
-    for p in ["Cargo.toml", "sub/Cargo.toml"] {
-        write(&dir.join(p), WORKSPACE.as_bytes());
-    }
-    write(&dir.join("a/x.txt"), b"");
-    let a = dir.join("a");
-    let got = find(&a, &c);
-    assert!(
-        got.as_ref()
-            .is_err_and(|err| err.find::<NestedError>().is_some()),
-        "find with a corpus root in a nested workspace = {:?}; want it refused",
-        got.map_err(|e| e.to_string())
-    );
-    let ok = parse_corpus_root("a").unwrap_or_else(|err| panic!("{err}"));
-    let got = find(&a, &ok).unwrap_or_else(|err| panic!("{err}"));
-    assert_eq!(eval(&got), eval(dir.path()), "find");
 }
 
 /// A Rust run registers no package below a directory whose name starts

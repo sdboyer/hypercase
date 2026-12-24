@@ -736,7 +736,7 @@ pub fn registry_tests(
     read: &dyn Fn(&str) -> Vec<u8>,
     dir: &str,
 ) -> Vec<(String, Vec<registry::Path>)> {
-    let p = jenny::fs::join(&[dir, "testdata/hypercase.json"]);
+    let p = crate::sandbox::rust_registry(dir);
     let g = registry::parse(&read(&p)).unwrap_or_else(|e| panic!("{p}: {e}"));
     let mut got: Vec<(String, Vec<registry::Path>)> = Vec::new();
     let mut put =

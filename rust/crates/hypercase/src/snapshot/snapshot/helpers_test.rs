@@ -17,7 +17,7 @@ use crate::archive::{Archive, Name, Section, View};
 use crate::decl::{CorpusType, CorpusView, Project, Type, UpdateVar};
 use crate::internal::registry::{self, Registry};
 use crate::internal::root as introot;
-use crate::internal::testutil::{TempDir, must_root};
+use crate::internal::testutil::TempDir;
 use crate::internal::txtar;
 use crate::root::{self, Corpus};
 use crate::toolchain::{LANG, TEST_FILES};
@@ -94,9 +94,9 @@ impl Temps {
     }
 }
 
-/// Makes a workspace whose root package's registry records the corpus root
-/// corp and declares the corpus type sheet, and returns the workspace
-/// root. Go: newModule.
+/// Makes a workspace whose root package's registry, over the corpus root
+/// corp, declares the corpus type sheet, and returns the workspace root.
+/// Go: newModule.
 pub(super) fn new_module(t: &Temps) -> String {
     let module = new_bare_module(t);
     write_registry(&module, "corp");
@@ -126,15 +126,15 @@ pub(super) fn write_test_file(pkg: &str) {
     write_file(&join(pkg, TEST_FILE), b"");
 }
 
-/// Writes, in the package directory `pkg`, a registry that records the
-/// corpus root `rel` and declares the corpus type sheet, and gives the
-/// package its tests.
+/// Writes the registry of the package directory `pkg` over the corpus root
+/// `rel`, a slash path from the package's workspace root, which declares
+/// the corpus type sheet, and gives the package its tests. Go:
+/// writeRegistry.
 pub(super) fn write_registry(pkg: &str, rel: &str) {
     write_registry_of(
         pkg,
+        rel,
         &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root(rel),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 ..registry::Type::default()
@@ -145,22 +145,25 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
     );
 }
 
-/// Writes `g` as the registry of the package directory `pkg`, recording
-/// `pkg` as its harness's directory and Rust's test file patterns, and
-/// gives the package its tests when `tested` is set. Go: writeRegistryOf.
-pub(super) fn write_registry_of(pkg: &str, g: &Registry, tested: bool) {
+/// Writes `g` as the Rust registry of the package directory `pkg` over the
+/// corpus root `rel`, a slash path from the package's workspace root, where
+/// the package's run writes it, recording `pkg`'s path from the corpus root
+/// as its harness's directory and Rust's test file patterns, and gives the
+/// package its tests when `tested` is set. It returns the registry's path.
+/// Go: writeRegistryOf.
+pub(super) fn write_registry_of(pkg: &str, rel: &str, g: &Registry, tested: bool) -> String {
     let mut g = g.clone();
     let module = introot::workspace(pkg).unwrap_or_else(|err| panic!("{err}"));
-    g.harness =
-        introot::parse_pkg(&introot::rel(&module, pkg)).unwrap_or_else(|err| panic!("{err}"));
+    let corpus_root = join(&module, rel);
+    g.harness = introot::parse_harness(&introot::rel(&corpus_root, pkg))
+        .unwrap_or_else(|err| panic!("{err}"));
     g.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
-    write_file(
-        &join(pkg, &format!("testdata/{}", registry::NAME)),
-        &g.marshal(),
-    );
+    let p = join(&corpus_root, &registry::path_of(LANG.rust, &g.harness));
+    write_file(&p, &g.marshal());
     if tested {
         write_test_file(pkg);
     }
+    p
 }
 
 /// The corpus root `rel` of the workspace `module`. Go: corpusIn.
@@ -168,12 +171,10 @@ pub(super) fn corpus_in(module: &str, rel: &str) -> Corpus {
     root::find(module, rel).unwrap_or_else(|err| panic!("{err}"))
 }
 
-/// Makes a workspace holding the empty corpus root corp, and returns that
-/// root. Go: newCorpus.
+/// Makes a workspace with the corpus root corp, and no input in it, and
+/// returns that root. Go: newCorpus.
 pub(super) fn new_corpus(t: &Temps) -> Corpus {
-    let module = new_module(t);
-    std::fs::create_dir(join(&module, "corp")).expect("make corp");
-    corpus_in(&module, "corp")
+    corpus_in(&new_module(t), "corp")
 }
 
 /// Makes a corpus root holding twice, and returns the root and the

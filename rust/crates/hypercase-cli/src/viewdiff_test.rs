@@ -91,7 +91,8 @@ fn test_view_ranks() {
 /// Go: TestViewBaseUnregistered. A base from before the project used
 /// hypercase, with no registry, is a base with no inputs, whose cases each
 /// appear; a head with no registry is refused, saying so of the base too
-/// where the base has one.
+/// where the base has one. With no testdata/hypercase/ at either, the view
+/// finds no corpus root.
 #[test]
 fn test_view_base_unregistered() {
     let g = Repo::new();
@@ -128,7 +129,7 @@ fn test_view_base_unregistered() {
         1,
         &["view", "--base", &c[1], "--rev", &c[2]],
         &[&format!(
-            "hypercase view: no registry records the corpus root . at {}, though some do at {}, and the view shows the corpus at {}.\n",
+            "hypercase view: no registry is in testdata/hypercase/ at {}, though some are at {}, and the view shows the corpus at {}.\nName a corpus root with --root, relative to the current directory, or run the view inside one\n",
             c[2], c[1], c[2]
         )],
     );
@@ -138,8 +139,8 @@ fn test_view_base_unregistered() {
         1,
         &["view", "--base", &c[0], "--rev", &c[2]],
         &[&format!(
-            "hypercase view: no registry records the corpus root . at {}.\n",
-            c[2]
+            "hypercase view: no directory, from . upward, has a testdata/hypercase/ of its own, the directory of a corpus root's registries, at {} or at {}.\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n",
+            c[0], c[2]
         )],
     );
 }

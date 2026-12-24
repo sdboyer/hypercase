@@ -118,8 +118,3 @@ pub(crate) fn test_fs(fsys: &dyn Fs, expected: &[&str]) -> Result<(), String> {
     }
     Ok(())
 }
-
-/// The corpus root `s`, which the test states. Go: mustRoot.
-pub(crate) fn must_root(s: &str) -> crate::internal::root::CorpusRoot {
-    crate::internal::root::parse_corpus_root(s).expect("the test states a corpus root")
-}

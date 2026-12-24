@@ -17,6 +17,7 @@ use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_c
 use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered, UncoveredInput};
 use crate::internal::cases as casemarks;
+use crate::internal::root as introot;
 use crate::internal::{diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
@@ -254,15 +255,13 @@ impl Runner {
     }
 }
 
-/// What each check reads, once the cases have run: the cases, and the
-/// other corpus roots below this one, or why they can't be read.
+/// What each check reads, once the cases have run: the cases, or why they
+/// can't be read.
 type CheckCases = Rc<RefCell<Option<Result<ReadCases, CasesError>>>>;
 
-/// The cases over the corpus root, and the other corpus roots below it, by
-/// path, as [`Runner::read_cases`] gives them.
+/// The cases over the corpus root, as [`Runner::read_cases`] gives them.
 struct ReadCases {
     cases: Vec<Case>,
-    others: BTreeSet<String>,
 }
 
 /// Plans the package's corpus checks, hypotheses and cross-checks, each
@@ -293,7 +292,7 @@ pub(crate) fn run_checks(
                 }
                 Err(registry::DeclaredFailure::Disagree(_)) => Err(CasesError::Disagree),
             };
-            *cases.borrow_mut() = Some(read.map(|(cases, others)| ReadCases { cases, others }))
+            *cases.borrow_mut() = Some(read.map(|cases| ReadCases { cases }))
         });
     }
     plan.checks();
@@ -367,8 +366,7 @@ impl Runner {
                     ));
                     return;
                 }
-                let uncovered =
-                    |property: &str| self.uncovered_corpora(&read.others, &read.cases, property);
+                let uncovered = |property: &str| self.uncovered_corpora(&read.cases, property);
                 let mut got = None;
                 let own = own_cases(&read.cases);
                 let p = call(|_| got = Some(self.evaluate_hypothesis(h, &own, &uncovered)));
@@ -587,13 +585,8 @@ impl Runner {
     /// variant's declined section and none of its inputs. A variant whose
     /// decline the archive records has no cases. An entry of a corpus's
     /// directory that [`walk::inputs`] refuses is a [`walk::EntryError`].
-    /// It gives too the other corpus roots below this one, by path, which
-    /// `d`'s registries name. Go: readCases.
-    #[allow(clippy::type_complexity)]
-    fn read_cases(
-        &self,
-        d: &registry::Declared,
-    ) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
+    /// Go: readCases.
+    fn read_cases(&self, d: &registry::Declared) -> Result<Vec<Case>, CasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
@@ -605,11 +598,6 @@ impl Runner {
         // corpus → perturbation's variant → its declaration
         let mut perturbations: HashMap<&str, HashMap<&InputId, &registry::Perturbation>> =
             HashMap::new();
-        // the other corpus roots below this one, by path
-        let mut others: BTreeSet<String> = BTreeSet::new();
-        for c in &d.others {
-            others.insert(self.abs(c.as_str()));
-        }
         for c in &d.corpora {
             perturbations.insert(
                 &c.dir,
@@ -635,7 +623,7 @@ impl Runner {
                 kind,
                 name: test.id.name().to_string(),
                 description: description.clone(),
-                package: self.pkg_name(&self.abs(owner.package.dir())),
+                package: self.pkg_name(&self.under_root(owner.package.dir())),
                 classifier,
             };
             // Parse refuses paths that aren't one from each corpus, so each
@@ -657,13 +645,9 @@ impl Runner {
         let mut cases = Vec::new();
         for (corpus, tests) in &mut tests {
             tests.sort_by(|a, b| a.id.cmp(&b.id));
-            let listed = walk::inputs(
-                &walk::OsDir(&self.workspace_root),
-                &self.root.corpus(corpus),
-                self.update,
-            )?;
+            let listed = walk::inputs(&self.root_fs(), &introot::corpus(corpus), self.update)?;
             for input in listed {
-                let (name, p) = (input.name.as_str(), self.abs(&input.path));
+                let (name, p) = (input.name.as_str(), self.under_root(&input.path));
                 let data = osfs::read_file(&p)?;
                 let a = match archive::parse(&data).check() {
                     Ok(a) => a,
@@ -785,29 +769,23 @@ impl Runner {
                 }
             }
         }
-        Ok((cases, others))
+        Ok(cases)
     }
 
     /// The directories under the corpus root's testdata/ whose archives
     /// are inputs of no case, since no registry read has a test over their
     /// corpus, and the inputs there, as [`walk::inputs`] lists them, that
-    /// state `property`, P or anti-P, in their properties sections.
-    /// `others` are the other corpus roots below it, by path, as
-    /// [`Runner::read_cases`] gives them. An entry of such a directory that
-    /// [`walk::inputs`] refuses is a [`walk::EntryError`]. An archive's
+    /// state `property`, P or anti-P, in their properties sections. An entry
+    /// of such a directory that [`walk::inputs`] refuses is a
+    /// [`walk::EntryError`]. An archive's
     /// statements are read whether or not [`archive::Archive::check`]
     /// passes it, as [`archive::CheckedArchive::properties`] and
     /// [`archive::CheckedArchive::variants`] read them. Go:
     /// uncoveredCorpora.
-    pub(crate) fn uncovered_corpora(
-        &self,
-        others: &BTreeSet<String>,
-        cases: &[Case],
-        property: &str,
-    ) -> Uncovered {
+    pub(crate) fn uncovered_corpora(&self, cases: &[Case], property: &str) -> Uncovered {
         let covered: BTreeSet<String> = cases.iter().map(|c| c.r#type.clone()).collect();
         let td = self.abs(&self.root.testdata());
-        let (outside, _, err) = walk::archives_outside(&td, others, &covered);
+        let (outside, _, err) = walk::archives_outside(&td, &covered);
         if let Some(err) = err
             && !err.is_not_exist()
         {
@@ -823,12 +801,13 @@ impl Runner {
         }
         let states = |stmts: &[Statement]| stmts.iter().any(|st| st.property == property);
         let dirs: Vec<String> = found.into_iter().collect();
-        let fsys = walk::OsDir(&self.workspace_root);
+        let fsys = self.root_fs();
         let mut stating = Vec::new();
         for dir in &dirs {
-            for input in walk::inputs(&fsys, &self.root.corpus(dir), self.update)? {
-                let data = osfs::read_file(&self.abs(&input.path))
-                    .map_err(|err| jenny::Error::new(format!("reading {}: {}", input.path, err)))?;
+            for input in walk::inputs(&fsys, &introot::corpus(dir), self.update)? {
+                let data = osfs::read_file(&self.under_root(&input.path)).map_err(|err| {
+                    jenny::Error::new(format!("reading {}: {}", self.in_root(&input.path), err))
+                })?;
                 let a = archive::parse(&data);
                 let properties = a
                     .section(PROPERTIES)

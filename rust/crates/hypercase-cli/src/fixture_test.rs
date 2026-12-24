@@ -8,9 +8,9 @@ use hypercase::internal::registry::{
     Check, Classifier, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink,
     Output, Path, Perturbation, Registry, Suite, Type,
 };
-use hypercase::toolchain::{LANG, MANIFEST};
+use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{mapped, must_root, reg_at, with_tests};
+use crate::main_test::{mapped, reg_at, reg_path, with_tests};
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -162,13 +162,11 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
         (
-            "step09/testdata/hypercase.json".to_owned(),
+            format!("step09/{}", reg_path(".")),
             reg_at(
-                "step09",
+                ".",
                 &Registry {
-                    lang: LANG.go.to_owned(),
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                    corpus_root: must_root("step09"),
                     root_package: true,
                     codes: true,
                     positions: true,
@@ -193,13 +191,11 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             codes.to_owned(),
         ),
         (
-            "step09/format/testdata/hypercase.json".to_owned(),
+            format!("step09/{}", reg_path("format")),
             reg_at(
-                "step09/format",
+                "format",
                 &Registry {
-                    lang: LANG.go.to_owned(),
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                    corpus_root: must_root("step09"),
                     codes: true,
                     positions: true,
                     issue_links: links.clone(),
@@ -212,13 +208,11 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             ),
         ),
         (
-            "step09/cli/testdata/hypercase.json".to_owned(),
+            format!("step09/{}", reg_path("cli")),
             reg_at(
-                "step09/cli",
+                "cli",
                 &Registry {
-                    lang: LANG.go.to_owned(),
                     update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                    corpus_root: must_root("step09"),
                     codes: true,
                     positions: true,
                     issue_links: links,

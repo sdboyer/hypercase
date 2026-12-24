@@ -19,9 +19,11 @@ use std::rc::Rc;
 
 use common::*;
 use hypercase::archive::{self, Section, View};
-use hypercase::internal::{hooks, osfs};
+use hypercase::internal::root::{self as introot, parse_harness};
+use hypercase::internal::{hooks, osfs, registry};
 use hypercase::root::{self, Corpus};
 use hypercase::snapshot;
+use hypercase::toolchain::LANG;
 use hypercase_selftest::fixtures::converters::grid_type;
 use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_type};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert};
@@ -91,15 +93,17 @@ fn serialize(trees: &[(&str, &View)]) -> Vec<Section> {
     snapshot::serialize(&trees).unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Runs the first update of a registration, which writes the package's
-/// registry, and notes it. With no input yet, the update fails on each
-/// suite, which applies to no input, and writes the registry still. Go:
-/// registers.
-fn registers(s: &mut Sandbox, registration: &str) {
-    s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet");
+/// Runs the first update of a registration of the workspace's root package
+/// over the corpus root `rel`, a slash path from the workspace root, which
+/// writes the package's registry there, and notes it. With no input yet,
+/// the update fails on each suite, which applies to no input, and writes
+/// the registry still. Go: registers.
+fn registers(s: &mut Sandbox, registration: &str, rel: &str) {
+    s.note("the first update writes the package's registry, under the corpus root Create writes under, and fails, since no suite has an input yet");
     let r = s.update(registration, &[]);
     s.fails(&r, &["applies to no input: its corpus, "]);
-    if !s.exists("testdata/hypercase.json") {
+    let h = parse_harness(&introot::rel(rel, ".")).unwrap_or_else(|e| panic!("{e}"));
+    if !s.exists(&jenny::fs::join(&[rel, &registry::path_of(LANG.rust, &h)])) {
         panic!("the first update wrote no registry");
     }
 }
@@ -122,7 +126,7 @@ fn test_snapshot_flaws() {
     run("TestSnapshotFlaws", || {
         update_var_unset();
         let mut s = sandbox("TestSnapshotFlaws", "");
-        registers(&mut s, "ladder");
+        registers(&mut s, "ladder", ".");
         let resolve = tree(&[("error", "A1 -> B1 -> A1: cycle\n")]);
         let rel = create(&mut s, "cycle", &[("resolve", &resolve)]);
         let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case.";
@@ -171,7 +175,7 @@ fn test_snapshot_description() {
     run("TestSnapshotDescription", || {
         update_var_unset();
         let mut s = sandbox("TestSnapshotDescription", "");
-        registers(&mut s, "ladder");
+        registers(&mut s, "ladder", ".");
         let calc = tree(&[("out/values.txt", "6\n")]);
         let rel = create(&mut s, "six", &[("calc", &calc)]);
         let r = s.update("ladder", &[]);
@@ -196,7 +200,7 @@ fn test_snapshot_rewrite_after_update() {
     run("TestSnapshotRewriteAfterUpdate", || {
         update_var_unset();
         let mut s = sandbox("TestSnapshotRewriteAfterUpdate", "");
-        registers(&mut s, "ladder");
+        registers(&mut s, "ladder", ".");
         let calc = tree(&[("out/values.txt", "6\n")]);
         let rel = create(&mut s, "six", &[("calc", &calc)]);
         s.edit(&rel, "a person describes the input", |a| {
@@ -264,7 +268,7 @@ fn snapshot_corpus_root(c: CorpusRootCase) {
         std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("making {}: {e}", d.display()));
     }
     let cmd = cmd.to_str().expect("a UTF-8 path").to_owned();
-    registers(&mut s, c.registration);
+    registers(&mut s, c.registration, c.rel);
     let other = root::find(&cmd, c.other).unwrap_or_else(|e| panic!("{e}"));
     let before = s.snapshot();
     let t = tree(c.trees.1);
@@ -332,10 +336,9 @@ fn test_snapshot_corpus_root_corp() {
     });
 }
 
-/// A create that fails once its temp file is written keeps the directories
-/// it made, corp/testdata/ and corp/testdata/script/, and a normal run
-/// reads the empty corpus directory as it read the missing one: its
-/// records are the same.
+/// A create that fails once its temp file is written keeps the directory it
+/// made, corp/testdata/script/, and a normal run reads the empty corpus
+/// directory as it read the missing one: its records are the same.
 #[test]
 fn test_snapshot_failed_create() {
     run("TestSnapshotFailedCreate", || {
@@ -346,11 +349,11 @@ fn test_snapshot_failed_create() {
             std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("making {}: {e}", d.display()));
         }
         let cmd = cmd.to_str().expect("a UTF-8 path").to_owned();
-        registers(&mut s, "corp-a");
-        if s.exists("corp/testdata") {
-            panic!("corp/testdata/ exists before any create");
+        registers(&mut s, "corp-a", "corp");
+        if s.exists("corp/testdata/script") {
+            panic!("corp/testdata/script/ exists before any create");
         }
-        s.note("a normal run, with no corp/testdata/");
+        s.note("a normal run, with no corp/testdata/script/");
         let missing = s.normal("corp-a", &[]);
         let corpus = root::find(&cmd, "corp").unwrap_or_else(|e| panic!("{e}"));
         hooks::AFTER_TEMP.with(|h| {
@@ -404,11 +407,11 @@ fn test_snapshot_untested_registry() {
     run("TestSnapshotUntestedRegistry", || {
         update_var_unset();
         let mut s = sandbox("TestSnapshotUntestedRegistry", "");
-        registers(&mut s, "ladder");
+        registers(&mut s, "ladder", ".");
         s.write_package_tests("b", "give b its tests");
         let r = s.run("b", "grid-converter", true, &[]);
         s.passes(&r);
-        if !s.exists("b/testdata/hypercase.json") {
+        if !s.exists("testdata/hypercase/rust/b.json") {
             panic!("b's first update wrote no registry");
         }
         let cases = tree(&[("A1", "6\n")]);
@@ -449,9 +452,9 @@ fn test_snapshot_untested_registry() {
         s.unchanged(&before);
         let undeclared = "testdata/grid/ holds archives, and no registry declares the directory";
         let r = s.normal("ladder", &[]);
-        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
         s.lacks(&r, &[undeclared]);
-        s.remove("b/testdata/hypercase.json", "delete b's registry");
+        s.remove("testdata/hypercase/rust/b.json", "delete b's registry");
         let r = s.normal("ladder", &[]);
         s.fails(&r, &[undeclared]);
         s.done();

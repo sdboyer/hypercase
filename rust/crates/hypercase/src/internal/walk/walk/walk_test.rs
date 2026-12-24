@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::{FileMode, NotExist, PathError};
 
 use super::{
-    Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, testdata,
+    Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, links,
+    testdata,
 };
 use crate::archive::View;
 use crate::internal::testutil::{TempDir, write};
@@ -19,64 +20,71 @@ fn rel(td: &str, p: &str) -> String {
 }
 
 /// testdata calls file with each file under testdata/, in lexical order,
-/// past each directory below it whose manifest has a workspace table or
-/// that is another corpus root, but not testdata/ itself, and returns the
-/// walk's error, as for a testdata/ that doesn't exist. A directory whose
-/// manifest is a package's alone is walked. Go: TestTestdata, with a
-/// workspace's manifest for each go.mod.
+/// past the corpus root's registries, testdata/hypercase/, and past each
+/// directory below it that is another corpus root, one with a
+/// testdata/hypercase/ of its own, in any language's layout, but not
+/// testdata/ itself. It knows no language: a directory with a go.mod or a
+/// Cargo.toml, and one whose testdata/hypercase is no directory, are read
+/// like any other. It returns the walk's error, as for a testdata/ that
+/// doesn't exist. Go: TestTestdata.
 #[test]
 fn test_testdata() {
     let dir = TempDir::new();
     let td = dir.path();
-    for (f, data) in [
-        ("a/x.txtar", &b""[..]),
-        ("a/y.txt", b""),
-        ("b.txtar", b""),
-        ("nested/Cargo.toml", b"[workspace]\n"),
-        ("nested/z.txtar", b""),
-        ("other/w.txtar", b""),
-        ("other-not/v.txtar", b""),
-        ("pkg/Cargo.toml", b"[package]\nname = \"pkg\"\n"),
-        ("pkg/u.txtar", b""),
+    for f in [
+        "a/x.txtar",
+        "a/y.txt",
+        "b.txtar",
+        "hypercase/go/..json",
+        "hypercase/go/h.txtar",
+        "nested/testdata/hypercase/go/..json",
+        "nested/z.txtar",
+        "deep/x/testdata/hypercase/rust/a.json",
+        "deep/x/y.txtar",
+        "deep/w.txtar",
+        "mod/go.mod",
+        "mod/m.txtar",
+        "crate/Cargo.toml",
+        "not-root/testdata/hypercase",
+        "not-root/u.txtar",
+        "other-not/v.txtar",
     ] {
-        write(&dir.join(f), data);
+        write(&dir.join(f), b"");
     }
-    let others = BTreeSet::from([jenny::fs::join(&[td, "other"])]);
     let mut got = Vec::new();
-    let (links, err) = testdata(td, &others, &mut |p, _| got.push(rel(td, p)));
+    let (links, err) = testdata(td, &mut |p, _| got.push(rel(td, p)));
     let want = [
         "a/x.txtar",
         "a/y.txt",
         "b.txtar",
+        "crate/Cargo.toml",
+        "deep/w.txtar",
+        "mod/go.mod",
+        "mod/m.txtar",
+        "not-root/testdata/hypercase",
+        "not-root/u.txtar",
         "other-not/v.txtar",
-        "pkg/Cargo.toml",
-        "pkg/u.txtar",
     ];
     assert!(
         err.is_none() && links.is_empty() && got == want,
         "testdata visited {got:?}, with the links {links:?} and the error {err:?}; want {want:?}"
     );
 
-    // A workspace's manifest directly in testdata/ makes no nested
-    // workspace of testdata/ itself, which the walk reads whole.
+    // testdata/ itself is read whole, though it has a testdata/hypercase/
+    // of its own: only its hypercase/ is the corpus root's registries.
     let mut got = Vec::new();
-    let (_, err) = testdata(
-        &jenny::fs::join(&[td, "nested"]),
-        &BTreeSet::new(),
-        &mut |p, _| got.push(jenny::fs::base(p).to_owned()),
-    );
-    let want = ["Cargo.toml", "z.txtar"];
+    let nested = jenny::fs::join(&[td, "nested"]);
+    let (_, err) = testdata(&nested, &mut |p, _| got.push(rel(&nested, p)));
+    let want = ["testdata/hypercase/go/..json", "z.txtar"];
     assert!(
         err.is_none() && got == want,
-        "testdata of a testdata/ that holds a workspace's manifest visited {got:?}, with the error {err:?}; want {want:?}"
+        "testdata of a testdata/ that has a testdata/hypercase/ visited {got:?}, with the error {err:?}; want {want:?}"
     );
 
     let mut got = Vec::new();
-    let (_, err) = testdata(
-        &jenny::fs::join(&[td, "missing"]),
-        &BTreeSet::new(),
-        &mut |p, _| got.push(p.to_owned()),
-    );
+    let (_, err) = testdata(&jenny::fs::join(&[td, "missing"]), &mut |p, _| {
+        got.push(p.to_owned())
+    });
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()) && got.is_empty(),
         "testdata of a missing directory visited {got:?}, with the error {err:?}; want none, and an error that it doesn't exist"
@@ -88,39 +96,35 @@ fn test_testdata() {
 /// or below it: one directly in testdata/, one in the directory of a corpus
 /// not in the set, and one two directories down from one, in the walk's
 /// order. It returns the links and the error testdata does. Go:
-/// TestArchivesOutside, with a workspace's manifest for the go.mod.
+/// TestArchivesOutside.
 #[test]
 fn test_archives_outside() {
     let dir = TempDir::new();
     let td = dir.path();
-    for (f, data) in [
-        ("a.txtar", &b""[..]),
-        ("grid/notes.md", b""),
-        ("grid/z.txtar", b""),
-        ("nested/Cargo.toml", b"[workspace]\n"),
-        ("nested/n.txtar", b""),
-        ("other/o.txtar", b""),
-        ("sheet/sub/y.txtar", b""),
-        ("sheet/x.txtar", b""),
-        ("sheetx/w.txtar", b""),
-        ("x/y/v.txtar", b""),
+    for f in [
+        "a.txtar",
+        "grid/notes.md",
+        "grid/z.txtar",
+        "hypercase/h.txtar",
+        "nested/testdata/hypercase/go/..json",
+        "nested/n.txtar",
+        "sheet/sub/y.txtar",
+        "sheet/x.txtar",
+        "sheetx/w.txtar",
+        "x/y/v.txtar",
     ] {
-        write(&dir.join(f), data);
+        write(&dir.join(f), b"");
     }
     let link = dir.join("link");
     std::os::unix::fs::symlink("sheet", &link).expect("make a symbolic link");
-    let (archives, links, err) = archives_outside(
-        td,
-        &BTreeSet::from([dir.join("other")]),
-        &BTreeSet::from(["sheet".to_owned()]),
-    );
+    let (archives, links, err) = archives_outside(td, &BTreeSet::from(["sheet".to_owned()]));
     let got: Vec<String> = archives.iter().map(|p| rel(td, p)).collect();
     let want = ["a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"];
     assert!(
         err.is_none() && got == want && links == [link.clone()],
         "archives_outside gave {got:?}, with the links {links:?} and the error {err:?}; want {want:?}, and the link"
     );
-    let (_, _, err) = archives_outside(&dir.join("missing"), &BTreeSet::new(), &BTreeSet::new());
+    let (_, _, err) = archives_outside(&dir.join("missing"), &BTreeSet::new());
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()),
         "archives_outside of a missing directory gave the error {err:?}, want one that it doesn't exist"
@@ -130,9 +134,9 @@ fn test_archives_outside() {
 /// testdata follows no symbolic link, and returns each one under
 /// testdata/, whatever it names and wherever it sits: a link to a
 /// directory, to a file, to another corpus root, under testdata/checks/,
-/// below a corpus's directory, one that names nothing, a loop, and one in
-/// place of testdata/. It calls file with none of them. Go:
-/// TestTestdataLinks.
+/// below a corpus's directory, one in place of testdata/hypercase/, one
+/// that names nothing, a loop, and one in place of testdata/. It calls
+/// file with none of them. Go: TestTestdataLinks.
 #[test]
 fn test_testdata_links() {
     let dir = TempDir::new();
@@ -150,6 +154,7 @@ fn test_testdata_links() {
         ("td/sheet", "../shared/sheet"),
         ("td/c.txtar", "b.txtar"),
         ("td/other", "../shared/other"),
+        ("td/hypercase", "../shared/other"),
         ("td/checks/linked.txt", "found.txt"),
         ("td/a/old", "../../shared/sheet"),
         ("td/dangling", "../shared/missing"),
@@ -158,9 +163,8 @@ fn test_testdata_links() {
     ] {
         std::os::unix::fs::symlink(target, dir.join(link)).expect("make a symbolic link");
     }
-    let others = BTreeSet::from([jenny::fs::join(&[&td, "other"])]);
     let mut got = Vec::new();
-    let (links, err) = testdata(&td, &others, &mut |p, _| got.push(rel(&td, p)));
+    let (links, err) = testdata(&td, &mut |p, _| got.push(rel(&td, p)));
     let rels: Vec<String> = links.iter().map(|l| rel(&td, l)).collect();
     let want = ["a/z.txtar", "b.txtar", "checks/found.txt"];
     let want_links = [
@@ -168,6 +172,7 @@ fn test_testdata_links() {
         "c.txtar",
         "checks/linked.txt",
         "dangling",
+        "hypercase",
         "loop",
         "other",
         "sheet",
@@ -179,12 +184,65 @@ fn test_testdata_links() {
 
     let mut got = Vec::new();
     let linked = dir.join("linked");
-    let (links, err) = testdata(&linked, &BTreeSet::new(), &mut |p, _| {
-        got.push(p.to_owned())
-    });
+    let (links, err) = testdata(&linked, &mut |p, _| got.push(p.to_owned()));
     assert!(
         err.is_none() && got.is_empty() && links == [linked.clone()],
         "testdata of a link in place of testdata/ visited {got:?}, with the links {links:?} and the error {err:?}; want none, with the link alone"
+    );
+}
+
+/// links returns each symbolic link under a directory, in lexical order,
+/// and passes over no directory: it returns the links in the corpus root's
+/// registries, testdata/hypercase/, and in another corpus root below it,
+/// which testdata passes over, besides the one testdata returns too. It
+/// returns a link in place of the directory alone, and the walk's error,
+/// as for a directory that doesn't exist. Go: TestLinks.
+#[test]
+fn test_links() {
+    let dir = TempDir::new();
+    for f in [
+        "td/a/x.txtar",
+        "td/hypercase/go/..json",
+        "td/nested/testdata/hypercase/go/..json",
+        "td/nested/m.txtar",
+    ] {
+        write(&dir.join(f), b"");
+    }
+    let td = dir.join("td");
+    for (link, target) in [
+        ("td/a/y.txtar", "x.txtar"),
+        ("td/hypercase/go/b.json", "..json"),
+        ("td/nested/n.txtar", "m.txtar"),
+        ("linked", "td"),
+    ] {
+        std::os::unix::fs::symlink(target, dir.join(link)).expect("make a symbolic link");
+    }
+    let rels = |links: &[String]| -> Vec<String> { links.iter().map(|l| rel(&td, l)).collect() };
+    let (got, err) = links(&td);
+    let want = ["a/y.txtar", "hypercase/go/b.json", "nested/n.txtar"];
+    assert!(
+        err.is_none() && rels(&got) == want,
+        "links gave {:?} and the error {err:?}; want {want:?}",
+        rels(&got)
+    );
+    let (got, err) = testdata(&td, &mut |_, _| {});
+    let want = ["a/y.txtar"];
+    assert!(
+        err.is_none() && rels(&got) == want,
+        "testdata gave the links {:?} and the error {err:?}; want {want:?}",
+        rels(&got)
+    );
+
+    let linked = dir.join("linked");
+    let (got, err) = links(&linked);
+    assert!(
+        err.is_none() && got == [linked.clone()],
+        "links of a link in place of the directory gave {got:?} and the error {err:?}; want the link alone"
+    );
+    let (_, err) = links(&dir.join("missing"));
+    assert!(
+        err.as_ref().is_some_and(|err| err.is_not_exist()),
+        "links of a missing directory gave the error {err:?}, want one that it doesn't exist"
     );
 }
 

@@ -8,21 +8,20 @@ use jenny::quote::quote;
 use super::{Declared, DeclaredFailure, Disagreement, TestEntry, read_declared};
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
-    Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, NAME, Output, Path, Perturbation, Property,
-    RAW_INPUT, Registry, Suite, Type,
+    Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, Output, Path, Perturbation, Property,
+    RAW_INPUT, Registry, Suite, Type, path_of,
 };
-use crate::internal::root::{CorpusRoot, Pkg, parse_corpus_root, parse_pkg};
+use crate::internal::root::{Harness, parse_harness};
 use crate::toolchain::LANG;
 
 /// A language other than Go, whose registries sit beside Go's in one corpus
 /// root: this port's. Go: rust.
 const RUST: &str = LANG.rust;
 
-/// A workspace whose corpus root, the workspace root, has five registries,
-/// in packages whose order as root::packages walks them is ., a, a-b, r and
-/// z, where a path sort would put a-b before a: four in Go and one, r's, in
-/// Rust. A sixth records another corpus root. Each is in a package with
-/// tests. Go: declaredTree.
+/// A corpus root with five registries, of harnesses whose order, as
+/// root::compare_harness orders them, is ., a, a-b, r and z, where a sort
+/// of their files' names would put a-b before a: four in Go and one, r's,
+/// in Rust. Each harness has a `tests/x.rs` file. Go: declaredTree.
 ///
 ///   - . owns the suite calc and the converter parse over the sheet corpus,
 ///     and the perturbation upper in Go, and lists the flaw circular and the
@@ -41,7 +40,6 @@ struct DeclaredTree {
     ab: Registry,
     r: Registry,
     z: Registry,
-    other: Registry,
 }
 
 /// Strings of `s`.
@@ -136,22 +134,19 @@ fn new_declared_tree() -> DeclaredTree {
         outputs: stdout.clone(),
         classifier: None,
     };
-    let base = |l: &str, dir: &str| Registry {
-        lang: l.to_owned(),
-        harness: parse_pkg(dir).unwrap_or_else(|err| panic!("{err}")),
+    let base = |dir: &str| Registry {
+        harness: parse_harness(dir).unwrap_or_else(|err| panic!("{err}")),
         test_files: vec!["tests/x.rs".to_owned()],
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: CorpusRoot::workspace_root(),
         checks: Some(Vec::<Check>::new()),
         ..Registry::default()
     };
     let mut tr = DeclaredTree {
-        dot: base(LANG.go, "."),
-        a: base(LANG.go, "a"),
-        ab: base(LANG.go, "a-b"),
-        r: base(RUST, "r"),
-        z: base(LANG.go, "z"),
-        other: base(LANG.go, "other"),
+        dot: base("."),
+        a: base("a"),
+        ab: base("a-b"),
+        r: base("r"),
+        z: base("z"),
     };
     tr.dot.root_package = true;
     tr.dot.flaws = vec![flaw("circular", "A loop.")];
@@ -197,7 +192,6 @@ fn new_declared_tree() -> DeclaredTree {
         outputs: stdout,
         classifier: None,
     }];
-    tr.other.corpus_root = parse_corpus_root("other").expect("other is a corpus root");
     tr
 }
 
@@ -210,49 +204,44 @@ fn flaw(name: &str, description: &str) -> Flaw {
 }
 
 impl DeclaredTree {
-    /// The tree's workspace: each registry in a package with tests, a
-    /// manifest and a `tests/*.rs` file, where Go's has a `_test.go` file.
-    /// Go: fsys.
+    /// The tree, whose root is the corpus root: each harness's registry,
+    /// and its `tests/x.rs` file, where Go's has a `_test.go` file. Go:
+    /// fsys.
     fn fsys(&self) -> View {
         let mut files = BTreeMap::new();
-        files.insert("Cargo.toml".to_owned(), b"[workspace]\n".to_vec());
-        for (dir, r) in [
-            (".", &self.dot),
-            ("a", &self.a),
-            ("a-b", &self.ab),
-            ("r", &self.r),
-            ("z", &self.z),
-            ("other", &self.other),
+        for (lang, r) in [
+            (LANG.go, &self.dot),
+            (LANG.go, &self.a),
+            (LANG.go, &self.ab),
+            (RUST, &self.r),
+            (LANG.go, &self.z),
         ] {
-            let pre = if dir == "." {
-                String::new()
-            } else {
-                files.insert(format!("{dir}/Cargo.toml"), b"[package]\n".to_vec());
-                format!("{dir}/")
-            };
-            files.insert(format!("{pre}tests/x.rs"), Vec::new());
-            files.insert(format!("{pre}testdata/{NAME}"), r.marshal());
+            files.insert(
+                jenny::fs::join(&[r.harness.dir(), "tests/x.rs"]),
+                Vec::new(),
+            );
+            files.insert(path_of(lang, &r.harness), r.marshal());
         }
         View::new(files)
     }
 
     /// The tree's registries, merged, or what refuses them.
     fn declared(&self) -> Result<Declared, DeclaredFailure> {
-        read_declared(&self.fsys(), &CorpusRoot::workspace_root())
+        read_declared(&self.fsys(), ".")
     }
 }
 
-/// The directories of packages.
-fn dirs_of(ps: &[Pkg]) -> Vec<&str> {
-    ps.iter().map(Pkg::dir).collect()
+/// The directories of harnesses.
+fn dirs_of(ps: &[Harness]) -> Vec<&str> {
+    ps.iter().map(Harness::dir).collect()
 }
 
 /// TestDeclare: the registries of a corpus root merge into one Declared, in
-/// one order: the registries, and the packages of each entry, in their
-/// packages' order, as root::packages walks them, and every other list
-/// sorted by its key. A test is keyed by its name and the language of its
-/// registry, so a Go suite and a Rust suite of one name are two tests, and
-/// a perturbation's variant is keyed by language too, as
+/// one order: the registries, and the harnesses of each entry, in their
+/// harnesses' order, as root::compare_harness orders them, and every other
+/// list sorted by its key. A test is keyed by its name and the language of
+/// its registry, so a Go suite and a Rust suite of one name are two tests,
+/// and a perturbation's variant is keyed by language too, as
 /// perturbation/upper/rust. The Rust registry declares a corpus directory
 /// of its own: a Go and a Rust registry that declare one directory disagree
 /// on its type (test_declare_disagreements). A converter that packages only
@@ -263,17 +252,17 @@ fn test_declare() {
     let d = new_declared_tree()
         .declared()
         .unwrap_or_else(|f| panic!("{f:?}"));
-    let regs: Vec<&str> = d.regs.iter().map(|g| g.package.dir()).collect();
-    assert_eq!(regs, [".", "a", "a-b", "r", "z"], "the registries");
-    let others: Vec<&str> = d.others.iter().map(CorpusRoot::as_str).collect();
-    assert!(
-        d.update_var == "M_UPDATE_GOLDEN"
-            && d.root == CorpusRoot::workspace_root()
-            && others == ["other"],
-        "the update variable is {:?}, the root {} and the others {others:?}",
-        d.update_var,
-        d.root
+    let regs: Vec<String> = d
+        .regs
+        .iter()
+        .map(|g| format!("{} {}", g.lang, g.package.dir()))
+        .collect();
+    assert_eq!(
+        regs,
+        ["go .", "go a", "go a-b", "rust r", "go z"],
+        "the registries"
     );
+    assert_eq!(d.update_var, "M_UPDATE_GOLDEN", "the update variable");
 
     let flaws: Vec<String> = d
         .flaws
@@ -459,7 +448,7 @@ fn test_declare_disagreements() {
                 tr.dot.flaws[0].description = own("Another loop.");
             },
             want: vec![own(
-                "they record different update variables: A_UPDATE, in a/testdata/hypercase.json and z/testdata/hypercase.json; M_UPDATE_GOLDEN, in testdata/hypercase.json, a-b/testdata/hypercase.json and r/testdata/hypercase.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
+                "they record different update variables: A_UPDATE, in testdata/hypercase/go/a.json and testdata/hypercase/go/z.json; M_UPDATE_GOLDEN, in testdata/hypercase/go/..json, testdata/hypercase/go/a-b.json and testdata/hypercase/rust/r.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
             )],
         },
         // Where no registry records an update variable, the fix names the

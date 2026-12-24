@@ -18,11 +18,9 @@ impl Runner {
     /// ownRegistry.
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
-            lang: LANG.rust.to_owned(),
-            harness: self.pkg.clone(),
+            harness: self.harness.clone(),
             test_files: self.test_files.clone(),
             update_var: self.update_var.clone(),
-            corpus_root: self.root.clone(),
             root_package: self.root_package,
             codes: self.hooks.codes.is_some(),
             positions: self.hooks.positions.is_some(),
@@ -158,49 +156,16 @@ fn go_type_name(t: Ty) -> String {
 }
 
 impl Runner {
-    /// Whether the package's registry, testdata/hypercase.json, is another
-    /// language's hypercase's, or may be, and fails the run if so: a
-    /// directory has one language's registry, so the run writes nothing. A
-    /// registry whose head [`registry::peek`] can't read may be another
-    /// language's, so the run refuses it too. A registry that is missing, or
-    /// whose file can't be read, is [`check_registry`]'s to report. Go:
-    /// refuseOther.
-    ///
-    /// [`check_registry`]: Runner::check_registry
-    pub(crate) fn refuse_other(&self, t: &mut NodeRun<'_>) -> bool {
-        let p = self.abs(&registry::path_of(&self.pkg));
-        let Ok(data) = osfs::read_file(&p) else {
-            return false;
-        };
-        let h = match registry::peek(&data) {
-            Ok(h) => h,
-            Err(err) => {
-                t.error(format_args!(
-                    "{} can't be read: {err}. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run {} to write it again.",
-                    self.rel(&p),
-                    self.update_cmd()
-                ));
-                return true;
-            }
-        };
-        if h.lang.is_empty() || h.lang == LANG.rust {
-            return false;
-        }
-        t.error(format_args!(
-            "{} is a {} registry, and a directory has one language's registry, so the run writes nothing.\nMove the package, or the {} harness, to a directory of its own.",
-            self.rel(&p),
-            h.lang,
-            h.lang
-        ));
-        true
-    }
-
-    /// Compares the package's registry, testdata/hypercase.json, with what
-    /// it registered, like a golden, and an update writes it. A temp file
-    /// beside it, left by a write that was cut short, fails every run. Go:
-    /// checkRegistry.
+    /// Compares the package's registry, under the corpus root at
+    /// `testdata/hypercase/rust/`, named by the package's path from there,
+    /// with what it registered, like a golden, and an update writes it. A
+    /// temp file of its own registry beside it, left by a write that was
+    /// cut short, fails every run of the package. Another harness's temp
+    /// file there is that harness's to report: in an update, it may be a
+    /// write still running. Go: checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
-        let dir = self.abs(&self.pkg.testdata());
+        let p = self.under_root(&registry::path_of(LANG.rust, &self.harness));
+        let dir = jenny::fs::dir(&p);
         let entries = match osfs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(err) => {
@@ -211,14 +176,13 @@ impl Runner {
             }
         };
         for e in &entries {
-            if archive::is_temp(e.name()) {
+            if archive::is_temp_of(e.name(), &jenny::fs::base(&p)) {
                 t.error(format_args!(
                     "{} is a temp file left by a write that was cut short.\nDelete it.",
                     self.rel(&jenny::fs::join(&[dir.as_str(), e.name()]))
                 ));
             }
         }
-        let p = self.abs(&registry::path_of(&self.pkg));
         let want = self.own_registry().marshal();
         let got = match osfs::read_file(&p) {
             Ok(got) => Some(got),

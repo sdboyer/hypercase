@@ -26,10 +26,8 @@ use super::helpers_test::{
 use crate::archive::{self, LOCK_FILE, Name, Section, View, is_temp};
 use crate::decl::{CorpusType, CorpusView, Type};
 use crate::internal::registry::{self, Registry};
-use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
 use crate::root::Corpus;
-use crate::toolchain::LANG;
 
 /// The sections of the base of twice, serialized from [`cells`].
 fn cells_sections() -> Vec<Section> {
@@ -37,7 +35,7 @@ fn cells_sections() -> Vec<Section> {
 }
 
 /// The paths under `dir`, with slashes, in the walk's order. Go: dirs.
-fn dirs(dir: &str) -> Vec<String> {
+pub(super) fn dirs(dir: &str) -> Vec<String> {
     let mut got = Vec::new();
     osfs::walk_dir(dir, &mut |p, _, err| {
         if let Some(err) = err {
@@ -216,21 +214,26 @@ fn test_create_refuses() {
             "twice",
             checks(),
             ss.clone(),
-            "the corpus type's directory, checks, is reserved for the findings of corpus checks",
+            "the corpus type's directory, checks, is reserved for corpus checks' findings",
+        ),
+        (
+            "twice",
+            sheet_type_in(Name::new("hypercase")),
+            ss.clone(),
+            "the corpus type's directory, hypercase, is reserved for the corpus root's registries",
         ),
     ];
     for (name, typ, sections, want) in &cases {
         let corp = new_corpus(&t);
+        let before = dirs(&corp.dir());
         fails(create(&corp, &project(), typ, name, sections), &[want]);
-        let entries: Vec<_> = std::fs::read_dir(corp.dir())
-            .map(|d| d.collect())
-            .unwrap_or_default();
-        assert!(
-            entries.is_empty(),
-            "a refused create of {name:?} wrote {entries:?}"
+        assert_eq!(
+            dirs(&corp.dir()),
+            before,
+            "what a refused create of {name:?} left"
         );
     }
-    let module = new_module(&t);
+    let module = new_bare_module(&t);
     let file = join(&module, "corp");
     write_file(&file, b"");
     fails(
@@ -243,7 +246,7 @@ fn test_create_refuses() {
         ),
         &[&format!("the corpus root {file} isn't a directory")],
     );
-    let module = new_module(&t);
+    let module = new_bare_module(&t);
     let missing = join(&module, "corp");
     fails(
         create(
@@ -254,12 +257,11 @@ fn test_create_refuses() {
             &ss,
         ),
         &[&format!(
-            "the corpus root {missing} doesn't exist, and a registry records it, so its package's tests read inputs under it.\nMake the directory, and create the input again."
+            "the corpus root {missing} doesn't exist, so no registry is in it.\nPass the corpus root: the workspace root, or the directory a package passes to hypercase.Root."
         )],
     );
     absent(&missing);
     let module = new_bare_module(&t);
-    write_registry(&module, "a/corp");
     let parent = join(&module, "a");
     write_file(&parent, b"");
     let under = join(&parent, "corp");
@@ -282,16 +284,22 @@ fn test_create_refuses() {
     );
 }
 
-/// A corpus root that no registry under the workspace records is refused,
-/// naming the roots the registries record, and nothing is written; so is a
-/// workspace with no registry. Any package's registry records a root, not
-/// only the workspace root's. A registry create can't read is refused,
-/// naming it by its path from the workspace root, even beside one that
-/// records the root. Go: TestCreateUnrecordedRoot.
+/// Why a registry of the corpus root whose test file patterns match no file
+/// is refused, after its path. Go: staleWhy.
+const STALE_WHY: &str = " is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers";
+
+/// A corpus root with no registry in its testdata/hypercase/ is refused,
+/// saying where create looked, and nothing is written; so is a workspace
+/// with no registry. Create reads that one directory: a registry of another
+/// corpus root counts for nothing, and a registry of any harness over the
+/// corpus root counts, not only the workspace root's. A file there create
+/// can't read is refused, naming it by its path from the workspace root,
+/// even beside a registry it reads. Go: TestCreateUnrecordedRoot.
 #[test]
 fn test_create_unrecorded_root() {
     let t = Temps::default();
     let module = new_module(&t);
+    std::fs::create_dir(join(&module, "other")).expect("make other");
     let before = dirs(&module);
     let ss = cells_sections();
     fails(
@@ -304,7 +312,7 @@ fn test_create_unrecorded_root() {
         ),
         &[
             &format!(
-                r#"no registry under the workspace root {module} records the corpus root ".", so no package's tests would read the input: its registries record "corp"."#
+                r#"the corpus root "." has no registry in testdata/hypercase/, from the workspace root {module}, so no package's tests would read the input."#
             ),
             "Pass root.Find the path a package passes to hypercase.Root",
         ],
@@ -317,10 +325,9 @@ fn test_create_unrecorded_root() {
             "twice",
             &ss,
         ),
-        &[
-            r#"records the corpus root "other""#,
-            r#"its registries record "corp"."#,
-        ],
+        &[&format!(
+            r#"the corpus root "other" has no registry in other/testdata/hypercase/, from the workspace root {module},"#
+        )],
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
 
@@ -334,7 +341,9 @@ fn test_create_unrecorded_root() {
             &ss,
         ),
         &[
-            r#"records the corpus root ".", so no package's tests would read the input: no registry is under it."#,
+            &format!(
+                r#"the corpus root "." has no registry in testdata/hypercase/, from the workspace root {bare}, so no package's tests would read the input."#
+            ),
             &format!(
                 "A new package's first update, {UPDATE_VAR}=1 cargo test --workspace, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still."
             ),
@@ -342,8 +351,13 @@ fn test_create_unrecorded_root() {
     );
     assert_eq!(dirs(&bare), ["Cargo.toml"], "what a refused create left");
 
-    // ./pkg records the workspace root.
-    write_registry(&join(&module, "pkg"), ".");
+    // ./pkg's registry is of the workspace root.
+    let reg = write_registry_of(
+        &join(&module, "pkg"),
+        ".",
+        &types_registry(&["sheet"]),
+        true,
+    );
     if let Err(err) = create(
         &corpus_in(&module, "."),
         &project(),
@@ -351,17 +365,14 @@ fn test_create_unrecorded_root() {
         "twice",
         &ss,
     ) {
-        panic!("create refused a root ./pkg's registry records: {err}");
+        panic!("create refused a root ./pkg's registry is of: {err}");
     }
-    write_file(
-        &join(&module, &format!("pkg/testdata/{}", registry::NAME)),
-        b"{",
-    );
+    write_file(&reg, b"{");
     let r = create(
-        &corpus_in(&module, "corp"),
+        &corpus_in(&module, "."),
         &project(),
         &sheet_type(),
-        "twice",
+        "once",
         &ss,
     );
     // The decoder's text is serde_json's, where Go's is encoding/json's
@@ -369,95 +380,66 @@ fn test_create_unrecorded_root() {
     is(
         &r,
         &format!(
-            "pkg/testdata/hypercase.json can't be read: it is not a registry: EOF while parsing an object at line 1 column 1, so Create can't tell which corpus root it records.\nCreate writes nothing until each is fixed. Each path is from the workspace root, {module}.\nFix or delete each registry whose corpus root can't be told."
+            "testdata/hypercase/rust/pkg.json can't be read: it is not a registry: EOF while parsing an object at line 1 column 1, so Create can't tell whose registry it is.\nCreate writes nothing until each is fixed. Each path is from the workspace root, {module}.\nFix or delete each file whose harness can't be told."
         ),
     );
 }
 
-/// A registry of the corpus root in a package with no tests records what no
-/// test runs, so it fails create, naming it by its path from the workspace
-/// root, and nothing is written; with two such registries, the refusal
-/// names both. A tested package's registry of the root beside them changes
-/// nothing. Once each such package's tests are restored, or its registry
-/// deleted, create writes. Create of another corpus root names the root
-/// such a registry records, as it names any other registry's: a create of
-/// that root says why it refuses it. Go: TestCreateStaleRegistry.
+/// A registry of the corpus root whose harness has no tests records what
+/// no test runs, so it fails create, naming it by its path from the
+/// workspace root, and nothing is written; with two such registries, the
+/// refusal names both. A tested harness's registry of the root beside them
+/// changes nothing. Once each such harness's tests are restored, or its
+/// registry deleted, create writes. Go: TestCreateStaleRegistry.
 #[test]
 fn test_create_stale_registry() {
     let t = Temps::default();
     let module = new_module(&t);
     std::fs::remove_file(join(&module, TEST_FILE)).expect("remove the test file");
-    std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let before = dirs(&module);
-    let stale = " is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file in its package's directory, so no test compares it with what the package registers.\n";
     let refused = format!(
-        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry whose test file patterns match no file, or restore its package's tests."
+        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry whose test file patterns match no file, or restore its harness's tests."
     );
     let ss = cells_sections();
     let corp = corpus_in(&module, "corp");
     is(
         &create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &format!("testdata/hypercase.json{stale}{refused}"),
-    );
-    fails(
-        create(
-            &corpus_in(&module, "."),
-            &project(),
-            &sheet_type(),
-            "twice",
-            &ss,
-        ),
-        &[
-            r#"records the corpus root ".", so no package's tests would read the input: its registries record "corp"."#,
-        ],
+        &format!("corp/testdata/hypercase/rust/...json{STALE_WHY}.\n{refused}"),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
-    write_registry_of(
-        &join(&module, "old"),
-        &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("corp"),
-            ..Registry::default()
-        },
-        false,
-    );
+    let old = write_registry_of(&join(&module, "old"), "corp", &Registry::default(), false);
     write_registry(&join(&module, "pkg"), "corp");
     is(
         &create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &format!("testdata/hypercase.json{stale}old/testdata/hypercase.json{stale}{refused}"),
+        &format!(
+            "corp/testdata/hypercase/rust/...json{STALE_WHY}.\ncorp/testdata/hypercase/rust/..~old.json{STALE_WHY}.\n{refused}"
+        ),
     );
     write_test_file(&module);
-    std::fs::remove_file(join(&module, &format!("old/testdata/{}", registry::NAME)))
-        .expect("remove old's registry");
+    std::fs::remove_file(&old).expect("remove old's registry");
     if let Err(err) = create(&corp, &project(), &sheet_type(), "twice", &ss) {
-        panic!("create refused a root whose registries' packages all have tests: {err}");
+        panic!("create refused a root whose registries' harnesses all have tests: {err}");
     }
 }
 
 /// Registries of the corpus root that disagree, here on a flaw's
 /// description, fail create, saying the disagreement and how to end it,
-/// and nothing is written. Go: TestCreateRegistriesDisagree.
+/// and nothing is written. Each harness is named by its path from the
+/// corpus root, here above it. Go: TestCreateRegistriesDisagree.
 #[test]
 fn test_create_registries_disagree() {
     let t = Temps::default();
     let module = new_bare_module(&t);
     let reg = |description: &str| Registry {
-        lang: LANG.rust.to_owned(),
         update_var: UPDATE_VAR.to_owned(),
-        corpus_root: must_root("corp"),
-        types: vec![registry::Type {
-            dir: "sheet".to_owned(),
-            ..registry::Type::default()
-        }],
         flaws: vec![registry::Flaw {
             name: "circular".to_owned(),
             description: description.to_owned(),
         }],
-        ..Registry::default()
+        ..types_registry(&["sheet"])
     };
-    write_registry_of(&module, &reg("A loop."), true);
-    write_registry_of(&join(&module, "pkg"), &reg("A cycle."), true);
-    std::fs::create_dir(join(&module, "corp")).expect("make corp");
+    write_registry_of(&module, "corp", &reg("A loop."), true);
+    write_registry_of(&join(&module, "pkg"), "corp", &reg("A cycle."), true);
     let before = dirs(&module);
     is(
         &create(
@@ -468,36 +450,30 @@ fn test_create_registries_disagree() {
             &cells_sections(),
         ),
         &format!(
-            "the registries of the corpus root \"corp\" disagree: the flaw circular has two different entries:\n  .: \"A loop.\"\n  ./pkg: \"A cycle.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run {UPDATE_VAR}=1 cargo test --workspace, which rewrites the registry of every package with tests.\nCreate writes nothing until each disagreement is ended, as it says. Each path is from the workspace root, {module}."
+            "the registries of the corpus root \"corp\" disagree: the flaw circular has two different entries:\n  ..: \"A loop.\"\n  ../pkg: \"A cycle.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run {UPDATE_VAR}=1 cargo test --workspace, which rewrites the registry of every package with tests.\nCreate writes nothing until each disagreement is ended, as it says. Each path is from the workspace root, {module}."
         ),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
 }
 
-/// A registry create can't read fails it, naming the registry by its path
-/// from the workspace root, and why, and nothing is written. That is one
-/// that isn't valid JSON, even another corpus root's whose head's fields
-/// are whole, whether or not its package has tests; one of the corpus root
-/// of another format; and one whose corpus root is no slash path relative
-/// to the workspace root, such as sheets/, which is no registry, of this
-/// format or an older one. Create can't tell which corpus root a registry
-/// whose head it can't read records, so it names no update for one, as it
-/// does for one of the corpus root. One of the corpus root whose test file
+/// A file of the corpus root's registries that create can't take fails
+/// it, naming the file by its path from the workspace root, and why, and
+/// nothing is written. One of another format is refused for its format,
+/// whatever else it records, with or without tests, and so is one
+/// registry::parse refuses, such as one that records a corpus root, as
+/// older formats did: the update writes both again. One whose test file
 /// patterns match no file is refused as stale, whatever the rest of its
-/// body. One of the previous format records no patterns, so it is refused
-/// for its format, with or without tests. Of another corpus root's
-/// registry, only the head's fields are read, so one of the previous
-/// format, in a package with or without tests, leaves create to write. Go:
+/// body. Create can't tell whose registry a file is where it can't read
+/// its head, or its name is no registry's, or the harness it records isn't
+/// the one its name gives, so it names no update for one of those. Go:
 /// TestCreateUnreadableRegistry.
 #[test]
 fn test_create_unreadable_registry() {
     let t = Temps::default();
-    let old = |root: &str| {
-        format!(
-            r#"{{"format": {}, "corpusRoot": "{root}"}}"#,
-            registry::FORMAT - 1
-        )
-    };
+    let old = format!(
+        r#"{{"format": {}, "lang": "rust", "harness": "pkg", "corpusRoot": "corp"}}"#,
+        registry::FORMAT - 1
+    );
     let old_why = format!(
         " can't be read: it holds format {}, and this hypercase reads format {}",
         registry::FORMAT - 1,
@@ -507,64 +483,84 @@ fn test_create_unreadable_registry() {
     let update = format!(
         "Run the update, {UPDATE_VAR}=1 cargo test --workspace, to write again each registry of the corpus root that can't be read."
     );
-    let rootless = format!(
-        ", so Create can't tell which corpus root it records{refused}Fix or delete each registry whose corpus root can't be told."
+    let unowned = format!(
+        ", so Create can't tell whose registry it is{refused}Fix or delete each file whose harness can't be told."
     );
-    let untested = "Delete each registry whose test file patterns match no file, or restore its package's tests.";
-    let bad_root = " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
-    // The decoder's text is serde_json's, where Go's is encoding/json's
-    // (unexpected end of JSON input). It ends at the last column.
-    let truncated = format!(
-        r#"{{"format": {}, "corpusRoot": "other", "types": ["#,
-        registry::FORMAT - 1
-    );
-    // What follows the registry's path, with $MODULE the workspace root;
-    // none when create writes.
-    let cases: Vec<(String, bool, String)> = vec![
-        (old("corp"), true, format!("{old_why}{refused}{update}")),
-        (old("corp"), false, format!("{old_why}{refused}{update}")),
+    let untested = "Delete each registry whose test file patterns match no file, or restore its harness's tests.";
+    // What follows the file's path, with $MODULE the workspace root, in
+    // parts the refusal has in order. The decoders' texts are serde_json's,
+    // where Go's are encoding/json's: unexpected end of JSON input, and
+    // json: unknown field "corpusRoot", where serde_json also lists the
+    // fields it expected.
+    let cases: Vec<(&str, String, bool, Vec<String>)> = vec![
         (
+            "..~pkg.json",
+            old.clone(),
+            true,
+            vec![format!("{old_why}{refused}{update}")],
+        ),
+        (
+            "..~pkg.json",
+            old.clone(),
+            false,
+            vec![format!("{old_why}{refused}{update}")],
+        ),
+        (
+            "..~pkg.json",
             format!(
-                r#"{{"format": {}, "harness": "pkg", "testFiles": ["tests/[^.]*.rs"], "corpusRoot": "corp", "types": 7}}"#,
+                r#"{{"format": {}, "harness": "../pkg", "testFiles": ["tests/[^.]*.rs"], "types": 7}}"#,
                 registry::FORMAT
             ),
             false,
-            format!(
-                " is a registry, and its test file patterns, tests/[^.]*.rs, match no regular file in its package's directory, so no test compares it with what the package registers{refused}{untested}"
-            ),
+            vec![format!(
+                " is a registry, and its test file patterns, tests/[^.]*.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers{refused}{untested}"
+            )],
         ),
         (
+            "..~pkg.json",
+            format!(
+                r#"{{"format": {}, "harness": "../pkg", "testFiles": ["tests/[^.]*.rs"], "corpusRoot": "corp"}}"#,
+                registry::FORMAT
+            ),
+            true,
+            vec![
+                " can't be read: it is not a registry: unknown field `corpusRoot`, expected one of `format`, `harness`, ".to_owned(),
+                format!("{refused}{update}"),
+            ],
+        ),
+        (
+            "..~pkg.json",
             "{".to_owned(),
             false,
-            format!(
-                " can't be read: it is not a registry: EOF while parsing an object at line 1 column 1{rootless}"
-            ),
+            vec![format!(
+                " can't be read: it is not a registry: EOF while parsing an object at line 1 column 1{unowned}"
+            )],
         ),
         (
-            truncated.clone(),
-            true,
+            "..~pkg.json",
             format!(
-                " can't be read: it is not a registry: EOF while parsing a list at line 1 column {}{rootless}",
-                truncated.len()
-            ),
-        ),
-        (
-            format!(
-                r#"{{"format": {}, "corpusRoot": "sheets/"}}"#,
+                r#"{{"format": {}, "harness": "pkg", "testFiles": ["tests/[^.]*.rs"]}}"#,
                 registry::FORMAT
             ),
             true,
-            format!("{bad_root}{rootless}"),
+            vec![format!(
+                " can't be read: it records the harness pkg, whose registry is testdata/hypercase/rust/pkg.json, so its file's name isn't its harness's path{unowned}"
+            )],
         ),
-        (old("sheets/"), true, format!("{bad_root}{rootless}")),
-        (old("other"), true, String::new()),
-        (old("other"), false, String::new()),
+        (
+            "pkg.txt",
+            "{}".to_owned(),
+            true,
+            vec![format!(
+                " can't be read: it is no registry's file: a registry is a regular file, named by its harness's path from the corpus root, each / written ~, then .json{unowned}"
+            )],
+        ),
     ];
-    for (data, tested, want) in &cases {
+    for (name, data, tested, want) in &cases {
         let corp = new_corpus(&t);
         let pkg = join(corp.workspace(), "pkg");
         write_file(
-            &join(&pkg, &format!("testdata/{}", registry::NAME)),
+            &join(&corp.dir(), &format!("testdata/hypercase/rust/{name}")),
             data.as_bytes(),
         );
         if *tested {
@@ -572,30 +568,44 @@ fn test_create_unreadable_registry() {
         }
         let before = dirs(corp.workspace());
         let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
-        if want.is_empty() {
-            if let Err(err) = r {
-                panic!("with the registry {data}, create failed: {err}");
+        let want: Vec<String> = want
+            .iter()
+            .map(|w| w.replace("$MODULE", corp.workspace()))
+            .collect();
+        let path = format!("corp/testdata/hypercase/rust/{name}");
+        if let [one] = &want[..] {
+            is(&r, &format!("{path}{one}"));
+        } else {
+            let err = match &r {
+                Err(err) => err.to_string(),
+                Ok(p) => panic!("with the file {name}, {data}, create wrote {p}"),
+            };
+            let mut rest = err
+                .strip_prefix(&path)
+                .unwrap_or_else(|| panic!("with the file {name}, {data}, create failed: {err}"));
+            for w in &want {
+                let i = rest.find(w.as_str()).unwrap_or_else(|| {
+                    panic!("with the file {name}, {data}, create failed: {err}\nwant, in order, {want:?}")
+                });
+                rest = &rest[i + w.len()..];
             }
-            continue;
+            assert!(
+                rest.is_empty(),
+                "with the file {name}, {data}, create failed: {err}\nwant it to end {:?}",
+                want.last()
+            );
         }
-        is(
-            &r,
-            &format!(
-                "pkg/testdata/hypercase.json{}",
-                want.replace("$MODULE", corp.workspace())
-            ),
-        );
         assert_eq!(
             dirs(corp.workspace()),
             before,
-            "with the registry {data}, what a refused create left"
+            "with the file {name}, {data}, what a refused create left"
         );
     }
 }
 
 /// A registry the file system won't read fails create, naming it by its
-/// path from the workspace root, and the cause, as what stopped create's
-/// finding the registries, and nothing is written. Go:
+/// path from the corpus root, and the cause, as what stopped create's
+/// reading the registries, and nothing is written. Go:
 /// TestCreateRegistryReadFails.
 #[test]
 fn test_create_registry_read_fails() {
@@ -606,17 +616,14 @@ fn test_create_registry_read_fails() {
         return;
     }
     let corp = new_corpus(&t);
-    let reg = join(corp.workspace(), &format!("testdata/{}", registry::NAME));
+    let reg = join(&corp.dir(), "testdata/hypercase/rust/...json");
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o000)).expect("chmod");
     let before = dirs(corp.workspace());
     let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o644)).expect("chmod");
     is(
         &r,
-        &format!(
-            "finding the registries under the workspace root {}: reading testdata/hypercase.json: open testdata/hypercase.json: permission denied.\nFix what stopped it, and create the input again.",
-            corp.workspace()
-        ),
+        "reading the registries of the corpus root \"corp\": reading testdata/hypercase/rust/...json: permission denied.\nFix what stopped it, and create the input again.",
     );
     assert_eq!(dirs(corp.workspace()), before, "what a refused create left");
 }
@@ -636,12 +643,9 @@ fn raw_suite(name: &str, dir: &str) -> registry::Suite {
     }
 }
 
-/// The registry of the corpus root `rel` that declares the corpus types of
-/// the directories `dirs`.
-fn types_registry(rel: &str, dirs: &[&str]) -> Registry {
+/// A registry that declares the corpus types of the directories `dirs`.
+fn types_registry(dirs: &[&str]) -> Registry {
     Registry {
-        lang: LANG.rust.to_owned(),
-        corpus_root: must_root(rel),
         types: dirs
             .iter()
             .map(|d| registry::Type {
@@ -667,20 +671,19 @@ fn test_create_undeclared_dir() {
     let ss = cells_sections();
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
     let of = |dir: &'static str| sheet_type_in(Name::new(dir));
+    let before = dirs(&corp.dir());
     is(
         &create(&corp, &project(), &of("undeclared"), "twice", &ss),
         &format!(
             r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
         ),
     );
-    let got = dirs(&corp.dir());
-    assert!(got.is_empty(), "a refused create wrote {got:?}");
+    assert_eq!(dirs(&corp.dir()), before, "what a refused create left");
 
     write_registry_of(
         &join(&module, "raw"),
+        "corp",
         &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("corp"),
             suites: vec![raw_suite("count", "undeclared")],
             ..Registry::default()
         },
@@ -692,7 +695,8 @@ fn test_create_undeclared_dir() {
 
     write_registry_of(
         &join(&module, "elsewhere"),
-        &types_registry("other", &["away"]),
+        "other",
+        &types_registry(&["away"]),
         true,
     );
     is(
@@ -714,15 +718,13 @@ fn test_create_none_declared() {
     let module = new_bare_module(&t);
     write_registry_of(
         &module,
+        "corp",
         &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("corp"),
             root_package: true,
             ..Registry::default()
         },
         true,
     );
-    std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let corp = corpus_in(&module, "corp");
     let before = dirs(&module);
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
@@ -759,9 +761,8 @@ fn test_create_checks_the_directory_alone() {
     let module = new_bare_module(&t);
     write_registry_of(
         &module,
+        "corp",
         &Registry {
-            lang: LANG.rust.to_owned(),
-            corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 go_type: "example.com/m.Sheet".to_owned(),
@@ -771,7 +772,6 @@ fn test_create_checks_the_directory_alone() {
         },
         true,
     );
-    std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let ss = cells_sections();
     let grid: Type<Grid> = Type {
         dir: Name::new("sheet"),
@@ -786,40 +786,26 @@ fn test_create_checks_the_directory_alone() {
     same(&path, &format(&ss));
 }
 
-/// testdata/sheet/ there as a file fails create's mkdir_all, naming it.
-/// testdata/ there as a file fails it sooner: the walk to the registries
-/// looks for testdata/hypercase.json in the corpus root, as in every
-/// directory it visits. Nothing is written either way. Go:
-/// TestCreateMkdirFails.
+/// testdata/sheet/ there as a file fails create's mkdir_all, naming it,
+/// and nothing is written. Go: TestCreateMkdirFails.
 #[test]
 fn test_create_mkdir_fails() {
     let t = Temps::default();
-    for (file, want) in [
-        (
-            "testdata/sheet",
-            "creating $DIR/testdata/sheet: mkdir $DIR/testdata/sheet: not a directory.\nFix what stopped it, and create the input again.",
-        ),
-        (
-            "testdata",
-            "finding the registries under the workspace root $MODULE: stat corp/testdata/hypercase.json: not a directory.\nFix what stopped it, and create the input again.",
-        ),
-    ] {
-        let corp = new_corpus(&t);
-        write_file(&join(&corp.dir(), file), b"");
-        let before = dirs(&corp.dir());
-        let want = want
-            .replace("$DIR", &corp.dir())
-            .replace("$MODULE", corp.workspace());
-        fails(
-            create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
-            &[&want],
-        );
-        assert_eq!(
-            dirs(&corp.dir()),
-            before,
-            "with {file} a file, what a failed create left"
-        );
-    }
+    let corp = new_corpus(&t);
+    write_file(&join(&corp.dir(), "testdata/sheet"), b"");
+    let before = dirs(&corp.dir());
+    let dir = corp.dir();
+    fails(
+        create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
+        &[&format!(
+            "creating {dir}/testdata/sheet: mkdir {dir}/testdata/sheet: not a directory.\nFix what stopped it, and create the input again."
+        )],
+    );
+    assert_eq!(
+        dirs(&corp.dir()),
+        before,
+        "with testdata/sheet a file, what a failed create left"
+    );
 }
 
 /// While the variable the project's update variable names is set, create
@@ -838,14 +824,14 @@ fn test_create_during_update() {
     }
     let t = Temps::default();
     let corp = new_corpus(&t);
+    let before = dirs(&corp.dir());
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
         &[&format!(
             "{UPDATE_VAR} is set, so this may be an update, and no update creates an input.\nCreate the input from the project's command, or from a test run without {UPDATE_VAR}."
         )],
     );
-    let got = dirs(&corp.dir());
-    assert!(got.is_empty(), "a refused create wrote {got:?}");
+    assert_eq!(dirs(&corp.dir()), before, "what a refused create left");
 }
 
 /// create writes the input to a temp file beside it, whose name no run
@@ -893,21 +879,30 @@ fn test_create_no_partial_file() {
     absent(&temp);
 }
 
+/// The paths under a corpus root of [`new_corpus`]'s, with its lock file,
+/// and testdata/sheet/: the lock file, the corpus root's registries, and
+/// the directory. Go: withRegistry.
+fn with_registry() -> Vec<String> {
+    vec![
+        "testdata".to_owned(),
+        format!("testdata/{LOCK_FILE}"),
+        "testdata/hypercase".to_owned(),
+        "testdata/hypercase/rust".to_owned(),
+        "testdata/hypercase/rust/...json".to_owned(),
+        "testdata/sheet".to_owned(),
+    ]
+}
+
 /// A create whose write fails once the temp file is written leaves neither
 /// the input nor the temp file, and keeps testdata/sheet/, whether it made
-/// the directories or found them: from an empty corpus root, with
-/// testdata/ there, and with both there. The corpus root's lock file
-/// stays, as an update leaves it. The next create completes. Go:
+/// the directory or found it. The corpus root's lock file stays, as an
+/// update leaves it. The next create completes. Go:
 /// TestCreateFailsPartWay.
 #[test]
 fn test_create_fails_part_way() {
     let t = Temps::default();
-    let want = [
-        "testdata".to_owned(),
-        format!("testdata/{LOCK_FILE}"),
-        "testdata/sheet".to_owned(),
-    ];
-    for pre in ["", "testdata", "testdata/sheet"] {
+    let want = with_registry();
+    for pre in ["", "testdata/sheet"] {
         let corp = new_corpus(&t);
         if !pre.is_empty() {
             std::fs::create_dir_all(join(&corp.dir(), pre)).expect("make the directories");
@@ -967,11 +962,7 @@ fn test_create_open_fails() {
     );
     assert_eq!(
         dirs(&corp.dir()),
-        [
-            "testdata".to_owned(),
-            format!("testdata/{LOCK_FILE}"),
-            "testdata/sheet".to_owned()
-        ],
+        with_registry(),
         "what a create that couldn't open its temp file left"
     );
 }

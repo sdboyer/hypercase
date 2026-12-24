@@ -12,7 +12,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, mapped, module, must_root, ok, reg_at, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, mapped, module, ok, reg_at, reg_path, revisions, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
 
@@ -243,10 +243,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
 pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-        (
-            "testdata/hypercase.json".to_owned(),
-            reg_at(".", &product_registry()),
-        ),
+        (reg_path("."), reg_at(".", &product_registry())),
     ]);
     with_tests(&mut files, ".");
     for (name, data) in archives {
@@ -271,9 +268,7 @@ pub(crate) fn product_registry() -> Registry {
         converters: strings(converters),
     };
     Registry {
-        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
         root_package: true,
         codes: true,
         converters: vec![Converter {
@@ -522,7 +517,7 @@ fn test_products_left_out() {
                 product_module(&[("x", &X.replace('V', "4"))]),
                 product_module(&[("x", &X.replace('V', "5"))]),
             ];
-            mods[at].insert("testdata/hypercase.json".to_owned(), reg_at(".", &plain));
+            mods[at].insert(reg_path("."), reg_at(".", &plain));
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(

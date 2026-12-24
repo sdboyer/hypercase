@@ -418,7 +418,7 @@ fn test_two_corpus_types() {
             &[("out/format/rust/trail.txt", "grid-parse\n")],
             &[],
         );
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         s.done();
     });
 }
@@ -747,7 +747,11 @@ fn test_converter_refusals() {
             ),
             (
                 "checks-dir",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory.",
+                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.",
+            ),
+            (
+                "hypercase-dir",
+                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory hypercase, a name reserved for the corpus root's registries. Name another directory.",
             ),
             (
                 "type-twice",
@@ -817,7 +821,7 @@ fn test_converter_relations() {
             &r,
             &["the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run."],
         );
-        s.cat("testdata/hypercase.json");
+        s.cat("testdata/hypercase/rust/..json");
         s.write(
             "testdata/script/fine.txtar",
             b"A script parse reads.\n",
