@@ -562,7 +562,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1820,
+        1806,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -600,6 +600,13 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestConverterRefusals.txt",
         from: TEST_FILES_DIFF.go,
         to: TEST_FILES_DIFF.rust,
+        why: TEST_FILES_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: TEST_FILES_DIFF_FIRST.go,
+        to: TEST_FILES_DIFF_FIRST.rust,
         why: TEST_FILES_WHY,
         fires: 1,
     },
@@ -1648,7 +1655,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6266,
+        fires: 6270,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1733,6 +1740,13 @@ pub const RULES: &[Rule] = &[
         to: LANG_ENTRY.rust,
         why: LANG_WHY,
         fires: 34,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_UPDATE_OF.go,
+        to: LANG_UPDATE_OF.rust,
+        why: LANG_WHY,
+        fires: 17,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1992,8 +2006,22 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsOneDirectory.txt",
+        from: LANGS_LATER_R.rust,
+        to: LANGS_LATER_R.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsOneDirectory.txt",
         from: LANGS_UNREAD_R.rust,
         to: LANGS_UNREAD_R.go,
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsOneDirectory.txt",
+        from: LANGS_UPDATE_R.rust,
+        to: LANGS_UPDATE_R.go,
         why: LANGS_WHY,
         fires: 1,
     },
@@ -2180,6 +2208,13 @@ const TEST_FILES_DIFF: Fact = Fact {
     rust: joined!("\"", toolchain::TEST_FILES.rust[1], "\"\n            ],"),
 };
 
+/// The first of [`toolchain::TEST_FILES`], as the last context line of a
+/// diff of a registry's format shows it.
+const TEST_FILES_DIFF_FIRST: Fact = Fact {
+    go: joined!("\"", toolchain::TEST_FILES.go[0], "\"\n        Run "),
+    rust: joined!("\"", toolchain::TEST_FILES.rust[0], "\",\n        Run "),
+};
+
 /// Why a rule names the language of the hypercase that runs a test as
 /// Rust's.
 const LANG_WHY: &str = "each hypercase writes its own language, toolchain::LANG, after a test's name and a perturbation's, in a case's sections, its gaps lines and its addresses, and names it in its messages and its registries, so where Go's writes go, Rust's writes rust";
@@ -2202,6 +2237,7 @@ const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
 const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
 const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
 const LANG_ENTRY: Fact = lang!(" in ", ": ");
+const LANG_UPDATE_OF: Fact = lang!("the update of the ", " package in ");
 
 /// Why a rule names a findings file's blob hash as Rust's.
 const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";
@@ -2316,6 +2352,8 @@ const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q.json");
 const LANGS_REMOVE_R: Fact = lang!("testdata/hypercase/", "/r.json  # remove the first");
 const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r.json");
 const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r.json  # a damaged");
+const LANGS_LATER_R: Fact = lang!("testdata/hypercase/", "/r.json  # a registry of the other");
+const LANGS_UPDATE_R: Fact = lang!("the update of the ", " package in r ");
 const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r.json can't be read");
 const LANGS_REFUSED_R: Fact = lang!("testdata/hypercase/", "/r.json: it is not a registry");
 const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");

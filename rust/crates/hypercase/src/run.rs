@@ -37,7 +37,7 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    DOWNLOAD, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
+    DOWNLOAD, LANG, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
     ROOT_POSSESSIVE, TEST_COMMAND, UPDATE_RUNS,
 };
 use crate::{Registration, RunResult, records};
@@ -1100,9 +1100,18 @@ impl Runner {
                 registry::Refusal::Unowned(err) => t.error(format_args!(
                     "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it."
                 )),
+                registry::Refusal::Parse(err)
+                    if e.lang == LANG.rust && e.package == self.pkg_at =>
+                {
+                    t.error(format_args!(
+                        "{reg} can't be read: {err}.\nRun {} to write it.",
+                        self.update_cmd()
+                    ))
+                }
                 registry::Refusal::Parse(err) => t.error(format_args!(
-                    "{reg} can't be read: {err}.\nRun {} to write it.",
-                    self.update_cmd()
+                    "{reg} can't be read: {err}.\nRun the update of the {} package in {} to write it.",
+                    e.lang,
+                    self.in_top(e.package.dir())
                 )),
             }
         }

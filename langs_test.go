@@ -1,6 +1,7 @@
 package hypercase_test
 
 import (
+	"fmt"
 	"path"
 	"testing"
 
@@ -172,8 +173,9 @@ func TestLangsAnyLanguage(t *testing.T) {
 // whose registries are files in their languages' directories. A package
 // in r, beside the other language's harness, writes its registry, and
 // its runs pass. A registry of the other language that the run can't read
-// fails the normal run, which names it, and the update logs it and writes
-// the package's registry still.
+// fails the normal run, which names it, and the update of the other
+// language's package that writes it, where it can tell that package, and
+// the update logs it and writes the package's registry still.
 func TestLangsOneDirectory(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -185,6 +187,8 @@ func TestLangsOneDirectory(t *testing.T) {
 		s.t.Fatal("the update in r wrote no registry")
 	}
 	s.passes(s.run("r", "raw-pkg-b", false))
+	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry of the other language's harness in r, from a later hypercase")
+	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
 	s.write(s.registryOf(otherLang, "r"), []byte("{}\n"), "a damaged registry of the other language's harness in r")
 	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	s.remove(s.registryOf(lang.Go, "r"), "remove r's registry")

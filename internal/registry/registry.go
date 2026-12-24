@@ -1100,6 +1100,11 @@ type SetError struct {
 	// writes it, or its package's path goes through a symbolic link, or
 	// into another repository nested in this one.
 	Unowned bool
+	// Lang and Package are the registry's language and package, as the
+	// file's path names them, where Unowned is false: the update that
+	// writes the file is that package's, in that language.
+	Lang    string
+	Package root.RepoDir
 }
 
 func (e *SetError) Error() string { return e.Path + ": " + e.Err.Error() }
@@ -1212,7 +1217,7 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			h, err := Peek(data)
 			switch {
 			case errors.As(err, new(*FormatError)):
-				errs = append(errs, &SetError{Path: fp, Err: err})
+				errs = append(errs, &SetError{Path: fp, Err: err, Lang: l.Name(), Package: pkg})
 				continue
 			case err != nil:
 				unowned(fp, err)
@@ -1293,7 +1298,7 @@ func ReadSet(fsys fs.FS, c root.RepoDir, inFlight bool) (*Set, error) {
 	s := &Set{Roots: rootsOf(heads)}
 	for _, hd := range heads {
 		p := PathOf(hd.lang, hd.pkg)
-		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err}) }
+		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err, Lang: hd.lang, Package: hd.pkg}) }
 		switch link, err := PackageLink(fsys, hd.pkg); {
 		case err != nil:
 			return nil, readErr(hd.pkg.Dir(), err)

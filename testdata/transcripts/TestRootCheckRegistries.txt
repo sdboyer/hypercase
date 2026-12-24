@@ -33,7 +33,27 @@ $ edit b/corpus_test.go  # restore b's tests
 $ edit testdata/hypercase/go/b.json  # a registry from a later hypercase
 $ go test  # pkg-a
     testdata/hypercase/go/b.json can't be read: it holds format 21, and this hypercase reads format 20.
+        Run the update of the go package in b to write it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ edit testdata/hypercase/go/..json  # the root package's own registry, from a later hypercase
+$ go test  # pkg-a
+    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+          {
+        -   "format": 21,
+        +   "format": 20,
+            "corpusRoot": ".",
+            "testFiles": [
+              "[^._]*_test.go"
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/hypercase/go/..json can't be read: it holds format 21, and this hypercase reads format 20.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    testdata/hypercase/go/b.json can't be read: it holds format 21, and this hypercase reads format 20.
+        Run the update of the go package in b to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

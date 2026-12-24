@@ -351,7 +351,13 @@ func TestRootCheckRegistries(t *testing.T) {
 	s.remove("b/x_test.go", "remove the excluded file")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
 	s.write("testdata/hypercase/go/b.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
-	s.fails(s.normal("pkg-a"), fmt.Sprintf("testdata/hypercase/go/b.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", registry.Format+1, registry.Format))
+	later := fmt.Sprintf("it holds format %d, and this hypercase reads format %d.\n", registry.Format+1, registry.Format)
+	other := "testdata/hypercase/go/b.json can't be read: " + later + "Run the update of the go package in b to write it."
+	s.fails(s.normal("pkg-a"), other)
+	own := "testdata/hypercase/go/..json"
+	format := func(n int) string { return fmt.Sprintf(`"format": %d,`, n) }
+	s.write(own, []byte(strings.Replace(string(s.read(own)), format(registry.Format), format(registry.Format+1), 1)), "the root package's own registry, from a later hypercase")
+	s.fails(s.normal("pkg-a"), own+" can't be read: "+later+"Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", other)
 	s.done()
 }
 
@@ -396,7 +402,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 // the repository's one directory of registries, which every reader reads
 // whole, so one in a format this hypercase doesn't read, an older one or a
 // newer one, fails the normal run over the module-root corpus as one of
-// its own would.
+// its own would, and names the update that writes it, sib's.
 func TestRootCheckOtherRootsFormat(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
@@ -412,7 +418,7 @@ func TestRootCheckOtherRootsFormat(t *testing.T) {
 		{"its registry, from a later hypercase", registry.Format + 1, fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
 		s.write("testdata/hypercase/go/sib.json", []byte(tt.data), tt.why)
-		want := fmt.Sprintf("testdata/hypercase/go/sib.json can't be read: it holds format %d, and this hypercase reads format %d.", tt.format, registry.Format)
+		want := fmt.Sprintf("testdata/hypercase/go/sib.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the go package in sib to write it.", tt.format, registry.Format)
 		s.fails(s.normal("pkg-a"), want)
 		s.fails(s.run("b", "pkg-b", false), want)
 	}

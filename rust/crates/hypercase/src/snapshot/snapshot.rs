@@ -365,17 +365,21 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
                         unowned = true;
                     }
                     registry::Refusal::Parse(err) => {
-                        lines.push(format!("{p} can't be read: {err}."));
+                        lines.push(format!(
+                            "{p} can't be read: {err}. The update of the {} package in {} writes it.",
+                            e.lang,
+                            introot::rel(workspace, &from_top(e.package.dir()))
+                        ));
                         unread = true;
                     }
                 }
             }
             let mut fixes = Vec::new();
             if unread {
-                fixes.push(format!(
-                    "Run the update, {update_var}=1 {}, to write again each registry of the corpus root that can't be read.",
-                    TEST_COMMAND.rust
-                ));
+                fixes.push(
+                    "Run the update of each package whose registry can't be read, as its line names it, to write the registry again."
+                        .to_owned(),
+                );
             }
             if unowned {
                 fixes.push("Fix or delete each file whose corpus root can't be told.".to_owned());

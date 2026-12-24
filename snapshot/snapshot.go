@@ -306,13 +306,13 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 				lines = append(lines, fmt.Sprintf("%s can't be read: %v, so Create can't tell what corpus root it names.", p, e.Err))
 				unowned = true
 			default:
-				lines = append(lines, fmt.Sprintf("%s can't be read: %v.", p, e.Err))
+				lines = append(lines, fmt.Sprintf("%s can't be read: %v. The update of the %s package in %s writes it.", p, e.Err, e.Lang, introot.Rel(c.Module(), fromTop(e.Package.Dir()))))
 				unread = true
 			}
 		}
 		var fixes []string
 		if unread {
-			fixes = append(fixes, fmt.Sprintf("Run the update, %s=1 go test ./..., to write again each registry of the corpus root that can't be read.", updateVar))
+			fixes = append(fixes, "Run the update of each package whose registry can't be read, as its line names it, to write the registry again.")
 		}
 		if unowned {
 			fixes = append(fixes, "Fix or delete each file whose corpus root can't be told.")

@@ -270,8 +270,9 @@ fn test_langs_any_language() {
 /// files in their languages' directories. A package in r, beside the other
 /// language's harness, writes its registry, and its runs pass. A registry
 /// of the other language that the run can't read fails the normal run,
-/// which names it, and the update logs it and writes the package's
-/// registry still. Go: TestLangsOneDirectory.
+/// which names it, and the update of the other language's package that
+/// writes it, where it can tell that package, and the update logs it and
+/// writes the package's registry still. Go: TestLangsOneDirectory.
 #[test]
 fn test_langs_one_directory() {
     run("TestLangsOneDirectory", || {
@@ -291,6 +292,20 @@ fn test_langs_one_directory() {
         );
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.passes(&r);
+        s.write(
+            &registry_of(OTHER_LANG, "r"),
+            format!("{{\n  \"format\": {}\n}}\n", registry::FORMAT + 1).as_bytes(),
+            "a registry of the other language's harness in r, from a later hypercase",
+        );
+        let r = s.run("r", "raw-pkg-b", false, &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "testdata/hypercase/go/r.json can't be read: it holds format {}, and this hypercase reads format {}.\nRun the update of the go package in r to write it.",
+                registry::FORMAT + 1,
+                registry::FORMAT
+            )],
+        );
         s.write(
             &registry_of(OTHER_LANG, "r"),
             b"{}\n",

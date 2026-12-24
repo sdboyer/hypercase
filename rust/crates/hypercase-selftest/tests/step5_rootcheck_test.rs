@@ -539,13 +539,36 @@ fn test_root_check_registries() {
             format!("{{\n  \"format\": {later}\n}}\n").as_bytes(),
             "a registry from a later hypercase",
         );
+        let later_why = format!(
+            "it holds format {later}, and this hypercase reads format {}.\n",
+            registry::FORMAT
+        );
+        let other = format!(
+            "testdata/hypercase/rust/b.json can't be read: {later_why}Run the update of the rust package in b to write it."
+        );
+        let r = s.normal("pkg-a", &[]);
+        s.fails(&r, &[&other]);
+        let own = "testdata/hypercase/rust/..json";
+        let format = |n: i64| format!("\"format\": {n},");
+        let data = String::from_utf8(s.read(own)).unwrap().replacen(
+            &format(registry::FORMAT),
+            &format(later),
+            1,
+        );
+        s.write(
+            own,
+            data.as_bytes(),
+            "the root package's own registry, from a later hypercase",
+        );
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &[&format!(
-                "testdata/hypercase/rust/b.json can't be read: it holds format {later}, and this hypercase reads format {}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.",
-                registry::FORMAT
-            )],
+            &[
+                &format!(
+                    "{own} can't be read: {later_why}Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."
+                ),
+                &other,
+            ],
         );
         s.done();
     });
@@ -626,7 +649,8 @@ fn test_root_check_other_roots() {
 /// A registry of another corpus root is in the repository's one directory
 /// of registries, which every reader reads whole, so one in a format this
 /// hypercase doesn't read, an older one or a newer one, fails the normal
-/// run over the workspace-root corpus as one of its own would.
+/// run over the workspace-root corpus as one of its own would, and names the
+/// update that writes it, sib's.
 #[test]
 fn test_root_check_other_roots_format() {
     run("TestRootCheckOtherRootsFormat", || {
@@ -657,7 +681,7 @@ fn test_root_check_other_roots_format() {
         for (why, format, data) in cases {
             s.write("testdata/hypercase/rust/sib.json", data.as_bytes(), why);
             let want = format!(
-                "testdata/hypercase/rust/sib.json can't be read: it holds format {format}, and this hypercase reads format {}.",
+                "testdata/hypercase/rust/sib.json can't be read: it holds format {format}, and this hypercase reads format {}.\nRun the update of the rust package in sib to write it.",
                 registry::FORMAT
             );
             let r = s.normal("pkg-a", &[]);

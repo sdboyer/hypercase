@@ -2748,7 +2748,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{reg} can't be read: {err}. Run {} to write it.",
-                "a registry of the corpus root that the registry set refuses, before any case runs",
+                "the package's own registry, which the registry set refuses, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}. Run the update of the {} package in {} to write it.",
+                "another package's registry, which the registry set refuses, before any case runs",
             ),
         ],
     ),

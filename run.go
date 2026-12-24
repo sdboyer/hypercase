@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
@@ -159,8 +160,10 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err)
 		case e.Unowned:
 			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
-		default:
+		case e.Lang == lang.Go && e.Package == r.pkgAt:
 			t.Errorf("%s can't be read: %v.\nRun %s to write it.", reg, e.Err, r.updateCmd())
+		default:
+			t.Errorf("%s can't be read: %v.\nRun the update of the %s package in %s to write it.", reg, e.Err, e.Lang, r.inTop(e.Package.Dir()))
 		}
 	}
 }

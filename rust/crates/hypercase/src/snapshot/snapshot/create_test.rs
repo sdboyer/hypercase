@@ -604,12 +604,13 @@ fn test_create_root_unchecked() {
 /// nothing is written, whatever corpus root the file names. One of another
 /// format is refused for its format, whatever else it records, with or
 /// without tests, and so is one registry::parse refuses, such as one that
-/// records a harness, as older formats did: the update writes both again.
-/// One whose test file patterns match no file is refused as stale, whatever
-/// the rest of its body and whatever corpus root it names. Create can't
-/// tell what corpus root a file names where it can't read its head, or the
-/// corpus root it records is no path from the repository's top, or its
-/// name is no registry's, so it names no update for one of those. Go:
+/// records a harness, as older formats did: the update of the package the
+/// file's path names writes both again, and the refusal names it. One whose
+/// test file patterns match no file is refused as stale, whatever the rest
+/// of its body and whatever corpus root it names. Create can't tell what
+/// corpus root a file names where it can't read its head, or the corpus
+/// root it records is no path from the repository's top, or its name is no
+/// registry's, so it names no update for one of those. Go:
 /// TestCreateUnreadableRegistry.
 #[test]
 fn test_create_unreadable_registry() {
@@ -624,9 +625,9 @@ fn test_create_unreadable_registry() {
         registry::FORMAT
     );
     let refused = ".\nCreate writes nothing until each is fixed. Each path is from the workspace root, $MODULE.\n";
-    let update = format!(
-        "Run the update, {UPDATE_VAR}=1 cargo test --workspace, to write again each registry of the corpus root that can't be read."
-    );
+    // Says which package's update writes pkg.json, as its path names it.
+    let owned = ". The update of the rust package in pkg writes it";
+    let update = "Run the update of each package whose registry can't be read, as its line names it, to write the registry again.";
     let unowned = format!(
         ", so Create can't tell what corpus root it names{refused}Fix or delete each file whose corpus root can't be told."
     );
@@ -644,13 +645,13 @@ fn test_create_unreadable_registry() {
             "pkg.json",
             old.clone(),
             true,
-            vec![format!("{old_why}{refused}{update}")],
+            vec![format!("{old_why}{owned}{refused}{update}")],
         ),
         (
             "pkg.json",
             old.clone(),
             false,
-            vec![format!("{old_why}{refused}{update}")],
+            vec![format!("{old_why}{owned}{refused}{update}")],
         ),
         (
             "pkg.json",
@@ -679,7 +680,7 @@ fn test_create_unreadable_registry() {
             true,
             vec![
                 " can't be read: it is not a registry: unknown field `harness`, expected one of `format`, `corpusRoot`, ".to_owned(),
-                format!("{refused}{update}"),
+                format!("{owned}{refused}{update}"),
             ],
         ),
         (

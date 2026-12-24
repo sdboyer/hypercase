@@ -1461,6 +1461,11 @@ pub struct SetError {
     /// The file, by its slash path from the repository's top.
     pub path: String,
     pub why: Refusal,
+    /// The registry's language and package, as the file's path names them,
+    /// where `why` is no [`Refusal::Unowned`]: the update that writes the
+    /// file is that package's, in that language. Go: Lang and Package.
+    pub lang: String,
+    pub package: RepoDir,
 }
 
 /// Go: `*SetError`'s Error method.
@@ -1601,6 +1606,8 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
         errs.push(SetError {
             path: p,
             why: Refusal::Unowned(err),
+            lang: String::new(),
+            package: RepoDir::default(),
         })
     };
     for l in langs {
@@ -1654,6 +1661,8 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
                     errs.push(SetError {
                         path: fp,
                         why: Refusal::Parse(err),
+                        lang: l.name().to_owned(),
+                        package: pkg,
                     });
                     continue;
                 }
@@ -1752,6 +1761,8 @@ pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetF
             errs.push(SetError {
                 path: p,
                 why: Refusal::Unowned(err.into()),
+                lang: String::new(),
+                package: RepoDir::default(),
             });
             continue;
         }
@@ -1765,6 +1776,8 @@ pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetF
             errs.push(SetError {
                 path: p,
                 why: Refusal::Unowned(err.into()),
+                lang: String::new(),
+                package: RepoDir::default(),
             });
             continue;
         }
@@ -1776,6 +1789,8 @@ pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetF
                 why: Refusal::Stale(StaleError {
                     patterns: hd.h.test_files,
                 }),
+                lang: hd.lang,
+                package: hd.pkg,
             });
             continue;
         }
@@ -1793,6 +1808,8 @@ pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetF
             Err(err) => errs.push(SetError {
                 path: p,
                 why: Refusal::Parse(err),
+                lang: hd.lang,
+                package: hd.pkg,
             }),
         }
     }

@@ -362,17 +362,20 @@ func TestCreateRootUnchecked(t *testing.T) {
 // file names. One of another format is refused for its format, whatever
 // else it records, with or without a _test.go file, and so is one
 // registry.Parse refuses, such as one that records a harness, as older
-// formats did: the update writes both again. One whose test file patterns
-// match no file is refused as stale, whatever the rest of its body and
-// whatever corpus root it names. Create can't tell what corpus root a file
-// names where it can't read its head, or the corpus root it records is no
-// path from the repository's top, or its name is no registry's, so it
-// names no update for one of those.
+// formats did: the update of the package the file's path names writes both
+// again, and the refusal names it. One whose test file patterns match no
+// file is refused as stale, whatever the rest of its body and whatever
+// corpus root it names. Create can't tell what corpus root a file names
+// where it can't read its head, or the corpus root it records is no path
+// from the repository's top, or its name is no registry's, so it names no
+// update for one of those.
 func TestCreateUnreadableRegistry(t *testing.T) {
 	old := fmt.Sprintf(`{"format": %d, "lang": "go", "harness": "pkg", "corpusRoot": "corp"}`, registry.Format-1)
 	oldWhy := fmt.Sprintf(" can't be read: it holds format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
 	refused := ".\nCreate writes nothing until each is fixed. Each path is from the module root, $MODULE.\n"
-	update := "Run the update, " + updateVar + "=1 go test ./..., to write again each registry of the corpus root that can't be read."
+	// owned says which package's update writes pkg.json, as its path names it.
+	owned := ". The update of the go package in pkg writes it"
+	update := "Run the update of each package whose registry can't be read, as its line names it, to write the registry again."
 	unowned := ", so Create can't tell what corpus root it names" + refused + "Fix or delete each file whose corpus root can't be told."
 	untested := "Delete each registry whose test file patterns match no file, or restore its package's tests."
 	for _, c := range []struct {
@@ -380,11 +383,11 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 		tested     bool
 		want       string // after the file's path, with $MODULE the module root
 	}{
-		{"pkg.json", old, true, oldWhy + refused + update},
-		{"pkg.json", old, false, oldWhy + refused + update},
+		{"pkg.json", old, true, oldWhy + owned + refused + update},
+		{"pkg.json", old, false, oldWhy + owned + refused + update},
 		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "types": 7}`, registry.Format), false, staleWhy + refused + untested},
 		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "testFiles": ["[^._]*_test.go"]}`, registry.Format), false, staleWhy + refused + untested},
-		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "harness": "pkg"}`, registry.Format), true, ` can't be read: it is not a registry: json: unknown field "harness"` + refused + update},
+		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "harness": "pkg"}`, registry.Format), true, ` can't be read: it is not a registry: json: unknown field "harness"` + owned + refused + update},
 		{"pkg.json", "{", false, " can't be read: it is not a registry: unexpected end of JSON input" + unowned},
 		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "../corp", "testFiles": ["[^._]*_test.go"]}`, registry.Format), true, ` can't be read: it is not a registry: the corpus root "../corp" is no clean slash path from the repository's top, such as walkthrough/sheets or .` + unowned},
 		{"pkg.txt", "{}", true, " can't be read: it is no registry's file: a registry is a regular file, named by its package's path from the repository's top, each / written ~, then .json" + unowned},

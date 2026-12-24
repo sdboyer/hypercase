@@ -754,7 +754,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s is a registry, and %v. Delete it, and run its package's tests by the package's real path.", "a registry of the repository whose package's path goes through a symbolic link, before any case runs"},
 		{"Errorf", "%s is a registry, and %v. Delete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.", "a registry of the repository whose package is in a repository nested in it, before any case runs"},
 		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.", "a registry no update writes, by its place, its name or its head, before any case runs"},
-		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
+		{"Errorf", "%s can't be read: %v. Run %s to write it.", "the package's own registry, which the registry set refuses, before any case runs"},
+		{"Errorf", "%s can't be read: %v. Run the update of the %s package in %s to write it.", "another package's registry, which the registry set refuses, before any case runs"},
 	},
 	"runner.requireRootCheck": {
 		{"Errorf", "for %s, %v. %s", "a language of the corpus root's registries none of which records the root-package check, as registry.RootCheckError words it"},
