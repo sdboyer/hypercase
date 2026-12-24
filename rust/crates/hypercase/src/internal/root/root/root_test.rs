@@ -798,7 +798,9 @@ fn test_workspace_none() {
 }
 
 /// The manifests whose lines declare a workspace table, and those that
-/// don't.
+/// don't. A line inside a multi-line string, as a package's description
+/// may have, declares none, whatever it reads as, and a table after the
+/// string is read.
 #[test]
 fn test_has_workspace_table() {
     for m in [
@@ -817,6 +819,7 @@ fn test_has_workspace_table() {
         "\"workspace\" = {}",
         "[package]\nname = \"x\"\n[workspace]",
         "# a comment\nworkspace={}",
+        "[package]\ndescription = \"\"\"\nx\n\"\"\"\n[workspace]",
     ] {
         assert!(
             has_workspace_table(m.as_bytes()),
@@ -835,6 +838,8 @@ fn test_has_workspace_table() {
         "workspace_x = 1",
         "\"workspace.x\" = 1",
         "[dependencies]\nworkspace = \"1\"",
+        "[package]\nname = \"x\"\ndescription = \"\"\"\n[workspace]\nworkspace.members = []\n\"\"\"",
+        "[package]\nname = \"x\"\ndescription = '''\n[workspace]\n'''",
     ] {
         assert!(
             !has_workspace_table(m.as_bytes()),

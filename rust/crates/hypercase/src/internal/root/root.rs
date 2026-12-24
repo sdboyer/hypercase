@@ -318,13 +318,13 @@ fn names(p: &str) -> Vec<&str> {
 /// `workspace.members = []`. Go has no counterpart: every go.mod is a
 /// module's root.
 ///
-/// It reads the manifest's lines, not its whole TOML: a line inside a
-/// multi-line string that reads as such a header or key is read as one.
+/// It reads the manifest's lines, not its whole TOML, and passes over each
+/// line inside a multi-line string, which is part of a value, as
+/// `manifest_lines` gives them.
 pub fn has_workspace_table(manifest: &[u8]) -> bool {
     let text = String::from_utf8_lossy(manifest);
     let mut root_table = true;
-    for line in text.lines() {
-        let line = line.trim_start_matches([' ', '\t']);
+    for (_, line) in manifest_lines(&text) {
         if let Some(header) = line.strip_prefix('[') {
             root_table = false;
             let header = header.strip_prefix('[').unwrap_or(header);
