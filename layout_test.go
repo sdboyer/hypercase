@@ -281,6 +281,34 @@ func TestRunLinkedPackage(t *testing.T) {
 	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link.json is a registry, and "+why+".\nDelete it, and run its package's tests by the package's real path.")
 }
 
+// TestRunLinkedCorpusRoot: a corpus root reached through a symbolic link,
+// as hypercase.Root("other") reaches one where other is a link, would have
+// the package's registry name the link's path, which every reader refuses:
+// a revision's tree has no files under a link, so only a reader of the
+// files on disk would find the corpus root's inputs. So the run refuses
+// the package, in an update and a normal run, writes nothing, and says to
+// pass the corpus root's real path. A registry that names the link's path,
+// as another hypercase may have written it, fails the root package's
+// normal run, which says what every reader says of it.
+func TestRunLinkedCorpusRoot(t *testing.T) {
+	s := newSandbox(t, "basic")
+	s.write("real/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the directory real")
+	if err := os.Symlink("real", s.path("other")); err != nil {
+		t.Skipf("making a symbolic link failed: %v", err)
+	}
+	s.note("other is a symbolic link to real")
+	s.write("p/corpus_test.go", []byte(packageTestFile), "a package with tests")
+	const why = "its corpus root's path, other, goes through the symbolic link other, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs"
+	const refusal = "every reader would refuse the package's registry: " + why + ". The run writes nothing.\nPass hypercase.Root the corpus root's real path, a directory of the package's repository."
+	s.fails(s.run("p", "pkg-b-other", true), refusal)
+	if s.exists("testdata/hypercase/go/p.json") {
+		t.Error("the refused update wrote the registry that names the link's path")
+	}
+	s.fails(s.run("p", "pkg-b-other", false), refusal)
+	s.write("testdata/hypercase/go/p.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": "other", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry that names the link's path, as another hypercase may have written it")
+	s.fails(s.normal("echo"), "testdata/hypercase/go/p.json is a registry, and "+why+".\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
+}
+
 // TestRunNoTestFile: a run refuses a package none of whose files its
 // registry's test file pattern matches, since every reader would refuse
 // the registry as stale: go test builds no test binary for such a

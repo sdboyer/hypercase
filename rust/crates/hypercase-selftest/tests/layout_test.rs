@@ -595,6 +595,62 @@ fn test_run_linked_package() {
     });
 }
 
+/// A corpus root reached through a symbolic link, as hypercase.Root("other")
+/// reaches one where other is a link, would have the package's registry
+/// name the link's path, which every reader refuses: a revision's tree has
+/// no files under a link, so only a reader of the files on disk would find
+/// the corpus root's inputs. So the run refuses the package, in an update
+/// and a normal run, writes nothing, and says to pass the corpus root's
+/// real path. A registry that names the link's path, as another hypercase
+/// may have written it, fails the root package's normal run, which says
+/// what every reader says of it. Go: TestRunLinkedCorpusRoot.
+#[test]
+fn test_run_linked_corpus_root() {
+    run("TestRunLinkedCorpusRoot", || {
+        let mut s = sandbox("TestRunLinkedCorpusRoot", "basic");
+        let twice = s.read("testdata/script/twice.txtar");
+        s.write(
+            "real/testdata/script/twice.txtar",
+            &twice,
+            "an archive under the directory real",
+        );
+        if let Err(err) = std::os::unix::fs::symlink("real", s.path("other")) {
+            eprintln!("skipped: making a symbolic link failed: {err}");
+            return;
+        }
+        s.note("other is a symbolic link to real");
+        s.write_package_tests("p", "a package with tests");
+        let why = "its corpus root's path, other, goes through the symbolic link other, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs";
+        let refusal = format!(
+            "every reader would refuse the package's registry: {why}. The run writes nothing.\nPass hypercase.Root the corpus root's real path, a directory of the package's repository."
+        );
+        let r = s.run("p", "pkg-b-other", true, &[]);
+        s.fails(&r, &[&refusal]);
+        if s.exists("testdata/hypercase/rust/p.json") {
+            s.error("the refused update wrote the registry that names the link's path");
+        }
+        let r = s.run("p", "pkg-b-other", false, &[]);
+        s.fails(&r, &[&refusal]);
+        s.write(
+            "testdata/hypercase/rust/p.json",
+            format!(
+                "{{\"format\": {}, \"corpusRoot\": \"other\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::FORMAT
+            )
+            .as_bytes(),
+            "a registry that names the link's path, as another hypercase may have written it",
+        );
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "testdata/hypercase/rust/p.json is a registry, and {why}.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
+            )],
+        );
+        s.finish();
+    });
+}
+
 /// A run refuses a package none of whose files its registry's test file
 /// patterns match, since every reader would refuse the registry as stale:
 /// here a package with no tests directory, whose registration runs from a

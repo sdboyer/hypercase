@@ -263,7 +263,8 @@ func under(c root.Corpus, rel string) string {
 // repository's tree reads them, and each file the set refuses fails Create
 // before it writes anything: one whose corpus root can't be told, one
 // registry.Parse refuses, a stale one, whose test file patterns match no
-// file, and one whose package's path goes through a symbolic link. So do
+// file, one whose package's path goes through a symbolic link, and one
+// whose corpus root registry.CheckRoot refuses. So do
 // registries that disagree, a language none of whose registries records the
 // root-package check, as every other reader of the corpus root's registries
 // but an update refuses them, and a registry, or a directory, that can't be
@@ -289,7 +290,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	switch {
 	case errors.As(err, &errs):
 		var lines []string
-		var unread, unowned, untested, linked, nested bool
+		var unread, unowned, untested, linked, nested, rooted bool
 		for _, e := range errs {
 			p := introot.Rel(c.Module(), fromTop(e.Path))
 			switch {
@@ -302,6 +303,9 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 			case errors.As(e.Err, new(*registry.OutsideError)):
 				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
 				nested = true
+			case errors.As(e.Err, new(*registry.RootError)):
+				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
+				rooted = true
 			case e.Unowned:
 				lines = append(lines, fmt.Sprintf("%s can't be read: %v, so Create can't tell what corpus root it names.", p, e.Err))
 				unowned = true
@@ -325,6 +329,9 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 		}
 		if nested {
 			fixes = append(fixes, "Delete each registry whose package is in a repository nested in this one, and pass hypercase.Root, in the package, a corpus root in the package's repository.")
+		}
+		if rooted {
+			fixes = append(fixes, "Delete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
 		}
 		return fmt.Errorf("%s\nCreate writes nothing until each is fixed.%s\n%s", strings.Join(lines, "\n"), fromModule, strings.Join(fixes, " "))
 	case errors.As(err, &disagree):

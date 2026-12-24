@@ -1087,18 +1087,41 @@ func (e *OutsideError) Error() string {
 	return fmt.Sprintf("its package's directory, %s, is outside the tree it is read from, in the git repository %s nested in it, and no revision of the tree has that repository's files", e.Package, e.Repo)
 }
 
+// A RootError is why a [Set] refuses a registry whose corpus root a
+// reader of a revision's tree can't read as a reader of the files on disk
+// does, as [CheckRoot] finds it: the corpus root's path from the top goes
+// through a symbolic link, under which a revision's tree has no files, or
+// into a git repository nested in the one whose top has the registry,
+// whose files no commit has. Each language's run refuses to write such a
+// registry, so no update writes it.
+type RootError struct {
+	Root root.RepoDir // the corpus root the registry names
+	// Link is the symbolic link, or Repo the top of the nested repository,
+	// that the corpus root's path goes through first, by its path from the
+	// top. One of them is empty.
+	Link, Repo string
+}
+
+func (e *RootError) Error() string {
+	if e.Link != "" {
+		return fmt.Sprintf("its corpus root's path, %s, goes through the symbolic link %s, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs", e.Root, e.Link)
+	}
+	return fmt.Sprintf("its corpus root, %s, is outside the tree it is read from, in the git repository %s nested in it, and no revision of the tree has that repository's files", e.Root, e.Repo)
+}
+
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the repository's top
 	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
-	// [*LinkError], an [*OutsideError], why the file is no registry's, or
-	// why Peek or Parse refuses the registry.
+	// [*LinkError], an [*OutsideError], a [*RootError], why the file is no
+	// registry's, or why Peek or Parse refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
 	// it, so a reader can't tell what corpus root it names, or which update
 	// writes it, or its package's path goes through a symbolic link, or
-	// into another repository nested in this one.
+	// into another repository nested in this one, or its corpus root is
+	// one a [*RootError] refuses.
 	Unowned bool
 	// Lang and Package are the registry's language and package, as the
 	// file's path names them, where Unowned is false: the update that
@@ -1266,11 +1289,12 @@ func rootsOf(heads []head) []root.RepoDir {
 // root of the repository.
 //
 // Of each registry, it reads the head, by Peek. One of its test file
-// patterns must match a test file in its package's directory, and Parse
-// must accept the whole registry. A package whose path goes through a
-// symbolic link, as PackageLink finds one, is a *LinkError, and one whose
-// path goes into a git repository nested in fsys, as PackageRepo finds
-// one, is an *OutsideError, whatever tree fsys is. A temp file a write
+// patterns must match a test file in its package's directory, CheckRoot
+// must accept its corpus root, and Parse must accept the whole registry. A
+// package whose path goes through a symbolic link, as PackageLink finds
+// one, is a *LinkError, and one whose path goes into a git repository
+// nested in fsys, as PackageRepo finds one, is an *OutsideError, whatever
+// tree fsys is. A corpus root CheckRoot refuses is a *RootError. A temp file a write
 // left in a language's directory, as archive.IsTemp tells one, is a
 // *TempError, unless inFlight says that writes may be running there, as
 // during an update, where other packages write: it passes over a temp file
@@ -1280,9 +1304,10 @@ func rootsOf(heads []head) []root.RepoDir {
 // It refuses the set with SetErrors, a *SetError for each file it can't take,
 // in their paths' order. One that is no registry's file, by its place or its
 // name, or a temp file, or whose head Peek refuses, or whose package's path
-// goes through a link, or into a nested repository, is marked Unowned, since
-// no update writes it. One none of whose patterns matches is a *StaleError,
-// which it tells, as it tells a link, before it parses the rest. One Parse
+// goes through a link, or into a nested repository, or whose corpus root
+// CheckRoot refuses, is marked Unowned, since no update writes it. One none
+// of whose patterns matches is a *StaleError, which it tells, as it tells a
+// link, before it checks the corpus root and parses the rest. One Parse
 // refuses, a *FormatError among them, is the error Parse gives. A directory or
 // a file fsys can't read fails it at once with another error, which names it
 // by its path from the repository's top, since then what is wrong is the
@@ -1319,6 +1344,13 @@ func ReadSet(fsys fs.FS, c root.RepoDir, inFlight bool) (*Set, error) {
 			return nil, readErr(hd.pkg.Dir(), err)
 		case !tested:
 			refuse(&StaleError{Patterns: hd.h.TestFiles})
+			continue
+		}
+		switch re, err := CheckRoot(fsys, hd.h.CorpusRoot); {
+		case err != nil:
+			return nil, readErr(hd.h.CorpusRoot.Dir(), err)
+		case re != nil:
+			errs = append(errs, &SetError{Path: p, Err: re, Unowned: true})
 			continue
 		}
 		g, err := Parse(hd.data)
@@ -1373,11 +1405,11 @@ func PackageRepo(fsys fs.FS, pkg root.RepoDir) (string, error) {
 	return p, err
 }
 
-// packageWay returns the first directory of the path of the package in
-// pkg, from the repository's top, fsys's root, that is a symbolic link or
-// the top of another git repository, by its path from the top, and whether
-// it is a repository's top, or "" where none is. A directory of the path
-// that is gone, or is no directory, ends it. It reads each by fs.Lstat,
+// packageWay returns the first directory of the path of pkg, a package's
+// directory or a corpus root, from the repository's top, fsys's root, that
+// is a symbolic link or the top of another git repository, by its path
+// from the top, and whether it is a repository's top, or "" where none is.
+// A directory of the path that is gone, or is no directory, ends it. It reads each by fs.Lstat,
 // which follows no link. A directory is the top of another repository
 // where a root.GitEntry is in it, as on disk and in a working tree, and a
 // submodule, of the mode gitfs.ModeSubmodule, is one in a commit's tree.
@@ -1410,6 +1442,26 @@ func packageWay(fsys fs.FS, pkg root.RepoDir) (p string, repo bool, err error) {
 		}
 	}
 	return "", false, nil
+}
+
+// CheckRoot returns a *RootError where the path of the corpus root c, from
+// the top of the repository, fsys's root, goes through a symbolic link, or
+// into a git repository nested in fsys, as packageWay finds them, so that
+// a reader of the files on disk would find inputs that no reader of a
+// revision's tree finds. A corpus root that is gone passes, as one with
+// no files does: git records no empty directory, so a commit has no
+// directory of a corpus root with no inputs yet. A language's run asks it
+// of the corpus root it writes a registry for, and [ReadSet] of each
+// registry's. What fsys can't read is the error.
+func CheckRoot(fsys fs.FS, c root.RepoDir) (*RootError, error) {
+	switch p, repo, err := packageWay(fsys, c); {
+	case err != nil || p == "":
+		return nil, err
+	case repo:
+		return &RootError{Root: c, Repo: p}, nil
+	default:
+		return &RootError{Root: c, Link: p}, nil
+	}
 }
 
 // PackageTested reports whether one of patterns, the test file patterns

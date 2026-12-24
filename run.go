@@ -158,6 +158,8 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 			t.Errorf("%s is a registry, and %v.\nDelete it, and run its package's tests by the package's real path.", reg, e.Err)
 		case errors.As(e.Err, new(*registry.OutsideError)):
 			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err)
+		case errors.As(e.Err, new(*registry.RootError)):
+			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err)
 		case e.Unowned:
 			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
 		case e.Lang == lang.Go && e.Package == r.pkgAt:
@@ -351,6 +353,14 @@ func newRunner(t *testing.T) (*runner, bool) {
 		return nil, false
 	case link != "":
 		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Package: r.pkgAt, Link: link})
+		return nil, false
+	}
+	switch re, err := registry.CheckRoot(os.DirFS(r.top), r.rootAt); {
+	case err != nil:
+		t.Errorf("reading the path of %s from the top of its repository: %v", r.rootName(), err)
+		return nil, false
+	case re != nil:
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nPass hypercase.Root the corpus root's real path, a directory of the package's repository.", re)
 		return nil, false
 	}
 	// go test builds a package's test binary only where a file matches the

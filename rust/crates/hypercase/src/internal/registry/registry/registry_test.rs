@@ -14,9 +14,9 @@ use sha2::{Digest, Sha256};
 use super::{
     Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
-    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite,
-    TempError, Type, TypeName, has_test_file, one_match, parse, peek, read_roots, read_set,
-    variant_flaws,
+    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Registry, RootError,
+    SetFailure, Suite, TempError, Type, TypeName, has_test_file, one_match, parse, peek,
+    read_roots, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
@@ -1821,6 +1821,88 @@ fn test_read_set_nested_repository() {
         assert!(
             refused == want,
             "read_set {name} of a repository with packages in a nested repository gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
+            want.join("\n")
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// TestReadSetCorpusRoots: a registry whose corpus root's path from the
+/// repository's top goes through a symbolic link has the corpus root's
+/// inputs under the link on disk, and none in a revision's tree, which has
+/// no files under a link; one whose corpus root is in a git repository
+/// nested in the tree, as a submodule is, has them on disk and in the
+/// working tree, and none in a commit. So every reader refuses each alike,
+/// on disk, in the working tree and in a commit, naming the link or the
+/// repository, as one no update writes. A registry whose corpus root is the
+/// link's target each takes, and so one whose corpus root is gone: a
+/// commit has no directory of a corpus root with no files, so every reader
+/// finds no inputs there.
+#[test]
+fn test_read_set_corpus_roots() {
+    let g = gittest::Repo::new();
+    let reg = |c: &str| String::from_utf8(at(c, GO_TESTS)).expect("a registry is UTF-8");
+    g.write(
+        &[
+            ("p/x_test.go", "package x\n".to_owned()),
+            ("q/x_test.go", "package x\n".to_owned()),
+            ("r/x_test.go", "package x\n".to_owned()),
+            ("s/x_test.go", "package x\n".to_owned()),
+            ("real/testdata/sheet/x.txtar", "An input.\n".to_owned()),
+            ("sub/corp/testdata/sheet/x.txtar", "An input.\n".to_owned()),
+            ("testdata/hypercase/go/p.json", reg("real")),
+            ("testdata/hypercase/go/q.json", reg("link")),
+            ("testdata/hypercase/go/r.json", reg("sub/corp")),
+            ("testdata/hypercase/go/s.json", reg("gone")),
+        ]
+        .into_iter()
+        .map(|(p, data)| (p.to_owned(), data))
+        .collect(),
+    );
+    if let Err(err) = osfs::symlink("real", &jenny::fs::join(&[g.dir.as_str(), "link"])) {
+        eprintln!("skipped: no symbolic links here: {err}");
+        return;
+    }
+    g.git(&[
+        "-C",
+        "sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sub", "add", "-A"]);
+    g.git(&["-C", "sub", "commit", "-q", "-m", "sub"]);
+    let commit = g.commit("corpus roots");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    let want = [
+        "testdata/hypercase/go/q.json: its corpus root's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs",
+        "testdata/hypercase/go/r.json: its corpus root, sub/corp, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files",
+    ];
+    let trees: [(&str, &dyn Fs); 3] = [
+        ("on disk", &osfs::dir_fs(&g.dir)),
+        ("in the working tree", &gitfs::work_tree(&g.dir)),
+        ("in a commit", &tree),
+    ];
+    for (name, fsys) in trees {
+        let got = read_set(fsys, &dir_at("real"), false);
+        let refused = match &got {
+            Err(SetFailure::Refused(errs))
+                if errs.iter().all(|e| match &e.why {
+                    Refusal::Unowned(err) => err.find::<RootError>().is_some(),
+                    _ => false,
+                }) =>
+            {
+                errs.iter().map(ToString::to_string).collect::<Vec<_>>()
+            }
+            _ => Vec::new(),
+        };
+        assert!(
+            refused == want,
+            "read_set {name} of a repository with corpus roots through a symbolic link and in a nested repository gave {got:?}; want their registries refused alone, as ones no update writes:\n{}",
             want.join("\n")
         );
     }

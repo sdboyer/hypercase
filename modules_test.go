@@ -428,6 +428,16 @@ func runWrites(disk string, tree fs.FS, c, d string) runWrite {
 	if corpus.Dir() != filepath.Join(disk, filepath.FromSlash(c)) {
 		return runWrite{say: fmt.Sprintf("writes none: root.Find finds the corpus root at %s", introot.Rel(disk, corpus.Dir()))}
 	}
+	cd, err := introot.ParseRepoDir(c)
+	if err != nil {
+		return runWrite{say: "writes none: " + err.Error()}
+	}
+	switch re, err := registry.CheckRoot(tree, cd); {
+	case err != nil:
+		return runWrite{say: "writes none: " + err.Error()}
+	case re != nil:
+		return runWrite{say: "writes none: every reader would refuse its registry: " + re.Error()}
+	}
 	pkg, err := introot.ParsePackage(d)
 	if err != nil {
 		return runWrite{say: "writes none: " + err.Error()}

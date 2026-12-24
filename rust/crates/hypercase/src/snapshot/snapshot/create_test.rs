@@ -758,6 +758,39 @@ fn test_create_unreadable_registry() {
     }
 }
 
+/// A registry whose corpus root is in a git repository nested in the
+/// corpus root's, which every reader refuses, as registry::check_root finds
+/// it, fails create, naming the registry by its path from the workspace
+/// root, and why, and nothing is written. Go: TestCreateNestedCorpusRoot.
+#[test]
+fn test_create_nested_corpus_root() {
+    let t = Temps::default();
+    let corp = new_corpus(&t);
+    write_file(
+        &join(corp.workspace(), "sub/.git"),
+        b"gitdir: ../.git/modules/sub\n",
+    );
+    write_test_file(&join(corp.workspace(), "pkg"));
+    write_file(
+        &join(corp.workspace(), "testdata/hypercase/rust/pkg.json"),
+        format!(
+            r#"{{"format": {}, "corpusRoot": "sub", "testFiles": ["tests/[^.]*.rs"]}}"#,
+            registry::FORMAT
+        )
+        .as_bytes(),
+    );
+    let before = dirs(corp.workspace());
+    let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
+    is(
+        &r,
+        &format!(
+            "testdata/hypercase/rust/pkg.json is a registry, and its corpus root, sub, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nCreate writes nothing until each is fixed. Each path is from the workspace root, {}.\nDelete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
+            corp.workspace()
+        ),
+    );
+    assert_eq!(dirs(corp.workspace()), before, "what a refused create left");
+}
+
 /// A registry the file system won't read fails create, naming it by its
 /// path from the repository's top, and the cause, as what stopped create's
 /// reading the registries, and nothing is written. Go:

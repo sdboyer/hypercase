@@ -614,6 +614,22 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         }
         Ok(_) => {}
     }
+    match registry::check_root(&osfs::dir_fs(&r.top), &r.root_at) {
+        Err(err) => {
+            t.error(format_args!(
+                "reading the path of {} from the top of its repository: {err}",
+                r.root_name()
+            ));
+            return None;
+        }
+        Ok(Some(err)) => {
+            t.error(format_args!(
+                "every reader would refuse the package's registry: {err}. The run writes nothing.\nPass hypercase.Root the corpus root's real path, a directory of the package's repository."
+            ));
+            return None;
+        }
+        Ok(None) => {}
+    }
     // A reader matches the patterns against the files of the package's
     // directory, as this does, and not against the file the run starts
     // from. So a run from a file they don't cover, as a unit test in
@@ -1095,6 +1111,11 @@ impl Runner {
                 {
                     t.error(format_args!(
                         "{reg} is a registry, and {err}.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository."
+                    ))
+                }
+                registry::Refusal::Unowned(err) if err.find::<registry::RootError>().is_some() => {
+                    t.error(format_args!(
+                        "{reg} is a registry, and {err}.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
                     ))
                 }
                 registry::Refusal::Unowned(err) => t.error(format_args!(

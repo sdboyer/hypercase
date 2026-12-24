@@ -1455,6 +1455,49 @@ impl From<OutsideError> for jenny::Error {
     }
 }
 
+/// Why a [`Set`] refuses a registry whose corpus root a reader of a
+/// revision's tree can't read as a reader of the files on disk does, as
+/// [`check_root`] finds it: the corpus root's path from the top goes
+/// through a symbolic link, under which a revision's tree has no files, or
+/// into a git repository nested in the one whose top has the registry,
+/// whose files no commit has. Each language's run refuses to write such a
+/// registry, so no update writes it. Go: RootError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootError {
+    /// The corpus root the registry names.
+    pub root: RepoDir,
+    /// The symbolic link, or the top of the nested repository, that the
+    /// corpus root's path goes through first. Go: Link and Repo, one of
+    /// which is empty.
+    pub way: Way,
+}
+
+/// Go: `*RootError`'s Error method.
+impl fmt::Display for RootError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.way {
+            Way::Link(link) => write!(
+                f,
+                "its corpus root's path, {}, goes through the symbolic link {link}, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs",
+                self.root
+            ),
+            Way::Repo(repo) => write!(
+                f,
+                "its corpus root, {}, is outside the tree it is read from, in the git repository {repo} nested in it, and no revision of the tree has that repository's files",
+                self.root
+            ),
+        }
+    }
+}
+
+impl StdError for RootError {}
+
+impl From<RootError> for jenny::Error {
+    fn from(e: RootError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// A file [`read_set`] can't take into a corpus root's set. Go: SetError.
 #[derive(Clone, Debug)]
 pub struct SetError {
@@ -1483,7 +1526,8 @@ pub enum Refusal {
     /// refuses it, so a reader can't tell what corpus root it names, or
     /// which update writes it, or its package's path goes through a
     /// symbolic link, a [`LinkError`], or into another repository nested in
-    /// this one, an [`OutsideError`]. Go: Unowned, with its Err.
+    /// this one, an [`OutsideError`], or its corpus root is one a
+    /// [`RootError`] refuses. Go: Unowned, with its Err.
     Unowned(jenny::Error),
     /// None of the registry's test file patterns matches a test file, by
     /// [`has_test_file`]. Go: a `*StaleError`.
@@ -1717,12 +1761,13 @@ fn roots_of(heads: &[Read]) -> Vec<RepoDir> {
 /// every reader of every corpus root of the repository.
 ///
 /// Of each registry, it reads the head, by [`peek`]. One of its test file
-/// patterns must match a test file in its package's directory, and
-/// [`parse`] must accept the whole registry. A package whose path goes
-/// through a symbolic link, as [`package_link`] finds one, is a
-/// [`LinkError`], and one whose path goes into a git repository nested in
-/// `fsys`, as [`package_repo`] finds one, is an [`OutsideError`], whatever
-/// tree `fsys` is. A temp file a write left in a language's directory, as
+/// patterns must match a test file in its package's directory,
+/// [`check_root`] must accept its corpus root, and [`parse`] must accept the
+/// whole registry. A package whose path goes through a symbolic link, as
+/// [`package_link`] finds one, is a [`LinkError`], and one whose path goes
+/// into a git repository nested in `fsys`, as [`package_repo`] finds one,
+/// is an [`OutsideError`], whatever tree `fsys` is. A corpus root
+/// check_root refuses is a [`RootError`]. A temp file a write left in a language's directory, as
 /// [`is_temp`] tells one, is a [`TempError`], unless `in_flight` says that
 /// writes may be running there, as during an update, where other packages
 /// write: it passes over a temp file then, since it may be one of theirs. A
@@ -1731,10 +1776,11 @@ fn roots_of(heads: &[Read]) -> Vec<RepoDir> {
 /// It refuses the set with [`SetFailure::Refused`], a [`SetError`] for each
 /// file it can't take, in their paths' order. One that is no registry's file,
 /// by its place or its name, or a temp file, or whose head peek refuses, or
-/// whose package's path goes through a link, or into a nested repository, is
-/// [`Refusal::Unowned`], since no update writes it. One none of whose patterns
-/// matches is [`Refusal::Stale`], which it tells, as it tells a link, before it
-/// parses the rest. One parse refuses, a [`FormatError`] among them, is
+/// whose package's path goes through a link, or into a nested repository, or
+/// whose corpus root check_root refuses, is [`Refusal::Unowned`], since no
+/// update writes it. One none of whose patterns matches is
+/// [`Refusal::Stale`], which it tells, as it tells a link, before it checks
+/// the corpus root and parses the rest. One parse refuses, a [`FormatError`] among them, is
 /// [`Refusal::Parse`]. A directory or a file `fsys` can't read fails it at once
 /// with [`SetFailure::Reading`], which names it by its path from the
 /// repository's top, since then what is wrong is the tree's reading, not a
@@ -1791,6 +1837,17 @@ pub fn read_set(fsys: &dyn Fs, c: &RepoDir, in_flight: bool) -> Result<Set, SetF
                 }),
                 lang: hd.lang,
                 package: hd.pkg,
+            });
+            continue;
+        }
+        let root_error = check_root(fsys, &hd.h.corpus_root)
+            .map_err(|err| SetFailure::Reading(read_err(hd.h.corpus_root.dir(), err)))?;
+        if let Some(err) = root_error {
+            errs.push(SetError {
+                path: p,
+                why: Refusal::Unowned(err.into()),
+                lang: String::new(),
+                package: RepoDir::default(),
             });
             continue;
         }
@@ -1854,19 +1911,38 @@ pub fn package_repo(fsys: &dyn Fs, pkg: &RepoDir) -> Result<String, jenny::Error
     })
 }
 
-/// A directory of a package's path that every reader refuses the package
-/// for, as [`package_way`] finds it, by its path from the repository's top.
-/// Go: what packageWay returns.
-enum Way {
+/// Where the path of the corpus root `c`, from the top of the repository,
+/// `fsys`'s root, goes through a symbolic link, or into a git repository
+/// nested in `fsys`, as [`package_way`] finds them, so that a reader of the
+/// files on disk would find inputs that no reader of a revision's tree
+/// finds, the [`RootError`] that says so. A corpus root that is gone
+/// passes, as one with no files does: git records no empty directory, so a
+/// commit has no directory of a corpus root with no inputs yet. A
+/// language's run asks it of the corpus root it writes a registry for, and
+/// [`read_set`] of each registry's. What `fsys` can't read is the error.
+/// Go: CheckRoot.
+pub fn check_root(fsys: &dyn Fs, c: &RepoDir) -> Result<Option<RootError>, jenny::Error> {
+    Ok(package_way(fsys, c)?.map(|way| RootError {
+        root: c.clone(),
+        way,
+    }))
+}
+
+/// A directory of a package's path, or of a corpus root's, that every
+/// reader refuses a registry for, as [`package_way`] finds it, by its path
+/// from the repository's top. Go: what packageWay returns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Way {
     /// A symbolic link.
     Link(String),
     /// The top of another git repository.
     Repo(String),
 }
 
-/// The first directory of the path of the package in `pkg`, from the
-/// repository's top, `fsys`'s root, that is a symbolic link or the top of
-/// another git repository, or `None` where none is. A directory of the path
+/// The first directory of the path of `pkg`, a package's directory or a
+/// corpus root, from the repository's top, `fsys`'s root, that is a
+/// symbolic link or the top of another git repository, or `None` where none
+/// is. A directory of the path
 /// that is gone, or is no directory, ends it. It reads each by
 /// [`Fs::lstat`], which follows no link. A directory is the top of another
 /// repository where a [`GIT_ENTRY`] is in it, as on disk and in a working

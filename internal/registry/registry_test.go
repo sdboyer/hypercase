@@ -1025,6 +1025,74 @@ func TestReadSetNestedRepository(t *testing.T) {
 	}
 }
 
+// TestReadSetCorpusRoots: a registry whose corpus root's path from the
+// repository's top goes through a symbolic link has the corpus root's
+// inputs under the link on disk, and none in a revision's tree, which has
+// no files under a link; one whose corpus root is in a git repository
+// nested in the tree, as a submodule is, has them on disk and in the
+// working tree, and none in a commit. So every reader refuses each alike,
+// on disk, in the working tree and in a commit, naming the link or the
+// repository, as one no update writes. A registry whose corpus root is the
+// link's target each takes, and so one whose corpus root is gone: a
+// commit has no directory of a corpus root with no files, so every
+// reader finds no inputs there.
+func TestReadSetCorpusRoots(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{
+		"p/x_test.go":                     "package x\n",
+		"q/x_test.go":                     "package x\n",
+		"r/x_test.go":                     "package x\n",
+		"s/x_test.go":                     "package x\n",
+		"real/testdata/sheet/x.txtar":     "An input.\n",
+		"sub/corp/testdata/sheet/x.txtar": "An input.\n",
+		"testdata/hypercase/go/p.json":    string(at("real", goTests).Data),
+		"testdata/hypercase/go/q.json":    string(at("link", goTests).Data),
+		"testdata/hypercase/go/r.json":    string(at("sub/corp", goTests).Data),
+		"testdata/hypercase/go/s.json":    string(at("gone", goTests).Data),
+	})
+	if err := os.Symlink("real", filepath.Join(g.Dir, "link")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	g.Git("-C", "sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sub", "add", "-A")
+	g.Git("-C", "sub", "commit", "-q", "-m", "sub")
+	commit := g.Commit("corpus roots")
+	repo, err := gitfs.Open(g.Dir, gittest.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	tree, err := repo.Tree(commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "testdata/hypercase/go/q.json: its corpus root's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs\n" +
+		"testdata/hypercase/go/r.json: its corpus root, sub/corp, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files"
+	for _, tree := range []struct {
+		name string
+		fsys fs.FS
+	}{
+		{"on disk", os.DirFS(g.Dir)},
+		{"in the working tree", gitfs.WorkTree(g.Dir)},
+		{"in a commit", tree},
+	} {
+		s, err := ReadSet(tree.fsys, dirAt("real"), false)
+		var errs SetErrors
+		ok := s == nil && errors.As(err, &errs) && err.Error() == want
+		for _, e := range errs {
+			ok = ok && e.Unowned && errors.As(e.Err, new(*RootError))
+		}
+		if !ok {
+			t.Errorf("ReadSet %s of a repository with corpus roots through a symbolic link and in a nested repository gave the set %+v and the error\n%v\nwant their registries refused alone, as ones no update writes:\n%s", tree.name, s, err, want)
+		}
+	}
+}
+
 // TestReadSetFinderFiles records that a file the system leaves in a
 // directory, as Finder leaves .DS_Store, is no registry's file, in the
 // repository's testdata/hypercase/ and in a language's directory there,

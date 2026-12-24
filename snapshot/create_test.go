@@ -407,6 +407,23 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 	}
 }
 
+// TestCreateNestedCorpusRoot: a registry whose corpus root is in a git
+// repository nested in the corpus root's, which every reader refuses, as
+// registry.CheckRoot finds it, fails Create, naming the registry by its
+// path from the module root, and why, and nothing is written.
+func TestCreateNestedCorpusRoot(t *testing.T) {
+	corp := newCorpus(t)
+	writeFile(t, filepath.Join(corp.Module(), "sub", ".git"), []byte("gitdir: ../.git/modules/sub\n"))
+	writeFile(t, filepath.Join(corp.Module(), "pkg", testFile), []byte("package corpus\n"))
+	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "pkg.json"), fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`, registry.Format))
+	before := dirs(t, corp.Module())
+	_, err := Create(corp, project, sheetType, "twice", serialize(t, inputTrees))
+	is(t, err, "testdata/hypercase/go/pkg.json is a registry, and its corpus root, sub, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nCreate writes nothing until each is fixed. Each path is from the module root, "+corp.Module()+".\nDelete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
+	if got := dirs(t, corp.Module()); !slices.Equal(got, before) {
+		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+}
+
 // TestCreateRegistryReadFails: a registry the file system won't read fails
 // Create, naming it by its path from the repository's top, and the cause,
 // as what stopped Create's reading the registries, and nothing is written.

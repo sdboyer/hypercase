@@ -169,7 +169,8 @@ func Use(converters ...any) Option {
 // comes first, so it has no slash at either end. Without it, the corpus
 // root is the module root. Corpora live under the corpus root, at
 // testdata/<corpus>/, and every package over one corpus root shares its
-// archives. The corpus root is in the package's git repository, whose top
+// archives. The corpus root is a directory of the package's git
+// repository, by a path through no symbolic link, and the repository's top
 // has the package's registry, which records the corpus root, where each
 // command finds it. A corpus root outside the module lets a project keep
 // each language's code in a directory of its own. A module download is in

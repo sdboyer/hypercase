@@ -2742,6 +2742,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{reg} is a registry, and {err}. Delete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
+                "a registry of the repository whose corpus root registry::check_root refuses, before any case runs",
+            ),
+            (
+                "error",
                 "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.",
                 "a registry no update writes, by its place, its name or its head, before any case runs",
             ),
@@ -3123,6 +3128,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "every reader would refuse the package's registry: {}. The run writes nothing. Run the package's tests by its real path.",
                 "a package whose path from the top of its repository goes through a symbolic link, as registry::LinkError words it",
+            ),
+            (
+                "error",
+                "reading the path of {} from the top of its repository: {err}",
+                "the corpus root's path from the top of its repository, which can't be read",
+            ),
+            (
+                "error",
+                "every reader would refuse the package's registry: {err}. The run writes nothing. Pass hypercase.Root the corpus root's real path, a directory of the package's repository.",
+                "a corpus root whose path from the top of its repository goes through a symbolic link, as registry::RootError words it",
             ),
             (
                 "error",

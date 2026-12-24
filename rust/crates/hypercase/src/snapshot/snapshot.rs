@@ -300,7 +300,8 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// repository's tree reads them, and each file the set refuses fails create
 /// before it writes anything: one whose corpus root can't be told, one
 /// [`registry::parse`] refuses, a stale one, whose test file patterns match
-/// no file, and one whose package's path goes through a symbolic link. So
+/// no file, one whose package's path goes through a symbolic link, and one
+/// whose corpus root [`registry::check_root`] refuses. So
 /// do registries that disagree, a language none of whose registries records
 /// the root-package check, as every other reader of the corpus root's
 /// registries but an update refuses them, and a registry, or a directory,
@@ -337,8 +338,8 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let mut lines = Vec::new();
-            let (mut unread, mut unowned, mut untested, mut linked, mut nested) =
-                (false, false, false, false, false);
+            let (mut unread, mut unowned, mut untested, mut linked, mut nested, mut rooted) =
+                (false, false, false, false, false, false);
             for e in &errs {
                 let p = introot::rel(workspace, &from_top(&e.path));
                 match &e.why {
@@ -357,6 +358,12 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
                     {
                         lines.push(format!("{p} is a registry, and {err}."));
                         nested = true;
+                    }
+                    registry::Refusal::Unowned(err)
+                        if err.find::<registry::RootError>().is_some() =>
+                    {
+                        lines.push(format!("{p} is a registry, and {err}."));
+                        rooted = true;
                     }
                     registry::Refusal::Unowned(err) => {
                         lines.push(format!(
@@ -399,6 +406,12 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             if nested {
                 fixes.push(
                     "Delete each registry whose package is in a repository nested in this one, and pass hypercase.Root, in the package, a corpus root in the package's repository."
+                        .to_owned(),
+                );
+            }
+            if rooted {
+                fixes.push(
+                    "Delete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
                         .to_owned(),
                 );
             }
