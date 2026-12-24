@@ -2,16 +2,17 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use jenny::quote::quote;
 
-use super::{Declared, DeclaredFailure, Disagreement, TestEntry, read_declared};
+use super::{Declared, DeclaredFailure, Disagreement, RootCheckError, TestEntry, read_declared};
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, Output, Path, Perturbation, Property,
-    RAW_INPUT, Registry, Suite, Type, path_of,
+    RAW_INPUT, Reg, Registry, Suite, Type, path_of,
 };
-use crate::internal::root::{Harness, parse_harness};
+use crate::internal::root::{Harness, parse_harness, root_harness};
 use crate::toolchain::LANG;
 
 /// A language other than Go, whose registries sit beside Go's in one corpus
@@ -422,6 +423,62 @@ const STALE: &str = "If they register one declaration already, a registry is sta
 
 /// A case of test_declare_disagreements: an edit of the tree, and the start
 /// of each disagreement it makes, in turn.
+/// TestUnchecked: a language whose registries over the corpus root record
+/// no root-package check is unchecked, whatever other languages' record,
+/// and one of its registries that records it is enough. Each unchecked
+/// language is given once, in the languages' order, and its refusal says,
+/// in no language's own terms, how to end it.
+#[test]
+fn test_unchecked() {
+    let reg = |lang: &str, root_package: bool| Reg {
+        lang: lang.to_owned(),
+        package: root_harness(),
+        registry: Rc::new(Registry {
+            root_package,
+            ..Registry::default()
+        }),
+    };
+    let cases: Vec<(Vec<Reg>, Vec<&str>)> = vec![
+        (vec![], vec![]),
+        (
+            vec![reg("go", true), reg("go", false), reg("rust", true)],
+            vec![],
+        ),
+        (
+            vec![
+                reg("go", false),
+                reg("go", true),
+                reg("rust", false),
+                reg("py", true),
+                reg("rust", false),
+            ],
+            vec!["rust"],
+        ),
+        (
+            vec![reg("rust", false), reg("go", false)],
+            vec!["go", "rust"],
+        ),
+    ];
+    for (regs, want) in cases {
+        let langs: Vec<String> = regs.iter().map(|g| g.lang.clone()).collect();
+        let d = Declared {
+            regs,
+            ..Declared::default()
+        };
+        let got: Vec<String> = d.unchecked().into_iter().map(|e| e.lang).collect();
+        assert_eq!(
+            got, want,
+            "the unchecked languages of the registries of {langs:?}"
+        );
+    }
+    let e = RootCheckError {
+        lang: "rust".to_owned(),
+    };
+    let want = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it\n\
+                Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry.";
+    assert_eq!(format!("{e}\n{}", e.fix()), want, "the refusal of rust");
+}
+
 struct DisagreementCase {
     name: &'static str,
     edit: fn(&mut DeclaredTree),

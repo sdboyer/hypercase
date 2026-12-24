@@ -548,13 +548,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1823,
+        1818,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        708,
+        709,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1404,7 +1404,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_REGISTRY.go,
         to: LANG_NO_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 29,
+        fires: 28,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1419,6 +1419,13 @@ pub const RULES: &[Rule] = &[
         to: LANG_IN_REGISTRY.rust,
         why: LANG_WHY,
         fires: 16,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_IN_ONE_PACKAGE.go,
+        to: LANG_IN_ONE_PACKAGE.rust,
+        why: LANG_WHY,
+        fires: 4,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1569,7 +1576,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 9,
+        fires: 10,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
@@ -1660,7 +1667,7 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_R.rust,
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
-        fires: 7,
+        fires: 8,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -1717,6 +1724,20 @@ pub const RULES: &[Rule] = &[
         to: LANG_NO_TEST.go,
         why: LANGS_WHY,
         fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootCheckRequired.txt",
+        from: LANGS_UNCHECKED_A.rust,
+        to: LANGS_UNCHECKED_A.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootCheckRequired.txt",
+        from: LANGS_UNCHECKED_B.rust,
+        to: LANGS_UNCHECKED_B.go,
+        why: LANGS_WHY,
+        fires: 1,
     },
     // TestLangsApart, whose fixture has Go's harness in go/ and Rust's in
     // rust/, each named for its language: Rust's self-test runs the Rust
@@ -1851,6 +1872,7 @@ const LANG_NO_TEST: Fact = lang!("no ", " test named");
 const LANG_NO_REGISTRY: Fact = lang!("no ", " registry");
 const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
 const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
+const LANG_IN_ONE_PACKAGE: Fact = lang!("in one ", " package");
 
 /// Why a rule names a findings file's blob hash as Rust's.
 const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";
@@ -1971,6 +1993,63 @@ const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");
 const LANGS_SHOUT_SLASH: Fact = lang!("shout/", "/");
 const LANGS_SHOUT_SPACE: Fact = lang!("shout/", " ");
 const LANGS_SHOUT_QUOTE: Fact = lang!("shout/", "'");
+
+/// The refusal of a language none of whose registries over the corpus
+/// root records the root-package check, from the language it names
+/// through the package it says to register the check in, as Go's text
+/// and as Rust's.
+const UNCHECKED: Fact = Fact {
+    go: joined!(
+        "no ",
+        toolchain::LANG.go,
+        " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\n        Register the root-package check in one ",
+        toolchain::LANG.go,
+        " package"
+    ),
+    rust: joined!(
+        "no ",
+        toolchain::LANG.rust,
+        " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\n        Register the root-package check in one ",
+        toolchain::LANG.rust,
+        " package"
+    ),
+};
+
+/// [`UNCHECKED`] where TestLangsRootCheckRequired's transcript gives it of
+/// the other language: in the run of the root package, raw-pkg-a, and in
+/// the run of b that follows it. A rule rewrites each from its Rust text
+/// to its Go text, once the rules of the language have rewritten Go's own.
+/// Each refusal's context is the run that gives it, since the transcript's
+/// last run gives the refusal of its own language, whose text the rules of
+/// the language leave the same.
+const LANGS_UNCHECKED_A: Fact = Fact {
+    go: joined!(
+        "  # raw-pkg-a\n    for the ",
+        toolchain::ROOT_MODIFIER.rust,
+        " corpus, ",
+        UNCHECKED.go
+    ),
+    rust: joined!(
+        "  # raw-pkg-a\n    for the ",
+        toolchain::ROOT_MODIFIER.rust,
+        " corpus, ",
+        UNCHECKED.rust
+    ),
+};
+const LANGS_UNCHECKED_B: Fact = Fact {
+    go: joined!(
+        "[exit 1]\n$ go test ./b  # raw-pkg-b\n    for the ",
+        toolchain::ROOT_MODIFIER.rust,
+        " corpus, ",
+        UNCHECKED.go
+    ),
+    rust: joined!(
+        "[exit 1]\n$ go test ./b  # raw-pkg-b\n    for the ",
+        toolchain::ROOT_MODIFIER.rust,
+        " corpus, ",
+        UNCHECKED.rust
+    ),
+};
 
 /// What std::any::type_name names the tutorial's corpus types from step 6
 /// on, as its registries name them: each step's are declared in the

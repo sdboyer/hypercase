@@ -16,7 +16,8 @@ use crate::archive::{
 use crate::internal::cases::{self, Case};
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{
-    self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, SetError, SetFailure,
+    self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, RootCheckError, SetError,
+    SetFailure,
 };
 use crate::internal::revmap;
 use crate::internal::root as introot;
@@ -461,29 +462,40 @@ impl Revision for crate::archive::View {
 
 /// Reads the corpus root's registries at a revision, merged as a
 /// [`registry::Declared`], which a snapshot is loaded from. Registries the
-/// set refuses, or that disagree, are an [`UnreadSet`], which says why, for
-/// `cmd`, the command. Go: readRegistries.
+/// set refuses, or that disagree, or of a language none of whose registries
+/// records the root-package check, are an [`UnreadSet`], which says why,
+/// for `cmd`, the command. Go: readRegistries.
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
     tree: &dyn Fs,
     loc: &Located,
 ) -> Result<registry::Declared, jenny::Error> {
-    let unread = |errs, disagreements| {
+    let unread = |errs, disagreements, unchecked| {
         jenny::Error::typed(UnreadSet {
             cmd: cmd.to_owned(),
             rev: rev.clone(),
             loc: loc.clone(),
             errs,
             disagreements,
+            unchecked,
         })
     };
     // A located corpus root is one whose testdata/hypercase/ the tree
     // states, so its path is UTF-8.
     match registry::read_declared(tree, &String::from_utf8_lossy(&loc.path), false) {
-        Ok(d) => Ok(d),
-        Err(DeclaredFailure::Set(SetFailure::Refused(errs))) => Err(unread(errs, Vec::new())),
-        Err(DeclaredFailure::Disagree(ds)) => Err(unread(Vec::new(), ds.0)),
+        Ok(d) => {
+            let unchecked = d.unchecked();
+            if unchecked.is_empty() {
+                Ok(d)
+            } else {
+                Err(unread(Vec::new(), Vec::new(), unchecked))
+            }
+        }
+        Err(DeclaredFailure::Set(SetFailure::Refused(errs))) => {
+            Err(unread(errs, Vec::new(), Vec::new()))
+        }
+        Err(DeclaredFailure::Disagree(ds)) => Err(unread(Vec::new(), ds.0, Vec::new())),
         Err(DeclaredFailure::Set(SetFailure::Reading(err))) => Err(jenny::Error::wrap(
             format!("finding the registries at {}: {err}", rev.name),
             err,
@@ -530,8 +542,9 @@ pub(super) fn registered(d: &registry::Declared) -> bool {
 }
 
 /// A revision's registries that a [`registry::Set`] of the corpus root
-/// refuses, `errs`, or that disagree, `disagreements`, as `cmd`, the
-/// command, read them; one of the two has some. Go: unreadSet.
+/// refuses, `errs`, or that disagree, `disagreements`, or of languages none
+/// of whose registries records the root-package check, `unchecked`, as
+/// `cmd`, the command, read them; one of the three has some. Go: unreadSet.
 #[derive(Clone, Debug)]
 pub(super) struct UnreadSet {
     pub(super) cmd: String,
@@ -539,11 +552,13 @@ pub(super) struct UnreadSet {
     pub(super) loc: Located,
     pub(super) errs: Vec<SetError>,
     pub(super) disagreements: Vec<Disagreement>,
+    pub(super) unchecked: Vec<RootCheckError>,
 }
 
 impl UnreadSet {
     /// The first registry the set refuses, by its path from the top of the
-    /// repository, or "" for registries that disagree. Go: path.
+    /// repository, or "" for registries that disagree, or that lack a
+    /// root-package check. Go: path.
     pub(super) fn path(&self) -> String {
         match self.errs.first() {
             Some(se) => self.loc.at(&se.path),
@@ -553,7 +568,8 @@ impl UnreadSet {
 }
 
 /// Go: unreadSet.Error: what [`unreadable`] says of each registry, and
-/// each disagreement, a line each.
+/// each disagreement, and each language that lacks a root-package check, a
+/// line each.
 impl fmt::Display for UnreadSet {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut msgs: Vec<String> = self
@@ -567,6 +583,9 @@ impl fmt::Display for UnreadSet {
                 self.rev.name, d.fact, d.fix
             ));
         }
+        for u in &self.unchecked {
+            msgs.push(format!("at {}, {u}.\n{}", self.rev.name, u.fix()));
+        }
         f.write_str(&msgs.join("\n"))
     }
 }
@@ -574,9 +593,9 @@ impl fmt::Display for UnreadSet {
 impl std::error::Error for UnreadSet {}
 
 /// What the command says of a base whose registries a set refuses, or that
-/// disagree, `e`'s: why of each, and that it shows no change since the
-/// base, only the corpus at head. The base can't be changed, so it gives no
-/// fix. Go: unreadBase.
+/// disagree, or that lack a root-package check, `e`'s: why of each, and
+/// that it shows no change since the base, only the corpus at head. The
+/// base can't be changed, so it gives no fix. Go: unreadBase.
 pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
     let shows = format!(
         "The {} shows no change since {}, only the corpus at {}.",
@@ -589,6 +608,14 @@ pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
             e.rev.name,
             facts.join("\n")
         );
+    }
+    if !e.unchecked.is_empty() {
+        let whys: Vec<String> = e
+            .unchecked
+            .iter()
+            .map(|u| format!("at {}, {u}.", e.rev.name))
+            .collect();
+        return format!("{}\n{shows}", whys.join("\n"));
     }
     let whats: Vec<String> = e
         .errs

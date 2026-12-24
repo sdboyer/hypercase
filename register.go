@@ -188,11 +188,13 @@ func Root(dir string) Option {
 }
 
 // RootPackage is the option that registers the root-package check for the
-// package's corpus root. One package per corpus root registers it: for the
-// module-root corpus, the module's root package. [Test] runs the check on
-// the test itself, before the package's cases. It reads every package's
-// registry and every archive under the root, and reports what no test
-// owns.
+// package's corpus root. In each language whose tests run over a corpus
+// root, one package registers it: for the module-root corpus, the module's
+// root package. While none of a language's registries over the corpus root
+// records the check, a normal run of any language over it fails, and the
+// report and the view refuse the registries. [Test] runs the check on the
+// test itself, before the package's cases. It reads every package's
+// registry and every archive under the root, and reports what no test owns.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootPackage {

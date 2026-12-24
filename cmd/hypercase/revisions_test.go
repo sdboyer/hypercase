@@ -349,6 +349,58 @@ func TestRegistriesDisagree(t *testing.T) {
 	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
 }
 
+// TestRegistriesUnchecked: registries of a language none of which records
+// the root-package check, here rust's, beside a root package of go that
+// records it, fail report at <b>, and view at the revision it shows, a
+// commit or the working tree, naming the language, then how to end it.
+// At <a>, which can't be changed, report reads nothing more: it says so
+// in every format, with no fix, shows no change, only the corpus at <b>,
+// and exits 0. view --base shows <b> alone, with a problem that says so.
+func TestRegistriesUnchecked(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{
+		"x": "An input.\n-- out/calc/go/outcome --\npassed\n",
+		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
+	}
+	unchecked := module(arch)
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", Harness: harnessAt("r"), TestFiles: []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}}
+	unchecked["r/tests/corpus.rs"] = "// A rust harness.\n"
+	unchecked[registry.PathOf("rust", other.Harness)] = string(other.Marshal())
+	const why = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it"
+	const fix = "Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry."
+
+	g := gittest.New(t)
+	c := revisions(t, g, module(arch), unchecked)
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: at "+c[1]+", "+why+".\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view", "--rev", c[1]}, "hypercase view: at "+c[1]+", "+why+".\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: at the working tree, "+why+".\n"+fix+"\n")
+
+	g = gittest.New(t)
+	c = revisions(t, g, unchecked, module(arch))
+	says := func(cmd string) string {
+		return "at " + c[0] + ", " + why + ".\nThe " + cmd + " shows no change since " + c[0] + ", only the corpus at " + c[1] + "."
+	}
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report")+"\n"; got != want {
+		t.Errorf("the text report is:\n%s\nwant:\n%s", got, want)
+	}
+	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
+	// Markdown prose escapes every ASCII punctuation character, and is
+	// one line.
+	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(strings.ReplaceAll(says("report"), "\n", " "), `\$0`)
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
+	page := ok(t, g, "", "report", c[0], c[1])
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	lacks(t, "the page", page, fix)
+	m := model(t, g, "", "--base", c[0], "--rev", c[1])
+	if m.Changes != nil {
+		t.Errorf("the view has changes since a base it can't read: %+v", m.Changes)
+	}
+	if want := (view.Problem{Msg: says("view")}); len(m.Problems) == 0 || m.Problems[0] != want {
+		t.Errorf("the view's problems are %+v, want first %+v", m.Problems, want)
+	}
+	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
+}
+
 // TestCorpusEntryRefused: an entry of a corpus's directory that is no
 // input, notes.md beside the archives, fails report at <b>, and view at the
 // revision it shows, a commit or the working tree. At <a>, which can't be

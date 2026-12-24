@@ -200,6 +200,13 @@ func updateRefusal(regs ...string) string {
 	return "The update fails on none of the registries the run refuses:\n" + strings.Join(regs, "\n") + "\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./..."
 }
 
+// uncheckedRefusal is what a normal run says of the language l of the
+// registries of the corpus root it names root, none of which records the
+// root-package check.
+func uncheckedRefusal(root, l string) string {
+	return "for " + root + ", no " + l + " registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one " + l + " package over the corpus root, then run that package's update, which records the check in its registry."
+}
+
 // skippedCheck is what the module-root corpus's corpus check name says in
 // an update while the run refuses registries of the corpus root.
 func skippedCheck(name string) string {
@@ -374,7 +381,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 func TestRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	want := "no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
+	want := uncheckedRefusal("the module-root corpus", lang.Go)
 	s.passes(s.update("pkg-a-noroot"))
 	s.fails(s.normal("pkg-a-noroot"), want)
 	s.fails(s.run("b", "pkg-b", false), want)
@@ -384,7 +391,7 @@ func TestRootCheckRequired(t *testing.T) {
 	s.write("other/testdata/script/twice.txtar", s.read(twice), "a corpus under the root other")
 	s.passes(s.update("pkg-a"))
 	s.passes(s.run("b", "pkg-b-other", true))
-	s.fails(s.run("b", "pkg-b-other", false), "no go registry records a root-package check for the corpus root other")
+	s.fails(s.run("b", "pkg-b-other", false), uncheckedRefusal("the corpus root other", lang.Go))
 	// a's root has its check. What it reports is b's sections, which no
 	// test over it claims once the registry b left there is deleted. What
 	// becomes of that registry waits on hypercase#245.

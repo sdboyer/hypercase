@@ -245,6 +245,41 @@ func TestDeclare(t *testing.T) {
 	}
 }
 
+// TestUnchecked: a language whose registries over the corpus root record
+// no root-package check is unchecked, whatever other languages' record,
+// and one of its registries that records it is enough. Each unchecked
+// language is given once, in the languages' order, and its refusal says,
+// in no language's own terms, how to end it.
+func TestUnchecked(t *testing.T) {
+	t.Parallel()
+	reg := func(lang string, rootPackage bool) Reg {
+		return Reg{Lang: lang, Package: root.RootHarness(), Registry: &Registry{RootPackage: rootPackage}}
+	}
+	for _, tt := range []struct {
+		regs []Reg
+		want []string
+	}{
+		{nil, nil},
+		{[]Reg{reg("go", true), reg("go", false), reg("rust", true)}, nil},
+		{[]Reg{reg("go", false), reg("go", true), reg("rust", false), reg("py", true), reg("rust", false)}, []string{"rust"}},
+		{[]Reg{reg("rust", false), reg("go", false)}, []string{"go", "rust"}},
+	} {
+		var got []string
+		for _, e := range (&Declared{Regs: tt.regs}).Unchecked() {
+			got = append(got, e.Lang)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("the unchecked languages of %+v are %q, want %q", tt.regs, got, tt.want)
+		}
+	}
+	e := &RootCheckError{Lang: "rust"}
+	const want = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it\n" +
+		"Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry."
+	if got := e.Error() + "\n" + e.Fix(); got != want {
+		t.Errorf("the refusal of rust reads\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestDeclareDisagreements: Declare refuses registries that disagree, with
 // each disagreement, in the order it checks them, and what ends it: two
 // update variables, alone; a test, by its name and language, that more

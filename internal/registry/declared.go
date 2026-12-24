@@ -236,6 +236,43 @@ func (d *Declared) FileConverters(dir string) map[archive.TestID]bool {
 	return out
 }
 
+// A RootCheckError is a language that has registries over a corpus root,
+// none of which records the root-package check, as [Declared.Unchecked]
+// finds it: no run of the language reports what no test there owns, and a
+// corpus root has a root package in each language whose tests run over
+// it. A reader that reports on the corpus root as a whole refuses the
+// registries for it: a normal run of any language, the report and the
+// view. A reader of any language says it, so it names no language's own
+// syntax or command.
+type RootCheckError struct {
+	Lang string // the language
+}
+
+func (e *RootCheckError) Error() string {
+	return fmt.Sprintf("no %s registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it", e.Lang)
+}
+
+// Fix says how to end it.
+func (e *RootCheckError) Fix() string {
+	return fmt.Sprintf("Register the root-package check in one %s package over the corpus root, then run that package's update, which records the check in its registry.", e.Lang)
+}
+
+// Unchecked returns a *RootCheckError for each language of d's registries
+// none of which records the root-package check, in the languages' order.
+func (d *Declared) Unchecked() []*RootCheckError {
+	checked := map[string]bool{} // language → whether a registry of it records the check
+	for _, g := range d.Regs {
+		checked[g.Lang] = checked[g.Lang] || g.Registry.RootPackage
+	}
+	var errs []*RootCheckError
+	for _, l := range slices.Sorted(maps.Keys(checked)) {
+		if !checked[l] {
+			errs = append(errs, &RootCheckError{Lang: l})
+		}
+	}
+	return errs
+}
+
 // A Disagreement is what Declare refuses in the registries of a corpus
 // root: two entries of one thing that differ, a test that more than one
 // registry lists as its own, or a perturbation that no package owns, or

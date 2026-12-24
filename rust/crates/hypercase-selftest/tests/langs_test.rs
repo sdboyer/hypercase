@@ -93,7 +93,7 @@ fn test_langs_test_files() {
         let mut s = sandbox("TestLangsTestFiles", "langs");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
-        other_harness(&mut s, "r", false);
+        other_harness(&mut s, "r", true);
         let r = s.normal("raw-pkg-a", &[]);
         s.passes(&r);
         s.write(
@@ -153,7 +153,7 @@ fn test_langs_linked_test_files() {
         let mut s = sandbox("TestLangsLinkedTestFiles", "langs");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
-        other_harness(&mut s, "r", false);
+        other_harness(&mut s, "r", true);
         if !s.link(PACKAGE_TEST_PATH, "") {
             return;
         }
@@ -244,7 +244,7 @@ fn test_langs_any_language() {
         let mut s = sandbox("TestLangsAnyLanguage", "langs");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
-        other_harness(&mut s, "r", false);
+        other_harness(&mut s, "r", true);
         let shout = TestId::new(&raw_shout().suite.name.to_string(), "py");
         s.edit(LANGS_ARCHIVE, "the sections of py's shout", |a| {
             let base = InputId::BASE;
@@ -261,11 +261,11 @@ fn test_langs_any_language() {
             b"# The py harness.\n",
             "the test file of a py harness",
         );
-        let p = harness_registry(&s, "p", &["test_*.py"], false).marshal();
+        let p = harness_registry(&s, "p", &["test_*.py"], true).marshal();
         s.write(
             &registry_of("py", "p"),
             &p,
-            "the registry py's update writes for it",
+            "the registry py's update writes for it, its root package's",
         );
         let r = s.normal("raw-pkg-a", &[]);
         s.passes(&r);
@@ -293,7 +293,7 @@ fn test_langs_one_directory() {
         let mut s = sandbox("TestLangsOneDirectory", "langs");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
-        other_harness(&mut s, "r", false);
+        other_harness(&mut s, "r", true);
         s.write_package_tests(
             "r",
             "tests of the root package's language in r, beside the other language's harness",
@@ -332,21 +332,32 @@ fn test_langs_one_directory() {
     });
 }
 
-/// A run of a language over a corpus root needs a root package of its own
-/// language there, so that each language's runs check the corpus root as
-/// a whole. A root package of the other language is none of this one's:
-/// with the root package of this language gone, b's normal run fails,
-/// though the other language's harness registers the root-package check.
-/// Go: TestLangsRootCheckRequired.
+/// A corpus root has a root package in each language whose tests run over
+/// it, so that each language's runs check the corpus root as a whole. A
+/// language with registries over the corpus root and no root package fails
+/// the normal run of every package, of any language: with the other
+/// language's harness r registering no root-package check, the root
+/// package's run and b's fail, naming the other language. With r's check
+/// registered, they pass. A root package of the other language is none of
+/// this one's: with the root package of this language gone, b's normal run
+/// fails, naming this one. Go: TestLangsRootCheckRequired.
 #[test]
 fn test_langs_root_check_required() {
     run("TestLangsRootCheckRequired", || {
         let mut s = sandbox("TestLangsRootCheckRequired", "langs");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
-        other_harness(&mut s, "r", true);
+        other_harness(&mut s, "r", false);
         s.write_package_tests("b", "a package b of the root package's language");
         let r = s.run("b", "raw-pkg-b", true, &[]);
+        s.passes(&r);
+        let other = unchecked_refusal("the workspace-root corpus", OTHER_LANG);
+        let r = s.normal("raw-pkg-a", &[]);
+        s.fails(&r, &[&other]);
+        let r = s.run("b", "raw-pkg-b", false, &[]);
+        s.fails(&r, &[&other]);
+        other_harness(&mut s, "r", true);
+        let r = s.normal("raw-pkg-a", &[]);
         s.passes(&r);
         let r = s.run("b", "raw-pkg-b", false, &[]);
         s.passes(&r);
@@ -355,7 +366,7 @@ fn test_langs_root_check_required() {
         let r = s.run("b", "raw-pkg-b", false, &[]);
         s.fails(
             &r,
-            &["no rust registry records a root-package check for the workspace-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry."],
+            &[&unchecked_refusal("the workspace-root corpus", LANG.rust)],
         );
         s.done();
     });

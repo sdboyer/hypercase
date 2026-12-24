@@ -316,7 +316,8 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 
 // readRegistries reads the corpus root's registries at a revision, merged
 // as a registry.Declared, which a snapshot is loaded from. Registries the
-// set refuses, or that disagree, are an *unreadSet, which says why, for
+// set refuses, or that disagree, or of a language none of whose registries
+// records the root-package check, are an *unreadSet, which says why, for
 // cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
 	d, err := registry.ReadDeclared(tree, loc.path, false)
@@ -330,6 +331,9 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Dec
 	case err != nil:
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
+	if u := d.Unchecked(); len(u) > 0 {
+		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, unchecked: u}
+	}
 	return d, nil
 }
 
@@ -340,18 +344,21 @@ func registered(d *registry.Declared) bool {
 }
 
 // An unreadSet is a revision's registries that a registry.Set of the
-// corpus root refuses, errs, or that disagree, disagreements, as cmd, the
-// command, read them.
+// corpus root refuses, errs, or that disagree, disagreements, or of
+// languages none of whose registries records the root-package check,
+// unchecked, as cmd, the command, read them.
 type unreadSet struct {
 	cmd           string
 	rev           Rev
 	loc           located
 	errs          registry.SetErrors
 	disagreements registry.Disagreements
+	unchecked     []*registry.RootCheckError
 }
 
 // path is the first registry the set refuses, by its path from the top of
-// the repository, or "" for registries that disagree.
+// the repository, or "" for registries that disagree, or that lack a
+// root-package check.
 func (e *unreadSet) path() string {
 	if len(e.errs) == 0 {
 		return ""
@@ -367,13 +374,16 @@ func (e *unreadSet) Error() string {
 	for _, d := range e.disagreements {
 		msgs = append(msgs, fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, d.Fact, d.Fix))
 	}
+	for _, u := range e.unchecked {
+		msgs = append(msgs, fmt.Sprintf("at %s, %v.\n%s", e.rev.Name, u, u.Fix()))
+	}
 	return strings.Join(msgs, "\n")
 }
 
 // unreadBase returns what the command says of a base whose registries a
-// set refuses, or that disagree, e's: why of each, and that it shows no
-// change since the base, only the corpus at head. The base can't be
-// changed, so it gives no fix.
+// set refuses, or that disagree, or that lack a root-package check, e's:
+// why of each, and that it shows no change since the base, only the corpus
+// at head. The base can't be changed, so it gives no fix.
 func unreadBase(e *unreadSet, head Rev) string {
 	shows := fmt.Sprintf("The %s shows no change since %s, only the corpus at %s.", e.cmd, e.rev.Name, head.Name)
 	if len(e.disagreements) > 0 {
@@ -382,6 +392,13 @@ func unreadBase(e *unreadSet, head Rev) string {
 			facts[i] = d.Fact
 		}
 		return fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, strings.Join(facts, "\n"), shows)
+	}
+	if len(e.unchecked) > 0 {
+		whys := make([]string, len(e.unchecked))
+		for i, u := range e.unchecked {
+			whys[i] = fmt.Sprintf("at %s, %v.", e.rev.Name, u)
+		}
+		return fmt.Sprintf("%s\n%s", strings.Join(whys, "\n"), shows)
 	}
 	whats := make([]string, len(e.errs))
 	for i, se := range e.errs {

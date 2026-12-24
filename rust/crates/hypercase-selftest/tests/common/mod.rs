@@ -146,6 +146,16 @@ pub fn update_refusal(regs: &[&str]) -> String {
     )
 }
 
+/// What a normal run says of the language `lang` of the registries of the
+/// corpus root it names `root`, none of which records the root-package
+/// check. Go: uncheckedRefusal.
+#[allow(dead_code)]
+pub fn unchecked_refusal(root: &str, lang: &str) -> String {
+    format!(
+        "for {root}, no {lang} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one {lang} package over the corpus root, then run that package's update, which records the check in its registry."
+    )
+}
+
 /// What the workspace-root corpus's corpus check `name` says in an update
 /// while the run refuses registries of the corpus root. Go: skippedCheck.
 #[allow(dead_code)]

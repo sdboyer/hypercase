@@ -11,6 +11,7 @@ mod common;
 
 use common::*;
 use hypercase::internal::registry;
+use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::SCRIPT_TYPE;
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert};
@@ -593,13 +594,13 @@ fn test_root_check_other_roots() {
 fn test_root_check_required() {
     run("TestRootCheckRequired", || {
         let mut s = sandbox("TestRootCheckRequired", "shared");
-        let want = "no rust registry records a root-package check for the workspace-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry.";
+        let want = unchecked_refusal("the workspace-root corpus", LANG.rust);
         let r = s.update("pkg-a-noroot", &[]);
         s.passes(&r);
         let r = s.normal("pkg-a-noroot", &[]);
-        s.fails(&r, &[want]);
+        s.fails(&r, &[&want]);
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(&r, &[want]);
+        s.fails(&r, &[&want]);
         let r = s.run("b", "pkg-b", true, &[]);
         s.passes(&r);
 
@@ -617,7 +618,7 @@ fn test_root_check_required() {
         let r = s.run("b", "pkg-b-other", false, &[]);
         s.fails(
             &r,
-            &["no rust registry records a root-package check for the corpus root other"],
+            &[&unchecked_refusal("the corpus root other", LANG.rust)],
         );
         // a's root has its check. What it reports is b's sections, which no
         // test over it claims once the registry b left there is deleted. What

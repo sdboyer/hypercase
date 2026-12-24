@@ -1922,7 +1922,7 @@ fn test_perturbation_unowned_no_root_check() {
         // The root package gives up its perturbations and the root-package check.
         let r = s.update("tr-unowned-noroot", &[]);
         s.passes(&r);
-        let missing = "no rust registry records a root-package check for the workspace-root corpus, so no run of this language reports what no test there owns.";
+        let missing = "no rust registry records a root-package check";
         let unowned = "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package";
         let r = s.normal("tr-unowned-noroot", &[]);
         s.fails(&r, &[unowned]);

@@ -522,13 +522,15 @@ fn test_strip_no_registry() {
 
 /// A workspace whose root is a Go module's root too, as hypercase's own
 /// is, with a Go registry of the root's harness, as Go's update writes it:
-/// with its harness, the root, and Go's test file patterns, which
-/// m_test.go matches. And an archive of its corpus.
+/// with its harness, the root; Go's test file patterns, which m_test.go
+/// matches; and the root-package check, which the root package registers.
+/// And an archive of its corpus.
 pub(crate) fn go_module() -> BTreeMap<String, String> {
     let reg = Registry {
         harness: harness_at("."),
         test_files: strings(TEST_FILES.go),
         update_var: SHEETS_VAR.to_owned(),
+        root_package: true,
         ..Registry::default()
     };
     files(&[

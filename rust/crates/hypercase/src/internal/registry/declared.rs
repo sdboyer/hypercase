@@ -259,6 +259,59 @@ impl Declared {
     }
 }
 
+/// A language that has registries over a corpus root, none of which
+/// records the root-package check, as [`Declared::unchecked`] finds it: no
+/// run of the language reports what no test there owns, and a corpus root
+/// has a root package in each language whose tests run over it. A reader
+/// that reports on the corpus root as a whole refuses the registries for
+/// it: a normal run of any language, the report and the view. A reader of
+/// any language says it, so it names no language's own syntax or command.
+/// Go: RootCheckError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootCheckError {
+    /// The language.
+    pub lang: String,
+}
+
+/// Go: `*RootCheckError`'s Error method.
+impl fmt::Display for RootCheckError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "no {} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it",
+            self.lang
+        )
+    }
+}
+
+impl RootCheckError {
+    /// How to end it. Go: Fix.
+    pub fn fix(&self) -> String {
+        format!(
+            "Register the root-package check in one {} package over the corpus root, then run that package's update, which records the check in its registry.",
+            self.lang
+        )
+    }
+}
+
+impl Declared {
+    /// A [`RootCheckError`] for each language of the registries none of
+    /// which records the root-package check, in the languages' order. Go:
+    /// Declared.Unchecked.
+    pub fn unchecked(&self) -> Vec<RootCheckError> {
+        // Language → whether a registry of it records the check.
+        let mut checked: BTreeMap<&str, bool> = BTreeMap::new();
+        for g in &self.regs {
+            *checked.entry(g.lang.as_str()).or_default() |= g.registry.root_package;
+        }
+        checked
+            .into_iter()
+            .filter(|&(_, c)| !c)
+            .map(|(l, _)| RootCheckError { lang: l.to_owned() })
+            .collect()
+    }
+}
+
 /// What [`declare`] refuses in the registries of a corpus root: two entries
 /// of one thing that differ, a test that more than one registry lists as
 /// its own, or a perturbation that no package owns, or more than one does.

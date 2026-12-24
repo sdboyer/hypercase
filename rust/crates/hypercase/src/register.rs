@@ -371,11 +371,14 @@ pub fn root(dir: &str) -> RegisterOption {
 }
 
 /// The option that registers the root-package check for the package's
-/// corpus root. One package per corpus root registers it: for the
-/// workspace-root corpus, the workspace's root package. [`main`](crate::main)
-/// runs the check first, before the package's cases. It reads every
-/// package's registry and every archive under the root, and reports what
-/// no test owns. Go: RootPackage.
+/// corpus root. In each language whose tests run over a corpus root, one
+/// package registers it: for the workspace-root corpus, the workspace's
+/// root package. While none of a language's registries over the corpus root
+/// records the check, a normal run of any language over it fails, and the
+/// report and the view refuse the registries. [`main`](crate::main) runs
+/// the check first, before the package's cases. It reads every package's
+/// registry and every archive under the root, and reports what no test
+/// owns. Go: RootPackage.
 pub fn root_package() -> RegisterOption {
     RegisterOption {
         apply: Box::new(|r: &mut Registrations| {

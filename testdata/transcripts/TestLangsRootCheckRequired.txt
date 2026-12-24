@@ -14,6 +14,32 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # raw-pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
+$ go test  # raw-pkg-a
+    for the module-root corpus, no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
+        Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ go test ./b  # raw-pkg-b
+    for the module-root corpus, no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
+        Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+FAIL
+[exit 1]
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
+$ go test  # raw-pkg-a
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
 $ go test ./b  # raw-pkg-b
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -23,8 +49,8 @@ PASS
 $ rm corpus_test.go  # remove the root package's tests
 $ rm testdata/hypercase/go/..json  # and its registry
 $ go test ./b  # raw-pkg-b
-    no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
-        Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
+    for the module-root corpus, no go registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
+        Register the root-package check in one go package over the corpus root, then run that package's update, which records the check in its registry.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

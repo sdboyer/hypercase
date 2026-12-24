@@ -37,7 +37,7 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    DOWNLOAD, LANG, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
+    DOWNLOAD, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
     ROOT_POSSESSIVE, TEST_COMMAND, UPDATE_RUNS,
 };
 use crate::{Registration, RunResult, records};
@@ -978,25 +978,18 @@ impl Runner {
         }
     }
 
-    /// Fails unless a registry of the corpus root's in this language,
-    /// merged as `d`, records the root-package check, since nothing else
-    /// reports what no test owns, and a corpus root has a root package in
-    /// each language whose tests run over it, so that each language's runs
-    /// check it as a whole. Updates write registries, so only a normal run
-    /// checks. Go: requireRootCheck.
+    /// Fails for each language of the corpus root's registries, merged as
+    /// `d`, none of whose registries records the root-package check, as
+    /// [`registry::Declared::unchecked`] finds them: nothing else reports
+    /// what no test of that language owns, and a corpus root has a root
+    /// package in each language whose tests run over it, so that each
+    /// language's runs check it as a whole. A run of any language fails for
+    /// each, as the report and the view refuse the registries. Updates
+    /// write registries, so only a normal run checks. Go: requireRootCheck.
     fn require_root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
-        if d.regs
-            .iter()
-            .any(|g| g.registry.root_package && g.lang == LANG.rust)
-        {
-            return;
+        for e in d.unchecked() {
+            t.error(format_args!("for {}, {e}.\n{}", self.root_name(), e.fix()));
         }
-        t.error(format_args!(
-            "no {} registry records a root-package check for {}, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
-            LANG.rust,
-            self.root_name(),
-            self.update_cmd()
-        ));
     }
 }
 

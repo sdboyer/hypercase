@@ -4,15 +4,15 @@
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Check, FORMAT, Registry};
+use hypercase::internal::registry::{Check, FORMAT, Registry, path_of};
 use hypercase::internal::view::Problem;
-use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE};
+use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE};
 use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, fails, hypercase, mapped, module, module_registry, ok,
-    reg_at, reg_path, revisions, stale_why, suite, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, fails, harness_at, hypercase, mapped, module,
+    module_registry, ok, reg_at, reg_path, revisions, stale_why, suite, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -605,6 +605,115 @@ fn html_escape(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&#34;")
+}
+
+/// Registries of a language none of which records the root-package check,
+/// here rust's, beside a root package of go that records it, fail report at
+/// <b>, and view at the revision it shows, a commit or the working tree,
+/// naming the language, then how to end it. At <a>, which can't be changed,
+/// report reads nothing more: it says so in every format, with no fix,
+/// shows no change, only the corpus at <b>, and exits 0. view --base shows
+/// <b> alone, with a problem that says so. Go: TestRegistriesUnchecked.
+#[test]
+fn test_registries_unchecked() {
+    let arch = [
+        ("x", "An input.\n-- out/calc/go/outcome --\npassed\n"),
+        (
+            "y",
+            "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
+        ),
+    ];
+    let other = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        ..Registry::default()
+    };
+    let mut unchecked = module(&arch);
+    unchecked.insert(
+        "r/tests/corpus.rs".to_owned(),
+        "// A rust harness.\n".to_owned(),
+    );
+    unchecked.insert(path_of(LANG.rust, &harness_at("r")), reg_at("r", &other));
+    const WHY: &str = "no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it";
+    const FIX: &str = "Register the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry.";
+
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&arch), unchecked.clone()]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!("hypercase report: at {}, {WHY}.\n{FIX}\n", c[1])],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view", "--rev", &c[1]],
+        &[&format!("hypercase view: at {}, {WHY}.\n{FIX}\n", c[1])],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: at the working tree, {WHY}.\n{FIX}\n"
+        )],
+    );
+
+    let g = Repo::new();
+    let c = revisions(&g, &[unchecked, module(&arch)]);
+    let says = |cmd: &str| {
+        format!(
+            "at {}, {WHY}.\nThe {cmd} shows no change since {}, only the corpus at {}.",
+            c[0], c[0], c[1]
+        )
+    };
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!("{}\n", says("report"));
+    assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    // Markdown prose escapes every ASCII punctuation character, and is one
+    // line.
+    let escaped = Regex::new("[[:punct:]]")
+        .expect("a regexp")
+        .replace_all(&says("report").replace('\n', " "), r"\$0")
+        .into_owned();
+    holds(
+        "the Markdown report",
+        &md,
+        &[
+            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            "- `sheet/y` `calc/go`: `failed`\n",
+        ],
+    );
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    holds(
+        "the page",
+        &page,
+        &[
+            &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
+            r#"<td class="case s-failed fails">"#,
+        ],
+    );
+    lacks("the page", &page, &[FIX]);
+    let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
+    assert!(
+        m.changes.is_none(),
+        "the view has changes since a base it can't read: {:?}",
+        m.changes
+    );
+    let want = Problem {
+        msg: says("view"),
+        ..Problem::default()
+    };
+    assert!(
+        m.problems.first() == Some(&want),
+        "the view's problems are {:?}, want first {want:?}",
+        m.problems
+    );
+    ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
 }
 
 /// Go: TestCorpusEntryRefused. An entry of a corpus's directory that is no

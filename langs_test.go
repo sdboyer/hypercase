@@ -84,7 +84,7 @@ func TestLangsTestFiles(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
-	s.otherHarness("r", false)
+	s.otherHarness("r", true)
 	s.passes(s.normal("raw-pkg-a"))
 	s.write("more_test.go", []byte(packageTestFile), "a second test file of the root package")
 	s.write("r/tests/more/main.rs", []byte("// A second test of the other language's harness.\n"), "a second test file of the other language's harness")
@@ -111,7 +111,7 @@ func TestLangsLinkedTestFiles(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
-	s.otherHarness("r", false)
+	s.otherHarness("r", true)
 	s.link("corpus_test.go", "")
 	s.passes(s.normal("raw-pkg-a"))
 	s.link("r/"+otherTestFile, "")
@@ -157,7 +157,7 @@ func TestLangsAnyLanguage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
-	s.otherHarness("r", false)
+	s.otherHarness("r", true)
 	shout := archive.NewTestID(rawShout.Name, "py")
 	s.edit(langsArchive, "the sections of py's shout", func(a *archive.Archive) {
 		set(archive.InputID{}.Out(shout, "inputs").String(), "values.txt\n  in/shout/out/values.txt\n")(a)
@@ -166,7 +166,7 @@ func TestLangsAnyLanguage(t *testing.T) {
 		*a = *a.Place()
 	})
 	s.write("p/test_shout.py", []byte("# The py harness.\n"), "the test file of a py harness")
-	s.write(s.registryOf("py", "p"), s.harnessRegistry("p", []string{"test_*.py"}, false).Marshal(), "the registry py's update writes for it")
+	s.write(s.registryOf("py", "p"), s.harnessRegistry("p", []string{"test_*.py"}, true).Marshal(), "the registry py's update writes for it, its root package's")
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove(s.registryOf("py", "p"), "remove py's registry")
 	s.fails(s.normal("raw-pkg-a"), "testdata/script/twice.txtar: no registry claims out/shout/py/inputs, out/shout/py/outcome and out/shout/py/values.txt: no py test named shout runs over the corpus script.")
@@ -183,7 +183,7 @@ func TestLangsOneDirectory(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
-	s.otherHarness("r", false)
+	s.otherHarness("r", true)
 	s.write("r/corpus_test.go", []byte(packageTestFile), "tests of the root package's language in r, beside the other language's harness")
 	s.passes(s.run("r", "raw-pkg-b", true))
 	if !s.exists(s.registryOf(lang.Go, "r")) {
@@ -200,23 +200,31 @@ func TestLangsOneDirectory(t *testing.T) {
 	s.done()
 }
 
-// TestLangsRootCheckRequired: a run of a language over a corpus root needs
-// a root package of its own language there, so that each language's runs
-// check the corpus root as a whole. A root package of the other language
-// is none of this one's: with the root package of this language gone,
-// b's normal run fails, though the other language's harness registers
-// the root-package check.
+// TestLangsRootCheckRequired: a corpus root has a root package in each
+// language whose tests run over it, so that each language's runs check
+// the corpus root as a whole. A language with registries over the corpus
+// root and no root package fails the normal run of every package, of any
+// language: with the other language's harness r registering no
+// root-package check, the root package's run and b's fail, naming the
+// other language. With r's check registered, they pass. A root package of
+// the other language is none of this one's: with the root package of this
+// language gone, b's normal run fails, naming this one.
 func TestLangsRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
-	s.otherHarness("r", true)
+	s.otherHarness("r", false)
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b of the root package's language")
 	s.passes(s.run("b", "raw-pkg-b", true))
+	other := uncheckedRefusal("the module-root corpus", otherLang)
+	s.fails(s.normal("raw-pkg-a"), other)
+	s.fails(s.run("b", "raw-pkg-b", false), other)
+	s.otherHarness("r", true)
+	s.passes(s.normal("raw-pkg-a"))
 	s.passes(s.run("b", "raw-pkg-b", false))
 	s.remove("corpus_test.go", "remove the root package's tests")
 	s.remove(s.registryOf(lang.Go, "."), "and its registry")
-	s.fails(s.run("b", "raw-pkg-b", false), "no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.")
+	s.fails(s.run("b", "raw-pkg-b", false), uncheckedRefusal("the module-root corpus", lang.Go))
 	s.done()
 }
 

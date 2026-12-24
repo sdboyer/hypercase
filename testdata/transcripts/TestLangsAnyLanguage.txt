@@ -9,7 +9,7 @@ $ edit r/tests/corpus.rs  # the test file of the other language's harness
 $ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
 $ edit testdata/script/twice.txtar  # the sections of py's shout
 $ edit p/test_shout.py  # the test file of a py harness
-$ edit testdata/hypercase/py/p.json  # the registry py's update writes for it
+$ edit testdata/hypercase/py/p.json  # the registry py's update writes for it, its root package's
 $ go test  # raw-pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
