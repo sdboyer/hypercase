@@ -13,8 +13,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::archive::{CHECKS_DIR, LOCK_FILE};
 use crate::internal::osfs;
 use crate::toolchain::{
-    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, TEST_FILES, TEST_PATH, TEST_TABLE,
-    WORKSPACE_TABLE,
+    AUTOTESTS, EDITION, EDITION_2015, IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY,
+    PACKAGE_TABLE, ROOT, TEST_FILES, TEST_NAME, TEST_PATH, TEST_TABLE, WORKSPACE_TABLE,
 };
 
 /// The directory, in a package's directory and in a corpus root, of
@@ -92,20 +92,24 @@ pub fn on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
     Ok((top, rel))
 }
 
+/// The entry that makes a directory on disk the top of a git repository's
+/// working tree, as git finds one: a directory, or a file, as a submodule's
+/// or a linked worktree's is. Go: GitEntry.
+pub const GIT_ENTRY: &str = ".git";
+
 /// `dir`, on disk, as the top of the git repository it is in, `top`, and
-/// its slash path from there, `rel`, so that a reader of
-/// [`osfs::dir_fs`] of `top` reads what a reader of the repository's tree
-/// reads, and nothing above it. The top is the nearest directory, from
-/// `dir` upward, with a `.git`, as git finds the top of a working tree: a
-/// directory, or a file, as a submodule's or a linked worktree's is. Where
-/// none has one, no reader reads `dir` from a repository's tree, and `top`
-/// is the root of its volume, as [`on_disk`] gives it. Go: RepoOnDisk.
+/// its slash path from there, `rel`, so that a reader of [`osfs::dir_fs`]
+/// of `top` reads what a reader of the repository's tree reads, and nothing
+/// above it. The top is the nearest directory, from `dir` upward, with a
+/// [`GIT_ENTRY`]. Where none has one, no reader reads `dir` from a
+/// repository's tree, and `top` is the root of its volume, as [`on_disk`]
+/// gives it. Go: RepoOnDisk.
 pub fn repo_on_disk(dir: &str) -> Result<(String, String), jenny::Error> {
     let (vol, rel) = on_disk(dir)?;
     let mut d = rel.clone();
     loop {
         let top = jenny::fs::join(&[&vol, &d]);
-        match osfs::lstat(&jenny::fs::join(&[&top, ".git"])) {
+        match osfs::lstat(&jenny::fs::join(&[&top, GIT_ENTRY])) {
             Ok(_) => {
                 let rel = osfs::rel(&top, &jenny::fs::join(&[&vol, &rel]))?;
                 return Ok((top, rel));
@@ -318,13 +322,13 @@ fn names(p: &str) -> Vec<&str> {
 /// `workspace.members = []`. Go has no counterpart: every go.mod is a
 /// module's root.
 ///
-/// It reads the manifest's lines, not its whole TOML: a line inside a
-/// multi-line string that reads as such a header or key is read as one.
+/// It reads the manifest's lines, not its whole TOML, and passes over each
+/// line inside a multi-line string, which is part of a value, as
+/// `manifest_lines` gives them.
 pub fn has_workspace_table(manifest: &[u8]) -> bool {
     let text = String::from_utf8_lossy(manifest);
     let mut root_table = true;
-    for line in text.lines() {
-        let line = line.trim_start_matches([' ', '\t']);
+    for (_, line) in manifest_lines(&text) {
         if let Some(header) = line.strip_prefix('[') {
             root_table = false;
             let header = header.strip_prefix('[').unwrap_or(header);
@@ -341,78 +345,396 @@ pub fn has_workspace_table(manifest: &[u8]) -> bool {
     false
 }
 
-/// The paths that a manifest's [`TEST_TABLE`] tables give, by their
-/// [`TEST_PATH`] keys, to the files of their test targets, in the
-/// manifest's order and as they are written, relative to the package's
-/// directory: a `[[test]]` header starts such a table, and any other header
-/// ends it. Go has no counterpart: a Go package's tests are its `_test.go`
-/// files.
-///
-/// It reads the manifest's lines, not its whole TOML, as
-/// [`has_workspace_table`] does: a line inside a multi-line string that
-/// reads as such a header or key is read as one, and a test target given
-/// in an inline table isn't read. A path is read to its next quote, with
-/// no escape undone. It reads no `autotests` key, so a manifest that
-/// turns off the targets of its tests directory still has them, as Go reads
-/// no build constraints.
-pub fn test_paths(manifest: &[u8]) -> Vec<String> {
-    let text = String::from_utf8_lossy(manifest);
-    let mut in_test = false;
-    let mut paths = Vec::new();
-    for line in text.lines() {
-        let line = line.trim_start_matches([' ', '\t']);
-        if let Some(header) = line.strip_prefix('[') {
-            in_test = header.strip_prefix('[').is_some_and(|h| {
-                let h = h.trim_start_matches([' ', '\t']);
-                first_key(h) == Some(TEST_TABLE)
-                    && h[key_len(h)..]
-                        .trim_start_matches([' ', '\t'])
-                        .starts_with("]]")
-            });
-        } else if in_test && first_key(line) == Some(TEST_PATH) {
-            let value = line[key_len(line)..]
-                .trim_start_matches([' ', '\t'])
-                .strip_prefix('=')
-                .map(|v| v.trim_start_matches([' ', '\t']));
-            if let Some(p) = value.and_then(quoted) {
-                paths.push(p.to_owned());
-            }
-        }
-    }
-    paths
+/// What a manifest's lines say of its package's test targets, as
+/// [`test_targets`] reads them. Go has no counterpart: a Go package's tests
+/// are its `_test.go` files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TestTargets {
+    /// The [`AUTOTESTS`] key of the [`PACKAGE_TABLE`], where it has one.
+    pub autotests: Option<bool>,
+    /// The [`EDITION`] key of the [`PACKAGE_TABLE`].
+    pub edition: Edition,
+    /// Each [`TEST_TABLE`] table, in the manifest's order.
+    pub tables: Vec<TestTable>,
 }
 
-/// The test file patterns of a package whose manifest is `manifest`, as
-/// its registry records them, sorted, each once: those of
-/// [`TEST_FILES`](crate::toolchain::TEST_FILES), and the path each
-/// [`TEST_TABLE`] table gives, by [`test_paths`], cleaned, with each meta
-/// character of Go's path.Match escaped, so that it matches only itself. A
-/// path that is absolute, or that leaves the package's directory, names no
-/// file under it, where a reader matches the patterns, so it is refused,
-/// as an [`OutsideTestError`]. A path that names the directory itself
-/// names no file, and is left out. Go has no counterpart: a Go package's
-/// are root.TestFiles alone.
-pub fn test_files(manifest: &[u8]) -> Result<Vec<String>, OutsideTestError> {
-    let mut ps: BTreeSet<String> = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
-    for path in test_paths(manifest) {
-        let p = jenny::fs::clean(&path);
-        if jenny::fs::is_abs(&p) || !valid_path(&p) {
-            return Err(OutsideTestError { path });
-        }
-        if p == "." {
+/// The [`EDITION`] key of a manifest's [`PACKAGE_TABLE`], as
+/// [`test_targets`] reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Edition {
+    /// The table has no such key, so Cargo takes the package's edition as
+    /// [`EDITION_2015`].
+    #[default]
+    Absent,
+    /// The edition the key gives.
+    Given(String),
+    /// The workspace's edition, which `edition.workspace = true` inherits,
+    /// as [`workspace_edition`] reads it.
+    Workspace,
+}
+
+/// One [`TEST_TABLE`] table of a manifest, as [`test_targets`] reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TestTable {
+    /// Its [`TEST_NAME`] key, where it has one.
+    pub name: Option<String>,
+    /// Its [`TEST_PATH`] key, where it has one, as the manifest writes it.
+    pub path: Option<String>,
+}
+
+/// The section of a manifest a line of it is in, as [`test_targets`] reads
+/// it.
+enum Section {
+    Root,
+    Package,
+    Test,
+    Other,
+}
+
+/// What a manifest's bytes say of its package's test targets, by its lines,
+/// not its whole TOML, as [`manifest_lines`] gives them: the [`AUTOTESTS`]
+/// and [`EDITION`] keys of its [`PACKAGE_TABLE`], and each [`TEST_TABLE`]
+/// table, which a `[[test]]` header starts and any other header ends, with
+/// its [`TEST_NAME`] and [`TEST_PATH`] keys. A key's value is read on its
+/// line: a string, basic with no escape or literal, a bare `true` or
+/// `false`, or, for the edition, the workspace's.
+///
+/// A line that gives these keys in another form, which the lines alone
+/// can't be read in, is refused, as an [`UnreadError`], rather than read
+/// wrong: a key of the root table whose first part is [`TEST_TABLE`] or
+/// [`PACKAGE_TABLE`], as an inline `test = [{ name = "it" }]` array or
+/// `package.autotests = false`, and a value of one of these keys in any
+/// other form, as a multi-line string. Go has no counterpart.
+pub fn test_targets(manifest: &[u8]) -> Result<TestTargets, UnreadError> {
+    let text = String::from_utf8_lossy(manifest);
+    let mut t = TestTargets::default();
+    let mut section = Section::Root;
+    for (n, line) in manifest_lines(&text) {
+        let unread = || UnreadError {
+            line: n,
+            text: line.to_owned(),
+        };
+        if let Some(header) = line.strip_prefix('[') {
+            section = match header.strip_prefix('[') {
+                Some(h) if table_header(h, TEST_TABLE, "]]") => {
+                    t.tables.push(TestTable::default());
+                    Section::Test
+                }
+                Some(_) => Section::Other,
+                None if table_header(header, PACKAGE_TABLE, "]") => Section::Package,
+                None => Section::Other,
+            };
             continue;
         }
-        let mut escaped = String::with_capacity(p.len());
-        for c in p.chars() {
-            if matches!(c, '*' | '?' | '[' | '\\') {
-                escaped.push('\\');
-            }
-            escaped.push(c);
+        let Some(key) = first_key(line) else {
+            continue;
+        };
+        let rest = line[key_len(line)..].trim_start_matches([' ', '\t']);
+        // A line of an array that spans lines may start with what reads as
+        // a key, but no = or . follows it.
+        if !rest.starts_with(['=', '.']) {
+            continue;
         }
-        ps.insert(escaped);
+        match section {
+            Section::Root if key == TEST_TABLE || key == PACKAGE_TABLE => return Err(unread()),
+            Section::Package if key == AUTOTESTS => {
+                t.autotests = Some(bool_value(rest).ok_or_else(unread)?);
+            }
+            Section::Package if key == EDITION => {
+                t.edition = if workspace_value(rest) {
+                    Edition::Workspace
+                } else {
+                    Edition::Given(string_value(rest).ok_or_else(unread)?)
+                };
+            }
+            Section::Test if key == TEST_NAME || key == TEST_PATH => {
+                let v = Some(string_value(rest).ok_or_else(unread)?);
+                let table = t
+                    .tables
+                    .last_mut()
+                    .expect("a [[test]] header starts a table");
+                if key == TEST_NAME {
+                    table.name = v;
+                } else {
+                    table.path = v;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(t)
+}
+
+/// The edition a workspace's manifest gives the packages that inherit it,
+/// by its lines, as [`test_targets`] reads them: the [`EDITION`] key of its
+/// `[workspace.package]` table, a string on its line. It is `None` where
+/// the manifest gives none in that form. Go has no counterpart.
+pub fn workspace_edition(manifest: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(manifest);
+    let mut in_table = false;
+    let mut edition = None;
+    for (_, line) in manifest_lines(&text) {
+        if let Some(header) = line.strip_prefix('[') {
+            let h = header.trim_start_matches([' ', '\t']);
+            in_table = !header.starts_with('[')
+                && first_key(h) == Some(WORKSPACE_TABLE)
+                && h[key_len(h)..]
+                    .trim_start_matches([' ', '\t'])
+                    .strip_prefix('.')
+                    .is_some_and(|h| table_header(h, PACKAGE_TABLE, "]"));
+        } else if in_table && first_key(line) == Some(EDITION) {
+            edition = string_value(line[key_len(line)..].trim_start_matches([' ', '\t']));
+        }
+    }
+    edition
+}
+
+/// Whether `h`, a header after its opening brackets, names the table
+/// `name` and closes with `close`, with any space between.
+fn table_header(h: &str, name: &str, close: &str) -> bool {
+    let h = h.trim_start_matches([' ', '\t']);
+    first_key(h) == Some(name)
+        && h[key_len(h)..]
+            .trim_start_matches([' ', '\t'])
+            .starts_with(close)
+}
+
+/// The text of `rest`, what follows a key on its line, where it assigns
+/// the key a string that ends on the line: a basic string with no escape,
+/// or a literal string, but no multi-line one, and then nothing but a
+/// comment.
+fn string_value(rest: &str) -> Option<String> {
+    let v = rest.strip_prefix('=')?.trim_start_matches([' ', '\t']);
+    if v.starts_with("\"\"\"") || v.starts_with("'''") {
+        return None;
+    }
+    let s = quoted(v)?;
+    if v.starts_with('"') && s.contains('\\') {
+        return None;
+    }
+    ends_line(&v[s.len() + 2..]).then(|| s.to_owned())
+}
+
+/// The value of `rest`, what follows a key on its line, where it assigns
+/// the key a bare `true` or `false`, and then nothing but a comment.
+fn bool_value(rest: &str) -> Option<bool> {
+    let v = rest.strip_prefix('=')?.trim_start_matches([' ', '\t']);
+    [("true", true), ("false", false)]
+        .into_iter()
+        .find_map(|(word, b)| v.strip_prefix(word).filter(|r| ends_line(r)).map(|_| b))
+}
+
+/// Whether `rest`, what follows the [`EDITION`] key on its line, inherits
+/// the workspace's, as `edition.workspace = true` or
+/// `edition = { workspace = true }`, and then nothing but a comment.
+fn workspace_value(rest: &str) -> bool {
+    let v: String = rest.chars().filter(|c| *c != ' ' && *c != '\t').collect();
+    let inherit = format!("{WORKSPACE_TABLE}=true");
+    [format!(".{inherit}"), format!("={{{inherit}}}")]
+        .iter()
+        .any(|form| v.strip_prefix(form.as_str()).is_some_and(ends_line))
+}
+
+/// Each line of a manifest's text, `text`, that starts outside a multi-line
+/// string, by its number, from 1, and its text after any space it starts
+/// with. A line that starts inside a multi-line string, basic (`"""`) or
+/// literal (`'''`), is part of a value, not a header or a key, whatever it
+/// reads as. Where such a string opens, and where it closes, is read as
+/// TOML reads it: quotes in another string or in a comment open none.
+fn manifest_lines(text: &str) -> Vec<(usize, &str)> {
+    let mut lines = Vec::new();
+    let mut open = None;
+    for (i, raw) in text.lines().enumerate() {
+        let rest = match open {
+            Some(q) => match closes(raw, q) {
+                Some(n) => &raw[n..],
+                None => continue,
+            },
+            None => {
+                lines.push((i + 1, raw.trim_start_matches([' ', '\t'])));
+                raw
+            }
+        };
+        open = left_open(rest);
+    }
+    lines
+}
+
+/// The quote of the multi-line string that `s`, a line's text read from
+/// outside any string, leaves open at its end: `"` for a basic one, `'` for
+/// a literal one, or `None` where it leaves none open.
+fn left_open(s: &str) -> Option<u8> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'#' => return None,
+            q @ (b'"' | b'\'') if b[i..].starts_with(&[q; 3]) => match closes(&s[i + 3..], q) {
+                Some(n) => i += 3 + n,
+                None => return Some(q),
+            },
+            q @ (b'"' | b'\'') => i += 1 + ends_one(&s[i + 1..], q)?,
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// The length of the text of `s`, a line's text inside a multi-line string
+/// of the quote `q`, through the quotes that close it, or `None` where it
+/// doesn't close on the line. A backslash escapes the character after it in
+/// a basic string. Up to two quotes may stand just before the three that
+/// close it, so the string ends after the last of a run of three or more.
+fn closes(s: &str, q: u8) -> Option<usize> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if q == b'"' && b[i] == b'\\' {
+            i += 2;
+        } else if b[i..].starts_with(&[q; 3]) {
+            return Some(i + b[i..].iter().take_while(|&&c| c == q).count());
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// The length of the text of `s`, a line's text inside a string of the
+/// quote `q` on one line, through the quote that closes it, or `None` where
+/// the line doesn't close it. A backslash escapes the character after it in
+/// a basic string.
+fn ends_one(s: &str, q: u8) -> Option<usize> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if q == b'"' && b[i] == b'\\' {
+            i += 2;
+        } else if b[i] == q {
+            return Some(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// Whether `rest`, what follows a value on its line, is nothing but space
+/// and a comment.
+fn ends_line(rest: &str) -> bool {
+    let rest = rest.trim_start_matches([' ', '\t']);
+    rest.is_empty() || rest.starts_with('#')
+}
+
+/// What stands for a test target's name in each of
+/// [`TEST_FILES`](crate::toolchain::TEST_FILES): Cargo finds the file of a
+/// [`TEST_TABLE`] table that gives no [`TEST_PATH`] at each with the
+/// table's [`TEST_NAME`] in its place.
+const TEST_STEM: &str = "[^.]*";
+
+/// The test file patterns of a package whose manifest is `manifest`, by
+/// [`test_targets`], as its registry records them, sorted, each once. Those
+/// of [`TEST_FILES`](crate::toolchain::TEST_FILES) are Cargo's targets of
+/// the package's tests directory, which [`AUTOTESTS`] turns on or off. Where
+/// the package has no such key, they are on, but where it declares a
+/// [`TEST_TABLE`] table and its edition is [`EDITION_2015`]: its
+/// [`EDITION`] key's, or the workspace's that it inherits, by
+/// [`workspace_edition`] of `workspace`, the workspace's manifest. Beside
+/// them, each [`TEST_TABLE`] table gives its target's file: its
+/// [`TEST_PATH`], or, with the tests directory's targets off, where it has
+/// none, each of [`TEST_FILES`](crate::toolchain::TEST_FILES) with its
+/// [`TEST_NAME`] in place of [`TEST_STEM`], where Cargo finds the file. A
+/// file's path is cleaned, with each meta character of Go's path.Match
+/// escaped, so that it matches only itself. A path that is absolute, or
+/// that leaves the package's directory, names no file under it, where a
+/// reader matches the patterns, so it is refused, as an
+/// [`OutsideTestError`]. A path that names the directory itself names no
+/// file, and is left out. A package with no pattern left has no test
+/// target hypercase reads, and is refused. Go has no counterpart: a Go
+/// package's are root.TestFiles alone.
+pub fn test_files(manifest: &[u8], workspace: &[u8]) -> Result<Vec<String>, TestFilesError> {
+    let t = test_targets(manifest).map_err(TestFilesError::Unread)?;
+    let autotests = match (t.autotests, &t.edition) {
+        (Some(on), _) => on,
+        (None, _) if t.tables.is_empty() => true,
+        (None, Edition::Absent) => false,
+        (None, Edition::Given(e)) => e != EDITION_2015,
+        (None, Edition::Workspace) => {
+            workspace_edition(workspace).ok_or(TestFilesError::NoWorkspaceEdition)? != EDITION_2015
+        }
+    };
+    let mut ps = BTreeSet::new();
+    if autotests {
+        ps.extend(TEST_FILES.rust.iter().map(|p| p.to_string()));
+    }
+    for table in t.tables {
+        let paths = match (table.path, table.name) {
+            (Some(path), _) => vec![path],
+            (None, Some(name)) if !autotests => TEST_FILES
+                .rust
+                .iter()
+                .map(|p| p.replacen(TEST_STEM, &name, 1))
+                .collect(),
+            (None, _) => Vec::new(),
+        };
+        for path in paths {
+            let p = jenny::fs::clean(&path);
+            if jenny::fs::is_abs(&p) || !valid_path(&p) {
+                return Err(TestFilesError::Outside(OutsideTestError { path }));
+            }
+            if p == "." {
+                continue;
+            }
+            let mut escaped = String::with_capacity(p.len());
+            for c in p.chars() {
+                if matches!(c, '*' | '?' | '[' | '\\') {
+                    escaped.push('\\');
+                }
+                escaped.push(c);
+            }
+            ps.insert(escaped);
+        }
+    }
+    if ps.is_empty() {
+        return Err(TestFilesError::NoTarget);
     }
     Ok(ps.into_iter().collect())
 }
+
+/// Why [`test_files`] refuses a manifest. Go has no counterpart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TestFilesError {
+    /// A line [`test_targets`] doesn't read.
+    Unread(UnreadError),
+    /// A test target's file outside the package's directory.
+    Outside(OutsideTestError),
+    /// No test target: the tests directory's targets are off, and no
+    /// [`TEST_TABLE`] table gives a target's file.
+    NoTarget,
+    /// The package inherits its edition, which decides whether the tests
+    /// directory's targets are on, and [`workspace_edition`] finds none in
+    /// the workspace's manifest.
+    NoWorkspaceEdition,
+}
+
+impl fmt::Display for TestFilesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TestFilesError::Unread(err) => err.fmt(f),
+            TestFilesError::Outside(err) => err.fmt(f),
+            TestFilesError::NoTarget => write!(
+                f,
+                "it turns off the test targets of the package's tests directory, and no [[{TEST_TABLE}]] table gives a test target's file, so no test file pattern could match one"
+            ),
+            TestFilesError::NoWorkspaceEdition => write!(
+                f,
+                "the package inherits its {EDITION} from the workspace, which decides whether Cargo makes a test target of each file of the tests directory, and the workspace's manifest gives none as a string on a line of its [{WORKSPACE_TABLE}.{PACKAGE_TABLE}] table"
+            ),
+        }
+    }
+}
+
+impl StdError for TestFilesError {}
 
 /// Why [`test_files`] refuses a manifest: a [`TEST_TABLE`] table gives its
 /// target a path that names no file inside the package's directory, as a
@@ -437,6 +759,30 @@ impl fmt::Display for OutsideTestError {
 }
 
 impl StdError for OutsideTestError {}
+
+/// Why [`test_targets`] refuses a manifest: a line that gives one of the
+/// keys that decide the package's test targets in a form it doesn't read.
+/// Go has no counterpart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadError {
+    /// The line's number, from 1.
+    pub line: usize,
+    /// The line, from its first character other than space.
+    pub text: String,
+}
+
+impl fmt::Display for UnreadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "its line {}, {}, gives a key that decides the package's test targets in a form hypercase doesn't read",
+            self.line,
+            quote(&self.text)
+        )
+    }
+}
+
+impl StdError for UnreadError {}
 
 /// The text of the string that `s` starts with, between its quotes, basic
 /// or literal, read to the closing quote.

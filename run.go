@@ -47,18 +47,20 @@ import (
 // The package's registry is under its corpus root, at
 // testdata/hypercase/go/<harness>.json, named by the package's path from
 // the corpus root, each / written ~: testdata/hypercase/go/..json for a
-// package at the corpus root, and testdata/hypercase/go/cmd~sheet.json
-// for one at cmd/sheet. It records that path, and the patterns of the
-// package's test files, so that the report, the view, hypercase strip and
-// the root-package check, in any language, read the corpus root's
-// registries from that one directory and tell whether each is stale
-// without knowing Go. Only a run of go test ./... compares it with what
-// the package registers, so Test refuses, and writes nothing for, a
-// package in a directory go test ./... skips: in or below a directory
-// named testdata or vendor, or one whose name starts with . or _, inside
-// the package's module. A normal run finds its corpus root by its
-// testdata/hypercase/, and an update by its directory, and Test fails
-// where it finds none, saying where it looked.
+// package at the corpus root, and testdata/hypercase/go/cmd~sheet.json for
+// one at cmd/sheet. It records that path, and the patterns of the package's
+// test files, so that the report, the view, hypercase strip and the
+// root-package check, in any language, read the corpus root's registries
+// from that one directory and tell whether each is stale without knowing
+// Go. Only a run of go test ./... compares it with what the package
+// registers, so Test refuses, and writes nothing for, a package in a
+// directory go test ./... skips: in or below a directory named testdata or
+// vendor, or one whose name starts with . or _, inside the package's
+// module. It refuses, too, a package none of whose files match its test
+// file pattern, as where its test binary runs in another directory, since
+// every reader would refuse its registry as stale. A normal run finds its
+// corpus root by its testdata/hypercase/, and an update by its directory,
+// and Test fails where it finds none, saying where it looked.
 func Test(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()
@@ -309,10 +311,25 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("the package's path from %s is %v, so no registry is named for it. The run writes nothing.\nRename the package's directory.", r.rootName(), err)
 		return nil, false
 	}
-	vol, rel, err := introot.OnDisk(r.corpusRoot)
-	var link string
+	// The run reads the package's path and test files as a reader of the
+	// corpus root's registries on disk reads them, from the top of the
+	// corpus root's repository. A package in another repository is above
+	// that top, or below a directory of its path with a .git in it, so the
+	// run refuses each package whose repository isn't the corpus root's, as
+	// every reader refuses its registry.
+	top, rel, err := introot.RepoOnDisk(r.corpusRoot)
+	if err != nil {
+		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
+		return nil, false
+	}
+	if !registry.HarnessInTree(rel, r.harness) {
+		t.Errorf("every reader would refuse the package's registry: %v, the corpus root's repository, %s. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness}, r.rel(top))
+		return nil, false
+	}
+	link, err := registry.HarnessLink(os.DirFS(top), rel, r.harness)
+	var repo string
 	if err == nil {
-		link, err = registry.HarnessLink(os.DirFS(vol), rel, r.harness)
+		repo, err = registry.HarnessRepo(os.DirFS(top), rel, r.harness)
 	}
 	switch {
 	case err != nil:
@@ -320,6 +337,23 @@ func newRunner(t *testing.T) (*runner, bool) {
 		return nil, false
 	case link != "":
 		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun the package's tests by its real path.", &registry.LinkError{Harness: r.harness, Link: link})
+		return nil, false
+	case repo != "":
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.", &registry.OutsideError{Harness: r.harness, Repo: repo})
+		return nil, false
+	}
+	// go test builds a package's test binary only where a file matches the
+	// pattern, and runs it in the package's directory, so this refuses only
+	// a test binary run in another directory. A reader matches the pattern
+	// against the files of the package's directory, as this does, so the
+	// readers accept each registry the run writes.
+	testFiles := []string{introot.TestFiles}
+	switch tested, err := registry.HarnessTested(os.DirFS(top), rel, r.harness, testFiles); {
+	case err != nil:
+		t.Errorf("reading the package's test files: %v", err)
+		return nil, false
+	case !tested:
+		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun hypercase.Test from a test file those patterns cover.", &registry.StaleError{Patterns: testFiles})
 		return nil, false
 	}
 	if rootPackage && r.root == introot.ModuleRoot() && r.pkg.Dir() != "." {
@@ -554,14 +588,14 @@ func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description str
 	}
 }
 
-// requireRootCheck fails for each language of the corpus root's
-// registries, merged as d, none of whose registries records the
-// root-package check, as d.Unchecked finds them: nothing else reports what
-// no test of that language owns, and a corpus root has a root package in
-// each language whose tests run over it, so that each language's runs
-// check it as a whole. A run of any language fails for each, as the report
-// and the view refuse the registries. Updates write registries, so only a
-// normal run checks.
+// requireRootCheck fails for each language of the corpus root's registries,
+// merged as d, none of whose registries records the root-package check, as
+// d.Unchecked finds them: nothing else reports what no test of that
+// language owns, and a corpus root has a root package in each language
+// whose tests run over it, so that each language's runs check it as a
+// whole. A run of any language fails for each, as the report, the view,
+// hypercase strip and snapshot.Create refuse the registries. Updates write
+// registries, so only a normal run checks.
 func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
 	for _, e := range d.Unchecked() {

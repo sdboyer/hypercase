@@ -637,8 +637,13 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
 		{"Errorf", "%v, so no run of it would compare the package's registry with what the package registers. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
 		{"Errorf", "the package's path from %s is %v, so no registry is named for it. The run writes nothing. Rename the package's directory.", "a package whose path from the corpus root names no registry's file"},
+		{"Errorf", "finding the repository of %s: %v", "the git repository of the corpus root, which can't be found"},
+		{"Errorf", "every reader would refuse the package's registry: %v, the corpus root's repository, %s. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.", "a package outside its corpus root's git repository, as registry.OutsideError words it"},
 		{"Errorf", "reading the package's path from %s: %v", "the package's path from the corpus root, which can't be read for symbolic links"},
 		{"Errorf", "every reader would refuse the package's registry: %v. The run writes nothing. Run the package's tests by its real path.", "a package whose path from the corpus root goes through a symbolic link, as registry.LinkError words it"},
+		{"Errorf", "every reader would refuse the package's registry: %v. The run writes nothing. Pass hypercase.Root a corpus root in the package's repository.", "a package in a git repository nested in its corpus root's, as registry.OutsideError words it"},
+		{"Errorf", "reading the package's test files: %v", "the package's test files, which can't be read"},
+		{"Errorf", "every reader would refuse the package's registry: %v. The run writes nothing. Run hypercase.Test from a test file those patterns cover.", "a package none of whose files its registry's test file pattern matches, as registry.StaleError words it"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {

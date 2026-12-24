@@ -611,11 +611,53 @@ pub const RULES: &[Rule] = &[
         fires: 67,
     },
     Rule {
+        scope: "walkthrough/sheets/tutorial/step06/",
+        from: EVALUATE_JSON.go,
+        to: EVALUATE_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step07/",
+        from: EVALUATE_JSON.go,
+        to: EVALUATE_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step08/",
+        from: EVALUATE_JSON.go,
+        to: EVALUATE_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/",
+        from: EVALUATE_REPORT_JSON.go,
+        to: EVALUATE_REPORT_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step10/",
+        from: EVALUATE_JSON.go,
+        to: EVALUATE_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step11/",
+        from: DIFFERS_EVALUATE_JSON.go,
+        to: DIFFERS_EVALUATE_JSON.rust,
+        why: NAMED_TESTS_WHY,
+        fires: 1,
+    },
+    Rule {
         scope: "walkthrough/sheets/",
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
         why: TEST_FILES_WHY,
-        fires: 35,
+        fires: 29,
     },
     Rule::fact(
         "testdata/transcripts/",
@@ -2101,6 +2143,31 @@ const TEST_FILES_JSON: Fact = Fact {
         toolchain::TEST_FILES.rust[1],
         "\"\n  ]"
     ),
+};
+
+/// Why a rule names a registry's test file patterns as the files of the
+/// test targets a tutorial step's manifest names.
+const NAMED_TESTS_WHY: &str = "the tutorial's steps from 6 on turn off the test targets of their tests directory, with autotests = false, and name their test targets in [[test]] tables with no path, so Rust's run records the files Cargo finds each at, by its name, where Go's records its _test.go files";
+
+/// The test files of a tutorial step whose one test target is
+/// evaluate_test, as its registry's JSON lists them.
+const EVALUATE_JSON: Fact = Fact {
+    go: TEST_FILES_JSON.go,
+    rust: "\"testFiles\": [\n    \"tests/evaluate_test.rs\",\n    \"tests/evaluate_test/main.rs\"\n  ]",
+};
+
+/// The test files of a tutorial step whose test targets are evaluate_test
+/// and report_test, as its registry's JSON lists them.
+const EVALUATE_REPORT_JSON: Fact = Fact {
+    go: TEST_FILES_JSON.go,
+    rust: "\"testFiles\": [\n    \"tests/evaluate_test.rs\",\n    \"tests/evaluate_test/main.rs\",\n    \"tests/report_test.rs\",\n    \"tests/report_test/main.rs\"\n  ]",
+};
+
+/// The test files of a tutorial step whose test targets are differs_test
+/// and evaluate_test, as its registry's JSON lists them.
+const DIFFERS_EVALUATE_JSON: Fact = Fact {
+    go: TEST_FILES_JSON.go,
+    rust: "\"testFiles\": [\n    \"tests/differs_test.rs\",\n    \"tests/differs_test/main.rs\",\n    \"tests/evaluate_test.rs\",\n    \"tests/evaluate_test/main.rs\"\n  ]",
 };
 
 /// The last of [`toolchain::TEST_FILES`], and the end of their list, as

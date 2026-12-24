@@ -138,16 +138,17 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// other. Of `typ`, it checks the directory alone, not the Rust type: the
 /// package's tests read its input as the corpus type they register with
 /// that directory. Every update writes the package's registry, so create
-/// works once the package's first update has run. With no archive yet,
-/// that update fails for each suite the package registers, since the suite
+/// works once the package's first update has run. With no archive yet, that
+/// update fails for each suite the package registers, since the suite
 /// applies to no input, and writes the registry still. Create reads `c`'s
 /// registries as a [`registry::Set`]: each it parses whole, and one of its
-/// test file patterns matches a file. While the set refuses one, or `c`'s
-/// registries disagree, as [`registry::declare`] finds, create writes
+/// test file patterns matches a file. While the set refuses one, `c`'s
+/// registries disagree, as [`registry::declare`] finds, or none of a
+/// language's registries records the root-package check, create writes
+/// nothing. `project` is the project's declaration, as the project
+/// registers it: no update creates an archive, so while the variable its
+/// update variable names is set, create fails, naming it, and writes
 /// nothing.
-/// `project` is the project's declaration, as the project registers it: no
-/// update creates an archive, so while the variable its update variable
-/// names is set, create fails, naming it, and writes nothing.
 ///
 /// `name` is the archive's name, without .txtar, and follows the naming
 /// rule, which no path does. A new archive has only its base's in/ files,
@@ -300,8 +301,10 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// before it writes anything: one whose harness can't be told, one
 /// [`registry::parse`] refuses, a stale one, whose test file patterns match
 /// no file, and one whose harness's path goes through a symbolic link. So
-/// do registries that disagree, and a registry, or a directory, that can't
-/// be read. Go: recorded.
+/// do registries that disagree, a language none of whose registries records
+/// the root-package check, as every other reader of the corpus root's
+/// registries but an update refuses them, and a registry, or a directory,
+/// that can't be read. Go: recorded.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
@@ -392,6 +395,17 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             c.corpus_root().registries(),
             ROOT.rust,
             TEST_COMMAND.rust
+        )));
+    }
+    let unchecked = d.unchecked();
+    if !unchecked.is_empty() {
+        let each: Vec<String> = unchecked
+            .iter()
+            .map(|e| format!("for the corpus root {}, {e}.\n{}", quote(c.rel()), e.fix()))
+            .collect();
+        return Err(jenny::Error::new(format!(
+            "{}\nCreate writes nothing until each check is registered, as it says.",
+            each.join("\n")
         )));
     }
     // The directories the root's registries declare.

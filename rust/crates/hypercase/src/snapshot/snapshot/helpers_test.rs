@@ -137,13 +137,14 @@ pub(super) fn write_test_file(pkg: &str) {
 
 /// Writes the registry of the package directory `pkg` over the corpus root
 /// `rel`, a slash path from the package's workspace root, which declares
-/// the corpus type sheet, and gives the package its tests. Go:
-/// writeRegistry.
+/// the corpus type sheet and records the root-package check, and gives the
+/// package its tests. Go: writeRegistry.
 pub(super) fn write_registry(pkg: &str, rel: &str) {
     write_registry_of(
         pkg,
         rel,
         &Registry {
+            root_package: true,
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 r#type: sheet_type_name(),

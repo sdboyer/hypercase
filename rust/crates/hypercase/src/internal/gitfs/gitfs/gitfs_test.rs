@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use jenny::fs::{FileMode, Fs, Step, walk_dir};
 
-use super::{Eof, File, Repo, Tree, WorkTree, work_tree};
+use super::{Eof, File, MODE_SUBMODULE, Repo, Tree, WorkTree, work_tree};
 use crate::internal::{exec, gittest, osfs};
 
 // export_test.go's Blob, which reads an object as a tree's files do, is
@@ -296,6 +296,79 @@ fn test_symlink() {
     match tree.read_link("target.txt") {
         Err(err) if err.to_string() == "readlink target.txt: invalid argument" => {}
         got => panic!("the target of target.txt, which is no link: got {got:?}, want a refusal"),
+    }
+}
+
+/// TestSubmodule: a submodule is listed with its mode, [`MODE_SUBMODULE`],
+/// and size 0, and none of its files is in the tree: they are in another
+/// repository. Reading it is refused, and it is no directory.
+#[test]
+fn test_submodule() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[("a.txt", "a\n"), ("sub/b.txt", "b\n")]));
+    g.git(&[
+        "-C",
+        "sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sub", "add", "-A"]);
+    g.git(&["-C", "sub", "commit", "-q", "-m", "sub"]);
+    let c = g.commit("a submodule");
+    let r = open(&g.dir);
+    let tree = r.tree(&c).unwrap_or_else(|err| panic!("{err}"));
+    for (name, got) in [("stat", tree.stat("sub")), ("lstat", tree.lstat("sub"))] {
+        match got {
+            Ok(fi)
+                if fi.name() == "sub"
+                    && fi.mode() == MODE_SUBMODULE
+                    && fi.size() == 0
+                    && !fi.is_dir() => {}
+            got => panic!("{name} of sub: got {got:?}; want a submodule"),
+        }
+    }
+    let got: Vec<(String, FileMode, Option<FileMode>)> = tree
+        .read_dir_entries(".")
+        .unwrap_or_else(|err| panic!("{err}"))
+        .iter()
+        .map(|e| {
+            (
+                String::from_utf8_lossy(e.name()).into_owned(),
+                e.r#type(),
+                e.info().ok().map(|fi| fi.mode()),
+            )
+        })
+        .collect();
+    let want = vec![
+        ("a.txt".to_owned(), FileMode(0), Some(FileMode(0o444))),
+        ("sub".to_owned(), MODE_SUBMODULE, Some(MODE_SUBMODULE)),
+    ];
+    assert_eq!(got, want, "the tree's top");
+    match tree.read_file("sub") {
+        Err(err)
+            if err.to_string()
+                == "readfile sub: is a submodule, whose files are in another repository" => {}
+        got => panic!("reading sub: got {got:?}, want a refusal"),
+    }
+    match tree.open("sub") {
+        Err(err)
+            if err.to_string()
+                == "open sub: is a submodule, whose files are in another repository" => {}
+        Err(err) => panic!("opening sub: got {err}, want a refusal"),
+        Ok(_) => panic!("opening sub: got a file, want a refusal"),
+    }
+    for name in ["sub/b.txt", "sub/.git"] {
+        match tree.stat(name) {
+            Err(err) if err.is_not_exist() => {}
+            got => panic!("{name}: got {got:?}, want it not to exist"),
+        }
+    }
+    match tree.read_dir("sub") {
+        Err(err) if err.is_not_exist() => {}
+        got => panic!("listing sub: got {got:?}, want no directory"),
     }
 }
 

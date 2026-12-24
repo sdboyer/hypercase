@@ -128,6 +128,8 @@ type stripped struct {
 // testdata/hypercase/, and its harness's findings directory.
 type ownRegistry struct {
 	path, findings string
+	lang           string // the registry's language
+	checked        bool   // whether it records the root-package check
 }
 
 // stripRoot strips the corpus root given, relative to dir, or else the one
@@ -182,10 +184,13 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 
 	// The corpus root's registries, read and merged before anything is
-	// removed, from the top of the git repository the corpus root is in,
-	// as a reader of the repository's tree reads them. A file the set
-	// can't take fails strip, since strip can't tell which of the tests it
-	// registers are file converters, and so do registries that disagree.
+	// removed, from the top of the git repository the corpus root is in, as
+	// a reader of the repository's tree reads them. A file the set can't
+	// take fails strip, since strip can't tell which of the tests it
+	// registers are file converters, and so do registries that disagree,
+	// and a language none of whose registries records the root-package
+	// check, as every other reader of the corpus root's registries but an
+	// update refuses them.
 	top, rootRel, err := root.RepoOnDisk(corpusRoot)
 	if err != nil {
 		return fail("finding the corpus root %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", corpusRoot, err, again)
@@ -209,11 +214,26 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	case err != nil:
 		return fail("reading the registries of %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rootName, err, again)
 	}
-	onDisk := func(p string) string { return filepath.Join(corpusRoot, filepath.FromSlash(p)) }
-	var own []ownRegistry
-	for _, g := range d.Regs {
-		own = append(own, ownRegistry{path: onDisk(g.Path()), findings: onDisk(g.Package.Findings())})
+	if u := d.Unchecked(); len(u) > 0 {
+		var each []string
+		for _, e := range u {
+			each = append(each, fmt.Sprintf("for %s, %v.\n%s", rootName, e, e.Fix()))
+		}
+		return fail("%s\nNothing was removed. Register each check as it says, then run %s again.", strings.Join(each, "\n"), again)
 	}
+	onDisk := func(p string) string { return filepath.Join(corpusRoot, filepath.FromSlash(p)) }
+	// The registries that record no root-package check, then those that
+	// do, as their removal below goes.
+	var own, checked []ownRegistry
+	for _, g := range d.Regs {
+		r := ownRegistry{path: onDisk(g.Path()), findings: onDisk(g.Package.Findings()), lang: g.Lang, checked: g.Registry.RootPackage}
+		if r.checked {
+			checked = append(checked, r)
+		} else {
+			own = append(own, r)
+		}
+	}
+	own = append(own, checked...)
 
 	// The archives: the inputs of each corpus the registries declare, as
 	// walk.Inputs lists them, and every other *.txtar under the root's
@@ -303,11 +323,16 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 	if sel.Test.IsZero() && sel.Perturbation.IsBase() {
 		// A registry goes only once its harness's findings files have, so
-		// that a strip run again finds those left, and only once no
-		// *.txtar file is left as it was, so that a strip run again, once
-		// it is fixed, moved into a corpus's directory or deleted, reads
-		// the registries as this one did.
+		// that a strip run again finds those left, and only once no *.txtar
+		// file is left as it was, so that a strip run again, once it is
+		// fixed, moved into a corpus's directory or deleted, reads the
+		// registries as this one did. One that records the root-package
+		// check goes only once each registry of its language that records
+		// none has, so that a strip run again, which refuses a language
+		// none of whose registries records the check, finds the check this
+		// one records.
 		lock := root.LockIn(corpusRoot)
+		leftIn := map[string]bool{} // language → whether this run left a registry of it
 		for _, g := range own {
 			left := false
 			ps, err := findings(g.findings)
@@ -324,13 +349,19 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			switch {
 			case left:
 				add(g.path, "left in place, so that strip run again finds the findings files of its package that this run left.", false)
+				leftIn[g.lang] = true
 				continue
 			case leftArchive:
 				add(g.path, "left in place, since this run left a *.txtar file as it was, so that strip, run again as that file's line says, reads the registry as this run did.", false)
+				leftIn[g.lang] = true
+				continue
+			case g.checked && leftIn[g.lang]:
+				add(g.path, fmt.Sprintf("left in place, since this run left another %s registry, so that strip run again finds the root-package check this one records.", g.lang), false)
 				continue
 			}
 			if err := archive.RemoveFile(lock, g.path); err != nil {
 				add(g.path, fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
+				leftIn[g.lang] = true
 			}
 		}
 	}

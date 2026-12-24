@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -117,6 +118,57 @@ func TestSymlink(t *testing.T) {
 	}
 	if _, err := fs.ReadLink(tree, "target.txt"); !errors.Is(err, fs.ErrInvalid) || err.Error() != "readlink target.txt: invalid argument" {
 		t.Errorf("the target of target.txt, which is no link: got %v, want a refusal", err)
+	}
+}
+
+// TestSubmodule: a submodule is listed with its mode, gitfs.ModeSubmodule,
+// and size 0, and none of its files is in the tree: they are in another
+// repository. Reading it is refused, and it is no directory.
+func TestSubmodule(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"a.txt": "a\n", "sub/b.txt": "b\n"})
+	g.Git("-C", "sub", "init", "-q", "-b", "main", "--object-format=sha1")
+	g.Git("-C", "sub", "add", "-A")
+	g.Git("-C", "sub", "commit", "-q", "-m", "sub")
+	c := g.Commit("a submodule")
+	tree, err := open(t, g.Dir).Tree(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stat := range []func(fs.FS, string) (fs.FileInfo, error){fs.Stat, fs.Lstat} {
+		if fi, err := stat(tree, "sub"); err != nil || fi.Name() != "sub" || fi.Mode() != gitfs.ModeSubmodule || fi.Size() != 0 || fi.IsDir() {
+			t.Errorf("sub: got %v, %v; want a submodule", fi, err)
+		}
+	}
+	entries, err := fs.ReadDir(tree, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil {
+			t.Fatalf("%s: %v", e.Name(), err)
+		}
+		got = append(got, fmt.Sprintf("%s %v %v", e.Name(), e.Type(), fi.Mode()))
+	}
+	if want := []string{"a.txt ---------- -r--r--r--", "sub ?--------- ?---------"}; !slices.Equal(got, want) {
+		t.Errorf("the tree's top lists %q, want %q", got, want)
+	}
+	if _, err := fs.ReadFile(tree, "sub"); err == nil || err.Error() != "readfile sub: is a submodule, whose files are in another repository" {
+		t.Errorf("reading sub: got %v, want a refusal", err)
+	}
+	if _, err := tree.Open("sub"); err == nil || err.Error() != "open sub: is a submodule, whose files are in another repository" {
+		t.Errorf("opening sub: got %v, want a refusal", err)
+	}
+	for _, name := range []string{"sub/b.txt", "sub/.git"} {
+		if _, err := fs.Stat(tree, name); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: got %v, want it not to exist", name, err)
+		}
+	}
+	if _, err := fs.ReadDir(tree, "sub"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("listing sub: got %v, want no directory", err)
 	}
 }
 

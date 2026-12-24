@@ -79,14 +79,18 @@ func OnDisk(dir string) (top, rel string, err error) {
 	return top, filepath.ToSlash(r), nil
 }
 
+// GitEntry is the entry that makes a directory on disk the top of a git
+// repository's working tree, as git finds one: a directory, or a file, as a
+// submodule's or a linked worktree's is.
+const GitEntry = ".git"
+
 // RepoOnDisk returns dir, on disk, as the top of the git repository it is
 // in, top, and its slash path from there, rel, so that a reader of
 // os.DirFS(top) reads what a reader of the repository's tree reads, and
 // nothing above it. The top is the nearest directory, from dir upward,
-// with a .git, as git finds the top of a working tree: a directory, or a
-// file, as a submodule's or a linked worktree's is. Where none has one, no
-// reader reads dir from a repository's tree, and top is the root of its
-// volume, as OnDisk gives it.
+// with a [GitEntry]. Where none has one, no reader reads dir from a
+// repository's tree, and top is the root of its volume, as OnDisk gives
+// it.
 func RepoOnDisk(dir string) (top, rel string, err error) {
 	vol, rel, err := OnDisk(dir)
 	if err != nil {
@@ -94,7 +98,7 @@ func RepoOnDisk(dir string) (top, rel string, err error) {
 	}
 	for d := rel; ; d = path.Dir(d) {
 		top := filepath.Join(vol, filepath.FromSlash(d))
-		switch _, err := os.Lstat(filepath.Join(top, ".git")); {
+		switch _, err := os.Lstat(filepath.Join(top, GitEntry)); {
 		case err == nil:
 			return top, Rel(top, filepath.Join(vol, filepath.FromSlash(rel))), nil
 		case !errors.Is(err, fs.ErrNotExist):

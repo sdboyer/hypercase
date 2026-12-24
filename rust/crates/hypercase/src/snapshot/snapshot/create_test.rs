@@ -26,8 +26,10 @@ use super::helpers_test::{
 use crate::archive::{self, LOCK_FILE, Name, Section, View, is_temp};
 use crate::decl::{CorpusType, CorpusView, Type};
 use crate::internal::registry::{self, Registry};
+use crate::internal::root as introot;
 use crate::internal::{hooks, osfs};
 use crate::root::Corpus;
+use crate::toolchain::{LANG, TEST_FILES};
 
 /// The sections of the base of twice, serialized from [`cells`].
 fn cells_sections() -> Vec<Section> {
@@ -355,7 +357,10 @@ fn test_create_unrecorded_root() {
     let reg = write_registry_of(
         &join(&module, "pkg"),
         ".",
-        &types_registry(&["sheet"]),
+        &Registry {
+            root_package: true,
+            ..types_registry(&["sheet"])
+        },
         true,
     );
     if let Err(err) = create(
@@ -493,6 +498,76 @@ fn test_create_registries_disagree() {
         ),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
+}
+
+/// A language none of whose registries of the corpus root records the
+/// root-package check fails create, as every reader of the registries but
+/// an update refuses them: here go's, beside a rust registry that records
+/// it, then go's and rust's both, in language order. Create names each
+/// language and how to end it, and nothing is written. Once each
+/// language's registries record the check, create writes. Go:
+/// TestCreateRootUnchecked, whose unchecked language is rust.
+#[test]
+fn test_create_root_unchecked() {
+    let t = Temps::default();
+    let module = new_module(&t);
+    let mut go = Registry {
+        harness: introot::parse_harness("../g").unwrap_or_else(|err| panic!("{err}")),
+        test_files: TEST_FILES.go.iter().map(|p| p.to_string()).collect(),
+        ..Registry::default()
+    };
+    let go_at = join(
+        &join(&module, "corp"),
+        &registry::path_of(LANG.go, &go.harness),
+    );
+    write_file(&go_at, &go.marshal());
+    write_file(&join(&module, "g/corpus_test.go"), b"package corpus\n");
+    let unchecked = |lang: &str| {
+        format!(
+            "for the corpus root \"corp\", no {lang} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one {lang} package over the corpus root, then run that package's update, which records the check in its registry.\n"
+        )
+    };
+    const REFUSED: &str = "Create writes nothing until each check is registered, as it says.";
+    let before = dirs(&module);
+    is(
+        &create(
+            &corpus_in(&module, "corp"),
+            &project(),
+            &sheet_type(),
+            "twice",
+            &cells_sections(),
+        ),
+        &format!("{}{REFUSED}", unchecked(LANG.go)),
+    );
+    assert_eq!(dirs(&module), before, "what a refused create left");
+
+    write_registry_of(&module, "corp", &types_registry(&["sheet"]), true);
+    is(
+        &create(
+            &corpus_in(&module, "corp"),
+            &project(),
+            &sheet_type(),
+            "twice",
+            &cells_sections(),
+        ),
+        &format!("{}{}{REFUSED}", unchecked(LANG.go), unchecked(LANG.rust)),
+    );
+    assert_eq!(dirs(&module), before, "what a refused create left");
+
+    write_registry(&module, "corp");
+    go.root_package = true;
+    write_file(&go_at, &go.marshal());
+    if let Err(err) = create(
+        &corpus_in(&module, "corp"),
+        &project(),
+        &sheet_type(),
+        "twice",
+        &cells_sections(),
+    ) {
+        panic!(
+            "create refused a root each of whose languages' registries record the root-package check: {err}"
+        );
+    }
 }
 
 /// A file of the corpus root's registries that create can't take fails
@@ -806,6 +881,7 @@ fn test_create_checks_the_directory_alone() {
         &module,
         "corp",
         &Registry {
+            root_package: true,
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 r#type: registry::TypeName {

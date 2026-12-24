@@ -22,6 +22,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
+	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
@@ -1026,8 +1027,10 @@ func Peek(data []byte) (Head, error) {
 }
 
 // A StaleError is why a [Set] refuses a registry none of whose test file
-// patterns matches a test file in its harness's directory: no test
-// compares it with what the harness registers, so nothing keeps it so.
+// patterns matches a test file in its harness's directory: no test compares
+// it with what the harness registers, so nothing keeps it so. Each
+// language's run refuses to write such a registry, by [HarnessTested], so a
+// harness has one only once its test files are gone.
 type StaleError struct {
 	// Patterns are the registry's test file patterns, as it records them.
 	Patterns []string
@@ -1062,18 +1065,44 @@ func (e *LinkError) Error() string {
 	return fmt.Sprintf("its harness's path, %s, goes through the symbolic link %s, and a revision's tree has no files under a link, so only a reader of the files on disk would find the harness's test files", e.Harness, e.Link)
 }
 
+// An OutsideError is why a [Set] refuses a registry whose harness's
+// directory is outside the tree it is read from, in another git repository:
+// above the tree, as [HarnessInTree] finds it, as where the corpus root
+// lies in a repository nested in the package's, or in a repository nested
+// in the tree, as [HarnessRepo] finds it, as where the package lies in a
+// submodule. A reader of the tree can't match its test files, nor tell
+// whose registry it is. Each language's run refuses to write such a
+// registry, so no update writes it.
+type OutsideError struct {
+	Harness root.Harness // the registry's harness
+	// Repo is the top of the repository nested in the tree that the
+	// harness's directory is in, by its path from the corpus root, as the
+	// harness's path names it, or "" where the harness's directory is above
+	// the tree.
+	Repo string
+}
+
+func (e *OutsideError) Error() string {
+	if e.Repo != "" {
+		return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from, in the git repository %s nested in it, and no revision of the tree has that repository's files", e.Harness, e.Repo)
+	}
+	return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from", e.Harness)
+}
+
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the corpus root
 	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
-	// [*LinkError], why the file is no registry's, or why Peek or Parse
-	// refuses the registry.
+	// [*LinkError], an [*OutsideError], why the file is no registry's, or
+	// why Peek or Parse refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
 	// it, or it records another harness than its name gives, so a reader
 	// can't tell whose registry it is, or which update writes it, or its
-	// harness's path goes through a symbolic link.
+	// harness's directory is outside the tree it is read from, above it or
+	// in another repository nested in it, or its harness's path goes through
+	// a symbolic link.
 	Unowned bool
 }
 
@@ -1120,31 +1149,35 @@ func (g Reg) Path() string { return PathOf(g.Lang, g.Package) }
 // be the one its file's name gives, one of its test file patterns must
 // match a test file in the harness's directory, and Parse must accept the
 // whole registry. A harness whose path goes through a symbolic link, as
-// HarnessLink finds one, is a *LinkError, whatever tree fsys is. A temp
-// file a write left in a language's directory, as archive.IsTemp tells one,
-// is a *TempError, unless inFlight says that writes may be running there,
-// as during an update, where other packages write: it passes over a temp
-// file then, since it may be one of theirs. A corpus root with no
-// testdata/hypercase/ has no registry.
+// HarnessLink finds one, is a *LinkError, and one whose path goes into a
+// git repository nested in fsys, as HarnessRepo finds one, is an
+// *OutsideError, whatever tree fsys is. A temp file a write left in a
+// language's directory, as archive.IsTemp tells one, is a *TempError,
+// unless inFlight says that writes may be running there, as during an
+// update, where other packages write: it passes over a temp file then,
+// since it may be one of theirs. A corpus root with no testdata/hypercase/
+// has no registry.
 //
 // It refuses the set with SetErrors, a *SetError for each file it can't
 // take, in their paths' order. One that is no registry's file, by its place
 // or its name, or a temp file, or whose head Peek refuses, or that records
 // another harness than its name gives, or whose harness's path goes through
-// a link, is marked Unowned, since no update writes it. One none of whose
-// patterns matches is a *StaleError, which it tells, as it tells a link,
-// before it parses the rest. One Parse refuses, a *FormatError among them,
-// is the error Parse gives. A directory or a file fsys can't read fails it
-// at once with another error, which names it by its path from the corpus
-// root, since then what is wrong is the tree's reading, not a registry.
+// a link, or into a nested repository, is marked Unowned, since no update
+// writes it. One none of whose patterns matches is a *StaleError, which it
+// tells, as it tells a link, before it parses the rest. One Parse refuses,
+// a *FormatError among them, is the error Parse gives. A directory or a
+// file fsys can't read fails it at once with another error, which names it
+// by its path from the corpus root, since then what is wrong is the tree's
+// reading, not a registry.
 //
 // A harness outside the corpus root, whose path starts with .., has its
 // test files in a directory above it. ReadSet matches the test files of
 // each harness within the directory its own path reaches: the corpus root,
 // or the directory above it that the harness's path starts at. So a
-// symbolic link among them resolves alike whatever tree a reader reads
-// them from, and whatever other harnesses the corpus root has. A harness
-// whose path leaves fsys can't be matched, so it is refused.
+// symbolic link among them resolves alike whatever tree a reader reads them
+// from, and whatever other harnesses the corpus root has. A harness whose
+// path leaves fsys can't be matched, so it is refused, as an *OutsideError,
+// marked Unowned.
 func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	langs, err := fs.ReadDir(fsys, path.Join(dir, root.Registries))
 	switch {
@@ -1214,16 +1247,8 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	for _, hd := range heads {
 		p := PathOf(hd.lang, hd.h.Harness)
 		refuse := func(err error) { errs = append(errs, &SetError{Path: p, Err: err}) }
-		// The directory the harness's test files are matched in, top, the
-		// one its path reaches, and the corpus root's path from there.
-		top, rel := dir, "."
-		for up := hd.h.Harness.Up(); up > 0 && top != "."; up-- {
-			rel = path.Join(path.Base(top), rel)
-			top = path.Dir(top)
-		}
-		hdir := path.Join(rel, hd.h.Harness.Dir())
-		if !fs.ValidPath(hdir) {
-			unowned(p, fmt.Errorf("its harness's directory, %s, is outside the tree it is read from", hd.h.Harness))
+		if !HarnessInTree(dir, hd.h.Harness) {
+			unowned(p, &OutsideError{Harness: hd.h.Harness})
 			continue
 		}
 		switch link, err := HarnessLink(fsys, dir, hd.h.Harness); {
@@ -1233,11 +1258,14 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 			unowned(p, &LinkError{Harness: hd.h.Harness, Link: link})
 			continue
 		}
-		tree, err := fs.Sub(fsys, top)
-		if err != nil {
-			return nil, err
+		switch repo, err := HarnessRepo(fsys, dir, hd.h.Harness); {
+		case err != nil:
+			return nil, readErr(hd.h.Harness.Dir(), err)
+		case repo != "":
+			unowned(p, &OutsideError{Harness: hd.h.Harness, Repo: repo})
+			continue
 		}
-		tested, err := hasTestFile(tree, hdir, hd.h.TestFiles)
+		tested, err := HarnessTested(fsys, dir, hd.h.Harness, hd.h.TestFiles)
 		switch {
 		case err != nil:
 			return nil, readErr(hd.h.Harness.Dir(), err)
@@ -1262,36 +1290,122 @@ func ReadSet(fsys fs.FS, dir string, inFlight bool) (*Set, error) {
 	return s, nil
 }
 
-// HarnessLink returns the first directory of the harness h's path, from
-// the corpus root dir, a slash path in fsys, that is a symbolic link, by
-// its path from dir, as h's path names it, or "" where none is. Each ..
-// of the path is a directory above dir, as path.Join takes it, which it
-// passes over, and a directory of the path that is gone, or is no
-// directory, ends it. It reads each by fs.Lstat, which follows no link,
-// so it finds a link alike in every tree: on disk, where a reader follows
-// the link, and in a revision's tree, which has no files under it. A
-// language's run asks it of the package it writes the registry of, and
-// [ReadSet] of each registry's harness. What fsys can't read is the
-// error.
+// HarnessLink returns the first directory of the harness h's path, from the
+// corpus root dir, a slash path in fsys, that is a symbolic link, by its
+// path from dir, as h's path names it, or "" where none is, or where the
+// top of another git repository comes first, as harnessWay finds them. It
+// finds a link alike in every tree: on disk, where a reader follows the
+// link, and in a revision's tree, which has no files under it. A language's
+// run asks it of the package it writes the registry of, and [ReadSet] of
+// each registry's harness. What fsys can't read is the error.
 func HarnessLink(fsys fs.FS, dir string, h root.Harness) (string, error) {
-	p := "."
+	p, repo, err := harnessWay(fsys, dir, h)
+	if repo {
+		return "", err
+	}
+	return p, err
+}
+
+// HarnessRepo returns the first directory of the harness h's path, from the
+// corpus root dir, a slash path in fsys, that is the top of another git
+// repository, nested in fsys, by its path from dir, as h's path names it,
+// or "" where none is, or where a symbolic link comes first, as harnessWay
+// finds them. It finds a repository alike in every tree: on disk, and in a
+// working tree, where a reader finds the repository's files, and in a
+// commit's tree, which has none of them. A language's run asks it of the
+// package it writes the registry of, and [ReadSet] of each registry's
+// harness. What fsys can't read is the error.
+func HarnessRepo(fsys fs.FS, dir string, h root.Harness) (string, error) {
+	p, repo, err := harnessWay(fsys, dir, h)
+	if !repo {
+		return "", err
+	}
+	return p, err
+}
+
+// harnessWay returns the first directory of the harness h's path, from the
+// corpus root dir, a slash path in fsys, that is a symbolic link or the top
+// of another git repository, by its path from dir, as h's path names it,
+// and whether it is a repository's top, or "" where none is. Each .. of the
+// path is a directory above dir, as path.Join takes it, which it passes
+// over, and a directory of the path that is gone, or is no directory, ends
+// it. It reads each by fs.Lstat, which follows no link. A directory is the
+// top of another repository where a root.GitEntry is in it, as on disk and
+// in a working tree, and a submodule, of the mode gitfs.ModeSubmodule, is
+// one in a commit's tree. What fsys can't read is the error.
+func harnessWay(fsys fs.FS, dir string, h root.Harness) (p string, repo bool, err error) {
+	p = "."
 	for _, e := range strings.Split(h.Dir(), "/") {
 		if p = path.Join(p, e); e == "." || e == ".." {
 			continue
 		}
-		fi, err := fs.Lstat(fsys, path.Join(dir, p))
+		d := path.Join(dir, p)
+		fi, err := fs.Lstat(fsys, d)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			return "", nil
+			return "", false, nil
 		case err != nil:
-			return "", err
+			return "", false, err
 		case fi.Mode()&fs.ModeSymlink != 0:
-			return p, nil
+			return p, false, nil
+		case fi.Mode().Type() == gitfs.ModeSubmodule:
+			return p, true, nil
 		case !fi.IsDir():
-			return "", nil
+			return "", false, nil
+		}
+		switch _, err := fs.Lstat(fsys, path.Join(d, root.GitEntry)); {
+		case err == nil:
+			return p, true, nil
+		case !errors.Is(err, fs.ErrNotExist):
+			return "", false, err
 		}
 	}
-	return "", nil
+	return "", false, nil
+}
+
+// matchedIn returns the directory the harness h's test files are matched
+// in, top, the one h's path from the corpus root dir reaches: dir, or the
+// directory above it that h's path starts at, a slash path in the same
+// tree as dir. And h's directory, hdir, by its path from top, which is no
+// valid path where h's path leaves the tree.
+func matchedIn(dir string, h root.Harness) (top, hdir string) {
+	top, rel := dir, "."
+	for up := h.Up(); up > 0 && top != "."; up-- {
+		rel = path.Join(path.Base(top), rel)
+		top = path.Dir(top)
+	}
+	return top, path.Join(rel, h.Dir())
+}
+
+// HarnessInTree reports whether the directory of the harness h, from the
+// corpus root dir, a slash path in a tree, is inside that tree, by
+// matchedIn: a harness whose path leaves the tree is no harness a reader of
+// the tree can match the test files of. A language's run asks it of the
+// package it writes the registry of, on the tree of the corpus root's
+// repository, and [ReadSet] of each registry it reads.
+func HarnessInTree(dir string, h root.Harness) bool {
+	_, hdir := matchedIn(dir, h)
+	return fs.ValidPath(hdir)
+}
+
+// HarnessTested reports whether one of patterns, the test file patterns of
+// a registry of the harness h, matches a test file in h's directory, from
+// the corpus root dir, a slash path in fsys, as [ReadSet] matches them:
+// within the directory h's own path reaches, by matchedIn, by
+// hasTestFile. A harness whose path leaves fsys has none. A language's run
+// asks it of the registry it writes, and ReadSet of each registry it
+// reads, so a run writes no registry that a reader refuses as stale. What
+// fsys can't read is the error.
+func HarnessTested(fsys fs.FS, dir string, h root.Harness, patterns []string) (bool, error) {
+	top, hdir := matchedIn(dir, h)
+	if !fs.ValidPath(hdir) {
+		return false, nil
+	}
+	tree, err := fs.Sub(fsys, top)
+	if err != nil {
+		return false, err
+	}
+	return hasTestFile(tree, hdir, patterns)
 }
 
 // readErr is the error fsys gave reading p, or a file under it, a slash

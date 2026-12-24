@@ -116,6 +116,10 @@ pub(crate) struct Stripped {
 pub(crate) struct OwnRegistry {
     pub(crate) path: String,
     pub(crate) findings: String,
+    /// The registry's language.
+    pub(crate) lang: String,
+    /// Whether it records the root-package check.
+    pub(crate) checked: bool,
 }
 
 /// Writes strip's failure to stderr, and returns its exit code, 1. Go: the
@@ -218,10 +222,13 @@ pub(crate) fn strip_root(
     }
 
     // The corpus root's registries, read and merged before anything is
-    // removed, from the top of the git repository the corpus root is in,
-    // as a reader of the repository's tree reads them. A file the set
-    // can't take fails strip, since strip can't tell which of the tests it
-    // registers are file converters, and so do registries that disagree.
+    // removed, from the top of the git repository the corpus root is in, as
+    // a reader of the repository's tree reads them. A file the set can't
+    // take fails strip, since strip can't tell which of the tests it
+    // registers are file converters, and so do registries that disagree,
+    // and a language none of whose registries records the root-package
+    // check, as every other reader of the corpus root's registries but an
+    // update refuses them.
     let (top, root_rel) = match root::repo_on_disk(&corpus_root) {
         Ok(found) => found,
         Err(err) => {
@@ -270,14 +277,34 @@ pub(crate) fn strip_root(
             );
         }
     };
+    let unchecked = d.unchecked();
+    if !unchecked.is_empty() {
+        let each: Vec<String> = unchecked
+            .iter()
+            .map(|e| format!("for {root_name}, {e}.\n{}", e.fix()))
+            .collect();
+        return fail(
+            stderr,
+            format!(
+                "{}\nNothing was removed. Register each check as it says, then run {again} again.",
+                each.join("\n")
+            ),
+        );
+    }
     let on_disk = |p: &str| join(&[corpus_root.as_str(), p]);
-    let mut own: Vec<OwnRegistry> = Vec::new();
-    for g in &d.regs {
-        own.push(OwnRegistry {
+    // The registries that record no root-package check, then those that
+    // do, as their removal below goes.
+    let (checked, mut own): (Vec<OwnRegistry>, Vec<OwnRegistry>) = d
+        .regs
+        .iter()
+        .map(|g| OwnRegistry {
             path: on_disk(&g.path()),
             findings: on_disk(&g.package.findings()),
-        });
-    }
+            lang: g.lang.clone(),
+            checked: g.registry.root_package,
+        })
+        .partition(|r| r.checked);
+    own.extend(checked);
 
     // The archives: the inputs of each corpus the registries declare, as
     // walk::inputs lists them, and every other *.txtar under the root's
@@ -420,11 +447,17 @@ pub(crate) fn strip_root(
     }
     if sel.test.is_zero() && sel.perturbation.is_base() {
         // A registry goes only once its harness's findings files have, so
-        // that a strip run again finds those left, and only once no
-        // *.txtar file is left as it was, so that a strip run again, once
-        // it is fixed, moved into a corpus's directory or deleted, reads
-        // the registries as this one did.
+        // that a strip run again finds those left, and only once no *.txtar
+        // file is left as it was, so that a strip run again, once it is
+        // fixed, moved into a corpus's directory or deleted, reads the
+        // registries as this one did. One that records the root-package
+        // check goes only once each registry of its language that records
+        // none has, so that a strip run again, which refuses a language
+        // none of whose registries records the check, finds the check this
+        // one records.
         let lock = root::lock_in(&corpus_root);
+        // The languages this run left a registry of.
+        let mut left_in: BTreeSet<&str> = BTreeSet::new();
         for g in &own {
             let mut left = false;
             let ps = match findings(&g.findings) {
@@ -459,12 +492,25 @@ pub(crate) fn strip_root(
                     "left in place, so that strip run again finds the findings files of its package that this run left.".to_owned(),
                     false,
                 );
+                left_in.insert(&g.lang);
                 continue;
             }
             if left_archive {
                 add(
                     &g.path,
                     "left in place, since this run left a *.txtar file as it was, so that strip, run again as that file's line says, reads the registry as this run did.".to_owned(),
+                    false,
+                );
+                left_in.insert(&g.lang);
+                continue;
+            }
+            if g.checked && left_in.contains(g.lang.as_str()) {
+                add(
+                    &g.path,
+                    format!(
+                        "left in place, since this run left another {} registry, so that strip run again finds the root-package check this one records.",
+                        g.lang
+                    ),
                     false,
                 );
                 continue;
@@ -477,6 +523,7 @@ pub(crate) fn strip_root(
                     ),
                     true,
                 );
+                left_in.insert(&g.lang);
             }
         }
     }

@@ -92,6 +92,79 @@ fn test_run_test_target_outside() {
     s.finish();
 }
 
+/// A package whose manifest turns off the test targets of its tests
+/// directory, with `autotests = false`, has the test targets its
+/// `[[test]]` tables give, a path-less table's at the files Cargo finds it
+/// at by its name, and its registry records those files' patterns alone,
+/// not the tests directory's, whose other files Cargo makes no target of.
+/// So once the target's file is gone, the run refuses the package, as
+/// every reader would refuse its registry, though another file of the
+/// tests directory is left. Go has no counterpart: go test compiles each
+/// _test.go file of a package.
+#[test]
+fn test_run_autotests_off() {
+    let mut s = sandbox("TestRunAutotestsOff", "basic");
+    s.write(
+        "p/Cargo.toml",
+        b"[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nedition = \"2024\"\nautotests = false\n\n[[test]]\nname = \"corpus\"\nharness = false\n",
+        "a package whose one test target is the one its [[test]] table names",
+    );
+    s.write(
+        "p/tests/corpus.rs",
+        b"// The package's test target.\n",
+        "the file of its test target",
+    );
+    s.write(
+        "p/tests/helper.rs",
+        b"// A module of the test target, which Cargo makes no target of.\n",
+        "a file of its tests directory that is no test target",
+    );
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.passes(&r);
+    let reg = s.read("testdata/hypercase/rust/p.json");
+    match registry::peek(&reg) {
+        Ok(h) if h.test_files == ["tests/corpus.rs", "tests/corpus/main.rs"] => {}
+        got => s.error(format!(
+            "the update's registry of p: got {:?}, want the test files of the target corpus alone",
+            got.map(|h| h.test_files).map_err(|e| e.to_string())
+        )),
+    }
+    s.remove("p/tests/corpus.rs", "the test target is gone");
+    let refusal = "every reader would refuse the package's registry: its test file patterns, tests/corpus.rs and tests/corpus/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. The run writes nothing.\nRun hypercase::main from a test file those patterns cover.";
+    let r = s.run("p", "pkg-b", false, &[]);
+    s.fails(&r, &[refusal]);
+    s.finish();
+}
+
+/// A run refuses a package whose manifest gives a key that decides its
+/// test targets in a form hypercase's line-by-line scan doesn't read, as
+/// an inline array of test targets, rather than record patterns that
+/// leave out a target's file: the update writes nothing, and a normal run
+/// fails the same way, naming the line. Go has no counterpart: go test
+/// compiles each _test.go file of a package.
+#[test]
+fn test_run_unread_manifest() {
+    let mut s = sandbox("TestRunUnreadManifest", "basic");
+    s.write(
+        "p/Cargo.toml",
+        b"test = [{ name = \"corpus\", path = \"check/corpus.rs\", harness = false }]\n\n[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
+        "a package that gives its test target in an inline array",
+    );
+    s.write(
+        "p/check/corpus.rs",
+        b"// The package's test target.\n",
+        "the file of its test target",
+    );
+    let refusal = "p/Cargo.toml: its line 1, \"test = [{ name = \\\"corpus\\\", path = \\\"check/corpus.rs\\\", harness = false }]\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table.";
+    let before = s.snapshot();
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.fails(&r, &[refusal]);
+    s.unchanged(&before);
+    let r = s.run("p", "pkg-b", false, &[]);
+    s.fails(&r, &[refusal]);
+    s.finish();
+}
+
 /// A package in a directory hypercase skips runs once its directory is a
 /// workspace of its own, as the refusal of it says, and its update writes
 /// its registry under its corpus root, the root of its workspace. Go:
@@ -155,11 +228,13 @@ fn test_run_nested_corpus_root() {
 /// A corpus root may lie in a git repository nested in the package's, as a
 /// submodule does. Every reader of the corpus root's registries reads them
 /// from the top of that repository, on disk as in the repository's tree,
-/// so the package, outside it, is outside the tree each reads. The normal
-/// run refuses the package's registry, as one it can't tell the owner of,
-/// and the update logs it, and writes the registry still. With the corpus
-/// root in the package's repository, the normal run passes. Go:
-/// TestRunOtherRepository.
+/// so the package, outside it, is outside the tree each reads, and each
+/// would refuse the package's registry, as one it can't tell the owner of.
+/// So the run refuses the package, in an update and a normal run, writes
+/// nothing, and says to pass a corpus root in the package's repository. The
+/// normal run refuses it so too where another hypercase wrote its registry.
+/// With the corpus root in the package's repository, the update writes the
+/// registry, and a normal run passes. Go: TestRunOtherRepository.
 #[test]
 fn test_run_other_repository() {
     run("TestRunOtherRepository", || {
@@ -176,22 +251,83 @@ fn test_run_other_repository() {
             "an archive under the corpus root sub",
         );
         let outside = "sub/testdata/hypercase/rust/...json";
-        let why = "its harness's directory, .., is outside the tree it is read from";
+        let refusal = "every reader would refuse the package's registry: its harness's directory, .., is outside the tree it is read from, the corpus root's repository, sub. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.";
+        let before = s.snapshot();
+        let r = s.update("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.unchanged(&before);
+        s.write(
+            outside,
+            format!(
+                "{{\"format\": {}, \"harness\": \"..\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::FORMAT
+            )
+            .as_bytes(),
+            "a registry of the package, as another hypercase may have written it",
+        );
+        let r = s.normal("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.remove("sub/.git", "sub is a repository no more");
         let r = s.update("layout-nested", &[]);
         s.passes(&r);
-        s.contains(&r, &[&update_refusal(&[&format!("  {outside}: {why}")])]);
-        if !s.exists(outside) {
-            s.error("the update wrote no registry under the corpus root sub");
-        }
         let r = s.normal("layout-nested", &[]);
+        s.passes(&r);
+        s.finish();
+    });
+}
+
+/// A package may lie in a git repository nested in its corpus root's, as a
+/// submodule does. Its test files are on disk, and in no commit of the
+/// corpus root's repository, which records only the nested repository's
+/// commit, so every reader of the corpus root's registries refuses the
+/// package's, as one it can't tell the owner of. So the run refuses the
+/// package, in an update and a normal run, writes nothing, and says to pass
+/// a corpus root in the package's repository. A registry of the package, as
+/// another hypercase may have written it, fails the root package's normal
+/// run, which says what every reader says of it. With the package in the
+/// corpus root's repository, its update writes its registry, and a normal
+/// run passes. Go: TestRunNestedRepository.
+#[test]
+fn test_run_nested_repository() {
+    run("TestRunNestedRepository", || {
+        let mut s = sandbox("TestRunNestedRepository", "basic");
+        s.write(
+            "sub/.git",
+            b"gitdir: ../.git/modules/sub\n",
+            "a git repository at sub, nested in the fixture's, as a submodule is",
+        );
+        s.write_package_tests("sub/pkg", "a package with tests, in sub");
+        let nested = "testdata/hypercase/rust/sub~pkg.json";
+        let why = "its harness's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files";
+        let refusal = format!(
+            "every reader would refuse the package's registry: {why}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
+        );
+        let before = s.snapshot();
+        let r = s.run("sub/pkg", "pkg-b", true, &[]);
+        s.fails(&r, &[&refusal]);
+        s.unchanged(&before);
+        let r = s.run("sub/pkg", "pkg-b", false, &[]);
+        s.fails(&r, &[&refusal]);
+        s.write(
+            nested,
+            format!(
+                "{{\"format\": {}, \"harness\": \"sub/pkg\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::FORMAT
+            )
+            .as_bytes(),
+            "a registry of the package, as another hypercase may have written it",
+        );
+        let r = s.normal("echo", &[]);
         s.fails(
             &r,
             &[&format!(
-                "{outside} can't be read: {why}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
+                "{nested} can't be read: {why}, so the run can't tell whose registry it is, or the update that writes it.\nFix the file, or delete it."
             )],
         );
         s.remove("sub/.git", "sub is a repository no more");
-        let r = s.normal("layout-nested", &[]);
+        let r = s.run("sub/pkg", "pkg-b", true, &[]);
+        s.passes(&r);
+        let r = s.run("sub/pkg", "pkg-b", false, &[]);
         s.passes(&r);
         s.finish();
     });
@@ -253,6 +389,46 @@ fn test_run_linked_package() {
                 "testdata/hypercase/rust/link.json is a registry, and {why}.\nDelete it, and run its harness's tests by the harness's real path."
             )],
         );
+        s.finish();
+    });
+}
+
+/// A run refuses a package none of whose files its registry's test file
+/// patterns match, since every reader would refuse the registry as stale:
+/// here a package with no tests directory, whose registration runs from a
+/// unit test in src/lib.rs. The update writes nothing, and a normal run
+/// fails the same way, naming the patterns. With a test file in the tests
+/// directory, the update writes the registry, and a normal run passes. Go:
+/// TestRunNoTestFile, whose package has a Go file and no test file.
+#[test]
+fn test_run_no_test_file() {
+    run("TestRunNoTestFile", || {
+        let mut s = sandbox("TestRunNoTestFile", "basic");
+        s.write(
+            "p/Cargo.toml",
+            b"[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
+            "a package with no tests directory",
+        );
+        s.write(
+            "p/src/lib.rs",
+            b"// The package's library, whose unit test runs the registration.\n",
+            "the library, whose unit test runs the registration",
+        );
+        let refusal = "every reader would refuse the package's registry: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its harness's directory, so no test compares it with what the harness registers. The run writes nothing.\nRun hypercase::main from a test file those patterns cover.";
+        let before = s.snapshot();
+        let r = s.run("p", "pkg-b", true, &[]);
+        s.fails(&r, &[refusal]);
+        s.unchanged(&before);
+        let r = s.run("p", "pkg-b", false, &[]);
+        s.fails(&r, &[refusal]);
+        s.write_package_tests("p", "the package's test file");
+        let r = s.run("p", "pkg-b", true, &[]);
+        s.passes(&r);
+        if !s.exists("testdata/hypercase/rust/p.json") {
+            s.error("the update wrote no registry for the package with a test file");
+        }
+        let r = s.run("p", "pkg-b", false, &[]);
+        s.passes(&r);
         s.finish();
     });
 }

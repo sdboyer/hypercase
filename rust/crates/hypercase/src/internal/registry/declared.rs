@@ -411,14 +411,14 @@ impl Declared {
     }
 }
 
-/// A language that has registries over a corpus root, none of which
-/// records the root-package check, as [`Declared::unchecked`] finds it: no
-/// run of the language reports what no test there owns, and a corpus root
-/// has a root package in each language whose tests run over it. A reader
-/// that reports on the corpus root as a whole refuses the registries for
-/// it: a normal run of any language, the report and the view. A reader of
-/// any language says it, so it names no language's own syntax or command.
-/// Go: RootCheckError.
+/// A language that has registries over a corpus root, none of which records
+/// the root-package check, as [`Declared::unchecked`] finds it: no run of
+/// the language reports what no test there owns, and a corpus root has a
+/// root package in each language whose tests run over it. Every reader of
+/// the corpus root's registries but an update refuses them for it: a normal
+/// run of any language, the report, the view, `hypercase strip` and
+/// `snapshot::create`. A reader of any language says it, so it names no
+/// language's own syntax or command. Go: RootCheckError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RootCheckError {
     /// The language.

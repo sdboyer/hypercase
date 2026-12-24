@@ -2,8 +2,8 @@
   "format": 19,
   "harness": ".",
   "testFiles": [
-    "tests/[^.]*.rs",
-    "tests/[^.]*/main.rs"
+    "tests/evaluate_test.rs",
+    "tests/evaluate_test/main.rs"
   ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "rootPackage": true,

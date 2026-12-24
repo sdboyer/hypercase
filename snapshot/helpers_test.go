@@ -72,10 +72,11 @@ const testFile = "corpus_test.go"
 
 // writeRegistry writes the registry of the package directory pkg over
 // the corpus root rel, a slash path from the package's module root, which
-// declares the corpus type sheet, and the package's _test.go file.
+// declares the corpus type sheet and records the root-package check, and
+// the package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, rel, registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, true)
+	writeRegistryOf(t, pkg, rel, registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, true)
 }
 
 // writeRegistryOf writes g as the Go registry of the package directory
