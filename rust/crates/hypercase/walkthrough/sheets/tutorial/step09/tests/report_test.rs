@@ -61,11 +61,7 @@ const NEGATIVE: &str = r#"    } else if toks.len() == 2 && toks[0].text == b"-" 
 
 /// Go: TestReport. Runs hypercase report over the change, as
 /// [`Step::report`] describes.
-///
-/// It runs cargo in the scratch repository, so it is of the slow tier,
-/// which cargo test runs with --ignored.
 #[test]
-#[ignore = "slow: runs cargo test in a scratch copy of the toy"]
 fn test_report() {
     step().report();
 }

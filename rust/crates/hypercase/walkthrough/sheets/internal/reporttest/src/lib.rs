@@ -446,10 +446,9 @@ impl Step {
 /// root of hypercase's crates. The toy's update runs in it.
 const TOY: &str = "rust/crates/hypercase/walkthrough/sheets";
 
-/// The update of the whole toy, the slow tier among it, which rewrites
-/// every golden the tests of this crate compare. Go: go test -count=1
-/// ./..., whose tests have no slow tier.
-const UPDATE_RUN: &str = "cargo test -- --include-ignored";
+/// The update of the whole toy, which rewrites every golden the tests of
+/// this crate compare. Go: go test -count=1 ./..., in walkthrough/sheets.
+const UPDATE_RUN: &str = "cargo test";
 
 /// The messages the tests of a run logged, from the record stream the run
 /// wrote, as Go's notes gives them from what go test printed: each message

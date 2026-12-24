@@ -98,11 +98,7 @@ fn step() -> Step {
 /// findings. The test makes a case of the copy stale, as a copy taken in
 /// the workspace's update can find it, to show that main's update rewrites
 /// it.
-///
-/// It runs cargo in the scratch repository, so it is of the slow tier,
-/// which cargo test runs with --ignored.
 #[test]
-#[ignore = "slow: runs cargo test in a scratch copy of the toy"]
 fn test_report() {
     step().report();
 }

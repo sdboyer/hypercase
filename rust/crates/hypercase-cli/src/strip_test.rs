@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
@@ -22,6 +23,7 @@ use hypercase::internal::registry::{self, Converter, Path, Registry};
 use hypercase::internal::root::REGISTRIES;
 use hypercase::internal::view::Problem;
 use hypercase::internal::{diff, hooks, osfs, walk};
+use hypercase::records;
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
 use jenny::Error;
 use jenny::fs::{self, FileMode, Step};
@@ -2834,10 +2836,12 @@ fn test_strip_unread_findings() {
 /// an archive of each root, and a findings file no check writes. The toy's
 /// known gaps keep their committed files.
 ///
-/// It runs cargo test in the copy, with a target directory of its own, so
-/// it is of the slow tier, which cargo test runs with --ignored.
+/// The update builds the toy, and every crate it depends on, in the copy's
+/// target directory of its own, and the copy's report tests build the
+/// hypercase command in another, so the test takes minutes and gigabytes of
+/// temp disk, and takes its turn with the other tests that copy the toy
+/// ([`TOY_TURN`]).
 #[test]
-#[ignore = "slow: runs cargo test in a copy of the walkthrough's toy"]
 fn test_strip_toys() {
     let toy = toy_copy();
     let dir = toy.dir.as_str();
@@ -2912,11 +2916,10 @@ fn test_strip_toys() {
 /// corpus_test or evaluate_test, as the toy's packages name a Go test
 /// file's port. Go names each package by its directory, and cargo takes
 /// the name its manifest gives it, as tutorial-step09 for tutorial/step09.
-/// A report test is report_test's test_report, which is of the slow tier,
-/// so it runs with --ignored. Like test_strip_toys, this test is of the
-/// slow tier too.
+/// A report test is report_test's test_report, which cargo test selects
+/// with --exact, as Go's ^TestReport$ selects TestReport and not the
+/// file's TestCommit.
 #[test]
-#[ignore = "slow: runs cargo test in a copy of the walkthrough's toy"]
 fn test_strip_toys_report_first() {
     let toy = toy_copy();
     let dir = toy.dir.as_str();
@@ -2956,8 +2959,17 @@ fn test_strip_toys_report_first() {
             osfs::remove(&fs::join(&[dir, p])).unwrap_or_else(|err| panic!("{err}"));
         }
         let mut args = targets(&["report_test"]);
-        args.extend(["--", "--ignored", "--exact", "test_report"]);
-        toy.cargo(&update, &args);
+        args.extend(["--", "--exact", "test_report"]);
+        let out = toy.cargo(&update, &args);
+        // Each package's report_test binary prints how many tests it runs,
+        // and one that has no test_report runs none, and passes.
+        let running: Vec<&str> = out.lines().filter(|l| l.starts_with("running ")).collect();
+        assert!(
+            running == vec!["running 1 test"; names.len()],
+            "{state}, cargo {} printed {running:?}, where each of the {} packages' report_test is to run test_report alone",
+            args.join(" "),
+            names.len()
+        );
         let got = tree(dir);
         let mut errs = Vec::new();
         for &p in &reports {
@@ -3072,14 +3084,27 @@ struct Toy {
     env: Vec<(String, String)>,
     cargo: String,
     _top: TempDir,
+    /// The test's turn with the toy. Declared after the temp dir, it is
+    /// dropped after it, so that the next test's copy starts once this one
+    /// is removed.
+    _turn: MutexGuard<'static, ()>,
 }
 
+/// Lets one test at a time copy the toy. Each copy builds the toy, and
+/// every crate it depends on, in a target directory of its own, gigabytes
+/// of temp disk, so the tests that copy it take turns, and the most temp
+/// disk they take at once is one copy's. The lock guards no data, so a test
+/// that panicked in its turn leaves the next nothing to distrust. Go's
+/// copies run at once, and share go's build cache.
+static TOY_TURN: Mutex<()> = Mutex::new(());
+
 impl Toy {
-    /// Runs cargo in the toy with `extra` added to its environment, and
-    /// fails the test unless cargo exits 0. Go: the goCmd function that
-    /// toyCopy returns.
+    /// Runs cargo in the toy with `extra` added to its environment, fails
+    /// the test unless cargo exits 0, and returns what cargo printed to its
+    /// stdout, where the test binaries it runs print. Go: the goCmd
+    /// function that toyCopy returns.
     #[track_caller]
-    fn cargo(&self, extra: &[(&str, &str)], args: &[&str]) {
+    fn cargo(&self, extra: &[(&str, &str)], args: &[&str]) -> String {
         let out = Command::new(&self.cargo)
             .args(args)
             .current_dir(&self.dir)
@@ -3096,17 +3121,17 @@ impl Toy {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
+        String::from_utf8(out.stdout).expect("cargo's stdout is UTF-8")
     }
 }
 
-/// Copies the walkthrough's toy workspace, and returns the copy. Each cargo
-/// run there has a target directory of its own, in the copy's temp dir,
-/// which stands for CARGO_TARGET_DIR, and leaves out of its environment
-/// PWD and the update variables, the toy's and the command's own, unless
-/// `extra` sets one. Its cargo is the one that runs this test, which Cargo
-/// names by CARGO, or else the cargo on PATH. Go: toyCopy, whose go runs
-/// leave out GOFLAGS too, and set GOWORK=off, which Cargo has no
-/// counterpart of.
+/// Copies the walkthrough's toy workspace, in the test's turn with it
+/// ([`TOY_TURN`]), and returns the copy. Each cargo run there has a target
+/// directory of its own, in the copy's temp dir, and the environment
+/// [`toy_env`] gives, with what `extra` adds. Its cargo is the one that
+/// runs this test, which Cargo names by CARGO, or else the cargo on PATH.
+/// Go: toyCopy, whose go runs leave out GOFLAGS too, and set GOWORK=off,
+/// which Cargo has no counterpart of.
 ///
 /// The toy's manifest takes hypercase and the crates beside it by paths
 /// from the toy, rust/crates/hypercase/walkthrough/sheets in the
@@ -3115,6 +3140,7 @@ impl Toy {
 /// is copied to its place in a copy of the repository, by
 /// [`copy_workspace`].
 fn toy_copy() -> Toy {
+    let turn = TOY_TURN.lock().unwrap_or_else(PoisonError::into_inner);
     let ws = osfs::abs(&fs::join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."]))
         .unwrap_or_else(|err| panic!("{err}"));
     let toy = fs::join(&["rust", "crates", "hypercase", "walkthrough", "sheets"]);
@@ -3122,18 +3148,89 @@ fn toy_copy() -> Toy {
     let copy = fs::join(&[top.path.as_str(), "workspace"]);
     copy_workspace(&ws, &copy, &toy).unwrap_or_else(|err| panic!("{err}"));
     let target = fs::join(&[top.path.as_str(), "target"]);
-    let mut env: Vec<(String, String)> = std::env::vars()
-        .filter(|(k, _)| {
-            !matches!(k.as_str(), "PWD" | "CARGO_TARGET_DIR") && k != SHEETS_VAR && k != GOLDEN_VAR
-        })
-        .collect();
-    env.push(("CARGO_TARGET_DIR".to_owned(), target));
     Toy {
         dir: fs::join(&[copy.as_str(), &toy]),
-        env,
+        env: toy_env(std::env::vars(), &target),
         cargo: std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned()),
         _top: top,
+        _turn: turn,
     }
+}
+
+/// The variable that names a directory for the toy's report tests to keep
+/// their scratch repository in: reporttest's KEEP, of the toy's workspace,
+/// which this crate doesn't depend on.
+const REPORTTEST_KEEP: &str = "REPORTTEST_KEEP";
+
+/// The environment of the toy's cargo runs: `vars`, this process's, with
+/// CARGO_TARGET_DIR set to `target`, and without PWD, the update variables,
+/// the toy's and the command's own, and two variables that would take what
+/// the copy's tests write out of the copy: hypercase's record stream, which
+/// they would add their records to, and [`REPORTTEST_KEEP`], whose
+/// directory the first report test would make, and each later one fail on.
+fn toy_env(vars: impl Iterator<Item = (String, String)>, target: &str) -> Vec<(String, String)> {
+    let dropped = [
+        "PWD",
+        "CARGO_TARGET_DIR",
+        SHEETS_VAR,
+        GOLDEN_VAR,
+        records::ENV,
+        REPORTTEST_KEEP,
+    ];
+    let mut env: Vec<(String, String)> = vars
+        .filter(|(k, _)| !dropped.contains(&k.as_str()))
+        .collect();
+    env.push(("CARGO_TARGET_DIR".to_owned(), target.to_owned()));
+    env
+}
+
+/// The toy's cargo runs take every variable of this process's environment
+/// but PWD, CARGO_TARGET_DIR, the update variables, the record stream and
+/// [`REPORTTEST_KEEP`], and CARGO_TARGET_DIR names the copy's own target
+/// directory. reporttest's KEEP is the variable [`REPORTTEST_KEEP`] names.
+#[test]
+fn test_toy_env() {
+    let vars = [
+        ("PATH", "/bin"),
+        ("PWD", "/here"),
+        ("CARGO_TARGET_DIR", "/elsewhere"),
+        (SHEETS_VAR, "1"),
+        (GOLDEN_VAR, "1"),
+        (records::ENV, "/records"),
+        (REPORTTEST_KEEP, "/keep"),
+        ("HOME", "/home"),
+    ];
+    let got = toy_env(
+        vars.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())),
+        "/copy/target",
+    );
+    let want: Vec<(String, String)> = [
+        ("PATH", "/bin"),
+        ("HOME", "/home"),
+        ("CARGO_TARGET_DIR", "/copy/target"),
+    ]
+    .iter()
+    .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    assert_eq!(got, want);
+
+    let lib = fs::join(&[
+        env!("CARGO_MANIFEST_DIR"),
+        "..",
+        "hypercase",
+        "walkthrough",
+        "sheets",
+        "internal",
+        "reporttest",
+        "src",
+        "lib.rs",
+    ]);
+    let src = osfs::read_file(&lib).unwrap_or_else(|err| panic!("{err}"));
+    let keep = format!("pub const KEEP: &str = \"{REPORTTEST_KEEP}\";");
+    assert!(
+        String::from_utf8_lossy(&src).contains(&keep),
+        "{lib} doesn't contain {keep}"
+    );
 }
 
 /// Copies hypercase's repository at `ws`, the workspace root of its
