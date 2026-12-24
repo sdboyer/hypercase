@@ -133,11 +133,13 @@ func typeName(t reflect.Type) registry.TypeName {
 }
 
 // goTypePath names a Go type in full, so two packages' types of one name
-// differ: as reflect spells it, but with each named type in it, and each
-// unexported method of an interface in it, qualified by its package's
-// import path, where reflect qualifies one by its package's name. A
-// predeclared type has no package, and a generic type's name spells its
-// type arguments by their import paths already.
+// differ: as reflect spells it, but with each named type in it qualified by
+// its package's import path, where reflect qualifies it by its package's
+// name, and each unexported method of an interface and each unexported field
+// of a struct in it qualified by its package's import path too, where
+// reflect leaves them unqualified. A predeclared type has no package, and a
+// generic type's name spells its type arguments by their import paths
+// already.
 func goTypePath(t reflect.Type) string {
 	switch {
 	case t.Name() != "" && t.PkgPath() != "":
@@ -176,7 +178,11 @@ func goTypePath(t reflect.Type) string {
 			f := t.Field(i)
 			s := goTypePath(f.Type)
 			if !f.Anonymous {
-				s = f.Name + " " + s
+				n := f.Name
+				if f.PkgPath != "" {
+					n = f.PkgPath + "." + n
+				}
+				s = n + " " + s
 			}
 			if f.Tag != "" {
 				s += " " + strconv.Quote(string(f.Tag))

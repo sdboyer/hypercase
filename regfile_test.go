@@ -18,16 +18,23 @@ type (
 	namePtr        *nameRow
 )
 
-// TestGoTypePath: a registry's path of a Go type is reflect's spelling of
-// it, with each named type in it qualified by its package's import path,
-// behind a pointer and in a map, an array, a channel, a function, a struct
-// or an interface alike, as is each unexported method of an interface, so
-// two packages' types of one name, such as text/template's and
-// html/template's Template, have two paths. Where each package in a type
-// has an import path of one element, as time's, the path is reflect's
-// spelling.
+// TestGoTypePath: a registry's path of a Go type is reflect's spelling of it,
+// with each named type in it qualified by its package's import path, behind a
+// pointer and in a map, an array, a channel, a function, a struct or an
+// interface alike, as is each unexported method of an interface and each
+// unexported field's name of a struct, so two packages' types of one name, such
+// as text/template's and html/template's Template, have two paths, as do
+// struct{ x int } declared in two packages, which reflect spells alike:
+// reflect.StructOf declares the second as example.com/sheet would. Where each
+// package in a type has an import path of one element, as time's, the path is
+// reflect's spelling.
 func TestGoTypePath(t *testing.T) {
 	const pkg = "github.com/sdboyer/hypercase."
+	here := reflect.TypeFor[struct{ x int }]()
+	sheet := reflect.StructOf([]reflect.StructField{{Name: "x", PkgPath: "example.com/sheet", Type: reflect.TypeFor[int]()}})
+	if here == sheet || here.String() != sheet.String() {
+		t.Fatalf("struct{ x int } here and in example.com/sheet are the types %s and %s, want two types spelled alike", here, sheet)
+	}
 	for _, tt := range []struct {
 		t    reflect.Type
 		want string
@@ -49,7 +56,9 @@ func TestGoTypePath(t *testing.T) {
 			b nameRow
 			nameRow
 			*time.Location
-		}](), "struct { A time.Time \"json:\\\"a.b\\\" x:\\\"c\\\\\\\"d.e\\\"\"; b " + pkg + "nameRow; " + pkg + "nameRow; *time.Location }"},
+		}](), "struct { A time.Time \"json:\\\"a.b\\\" x:\\\"c\\\\\\\"d.e\\\"\"; " + pkg + "b " + pkg + "nameRow; " + pkg + "nameRow; *time.Location }"},
+		{here, "struct { " + pkg + "x int }"},
+		{sheet, "struct { example.com/sheet.x int }"},
 		{reflect.TypeFor[interface {
 			At(time.Time) nameRow
 			m()
