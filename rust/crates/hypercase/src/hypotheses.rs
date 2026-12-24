@@ -437,8 +437,9 @@ pub(crate) enum HypothesisError {
     /// A fault no registry yet to be written can settle, among the faults
     /// named, or an error of its own. Go: a plain error.
     Fails(String),
-    /// What kept it from reading the inputs of no case, as the uncovered
-    /// corpora give it. Go: that error, returned as it is.
+    /// What kept it from reading the inputs no test of this language runs
+    /// over, as the uncovered corpora give it. Go: that error, returned as
+    /// it is.
     Read(jenny::Error),
     /// Faults a registry yet to be written may settle, each a clause. Go:
     /// an *unsettledError.
@@ -668,8 +669,9 @@ impl Runner {
                 0,
                 HypothesisFault {
                     text: format!(
-                        "it predicts the outcomes of {}, and no case under the corpus root is of a test of that name",
-                        unknown[0]
+                        "it predicts the outcomes of {}, and no {} case under the corpus root is of a test of that name",
+                        unknown[0],
+                        LANG.rust
                     ),
                     unsettled: !own_unknown,
                 },
@@ -678,8 +680,9 @@ impl Runner {
                 0,
                 HypothesisFault {
                     text: format!(
-                        "it predicts the outcomes of {}, and no case under the corpus root is of a test of those names",
-                        and_list(&unknown)
+                        "it predicts the outcomes of {}, and no {} case under the corpus root is of a test of those names",
+                        and_list(&unknown),
+                        LANG.rust
                     ),
                     unsettled: !own_unknown,
                 },

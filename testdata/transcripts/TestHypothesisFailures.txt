@@ -1217,7 +1217,7 @@ $ go test  # hyp-own-unknown
         A suite that applies to no input checks nothing. Add an input it applies to.
     testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.
         If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the hypothesis circular fails: it predicts the outcomes of tally, and no case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1299,7 +1299,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-own-unknown
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     the suite tally applies to no input: its corpus, testdata/tallies/, holds no archive whose cases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the hypothesis circular fails: it predicts the outcomes of tally, and no case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1424,7 +1424,7 @@ $ go test  # hyp-mixed
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
     testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.
         If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1503,7 +1503,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-mixed
     cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1597,7 +1597,7 @@ $ go test  # hyp-unknown-test
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
     testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.
         If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1676,7 +1676,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unknown-test
     cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    the hypothesis circular can't be evaluated yet: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name.
+    the hypothesis circular can't be evaluated yet: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells

@@ -292,7 +292,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 		t.Errorf("%s panicked: %v\nFix the check. An update writes no findings.", c.what(), p.panicValue)
 		return
 	case errors.As(err, &entry) && c.hypothesis != nil:
-		t.Errorf("%s can't read the inputs of no case: %s. An update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
+		t.Errorf("%s can't read the inputs no %s test runs over: %s. An update writes no findings.\n%s.", c.what(), lang.Go, entry.What(entry.Path), entry.Fix)
 		return
 	case err != nil && c.hypothesis != nil:
 		t.Errorf("%s fails: %v.\nAn update writes no findings.", c.what(), err)

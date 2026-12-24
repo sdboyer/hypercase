@@ -2810,8 +2810,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} can't read the inputs of no case: {}. An update writes no findings. {}.",
-                "a hypothesis that looks for inputs of no case in a directory with an entry that is no input, as walk::inputs refuses it",
+                "{} can't read the inputs no rust test runs over: {}. An update writes no findings. {}.",
+                "a hypothesis that looks for inputs no test of its language runs over in a directory with an entry that is no input, as walk::inputs refuses it",
             ),
             (
                 "error",

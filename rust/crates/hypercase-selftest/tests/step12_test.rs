@@ -538,13 +538,13 @@ fn test_hypothesis_failures() {
             // is of, here over a corpus with no archive.
             (
                 "hyp-own-unknown",
-                "the hypothesis circular fails: it predicts the outcomes of tally, and no case under the corpus root is of a test of that name.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of tally, and no rust case under the corpus root is of a test of that name.\nAn update writes no findings.",
             ),
             // A fault another package can settle doesn't spare one it
             // can't.
             (
                 "hyp-mixed",
-                "the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
             ),
         ] {
             for update in [false, true] {
@@ -557,7 +557,7 @@ fn test_hypothesis_failures() {
         // normal run. An update skips the hypothesis, since another package
         // may write the test's registry later in the update, but not when
         // the hypothesis fails otherwise too.
-        let refused = "it predicts the outcomes of calc, and no case under the corpus root is of a test of that name";
+        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
         let r = s.normal("hyp-unknown-test", &[]);
         s.fails(
             &r,
@@ -749,8 +749,8 @@ fn test_hypothesis_unsettled() {
         s.contains(
             &r,
             &[
-                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name{later}"),
-                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; {no_rows}{later}"),
+                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no rust case under the corpus root is of a test of that name{later}"),
+                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no rust case under the corpus root is of a test of that name; {no_rows}{later}"),
             ],
         );
         not_written(&mut s, &["shown", "shown-parsed", "rowed"]);
@@ -1001,7 +1001,7 @@ fn test_checks_list_corpora() {
         s.fails(
             &r,
             &[&format!(
-                "the hypothesis first-row-empty can't read the inputs of no case: {}. An update writes no findings.{fix}",
+                "the hypothesis first-row-empty can't read the inputs no rust test runs over: {}. An update writes no findings.{fix}",
                 notes("grid")
             )],
         );
@@ -1018,7 +1018,7 @@ fn test_checks_list_corpora() {
         let r = s.update("hyp-unsettled-none", &[]);
         s.fails(
             &r,
-            &["the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it."],
+            &["the hypothesis first-row-empty can't read the inputs no rust test runs over: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it."],
         );
         s.done();
     });
@@ -1203,7 +1203,9 @@ fn test_hypothesis_other_language_variants() {
 /// registry yet to be written can change that, so it fails, and names
 /// testdata/grid/. Once grid/one states first-row-empty, it is an input
 /// the hypothesis would classify that no test of its language runs over:
-/// the update skips the hypothesis, and a normal run fails on it. Go:
+/// the update skips the hypothesis, and a normal run fails on it. A
+/// directory in testdata/grid/ fails the hypothesis as it reads its cases,
+/// the other language's among them, before it looks there for inputs. Go:
 /// TestHypothesisOtherLanguageCorpus.
 #[test]
 fn test_hypothesis_other_language_corpus() {
@@ -1220,12 +1222,14 @@ fn test_hypothesis_other_language_corpus() {
             .as_bytes(),
             "a corpus only the other language's tally runs over",
         );
+        // The other language's registry gives a raw input the path of its
+        // own raw input type.
         let suite = registry::Suite {
             name: "tally".to_owned(),
             description: "Tallies an input of testdata/grid/.".to_owned(),
             consumes: registry::TypeName {
                 spelling: registry::RAW_INPUT.to_owned(),
-                path: "hypercase::archive::fs::View".to_owned(),
+                path: "io/fs.FS".to_owned(),
             },
             corpora: vec!["grid".to_owned()],
             paths: vec![registry::Path {
@@ -1278,6 +1282,74 @@ fn test_hypothesis_other_language_corpus() {
                 "the hypothesis first-row-empty fails: {grid}.\nAn update writes no findings."
             )],
         );
+        s.write(
+            "testdata/grid/sub/two.txtar",
+            b"An input below a corpus only the other language's tests run over.\n-- in/do/a --\nx\n",
+            "a directory with an archive, in a corpus only the other language's tally runs over",
+        );
+        let r = s.update("hyp-classifies-none", &[]);
+        s.fails(
+            &r,
+            &["the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it."],
+        );
+        s.done();
+    });
+}
+
+/// A hypothesis predicts the outcomes of its own language's tests.
+/// circular predicts calc, which only the other language's harness r runs,
+/// over testdata/cells/, so no case of this language's tests is of calc.
+/// The prediction fails a normal run, and an update skips the hypothesis,
+/// each saying no case of this language is of calc. Go:
+/// TestHypothesisOtherLanguageTest.
+#[test]
+fn test_hypothesis_other_language_test() {
+    run("TestHypothesisOtherLanguageTest", || {
+        let mut s = sandbox("TestHypothesisOtherLanguageTest", "hypotheses");
+        let r = s.update("hyp", &[]);
+        s.passes(&r);
+        let findings = s.read(CIRCULAR_FINDINGS);
+        let g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
+        let mut typ = g.types[0].clone();
+        typ.perturbations = Vec::new();
+        let suite = registry::Suite {
+            name: "calc".to_owned(),
+            description: "Calculates the sheet's values.".to_owned(),
+            consumes: typ.r#type.clone(),
+            corpora: vec!["cells".to_owned()],
+            paths: vec![registry::Path {
+                corpus: "cells".to_owned(),
+                converters: Vec::new(),
+            }],
+            probe: Some(false),
+            outputs: Vec::new(),
+            classifier: None,
+        };
+        other_hypothesis_harness(
+            &mut s,
+            vec![typ],
+            suite,
+            "the registry the other language's update writes for its harness: calc, over testdata/cells/",
+        );
+        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
+        let r = s.normal("hyp-unknown-test", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis circular fails: {refused}.\nAn update writes no findings."
+            )],
+        );
+        let r = s.update("hyp-unknown-test", &[]);
+        s.passes(&r);
+        s.result(&r, "checks/circular", Status::Skip);
+        s.contains(
+            &r,
+            &[&format!(
+                "the hypothesis circular can't be evaluated yet: {refused}{}",
+                later()
+            )],
+        );
+        s.same(CIRCULAR_FINDINGS, &findings);
         s.done();
     });
 }

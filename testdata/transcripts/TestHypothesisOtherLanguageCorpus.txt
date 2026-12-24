@@ -237,3 +237,83 @@ $ go test  # hyp-classifies-none
         --- FAIL: TestCorpus/checks/first-row-empty
 FAIL
 [exit 1]
+$ edit testdata/grid/sub/two.txtar  # a directory with an archive, in a corpus only the other language's tally runs over
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-classifies-none
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/interest
+            --- SKIP: TestCorpus/cells/interest/evaluate
+            --- PASS: TestCorpus/cells/interest/format
+            --- PASS: TestCorpus/cells/interest/parse
+            --- PASS: TestCorpus/cells/interest/resolve
+            --- PASS: TestCorpus/cells/interest/perturbation/looped/go
+                --- SKIP: TestCorpus/cells/interest/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/format
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/go/resolve
+        --- PASS: TestCorpus/cells/loop
+            --- SKIP: TestCorpus/cells/loop/evaluate
+            --- PASS: TestCorpus/cells/loop/format
+            --- PASS: TestCorpus/cells/loop/parse
+            --- PASS: TestCorpus/cells/loop/resolve
+            --- PASS: TestCorpus/cells/loop/perturbation/looped/go
+                --- SKIP: TestCorpus/cells/loop/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/format
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/go/resolve
+        --- PASS: TestCorpus/cells/missing
+            --- SKIP: TestCorpus/cells/missing/evaluate
+            --- PASS: TestCorpus/cells/missing/format
+            --- PASS: TestCorpus/cells/missing/parse
+            --- PASS: TestCorpus/cells/missing/resolve
+            --- PASS: TestCorpus/cells/missing/perturbation/looped/go
+                --- SKIP: TestCorpus/cells/missing/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/format
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/go/resolve
+        --- PASS: TestCorpus/cells/negative
+            --- SKIP: TestCorpus/cells/negative/evaluate
+            --- SKIP: TestCorpus/cells/negative/format
+            --- PASS: TestCorpus/cells/negative/parse
+            --- SKIP: TestCorpus/cells/negative/resolve
+            --- PASS: TestCorpus/cells/negative/perturbation/looped/go
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/evaluate
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/format
+                --- PASS: TestCorpus/cells/negative/perturbation/looped/go/parse
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/go/resolve
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped/go
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/first-row-empty
+FAIL
+[exit 1]

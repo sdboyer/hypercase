@@ -19,11 +19,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
+    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no go case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
-    the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.
+    the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no go case under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
-    the hypothesis shown-parsed can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.
+    the hypothesis shown-parsed can't be evaluated yet: it predicts the outcomes of show, and no go case under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells

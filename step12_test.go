@@ -373,9 +373,9 @@ func TestHypothesisFailures(t *testing.T) {
 		{"hyp-stopped-off-path", "the hypothesis circular fails: it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
 		// Nor can it settle a test the package registers that no case is
 		// of, here over a corpus with no archive.
-		{"hyp-own-unknown", "the hypothesis circular fails: it predicts the outcomes of tally, and no case under the corpus root is of a test of that name.\nAn update writes no findings."},
+		{"hyp-own-unknown", "the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.\nAn update writes no findings."},
 		// A fault another package can settle doesn't spare one it can't.
-		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
+		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
 	} {
 		for _, update := range []bool{false, true} {
 			s.fails(s.run("", tt.reg, update), tt.want)
@@ -386,7 +386,7 @@ func TestHypothesisFailures(t *testing.T) {
 	// normal run. An update skips the hypothesis, since another package
 	// may write the test's registry later in the update, but not when the
 	// hypothesis fails otherwise too.
-	refused := "it predicts the outcomes of calc, and no case under the corpus root is of a test of that name"
+	refused := "it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name"
 	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: "+refused+".\nAn update writes no findings.")
 	r = s.update("hyp-unknown-test")
 	s.passes(r)
@@ -480,8 +480,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 	r := s.update("hyp-unsettled")
 	s.passes(r)
 	s.contains(r,
-		"--- SKIP: TestCorpus/checks/shown", "the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name"+later,
-		"--- SKIP: TestCorpus/checks/rowed", "the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; "+noRows+later)
+		"--- SKIP: TestCorpus/checks/shown", "the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no go case under the corpus root is of a test of that name"+later,
+		"--- SKIP: TestCorpus/checks/rowed", "the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no go case under the corpus root is of a test of that name; "+noRows+later)
 	notWritten := func(names ...string) {
 		t.Helper()
 		for _, name := range names {
@@ -600,14 +600,14 @@ func TestChecksListCorpora(t *testing.T) {
 
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
 	s.write("testdata/grid/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus no test runs over")
-	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs of no case: "+fmt.Sprintf(notes, "grid")+". An update writes no findings."+fix)
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs no go test runs over: "+fmt.Sprintf(notes, "grid")+". An update writes no findings."+fix)
 	s.remove("testdata/grid/notes.md", "the file removed again")
 
 	// So does a directory with archives in it, in such a corpus's
 	// directory, which the run refuses once a registry declares the
 	// corpus.
 	s.write("testdata/grid/sub/two.txtar", []byte("An input below a corpus no test runs over.\n-- in/do/a --\nx\n"), "a directory with an archive, in a corpus no test runs over")
-	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it.")
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs no go test runs over: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it.")
 	s.done()
 }
 
@@ -706,15 +706,19 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 // so it fails, and names testdata/grid/. Once grid/one states
 // first-row-empty, it is an input the hypothesis would classify that no
 // test of its language runs over: the update skips the hypothesis, and a
-// normal run fails on it.
+// normal run fails on it. A directory in testdata/grid/ fails the
+// hypothesis as it reads its cases, the other language's among them,
+// before it looks there for inputs.
 func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
 	const one = "testdata/grid/one.txtar"
 	tally := archive.NewTestID("tally", otherLang)
 	s.write(one, []byte(fmt.Sprintf("An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- %s --\npassed\n", archive.InputID{}.Out(tally, archive.OutcomeFile))), "a corpus only the other language's tally runs over")
+	// The other language's registry gives a raw input the path of its own
+	// raw input type.
 	s.otherHypothesisHarness([]registry.Type{}, registry.Suite{
-		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "io/fs.FS"},
+		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "hypercase::archive::fs::View"},
 		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Converters: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: tally, over testdata/grid/")
@@ -729,5 +733,38 @@ func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+".\nThe module's update runs packages at once")
 	s.fails(s.normal("hyp-classifies-none"), "the hypothesis first-row-empty fails: "+grid+".\nAn update writes no findings.")
+	s.write("testdata/grid/sub/two.txtar", []byte("An input below a corpus only the other language's tests run over.\n-- in/do/a --\nx\n"), "a directory with an archive, in a corpus only the other language's tally runs over")
+	s.fails(s.update("hyp-classifies-none"), "the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it.")
+	s.done()
+}
+
+// TestHypothesisOtherLanguageTest: a hypothesis predicts the outcomes of
+// its own language's tests. circular predicts calc, which only the other
+// language's harness r runs, over testdata/cells/, so no case of this
+// language's tests is of calc. The prediction fails a normal run, and an
+// update skips the hypothesis, each saying no case of this language is of
+// calc.
+func TestHypothesisOtherLanguageTest(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses")
+	s.passes(s.update("hyp"))
+	findings := s.read(circularFindings)
+	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	typ := g.Types[0]
+	typ.Perturbations = []registry.Perturbation{}
+	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
+		Name: "calc", Description: "Calculates the sheet's values.", Consumes: typ.Type,
+		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Converters: []string{}}},
+		Probe: new(false), Outputs: []registry.Output{},
+	}, "the registry the other language's update writes for its harness: calc, over testdata/cells/")
+	refused := "it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name"
+	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: "+refused+".\nAn update writes no findings.")
+	r := s.update("hyp-unknown-test")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/circular", "the hypothesis circular can't be evaluated yet: "+refused+".\nThe module's update runs packages at once")
+	s.same(circularFindings, findings)
 	s.done()
 }

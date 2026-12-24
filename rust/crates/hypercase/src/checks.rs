@@ -451,8 +451,9 @@ impl Runner {
                 match c.of {
                     CheckOf::Hypothesis(_) => match err.find::<walk::EntryError>() {
                         Some(entry) => t.error(format_args!(
-                            "{} can't read the inputs of no case: {}. An update writes no findings.\n{}.",
+                            "{} can't read the inputs no {} test runs over: {}. An update writes no findings.\n{}.",
                             c.what(),
+                            LANG.rust,
                             entry.what(&entry.path),
                             entry.fix
                         )),

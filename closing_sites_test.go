@@ -779,7 +779,7 @@ var messageSites = map[string][]messageSite{
 	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},
 		{"Errorf", "%s fails: %v. An update writes no findings.", "a hypothesis that can't be evaluated"},
-		{"Errorf", "%s can't read the inputs of no case: %s. An update writes no findings. %s.", "a hypothesis that looks for inputs of no case in a directory with an entry that is no input, as walk.Inputs refuses it"},
+		{"Errorf", "%s can't read the inputs no %s test runs over: %s. An update writes no findings. %s.", "a hypothesis that looks for inputs no test of its language runs over in a directory with an entry that is no input, as walk.Inputs refuses it"},
 		{"Errorf", "%s fails: %v An update writes no findings.", "a cross-check whose tests don't agree, or that names a test with no case"},
 		{"Errorf", "the corpus check %s fails: %v The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
 		{"Errorf", "%s gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.", "a corpus check's empty finding"},

@@ -439,9 +439,9 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	switch len(unknown) {
 	case 0:
 	case 1:
-		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of that name", unknown[0]), !ownUnknown}}, faults...)
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s case under the corpus root is of a test of that name", unknown[0], lang.Go), !ownUnknown}}, faults...)
 	default:
-		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(unknown)), !ownUnknown}}, faults...)
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s case under the corpus root is of a test of those names", andList(unknown), lang.Go), !ownUnknown}}, faults...)
 	}
 	// An input exists here only as cases, the cases of this language's
 	// tests. Where an input of none of them would be classified P or
