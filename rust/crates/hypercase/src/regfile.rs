@@ -158,16 +158,17 @@ pub(crate) fn type_name(t: Ty) -> registry::TypeName {
     }
 }
 
-/// A Rust type's spelling, from its full path, [`std::any::type_name`]'s:
-/// each path in it shortened to its last module and its name, as
-/// `sheet::Parsed`, and each type of the standard library's crates, `std`,
-/// `core` and `alloc`, written by its name alone, as `Box<sheet::Parsed>`,
-/// `Vec<sheet::Row>` or `String`. A name with no path, as `i64`, is written
-/// as it is, and so is all that is no path: `&`, `<`, `, ` and the like.
-/// Go: reflect.Type's String, which spells a named type by the name of its
-/// package and the type's name.
+/// A Rust type's spelling, from its full path, [`std::any::type_name`]'s: each
+/// path in it shortened to its last module and its name, as `sheet::Parsed`,
+/// and each type of the standard library's crates, `std`, `core` and `alloc`,
+/// written by its name alone, as `Box<sheet::Parsed>`, `Vec<sheet::Row>` or
+/// `String`. A name with no path, as `i64`, is written as it is, and so is all
+/// that is no path: `&`, `<`, `, ` and the like. A name is ASCII letters,
+/// digits and `_`, and every character that isn't ASCII, as all of type_name's
+/// punctuation is ASCII. Go: reflect.Type's String, which spells a named type
+/// by the name of its package and the type's name.
 pub(crate) fn spelling(path: &str) -> String {
-    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii();
     let mut out = String::new();
     let mut rest = path;
     while let Some(c) = rest.chars().next() {

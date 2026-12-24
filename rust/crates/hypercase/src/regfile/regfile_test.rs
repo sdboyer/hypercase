@@ -8,13 +8,14 @@ use super::spelling;
 /// A type of this module, which type_name names by the crate's path to it.
 struct Row;
 
-/// TestSpelling: a registry's spelling of a Rust type is type_name's path
-/// with each path in it shortened to its last module and its name, so a
-/// type of a module of the crate is spelled `regfile_test::Row`, and each
-/// type of the standard library's crates, `std`, `core` and `alloc`, by its
-/// name alone. A name with no path, as `i64`, is spelled as it is, and so is
-/// all that is no path, in a reference, a tuple, an array, a slice, a
-/// function or a trait object alike. Go: reflect.Type's String, which
+/// TestSpelling: a registry's spelling of a Rust type is type_name's path with
+/// each path in it shortened to its last module and its name, so a type of a
+/// module of the crate is spelled `regfile_test::Row`, and each type of the
+/// standard library's crates, `std`, `core` and `alloc`, by its name alone. A
+/// name with no path, as `i64`, is spelled as it is, and so is all that is no
+/// path, in a reference, a tuple, an array, a slice, a function or a trait
+/// object alike. Every character that isn't ASCII is part of a name, as the
+/// undertie in `a‿b` and a combining mark are. Go: reflect.Type's String, which
 /// needs no test here.
 #[test]
 fn test_spelling() {
@@ -46,6 +47,11 @@ fn test_spelling() {
             "Box<dyn Fn(&b::C) -> PathBuf>",
         ),
         ("hypercase::archive::fs::View", "fs::View"),
+        ("crate::a\u{203f}b::Row", "a\u{203f}b::Row"),
+        (
+            "x::cafe\u{301}::Cafe\u{301}<x::y::Z>",
+            "cafe\u{301}::Cafe\u{301}<y::Z>",
+        ),
     ] {
         assert_eq!(spelling(path), want, "the spelling of {path}");
     }
