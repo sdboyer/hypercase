@@ -3,6 +3,9 @@ package hypercase_test
 import (
 	"fmt"
 	"os"
+	"path"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -10,12 +13,13 @@ import (
 )
 
 // layoutRegistrations are the declaration sets of the tests of where a
-// run looks: echo over the module-root corpus, with no root-package check,
-// for a package away from the module root; and echo, with the
-// root-package check, over the corpus root sub, and over the corpus root
-// gone.
+// run looks: echo over the module-root corpus, and over the corpus root
+// x/other, with no root-package check, for a package away from the corpus
+// root; and echo, with the root-package check, over the corpus root sub,
+// and over the corpus root gone.
 var layoutRegistrations = map[string]func(){
 	"layout-echo":   func() { hypercase.Register(project, scriptType, own(echo)) },
+	"layout-deep":   func() { hypercase.Register(project, hypercase.Root("x/other"), scriptType, own(echo)) },
 	"layout-nested": func() { hypercase.Register(project, hypercase.Root("sub"), rootPkg, scriptType, own(echo)) },
 	"layout-gone":   func() { hypercase.Register(project, hypercase.Root("gone"), rootPkg, scriptType, own(echo)) },
 }
@@ -129,6 +133,92 @@ func TestRunNestedRepository(t *testing.T) {
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.run("sub/pkg", "pkg-b", true))
 	s.passes(s.run("sub/pkg", "pkg-b", false))
+}
+
+// TestRunPackageRepository: the run refuses a package whose repository
+// isn't its corpus root's, where the nearest directory with a .git, from
+// the package's directory upward, isn't the nearest from the corpus
+// root's, wherever the .git that parts them lies: at the package's
+// directory or one above it, below the corpus root or beside it, and at
+// the corpus root's directory or one above it, below the package's. The
+// run tells it by the readers' rules, as a harness outside the tree they
+// read, or in a repository nested in it, and refuses each such package,
+// in the words of the rule that finds it, and writes nothing. A .git off
+// the package's path, or above both, parts nothing, and the update writes
+// the package's registry. The test checks each layout's refusal, or none,
+// against the nearest .git of each, so the readers' rules and that one
+// agree on each.
+func TestRunPackageRepository(t *testing.T) {
+	// nearest is the nearest directory of gits from dir upward, or "" where
+	// none is.
+	nearest := func(gits []string, dir string) string {
+		for d := dir; ; d = path.Dir(d) {
+			if slices.Contains(gits, d) {
+				return d
+			}
+			if d == "." {
+				return ""
+			}
+		}
+	}
+	nested := func(harness, repo string) string {
+		return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from, in the git repository %s nested in it, and no revision of the tree has that repository's files", harness, repo)
+	}
+	above := func(harness, top string) string {
+		return fmt.Sprintf("its harness's directory, %s, is outside the tree it is read from, the corpus root's repository, %s", harness, top)
+	}
+	registrations := map[string]string{".": "pkg-b", "other": "pkg-b-other", "x/other": "layout-deep"}
+	for _, tt := range []struct {
+		root, pkg string
+		gits      []string // the directories with a .git
+		why       string   // why every reader would refuse the package's registry, or "" where none would
+	}{
+		{".", "p", nil, ""},
+		{".", "p", []string{"."}, ""},
+		{".", "p", []string{"p/x", "q"}, ""},
+		{".", "p", []string{"p"}, nested("p", "p")},
+		{".", "a/b/p", []string{"a/b"}, nested("a/b/p", "a/b")},
+		{".", "a/b/p", []string{".", "a", "a/b/p"}, nested("a/b/p", "a")},
+		{"other", ".", []string{"other"}, above("..", "other")},
+		{"other", "p", []string{"."}, ""},
+		{"other", "p", []string{"p"}, nested("../p", "../p")},
+		{"other", "a/p", []string{"a"}, nested("../a/p", "../a")},
+		{"other", "p", []string{"other"}, above("../p", "other")},
+		{"other", "p", []string{".", "other", "p"}, above("../p", "other")},
+		{"other", "other/p", []string{"other"}, ""},
+		{"other", "other/p", []string{"other", "other/p"}, nested("p", "p")},
+		{"x/other", "p", []string{"x"}, above("../../p", "x")},
+		{"x/other", "x/p", []string{"x"}, ""},
+		{"x/other", "x/p", []string{"x/other"}, above("../p", "x/other")},
+		{"x/other", "x/p", []string{"x/p"}, nested("../p", "../p")},
+	} {
+		gits := strings.Join(tt.gits, ",")
+		if gits == "" {
+			gits = "none"
+		}
+		name := fmt.Sprintf("%s from %s with .git in %s", tt.pkg, tt.root, gits)
+		t.Run(name, func(t *testing.T) {
+			if parted := nearest(tt.gits, tt.pkg) != nearest(tt.gits, tt.root); parted != (tt.why != "") {
+				t.Fatalf("the nearest .git of %s and of %s differ: %v, but the case wants the package refused: %v", tt.pkg, tt.root, parted, tt.why != "")
+			}
+			s := newSandbox(t, "basic")
+			for _, g := range tt.gits {
+				s.write(path.Join(g, ".git"), []byte("gitdir: .git/modules/x\n"), "a git repository's top, as a submodule's is")
+			}
+			if tt.root != "." {
+				s.write(tt.root+"/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root")
+			}
+			s.write(tt.pkg+"/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			before := s.snapshot()
+			r := s.run(tt.pkg, registrations[tt.root], true)
+			if tt.why == "" {
+				s.passes(r)
+				return
+			}
+			s.fails(r, "every reader would refuse the package's registry: "+tt.why+". The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.")
+			s.unchanged(before)
+		})
+	}
 }
 
 // TestRunLinkedPackage: a package reached through a symbolic link, as go
