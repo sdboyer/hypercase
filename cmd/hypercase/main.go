@@ -19,28 +19,30 @@
 // name, --help among them, a usage error. With no command, hypercase
 // writes its usage on stderr and exits 2.
 //
-// find answers whether a corpus root already knows about a failure. It
-// reads the working tree as view does without --rev, through the same
-// loader, runs no test, and lists two kinds of item that match what it is
-// asked. A gap is listed by the case it marks: a known gap, where the run
-// runs the case and judges it failed; a closed gap, where its test
-// passed, which the run fails until the gap is removed; a misplaced gap,
-// where the case ran nothing, which the run refuses; a gap the run fails,
-// where the case was skipped under a test with no probe, which the run
-// runs; or a gap on a case with no outcome. find gives the case's address
-// and outcome, the gap's text, named the base's variant/* line where that
-// line marks the case, and each issue the text links to through the
-// project's issue link patterns, by the link's text and URL. An input is
-// an archive's base or one of its variants. find gives its name, the
-// first sentence of its description, each issue the description links
-// to, the flaws it states, and, where --test or --code is given, each of
-// its cases that matches them, with its outcome. A perturbation's
-// variant's description is its perturbation's, where a registry lists the
-// perturbation. The gaps come first, then the inputs, each in the order of
-// view's matrix: by corpus, then by input, then by test. The problems
-// view shows come last, whatever find is asked, since a gap the loader
-// can't place, such as one that names a test no package claims, is among
-// them.
+// find answers whether a corpus root already knows about a failure. It reads
+// the working tree as view does without --rev, through the same loader, runs no
+// test, and lists two kinds of item that match what it is asked. A gap is
+// listed by the case it marks: a known gap, where the run runs the case and
+// judges it failed; a closed gap, where its test passed, which the run fails
+// until the gap is removed; a misplaced gap, where the case ran nothing, which
+// the run refuses; a gap the run fails, where the case was skipped under a test
+// with no probe, which the run runs; or a gap on a case with no outcome. find
+// gives the case's address and outcome, the gap's text, named the base's
+// variant/* line where that line marks the case, and each issue the text links
+// to through the project's issue link patterns, by the link's text and URL. A
+// gap that marks a perturbation's variant itself is listed by the variant, with
+// its address, and no outcome, whether it is a known gap, a closed gap, where
+// the variant is the same as the other languages' that no gap marks, which a
+// normal run fails until the gap is removed, or a gap on a variant the archive
+// doesn't record. An input is an archive's base or one of its variants. find
+// gives its name, the first sentence of its description, each issue the
+// description links to, the flaws it states, and, where --test or --code is
+// given, each of its cases that matches them, with its outcome. A
+// perturbation's variant's description is its perturbation's, where a registry
+// lists the perturbation. The gaps come first, then the inputs, each in the
+// order of view's matrix: by corpus, then by input, then by test. The problems
+// view shows come last, whatever find is asked, since a gap the loader can't
+// place, such as one that names a test no package claims, is among them.
 //
 // A case matches --test where its test is one of those given, each written
 // <name>/<lang>, and --code where its outcome records one of the codes
@@ -48,7 +50,10 @@
 // the flaws it states. A gap matches where its case matches --test and
 // --code, its text names one of the issues --issue gives, and every word
 // is in the case's address or outcome, the gap's text, or one of its
-// input's texts. An input matches where one of its cases matches --test
+// input's texts. A gap that marks a variant matches where neither --test
+// nor --code is given, its text names one of the --issue issues, and every
+// word is in the variant's address, the gap's text, or one of the
+// variant's texts. An input matches where one of its cases matches --test
 // and --code, its description names one of the --issue issues, and every
 // word is in one of its texts. A text names an issue where one of its
 // links has the issue as its text or its URL, or where the text holds the
@@ -65,21 +70,21 @@
 // the first word, as in hypercase find -- -3.
 //
 // find writes plain text: the heading gaps, then the heading inputs, each
-// followed by its items, or by none, indented, where it has none, then,
-// where there are any, the heading problems, followed by its problems. A
-// gap is a line of its case's address and outcome, or no outcome, which
-// says where it is a closed or a misplaced gap or one the run fails, then
-// a line of its text and a line for each issue. An input is a line of its
-// name and the first sentence of its description, then a line for each
-// issue, a line of its flaws, where it states any, and a line for each
-// case it matched. The first sentence is the description up to the first
-// full stop, question mark or exclamation mark, with the closing quotes
-// and brackets that follow it, that ends the description or that white
-// space follows, an abbreviation's among them, on one line. A problem is a
-// line of where it is and what it is. With --json, find writes the same
-// items and problems as JSON, for a tool to read, with each item's
-// archive, each case's codes, each gap's state, and an input's kind and
-// whole description.
+// followed by its items, or by none, indented, where it has none, then, where
+// there are any, the heading problems, followed by its problems. A gap is a
+// line of its case's address and outcome, or no outcome, which says where it is
+// a closed or a misplaced gap or one the run fails, or, for a gap that marks a
+// variant, of the variant's address and the words the variant; then a line of
+// its text and a line for each issue. An input is a line of its name and the
+// first sentence of its description, then a line for each issue, a line of its
+// flaws, where it states any, and a line for each case it matched. The first
+// sentence is the description up to the first full stop, question mark or
+// exclamation mark, with the closing quotes and brackets that follow it, that
+// ends the description or that white space follows, an abbreviation's among
+// them, on one line. A problem is a line of where it is and what it is. With
+// --json, find writes the same items and problems as JSON, for a tool to read,
+// with each item's archive, each case's codes, each gap's state, and an input's
+// kind and whole description.
 //
 // find exits 0 when it writes what it found, whether or not anything
 // matched, and whether or not view shows problems. It exits 2 for a usage
@@ -95,60 +100,61 @@
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
 // revision when its outcome file does. The report writes one HTML page on
-// stdout, which runs no script and loads nothing: the problems it found
-// and doesn't pick between, a gap on a case that ran nothing, which
-// the run refuses, among them; the corpus checks whose findings changed; the
-// cases that changed, ranked, with changed outcomes first, then cases that
-// disappeared, then files that changed under the same outcome, then inputs
-// files that alone changed, then cases that appeared, each file with its
-// line diff, what changed in its reverse map and the input lines it comes
-// from, and each case with the gap that marks it, named the base's
-// variant/* line where that line marks a hand-written variant's case, as
-// the matrix names it too, and labelled a closed gap where its test passed,
-// which the run fails until the gap is removed, and a misplaced gap where
-// the case ran nothing, which the run refuses, or, where the change closed
-// a known gap, the gap that marked the case at <a>, named the same way:
-// no gap marks it at <b>, and its outcome there says passed; the
-// matrix of each corpus at <b>, each case marked where the run fails it or
-// it is a known gap; and the descriptions of what the registries and
+// stdout, which runs no script and loads nothing: the problems it found and
+// doesn't pick between, a gap on a case that ran nothing, which the run
+// refuses, among them; the corpus checks whose findings changed; the
+// perturbations' variants whose own gap changed, each labelled a known, a
+// closed or an unrecorded gap; the cases that changed, ranked, with changed
+// outcomes first, then cases that disappeared, then files that changed under
+// the same outcome, then inputs files that alone changed, then cases that
+// appeared, each file with its line diff, what changed in its reverse map and
+// the input lines it comes from, and each case with the gap that marks it,
+// named the base's variant/* line where that line marks a hand-written
+// variant's case, as the matrix names it too, and labelled a closed gap where
+// its test passed, which the run fails until the gap is removed, and a
+// misplaced gap where the case ran nothing, which the run refuses, or, where
+// the change closed a known gap, the gap that marked the case at <a>, named the
+// same way: no gap marks it at <b>, and its outcome there says passed; the
+// matrix of each corpus at <b>, each perturbation's variant with the gap that
+// marks it, labelled the same way, and each case marked where the run fails it
+// or it is a known gap; and the descriptions of what the registries and
 // archives declare, from <b>, or from <a> for what <b> lacks. With --format
-// text it writes the problems, the changed findings and the ranked changes
-// as plain text instead.
+// text it writes the problems, the changed findings, the changed gaps of
+// variants and the ranked changes as plain text instead.
 //
-// With --format markdown, report writes the report as Markdown instead, for
-// a comment on a pull or merge request, which the caller posts. It opens
-// with the state, on one line: how many cases the run fails at <b>, as its
-// test failed or panicked on one that no gap marks, or a probe
-// skipped one under a test with none, or a gap marks one whose test
-// passed, a gap that is closed; how many of the cases at <a> changed; and,
-// where there are any, how many cases appeared, how many known gaps the
-// change closed, how many corpus checks' findings changed, how many
-// problems the report found at <b>, and how many at <a>, named for it. A
+// With --format markdown, report writes the report as Markdown instead, for a
+// comment on a pull or merge request, which the caller posts. It opens with the
+// state, on one line: how many cases the run fails at <b>, as its test failed
+// or panicked on one that no gap marks, or a probe skipped one under a test
+// with none, or a gap marks one whose test passed, a gap that is closed; how
+// many of the cases at <a> changed; and, where there are any, how many cases
+// appeared, how many known gaps the change closed, how many perturbations'
+// variants' own gaps changed, how many corpus checks' findings changed, how
+// many problems the report found at <b>, and how many at <a>, named for it. A
 // link to --view-url follows, where it is given: the address of a page of
-// hypercase view of the same change, an absolute http or https URL. Then
-// come the revisions. With --view-url, the report ends there, since the
-// view shows the details. Without it, the details follow, each section
-// folded in a details element, which GitHub and GitLab render: the cases
-// the run fails at <b>, a gap on one whose test passed labelled a closed
-// gap, the known gaps closed, the changed findings, the problems at <b>,
-// then those at <a>, the ranked changes to the cases at <a>, each case a
-// list item with its gap, labelled as the HTML labels it, and the paths of
-// its files that changed, each with how it changed, how many lines it adds
-// and removes, and whether its reverse map changed too, and last the cases
-// that appeared, a line for each input naming the tests of its cases that
-// no gap marks, each with its outcome's state where that isn't passed, and
-// a line for each case a gap marks, with its outcome and its gap. It shows
-// no line of a case's files or of their reverse maps, since the change
-// commits them, and leaves out the flaws and the files of the cases that
-// appeared, the input lines, the matrices and the descriptions, which the
-// page and the view show. --max-bytes caps the length of a report without
-// --view-url, at 60000 bytes unless given, which fits a GitHub comment, of
-// at most 65536 characters, with room for lines the caller adds. Past the
-// cap, the details stop before the first case, input's cases that appeared,
-// problem, check's findings or known gap that doesn't fit, and a line says
-// so, and that hypercase report writes the whole report as an HTML page.
-// report fails, writing nothing, where the state and that line alone pass
-// the cap.
+// hypercase view of the same change, an absolute http or https URL. Then come
+// the revisions. With --view-url, the report ends there, since the view shows
+// the details. Without it, the details follow, each section folded in a details
+// element, which GitHub and GitLab render: the cases the run fails at <b>, a
+// gap on one whose test passed labelled a closed gap, the known gaps closed,
+// the variants' changed gaps, the changed findings, the problems at <b>, then
+// those at <a>, the ranked changes to the cases at <a>, each case a list item
+// with its gap, labelled as the HTML labels it, and the paths of its files that
+// changed, each with how it changed, how many lines it adds and removes, and
+// whether its reverse map changed too, and last the cases that appeared, a line
+// for each input naming the tests of its cases that no gap marks, each with its
+// outcome's state where that isn't passed, and a line for each case a gap
+// marks, with its outcome and its gap. It shows no line of a case's files or of
+// their reverse maps, since the change commits them, and leaves out the flaws
+// and the files of the cases that appeared, the input lines, the matrices and
+// the descriptions, which the page and the view show. --max-bytes caps the
+// length of a report without --view-url, at 60000 bytes unless given, which
+// fits a GitHub comment, of at most 65536 characters, with room for lines the
+// caller adds. Past the cap, the details stop before the first case, input's
+// cases that appeared, problem, check's findings, known gap or variant's gap
+// that doesn't fit, and a line says so, and that hypercase report writes the
+// whole report as an HTML page. report fails, writing nothing, where the state
+// and that line alone pass the cap.
 //
 // report exits 2 for a usage error: an unknown flag, a flag without its
 // value, or a value its type refuses; --format other than html, text or
@@ -238,38 +244,41 @@
 // registry that records a language's root-package check while it keeps
 // another registry of the language, so that strip run again finds the
 // check.
-// --test limits it to a test's sections, at every level, and --perturbation
-// to those under a perturbation's variant, perturbation/<name>/<lang>/;
-// given together, they limit it to the test's sections under that variant.
-// Either leaves the registries and findings files as they are. It leaves
-// the sections of a case a gap marks in place, and lists the case; --gaps
-// strips them too. It prints a line for each archive it changed, each such
-// case it left and each file it left with a problem, then the update to
-// run. The line it prints for each such case gives the command that strips
-// it: --test with its test, --perturbation for a case of a perturbation's
-// variant, and --gaps. No flag limits strip to one archive or to a
-// hand-written variant, so that command strips the test's other marked
-// cases too. A line that says to run strip again gives the command, with
-// --root unless strip, run again from the same directory without it, finds
-// the same corpus root, as it doesn't after a strip with no flags, which
-// removes the registries that name the corpus root. A command quotes the
-// root's path where a shell would read it as other than itself.
+// --test limits it to a test's sections, at every level, and --perturbation to
+// those under a perturbation's variant, perturbation/<name>/<lang>/; given
+// together, they limit it to the test's sections under that variant. Either
+// leaves the registries and findings files as they are. It leaves the sections
+// of a case a gap marks in place, and lists the case, and so the in/, delete
+// and declined sections of a perturbation's variant a gap marks, and lists the
+// variant; --gaps strips them too. It prints a line for each archive it
+// changed, each such case and variant it left and each file it left with a
+// problem, then the update to run. The line it prints for each such case gives
+// the command that strips it: --test with its test, --perturbation for a case
+// of a perturbation's variant, and --gaps; and for each such variant,
+// --perturbation with the variant, and --gaps. No flag limits strip to one
+// archive or to a hand-written variant, so that command strips the test's other
+// marked cases too, and the variant's strips every other section under the
+// variant. A line that says to run strip again gives the command, with --root
+// unless strip, run again from the same directory without it, finds the same
+// corpus root, as it doesn't after a strip with no flags, which removes the
+// registries that name the corpus root. A command quotes the root's path where
+// a shell would read it as other than itself.
 //
-// strip exits 1 having removed nothing when it can't find the corpus root,
-// or the corpus root has no testdata/; when reading the repository's
-// registries fails, or a registry of the repository can't be read, as
-// report refuses one at <b>, or the corpus root's registries disagree, or
-// none of a language's registries records the root-package check, as
-// report says they do; when reading the corpus root's testdata/ fails, or
-// testdata/, or anything strip reaches under it, is a symbolic link; when a
-// corpus's directory has an entry that is no archive, or a temp file a
-// write left; and when no archive that strip strips has a section --test or
-// --perturbation selects, counting the sections of a case a gap marks,
-// which it leaves. It exits 1 too when it left an archive or a file in
-// place for a problem, a failed write or removal included. It exits 2 for a
-// usage error: a flag given twice, an unknown flag, a flag without its
-// value, a value its type refuses, an argument, an empty --root, or an
-// empty or ill-formed --test or --perturbation.
+// strip exits 1 having removed nothing when it can't find the corpus root, or
+// the corpus root has no testdata/; when reading the repository's registries
+// fails, or a registry of the repository can't be read, as report refuses one
+// at <b>, or the corpus root's registries disagree, or none of a language's
+// registries records the root-package check, as report says they do; when
+// reading the corpus root's testdata/ fails, or testdata/, or anything strip
+// reaches under it, is a symbolic link; when a corpus's directory has an entry
+// that is no archive, or a temp file a write left; and when no archive that
+// strip strips has a section --test or --perturbation selects, counting the
+// sections of a case or a variant a gap marks, which it leaves. It exits 1 too
+// when it left an archive or a file in place for a problem, a failed write or
+// removal included. It exits 2 for a usage error: a flag given twice, an
+// unknown flag, a flag without its value, a value its type refuses, an
+// argument, an empty --root, or an empty or ill-formed --test or
+// --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the nearest
@@ -396,29 +405,39 @@
 // merged across tests, carries each sign its cases have. The built-in
 // cross-check compares the cases a language's update has written: an input
 // whose cases differ differs, though some test has no case, and is unpaired
-// where they agree and some test has none. It compares no case of an input
-// whose case a gap marks in some language, an input it calls exempt, and gives
-// it no sign. It compares each language's case of its own perturbation's
-// variant with the other languages' cases of theirs, so each variant's row
-// carries the sign of its language's case. Pointing at an entry outlines the
-// entries of the cases a cross-check compares it with, wherever they show, each
-// cross-check's in a line style of its own, and pointing at a cross-check's
-// line outlines its entries. Selecting a cross-check's name shows its
-// description and its owner, or, for the built-in one, that hypercase has it,
-// then its tests, the files it compares and how many inputs have each standing,
-// then the inputs that differ, with their files, the tests that have no case
-// and their cases, those that are unpaired, with the tests that have no case,
-// and those a gap exempts, with the tests whose gap marks a case. A case's
-// modal has a line for each cross-check that compares it, which says that its
-// files are the same as the other tests' cases, which files differ from them,
-// which tests have no case, or which tests' gaps exempt it, each other case a
+// where they agree and some test has none. It leaves out each case a gap marks,
+// or that is on a perturbation's variant a gap marks, which says its files are
+// wrong, and gives its entry no sign, and compares the other languages' cases
+// of the input with each other; an input where gaps leave fewer than two cases
+// to compare it calls exempt, and gives no sign. It compares each language's
+// case of its own perturbation's variant with the other languages' cases of
+// theirs, so each variant's row carries the sign of its language's case.
+// Pointing at an entry outlines the entries of the cases a cross-check compares
+// it with, wherever they show, each cross-check's in a line style of its own,
+// and pointing at a cross-check's line outlines its entries. Selecting a
+// cross-check's name shows its description and its owner, or, for the built-in
+// one, that hypercase has it, then its tests, the files it compares and how
+// many inputs have each standing, then the inputs that differ, with their
+// files, the tests that have no case and their cases, those that are unpaired,
+// with the tests that have no case, and those gaps exempt; beside each input
+// are the tests whose case it leaves out, each with the gap that marks it, the
+// case's own or its variant's. A case's modal has a line for each cross-check
+// that covers its input, which says that its files are the same as the other
+// tests' cases, which files differ from them, or which tests have no case, or,
+// for a case the built-in cross-check leaves out, or of an input it exempts,
+// not compared, and names the tests whose case a gap marks, each other case a
 // link to it. The header of the row of a variant that a perturbation of one
 // name makes in more than one language carries the sign of the variants
 // themselves, as the root-package check compares them too: = where each
 // language's is alike, in its in/ tree and its delete and declined sections, ≠
 // where some section differs among those written, and ? where some language's
 // isn't written and those written are alike. Its title names the other
-// languages' variants, the sections that differ and those not written.
+// languages' variants, the sections that differ and those not written. The
+// header of a variant a gap marks has no sign, but the words not compared, as
+// the root-package check leaves the variant out, and the other languages'
+// variants are compared with each other, their titles naming the variants the
+// gaps mark; where gaps leave fewer than two variants to compare, none is
+// compared, and each header has the words not compared.
 //
 // With --base, the page starts from what changed. A hypercase changed where
 // one of its variants did, and each variant's change has kinds and a mark.
@@ -463,35 +482,33 @@
 // the corpus checks whose findings changed, the cases report ranks that are
 // in no hypercase, and what the loader found at --base.
 //
-// The lists the switch shows are of what a person has to do about the
-// revision, or, with --base, about the change, each list only where it has
-// an item, in this order. With --base, first come the cases to approve:
-// those that changed, but those a list after it takes, grouped by their
-// most significant kind, those that appeared first, then those whose
-// outcome, files' bytes or inputs file alone changed, those that
-// disappeared, and those whose gap, declined section or standing
-// changed, a perturbation's change where it made no variant at either
-// revision showing once, with the tests it changed under. Then, with
-// --base, the cases report ranks that are in no hypercase, each with its
-// files, which open no case, and the corpus checks whose findings changed.
-// Then, at --rev, or in
-// the working tree without it, the cases the run fails that no gap
-// marks, grouped by their outcome's state; the gaps that mark a case
-// whose test passed, each a gap that is closed; the gaps that mark a
-// case that ran nothing, which the run refuses, each with where it is; the
-// cases with no outcome under a test their corpus reaches, then the
-// perturbations whose variant is missing, each taking every change of its
-// variant; what the loader found, but those gaps; and last, the known gaps no list before takes, grouped by
-// the issue each gap first links, in the order of the links' text,
-// numbers by value. A case is in one list at most. Each item is one line
-// of its state, with its prose behind a disclosure, and selecting one
-// opens its case with the rail's handles at its test's immediate input,
-// the stage just before its test's first on its first path, and at its
-// output: its test's stage that holds the first of its files that changed
-// since --base, or else its test's last. While the page shows the lists,
-// the modal of a case of theirs has two buttons in its corner, the cases
-// before and after it in the lists, which the up and down arrow keys
-// outside the panes press too.
+// The lists the switch shows are of what a person has to do about the revision,
+// or, with --base, about the change, each list only where it has an item, in
+// this order. With --base, first come the cases to approve: those that changed,
+// but those a list after it takes, grouped by their most significant kind,
+// those that appeared first, then those whose outcome, files' bytes or inputs
+// file alone changed, those that disappeared, and those whose gap, declined
+// section or standing changed, a perturbation's change where it made no variant
+// at either revision showing once, with the tests it changed under. Then, with
+// --base, the cases report ranks that are in no hypercase, each with its files,
+// which open no case, and the corpus checks whose findings changed. Then, at
+// --rev, or in the working tree without it, the cases the run fails that no gap
+// marks, grouped by their outcome's state; the gaps that mark a case whose test
+// passed, or a perturbation's variant the same as the other languages', each a
+// gap that is closed; the gaps that mark a case that ran nothing, which the run
+// refuses, each with where it is; the cases with no outcome under a test their
+// corpus reaches, then the perturbations whose variant is missing, each taking
+// every change of its variant; what the loader found, but those gaps; and last,
+// the known gaps no list before takes, those that mark a perturbation's variant
+// itself among them, grouped by the issue each gap first links, in the order of
+// the links' text, numbers by value. A case is in one list at most. Each item
+// is one line of its state, with its prose behind a disclosure, and selecting
+// one opens its case with the rail's handles at its test's immediate input, the
+// stage just before its test's first on its first path, and at its output: its
+// test's stage that holds the first of its files that changed since --base, or
+// else its test's last. While the page shows the lists, the modal of a case of
+// theirs has two buttons in its corner, the cases before and after it in the
+// lists, which the up and down arrow keys outside the panes press too.
 //
 // With --json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's
@@ -725,7 +742,7 @@ func (rc *reportCommand) setup(parent *cobra.Command) {
 	}
 	parent.AddCommand(cmd)
 	cmd.Flags().StringVar(&rc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
-	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "write the report in `format`: html, the page; text, the problems, the changed findings and the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
+	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "write the report in `format`: html, the page; text, the problems, the changed findings, the changed gaps of variants and the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
 	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, write the report's head alone, which links to `url`, a page of hypercase view of the same change")
 	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown and no --view-url, stop the report's details past `n` bytes")
 }

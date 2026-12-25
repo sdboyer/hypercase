@@ -77,7 +77,7 @@ func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
 	cmd.Flags().Var(&sc.test, "test", "strip only the sections of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level")
 	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it")
-	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases a gap marks too").NoOptDefVal = "true"
+	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases and variants a gap marks too").NoOptDefVal = "true"
 }
 
 func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
@@ -287,6 +287,14 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			add(p, fmt.Sprintf("removed %d sections", n), false)
 		}
 		for _, g := range r.Gaps {
+			if g.Test.IsZero() {
+				// A perturbation's variant a gap marks: the command that
+				// strips it strips every section under it, in every
+				// archive, the variants a gap marks among them.
+				gapSel := strip.Selection{Perturbation: g.Input, Gaps: true}
+				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other section under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), g.Input.Prefix(), g.Input.NameAndLang()), false)
+				continue
+			}
 			// The command that strips the case: its test's sections,
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written

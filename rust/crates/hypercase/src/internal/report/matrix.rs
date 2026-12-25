@@ -37,8 +37,52 @@ pub struct Row {
     pub input: String,
     pub description: Text,
     pub flaws: Vec<Flaw>,
+    /// The gap that marks a perturbation's variant itself, or `None`.
+    pub gap: Option<VariantGap>,
     /// One per test, in the matrix's test order.
     pub cases: Vec<Case>,
+}
+
+/// The gap that marks a perturbation's variant itself, at one revision: its
+/// text, and how the run judges it there. `closed` records that the
+/// perturbation's variants in the other languages that commit sections and
+/// that no gap marks, of one at least, are the same as it, so the gap is
+/// closed, and the root-package check fails it until it is removed.
+/// `unrecorded` records that the archive has none of the variant's in/,
+/// delete and declined sections, so the update writes the variant as though
+/// no gap marked it. A gap that is neither is a known gap. Go: VariantGap.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VariantGap {
+    pub text: Text,
+    pub closed: bool,
+    pub unrecorded: bool,
+}
+
+impl VariantGap {
+    /// Names the gap as the report shows it: a closed gap, an unrecorded
+    /// gap or a known gap. Go: VariantGap.Label.
+    pub fn label(&self) -> &'static str {
+        if self.closed {
+            "closed gap"
+        } else if self.unrecorded {
+            "unrecorded gap"
+        } else {
+            "known gap"
+        }
+    }
+}
+
+impl Snapshot {
+    /// The gap that marks an input itself, or `None`. Go:
+    /// snapshot.variantGap.
+    pub(super) fn variant_gap(&self, k: &InputKey, links: &Linker) -> Option<VariantGap> {
+        let input = self.inputs.get(k).filter(|i| !i.gap.is_empty())?;
+        Some(VariantGap {
+            text: links.text(&input.gap),
+            closed: input.gap_closed,
+            unrecorded: input.gap_unrecorded,
+        })
+    }
 }
 
 /// One case of the matrix.
@@ -125,6 +169,7 @@ pub(super) fn matrices(
                 input: k.to_string(),
                 description: links.text(&b.inputs[k].description),
                 flaws: b.stated_flaws(k, flaws, links),
+                gap: b.variant_gap(k, links),
                 cases: Vec::new(),
             };
             for test in &m.tests {

@@ -1,0 +1,500 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # mark upper's variant
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
+        gaps, line 1, marks the variant: "perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11."
+        Its committed sections record today's behavior, and upper now gives different ones:
+        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
+          A1 SIX
+        + A1 SIX
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ go test  # tr-jenny
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
+        gaps, line 1, marks the variant: "perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11."
+        Its committed sections record today's behavior, and upper now gives different ones:
+        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
+          A1 SIX
+        + A1 SIX
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # delete upper's variant's inputs
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ go test  # tr-jenny
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # give upper an empty delete
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
+        gaps, line 1, marks the variant: "perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11."
+        Its committed sections record today's behavior, and upper now gives different ones:
+        perturbation/upper/go/delete is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+        The archive's inputs for upper's variant are invalid, and no case runs on them:
+          perturbation/upper/go/delete: the section is empty; a variant that removes nothing has no delete section
+        A gap marks the variant: fix them by hand.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
+FAIL
+[exit 1]
+$ go test  # tr-jenny
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
+        gaps, line 1, marks the variant: "perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11."
+        Its committed sections record today's behavior, and upper now gives different ones:
+        perturbation/upper/go/delete is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+        The archive's inputs for upper's variant are invalid, and no case runs on them:
+          perturbation/upper/go/delete: the section is empty; a variant that removes nothing has no delete section
+        A gap marks the variant: fix them by hand.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # remove upper's empty delete
+$ go test  # tr-jenny
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # upper's variant as upper made it
+$ edit testdata/script/twice.txtar  # mark looped's variant, and make the base err, so looped declines it
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12."
+        Its committed sections record today's behavior, and looped now gives different ones:
+        perturbation/looped/go/declined is new
+        perturbation/looped/go/in/do/error is no longer made
+        perturbation/looped/go/in/resolve/error is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12."
+        Its committed sections record today's behavior, and looped now gives different ones:
+        perturbation/looped/go/declined is new
+        perturbation/looped/go/in/do/error is no longer made
+        perturbation/looped/go/in/resolve/error is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # delete looped's variant's sections
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- SKIP: TestCorpus/script/twice/perturbation/looped/go
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- SKIP: TestCorpus/script/twice/perturbation/looped/go
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- SKIP: TestCorpus/script/twice/perturbation/looped/go
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/script/twice.txtar  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12."
+        Its committed sections record today's behavior, and looped now gives different ones:
+        perturbation/looped/go/in/do/error is new
+        perturbation/looped/go/in/resolve/error is new
+        perturbation/looped/go/declined is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/looped/go
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12."
+        Its committed sections record today's behavior, and looped now gives different ones:
+        perturbation/looped/go/in/do/error is new
+        perturbation/looped/go/in/resolve/error is new
+        perturbation/looped/go/declined is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/looped/go
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # remove the line
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS

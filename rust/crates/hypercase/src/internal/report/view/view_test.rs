@@ -567,6 +567,8 @@ fn test_view_cross_checks() {
         detail: strs(detail),
         product: vec![],
         unwritten: vec![],
+        marked: vec![],
+        by_variant: vec![],
     };
     let evaluators = vec![
         input("sheet/a", "agrees", &[]),
@@ -748,6 +750,8 @@ fn test_view_cross_checks_by_language() {
             detail: strs(detail),
             product: vec![],
             unwritten: vec![],
+            marked: vec![],
+            by_variant: vec![],
         }],
     };
     let text = |s: &str| {
@@ -791,6 +795,8 @@ fn test_view_cross_checks_by_language() {
                     detail: strs(detail),
                     product: vec![],
                     unwritten: vec![],
+                    marked: vec![],
+                    by_variant: vec![],
                 }],
             }],
             ..view::CrossCheck::default()
@@ -1012,6 +1018,8 @@ fn test_view_lang_checks() {
             detail: strs(detail),
             product: strs(product),
             unwritten: vec![],
+            marked: vec![],
+            by_variant: vec![],
         };
     let want = vec![
         built_in(
@@ -1054,6 +1062,7 @@ fn test_view_lang_checks() {
         standing: standing.to_owned(),
         detail,
         unwritten: vec![],
+        marked: vec![],
     };
     let want_pairs: BTreeMap<&str, Vec<VariantPair>> = BTreeMap::from([
         ("csv", vec![]),
@@ -1195,6 +1204,8 @@ fn test_view_lang_checks_unwritten() {
                     detail: strs(&["values.txt"]),
                     product: vec![],
                     unwritten: strs(&["evaluate/zig"]),
+                    marked: vec![],
+                    by_variant: vec![],
                 },
                 CrossCheckInput {
                     inputs: strs(&["sheet/b", "sheet/b", "sheet/b"]),
@@ -1202,6 +1213,8 @@ fn test_view_lang_checks_unwritten() {
                     detail: strs(&["evaluate/zig"]),
                     product: vec![],
                     unwritten: vec![],
+                    marked: vec![],
+                    by_variant: vec![],
                 },
             ],
         }],
@@ -1220,12 +1233,203 @@ fn test_view_lang_checks_unwritten() {
             standing: "differs".to_owned(),
             detail: strs(&["in/sheet/A1"]),
             unwritten: strs(&["sheet/a/perturbation/looped/zig"]),
+            marked: vec![],
         },
         VariantPair {
             inputs: looped("b"),
             standing: "unpaired".to_owned(),
             detail: strs(&["sheet/b/perturbation/looped/zig"]),
             unwritten: vec![],
+            marked: vec![],
+        },
+    ];
+    assert_eq!(m.corpora.len(), 1, "the model's corpora");
+    assert_eq!(
+        m.corpora[0].variant_pairs, want_pairs,
+        "the corpus sheet's variant pairs"
+    );
+}
+
+/// Go: TestViewLangChecksMarked. Where three languages run a test of one name,
+/// and list a perturbation of one name, a gap that marks one language's case,
+/// or its variant, leaves that side out, and the built-in cross-check compares
+/// the other two, as the root-package check does. Where a gap marks Go's case
+/// and the other two differ, as on a, the input differs, with Go's test among
+/// those a gap marks; where they agree, as on b, it agrees; and where the third
+/// language has no case, as on c, too few are left to compare, so the input is
+/// exempt. Where a gap marks Go's variant of looped, each pair of looped's
+/// variants leaves Go's out in the same way, and Go's case on its variant is
+/// marked by its variant's gap.
+#[test]
+fn test_view_lang_checks_marked() {
+    const ZIG: &str = "zig";
+    let reg = |l: &str| {
+        let sheet = named(&format!("{l}.Sheet"));
+        Registry {
+            format: registry::FORMAT,
+            types: vec![Type {
+                r#type: sheet.clone(),
+                perturbations: vec![registry::Perturbation {
+                    name: "looped".to_owned(),
+                    description: "Puts A1 on a cycle.".to_owned(),
+                    owned: true,
+                    ..registry::Perturbation::default()
+                }],
+                ..sheet_type()
+            }],
+            suites: vec![Suite {
+                name: "evaluate".to_owned(),
+                description: "Runs.".to_owned(),
+                consumes: sheet,
+                corpora: strs(&["sheet"]),
+                paths: vec![Path {
+                    corpus: "sheet".to_owned(),
+                    ..Path::default()
+                }],
+                probe: Some(false),
+                ..Suite::default()
+            }],
+            ..Registry::default()
+        }
+    };
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg(LANG.go)),
+        reg_at(LANG.rust, "sheets", reg(LANG.rust)),
+        reg_at(ZIG, "zig", reg(ZIG)),
+    ]);
+    // The case of l's evaluate on input that prints values, and l's
+    // looped's variant, whose A1 is formula, with its case.
+    let kase = |input: &InputId, l: &str, values: &str| {
+        let id = TestId::new("evaluate", l);
+        format!(
+            "-- {} --\npassed\n-- {} --\n{values}\n",
+            input.out(&id, OUTCOME_FILE),
+            input.out(&id, "values.txt")
+        )
+    };
+    let variant = |l: &str, formula: &str| {
+        let input = InputId::perturbation("looped", l);
+        format!("-- {} --\n{formula}\n", input.r#in("sheet/A1")) + &kase(&input, l, "A1 cycle")
+    };
+    const GAPS: &str = "-- gaps --\nevaluate/go Go's evaluate prints A1 0. Waits on sheets#1.\nperturbation/looped/go * Go's looped makes =A2. Waits on sheets#2.\n";
+    let base = InputId::BASE;
+    let head = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned() + GAPS;
+    let a = head.clone()
+        + &kase(&base, LANG.go, "A1 0")
+        + &kase(&base, LANG.rust, "A1 1")
+        + &kase(&base, ZIG, "A1 2")
+        + &variant(LANG.go, "=A2")
+        + &variant(LANG.rust, "=A1")
+        + &variant(ZIG, "=B1");
+    let b = head.clone()
+        + &kase(&base, LANG.go, "A1 0")
+        + &kase(&base, LANG.rust, "A1 1")
+        + &kase(&base, ZIG, "A1 1")
+        + &variant(LANG.go, "=A2")
+        + &variant(LANG.rust, "=A1")
+        + &variant(ZIG, "=A1");
+    let c = head
+        + &kase(&base, LANG.go, "A1 0")
+        + &kase(&base, LANG.rust, "A1 1")
+        + &variant(LANG.go, "=A2")
+        + &variant(LANG.rust, "=A1");
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[
+            ("testdata/sheet/a.txtar", &a),
+            ("testdata/sheet/b.txtar", &b),
+            ("testdata/sheet/c.txtar", &c),
+        ],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let looped = |archive: &str| -> Vec<String> {
+        [LANG.go, LANG.rust, ZIG]
+            .iter()
+            .map(|l| format!("sheet/{archive}/perturbation/looped/{l}"))
+            .collect()
+    };
+    let three = |input: &str| strs(&[input, input, input]);
+    let tests = strs(&["evaluate/go", "evaluate/rust", "evaluate/zig"]);
+    let go_test = strs(&["evaluate/go"]);
+    let input = |inputs: Vec<String>,
+                 standing: &str,
+                 detail: Vec<String>,
+                 marked: Vec<String>,
+                 by_variant: Vec<String>| CrossCheckInput {
+        inputs,
+        standing: standing.to_owned(),
+        detail,
+        marked,
+        by_variant,
+        ..CrossCheckInput::default()
+    };
+    let want = vec![view::CrossCheck {
+        name: "evaluate".to_owned(),
+        built_in: true,
+        tests: tests.clone(),
+        groups: vec![CrossCheckGroup {
+            tests,
+            inputs: vec![
+                input(
+                    three("sheet/a"),
+                    "differs",
+                    strs(&["values.txt"]),
+                    go_test.clone(),
+                    vec![],
+                ),
+                input(
+                    looped("a"),
+                    "agrees",
+                    vec![],
+                    go_test.clone(),
+                    go_test.clone(),
+                ),
+                input(three("sheet/b"), "agrees", vec![], go_test.clone(), vec![]),
+                input(
+                    looped("b"),
+                    "agrees",
+                    vec![],
+                    go_test.clone(),
+                    go_test.clone(),
+                ),
+                input(three("sheet/c"), "exempt", go_test.clone(), vec![], vec![]),
+                input(
+                    looped("c"),
+                    "exempt",
+                    go_test.clone(),
+                    vec![],
+                    go_test.clone(),
+                ),
+            ],
+        }],
+        ..view::CrossCheck::default()
+    }];
+    assert_eq!(m.cross_checks, want, "the model's cross-checks");
+    let go_looped = |archive: &str| looped(archive)[..1].to_vec();
+    let want_pairs = vec![
+        VariantPair {
+            inputs: looped("a"),
+            standing: "differs".to_owned(),
+            detail: strs(&["in/sheet/A1"]),
+            unwritten: vec![],
+            marked: go_looped("a"),
+        },
+        VariantPair {
+            inputs: looped("b"),
+            standing: "agrees".to_owned(),
+            detail: vec![],
+            unwritten: vec![],
+            marked: go_looped("b"),
+        },
+        VariantPair {
+            inputs: looped("c"),
+            standing: "exempt".to_owned(),
+            detail: go_looped("c"),
+            unwritten: vec![],
+            marked: vec![],
         },
     ];
     assert_eq!(m.corpora.len(), 1, "the model's corpora");
@@ -1315,6 +1519,220 @@ fn test_view_perturbations_by_language() {
         ],
         "the input's variants"
     );
+}
+
+/// Go: TestViewVariantGap. A gap that names a perturbation's variant, and
+/// no test, marks the variant's row with its text, a known gap, as its JSON
+/// writes it, and no other row; a row no gap marks writes no gap. The row
+/// is there where the archive has no section of the variant, and a line
+/// that names a perturbation no registry lists is a problem.
+#[test]
+fn test_view_variant_gap() {
+    let perturbation = |name: &str, description: &str| registry::Perturbation {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        owned: true,
+        ..registry::Perturbation::default()
+    };
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            perturbations: vec![
+                perturbation("looped", "Puts A1 on a cycle."),
+                perturbation("renamed", "Renames A1."),
+            ],
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![reg_at(LANG.go, ".", reg)]);
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go * looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go * renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go * spill is no perturbation. Waits on sheets#13.\n-- perturbation/looped/go/declined --\nthe sheet has one formula\n";
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", x)]);
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let rows: Vec<String> = m.corpora[0]
+        .rows
+        .iter()
+        .map(|r| {
+            let data = if r.gap.is_empty() {
+                "null".to_owned()
+            } else {
+                String::from_utf8_lossy(&json::marshal(&r.gap).expect("the gap's JSON"))
+                    .into_owned()
+            };
+            format!("{} {data}", r.input)
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "sheet/x null",
+            r#"sheet/x/perturbation/looped/go [{"text":"looped declines a sheet of one formula. Waits on sheets#11."}]"#,
+            r#"sheet/x/perturbation/renamed/go [{"text":"renamed keeps A1. Waits on sheets#12."}]"#,
+            r#"sheet/x/perturbation/spill/go [{"text":"spill is no perturbation. Waits on sheets#13."}]"#,
+        ],
+        "the rows' gaps"
+    );
+    let data = json::marshal(&m.corpora[0].rows[0]).expect("the base's row's JSON");
+    assert!(
+        !String::from_utf8_lossy(&data).contains(r#""gap""#),
+        "the base's row writes a gap: {}",
+        String::from_utf8_lossy(&data)
+    );
+    let problems: Vec<String> = m
+        .problems
+        .iter()
+        .map(|p| format!("{}: {}", p.r#where, p.msg))
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            "testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."
+        ],
+        "the problems"
+    );
+}
+
+/// Go: TestViewVariantGapStates. A gap that marks a perturbation's variant is
+/// judged as the run judges it. It is unrecorded where the archive has none of
+/// the variant's in/, delete and declined sections (renamed), even where it
+/// commits a case of the variant (spare). It is closed where the other
+/// language's variant, which no gap marks, is the same (looped, declined alike
+/// by dropped), and a known gap where it differs (upper), where the other
+/// language commits no section of its variant (lone), or where a gap marks the
+/// other language's variant too, the same as it (both): another marked variant
+/// settles nothing. Each gap the archive records exempts its variants' pair,
+/// whose detail names the variants the gaps mark. A gap that marks a variant
+/// the archive doesn't record marks nothing, as the run judges it, so the pair
+/// compares the variants: renamed's is unpaired, as Go's variant isn't written,
+/// and spare's differs in in/sheet/A1, which only the other language's variant
+/// commits.
+#[test]
+fn test_view_variant_gap_states() {
+    const NAMES: [&str; 7] = [
+        "both", "dropped", "lone", "looped", "renamed", "spare", "upper",
+    ];
+    let reg = || Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            perturbations: NAMES
+                .iter()
+                .map(|n| registry::Perturbation {
+                    name: (*n).to_owned(),
+                    description: "Changes A1.".to_owned(),
+                    owned: true,
+                    ..registry::Perturbation::default()
+                })
+                .collect(),
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg()),
+        reg_at(LANG.rust, "sheets", reg()),
+    ]);
+    let mut gaps: String = NAMES
+        .iter()
+        .map(|n| format!("perturbation/{n}/go * {n} waits on sheets#11.\n"))
+        .collect();
+    gaps.push_str("perturbation/both/rust * both waits on sheets#11.\n");
+    let sections: String = [
+        ("perturbation/both/go/in/sheet/A1", "X\n"),
+        ("perturbation/both/rust/in/sheet/A1", "X\n"),
+        (
+            "perturbation/dropped/go/declined",
+            "the sheet has one formula\n",
+        ),
+        (
+            "perturbation/dropped/rust/declined",
+            "the sheet has one formula\n",
+        ),
+        ("perturbation/lone/go/in/sheet/A1", "Y\n"),
+        ("perturbation/looped/go/in/sheet/A1", "=A1\n"),
+        ("perturbation/looped/go/delete", "sheet/B1\n"),
+        ("perturbation/looped/rust/in/sheet/A1", "=A1\n"),
+        ("perturbation/looped/rust/delete", "sheet/B1\n"),
+        ("perturbation/renamed/rust/in/sheet/A1", "Z\n"),
+        ("perturbation/spare/go/out/calc/go/outcome", "passed\n"),
+        ("perturbation/spare/rust/in/sheet/A1", "W\n"),
+        ("perturbation/upper/go/in/sheet/A1", "SIX\n"),
+        ("perturbation/upper/rust/in/sheet/A1", "SEVEN\n"),
+    ]
+    .iter()
+    .map(|(name, data)| format!("-- {name} --\n{data}"))
+    .collect();
+    let x = format!(
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- gaps --\n{gaps}{sections}"
+    );
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[("testdata/sheet/x.txtar", x.as_str())],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let rows: Vec<String> = m.corpora[0]
+        .rows
+        .iter()
+        .filter(|r| !r.gap.is_empty())
+        .map(|r| {
+            format!(
+                "{} closed {}, unrecorded {}",
+                r.input, r.gap_closed, r.gap_unrecorded
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "sheet/x/perturbation/both/go closed false, unrecorded false",
+            "sheet/x/perturbation/both/rust closed false, unrecorded false",
+            "sheet/x/perturbation/dropped/go closed true, unrecorded false",
+            "sheet/x/perturbation/lone/go closed false, unrecorded false",
+            "sheet/x/perturbation/looped/go closed true, unrecorded false",
+            "sheet/x/perturbation/renamed/go closed false, unrecorded true",
+            "sheet/x/perturbation/spare/go closed false, unrecorded true",
+            "sheet/x/perturbation/upper/go closed false, unrecorded false",
+        ],
+        "the rows' gaps"
+    );
+    let pairs: Vec<String> = m.corpora[0]
+        .variant_pairs
+        .iter()
+        .map(|p| format!("{} {}", p.standing, p.detail.join(", ")))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            "exempt sheet/x/perturbation/both/go, sheet/x/perturbation/both/rust",
+            "exempt sheet/x/perturbation/dropped/go",
+            "exempt sheet/x/perturbation/lone/go",
+            "exempt sheet/x/perturbation/looped/go",
+            "unpaired sheet/x/perturbation/renamed/go",
+            "differs in/sheet/A1",
+            "exempt sheet/x/perturbation/upper/go",
+        ],
+        "the variant pairs"
+    );
+    for r in &m.corpora[0].rows {
+        let data = String::from_utf8_lossy(&json::marshal(r).expect("the row's JSON")).into_owned();
+        assert_eq!(
+            data.contains(r#""gapClosed":true"#),
+            r.gap_closed,
+            "{}'s JSON writes gapClosed: {data}",
+            r.input
+        );
+        assert_eq!(
+            data.contains(r#""gapUnrecorded":true"#),
+            r.gap_unrecorded,
+            "{}'s JSON writes gapUnrecorded: {data}",
+            r.input
+        );
+    }
 }
 
 /// Go: TestViewTypesByLanguage. The model has one type node for each set of

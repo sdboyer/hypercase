@@ -62,12 +62,13 @@ type Suite[In any] struct {
 func testID(name string) archive.TestID { return archive.NewTestID(name, lang.Go) }
 
 // ownGaps returns the lines of gaps that mark cases of this hypercase's
-// tests: those whose test is in its language. A line whose test is in
-// another language marks a case that language's hypercase runs.
+// tests, and the variants its perturbations make: those in its language,
+// as archive.Gap.Lang gives it. A line in another language marks a case
+// that language's hypercase runs, or a variant it makes.
 func ownGaps(gaps []archive.Gap) []archive.Gap {
 	var own []archive.Gap
 	for _, g := range gaps {
-		if g.Test.Lang() == lang.Go {
+		if g.Lang() == lang.Go {
 			own = append(own, g)
 		}
 	}

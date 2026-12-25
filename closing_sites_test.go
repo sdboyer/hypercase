@@ -658,12 +658,13 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases and variants a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, in the root-package check"},
 	},
 	"runner.compareLangs": {
 		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
 		{"Errorf", "%s: %s and %s are different variants. %s A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: %s's is %s, and %s's is %s.", "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check"},
+		{"Errorf", "%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed. Remove the line.", "a gap that marks a perturbation's variant that the variants of every other language that runs the perturbation match, a closed gap, in the root-package check"},
 	},
 	"runner.checkTestDescriptions": {
 		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a test with no description"},
@@ -815,6 +816,7 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "the cross-check %s can't be checked yet: %v The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", "a cross-check whose every fault rests on a test another package registers, in an update, which it skips: that package may write the files it compares later in the update"},
 	},
 	"runner.runVariant": {
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},

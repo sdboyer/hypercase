@@ -154,13 +154,16 @@ fn write_found_json(w: &mut dyn Write, f: &Found) -> io::Result<()> {
 /// item, then, where there are any, the heading problems, followed by each
 /// problem. A gap is a line of its case's address and outcome, or no
 /// outcome, marked where it is a closed or a misplaced gap or the run
-/// fails it, then a line of its text, which names the base's variant/*
-/// line where that is the line, then a line for each issue the text links
-/// to. An input is a line of its name and the first sentence of its
-/// description, then a line for each issue the description links to, a
-/// line of the flaws it states, where it states any, and a line for each
-/// of its cases that find matched, with its outcome. A problem is a line
-/// of where it is and what it is. Go: writeFound.
+/// fails it, or, for a gap that marks a perturbation's variant, of the
+/// variant's address and the words the variant, marked where it is a closed
+/// gap or the archive doesn't record the variant; then a line of its text,
+/// which names the base's variant/* line where that is the line, then a
+/// line for each issue the text links to. An input is a line of its name
+/// and the first sentence of its description, then a line for each issue
+/// the description links to, a line of the flaws it states, where it
+/// states any, and a line for each of its cases that find matched, with its
+/// outcome. A problem is a line of where it is and what it is. Go:
+/// writeFound.
 pub(crate) fn write_found(w: &mut dyn Write, f: &Found) -> io::Result<()> {
     let mut out = String::new();
     let issues = |out: &mut String, links: &[Segment]| {
@@ -178,7 +181,16 @@ pub(crate) fn write_found(w: &mut dyn Write, f: &Found) -> io::Result<()> {
     }
     for g in &f.gaps {
         let mut line = format!("  {}: {}", g.address, outcome_or_none(&g.outcome));
-        if g.closed {
+        if g.variant && g.closed {
+            line = format!("  {}: the variant, a closed gap", g.address);
+        } else if g.variant && g.unrecorded {
+            line = format!(
+                "  {}: the variant, which the archive doesn't record",
+                g.address
+            );
+        } else if g.variant {
+            line = format!("  {}: the variant", g.address);
+        } else if g.closed {
             line.push_str(", a closed gap");
         } else if g.misplaced {
             line.push_str(", a misplaced gap");

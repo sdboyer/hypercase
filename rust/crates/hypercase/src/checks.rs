@@ -161,6 +161,13 @@ pub struct Case {
     /// case. The gap's bytes are read as UTF-8, each invalid sequence as
     /// U+FFFD, where Go's string holds them as they are.
     pub gap: String,
+    /// For a case on a perturbation's variant, the text of the gap that
+    /// marks the variant itself, a line of the base's that starts
+    /// `perturbation/<name>/<lang> *`, which says the variant is wrong, and
+    /// with it what each of its cases commits. It is "" where no gap marks
+    /// the variant. A check decides whether it excuses the case, as for
+    /// `gap`, and its bytes are read as `gap`'s are. Go: Case.VariantGap.
+    pub variant_gap: String,
     /// What the input states of properties, which hypotheses read, and no
     /// corpus check.
     pub(crate) stated: Vec<Statement>,
@@ -582,11 +589,12 @@ impl Runner {
     /// can't be read, or a case's outcome, is an error, and so is a
     /// perturbation's variant whose flaws can't be known: one no corpus
     /// type lists, or one its perturbation declines by the flaws the base
-    /// states, unless the archive records the decline, holding the
-    /// variant's declined section and none of its inputs. A variant whose
-    /// decline the archive records has no cases. An entry of a corpus's
-    /// directory that [`walk::inputs`] refuses is a [`walk::EntryError`].
-    /// Go: readCases.
+    /// states, unless the archive records the decline, with the variant's
+    /// declined section and none of its inputs, or a gap marks the variant,
+    /// whose committed inputs no update rewrites while the gap stands. A
+    /// variant whose decline the archive records has no cases. An entry of
+    /// a corpus's directory that [`walk::inputs`] refuses is a
+    /// [`walk::EntryError`]. Go: readCases.
     fn read_cases(&self, d: &registry::Declared) -> Result<Vec<Case>, CasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
@@ -666,18 +674,23 @@ impl Runner {
                     id: InputId,
                     flaws: Vec<String>,
                     properties: Vec<Statement>,
+                    /// The text of the gap that marks a perturbation's
+                    /// variant.
+                    variant_gap: String,
                 }
                 let (stated, marks) = (a.flaws(), casemarks::marks(&a));
                 let mut inputs = vec![CheckedInput {
                     id: InputId::BASE,
                     flaws: stated.clone(),
                     properties: a.properties(),
+                    variant_gap: String::new(),
                 }];
                 for v in a.variants() {
                     let mut c = CheckedInput {
                         id: v.id.clone(),
                         flaws: v.flaws.clone(),
                         properties: v.properties.clone(),
+                        variant_gap: String::new(),
                     };
                     let tr_name = v.id.name();
                     if v.id.kind() == Some(InputKind::Perturbation) {
@@ -700,9 +713,22 @@ impl Runner {
                         if declined && !v.inputs {
                             continue;
                         }
+                        // A gap that marks the variant the archive records
+                        // keeps its committed inputs, whatever the
+                        // perturbation makes now, and the run of the package
+                        // that owns it reports a decline.
+                        let mark = marks
+                            .get(&casemarks::Case {
+                                input: v.id.clone(),
+                                test: TestId::ZERO,
+                            })
+                            .filter(|_| v.inputs || declined);
+                        if let Some(m) = mark {
+                            c.variant_gap = String::from_utf8_lossy(&m.text).into_owned();
+                        }
                         let neither;
                         (c.flaws, neither) = registry::variant_flaws(&tr.gives, &tr.keeps, &stated);
-                        if !neither.is_empty() {
+                        if !neither.is_empty() && mark.is_none() {
                             let unrecorded = if declined {
                                 "The archive's declined section sits beside the variant's inputs, so it records no decline"
                             } else {
@@ -764,6 +790,7 @@ impl Runner {
                                 })
                                 .map(|m| String::from_utf8_lossy(&m.text).into_owned())
                                 .unwrap_or_default(),
+                            variant_gap: c.variant_gap.clone(),
                             stated: c.properties.clone(),
                         });
                     }

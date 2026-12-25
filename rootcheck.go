@@ -258,6 +258,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 			switch {
 			case !g.Perturbation.IsBase() && !variants[g.Perturbation]:
 				t.Errorf("%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus, g.Perturbation.Lang(), g.Perturbation.Name())
+			case g.MarksVariant():
 			case !tests[g.Test]:
 				t.Errorf("%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s.\nRegister the test, or remove the line.", rel, section, g.Line, g.Test, g.Test.Lang(), g.Test.Name(), corpus)
 			}
@@ -339,31 +340,35 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
 			continue
 		}
 		first := ""
 		if ls := kept[c]; len(ls) == 1 {
-			first = fmt.Sprintf("remove %s, which marks a case of theirs, so that strip removes them; then ", ls[0])
+			first = fmt.Sprintf("remove %s, which marks a case or a variant of theirs, so that strip removes them; then ", ls[0])
 		} else if len(ls) > 1 {
-			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
+			first = fmt.Sprintf("remove %s, which mark cases or variants of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases and variants a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
 	}
 }
 
-// compareLangs fails where two languages commit different files, in the
-// archive a, at rel, of the given name in the corpus c, for what is one in
-// every language, as langs.Compare compares them by the registries d. A
-// test of one name is one test, so each of its cases commits the same files
-// in every language. A perturbation of one name is one perturbation, so it
-// makes the same variant of each input in every language, or declines it
-// alike, with the same reason. It reports each side that differs from the
-// first side written, file by file, a file one of them commits and the
-// other doesn't among them, so a variant one language makes and another
-// declines differs. It runs in normal runs only, as the root-package check
-// does, so an update, which writes only its own language's files, never
-// fails on it.
+// compareLangs fails where two languages commit different files, in the archive
+// a, at rel, of the given name in the corpus c, for what is one in every
+// language, as langs.Compare compares them by the registries d. A test of one
+// name is one test, so each of its cases commits the same files in every
+// language. A perturbation of one name is one perturbation, so it makes the
+// same variant of each input in every language, or declines it alike, with the
+// same reason. It reports each side that differs from the first side it
+// compares, file by file, a file one of them commits and the other doesn't
+// among them, so a variant one language makes and another declines differs. It
+// compares the sides written that no gap marks, so a side a gap marks is left
+// out, and a comparison that leaves fewer than two, which the gap exempts,
+// reports none; but where a gap that marks a perturbation's variant is closed,
+// as Comparison.Closed judges it, it fails, since the variant the gap says is
+// wrong is the same as the others. It runs in normal runs only, as the
+// root-package check does, so an update, which writes only its own language's
+// files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *registry.Corpus, name string, d *registry.Declared) {
 	t.Helper()
 	addr := func(x langs.Side) archive.CaseID { return archive.NewCaseID(c.Dir, name, x.Input, x.Test) }
@@ -393,6 +398,22 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 			}
 			t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
 				rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
+		}
+		closed := cn.Closed()
+		if len(closed) == 0 {
+			continue
+		}
+		var others []string // the variants written that no gap marks
+		for _, y := range cn.Sides {
+			if y.Written && !y.Marked {
+				others = append(others, addr(y).String())
+			}
+		}
+		marks := cases.Marks(a)
+		for _, i := range closed {
+			x := cn.Sides[i]
+			m := marks[cases.Case{Input: x.Input}]
+			t.Errorf("%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed.\nRemove the line.", rel, m.Gaps, m.Line, addr(x), andList(others))
 		}
 	}
 }

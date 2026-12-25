@@ -18,8 +18,8 @@ use common::*;
 use hypercase::archive::{
     IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, Section, TestId, VIA, parse_member,
 };
-use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
 use hypercase::internal::gittest;
+use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
 use hypercase::internal::report::{ViewOptions, build_view};
 use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
@@ -517,17 +517,17 @@ fn test_langs_apart() {
     });
 }
 
-/// The name of the other language's copy of a section, `m`, that the root
+/// The name of the language `l`'s copy of a section, `m`, that the root
 /// package's update writes, where `m` is one: a section of a test of the
-/// root package's language, or of a variant its perturbation makes, in the
-/// other language. Go: inOther.
-fn in_other(m: &Member) -> Option<String> {
+/// root package's language, or of a variant its perturbation makes, in `l`.
+/// Go: inLang.
+fn in_lang(m: &Member, l: &str) -> Option<String> {
     let mut input = m.input().clone();
     let made = input.kind() == Some(InputKind::Perturbation) && input.lang() == LANG.rust;
     if made {
-        input = InputId::perturbation(input.name(), OTHER_LANG);
+        input = InputId::perturbation(input.name(), l);
     }
-    let test = TestId::new(m.test().name(), OTHER_LANG);
+    let test = TestId::new(m.test().name(), l);
     if m.top() == OUT && m.test().lang() == LANG.rust {
         Some(input.out(&test, m.path()).to_string())
     } else if m.top() == VIA && m.test().lang() == LANG.rust {
@@ -547,18 +547,26 @@ fn in_other(m: &Member) -> Option<String> {
 /// the other language's sections: a copy, in the other language, of each
 /// section the root package's update wrote. Go: mirror.
 fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
+    mirror_as(s, OTHER_LANG, "the other language", dir, corpus);
+}
+
+/// [`mirror`] in the language `l`, which `who` names in the steps: it gives
+/// `dir` `l`'s harness, whose test files and update are the other
+/// language's, and each archive of the corpus in `corpus` a copy, in `l`,
+/// of each section the root package's update wrote. Go: mirrorAs.
+fn mirror_as(s: &mut Sandbox, l: &str, who: &str, dir: &str, corpus: &str) {
     let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
     g.test_files = patterns(TEST_FILES.go);
     g.update.command = other_update();
     s.write(
         &format!("{dir}/{OTHER_TEST_FILE}"),
         b"// The other language's harness.\n",
-        "the test file of the other language's harness",
+        &format!("the test file of {who}'s harness"),
     );
     s.write(
-        &registry_of(OTHER_LANG, dir),
+        &registry_of(l, dir),
         &g.marshal(),
-        "the registry the other language's update writes for its harness",
+        &format!("the registry {who}'s update writes for its harness"),
     );
     let mut names: Vec<String> = std::fs::read_dir(s.path(corpus))
         .unwrap_or_else(|err| panic!("{err}"))
@@ -573,12 +581,12 @@ fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
     for name in names {
         s.edit(
             &format!("{corpus}/{name}"),
-            "the other language's sections, a copy of the root package's language's",
+            &format!("{who}'s sections, a copy of the root package's language's"),
             |a| {
                 let mut copies = Vec::new();
                 for sec in &a.sections {
                     let m = parse_member(&sec.name).unwrap_or_else(|err| panic!("{err}"));
-                    if let Some(name) = in_other(&m) {
+                    if let Some(name) = in_lang(&m, l) {
                         copies.push(Section {
                             name,
                             data: sec.data.clone(),
@@ -593,25 +601,32 @@ fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
 }
 
 /// A test of one name in two languages is one test, so each of its cases
-/// commits the same files in both, as the root-package check of each
-/// language compares them. With the other language's harness registering
-/// what the root package does, and each archive committing the other
-/// language's sections as a copy of this one's, a normal run passes. The
-/// other language's echo described otherwise is refused. A file of the
-/// other language's case of a base, or of a hand-written variant, that
-/// differs from this one's fails the normal run, which names both cases,
-/// each file, and each language's update; an update passes, since the
-/// other language's update writes its files. A case a gap marks, in either
-/// language, isn't compared. A perturbation of one name in two languages
-/// is one perturbation: a file of the other language's case on the variant
-/// its upper makes that differs from this one's on the variant this
-/// language's upper makes fails the normal run, until a gap marks it. A
-/// file that one language's case commits and the other's doesn't fails the
-/// normal run. So does a variant of the other language's upper whose in/
-/// tree differs from this one's, and a variant this language's looped makes
-/// that the other language's looped declines. A variant a language's update
-/// hasn't written isn't compared: the run of the language whose variant it
-/// is fails on it, and names its update. Go: TestLangsCompared.
+/// commits the same files in both, as the root-package check of each language
+/// compares them. With the other language's harness registering what the root
+/// package does, and each archive committing the other language's sections as a
+/// copy of this one's, a normal run passes. The other language's echo described
+/// otherwise is refused. A file of the other language's case of a base, or of a
+/// hand-written variant, that differs from this one's fails the normal run,
+/// which names both cases, each file, and each language's update; an update
+/// passes, since the other language's update writes its files. A case a gap
+/// marks, in either language, isn't compared. A perturbation of one name in two
+/// languages is one perturbation: a file of the other language's case on the
+/// variant its upper makes that differs from this one's on the variant this
+/// language's upper makes fails the normal run, until a gap marks it. A file
+/// that one language's case commits and the other's doesn't fails the normal
+/// run. So does a variant of the other language's upper whose in/ tree differs
+/// from this one's, and a variant this language's looped makes that the other
+/// language's looped declines, until a gap marks the other language's variant.
+/// A variant a gap marks isn't compared, nor are the cases on it, but where it
+/// is the same as the variants no gap marks, the gap is closed, and the normal
+/// run fails; another marked variant closes no gap, so two languages may mark
+/// the same variant. A variant a language's update hasn't written isn't
+/// compared: the run of the language whose variant it is fails on it, and names
+/// its update. A gap that marks a variant the archive doesn't record, none of
+/// whose in/, delete and declined sections it commits, marks nothing, as the
+/// run judges it: where the variant's cases' sections stay, the run fails on
+/// the variant, which isn't written, and the root-package check compares it, as
+/// it compares a variant no gap marks. Go: TestLangsCompared.
 #[test]
 fn test_langs_compared() {
     run("TestLangsCompared", || {
@@ -768,6 +783,52 @@ fn test_langs_compared() {
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
+        s.edit(
+            TWICE,
+            "the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant",
+            |a| {
+                set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n")(a);
+                set("perturbation/upper/go/out/echo/go/values.txt", "A1 SEVEN\n")(a);
+                insert(
+                    "gaps",
+                    "perturbation/upper/go * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n",
+                    "out/",
+                )(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "the other language's upper makes this one's do/out/values.txt again, and the gap stays",
+            set("perturbation/upper/go/in/do/out/values.txt", "A1 SIX\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/go, which is the same variant as script/twice/perturbation/upper/rust: the gap is closed.\nRemove the line."],
+        );
+        s.lacks(&r, &["commit different files"]);
+        s.edit(
+            TWICE,
+            "a gap marks this language's upper variant too, which is the same as the other's",
+            set(
+                "gaps",
+                "perturbation/upper/rust * This language's upper makes A1 SIX, as the other's does. Waits on sheets#12.\nperturbation/upper/go * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n",
+            ),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "the gap is gone, and the other language's echo prints A1 SIX again",
+            |a| {
+                drop_sections("gaps")(a);
+                set("perturbation/upper/go/out/echo/go/values.txt", "A1 SIX\n")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
         let made = s.read(TWICE);
         s.edit(
             TWICE,
@@ -793,6 +854,18 @@ fn test_langs_compared() {
             &r,
             &["testdata/script/twice.txtar: script/twice/perturbation/looped/rust and script/twice/perturbation/looped/go are different variants.\nperturbation/looped/go/declined is committed, and perturbation/looped/rust/declined isn't.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\n"],
         );
+        s.edit(
+            TWICE,
+            "a gap marks the other language's looped variant",
+            insert(
+                "gaps",
+                "perturbation/looped/go * The other language's looped declines the base. Waits on sheets#11.\n",
+                "out/",
+            ),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.lacks(&r, &["different variants"]);
         s.write(
             TWICE,
             &made,
@@ -818,6 +891,33 @@ fn test_langs_compared() {
             TWICE,
             &made,
             "this language's looped variant, written again",
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay",
+            |a| {
+                insert(
+                    "gaps",
+                    "perturbation/looped/rust * This language's looped adds do/error. Waits on sheets#11.\n",
+                    "out/",
+                )(a);
+                drop_sections("perturbation/looped/rust/in/")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[
+                "testdata/script/twice.txtar: script/twice/perturbation/looped/rust and script/twice/perturbation/looped/go are different variants.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\nperturbation/looped/go/in/resolve/error is committed, and perturbation/looped/rust/in/resolve/error isn't.\n",
+                "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\n",
+            ],
+        );
+        s.write(
+            TWICE,
+            &made,
+            "this language's looped variant, written again, and its gap gone",
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
@@ -855,10 +955,126 @@ fn test_langs_compared_products() {
     });
 }
 
+/// Where three languages run a test of one name, and list a perturbation
+/// of one name, a gap that marks one language's case, or its variant,
+/// leaves that side out, and the root-package check compares the other two.
+/// With the other language's harness and zig's each registering what the
+/// root package does, and each archive committing their sections as a copy
+/// of this one's, a normal run passes. Where a gap marks the other
+/// language's case of the base, and zig's echo prints another value, the
+/// normal run fails on this language's case and zig's, and the view shows
+/// the base's cases differ, the other language's left out. Where a gap
+/// marks the other language's variant of upper instead, and zig's upper
+/// makes another do/out/values.txt, the normal run fails on this language's
+/// variant and zig's, and the view shows the cases on the variants agree,
+/// the other language's left out by its variant's gap. Go:
+/// TestLangsMarkedOfThree.
+#[test]
+fn test_langs_marked_of_three() {
+    run("TestLangsMarkedOfThree", || {
+        const ZIG: &str = "zig";
+        let mut s = sandbox("TestLangsMarkedOfThree", "perturbations");
+        const TWICE: &str = "testdata/script/twice.txtar";
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        mirror(&mut s, "r", "testdata/script");
+        mirror_as(&mut s, ZIG, ZIG, "z", "testdata/script");
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        const BASE: &str = "script/twice script/twice script/twice";
+        const LOOPED: &str = "script/twice/perturbation/looped/rust script/twice/perturbation/looped/go script/twice/perturbation/looped/zig";
+        const UPPER: &str = "script/twice/perturbation/upper/rust script/twice/perturbation/upper/go script/twice/perturbation/upper/zig";
+        // want checks the inputs of twice, the archive the test changes.
+        let want = |s: &mut Sandbox, lines: &[String]| {
+            let mut got = viewed(s, "echo");
+            got.retain(|l| l.starts_with("script/twice"));
+            if got != lines {
+                s.error(format!(
+                    "hypercase view's built-in cross-check echo has the inputs of twice\n{}\nwant\n{}",
+                    got.join("\n"),
+                    lines.join("\n")
+                ));
+            }
+        };
+        want(
+            &mut s,
+            &[
+                format!("{BASE} agrees"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees"),
+            ],
+        );
+
+        let updates = format!(
+            "rust's is {FIXTURE_UPDATE}=1 {} at the repository's top, and zig's is {} at the repository's top.",
+            TEST_COMMAND.rust,
+            other_update()
+        );
+        s.edit(
+            TWICE,
+            "a gap marks the other language's case of the base, and zig's echo prints another value",
+            |a| {
+                insert(
+                    "gaps",
+                    "echo/go The other language's echo prints a1 six. Waits on sheets#9.\n",
+                    "out/",
+                )(a);
+                set("out/echo/zig/values.txt", "a1 seven\n")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "testdata/script/twice.txtar: script/twice#echo/rust and script/twice#echo/zig commit different files.\nout/echo/rust/values.txt and out/echo/zig/values.txt differ (-rust +zig):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {updates}"
+            )],
+        );
+        want(
+            &mut s,
+            &[
+                format!("{BASE} differs values.txt marked echo/go"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees"),
+            ],
+        );
+
+        s.edit(
+            TWICE,
+            "zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt",
+            |a| {
+                set("out/echo/zig/values.txt", "a1 six\n")(a);
+                set(
+                    "gaps",
+                    "perturbation/upper/go * The other language's upper makes A1 SIX. Waits on sheets#12.\n",
+                )(a);
+                set("perturbation/upper/zig/in/do/out/values.txt", "A1 SEVEN\n")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "testdata/script/twice.txtar: script/twice/perturbation/upper/rust and script/twice/perturbation/upper/zig are different variants.\nperturbation/upper/rust/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-rust +zig):\n- A1 SIX\n+ A1 SEVEN\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {updates}"
+            )],
+        );
+        want(
+            &mut s,
+            &[
+                format!("{BASE} agrees"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees marked echo/go by its variant echo/go"),
+            ],
+        );
+        s.done();
+    });
+}
+
 /// The inputs of the cross-check hypercase view shows built in for the test
 /// `name`, as the view of the sandbox's working tree has them, each a line
 /// of its inputs, its standing, and its detail and its product's files that
-/// differ, which it notes in the transcript. The first time, it makes the
+/// differ, then the tests whose case a gap marks, which it leaves out, and
+/// those of them whose variant's gap marks them, which it notes in the
+/// transcript. The first time, it makes the
 /// sandbox a git repository, which the view reads. Go: viewed.
 fn viewed(s: &mut Sandbox, name: &str) -> Vec<String> {
     if !s.exists(".git/HEAD") {
@@ -871,7 +1087,11 @@ fn viewed(s: &mut Sandbox, name: &str) -> Vec<String> {
     })
     .unwrap_or_else(|err| panic!("hypercase view of the sandbox: {err}"));
     let mut out = Vec::new();
-    for cl in m.cross_checks.iter().filter(|c| c.built_in && c.name == name) {
+    for cl in m
+        .cross_checks
+        .iter()
+        .filter(|c| c.built_in && c.name == name)
+    {
         for g in &cl.groups {
             for input in &g.inputs {
                 let files: Vec<&str> = input
@@ -880,13 +1100,21 @@ fn viewed(s: &mut Sandbox, name: &str) -> Vec<String> {
                     .chain(&input.product)
                     .map(String::as_str)
                     .collect();
-                let line = format!(
+                let mut line = format!(
                     "{} {} {}",
                     input.inputs.join(" "),
                     input.standing,
                     files.join(", ")
-                );
-                out.push(line.trim().to_owned());
+                )
+                .trim()
+                .to_owned();
+                if !input.marked.is_empty() {
+                    line += &format!(" marked {}", input.marked.join(", "));
+                }
+                if !input.by_variant.is_empty() {
+                    line += &format!(" by its variant {}", input.by_variant.join(", "));
+                }
+                out.push(line);
             }
         }
     }

@@ -200,18 +200,20 @@ func Root(dir string) Option {
 // every package's registry and every archive under the root, and reports
 // what no test owns.
 //
-// It also compares the files of the languages whose tests run over the
-// corpus root. A test of one name is one test, which each language runs,
-// so each of its cases commits the same files in every language: its case
-// on the base, and on each hand-written variant, and on the variants of a
-// perturbation of one name, each language's case on the variant its own
-// perturbation makes. A perturbation of one name is one perturbation, so
-// each language's variant of an input has the same in/ tree and delete
-// section, or the same declined section, and a variant that one language
-// makes and another declines differs. A case that commits no file, or a
-// variant no section, as one whose language's update hasn't written it
-// yet, isn't compared, nor is a case a gap marks in any language. No gap
-// marks a variant.
+// It also compares the files of the languages whose tests run over the corpus
+// root. A test of one name is one test, which each language runs, so each of
+// its cases commits the same files in every language: its case on the base, and
+// on each hand-written variant, and on the variants of a perturbation of one
+// name, each language's case on the variant its own perturbation makes. A
+// perturbation of one name is one perturbation, so each language's variant of
+// an input has the same in/ tree and delete section, or the same declined
+// section, and a variant that one language makes and another declines differs.
+// A case that commits no file, or a variant no section, as one whose language's
+// update hasn't written it yet, isn't compared, nor is a case a gap marks, nor
+// a variant a gap marks and the cases on it, which the gap says are wrong: the
+// check compares the others with each other, where at least two remain. Where
+// the variants that commit sections and that no gap marks, of one at least, are
+// each the same as a marked one, the gap is closed, and the check fails.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootPackage {

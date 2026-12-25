@@ -14,6 +14,7 @@ use crate::archive::{
     InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
 };
 use crate::internal::cases::{self, Case};
+use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{
     self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, RootCheckError, SetError,
@@ -201,6 +202,13 @@ pub(super) struct InputAt {
     pub(super) path: String,
     pub(super) description: Vec<u8>,
     pub(super) flaws: Vec<Stated>,
+    /// The text of the gap that marks the input itself, a perturbation's
+    /// variant, or empty where none does. `gap_closed` and `gap_unrecorded`
+    /// are how the run judges it, as [`Snapshot::judge_variant_gaps`] sets
+    /// them.
+    pub(super) gap: Vec<u8>,
+    pub(super) gap_closed: bool,
+    pub(super) gap_unrecorded: bool,
 }
 
 /// A flaw an input states. `how` is empty for one its own section states,
@@ -853,7 +861,7 @@ pub(super) fn load(
                     err,
                 )
             })?;
-            s.add_archive(corpus, &input.name, &input.path, &data)
+            s.add_archive(&d, corpus, &input.name, &input.path, &data)
                 .map_err(|err| {
                     jenny::Error::wrap(format!("{} at {}: {err}", input.path, rev.name), err)
                 })?;
@@ -879,6 +887,8 @@ struct ArchiveState {
     with_sections: BTreeSet<InputKey>,
     /// The archive's cases, in the order found. Go: inArchive.
     in_archive: Vec<CaseKey>,
+    /// The variants a gap marks.
+    marking: Vec<InputKey>,
     /// The sections the loader leaves out, until the cases with no outcome
     /// file are gone, when the snapshot takes them.
     dropped: BTreeSet<String>,
@@ -895,6 +905,9 @@ impl Snapshot {
             path: st.path.clone(),
             description: Vec::new(),
             flaws: Vec::new(),
+            gap: Vec::new(),
+            gap_closed: false,
+            gap_unrecorded: false,
         })
     }
 
@@ -930,22 +943,23 @@ impl Snapshot {
         self.cases.entry(ck.clone()).or_insert_with(CaseAt::empty)
     }
 
-    /// Reads the inputs and cases of the archive at `p`. It places each
-    /// section by its name: an input's in/ sections and its other
-    /// hand-written sections, and a perturbation's in/ and delete, belong
-    /// to the input, its `out/<test>/<lang>/` sections to its cases, and
-    /// its `via/<converter>/<lang>/` sections, a file converter's product,
-    /// to the converter's case. A perturbation's declined section says why
-    /// the perturbation declines the base, and it places it in no input:
-    /// the report doesn't show it, and the section is a problem only where
-    /// no corpus type lists the perturbation and the archive has no other
-    /// section of its variant. A section it can't place is a problem, and
-    /// so is a case with no outcome file, which doesn't exist. It reads
-    /// what an input states and what a case's outcome is with the archive
-    /// module's parsers, and fails on a section of those it can't read. Go:
-    /// snapshot.addArchive.
+    /// Reads the inputs and cases of the archive at `p`. It places each section
+    /// by its name: an input's in/ sections and its other hand-written
+    /// sections, and a perturbation's in/ and delete, belong to the input, its
+    /// `out/<test>/<lang>/` sections to its cases, and its
+    /// `via/<converter>/<lang>/` sections, a file converter's product, to the
+    /// converter's case. A perturbation's declined section says why the
+    /// perturbation declines the base, and it places it in no input: the report
+    /// doesn't show it, and the section is a problem only where no corpus type
+    /// lists the perturbation and the archive has no other section of its
+    /// variant. A section it can't place is a problem, and so is a case with no
+    /// outcome file, which doesn't exist. It reads what an input states and
+    /// what a case's outcome is with the archive module's parsers, and fails on
+    /// a section of those it can't read. It judges the gaps that mark its
+    /// perturbations' variants by the registries `d`. Go: snapshot.addArchive.
     fn add_archive(
         &mut self,
+        d: &registry::Declared,
         corpus: &str,
         name: &str,
         p: &str,
@@ -959,6 +973,9 @@ impl Snapshot {
                 path: p.to_owned(),
                 description: trim_space(&a.comment).to_vec(),
                 flaws: Vec::new(),
+                gap: Vec::new(),
+                gap_closed: false,
+                gap_unrecorded: false,
             },
         );
         let mut st = ArchiveState {
@@ -1101,6 +1118,31 @@ impl Snapshot {
                         continue;
                     }
                     let r#where = format!("{p}, {}, line {}", sec.name, g.line);
+                    if g.marks_variant() {
+                        // The line marks the perturbation's variant itself,
+                        // which is shown even where it has no sections.
+                        let vk = InputKey {
+                            corpus: corpus.to_owned(),
+                            archive: name.to_owned(),
+                            input: g.perturbation.clone(),
+                        };
+                        self.input_of(&mut st, &vk).gap = g.text;
+                        st.marking.push(vk.clone());
+                        if !self
+                            .perturbations
+                            .get(corpus)
+                            .is_some_and(|t| t.contains_key(&g.perturbation))
+                        {
+                            let msg = format!(
+                                "the line names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
+                                vk.input,
+                                g.perturbation.lang(),
+                                g.perturbation.name()
+                            );
+                            self.problem(&r#where, msg);
+                        }
+                        continue;
+                    }
                     let mut ck = CaseKey {
                         c: k.clone(),
                         test: g.test.clone(),
@@ -1238,8 +1280,51 @@ impl Snapshot {
                 .flaws
                 .extend(stated);
         }
+        self.judge_variant_gaps(d, corpus, name, &a, &st.marking);
         self.archives.insert(akey, a);
         Ok(())
+    }
+
+    /// Judges each gap of the archive `a`, `name` in the corpus, that marks
+    /// a perturbation's variant itself, one of `marking`, as the run judges
+    /// it, by the registries `d`. The gap is unrecorded where the archive
+    /// records none of the variant, as [`langs::variant_files`] reads it, so
+    /// the update writes the variant as though no gap marked it. It is
+    /// closed where the root-package check judges it closed, as
+    /// [`langs::Comparison::closed`] does. Go: judgeVariantGaps.
+    fn judge_variant_gaps(
+        &mut self,
+        d: &registry::Declared,
+        corpus: &str,
+        name: &str,
+        a: &Archive,
+        marking: &[InputKey],
+    ) {
+        for k in marking {
+            let input = self.inputs.get_mut(k).expect("a variant a gap marks");
+            input.gap_unrecorded = langs::variant_files(a, &k.input).is_empty();
+        }
+        let Some(c) = d
+            .corpora
+            .iter()
+            .find(|c| c.dir == corpus)
+            .filter(|_| !marking.is_empty())
+        else {
+            return;
+        };
+        for cn in langs::compare(d, c, a) {
+            for at in cn.closed() {
+                let k = InputKey {
+                    corpus: corpus.to_owned(),
+                    archive: name.to_owned(),
+                    input: cn.sides[at].input.clone(),
+                };
+                self.inputs
+                    .get_mut(&k)
+                    .expect("a variant a gap marks")
+                    .gap_closed = true;
+            }
+        }
     }
 
     /// Records the cases of an archive's hand-written variants that the

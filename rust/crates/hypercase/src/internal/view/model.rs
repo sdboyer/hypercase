@@ -231,13 +231,15 @@ pub struct CrossCheckInput {
     /// cases there are; `unpaired`, where some tests have a case and others
     /// have none, and, for a built-in cross-check, the cases there are
     /// commit the same files; or, for a built-in cross-check, `exempt`,
-    /// where a gap marks a test's case, which says that language's files
-    /// are wrong, so it compares none.
+    /// where gaps leave fewer than two cases to compare. A built-in
+    /// cross-check leaves out each case a gap marks, or whose variant a gap
+    /// marks, which says that language's files are wrong, and gives the
+    /// standing of the cases no gap marks.
     pub standing: String,
     /// The files that differ, by path under `out/<test>/<lang>/`, for an
     /// input that differs; the tests with no case, for one that is
-    /// unpaired; and the tests whose case a gap marks, for one that is
-    /// exempt. It is empty for one that agrees.
+    /// unpaired; and the tests whose case a gap marks, or whose case's
+    /// variant, for one that is exempt. It is empty for one that agrees.
     pub detail: Vec<String>,
     /// The files of a file converter's product that differ, by path under
     /// `via/<test>/<lang>/`, for an input of a built-in cross-check that
@@ -247,6 +249,14 @@ pub struct CrossCheckInput {
     /// for an input of a built-in cross-check that differs among the cases
     /// there are, and empty otherwise.
     pub unwritten: Vec<String>,
+    /// The tests whose case a gap marks, or whose case's variant, which the
+    /// comparison leaves out, for an input of a built-in cross-check that
+    /// isn't exempt, and empty otherwise.
+    pub marked: Vec<String>,
+    /// The tests, of those a gap marks, in `detail` or `marked`, whose
+    /// case's variant a gap marks, a perturbation's variant, and no gap
+    /// marks the case.
+    pub by_variant: Vec<String>,
 }
 
 /// A registered flaw, and the packages that register it. No package owns a
@@ -496,17 +506,24 @@ pub struct VariantPair {
     pub inputs: Vec<String>,
     /// `agrees`, where every language's update has written its variant and
     /// the variants are alike; `differs`, where some section is not the
-    /// same in all the variants written; or `unpaired`, where some are
-    /// written and others aren't, and those written are alike.
+    /// same in all the variants written; `unpaired`, where some are written
+    /// and others aren't, and those written are alike; or `exempt`, where
+    /// gaps leave fewer than two variants to compare. A pair leaves out each
+    /// variant a gap marks, which says that language's variant is wrong, and
+    /// gives the standing of the variants no gap marks.
     pub standing: String,
     /// The sections that differ, by name under
     /// `perturbation/<name>/<lang>/`, `in/<path>`, `delete` or `declined`,
-    /// for a pair that differs, and the variants not written, for one that
-    /// is unpaired. It is empty for one that agrees.
+    /// for a pair that differs; the variants not written, for one that is
+    /// unpaired; and the variants a gap marks, for one that is exempt. It is
+    /// empty for one that agrees.
     pub detail: Vec<String>,
     /// The variants not written, for a pair that differs among those
     /// written, and empty otherwise.
     pub unwritten: Vec<String>,
+    /// The variants a gap marks, which the pair leaves out, for a pair that
+    /// isn't exempt, and empty otherwise.
+    pub marked: Vec<String>,
 }
 
 /// One of a corpus type's perturbations, as the registries of one language
@@ -555,6 +572,21 @@ pub struct Row {
     pub name: String,
     pub description: Text,
     pub flaws: Vec<Stated>,
+    /// The text of the gap that marks a perturbation's variant itself, and
+    /// empty for an input no gap marks. `gap_closed` records that the
+    /// perturbation's variants in the other languages that commit sections
+    /// and that no gap marks, of one at least, are the same as it: a gap
+    /// that is closed, which the root-package check fails until the gap is
+    /// removed. `gap_unrecorded` records that the archive has none of the
+    /// variant's in/, delete and declined sections, so the update writes the
+    /// variant as though no gap marked it. A gap that is neither is a known
+    /// gap.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap: Text,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap_closed: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap_unrecorded: bool,
     /// In the corpus's order of tests.
     pub cases: Vec<Case>,
     /// The stages of its cases' paths, as [`Model::add_stages`] makes them.

@@ -877,6 +877,11 @@ fn test_archive_form() {
             r#"gaps, line 1: the line names perturbation/t/go, then "Waits.", which is not a test: one is written <name>/<lang>"#,
         ),
         (
+            "a perturbation's gap with no text",
+            "-- gaps --\nperturbation/t/go *\n",
+            "gaps, line 1: the line names perturbation/t/go * and has no text",
+        ),
+        (
             "a perturbation's line in a variant's gaps",
             "-- variant/v/gaps --\nperturbation/t/go calc/go Waits.\n",
             "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own cases",

@@ -1687,6 +1687,139 @@ func TestSharedGapSince(t *testing.T) {
 	}
 }
 
+// TestVariantGapWord: a gap that marks a perturbation's variant itself
+// shows on the variant's row header as the words known gap, whose title
+// gives the gap's text, and on no other row's header.
+func TestVariantGapWord(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gap = "looped puts A1 on a cycle of its own. Waits on sheets#3."
+	if !strings.Contains(string(data), "\n-- gaps --\n") {
+		t.Fatalf("%s has no gaps section, which the test adds a line to", archive)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go * "+gap+"\n", 1)})
+	page, m := serve(t, g, "")
+	ctx := tab(t)
+	k, _ := json.Marshal(rowOf(t, m, "sheet/negative").Archive)
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	got := eval[[][]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .fw.gap')].map(e => [e.closest('th').querySelector('.vname').textContent, e.innerText, e.title])`)
+	if want := [][]string{{"perturbation looped/go", "KNOWN GAP", "a gap marks the variant: " + gap}}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("the row headers that give a known gap are %q, want %q", got, want)
+	}
+}
+
+// TestVariantGapStates: a known gap that marks a perturbation's variant
+// itself counts once among the known gaps the page's header gives, apart
+// from the hypercases' cases, and is an item of the known gaps' list,
+// under the issue it names, with no test, whose disclosure shows the gap's
+// text. Where its row says the gap is closed, the variant's header says
+// closed gap, and the gap is an item of the closed gaps' list, and no
+// known gap; where its row says the archive doesn't record the variant,
+// the header says unrecorded gap, and the gap is in neither list.
+func TestVariantGapStates(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gap = "looped puts A1 on a cycle of its own. Waits on sheets#3."
+	if !strings.Contains(string(data), "\n-- gaps --\n") {
+		t.Fatalf("%s has no gaps section, which the test adds a line to", archive)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go * "+gap+"\n", 1)})
+	_, m := serve(t, g, "")
+	const looped = "sheet/negative/perturbation/looped/go"
+	var row *view.Row
+	for ci := range m.Corpora {
+		for ri := range m.Corpora[ci].Rows {
+			if m.Corpora[ci].Rows[ri].Input == looped {
+				row = &m.Corpora[ci].Rows[ri]
+			}
+		}
+	}
+	if row == nil || row.Gap == nil || row.GapClosed || row.GapUnrecorded {
+		t.Fatalf("the model's row of %s is %+v, and the test needs one a known gap marks", looped, row)
+	}
+	cases := 0
+	for _, gr := range m.Matrix.Rows {
+		for _, in := range gr.Inputs {
+			for _, h := range in.Hypercases {
+				if h.Unreached == "" {
+					cases += h.Gaps
+				}
+			}
+		}
+	}
+	// item returns the key of the variant's item in a to-do list, or "".
+	item := func(kind string) string {
+		for _, l := range m.Todo.Lists {
+			for _, gr := range l.Groups {
+				for _, c := range gr.Cases {
+					if l.Kind == kind && c.Input == looped && c.Test == "" {
+						return c.Key
+					}
+				}
+			}
+		}
+		return ""
+	}
+	ctx := tab(t)
+	k, _ := json.Marshal(row.Archive)
+	for _, tt := range []struct {
+		name               string
+		closed, unrecorded bool
+		word, list         string
+		known              int
+	}{
+		{"known", false, false, "KNOWN GAP", view.TodoGaps, cases + 1},
+		{"closed", true, false, "CLOSED GAP", view.TodoClosed, cases},
+		{"unrecorded", false, true, "UNRECORDED GAP", "", cases},
+	} {
+		row.GapClosed, row.GapUnrecorded = tt.closed, tt.unrecorded
+		m.AddTodo()
+		page := servePage(t, m)
+		do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+		words := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vname')?.textContent === 'perturbation looped/go').map(th => [...th.querySelectorAll('.fw[title^="a gap marks the variant"]')].map(e => e.innerText).join(' '))`)
+		if want := []string{tt.word}; !slices.Equal(words, want) {
+			t.Errorf("%s: the variant's header says %q, want %q", tt.name, words, want)
+		}
+		stat := eval[string](t, ctx, `document.querySelector('#top .stat').textContent`)
+		if want := fmt.Sprintf("%d known gap", tt.known); !strings.Contains(stat, want) {
+			t.Errorf("%s: the header says %q, want it to give %s", tt.name, stat, want)
+		}
+		for _, kind := range []string{view.TodoGaps, view.TodoClosed} {
+			if key := item(kind); (key != "") != (kind == tt.list) {
+				t.Errorf("%s: the variant's item in the list %s is %q", tt.name, kind, key)
+			}
+		}
+		if tt.list == "" {
+			continue
+		}
+		disc := `#tl-` + tt.list + ` button.tdisc[data-tp="` + item(tt.list) + `"]`
+		do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(disc)))
+		got := eval[[]string](t, ctx, `(() => {
+			const it = document.querySelector(`+jsString(disc)+`).closest('.it');
+			let h = it.previousElementSibling;
+			while (h && !h.classList.contains('tgh')) h = h.previousElementSibling;
+			return [it.querySelector('.c-v').innerText, it.querySelector('.c-t').innerText, it.nextElementSibling.innerText, h ? h.textContent : ''];
+		})()`)
+		group := ""
+		if tt.list == view.TodoGaps {
+			group = "sheets#3"
+		}
+		if len(got) != 4 || got[0] != "PERTURBATION looped" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
+			t.Errorf("%s: the variant's item shows %q, want the variant, no test, the gap's text %q and the group %q", tt.name, got, gap, group)
+		}
+	}
+}
+
 // legendGroup is a group of the legend, as the page shows it: its title,
 // and each entry's term, where it has one, and words.
 type legendGroup struct {
@@ -2116,11 +2249,11 @@ func TestCrossCheckGroups(t *testing.T) {
 		Tests: []string{"*-twin", "*"}, Files: []string{},
 		Groups: []view.CrossCheckGroup{
 			{Tests: []string{calc, parse}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/divide", "sheet/divide"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/divide", "sheet/divide"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}},
 			{Tests: []string{format, resolve}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}},
 		},
 	}}
@@ -2244,18 +2377,18 @@ func TestCrossCheckSigns(t *testing.T) {
 			Name: "same", Description: view.Text{{Text: "calc and evaluate commit the same files."}}, Package: "step11",
 			Tests: []string{"evaluate", "calc"}, Files: []string{},
 			Groups: []view.CrossCheckGroup{{Tests: []string{evaluate, calc}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/blank", "sheet/blank"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/divide", "sheet/divide"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{looped, looped}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/loop", "sheet/loop"}, Standing: "unpaired", Detail: []string{evaluate}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/blank", "sheet/blank"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/divide", "sheet/divide"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{looped, looped}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/loop", "sheet/loop"}, Standing: "unpaired", Detail: []string{evaluate}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}}},
 		},
 		{
 			Name: "also", Description: view.Text{{Text: "calc, format and resolve print the same values."}}, Package: "step11",
 			Tests: []string{"calc", "format", "resolve"}, Files: []string{"values.txt"},
 			Groups: []view.CrossCheckGroup{{Tests: []string{calc, format, resolve}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/divide", "sheet/divide", "sheet/divide"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/prices", "sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/divide", "sheet/divide", "sheet/divide"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/prices", "sheet/prices", "sheet/prices"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}}},
 		},
 	}
@@ -2785,7 +2918,7 @@ func TestBuiltInCrossCheck(t *testing.T) {
 
 	// The built-in cross-check's popover, and a registered one's beside
 	// it.
-	const lead = "hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, except where a gap marks a language’s case."
+	const lead = "hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks."
 	for _, tt := range []struct {
 		test string
 		n    int
@@ -2980,7 +3113,7 @@ func TestBuiltInCrossCheckSince(t *testing.T) {
 		t.Errorf("with the tests with no change folded away, and the pointer over evaluate/go's entry of prices, the page outlines %q, want %q", got, want)
 	}
 	if got, want := x.pop(evalGo, 1), []string{"evaluate cross-check built in",
-		"hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, except where a gap marks a language’s case.",
+		"hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks.",
 		"tests: evaluate/go, evaluate/rust", "compares: every file", "inputs: = 8 agrees · ≠ 1 differs · ? 0 unpaired · 0 exempt",
 		"differs", "≠ sheet/prices in table.txtevaluate/go evaluate/rust"}; !slices.Equal(got, want) {
 		t.Errorf("with the tests with no change folded away, evaluate's built-in cross-check's popover says\n%q\nwant\n%q", got, want)
@@ -3095,6 +3228,175 @@ func TestVariantPairs(t *testing.T) {
 	sameRust, differsRust := "perturbation looped/rust = "+same+"looped/go", "perturbation looped/rust ≠ "+differs+"looped/go in in/sheet/table.txt"
 	if got, want := x.pairs(), []string{sameRust, sameRust, differsRust, sameRust}; !slices.Equal(got, want) {
 		t.Errorf("in align mode, the signs of the looped/rust of loop, negative, prices and twice are\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestVariantPairExempt: where Go's looped makes negative's
+// sheet/table.txt otherwise than Rust's, and a gap marks Go's variant, as
+// a line perturbation/looped/go * added to negative's gaps does, the gap
+// exempts the variants' pair, which the root-package check then doesn't
+// compare. The header of each variant's row has no sign, though the
+// variants differ, but the words not compared, titled with the variant the
+// gap marks, and the marked one's header says known gap too. Prices's
+// variants, which no gap marks, keep their =, and the legend says what not
+// compared means. The gap exempts the cases on the two variants from
+// evaluate's built-in cross-check too: the line of each case's modal, and
+// the cross-check's popover, say the gap marks the variant of Go's case,
+// which has no gap of its own.
+func TestVariantPairExempt(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsNegative)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps, _ := archive.Parse(data).Section(archive.Gaps)
+	rewrite(t, g, langsNegative, map[string]string{
+		archive.Gaps: string(gaps) + "perturbation/looped/go * looped's variant of negative is wrong. Waits on sheets#3.\n",
+		archive.PerturbationID("looped", lang.Go).In("sheet/table.txt").String(): "A1 =A1+1\n",
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative, langsPrices}}))
+	const (
+		lead = "a perturbation of one name makes the same variant in every language, but a gap marks "
+		same = "a perturbation of one name makes the same variant in every language: the same variant as "
+	)
+	if got, want := x.pairs(), []string{
+		"perturbation looped/go not compared " + lead + "it, which says it is wrong, so it isn’t compared",
+		"perturbation looped/rust not compared " + lead + "looped/go, which says that variant is wrong, so the variants aren’t compared",
+		"perturbation looped/go = " + same + "looped/rust",
+		"perturbation looped/rust = " + same + "looped/go",
+	}; !slices.Equal(got, want) {
+		t.Errorf("where a gap marks negative's looped/go, the signs of negative's and prices's variants are\n%q\nwant\n%q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vp') && th.querySelector('.vp').textContent === 'not compared').map(th => [...th.querySelectorAll('.fw')].map(f => f.textContent).join(', '))`),
+		[]string{"perturbation, not compared, known gap", "perturbation, not compared"}; !slices.Equal(got, want) {
+		t.Errorf("the words in the headers of negative's variants are %q, want %q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s variant’s name').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
+		[]string{"=agrees the same variant as the one the perturbation of its name makes in each other language", "≠differs some section differs from another language’s variant", "?unpaired some language’s variant isn’t written", "not comparedexempt a gap marks the variant, which says it is wrong, or gaps leave it no other variant to be compared with, so it isn’t compared"}; !slices.Equal(got, want) {
+		t.Errorf("the legend says of the variants' signs %q, want %q", got, want)
+	}
+	evalGo, evalRust := goTest("evaluate"), rustTest("evaluate")
+	looped := func(l string) string { return "sheet/negative/" + archive.PerturbationID("looped", l).String() }
+	if got, want := x.pop(evalGo, 1), "sheet/negative/perturbation/looped/go and sheet/negative/perturbation/looped/rust a gap marks the variant of the case under "+evalGo; !slices.Contains(got, want) {
+		t.Errorf("the built-in cross-check's popover says %q, want the item %q", got, want)
+	}
+	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+	builtIn := func() []string {
+		return slices.DeleteFunc(x.crossCheckLines(), func(l string) bool { return !strings.HasPrefix(l, "evaluate built in") })
+	}
+	x.load(link(page, looped(lang.Go)+"#"+evalGo, "", ""))
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the case under " + evalGo}; !slices.Equal(got, want) {
+		t.Errorf("the modal of evaluate/go's case of negative's looped/go has the built-in cross-check's lines %q, want %q", got, want)
+	}
+	x.load(link(page, looped(rust)+"#"+evalRust, "", ""))
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the case under " + evalGo + " of " + looped(lang.Go)}; !slices.Equal(got, want) {
+		t.Errorf("the modal of evaluate/rust's case of negative's looped/rust has the built-in cross-check's lines %q, want %q", got, want)
+	}
+}
+
+// withZigSections gives the archive p of langsToy's repository g, which
+// withUnwritten gives zig, zig's sections: a copy of each of Rust's, of its
+// cases and of the variants its perturbations make, as zig's update would
+// write them.
+func withZigSections(t *testing.T, g *gittest.Repo, p string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
+	for _, sec := range slices.Clone(a.Sections) {
+		m, err := archive.ParseMember(sec.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, made := m.Input(), m.Input().Kind() == archive.Perturbation && m.Input().Lang() == rust
+		if made {
+			in = archive.PerturbationID(in.Name(), zig)
+		}
+		test := archive.NewTestID(m.Test().Name(), zig)
+		switch {
+		case m.Top() == archive.Out && m.Test().Lang() == rust:
+			a.Sections = append(a.Sections, archive.Section{Name: in.Out(test, m.Path()).String(), Data: sec.Data})
+		case m.Top() == archive.Via && m.Test().Lang() == rust:
+			a.Sections = append(a.Sections, archive.Section{Name: in.Via(test, m.Path()).String(), Data: sec.Data})
+		case made && m.Top() == archive.In:
+			a.Sections = append(a.Sections, archive.Section{Name: in.In(m.Path()).String(), Data: sec.Data})
+		case made:
+			a.Sections = append(a.Sections, archive.Section{Name: in.Section(m.Top()).String(), Data: sec.Data})
+		}
+	}
+	g.Write(map[string]string{p: string(a.Place().Format())})
+}
+
+// TestBuiltInCrossCheckMarked: where three languages, Go, Rust and zig,
+// whose sections of prices are Rust's, run a test of one name, a gap that
+// marks Go's case of prices leaves it out, and the built-in cross-check
+// compares Rust's and zig's, which differ where zig's evaluate prints
+// another table. Go's entry has no sign of it, and Rust's and zig's have
+// ≠; the line of Go's case's modal says not compared, and the gap that
+// marks it, and Rust's says the file differs from zig's, and names the gap
+// that leaves Go's out; the cross-check's popover lists the input as
+// differing, with the gap. Where a gap marks Go's variant of looped, and
+// zig's looped makes another table, the pair compares Rust's and zig's
+// variants: Go's header says not compared, and Rust's and zig's ≠, titled
+// with the section that differs and the variant the gap marks.
+func TestBuiltInCrossCheckMarked(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withUnwritten(t, g)
+	withZigSections(t, g, langsPrices)
+	evalGo, evalRust, evalZig := goTest("evaluate"), rustTest("evaluate"), archive.NewTestID("evaluate", zig).String()
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
+	a.Sections = append(a.Sections, archive.Section{Name: archive.Gaps, Data: []byte(evalGo + " Go's evaluate is wrong on prices. Waits on sheets#3.\nperturbation/looped/go * Go's looped is wrong on prices. Waits on sheets#3.\n")})
+	g.Write(map[string]string{langsPrices: string(a.Place().Format())})
+	rewrite(t, g, langsPrices, map[string]string{
+		archive.InputID{}.Out(archive.NewTestID("evaluate", zig), "table.txt").String(): "A1 0\n",
+		archive.PerturbationID("looped", zig).In("sheet/table.txt").String():            "A1 =A1+2\n",
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	// parse's inputs files differ on every input, as each names its
+	// language: hypercase#260. zig's evaluators-agree, of its evaluate and
+	// its evaluate-iterative, differs too.
+	if got, want := x.signs(langsPrices, 1), "parse/go:≠ parse/rust:≠ parse/zig:≠ evaluate/go:= evaluate/rust:=≠ evaluate/zig:≠≠ evaluate-iterative/go:== evaluate-iterative/rust:== evaluate-iterative/zig:≠="; got != want {
+		t.Errorf("prices's base: the signs are %q, want %q", got, want)
+	}
+	if got, want := x.pop(evalRust, 1), "≠ sheet/prices in table.txt a gap marks the case under "+evalGo+evalGo+" "+evalRust+" "+evalZig; !slices.Contains(got, want) {
+		t.Errorf("the built-in cross-check's popover says %q, want the item %q", got, want)
+	}
+	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+	const (
+		lead = "a perturbation of one name makes the same variant in every language"
+		gap  = "; a gap marks looped/go, which says that variant is wrong, so it isn’t compared"
+	)
+	if got, want := x.pairs(), []string{
+		"perturbation looped/go not compared " + lead + ", but a gap marks it, which says it is wrong, so it isn’t compared",
+		"perturbation looped/rust ≠ " + lead + ": differs from looped/zig in in/sheet/table.txt" + gap,
+		"perturbation looped/zig ≠ " + lead + ": differs from looped/rust in in/sheet/table.txt" + gap,
+	}; !slices.Equal(got, want) {
+		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
+	}
+	builtIn := func() []string {
+		return slices.DeleteFunc(x.crossCheckLines(), func(l string) bool { return !strings.Contains(l, "evaluate built in") })
+	}
+	x.load(link(page, "sheet/prices#"+evalGo, "", ""))
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the case under " + evalGo}; !slices.Equal(got, want) {
+		t.Errorf("the modal of evaluate/go's case of prices has the built-in cross-check's lines %q, want %q", got, want)
+	}
+	x.load(link(page, "sheet/prices#"+evalRust, "", ""))
+	if got, want := builtIn(), []string{"≠ evaluate built in table.txt differs from " + evalZig + " a gap marks the case under " + evalGo}; !slices.Equal(got, want) {
+		t.Errorf("the modal of evaluate/rust's case of prices has the built-in cross-check's lines %q, want %q", got, want)
 	}
 }
 

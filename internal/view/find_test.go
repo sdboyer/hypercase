@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -305,6 +306,89 @@ func TestFindGapStates(t *testing.T) {
 	}
 	if !reflect.DeepEqual(states, want) {
 		t.Errorf("Find found the gaps\n%+v\nwant\n%+v", states, want)
+	}
+}
+
+// TestFindVariantGap: a gap that marks a perturbation's variant itself is
+// found by the variant, its address and its row's input, with no test, no
+// outcome and no codes, a known gap the run doesn't fail. A word finds it
+// in the gap's text, the variant's address or one of its texts, and an
+// issue in the gap's text; a query that asks for a test or a code doesn't,
+// since it marks no case. The variant's own case's gap is found apart.
+func TestFindVariantGap(t *testing.T) {
+	t.Parallel()
+	issue := Segment{Text: "sheets#11", URL: "https://example.com/sheets/issues/11"}
+	calc := goCase(Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Codes: []string{"S201"}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	calc.Address = "sheet/twice/perturbation/looped/go#calc/go"
+	calc.KnownGap, calc.Gap = true, Text{{Text: "calc names the cycle."}}
+	m := &Model{
+		Root: "sheets",
+		Corpora: []Corpus{{
+			Name: "sheet", Type: "Sheet", Tests: goNames("calc"),
+			Perturbations: []Perturbation{{Name: "looped", Lang: lang.Go, Description: Text{{Text: "A1 replaced by a reference to itself."}}, Gives: []string{"circular"}, Keeps: []string{}}},
+			Rows: []Row{
+				{Input: "sheet/twice", ID: address("sheet/twice"), Archive: "testdata/sheet/twice.txtar", Kind: Base, Description: Text{{Text: "A1 is twice B1."}}, Flaws: []Stated{}},
+				{Input: "sheet/twice/perturbation/looped/go", ID: address("sheet/twice/perturbation/looped/go"), Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant,
+					Flaws: []Stated{{Name: "circular", How: "given"}}, Gap: Text{{Text: "looped declines a sheet of one formula. Waits on "}, issue, {Text: "."}}, Cases: []Case{calc}},
+			},
+		}},
+	}
+	want := FoundGap{
+		Address: "sheet/twice/perturbation/looped/go", Input: "sheet/twice/perturbation/looped/go", Archive: "testdata/sheet/twice.txtar",
+		Codes: []string{}, Gap: "looped declines a sheet of one formula. Waits on sheets#11.", Issues: []Segment{issue}, Variant: true, KnownGap: true,
+	}
+	for _, q := range []Query{{Words: []string{"one formula"}}, {Issues: []string{"sheets#11"}}} {
+		if got := m.Find(q).Gaps; len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+			t.Errorf("Find(%+v) found the gaps %+v, want %+v", q, got, want)
+		}
+	}
+	// The variant's address and texts are its case's input's too.
+	for _, q := range []Query{{Words: []string{"perturbation/looped"}}, {Words: []string{"itself", "circular"}}} {
+		if got := m.Find(q).Gaps; len(got) != 2 || !reflect.DeepEqual(got[0], want) || got[1].Address != calc.Address {
+			t.Errorf("Find(%+v) found the gaps %+v, want %+v, then the gap of %s", q, got, want, calc.Address)
+		}
+	}
+	for _, q := range []Query{{Tests: goNames("calc"), Words: []string{"one formula"}}, {Codes: []string{"S201"}, Issues: []string{"sheets#11"}}, {Words: []string{"two formulas"}}} {
+		if got := m.Find(q).Gaps; len(got) != 0 {
+			t.Errorf("Find(%+v) found the gaps %+v, want none", q, got)
+		}
+	}
+	if got, want := foundOutline(m.Find(Query{Words: []string{"looped"}})), []string{"gap sheet/twice/perturbation/looped/go", "gap sheet/twice/perturbation/looped/go#calc/go", "input sheet/twice/perturbation/looped/go"}; !slices.Equal(got, want) {
+		t.Errorf("Find of looped found\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestFindVariantGapStates: a gap that marks a perturbation's variant is
+// found as its row judges it: a closed gap, which the run fails, where
+// the row says GapClosed, and one the archive doesn't record where it
+// says GapUnrecorded, each no known gap.
+func TestFindVariantGapStates(t *testing.T) {
+	t.Parallel()
+	row := func(name string, closed, unrecorded bool) Row {
+		in := "sheet/twice/perturbation/" + name + "/go"
+		return Row{Input: in, ID: address(in), Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant, Flaws: []Stated{},
+			Gap: Text{{Text: name + " waits on sheets#11."}}, GapClosed: closed, GapUnrecorded: unrecorded}
+	}
+	m := &Model{
+		Root: "sheets",
+		Corpora: []Corpus{{
+			Name: "sheet", Type: "Sheet", Tests: goNames("calc"),
+			Rows: []Row{
+				{Input: "sheet/twice", ID: address("sheet/twice"), Archive: "testdata/sheet/twice.txtar", Kind: Base, Flaws: []Stated{}},
+				row("looped", false, false), row("renamed", false, true), row("upper", true, false),
+			},
+		}},
+	}
+	var got []string
+	for _, g := range m.Find(Query{Words: []string{"sheets#11"}}).Gaps {
+		got = append(got, fmt.Sprintf("%s known %t, fails %t, closed %t, unrecorded %t", g.Address, g.KnownGap, g.Fails, g.Closed, g.Unrecorded))
+	}
+	if want := []string{
+		"sheet/twice/perturbation/looped/go known true, fails false, closed false, unrecorded false",
+		"sheet/twice/perturbation/renamed/go known false, fails false, closed false, unrecorded true",
+		"sheet/twice/perturbation/upper/go known false, fails true, closed true, unrecorded false",
+	}; !slices.Equal(got, want) {
+		t.Errorf("find found the gaps\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

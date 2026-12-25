@@ -8,7 +8,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # spaced-a
 PASS
 $ go test  # spaced-a
     my corp/testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root 'my corp' --test shout/go at the module root. It removes shout/go's sections from every archive under the corpus root my corp, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+        If a test should write them, register the test. If not, run hypercase strip --root 'my corp' --test shout/go at the module root. It removes shout/go's sections from every archive under the corpus root my corp, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

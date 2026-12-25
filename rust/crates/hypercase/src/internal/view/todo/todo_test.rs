@@ -4,13 +4,16 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::super::hypercase::hypercase_test::{PRICES_A, go_case, go_name, ranked, sheets};
+use super::super::hypercase::hypercase_test::{
+    EMPTY_A, LOOP_A, PRICES_A, address, go_case, go_name, ranked, sheets,
+};
 use super::super::stages::stages_test::{grid, layouts};
 use super::super::{
     BASE, Case, CaseChange, FileChange, FindingsChange, KIND_APPEARED, KIND_BYTES,
-    KIND_DISAPPEARED, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Model, Problem, STAND_STOPPED,
-    Segment, TODO_APPROVE, TODO_CLOSED, TODO_GAPS, TODO_GROUP_MISSING, TODO_MISPLACED,
-    TODO_NO_OUTCOME, TODO_PROBLEMS, Text, Todo, TodoCase, compare, new_matrix,
+    KIND_DISAPPEARED, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Model, PERTURBATION_VARIANT,
+    Problem, Row, STAND_NONE, STAND_STOPPED, Segment, TODO_APPROVE, TODO_CLOSED, TODO_GAPS,
+    TODO_GROUP_MISSING, TODO_MISPLACED, TODO_NO_OUTCOME, TODO_PROBLEMS, Text, Todo, TodoCase,
+    compare, new_matrix,
 };
 use super::{Todoer, natural};
 
@@ -195,6 +198,82 @@ fn test_todo_lists() {
             && c.kind == BASE,
         "the closed gap's case {c:?}, want its issue #2, its input csv/prices and its base"
     );
+}
+
+/// Go: TestTodoVariantGaps. A gap that marks a perturbation's variant
+/// itself is an item of its own, with no test and no address, in the
+/// matrix's order: a known one with the known gaps, under the issue it
+/// names, as divide's looped variant's, and a closed one with the closed
+/// gaps, as loop's looped variant's, with its issue. One that marks a
+/// variant the archive doesn't record, as empty's looped variant's, is in
+/// neither.
+#[test]
+fn test_todo_variant_gaps() {
+    let mut m = sheets_todo();
+    let rows = &mut m.corpora[2].rows;
+    let looped = rows
+        .iter_mut()
+        .find(|r| r.input == "sheet/divide/perturbation/looped/go")
+        .expect("the sheets model has a row of divide's looped variant");
+    looped.gap = link("looped should make a cycle of A1 alone.", "#12");
+    let variant = |archive: &str, name: &str| {
+        let input = format!("sheet/{name}/perturbation/looped/go");
+        Row {
+            id: address(&input),
+            input,
+            archive: archive.to_owned(),
+            prefix: "perturbation/looped/go/".to_owned(),
+            kind: PERTURBATION_VARIANT.to_owned(),
+            name: "looped".to_owned(),
+            ..Row::default()
+        }
+    };
+    let (mut lp, mut empty) = (variant(LOOP_A, "loop"), variant(EMPTY_A, "empty"));
+    (lp.gap, lp.gap_closed) = (link("looped differs in the other language.", "#7"), true);
+    (empty.gap, empty.gap_unrecorded) = (link("looped should keep the empty sheet.", "#8"), true);
+    rows.extend([lp, empty]);
+    let td = todo_of(m);
+    let mut lists = Vec::new();
+    let mut taking = false;
+    for line in outline(&td) {
+        if !line.starts_with(' ') {
+            taking = line.starts_with(&format!("{TODO_CLOSED} "))
+                || line.starts_with(&format!("{TODO_GAPS} "));
+        }
+        if taking {
+            lists.push(line);
+        }
+    }
+    assert_eq!(
+        lists,
+        [
+            "closed 2",
+            "  ",
+            "    csv/prices#calc/go",
+            "    sheet/loop/perturbation/looped/go (no address)",
+            "gaps 4",
+            "  #3",
+            "    sheet/empty#calc/go",
+            "  #12",
+            "    sheet/divide#evaluate/go",
+            "    sheet/divide/perturbation/looped/go (no address)",
+            "  ",
+            "    sheet/divide/perturbation/looped/go#resolve/go",
+        ],
+        "the to-do lists"
+    );
+    for l in td.lists.iter().filter(|l| l.kind == TODO_CLOSED) {
+        for c in l.groups.iter().flat_map(|g| &g.cases) {
+            if c.input == "sheet/loop/perturbation/looped/go" {
+                assert!(
+                    c.issue.as_ref().is_some_and(|i| i.text == "#7")
+                        && c.test.is_empty()
+                        && c.standing == STAND_NONE,
+                    "loop's looped variant's item is {c:?}, want its issue #7, no test and the standing none"
+                );
+            }
+        }
+    }
 }
 
 /// Go: TestTodoNothing. A revision whose run fails nothing, with no known

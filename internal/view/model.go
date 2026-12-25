@@ -182,13 +182,15 @@ type CrossCheckInput struct {
 	// all the cases there are; "unpaired", where some tests have a case
 	// and others have none, and, for a built-in cross-check, the cases
 	// there are commit the same files; or, for a built-in cross-check,
-	// "exempt", where a gap marks a test's case, which says that
-	// language's files are wrong, so it compares none.
+	// "exempt", where gaps leave fewer than two cases to compare. A
+	// built-in cross-check leaves out each case a gap marks, or whose
+	// variant a gap marks, which says that language's files are wrong, and
+	// gives the standing of the cases no gap marks.
 	Standing string `json:"standing"`
 	// Detail is the files that differ, by path under out/<test>/<lang>/,
 	// for an input that differs; the tests with no case, for one that is
-	// unpaired; and the tests whose case a gap marks, for one that is
-	// exempt. It is empty for one that agrees.
+	// unpaired; and the tests whose case a gap marks, or whose case's
+	// variant, for one that is exempt. It is empty for one that agrees.
 	Detail []string `json:"detail"`
 	// Product is the files of a file converter's product that differ, by
 	// path under via/<test>/<lang>/, for an input of a built-in cross-check
@@ -198,6 +200,14 @@ type CrossCheckInput struct {
 	// written one, for an input of a built-in cross-check that differs
 	// among the cases there are, and empty otherwise.
 	Unwritten []string `json:"unwritten"`
+	// Marked is the tests whose case a gap marks, or whose case's variant,
+	// which the comparison leaves out, for an input of a built-in
+	// cross-check that isn't exempt, and empty otherwise.
+	Marked []string `json:"marked"`
+	// ByVariant is the tests, of those a gap marks, in Detail or Marked,
+	// whose case's variant a gap marks, a perturbation's variant, and no
+	// gap marks the case.
+	ByVariant []string `json:"byVariant"`
 }
 
 // A Flaw is a registered flaw, and the packages that register it. No
@@ -418,17 +428,25 @@ type VariantPair struct {
 	Inputs []string `json:"inputs"`
 	// Standing is "agrees", where every language's update has written its
 	// variant and the variants are alike; "differs", where some section
-	// is not the same in all the variants written; or "unpaired", where
-	// some are written and others aren't, and those written are alike.
+	// is not the same in all the variants written; "unpaired", where
+	// some are written and others aren't, and those written are alike; or
+	// "exempt", where gaps leave fewer than two variants to compare. A pair
+	// leaves out each variant a gap marks, which says that language's
+	// variant is wrong, and gives the standing of the variants no gap
+	// marks.
 	Standing string `json:"standing"`
 	// Detail is the sections that differ, by name under
 	// perturbation/<name>/<lang>/, in/<path>, delete or declined, for a
-	// pair that differs, and the variants not written, for one that is
-	// unpaired. It is empty for one that agrees.
+	// pair that differs; the variants not written, for one that is
+	// unpaired; and the variants a gap marks, for one that is exempt. It is
+	// empty for one that agrees.
 	Detail []string `json:"detail"`
 	// Unwritten is the variants not written, for a pair that differs among
 	// those written, and empty otherwise.
 	Unwritten []string `json:"unwritten"`
+	// Marked is the variants a gap marks, which the pair leaves out, for a
+	// pair that isn't exempt, and empty otherwise.
+	Marked []string `json:"marked"`
 }
 
 // A Perturbation is one of a corpus type's perturbations, as the
@@ -471,7 +489,19 @@ type Row struct {
 	Name        string   `json:"name,omitempty"`
 	Description Text     `json:"description"`
 	Flaws       []Stated `json:"flaws"`
-	Cases       []Case   `json:"cases"` // in the corpus's order of tests
+	// Gap is the text of the gap that marks a perturbation's variant
+	// itself, and nil for an input no gap marks. GapClosed records that
+	// the perturbation's variants in the other languages that commit
+	// sections and that no gap marks, of one at least, are the same as
+	// it: a gap that is closed, which the root-package check fails until
+	// the gap is removed. GapUnrecorded records that the archive has
+	// none of the variant's in/, delete and declined sections, so the
+	// update writes the variant as though no gap marked it. A gap that is
+	// neither is a known gap.
+	Gap           Text   `json:"gap,omitempty"`
+	GapClosed     bool   `json:"gapClosed,omitempty"`
+	GapUnrecorded bool   `json:"gapUnrecorded,omitempty"`
+	Cases         []Case `json:"cases"` // in the corpus's order of tests
 	// Stages are the stages of its cases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }

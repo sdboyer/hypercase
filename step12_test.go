@@ -225,6 +225,30 @@ func TestHypothesisPair(t *testing.T) {
 	s.done()
 }
 
+// TestHypothesisVariantGap: a case on a perturbation's variant that a gap
+// marks is a known gap to a hypothesis, whose line names the variant. Here
+// a gap marks twice's looped variant, and format's probe says no to it, as
+// in TestHypothesisPair, so the violation of circular's SameOutcome names
+// the gap.
+func TestHypothesisVariantGap(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses")
+	s.passes(s.update("hyp"))
+	s.edit("testdata/cells/twice.txtar", "a gap marks twice's looped variant", insert("gaps", "perturbation/looped/go * looped makes a cycle of one formula, which no sheet of twice's has. Waits on sheets#14.\n", "out/"))
+	s.passes(s.normal("hyp"))
+	s.commit("the corpus, with a gap that marks twice's looped variant")
+	s.fails(s.update("hyp-format-skips"), "perturbation/looped/go/out/format/go/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself")
+	for _, f := range []string{"loop", "interest", "missing", "twice"} {
+		s.edit("testdata/cells/"+f+".txtar", "delete what format no longer writes", drop("perturbation/looped/go/out/format/go/"))
+	}
+	s.passes(s.update("hyp-format-skips"))
+	s.commit("format skips a sheet whose first formula refers to itself")
+	diffHas(t, s.findingsDiff(), []string{
+		`violation cells/twice/perturbation/looped/go format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself" (known gap: cells/twice/perturbation/looped/go)`,
+	}, nil)
+	s.done()
+}
+
 // TestHypothesisProvenance is question 2's scenario: parse drops a
 // reference a * follows, so interest's cycle, through B1's product, is
 // gone, and resolve accepts the sheet. The predicate reads parse's product,

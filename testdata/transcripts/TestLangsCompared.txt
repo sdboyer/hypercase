@@ -364,6 +364,109 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
+$ edit testdata/script/twice.txtar  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # the other language's upper makes this one's do/out/values.txt again, and the gap stays
+$ go test  # perturbations
+    testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/rust, which is the same variant as script/twice/perturbation/upper/go: the gap is closed.
+        Remove the line.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # a gap marks this language's upper variant too, which is the same as the other's
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # the gap is gone, and the other language's echo prints A1 SIX again
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
 $ edit testdata/script/twice.txtar  # the other language's update hasn't written its looped variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -420,6 +523,31 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
+$ edit testdata/script/twice.txtar  # a gap marks the other language's looped variant
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
 $ edit testdata/script/twice.txtar  # the other language's looped makes this one's variant again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -485,6 +613,64 @@ $ go test  # perturbations
 FAIL
 [exit 1]
 $ edit testdata/script/twice.txtar  # this language's looped variant, written again
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
+$ go test  # perturbations
+    testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.
+        perturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.
+        perturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.
+        A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        looped's variant of the base isn't written: the archive holds none of its inputs.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- FAIL: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # this language's looped variant, written again, and its gap gone
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

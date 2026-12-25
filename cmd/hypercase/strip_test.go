@@ -722,6 +722,56 @@ A1,6
 	}
 }
 
+// TestStripVariantGap: strip leaves the in/ and delete of a perturbation's
+// variant a gap marks, and lists the variant, with the command that strips
+// it: --perturbation with the variant, and --gaps. The cases on the
+// variant, which no gap marks, go. That command strips the variant's
+// sections, and those of the perturbation's variant of each other archive
+// under the corpus root, which a gap marks too here, as the line says; and
+// --gaps with no other flag strips them too.
+func TestStripVariantGap(t *testing.T) {
+	t.Parallel()
+	const gaps = "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n"
+	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\n"+gaps+"-- out/evaluate/go/outcome --", 1)
+	files := with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/sheet/again.txtar": twice})
+	top := writeTree(t, files)
+	r := stripIn(t, top, "")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("strip exited %d:\n%s", r.code, r.stderr)
+	}
+	left := func(name string) string {
+		return "testdata/sheet/" + name + ".txtar: removed 13 sections\ntestdata/sheet/" + name + ".txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, with every other section under perturbation/renamed/go/, and renamed/go's variants of the other archives under the corpus root, those a gap marks among them\n"
+	}
+	if !strings.Contains(r.stdout, left("again")+left("twice")) {
+		t.Errorf("strip doesn't list the variants it left:\n%s", r.stdout)
+	}
+	kept := filtered(twice, `^(out/|variant/cycle/out/|perturbation/looped/go/|perturbation/renamed/go/out/)`)
+	for _, p := range []string{"testdata/sheet/again.txtar", "testdata/sheet/twice.txtar"} {
+		if got := tree(t, top)[p]; got != kept {
+			t.Errorf("%s (-want +got):\n%s", p, diff.Lines([]byte(kept), []byte(got)))
+		}
+	}
+	stripped := tree(t, top)
+	stripsBoth := "testdata/sheet/again.txtar: removed 3 sections\ntestdata/sheet/twice.txtar: removed 3 sections\n" + noRegistryLine(".")
+
+	// The command strip printed strips the variant of each archive.
+	stripOK(t, top, "", stripsBoth, "--root", ".", "--perturbation", goPerturbation("renamed"), "--gaps")
+	for _, p := range []string{"testdata/sheet/again.txtar", "testdata/sheet/twice.txtar"} {
+		if got, want := tree(t, top)[p], filtered(kept, `^perturbation/renamed/go/`); got != want {
+			t.Errorf("%s (-want +got):\n%s", p, diff.Lines([]byte(want), []byte(got)))
+		}
+	}
+
+	// So does --gaps alone.
+	top = writeTree(t, stripped)
+	stripOK(t, top, "", stripsBoth, "--root", ".", "--gaps")
+	for _, p := range []string{"testdata/sheet/again.txtar", "testdata/sheet/twice.txtar"} {
+		if got, want := tree(t, top)[p], filtered(kept, `^perturbation/renamed/go/`); got != want {
+			t.Errorf("%s (-want +got):\n%s", p, diff.Lines([]byte(want), []byte(got)))
+		}
+	}
+}
+
 // TestStripGapCommand: the command strip prints for a marked case strips
 // that case and the test's other marked cases, and no other. Each, run as
 // its line says after a strip with no flags, leaves the marked cases of

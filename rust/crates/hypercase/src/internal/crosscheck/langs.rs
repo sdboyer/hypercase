@@ -49,9 +49,14 @@ pub struct Side<'a> {
     /// a file, or a variant that commits a section, its cases' sections
     /// among them.
     pub written: bool,
-    /// That a gap marks the side's case, which says that language's files
-    /// are wrong.
+    /// That a gap marks the side's case, or its variant, or the
+    /// perturbation's variant the case is on, which says that language's
+    /// files are wrong, so the comparison leaves the side out.
     pub marked: bool,
+    /// Of a case's side, that the gap that marks it is its variant's: a gap
+    /// marks the perturbation's variant the case is on, and none marks the
+    /// case.
+    pub by_variant: bool,
 }
 
 impl Side<'_> {
@@ -62,6 +67,12 @@ impl Side<'_> {
         } else {
             self.test.lang()
         }
+    }
+
+    /// Whether the comparison compares the side: one written that no gap
+    /// marks. Go: Side.compared.
+    fn compared(&self) -> bool {
+        self.written && !self.marked
     }
 
     /// The member of the archive that is the side's file `f`. Go:
@@ -90,7 +101,7 @@ pub struct Comparison<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Difference {
     /// The two sides, by their places in the comparison's sides: `against`
-    /// is the first side written, and `of` one written after it.
+    /// is the first side it compares, and `of` one it compares after it.
     pub against: usize,
     pub of: usize,
     /// Those one of them commits and the other doesn't, and those both
@@ -99,29 +110,29 @@ pub struct Difference {
 }
 
 impl Comparison<'_> {
-    /// Whether a gap marks the case of one of the comparison's sides, which
-    /// says that language's files are wrong, so that it compares none of
-    /// them. Go: Comparison.Exempt.
+    /// Whether gaps leave the comparison none to compare: a gap marks one of
+    /// its sides at least, which says that language's files are wrong, so
+    /// the comparison leaves the side out, and fewer than two sides written
+    /// remain that no gap marks. Go: Comparison.Exempt.
     pub fn exempt(&self) -> bool {
-        self.sides.iter().any(|x| x.marked)
+        self.sides.iter().filter(|x| x.compared()).count() < 2
+            && self.sides.iter().any(|x| x.marked)
     }
 
-    /// How each side written after the first written one differs from it,
-    /// for each that does. A side not written isn't compared, as one whose
-    /// language's update hasn't written it yet, which that language's normal
-    /// run reports. An exempt comparison has none. Go:
-    /// Comparison.Differences.
+    /// How each side the comparison compares after the first differs from
+    /// it, for each that does. It compares the sides written that no gap
+    /// marks. A side not written isn't compared, as one whose language's
+    /// update hasn't written it yet, which that language's normal run
+    /// reports; nor is a side a gap marks, which says its files are wrong.
+    /// An exempt comparison has none. Go: Comparison.Differences.
     pub fn differences(&self) -> Vec<Difference> {
-        let Some(first) = self.sides.iter().position(|x| x.written) else {
+        let Some(first) = self.sides.iter().position(Side::compared) else {
             return Vec::new();
         };
-        if self.exempt() {
-            return Vec::new();
-        }
         let x = &self.sides[first];
         let mut out = Vec::new();
         for (i, y) in self.sides.iter().enumerate().skip(first + 1) {
-            if !y.written {
+            if !y.compared() {
                 continue;
             }
             let keys: BTreeSet<&File> = x.files.keys().chain(y.files.keys()).collect();
@@ -140,6 +151,54 @@ impl Comparison<'_> {
         }
         out
     }
+
+    /// The places in `sides` of the variants a gap marks whose gap is
+    /// closed, in a comparison of a perturbation's variants: each marked
+    /// side that commits a file, where the sides written that no gap marks,
+    /// of one at least, each commit the same files as it. Another marked
+    /// side settles nothing, so two languages may mark the same wrong
+    /// variant. A comparison of a test's cases has none, since a case's own
+    /// run judges its gap. Go: Comparison.Closed.
+    pub fn closed(&self) -> Vec<usize> {
+        let mut out = Vec::new();
+        for (i, x) in self.sides.iter().enumerate() {
+            if !x.test.is_zero() || !x.marked || x.files.is_empty() {
+                continue;
+            }
+            let others: Vec<&Side<'_>> = self
+                .sides
+                .iter()
+                .filter(|y| !y.marked && y.written)
+                .collect();
+            if !others.is_empty() && others.iter().all(|y| y.files == x.files) {
+                out.push(i);
+            }
+        }
+        out
+    }
+}
+
+/// The files of the archive `a` that record the perturbation's variant
+/// `id`, which a comparison of its variants compares: its in/ tree, and its
+/// delete or declined section. A variant that has none of them is one the
+/// archive doesn't record. Go: VariantFiles.
+pub fn variant_files(a: &Archive, id: &InputId) -> BTreeMap<File, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    for (p, data) in cases::committed(a, &id.in_dir()) {
+        files.insert(File { top: IN, path: p }, data);
+    }
+    for top in [DELETE, DECLINED] {
+        if let Some(data) = a.section(&id.section(top).to_string()) {
+            files.insert(
+                File {
+                    top,
+                    path: String::new(),
+                },
+                data.to_vec(),
+            );
+        }
+    }
+    files
 }
 
 /// The tests packages own over the corpus `c`, as the registries `d`
@@ -175,19 +234,33 @@ pub fn tests<'a>(d: &'a Declared, c: &Corpus) -> BTreeMap<&'a str, Vec<&'a Test>
 /// The tests come by name, and the perturbations by name, the variants'
 /// comparison before their cases'.
 ///
-/// A case's side is marked where a gap marks the case, as
-/// [`cases::marks`] reads the archive's gaps. No gap marks a variant, so no
-/// variant's side is marked. Go: Compare.
+/// A side is marked where a gap marks it, as [`cases::marks`] reads the
+/// archive's gaps: a case's where a gap marks the case, or the
+/// perturbation's variant the case is on, which says the variant is wrong,
+/// and with it what each of its cases commits; and a variant's where a gap
+/// marks the variant. A gap marks a variant only where the archive records
+/// it, as [`variant_files`] reads it, as a normal run and the loader judge
+/// it. Go: Compare.
 pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Comparison<'a>> {
     let tests = tests(d, c);
     let marks = cases::marks_of(a);
-    // Whether a gap marks the case of `test` on `input`, or, for the zero
-    // test, the variant `input`, which none does.
-    let marked = |input: &InputId, test: &TestId| {
+    let has = |input: &InputId, test: TestId| {
         marks.contains_key(&cases::Case {
             input: input.clone(),
-            test: test.clone(),
+            test,
         })
+    };
+    // Whether a gap marks the case of `test` on `input`, or, for the zero
+    // test, the variant `input`; or marks `input`, a perturbation's variant
+    // the archive records, and so each case on it, which the second says of
+    // a case no gap marks itself.
+    let mark = |input: &InputId, test: &TestId| {
+        let whole = has(input, TestId::ZERO) && !variant_files(a, input).is_empty();
+        if test.is_zero() {
+            return (whole, false);
+        }
+        let own = has(input, test.clone());
+        (own || whole, whole && !own)
     };
     let mut out = Vec::new();
     // Adds the comparisons of the cases of each test that two languages
@@ -208,8 +281,10 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                         files.insert(File { top: VIA, path: p }, data);
                     }
                 }
+                let (marked, by_variant) = mark(&input, &t.id);
                 sides.push(Side {
-                    marked: marked(&input, &t.id),
+                    marked,
+                    by_variant,
                     input,
                     test: t.id.clone(),
                     reg: t.owner.as_ref().expect("an owned test has an owner"),
@@ -234,30 +309,14 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
         }
         let sides = ps
             .iter()
-            .map(|q: &&CorpusPerturbation| {
-                let mut files = BTreeMap::new();
-                for (p, data) in cases::committed(a, &q.id.in_dir()) {
-                    files.insert(File { top: IN, path: p }, data);
-                }
-                for top in [DELETE, DECLINED] {
-                    if let Some(data) = a.section(&q.id.section(top).to_string()) {
-                        files.insert(
-                            File {
-                                top,
-                                path: String::new(),
-                            },
-                            data.to_vec(),
-                        );
-                    }
-                }
-                Side {
-                    input: q.id.clone(),
-                    test: TestId::default(),
-                    reg: &q.owner,
-                    files,
-                    written: !cases::committed(a, &q.id.prefix()).is_empty(),
-                    marked: marked(&q.id, &TestId::default()),
-                }
+            .map(|q: &&CorpusPerturbation| Side {
+                input: q.id.clone(),
+                test: TestId::default(),
+                reg: &q.owner,
+                files: variant_files(a, &q.id),
+                written: !cases::committed(a, &q.id.prefix()).is_empty(),
+                marked: mark(&q.id, &TestId::default()).0,
+                by_variant: false,
             })
             .collect();
         out.push(Comparison { sides });

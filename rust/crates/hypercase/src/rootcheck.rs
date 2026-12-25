@@ -411,7 +411,7 @@ impl Runner {
                         g.perturbation.lang(),
                         g.perturbation.name()
                     ));
-                } else if !cx.tests.contains(&g.test) {
+                } else if !g.marks_variant() && !cx.tests.contains(&g.test) {
                     t.error(format_args!(
                         "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}.\nRegister the test, or remove the line.",
                         g.line,
@@ -511,7 +511,7 @@ impl Runner {
             let ls = kept.get(c).unwrap_or(&none);
             if c.strip.is_empty() {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                     c.why,
                     self.update_cmd(),
                     self.strip_cmd(""),
@@ -524,15 +524,15 @@ impl Runner {
             let first = match ls.as_slice() {
                 [] => String::new(),
                 [l] => format!(
-                    "remove {l}, which marks a case of theirs, so that strip removes them; then "
+                    "remove {l}, which marks a case or a variant of theirs, so that strip removes them; then "
                 ),
                 _ => format!(
-                    "remove {}, which mark cases of theirs, so that strip removes them; then ",
+                    "remove {}, which mark cases or variants of theirs, so that strip removes them; then ",
                     and_list(ls)
                 ),
             };
             t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 c.why,
                 self.strip_cmd(&c.strip),
                 ROOT.rust,
@@ -543,19 +543,23 @@ impl Runner {
         }
     }
 
-    /// Fails where two languages commit different files, in the archive
-    /// `a`, at `rel`, of the name and in the corpus `cx` gives, for what is
-    /// one in every language, as [`langs::compare`] compares them by the
-    /// registries `cx` gives. A test of one name is one test, so each of its
-    /// cases commits the same files in every language. A perturbation of one
-    /// name is one perturbation, so it makes the same variant of each input
-    /// in every language, or declines it alike, with the same reason. It
-    /// reports each side that differs from the first side written, file by
-    /// file, a file one of them commits and the other doesn't among them, so
-    /// a variant one language makes and another declines differs. It runs in
-    /// normal runs only, as the root-package check does, so an update, which
-    /// writes only its own language's files, never fails on it. Go:
-    /// compareLangs.
+    /// Fails where two languages commit different files, in the archive `a`, at
+    /// `rel`, of the name and in the corpus `cx` gives, for what is one in
+    /// every language, as [`langs::compare`] compares them by the registries
+    /// `cx` gives. A test of one name is one test, so each of its cases commits
+    /// the same files in every language. A perturbation of one name is one
+    /// perturbation, so it makes the same variant of each input in every
+    /// language, or declines it alike, with the same reason. It reports each
+    /// side that differs from the first side it compares, file by file, a file
+    /// one of them commits and the other doesn't among them, so a variant one
+    /// language makes and another declines differs. It compares the sides
+    /// written that no gap marks, so a side a gap marks is left out, and a
+    /// comparison that leaves fewer than two, which the gap exempts, reports
+    /// none; but where a gap that marks a perturbation's variant is closed, as
+    /// [`langs::Comparison::closed`] judges it, it fails, since the variant the
+    /// gap says is wrong is the same as the others. It runs in normal runs
+    /// only, as the root-package check does, so an update, which writes only
+    /// its own language's files, never fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
@@ -606,6 +610,32 @@ impl Runner {
                     x.reg.registry.update,
                     y.lang(),
                     y.reg.registry.update
+                ));
+            }
+            let closed = cn.closed();
+            if closed.is_empty() {
+                continue;
+            }
+            // the variants written that no gap marks
+            let others: Vec<String> = cn
+                .sides
+                .iter()
+                .filter(|y| y.written && !y.marked)
+                .map(|y| addr(y).to_string())
+                .collect();
+            let marks = cases::marks(a);
+            for i in closed {
+                let x = &cn.sides[i];
+                let m = &marks[&cases::Case {
+                    input: x.input.clone(),
+                    test: TestId::ZERO,
+                }];
+                t.error(format_args!(
+                    "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed.\nRemove the line.",
+                    m.gaps,
+                    m.line,
+                    addr(x),
+                    and_list(&others)
                 ));
             }
         }

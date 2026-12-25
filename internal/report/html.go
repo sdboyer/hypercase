@@ -11,19 +11,21 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// WriteHTML writes the report as one static HTML page, which loads
-// nothing: its style sheet and its icon, hypercase's mark, are inline, and
-// it has no scripts. It holds the problems the report found, the corpus
-// checks whose findings changed, the ranked changes with each changed
-// file's line diff, what changed in its reverse map and the input lines it
-// comes from, and each change's gap, labelled a closed gap where the case's
-// test passed and a misplaced gap where the case ran nothing, or the known
-// gap it closed, then the matrix of each corpus at B, each input with the
-// flaws it states, each known gap on the case it marks, and each case
-// marked where the run fails it or it is a known gap, then the descriptions
-// of what the registries declare. Where the report read nothing at A
-// (Report.Unread), what it says of A takes the changes' place. Text that
-// names an issue links to it.
+// WriteHTML writes the report as one static HTML page, which loads nothing: its
+// style sheet and its icon, hypercase's mark, are inline, and it has no
+// scripts. It holds the problems the report found, the corpus checks whose
+// findings changed, the perturbations' variants whose own gap changed, the
+// ranked changes with each changed file's line diff, what changed in its
+// reverse map and the input lines it comes from, and each change's gap,
+// labelled a closed gap where the case's test passed and a misplaced gap where
+// the case ran nothing, or the known gap it closed, then the matrix of each
+// corpus at B, each input with the flaws it states and the gap that marks it,
+// where it is a perturbation's variant a gap marks, labelled a known, a closed
+// or an unrecorded gap, each known gap on the case it marks, and each case
+// marked where the run fails it or it is a known gap, then the descriptions of
+// what the registries declare. Where the report read nothing at A
+// (Report.Unread), what it says of A takes the changes' place. Text that names
+// an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
 }
@@ -259,6 +261,17 @@ var pageTemplate = `<!doctype html>
 {{- end}}
 </ul>
 {{- end}}
+{{- if .VariantGaps}}
+<h3 class="rank variant-gaps-changed">variants' gaps changed <span class="count">{{len .VariantGaps}}</span></h3>
+<ul class="changes">
+{{- range .VariantGaps}}
+<li class="change variant-gaps-changed">
+<div class="line"><span class="input">{{.Input}}</span></div>
+<p class="gap"><span class="badge">{{.Words}}</span> {{template "text" .Gap.Text}}</p>
+</li>
+{{- end}}
+</ul>
+{{- end}}
 {{- if .Unread}}
 <p class="unread">{{.Unread}}</p>
 {{- else if not .Changes}}
@@ -336,7 +349,8 @@ var pageTemplate = `<!doctype html>
 {{- range .Rows}}
 <tr>
 <th scope="row"><span class="input">{{.Input}}</span>{{template "flaws" .Flaws}}
-{{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}</th>
+{{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}
+{{- with .Gap}}<div class="gap"><span class="badge">{{.Label}}</span> {{template "text" .Text}}</div>{{end}}</th>
 {{- range .Cases}}
 <td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .KnownGap}} known-gap{{end}}{{if .Fails}} fails{{end}}">
 {{- if .Present}}<span class="outcome">{{.Outcome}}</span>{{end}}

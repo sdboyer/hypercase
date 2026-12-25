@@ -925,12 +925,14 @@ fn polarity_text(input: &HypothesisInput<'_>) -> String {
         && !p.stopped.is_empty()
     {
         s += &format!("; converting stopped at {} before the predicate", p.stopped);
-        if input
-            .cases
-            .get(&test_id(&p.stopped))
-            .is_some_and(|c| !c.gap.is_empty())
-        {
-            s += &format!(" (known gap: {} {})", input.name, p.stopped);
+        match input.cases.get(&test_id(&p.stopped)) {
+            Some(c) if !c.gap.is_empty() => {
+                s += &format!(" (known gap: {} {})", input.name, p.stopped);
+            }
+            Some(c) if !c.variant_gap.is_empty() => {
+                s += &format!(" (known gap: {})", input.name);
+            }
+            _ => {}
         }
     }
     s
@@ -981,12 +983,16 @@ fn committed(c: &Case) -> String {
     }
 }
 
-/// The known gap behind a case: its own gap, or, for a case where
+/// The known gap behind a case: its own gap; the gap that marks its input,
+/// a perturbation's variant, by the input's name; or, for a case where
 /// converting stopped, the line on the case of the converter where it
 /// stopped. Go: gapNote.
 fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     if !c.gap.is_empty() {
         return format!(" (known gap: {} {})", input.name, c.test.name());
+    }
+    if !c.variant_gap.is_empty() {
+        return format!(" (known gap: {})", input.name);
     }
     if let Some(Outcome::Stopped { converter }) = &c.outcome
         && let Some(l) = input

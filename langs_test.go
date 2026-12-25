@@ -300,17 +300,17 @@ func TestLangsApart(t *testing.T) {
 	s.done()
 }
 
-// inOther returns the name of the other language's copy of a section, m,
-// that the root package's update writes, and whether m is one: a section
-// of a test of the root package's language, or of a variant its
-// perturbation makes, in the other language.
-func inOther(m archive.Member) (string, bool) {
+// inLang returns the name of the language l's copy of a section, m, that
+// the root package's update writes, and whether m is one: a section of a
+// test of the root package's language, or of a variant its perturbation
+// makes, in l.
+func inLang(m archive.Member, l string) (string, bool) {
 	in := m.Input()
 	made := in.Kind() == archive.Perturbation && in.Lang() == lang.Go
 	if made {
-		in = archive.PerturbationID(in.Name(), otherLang)
+		in = archive.PerturbationID(in.Name(), l)
 	}
-	switch test := archive.NewTestID(m.Test().Name(), otherLang); {
+	switch test := archive.NewTestID(m.Test().Name(), l); {
 	case m.Top() == archive.Out && m.Test().Lang() == lang.Go:
 		return in.Out(test, m.Path()).String(), true
 	case m.Top() == archive.Via && m.Test().Lang() == lang.Go:
@@ -330,25 +330,34 @@ func inOther(m archive.Member) (string, bool) {
 // section the root package's update wrote.
 func (s *sandbox) mirror(dir, corpus string) {
 	s.t.Helper()
+	s.mirrorAs(otherLang, "the other language", dir, corpus)
+}
+
+// mirrorAs is mirror in the language l, which who names in the steps: it
+// gives dir l's harness, whose test files and update are the other
+// language's, and each archive of the corpus in corpus a copy, in l, of
+// each section the root package's update wrote.
+func (s *sandbox) mirrorAs(l, who, dir, corpus string) {
+	s.t.Helper()
 	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	g.TestFiles, g.Update.Command = otherTestFiles, otherUpdate
-	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
-	s.write(s.registryOf(otherLang, dir), g.Marshal(), "the registry the other language's update writes for its harness")
+	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of "+who+"'s harness")
+	s.write(s.registryOf(l, dir), g.Marshal(), "the registry "+who+"'s update writes for its harness")
 	entries, err := os.ReadDir(s.path(corpus))
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	for _, e := range entries {
-		s.edit(path.Join(corpus, e.Name()), "the other language's sections, a copy of the root package's language's", func(a *archive.Archive) {
+		s.edit(path.Join(corpus, e.Name()), who+"'s sections, a copy of the root package's language's", func(a *archive.Archive) {
 			for _, sec := range a.Sections {
 				m, err := archive.ParseMember(sec.Name)
 				if err != nil {
 					s.t.Fatal(err)
 				}
-				if name, ok := inOther(m); ok {
+				if name, ok := inLang(m, l); ok {
 					a.Sections = append(a.Sections, archive.Section{Name: name, Data: sec.Data})
 				}
 			}
@@ -357,26 +366,33 @@ func (s *sandbox) mirror(dir, corpus string) {
 	}
 }
 
-// TestLangsCompared: a test of one name in two languages is one test, so
-// each of its cases commits the same files in both, as the root-package
-// check of each language compares them. With the other language's harness
-// registering what the root package does, and each archive committing the
-// other language's sections as a copy of this one's, a normal run passes.
-// The other language's echo described otherwise is refused. A file of the
-// other language's case of a base, or of a hand-written variant, that
-// differs from this one's fails the normal run, which names both cases,
-// each file, and each language's update; an update passes, since the
-// other language's update writes its files. A case a gap marks, in either
-// language, isn't compared. A perturbation of one name in two languages
-// is one perturbation: a file of the other language's case on the variant
-// its upper makes that differs from this one's on the variant this
-// language's upper makes fails the normal run, until a gap marks it. A
-// file that one language's case commits and the other's doesn't fails the
-// normal run. So does a variant of the other language's upper whose in/
-// tree differs from this one's, and a variant this language's looped makes
-// that the other language's looped declines. A variant a language's update
-// hasn't written isn't compared: the run of the language whose variant it
-// is fails on it, and names its update.
+// TestLangsCompared: a test of one name in two languages is one test, so each
+// of its cases commits the same files in both, as the root-package check of
+// each language compares them. With the other language's harness registering
+// what the root package does, and each archive committing the other language's
+// sections as a copy of this one's, a normal run passes. The other language's
+// echo described otherwise is refused. A file of the other language's case of a
+// base, or of a hand-written variant, that differs from this one's fails the
+// normal run, which names both cases, each file, and each language's update; an
+// update passes, since the other language's update writes its files. A case a
+// gap marks, in either language, isn't compared. A perturbation of one name in
+// two languages is one perturbation: a file of the other language's case on the
+// variant its upper makes that differs from this one's on the variant this
+// language's upper makes fails the normal run, until a gap marks it. A file
+// that one language's case commits and the other's doesn't fails the normal
+// run. So does a variant of the other language's upper whose in/ tree differs
+// from this one's, and a variant this language's looped makes that the other
+// language's looped declines, until a gap marks the other language's variant. A
+// variant a gap marks isn't compared, nor are the cases on it, but where it is
+// the same as the variants no gap marks, the gap is closed, and the normal run
+// fails; another marked variant closes no gap, so two languages may mark the
+// same variant. A variant a language's update hasn't written isn't compared:
+// the run of the language whose variant it is fails on it, and names its
+// update. A gap that marks a variant the archive doesn't record, none of whose
+// in/, delete and declined sections it commits, marks nothing, as the run
+// judges it: where the variant's cases' sections stay, the run fails on the
+// variant, which isn't written, and the root-package check compares it, as it
+// compares a variant no gap marks.
 func TestLangsCompared(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -440,9 +456,26 @@ func TestLangsCompared(t *testing.T) {
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/rust are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/rust/in/do/out/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\n"+variants)
 	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
 	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant", func(a *archive.Archive) {
+		set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")(a)
+		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n")(a)
+		insert("gaps", "perturbation/upper/rust * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n", "out/")(a)
+	})
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again, and the gap stays", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
+	r := s.normal("perturbations")
+	s.fails(r, "testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/rust, which is the same variant as script/twice/perturbation/upper/go: the gap is closed.\nRemove the line.")
+	s.lacks(r, "commit different files")
+	s.edit(twice, "a gap marks this language's upper variant too, which is the same as the other's", set("gaps", "perturbation/upper/go * This language's upper makes A1 SIX, as the other's does. Waits on sheets#12.\nperturbation/upper/rust * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n"))
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the gap is gone, and the other language's echo prints A1 SIX again", func(a *archive.Archive) {
+		drop("gaps")(a)
+		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
+	})
+	s.passes(s.normal("perturbations"))
 	made := archive.Parse(s.read(twice))
 	s.edit(twice, "the other language's update hasn't written its looped variant", drop("perturbation/looped/rust/"))
-	r := s.normal("perturbations")
+	r = s.normal("perturbations")
 	s.passes(r)
 	s.lacks(r, "different variants")
 	s.edit(twice, "the other language's looped declines the base", func(a *archive.Archive) {
@@ -451,6 +484,10 @@ func TestLangsCompared(t *testing.T) {
 	})
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n")
+	s.edit(twice, "a gap marks the other language's looped variant", insert("gaps", "perturbation/looped/rust * The other language's looped declines the base. Waits on sheets#11.\n", "out/"))
+	r = s.normal("perturbations")
+	s.passes(r)
+	s.lacks(r, "different variants")
 	s.write(twice, made.Format(), "the other language's looped makes this one's variant again")
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "this language's update hasn't written its looped variant", drop("perturbation/looped/go/"))
@@ -458,6 +495,16 @@ func TestLangsCompared(t *testing.T) {
 	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
 	s.lacks(r, "different variants")
 	s.write(twice, made.Format(), "this language's looped variant, written again")
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay", func(a *archive.Archive) {
+		insert("gaps", "perturbation/looped/go * This language's looped adds do/error. Waits on sheets#11.\n", "out/")(a)
+		drop("perturbation/looped/go/in/")(a)
+	})
+	r = s.normal("perturbations")
+	s.fails(r,
+		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\nperturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.\n",
+		"script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\n")
+	s.write(twice, made.Format(), "this language's looped variant, written again, and its gap gone")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }
@@ -480,10 +527,68 @@ func TestLangsComparedProducts(t *testing.T) {
 	s.done()
 }
 
-// viewed returns the inputs of the cross-check hypercase view shows built
-// in for the test name, as the view of the sandbox's working tree has
-// them, each a line of its inputs, its standing, and its detail and its
-// product's files that differ, and notes them in the transcript. The
+// TestLangsMarkedOfThree: where three languages run a test of one name, and
+// list a perturbation of one name, a gap that marks one language's case, or
+// its variant, leaves that side out, and the root-package check compares
+// the other two. With the other language's harness and zig's each
+// registering what the root package does, and each archive committing their
+// sections as a copy of this one's, a normal run passes. Where a gap marks
+// the other language's case of the base, and zig's echo prints another
+// value, the normal run fails on this language's case and zig's, and the
+// view shows the base's cases differ, the other language's left out. Where a
+// gap marks the other language's variant of upper instead, and zig's upper
+// makes another do/out/values.txt, the normal run fails on this language's
+// variant and zig's, and the view shows the cases on the variants agree, the
+// other language's left out by its variant's gap.
+func TestLangsMarkedOfThree(t *testing.T) {
+	t.Parallel()
+	const zig = "zig"
+	s := newSandbox(t, "perturbations")
+	const twice = "testdata/script/twice.txtar"
+	s.passes(s.update("perturbations"))
+	s.mirror("r", "testdata/script")
+	s.mirrorAs(zig, zig, "z", "testdata/script")
+	s.passes(s.normal("perturbations"))
+	const (
+		base   = "script/twice script/twice script/twice"
+		looped = "script/twice/perturbation/looped/go script/twice/perturbation/looped/rust script/twice/perturbation/looped/zig"
+		upper  = "script/twice/perturbation/upper/go script/twice/perturbation/upper/rust script/twice/perturbation/upper/zig"
+	)
+	// want checks the inputs of twice, the archive the test changes.
+	want := func(lines ...string) {
+		t.Helper()
+		got := slices.DeleteFunc(s.viewed("echo"), func(l string) bool { return !strings.HasPrefix(l, "script/twice") })
+		if !slices.Equal(got, lines) {
+			t.Errorf("hypercase view's built-in cross-check echo has the inputs of twice\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(lines, "\n"))
+		}
+	}
+	want(base+" agrees", looped+" agrees", upper+" agrees")
+
+	updates := "go's is " + fixtureUpdate + "=1 go test ./... at the repository's top, and zig's is " + otherUpdate + " at the repository's top."
+	s.edit(twice, "a gap marks the other language's case of the base, and zig's echo prints another value", func(a *archive.Archive) {
+		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
+		set("out/echo/zig/values.txt", "a1 seven\n")(a)
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/zig commit different files.\nout/echo/go/values.txt and out/echo/zig/values.txt differ (-go +zig):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	want(base+" differs values.txt marked echo/rust", looped+" agrees", upper+" agrees")
+
+	s.edit(twice, "zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt", func(a *archive.Archive) {
+		set("out/echo/zig/values.txt", "a1 six\n")(a)
+		set("gaps", "perturbation/upper/rust * The other language's upper makes A1 SIX. Waits on sheets#12.\n")(a)
+		set("perturbation/upper/zig/in/do/out/values.txt", "A1 SEVEN\n")(a)
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/zig are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-go +zig):\n- A1 SIX\n+ A1 SEVEN\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: "+updates)
+	want(base+" agrees", looped+" agrees", upper+" agrees marked echo/rust by its variant echo/rust")
+	s.done()
+}
+
+// viewed returns the inputs of the cross-check hypercase view shows built in
+// for the test name, as the view of the sandbox's working tree has them, each a
+// line of its inputs, its standing, and its detail and its product's files that
+// differ, then the tests whose case a gap marks, which it leaves out, and those
+// of them whose variant's gap marks them, and notes them in the transcript. The
 // first time, it makes the sandbox a git repository, which the view reads.
 func (s *sandbox) viewed(name string) []string {
 	s.t.Helper()
@@ -501,7 +606,14 @@ func (s *sandbox) viewed(name string) []string {
 		}
 		for _, g := range cl.Groups {
 			for _, in := range g.Inputs {
-				out = append(out, strings.TrimSpace(fmt.Sprintf("%s %s %s", strings.Join(in.Inputs, " "), in.Standing, strings.Join(append(in.Detail, in.Product...), ", "))))
+				line := strings.TrimSpace(fmt.Sprintf("%s %s %s", strings.Join(in.Inputs, " "), in.Standing, strings.Join(append(in.Detail, in.Product...), ", ")))
+				if len(in.Marked) > 0 {
+					line += " marked " + strings.Join(in.Marked, ", ")
+				}
+				if len(in.ByVariant) > 0 {
+					line += " by its variant " + strings.Join(in.ByVariant, ", ")
+				}
+				out = append(out, line)
 			}
 		}
 	}

@@ -757,6 +757,189 @@ fn test_find_gap_states() {
     );
 }
 
+/// Go: TestFindVariantGap. A gap that marks a perturbation's variant
+/// itself is found by the variant, its address and its row's input, with no
+/// test, no outcome and no codes, a known gap the run doesn't fail. A word
+/// finds it in the gap's text, the variant's address or one of its texts,
+/// and an issue in the gap's text; a query that asks for a test or a code
+/// doesn't, since it marks no case. The variant's own case's gap is found
+/// apart.
+#[test]
+fn test_find_variant_gap() {
+    let issue = link("11");
+    let input = "sheet/twice/perturbation/looped/go";
+    let calc = known(
+        kase(input, "calc", "failed; codes S201", &["S201"]),
+        &Text(vec![plain("calc names the cycle.")]),
+    );
+    let mut looped = row(
+        input,
+        PERTURBATION_VARIANT,
+        "",
+        vec![stated("circular", "given")],
+        vec![calc.clone()],
+    );
+    looped.gap = Text(vec![
+        plain("looped declines a sheet of one formula. Waits on "),
+        issue.clone(),
+        plain("."),
+    ]);
+    let m = Model {
+        root: "sheets".to_owned(),
+        corpora: vec![Corpus {
+            name: "sheet".to_owned(),
+            r#type: "Sheet".to_owned(),
+            tests: go_names(&["calc"]),
+            perturbations: vec![Perturbation {
+                name: "looped".to_owned(),
+                lang: LANG.go.to_owned(),
+                description: Text(vec![plain("A1 replaced by a reference to itself.")]),
+                gives: strs(&["circular"]),
+                ..Perturbation::default()
+            }],
+            rows: vec![
+                row(
+                    "sheet/twice",
+                    BASE,
+                    "A1 is twice B1.",
+                    Vec::new(),
+                    Vec::new(),
+                ),
+                looped,
+            ],
+            ..Corpus::default()
+        }],
+        ..Model::default()
+    };
+    let want = FoundGap {
+        address: input.to_owned(),
+        input: input.to_owned(),
+        archive: "testdata/sheet/twice.txtar".to_owned(),
+        gap: "looped declines a sheet of one formula. Waits on sheets#11.".to_owned(),
+        issues: vec![issue],
+        variant: true,
+        known_gap: true,
+        ..FoundGap::default()
+    };
+    let words = |ws: &[&str]| Query {
+        words: strs(ws),
+        ..Query::default()
+    };
+    for q in [
+        words(&["one formula"]),
+        Query {
+            issues: strs(&["sheets#11"]),
+            ..Query::default()
+        },
+    ] {
+        let got = m.find(&q).gaps;
+        assert!(
+            got.len() == 1 && got[0] == want,
+            "find({q:?}) found the gaps {got:?}, want {want:?}"
+        );
+    }
+    // The variant's address and texts are its case's input's too.
+    for q in [
+        words(&["perturbation/looped"]),
+        words(&["itself", "circular"]),
+    ] {
+        let got = m.find(&q).gaps;
+        assert!(
+            got.len() == 2 && got[0] == want && got[1].address == calc.address,
+            "find({q:?}) found the gaps {got:?}, want {want:?}, then the gap of {}",
+            calc.address
+        );
+    }
+    for q in [
+        Query {
+            tests: go_names(&["calc"]),
+            words: strs(&["one formula"]),
+            ..Query::default()
+        },
+        Query {
+            codes: strs(&["S201"]),
+            issues: strs(&["sheets#11"]),
+            ..Query::default()
+        },
+        words(&["two formulas"]),
+    ] {
+        let got = m.find(&q).gaps;
+        assert!(
+            got.is_empty(),
+            "find({q:?}) found the gaps {got:?}, want none"
+        );
+    }
+    assert_eq!(
+        outline(&m.find(&words(&["looped"]))),
+        [
+            "gap sheet/twice/perturbation/looped/go",
+            "gap sheet/twice/perturbation/looped/go#calc/go",
+            "input sheet/twice/perturbation/looped/go",
+        ],
+        "find of looped"
+    );
+}
+
+/// Go: TestFindVariantGapStates. A gap that marks a perturbation's variant
+/// is found as its row judges it: a closed gap, which the run fails, where
+/// the row says `gap_closed`, and one the archive doesn't record where it
+/// says `gap_unrecorded`, each no known gap.
+#[test]
+fn test_find_variant_gap_states() {
+    let variant = |name: &str, closed: bool, unrecorded: bool| {
+        let mut r = row(
+            &format!("sheet/twice/perturbation/{name}/go"),
+            PERTURBATION_VARIANT,
+            "",
+            Vec::new(),
+            Vec::new(),
+        );
+        r.gap = Text(vec![plain(&format!("{name} waits on sheets#11."))]);
+        (r.gap_closed, r.gap_unrecorded) = (closed, unrecorded);
+        r
+    };
+    let m = Model {
+        root: "sheets".to_owned(),
+        corpora: vec![Corpus {
+            name: "sheet".to_owned(),
+            r#type: "Sheet".to_owned(),
+            tests: go_names(&["calc"]),
+            rows: vec![
+                row("sheet/twice", BASE, "", Vec::new(), Vec::new()),
+                variant("looped", false, false),
+                variant("renamed", false, true),
+                variant("upper", true, false),
+            ],
+            ..Corpus::default()
+        }],
+        ..Model::default()
+    };
+    let q = Query {
+        words: strs(&["sheets#11"]),
+        ..Query::default()
+    };
+    let got: Vec<String> = m
+        .find(&q)
+        .gaps
+        .iter()
+        .map(|g| {
+            format!(
+                "{} known {}, fails {}, closed {}, unrecorded {}",
+                g.address, g.known_gap, g.fails, g.closed, g.unrecorded
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "sheet/twice/perturbation/looped/go known true, fails false, closed false, unrecorded false",
+            "sheet/twice/perturbation/renamed/go known false, fails false, closed false, unrecorded true",
+            "sheet/twice/perturbation/upper/go known false, fails true, closed true, unrecorded false",
+        ],
+        "find found the gaps"
+    );
+}
+
 /// Go: TestHoldsAlone. A text names an issue in its own words where no
 /// letter or digit is next to it, so any other character ends it, an
 /// underscore, a dash and a full stop among them, as find's docs say.

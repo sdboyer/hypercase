@@ -12,6 +12,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/crosscheck/langs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -169,6 +170,12 @@ type inputAt struct {
 	path        string // the archive, from the top of the repository
 	description string
 	flaws       []stated
+	// gap is the text of the gap that marks the input itself, a
+	// perturbation's variant, or "" where none does. gapClosed and
+	// gapUnrecorded are how the run judges it, as judgeVariantGaps sets
+	// them.
+	gap                      string
+	gapClosed, gapUnrecorded bool
 }
 
 // stated is a flaw an input states. how is "" for one its own section
@@ -591,6 +598,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var declined []inputKey             // the variants whose declined section the archive holds
 	withSections := map[inputKey]bool{} // the inputs a section is placed in
 	var inArchive []caseKey             // the archive's cases, in the order found
+	var marking []inputKey              // the variants a gap marks
 	inputOf := func(k inputKey) *inputAt {
 		if s.inputs[k] == nil {
 			s.inputs[k] = &inputAt{path: p}
@@ -721,6 +729,17 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				}
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := caseKey{c: k, test: g.Test}
+				if g.MarksVariant() {
+					// The line marks the perturbation's variant itself,
+					// which is shown even where it has no sections.
+					vk := inputKey{corpus: corpus, archive: name, in: g.Perturbation}
+					inputOf(vk).gap = g.Text
+					marking = append(marking, vk)
+					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
+						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.", vk.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
+					}
+					continue
+				}
 				if !g.Perturbation.IsBase() {
 					// The line is the base's, and marks a case of the
 					// perturbation's variant, which is shown even where the
@@ -802,7 +821,29 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			s.inputs[k].flaws = append(s.inputs[k].flaws, stated{name: n, how: how})
 		}
 	}
+	s.judgeVariantGaps(corpus, name, a, marking)
 	return nil
+}
+
+// judgeVariantGaps judges each gap of the archive a, name in the corpus,
+// that marks a perturbation's variant itself, one of marking, as the run
+// judges it. The gap is unrecorded where the archive records none of the
+// variant, as langs.VariantFiles reads it, so the update writes the variant
+// as though no gap marked it. It is closed where the root-package check
+// judges it closed, as langs.Comparison.Closed does.
+func (s *snapshot) judgeVariantGaps(corpus, name string, a *archive.Archive, marking []inputKey) {
+	for _, k := range marking {
+		s.inputs[k].gapUnrecorded = len(langs.VariantFiles(a, k.in)) == 0
+	}
+	i := slices.IndexFunc(s.declared.Corpora, func(c registry.Corpus) bool { return c.Dir == corpus })
+	if len(marking) == 0 || i < 0 {
+		return
+	}
+	for _, cn := range langs.Compare(s.declared, &s.declared.Corpora[i], a) {
+		for _, at := range cn.Closed() {
+			s.inputs[inputKey{corpus: corpus, archive: name, in: cn.Sides[at].Input}].gapClosed = true
+		}
+	}
 }
 
 // sharedGaps records the cases of an archive's hand-written variants that

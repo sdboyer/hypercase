@@ -681,6 +681,99 @@ fn test_base_gaps_with_perturbations() {
     );
 }
 
+/// A line of the base's gaps that names a perturbation's variant, then
+/// `*`, marks the variant itself, whatever the test, in the language of the
+/// hypercase that made it. A line whose next word is a test of the
+/// variant's language marks that case on the variant, apart from the
+/// variant's own line; one whose next word is neither, a test's name with a
+/// typo among them, is a problem. Each line is its case, one space and its
+/// text. Go: TestBaseGapsMarkVariants.
+#[test]
+fn test_base_gaps_mark_variants() {
+    let (gaps, ps) = parse_gaps(
+        b"perturbation/looped/go * looped declines the base. Waits on sheets#11.\nperturbation/looped/go calc/go y.\nperturbation/renamed/rust * calc/go is the wrong word. Waits on sheets#12.\n",
+    );
+    assert!(ps.is_empty(), "{ps:?}");
+    let mut got = Vec::new();
+    for g in &gaps {
+        got.push(format!(
+            "{} {} {}: {}",
+            g.case(),
+            g.marks_variant(),
+            g.lang(),
+            String::from_utf8_lossy(&g.text)
+        ));
+        let mut line = format!("{} ", g.case()).into_bytes();
+        line.extend_from_slice(&g.text);
+        assert_eq!(
+            line,
+            g.raw,
+            "line {} is {:?}, and its case and text are {:?}",
+            g.line,
+            String::from_utf8_lossy(&g.raw),
+            String::from_utf8_lossy(&line)
+        );
+    }
+    assert_eq!(
+        got,
+        [
+            "perturbation/looped/go * true go: looped declines the base. Waits on sheets#11.",
+            "perturbation/looped/go calc/go false go: y.",
+            "perturbation/renamed/rust * true rust: calc/go is the wrong word. Waits on sheets#12.",
+        ],
+        "the lines"
+    );
+    let g = &gaps[0];
+    assert!(
+        g.perturbation == InputId::perturbation("looped", "go") && g.test.is_zero() && !g.variants,
+        "the variant's line is {g:?}, want perturbation/looped/go and no test"
+    );
+    for (data, want) in [
+        (
+            "perturbation/looped/go * x.\nperturbation/looped/go * y.\n",
+            "gaps, line 2: lines 1 and 2 both mark the variant perturbation/looped/go",
+        ),
+        (
+            "perturbation/looped/go *\n",
+            "gaps, line 1: the line names perturbation/looped/go * and has no text: say what is right, and the issue it waits on",
+        ),
+        (
+            "perturbation/looped/go * \n",
+            "gaps, line 1: the line names perturbation/looped/go * and has no text: say what is right, and the issue it waits on",
+        ),
+        (
+            "perturbation/looped/go *  x.\n",
+            "gaps, line 1: the * is followed by more than one space",
+        ),
+        (
+            "perturbation/looped/go calc z.\n",
+            r#"gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/rust; or *, which marks the variant itself"#,
+        ),
+        (
+            "perturbation/looped/go calc/rust x.\n",
+            "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/go",
+        ),
+        (
+            "variant/* * x.\n",
+            r#"gaps, line 1: the line names variant/*, then "*", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/rust"#,
+        ),
+    ] {
+        let (_, ps) = parse_gaps(data.as_bytes());
+        assert!(
+            ps.len() == 1 && ps[0].to_string() == want,
+            "parse_gaps({data:?}) = {ps:?}, want {want:?}"
+        );
+    }
+    // A hand-written variant's gaps mark its own cases, and no
+    // perturbation's variant.
+    let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"perturbation/looped/go * x.\n");
+    let want = "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps";
+    assert!(
+        ps.len() == 1 && ps[0].to_string() == want,
+        "a variant's line for a perturbation's variant: {ps:?}, want {want:?}"
+    );
+}
+
 /// A variant/* line of the base's gaps names a test, whose base's case a
 /// line of its own must mark, wherever that line is. It reads apart from a
 /// test's name and from a perturbation's line, and a hand-written
@@ -910,5 +1003,36 @@ fn test_check_declined() {
     }
     if let Err(err) = check_declined("the first cell already refers to itself") {
         panic!("check_declined of a reason a probe gives: {err}");
+    }
+}
+
+/// A perturbation's reason for declining a base is text. A reason that
+/// isn't UTF-8 is unfit for a declined section, and an archive whose
+/// declined section isn't UTF-8 has a problem of form, so no run reads its
+/// bytes as a reason. Go: TestDeclinedUTF8.
+#[test]
+fn test_declined_utf8() {
+    match check_declined(b"a \xff reason") {
+        Err(err)
+            if err.to_string()
+                == r#""a \xff reason" can't be a declined section's reason: it isn't UTF-8"# => {}
+        got => panic!("check_declined of a reason that isn't UTF-8 = {got:?}"),
+    }
+    let a = parse(
+        b"A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na \xff reason\n",
+    );
+    match a.check() {
+        Err(ps)
+            if ps.len() == 1
+                && ps[0].to_string()
+                    == "perturbation/looped/go/declined: the section isn't UTF-8: a declined section is a reason, which is text" =>
+            {}
+        got => panic!("the problems of a declined section that isn't UTF-8 are {got:?}"),
+    }
+    if let Err(ps) =
+        parse(b"A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na reason\n")
+            .check()
+    {
+        panic!("a declined section that is UTF-8 has problems: {ps:?}");
     }
 }

@@ -318,6 +318,7 @@ func TestArchiveForm(t *testing.T) {
 		{"a gap with no text", head + "-- gaps --\ncalc/go Waits on sheets#1.\nevaluate/go\n", "gaps, line 2: the line names evaluate/go and has no text"},
 		{"two gaps for one case", head + "-- gaps --\ncalc/go Waits on sheets#1.\ncalc/go Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the case of calc/go"},
 		{"a perturbation's gap with no test", head + "-- gaps --\nperturbation/t/go Waits.\n", `gaps, line 1: the line names perturbation/t/go, then "Waits.", which is not a test: one is written <name>/<lang>`},
+		{"a perturbation's gap with no text", head + "-- gaps --\nperturbation/t/go *\n", "gaps, line 1: the line names perturbation/t/go * and has no text"},
 		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t/go calc/go Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own cases"},
 		{"a blank line in a variant's flaws", head + "-- variant/v/flaws --\ncircular\n\n", "variant/v/flaws, line 2: the line is blank"},
 	} {

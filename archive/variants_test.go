@@ -345,6 +345,57 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	}
 }
 
+// TestBaseGapsMarkVariants: a line of the base's gaps that names a
+// perturbation's variant, then *, marks the variant itself, whatever the
+// test, in the language of the hypercase that made it. A line whose next
+// word is a test of the variant's language marks that case on the variant,
+// apart from the variant's own line; one whose next word is neither, a
+// test's name with a typo among them, is a problem. Each line is its Case,
+// one space and its text.
+func TestBaseGapsMarkVariants(t *testing.T) {
+	gaps, ps := ParseGaps([]byte("perturbation/looped/go * looped declines the base. Waits on sheets#11.\nperturbation/looped/go calc/go y.\nperturbation/renamed/rust * calc/go is the wrong word. Waits on sheets#12.\n"))
+	if len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	var got []string
+	for _, g := range gaps {
+		got = append(got, fmt.Sprintf("%s %v %s: %s", g.Case(), g.MarksVariant(), g.Lang(), g.Text))
+		if line := g.Case() + " " + g.Text; line != g.Raw {
+			t.Errorf("line %d is %q, and its Case and text are %q", g.Line, g.Raw, line)
+		}
+	}
+	if want := []string{
+		"perturbation/looped/go * true go: looped declines the base. Waits on sheets#11.",
+		"perturbation/looped/go calc/go false go: y.",
+		"perturbation/renamed/rust * true rust: calc/go is the wrong word. Waits on sheets#12.",
+	}; !slices.Equal(got, want) {
+		t.Errorf("the lines are %q, want %q", got, want)
+	}
+	if g := gaps[0]; g.Perturbation != PerturbationID("looped", "go") || !g.Test.IsZero() || g.Variants {
+		t.Errorf("the variant's line is %+v, want perturbation/looped/go and no test", g)
+	}
+	for _, tt := range []struct{ data, want string }{
+		{"perturbation/looped/go * x.\nperturbation/looped/go * y.\n", "gaps, line 2: lines 1 and 2 both mark the variant perturbation/looped/go"},
+		{"perturbation/looped/go *\n", "gaps, line 1: the line names perturbation/looped/go * and has no text: say what is right, and the issue it waits on"},
+		{"perturbation/looped/go * \n", "gaps, line 1: the line names perturbation/looped/go * and has no text: say what is right, and the issue it waits on"},
+		{"perturbation/looped/go *  x.\n", "gaps, line 1: the * is followed by more than one space"},
+		{"perturbation/looped/go calc z.\n", `gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go; or *, which marks the variant itself`},
+		{"perturbation/looped/go calc/rust x.\n", "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/go"},
+		{"variant/* * x.\n", `gaps, line 1: the line names variant/*, then "*", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go`},
+	} {
+		_, ps := ParseGaps([]byte(tt.data))
+		if len(ps) != 1 || ps[0].String() != tt.want {
+			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
+		}
+	}
+	// A hand-written variant's gaps mark its own cases, and no
+	// perturbation's variant.
+	_, ps = ParseGapsIn("variant/cycle/gaps", []byte("perturbation/looped/go * x.\n"))
+	if want := "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
+		t.Errorf("a variant's line for a perturbation's variant: %v, want %q", ps, want)
+	}
+}
+
 // TestBaseGapsWithVariants: a variant/* line of the base's gaps names a
 // test, whose base's case a line of its own must mark, wherever that line
 // is. It reads apart from a test's name and from a perturbation's line, and
@@ -480,5 +531,22 @@ func TestCheckDeclined(t *testing.T) {
 	}
 	if err := CheckDeclined("the first cell already refers to itself"); err != nil {
 		t.Errorf("CheckDeclined of a reason a probe gives: %v", err)
+	}
+}
+
+// TestDeclinedUTF8: a perturbation's reason for declining a base is text.
+// A reason that isn't UTF-8 is unfit for a declined section, and an archive
+// whose declined section isn't UTF-8 has a problem of form, so no run reads
+// its bytes as a reason.
+func TestDeclinedUTF8(t *testing.T) {
+	if err := CheckDeclined("a \xff reason"); err == nil || err.Error() != `"a \xff reason" can't be a declined section's reason: it isn't UTF-8` {
+		t.Errorf("CheckDeclined of a reason that isn't UTF-8 = %v", err)
+	}
+	a := Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na \xff reason\n"))
+	if ps := a.Check(); len(ps) != 1 || ps[0].String() != "perturbation/looped/go/declined: the section isn't UTF-8: a declined section is a reason, which is text" {
+		t.Errorf("the problems of a declined section that isn't UTF-8 are %v", ps)
+	}
+	if ps := Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na reason\n")).Check(); len(ps) > 0 {
+		t.Errorf("a declined section that is UTF-8 has problems: %v", ps)
 	}
 }

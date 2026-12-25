@@ -30,44 +30,46 @@ type MarkdownOptions struct {
 // merge request. It opens with the state, on one line: how many cases the
 // run fails at B, how many of the cases at A changed, then, where there
 // are any, how many cases appeared, how many known gaps the change
-// closed, how many corpus checks' findings changed, how many problems the
-// report found at B, and how many at A, named.
+// closed, how many perturbations' variants' own gaps changed, how many
+// corpus checks' findings changed, how many problems the report found at
+// B, and how many at A, named.
 // Where the report read nothing at A (Report.Unread), the state says it
 // shows no change, in place of how many cases changed, and the next line
 // says why. The link to opts.ViewURL follows, where it is given, then the
 // revisions and the corpus root. These lines are the report's head.
 // Where opts.ViewURL is given, the report is its head alone, since the
 // view shows the details, and opts.MaxBytes is not read.
-// Otherwise the details come next, each section folded in a details
-// element: the cases the run fails at B, each with its outcome and the gap
-// that marks it, labelled a closed gap where its test passed; the known
-// gaps closed, each with its case and its gap at A, both lists naming the
-// base's variant/* line where it marks the case; the corpus checks whose
-// findings changed, each with its findings only at A, marked -, then those
-// only at B, marked +; the problems at B, then those at A; the ranked
-// changes to the cases at A, under a heading for each rank, each case a
-// list item with its outcomes, and under it its flaws, its gap at the
-// revision its change is read at, labelled a closed gap where its test
-// passed there and a misplaced gap where the case ran nothing there, and
-// named the base's variant/* line where that line marks it, the known gap
-// it closed, named so too, each of its files that changed, by path, with
-// how it changed and how many lines it adds and removes, or that it is
-// partly unaligned, and whether its reverse map changed too, or that its
+// Otherwise the details come next, each section folded in a details element:
+// the cases the run fails at B, each with its outcome and the gap that marks
+// it, labelled a closed gap where its test passed; the known gaps closed, each
+// with its case and its gap at A, both lists naming the base's variant/* line
+// where it marks the case; the variants whose own gap changed, each with how it
+// changed, labelled a known, a closed or an unrecorded gap, and its text, at B,
+// or at A for a gap removed; the corpus checks whose findings changed, each
+// with its findings only at A, marked -, then those only at B, marked +; the
+// problems at B, then those at A; the ranked changes to the cases at A, under a
+// heading for each rank, each case a list item with its outcomes, and under it
+// its flaws, its gap at the revision its change is read at, labelled a closed
+// gap where its test passed there and a misplaced gap where the case ran
+// nothing there, and named the base's variant/* line where that line marks it,
+// the known gap it closed, named so too, each of its files that changed, by
+// path, with how it changed and how many lines it adds and removes, or that it
+// is partly unaligned, and whether its reverse map changed too, or that its
 // reverse map alone changed, and how its inputs file changed; and last, the
-// cases that appeared, a line for each input naming the tests of its cases
-// that no gap marks, each with its outcome's state where that isn't passed,
-// and a line for each case a gap marks, with its outcome and its gap,
-// labelled and named as a change's. It shows no line of a case's files or
-// of their reverse maps, since the change commits them, and leaves out the
-// flaws and the files of the cases that appeared, the input lines each file
-// comes from, the matrices and the descriptions, which the HTML page shows.
+// cases that appeared, a line for each input naming the tests of its cases that
+// no gap marks, each with its outcome's state where that isn't passed, and a
+// line for each case a gap marks, with its outcome and its gap, labelled and
+// named as a change's. It shows no line of a case's files or of their reverse
+// maps, since the change commits them, and leaves out the flaws and the files
+// of the cases that appeared, the input lines each file comes from, the
+// matrices and the descriptions, which the HTML page shows.
 //
 // Where the whole report is longer than opts.MaxBytes, the details stop
 // before the first entry that doesn't fit, an entry being a case, an
-// input's cases that appeared, a problem, a check's findings or a known
-// gap, and a line says so, and that hypercase report writes the whole
-// report as an HTML page. WriteMarkdown fails, writing nothing, where the
-// state and that line alone are longer than the cap.
+// input's cases that appeared, a problem, a check's findings, a known gap
+// or a variant's gap, and a line says so, and that hypercase report writes
+// the whole report as an HTML page. WriteMarkdown fails, writing nothing,
+// where the state and that line alone are longer than the cap.
 func (r *Report) WriteMarkdown(w io.Writer, opts MarkdownOptions) error {
 	head := r.mdHead(opts.ViewURL)
 	if opts.ViewURL != "" {
@@ -214,6 +216,7 @@ func (r *Report) mdCounts() []mdCount {
 		changed,
 		{n: len(appeared), one: "case appeared", many: "cases appeared"},
 		{n: len(r.closed()), one: "known gap closed", many: "known gaps closed"},
+		{n: len(r.VariantGaps), one: "variant's gap changed", many: "variants' gaps changed"},
 		{n: len(r.Findings), one: "corpus check's findings changed", many: "corpus checks' findings changed"},
 		{n: len(r.problemsAt(true)), one: "problem", many: "problems"},
 		{n: len(r.problemsAt(false)), one: "problem" + atA, many: "problems" + atA},
@@ -314,7 +317,13 @@ func (r *Report) mdSections() []mdSection {
 	}
 	add(closed)
 
-	findings := mdSection{summary: summary(4)}
+	variantGaps := mdSection{summary: summary(4)}
+	for _, ch := range r.VariantGaps {
+		variantGaps.entries = append(variantGaps.entries, "- "+mdCode(ch.Input)+": "+ch.Words()+": "+mdText(ch.Gap().Text)+"\n")
+	}
+	add(variantGaps)
+
+	findings := mdSection{summary: summary(5)}
 	for _, fc := range r.Findings {
 		e := mdCode(fc.Package) + " " + mdCode(fc.Check)
 		if fc.Description != nil {

@@ -28,7 +28,7 @@ $ rm testdata/hypercase/rust/q.json  # remove the second
 $ rm testdata/hypercase/rust/r.json  # remove the first
 $ go test  # raw-pkg-a
     testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the module root. It removes shout/rust's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the module root. It removes shout/rust's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

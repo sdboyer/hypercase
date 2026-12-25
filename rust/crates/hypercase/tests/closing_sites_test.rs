@@ -2360,12 +2360,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],
@@ -2610,6 +2610,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{rel}: {} and {} are different variants. {} A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
                 "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check",
+            ),
+            (
+                "error",
+                "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed. Remove the line.",
+                "a gap that marks a perturbation's variant that the variants of every other language that runs the perturbation match, a closed gap, in the root-package check",
             ),
         ],
     ),

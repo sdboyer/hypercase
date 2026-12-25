@@ -9,8 +9,9 @@ import (
 )
 
 // TestOf: a test's out/ or via/ section gives its case, in the base, a
-// hand-written variant and a perturbation's variant, and no other section
-// gives one.
+// hand-written variant and a perturbation's variant; a perturbation's
+// variant's in/, delete or declined gives the variant itself, with no test;
+// and no other section gives one.
 func TestOf(t *testing.T) {
 	for _, tt := range []struct {
 		section string
@@ -23,7 +24,11 @@ func TestOf(t *testing.T) {
 		{"perturbation/looped/go/via/import/go/sheet/A1", Case{archive.PerturbationID("looped", lang.Go), goTest("import")}, true},
 		{"in/sheet/A1", Case{}, false},
 		{"gaps", Case{}, false},
-		{"perturbation/looped/go/in/sheet/A1", Case{}, false},
+		{"perturbation/looped/go/in/sheet/A1", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"perturbation/looped/go/delete", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"perturbation/looped/go/declined", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"variant/cycle/in/sheet/A1", Case{}, false},
+		{"variant/cycle/delete", Case{}, false},
 		{"variant/cycle/about", Case{}, false},
 	} {
 		m, err := archive.ParseMember(tt.section)
@@ -64,8 +69,9 @@ func TestPart(t *testing.T) {
 }
 
 // TestMarks: the base's gaps mark the base's cases, and by a line that
-// names a perturbation, its variant's; a hand-written variant's gaps mark its
-// own. Each mark names its input, its section and its line.
+// names a perturbation, its variant's, or, by one that names no test, the
+// variant itself; a hand-written variant's gaps mark its own. Each mark
+// names its input, its section and its line.
 func TestMarks(t *testing.T) {
 	a := archive.Parse([]byte(`A1 is twice B1.
 -- in/sheet/A1 --
@@ -73,6 +79,7 @@ func TestMarks(t *testing.T) {
 -- gaps --
 evaluate/go Evaluates A1 to 6. Waits on sheets#4.
 perturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.
+perturbation/renamed/rust * Renames the sheet as Go's renamed does. Waits on sheets#7.
 -- variant/cycle/about --
 B1 refers back to A1.
 -- variant/cycle/gaps --
@@ -84,6 +91,7 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
 		{Test: goTest("evaluate")}:                                     {Gaps: "gaps", Line: 1, Text: "Evaluates A1 to 6. Waits on sheets#4."},
 		{archive.PerturbationID("looped", lang.Go), goTest("resolve")}: {Input: archive.PerturbationID("looped", lang.Go), Gaps: "gaps", Line: 2, Text: "Names the cycle's cells. Waits on sheets#5."},
 		{archive.VariantID("cycle"), goTest("resolve")}:                {Input: archive.VariantID("cycle"), Gaps: "variant/cycle/gaps", Line: 1, Text: "Says which cell to break the cycle at. Waits on sheets#6."},
+		{Input: archive.PerturbationID("renamed", "rust")}:             {Input: archive.PerturbationID("renamed", "rust"), Gaps: "gaps", Line: 3, Text: "Renames the sheet as Go's renamed does. Waits on sheets#7."},
 	}
 	if got := Marks(a); !maps.Equal(got, want) {
 		t.Errorf("Marks = %v, want %v", got, want)

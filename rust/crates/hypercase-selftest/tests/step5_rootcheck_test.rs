@@ -44,7 +44,7 @@ fn test_root_check_removed_suite() {
         let before = s.read(TWICE);
         let r = s.run("b", "pkg-b-gone", true, &[]);
         s.passes(&r);
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[want]);
         let r = s.update("pkg-a", &[]);
@@ -88,7 +88,7 @@ fn test_root_check_removed_suite_updates() {
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &["testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and B_UPDATE_GOLDEN=1 cargo test --workspace in b until nothing changes, and read what each run reports."],
+            &["testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and B_UPDATE_GOLDEN=1 cargo test --workspace in b until nothing changes, and read what each run reports."],
         );
         s.done();
     });
@@ -173,7 +173,7 @@ fn test_root_check_removed_suite_marked() {
             ),
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names shout/rust, and no rust registry has a test named shout over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --test shout/rust at the workspace root. It removes shout/rust's sections from every archive under the workspace-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", &rust_test("shout").to_string()]);
@@ -228,7 +228,7 @@ fn test_root_check_via_marked() {
             },
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names nobody/rust, and no rust registry has a test named nobody over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims via/nobody/rust/script/A1: no rust file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody/rust at the workspace root.";
+        let want = "testdata/script/twice.txtar: no registry claims via/nobody/rust/script/A1: no rust file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --test nobody/rust at the workspace root.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
