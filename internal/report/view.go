@@ -359,7 +359,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 					if standing == crosscheck.Unpaired {
 						detail = written(lang, detail)
 					}
-					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Inputs: slices.Repeat([]string{in.String()}, len(g)), Standing: standing, Detail: list(detail), Product: []string{}, Unwritten: []string{}})
+					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Inputs: slices.Repeat([]string{in.String()}, len(g)), Standing: standing, Detail: list(detail), Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}})
 				}
 				cl.Groups = append(cl.Groups, grp)
 			}
@@ -372,19 +372,21 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 }
 
 // langStanding returns the standing of a comparison langs.Compare makes,
-// as the root-package check judges it: exempt where a gap marks a side;
-// else differs where a side written differs from the first written, with
-// the files that differ, each once, by top, then path; else unpaired where
-// some side isn't written; else agrees. unwritten are the places in its
-// Sides of the sides not written, and marked those of the sides a gap
-// marks. A comparison of no side written has no standing, "".
+// as the root-package check judges it, of the sides written that no gap
+// marks: exempt where gaps leave fewer than two of them, as
+// Comparison.Exempt judges it; else differs where one differs from the
+// first, with the files that differ, each once, by top, then path; else
+// unpaired where some side no gap marks isn't written; else agrees.
+// unwritten are the places in its Sides of the sides no gap marks that
+// aren't written, and marked those of the sides a gap marks. A comparison
+// of no side written has no standing, "".
 func langStanding(cn langs.Comparison) (standing string, files []langs.File, unwritten, marked []int) {
 	for i, x := range cn.Sides {
-		if !x.Written {
-			unwritten = append(unwritten, i)
-		}
-		if x.Marked {
+		switch {
+		case x.Marked:
 			marked = append(marked, i)
+		case !x.Written:
+			unwritten = append(unwritten, i)
 		}
 	}
 	for _, df := range cn.Differences() {
@@ -393,9 +395,9 @@ func langStanding(cn langs.Comparison) (standing string, files []langs.File, unw
 	slices.SortFunc(files, langs.File.Compare)
 	files = slices.Compact(files)
 	switch {
-	case len(unwritten) == len(cn.Sides):
+	case !slices.ContainsFunc(cn.Sides, func(x langs.Side) bool { return x.Written }):
 		return "", nil, unwritten, marked
-	case len(marked) > 0:
+	case cn.Exempt():
 		return crosscheck.Exempt, nil, unwritten, marked
 	case len(files) > 0:
 		return crosscheck.Differs, files, unwritten, marked
@@ -483,7 +485,7 @@ func viewLangChecks(s *snapshot, d *registry.Declared) ([]view.CrossCheck, map[s
 				}
 				if cn.Sides[0].Test.IsZero() {
 					// A perturbation's variants, of no test.
-					p := view.VariantPair{Inputs: inputs, Standing: standing, Detail: []string{}, Unwritten: []string{}}
+					p := view.VariantPair{Inputs: inputs, Standing: standing, Detail: []string{}, Unwritten: []string{}, Marked: []string{}}
 					switch standing {
 					case crosscheck.Exempt:
 						p.Detail = pick(marked)
@@ -494,6 +496,9 @@ func viewLangChecks(s *snapshot, d *registry.Declared) ([]view.CrossCheck, map[s
 						p.Unwritten = pick(unwritten)
 					case crosscheck.Unpaired:
 						p.Detail = pick(unwritten)
+					}
+					if standing != crosscheck.Exempt {
+						p.Marked = pick(marked)
 					}
 					pairs[c.Dir] = append(pairs[c.Dir], p)
 					continue
@@ -509,10 +514,16 @@ func viewLangChecks(s *snapshot, d *registry.Declared) ([]view.CrossCheck, map[s
 					}
 					return out
 				}
-				std := view.CrossCheckInput{Inputs: inputs, Standing: standing, Detail: []string{}, Product: []string{}, Unwritten: []string{}}
+				var byVariant []int // the places of the sides marked by their variants' gaps
+				for _, i := range marked {
+					if cn.Sides[i].ByVariant {
+						byVariant = append(byVariant, i)
+					}
+				}
+				std := view.CrossCheckInput{Inputs: inputs, Standing: standing, Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: tests(marked), ByVariant: tests(byVariant)}
 				switch standing {
 				case crosscheck.Exempt:
-					std.Detail = tests(marked)
+					std.Detail, std.Marked = std.Marked, []string{}
 				case crosscheck.Unpaired:
 					std.Detail = tests(unwritten)
 				case crosscheck.Differs:

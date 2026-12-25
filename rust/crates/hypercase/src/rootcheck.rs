@@ -543,22 +543,23 @@ impl Runner {
         }
     }
 
-    /// Fails where two languages commit different files, in the archive
-    /// `a`, at `rel`, of the name and in the corpus `cx` gives, for what is
-    /// one in every language, as [`langs::compare`] compares them by the
-    /// registries `cx` gives. A test of one name is one test, so each of its
-    /// cases commits the same files in every language. A perturbation of one
-    /// name is one perturbation, so it makes the same variant of each input
-    /// in every language, or declines it alike, with the same reason. It
-    /// reports each side that differs from the first side written, file by
-    /// file, a file one of them commits and the other doesn't among them, so
-    /// a variant one language makes and another declines differs. A
-    /// comparison a gap exempts reports none; but where a gap that marks a
-    /// perturbation's variant is closed, as [`langs::Comparison::closed`]
-    /// judges it, it fails, since the variant the gap says is wrong is the
-    /// same as the others. It runs in normal runs only, as the root-package
-    /// check does, so an update, which writes only its own language's files,
-    /// never fails on it. Go: compareLangs.
+    /// Fails where two languages commit different files, in the archive `a`, at
+    /// `rel`, of the name and in the corpus `cx` gives, for what is one in
+    /// every language, as [`langs::compare`] compares them by the registries
+    /// `cx` gives. A test of one name is one test, so each of its cases commits
+    /// the same files in every language. A perturbation of one name is one
+    /// perturbation, so it makes the same variant of each input in every
+    /// language, or declines it alike, with the same reason. It reports each
+    /// side that differs from the first side it compares, file by file, a file
+    /// one of them commits and the other doesn't among them, so a variant one
+    /// language makes and another declines differs. It compares the sides
+    /// written that no gap marks, so a side a gap marks is left out, and a
+    /// comparison that leaves fewer than two, which the gap exempts, reports
+    /// none; but where a gap that marks a perturbation's variant is closed, as
+    /// [`langs::Comparison::closed`] judges it, it fails, since the variant the
+    /// gap says is wrong is the same as the others. It runs in normal runs
+    /// only, as the root-package check does, so an update, which writes only
+    /// its own language's files, never fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,

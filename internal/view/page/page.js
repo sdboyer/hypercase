@@ -99,9 +99,12 @@
   CROSS.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
   // LINK is the sign of a cross-check's standing. The matrix draws it in the
   // entry of each of the cross-check's tests, wherever the test stands. An
-  // input a gap exempts from a built-in cross-check has no sign.
+  // input a gap exempts from a built-in cross-check has no sign, nor has the
+  // entry of a test whose case a gap marks, which it leaves out. MARKED says
+  // why a built-in cross-check leaves out a case a gap marks.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
-  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case', exempt: 'a gap marks a test’s case, so its files aren’t compared' };
+  const MARKED = 'a gap marks the case, or the variant of the case, which says its files are wrong, so it isn’t compared';
+  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case', exempt: 'gaps leave fewer than two cases to compare: a gap marks a test’s case, or the variant of its case, which says its files are wrong, so it isn’t compared' };
   const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
   const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   // BUILT_IN says what a built-in cross-check compares, and crossName names
@@ -114,28 +117,39 @@
   // file converter's product among them.
   const inputsOf = x => andList([...new Set(x.inputs)]);
   const filesOf = x => [...x.detail, ...x.product.map(p => `the product's ${p}`)];
+  // markedOf is the tests whose case a gap marks, which a built-in
+  // cross-check leaves out of an input's comparison. gapMarks says which
+  // gaps mark the cases of the tests ts, each named by name: a case's own,
+  // or its variant's, a perturbation's variant a gap marks.
+  const markedOf = x => x.standing === 'exempt' ? x.detail : x.marked;
+  const gapMarks = (x, ts, name) => {
+    const own = ts.filter(t => !x.byVariant.includes(t)), byVariant = ts.filter(t => x.byVariant.includes(t));
+    return [own.length ? `${fw('a gap marks the case under')} ${own.map(name).join(', ')}` : '', byVariant.length ? `${fw('a gap marks the variant of the case under')} ${byVariant.map(name).join(', ')}` : ''].filter(Boolean).join(' ');
+  };
   // crossCheckStanding is a cross-check's standing over rows, of the cases of
-  // the tests ts: a variant's row gives its variant, and an input's row
-  // every variant of the input. Over one variant, it is the variant's own.
-  // Over more, it is theirs together, which differs where one differs, is
-  // unpaired where one is and none differs, and otherwise agrees. An input a
-  // gap exempts counts for none. It is null where the cross-check covers
-  // none of them, or exempts each it covers. partners are the inputs of the
-  // relations' other cases, those of a built-in cross-check over a
-  // perturbation's variants, that none of the rows gives.
+  // the tests ts: a variant's row gives its variant, and an input's row every
+  // variant of the input. Over one variant, it is the variant's own. Over more,
+  // it is theirs together, which differs where one differs, is unpaired where
+  // one is and none differs, and otherwise agrees. An input a gap exempts
+  // counts for none, as does a case a gap marks. It is null where the
+  // cross-check covers none of them, or exempts each it covers. partners are
+  // the inputs of the relations' other cases that it compares, those of a
+  // built-in cross-check over a perturbation's variants, that none of the rows
+  // gives.
   function crossCheckStanding(rs, ci, ts) {
     const at = crossCheckAt[ci], cl = CROSS[ci];
     const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
-    const got = [...new Set(ts.flatMap(t => [...ins].map(i => at.get(tkey(t, i))).filter(Boolean)))].filter(x => x.standing !== 'exempt');
+    const got = [...new Set(ts.flatMap(t => [...ins].map(i => at.get(tkey(t, i))).filter(x => x && x.standing !== 'exempt' && !x.marked.includes(t))))];
     if (!got.length) return null;
     const n = st => got.filter(x => x.standing === st).length;
     const standing = n('differs') ? 'differs' : n('unpaired') ? 'unpaired' : 'agrees';
     let title;
+    const compared = cl.tests.filter(t => !got[0].marked.includes(t)), out = got[0].marked.length ? `; a gap leaves out ${andList(got[0].marked)}` : '';
     if (got.length > 1) title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
-    else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${inputsOf(got[0])}`;
-    else if (standing === 'differs') title = `${andList(cl.tests.filter(t => !got[0].unwritten.includes(t)))} differ for ${inputsOf(got[0])}: ${filesOf(got[0]).join(', ')}` + (got[0].unwritten.length ? `; ${andList(got[0].unwritten)} ${got[0].unwritten.length === 1 ? 'has' : 'have'} no case` : '');
-    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${inputsOf(got[0])}`;
-    const partners = [...new Set(got.flatMap(x => x.inputs))].filter(i => !ins.has(i));
+    else if (standing === 'agrees') title = `${andList(compared)} commit the same files for ${inputsOf(got[0])}` + out;
+    else if (standing === 'differs') title = `${andList(compared.filter(t => !got[0].unwritten.includes(t)))} differ for ${inputsOf(got[0])}: ${filesOf(got[0]).join(', ')}` + (got[0].unwritten.length ? `; ${andList(got[0].unwritten)} ${got[0].unwritten.length === 1 ? 'has' : 'have'} no case` : '') + out;
+    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${inputsOf(got[0])}` + out;
+    const partners = [...new Set(got.flatMap(x => x.inputs.filter((_, k) => !x.marked.includes(cl.tests[k]))))].filter(i => !ins.has(i));
     return { standing, partners, title: `${crossName(cl)}: ${title}` };
   }
   // crossCheckMarks is the relations an entry is in, and their signs: for each
@@ -1144,30 +1158,32 @@
     variant: 'no test with a change reaches the input at a revision that has the unreached ones',
   };
 
-  // pairMark is the sign of a perturbation's variant's pair, after its name
-  // in its row's header: = where the variant is the one the perturbation of
-  // its name makes in each other language, ≠ where some section differs,
-  // and ? where some language's variant isn't written. Its title names the
-  // other languages' variants, and the sections that differ. A pair a gap
-  // exempts has no sign, but the words not compared, titled with the
+  // pairMark is the sign of a perturbation's variant's pair, after its name in
+  // its row's header: = where the variant is the one the perturbation of its
+  // name makes in each other language, ≠ where some section differs, and ?
+  // where some language's variant isn't written. Its title names the other
+  // languages' variants, and the sections that differ, and the variants a gap
+  // marks, which the pair leaves out. A variant a gap marks, and each of a pair
+  // a gap exempts, has no sign, but the words not compared, titled with the
   // variants the gap marks. A variant of no pair has none.
   function pairMark(input, v) {
     const p = v.kind === 'perturbation' ? pairOf.get(v.input) : null;
     if (!p) return '';
     const name = i => { const o = input.variants.find(w => w.input === i); return o ? variantName(o) : i; };
-    if (p.standing === 'exempt') {
-      const marked = p.detail.includes(v.input) ? 'it, which says it is' : `${andList(p.detail.map(name))}, which says ${p.detail.length === 1 ? 'that variant is' : 'those variants are'}`;
-      return ' ' + fw('not compared', 'vp', `a perturbation of one name makes the same variant in every language, but a gap marks ${marked} wrong, so the variants aren’t compared`);
-    }
+    const marked = p.standing === 'exempt' ? p.detail : p.marked;
+    const wrong = `${andList(marked.map(name))}, which says ${marked.length === 1 ? 'that variant is' : 'those variants are'} wrong`;
+    if (marked.includes(v.input)) return ' ' + fw('not compared', 'vp', 'a perturbation of one name makes the same variant in every language, but a gap marks it, which says it is wrong, so it isn’t compared');
+    if (p.standing === 'exempt') return ' ' + fw('not compared', 'vp', `a perturbation of one name makes the same variant in every language, but a gap marks ${wrong}, so the variants aren’t compared`);
     if (!LINK[p.standing]) return '';
     const unwritten = p.standing === 'unpaired' ? p.detail : p.unwritten;
-    const others = p.inputs.filter(i => i !== v.input), written = others.filter(i => !unwritten.includes(i)), none = others.filter(i => unwritten.includes(i));
+    const others = p.inputs.filter(i => i !== v.input && !marked.includes(i)), written = others.filter(i => !unwritten.includes(i)), none = others.filter(i => unwritten.includes(i));
     const lacks = xs => `${andList(xs.map(name))} ${xs.length === 1 ? 'has' : 'have'} no variant written`;
     let words;
     if (unwritten.includes(v.input)) words = `its language’s update hasn’t written it, so it isn’t compared with ${andList(others.map(name))}` + (p.standing === 'differs' ? `, which differ in ${p.detail.join(', ')}` : '');
     else if (p.standing === 'agrees') words = `the same variant as ${andList(written.map(name))}`;
     else if (p.standing === 'differs') words = `differs from ${andList(written.map(name))} in ${p.detail.join(', ')}` + (none.length ? `; ${lacks(none)}` : '');
     else words = (written.length ? `the same variant as ${andList(written.map(name))}; ` : '') + lacks(none);
+    if (marked.length) words += `; a gap marks ${wrong}, so it isn’t compared`;
     return ` <span class="lk lk-${p.standing} vp" title="${esc(`a perturbation of one name makes the same variant in every language: ${words}`)}">${LINK[p.standing]}</span>`;
   }
   function rowHeader(r) {
@@ -1246,9 +1262,10 @@
       ...(CROSS.some(cl => cl.builtIn) ? [item(fw('built in'), '', 'hypercase’s own cross-check of a test’s languages: ' + BUILT_IN)] : []),
     ]) : '';
     // A perturbation's variant's sign shows where some corpus has a pair of
-    // variants, and not compared where some pair is one a gap exempts.
-    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written', exempt: 'a gap marks a language’s variant, which says it is wrong, so the variants aren’t compared' };
-    const exempt = [...pairOf.values()].some(p => p.standing === 'exempt');
+    // variants, and not compared where some pair is one a gap exempts, or
+    // leaves out a variant a gap marks.
+    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written', exempt: 'a gap marks the variant, which says it is wrong, or gaps leave it no other variant to be compared with, so it isn’t compared' };
+    const exempt = [...pairOf.values()].some(p => p.standing === 'exempt' || p.marked.length);
     const pairs = pairOf.size ? group('after a perturbation’s variant’s name', [...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st])), ...(exempt ? [item(fw('not compared'), 'exempt', PAIR_WORDS.exempt)] : [])]) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links + pairs;
   }
@@ -1516,14 +1533,15 @@
       [...h.members].sort((a, b) => order.indexOf(a.input) - order.indexOf(b.input)).map(m => `<li>${markDot(m.mark)}${glyphs(m.kinds)} ${vlabel(m, data('open', [archive, m.input, test]))} ${fromHTML(m)}<div class="since">${changeHTML(m)}</div></li>`).join('') + '</ul>';
   }
   // crossCheckPop says what a cross-check relates and compares, how many inputs
-  // have each standing, and which inputs differ or are unpaired, each
-  // with the files that differ or the tests that have no case, an input of
-  // a built-in cross-check that differs where some tests have none with
-  // both, and, of a
-  // built-in one, which inputs a gap exempts, with the tests whose gaps
-  // exempt them. A test's name beside an input opens its case, of its own
-  // language's variant where a built-in cross-check relates variants
-  // across rows.
+  // have each standing, and which inputs differ or are unpaired, each with the
+  // files that differ or the tests that have no case, an input of a built-in
+  // cross-check that differs where some tests have none with both, and, of a
+  // built-in one, which inputs a gap exempts, with the tests whose gaps exempt
+  // them, and of those that differ or are unpaired, the tests whose case a gap
+  // marks, which it leaves out, each with the gap that marks it, the case's own
+  // or its variant's. A test's name beside an input opens its case, of its own
+  // language's variant where a built-in cross-check relates variants across
+  // rows.
   function crossCheckPop(i) {
     const cl = CROSS[i];
     if (!cl) return '';
@@ -1532,9 +1550,10 @@
       (cl.builtIn ? ` · ${of('exempt').length} ${fw('exempt', '', LINK_WORDS.exempt)}` : '');
     const kase = (x, t) => { const k = cl.tests.indexOf(t), r = rows.get(x.inputs[k]); return r && caseOf(x.inputs[k], t) ? `<button class="link" ${data('open', [r.archive, x.inputs[k], t])}>${esc(t)}</button>` : nm(t); };
     const cases = x => cl.tests.map(t => kase(x, t)).join(' ');
+    const marks = x => x.marked.length ? ' ' + gapMarks(x, x.marked, t => kase(x, t)) : '';
     const list = (st, line) => of(st).length ? `<h4>${fw(st)}</h4><ul class="drill">` + of(st).map(line).join('') + '</ul>' : '';
     return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''}</h3>` +
-      (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, except where a gap marks a language’s case.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
+      (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
       dl([
         cl.builtIn ? null : ['owner', nm(cl.package)],
         ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
@@ -1542,9 +1561,9 @@
         ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a case commits, its outcome, its inputs file and a file converter’s product among them' : 'each file a case commits, its outcome and its inputs file among them')],
         ['inputs', counts],
       ]) +
-      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : ''}<div class="since">${cases(x)}</div></li>`) +
-      list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no case under')} ${x.detail.map(nm).join(', ')}</li>`) +
-      list('exempt', x => `<li>${nm(inputsOf(x))} ${fw('a gap marks the case under', '', LINK_WORDS.exempt)} ${x.detail.map(t => kase(x, t)).join(', ')}</li>`);
+      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${cases(x)}</div></li>`) +
+      list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no case under')} ${x.detail.map(nm).join(', ')}${marks(x)}</li>`) +
+      list('exempt', x => `<li>${nm(inputsOf(x))} ${gapMarks(x, x.detail, t => kase(x, t))}</li>`);
   }
   // findingsPop lists the corpus checks whose findings changed, each with
   // its findings only at the base and only at the head.
@@ -1848,31 +1867,36 @@
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
-  // crossCheckLines is the section of a case's cross-checks, one section whether
-  // it has one cross-check or several: a line for each cross-check that names the
-  // case's test and covers its input, with the cross-check's standing for the
-  // input and the cross-check's other tests. Each of those that has a case of
-  // the input, or, where a built-in cross-check relates variants across rows,
-  // of its own language's variant, which the line names, opens it. A gap
-  // exempts an input from a built-in cross-check, whose line has no sign,
-  // and names the tests whose gaps exempt it. It is null for a case of no
-  // cross-check. An input of a built-in cross-check that differs where some
-  // tests have no case names those tests after the files.
+  // crossCheckLines is the section of a case's cross-checks, one section
+  // whether it has one cross-check or several: a line for each cross-check that
+  // names the case's test and covers its input, with the cross-check's standing
+  // for the input and the cross-check's other tests. Each of those that has a
+  // case of the input, or, where a built-in cross-check relates variants across
+  // rows, of its own language's variant, which the line names, opens it. A
+  // built-in cross-check leaves out each case a gap marks, or whose variant a
+  // gap marks, and names those tests after the line's standing, each with the
+  // gap that marks it, the case's own or its variant's: the line of a case it
+  // leaves out has no sign, but the words not compared, as has each line of an
+  // input a gap exempts. It is null for a case of no cross-check. An input of a
+  // built-in cross-check that differs where some tests have no case names those
+  // tests after the files.
   function crossCheckLines(archive, input, test) {
     const lines = (crossChecksOf.get(test) || []).map(ci => {
       const cl = CROSS[ci], x = crossCheckAt[ci].get(tkey(test, input));
       if (!x) return '';
       const at = t => x.inputs[cl.tests.indexOf(t)];
       const link = t => (caseOf(at(t), t) ? `<button class="link" ${data('open', [archive, at(t), t])}>${esc(t)}</button>` : nm(t)) + (at(t) === input ? '' : ` ${fw('of')} ${nm(at(t))}`);
-      const others = cl.tests.filter(t => t !== test);
+      const marked = markedOf(x), out = x.standing === 'exempt' || marked.includes(test);
+      const others = cl.tests.filter(t => t !== test && !marked.includes(t));
       const has = others.filter(t => !x.detail.includes(t));
       const compared = others.filter(t => !x.unwritten.includes(t));
-      const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
+      const gaps = marked.length ? ' ' + gapMarks(x, marked, t => t === test ? nm(t) : link(t)) : '';
+      const says = out ? fw('not compared', '', marked.includes(test) ? MARKED : LINK_WORDS.exempt)
+        : x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
         : x.standing === 'differs' ? `${filesOf(x).map(nm).join(', ')} ${fw(compared.length === 1 ? 'differs from' : 'differs among this test and')} ${compared.map(link).join(', ')}` + (x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : '')
-        : x.standing === 'exempt' ? `${fw('not compared', '', LINK_WORDS.exempt)} ${fw('a gap marks the case under')} ${x.detail.map(t => t === test ? nm(t) : link(t)).join(', ')}`
         : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
-      const sign = x.standing === 'exempt' ? '' : linkMark(x.standing, LINK_WORDS[x.standing], ci) + ' ';
-      return `<span class="cl">${sign}<button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button>${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''} ${says}</span>`;
+      const sign = out ? '' : linkMark(x.standing, LINK_WORDS[x.standing], ci) + ' ';
+      return `<span class="cl">${sign}<button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button>${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''} ${says}${gaps}</span>`;
     }).filter(Boolean);
     return lines.length ? ['cross-checks', lines.join('')] : null;
   }

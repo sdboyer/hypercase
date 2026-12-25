@@ -289,9 +289,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		for _, g := range r.Gaps {
 			if g.Test.IsZero() {
 				// A perturbation's variant a gap marks: the command that
-				// strips it strips every section under it, in every archive.
+				// strips it strips every section under it, in every
+				// archive, the variants a gap marks among them.
 				gapSel := strip.Selection{Perturbation: g.Input, Gaps: true}
-				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, and every other section under %s", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), g.Input.Prefix()), false)
+				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other section under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), g.Input.Prefix(), g.Input.NameAndLang()), false)
 				continue
 			}
 			// The command that strips the case: its test's sections,

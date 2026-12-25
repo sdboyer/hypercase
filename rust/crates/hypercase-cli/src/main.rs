@@ -39,17 +39,20 @@
 //! find gives the case's address and outcome, the gap's text, named the base's
 //! `variant/*` line where that line marks the case, and each issue the text
 //! links to through the project's issue link patterns, by the link's text and
-//! URL. A gap that marks a perturbation's variant itself, a known gap, is
-//! listed by the variant, with its address, and no outcome. An input is an
-//! archive's base or one of its variants. find gives its name, the first
-//! sentence of its description, each issue the description links to, the flaws
-//! it states, and, where `--test` or `--code` is given, each of its cases that
-//! matches them, with its outcome. A perturbation's variant's description is
-//! its perturbation's, where a registry lists the perturbation. The gaps come
-//! first, then the inputs, each in the order of view's matrix: by corpus, then
-//! by input, then by test. The problems view shows come last, whatever find is
-//! asked, since a gap the loader can't place, such as one that names a test no
-//! package claims, is among them.
+//! URL. A gap that marks a perturbation's variant itself is listed by the
+//! variant, with its address, and no outcome, whether it is a known gap, a
+//! closed gap, where the variant is the same as the other languages' that no
+//! gap marks, which a normal run fails until the gap is removed, or a gap on a
+//! variant the archive doesn't record. An input is an archive's base or one of
+//! its variants. find gives its name, the first sentence of its description,
+//! each issue the description links to, the flaws it states, and, where
+//! `--test` or `--code` is given, each of its cases that matches them, with its
+//! outcome. A perturbation's variant's description is its perturbation's, where
+//! a registry lists the perturbation. The gaps come first, then the inputs,
+//! each in the order of view's matrix: by corpus, then by input, then by test.
+//! The problems view shows come last, whatever find is asked, since a gap the
+//! loader can't place, such as one that names a test no package claims, is
+//! among them.
 //!
 //! A case matches `--test` where its test is one of those given, each written
 //! `<name>/<lang>`, and `--code` where its outcome records one of the codes
@@ -418,9 +421,11 @@
 //! one merged across tests, carries each sign its cases have. The built-in
 //! cross-check compares the cases a language's update has written: an input
 //! whose cases differ differs, though some test has no case, and is unpaired
-//! where they agree and some test has none. It compares no case of an input
-//! whose case a gap marks in some language, or that is on a perturbation's
-//! variant a gap marks, an input it calls exempt, and gives it no sign. It
+//! where they agree and some test has none. It leaves out each case a gap
+//! marks, or that is on a perturbation's variant a gap marks, which says its
+//! files are wrong, and gives its entry no sign, and compares the other
+//! languages' cases of the input with each other; an input where gaps leave
+//! fewer than two cases to compare it calls exempt, and gives no sign. It
 //! compares each language's case of its own perturbation's variant with the
 //! other languages' cases of theirs, so each variant's row carries the sign of
 //! its language's case. Pointing at an entry outlines the entries of the cases
@@ -430,20 +435,25 @@
 //! or, for the built-in one, that hypercase has it, then its tests, the files
 //! it compares and how many inputs have each standing, then the inputs that
 //! differ, with their files, the tests that have no case and their cases, those
-//! that are unpaired, with the tests that have no case, and those a gap
-//! exempts, with the tests whose gap marks a case. A case's modal has a line
-//! for each cross-check that compares it, which says that its files are the
-//! same as the other tests' cases, which files differ from them, which tests
-//! have no case, or which tests' gaps exempt it, each other case a link to it.
-//! The header of the row of a variant that a perturbation of one name makes in
-//! more than one language carries the sign of the variants themselves, as the
-//! root-package check compares them too: = where each language's is alike, in
-//! its in/ tree and its delete and declined sections, ≠ where some section
-//! differs among those written, and ? where some language's isn't written and
-//! those written are alike. Its title names the other languages' variants, the
-//! sections that differ and those not written. Where a gap marks some
-//! language's variant, the variants aren't compared, and the header has no
-//! sign, but the words not compared, titled with the variants the gaps mark.
+//! that are unpaired, with the tests that have no case, and those gaps exempt;
+//! beside each input are the tests whose case it leaves out, each with the gap
+//! that marks it, the case's own or its variant's. A case's modal has a line
+//! for each cross-check that covers its input, which says that its files are
+//! the same as the other tests' cases, which files differ from them, or which
+//! tests have no case, or, for a case the built-in cross-check leaves out, or
+//! of an input it exempts, not compared, and names the tests whose case a gap
+//! marks, each other case a link to it. The header of the row of a variant that
+//! a perturbation of one name makes in more than one language carries the sign
+//! of the variants themselves, as the root-package check compares them too: =
+//! where each language's is alike, in its in/ tree and its delete and declined
+//! sections, ≠ where some section differs among those written, and ? where some
+//! language's isn't written and those written are alike. Its title names the
+//! other languages' variants, the sections that differ and those not written.
+//! The header of a variant a gap marks has no sign, but the words not compared,
+//! as the root-package check leaves the variant out, and the other languages'
+//! variants are compared with each other, their titles naming the variants the
+//! gaps mark; where gaps leave fewer than two variants to compare, none is
+//! compared, and each header has the words not compared.
 //!
 //! With `--base`, the page starts from what changed. A hypercase changed where
 //! one of its variants did, and each variant's change has kinds and a mark. Its

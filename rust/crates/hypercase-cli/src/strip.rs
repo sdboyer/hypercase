@@ -391,7 +391,7 @@ pub(crate) fn strip_root(
             if g.test.is_zero() {
                 // A perturbation's variant a gap marks: the command that
                 // strips it strips every section under it, in every
-                // archive.
+                // archive, the variants a gap marks among them.
                 let gap_sel = Selection {
                     perturbation: g.input.clone(),
                     gaps: true,
@@ -400,12 +400,13 @@ pub(crate) fn strip_root(
                 add(
                     p,
                     format!(
-                        "left the variant {}, which the gap on line {} of {} marks; {} strips it, and every other section under {}",
+                        "left the variant {}, which the gap on line {} of {} marks; {} strips it, with every other section under {}, and {}'s variants of the other archives under the corpus root, those a gap marks among them",
                         g.input,
                         g.line,
                         g.gaps,
                         rerun(&dir, &corpus_root, named || removes_registries, &gap_sel),
-                        g.input.prefix()
+                        g.input.prefix(),
+                        g.input.name_and_lang()
                     ),
                     false,
                 );

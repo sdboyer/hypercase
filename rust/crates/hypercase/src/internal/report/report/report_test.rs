@@ -226,7 +226,10 @@ fn m_sheet() -> TypeName {
 /// text, under its heading, as a known gap added, with its text; the
 /// Markdown, in its state's count and in its details; and the HTML page,
 /// among the changes and on the variant's row of the matrix. A change that
-/// removes it shows it removed, with its text at A.
+/// removes it shows it removed, with its text at A. A change of the gap's
+/// text alone shows it reworded, with its text at B, and a change of how
+/// the run judges it, as unrecorded where the variant's in/ tree goes,
+/// shows its state at B now.
 #[test]
 fn test_report_variant_gap() {
     let reg = Registry {
@@ -339,6 +342,32 @@ fn test_report_variant_gap() {
             "variants' gaps changed\n  {LOOPED}: known gap removed: looped should make a cycle of two. Waits on sheets#4.\n"
         ),
         "where the gap goes, the text"
+    );
+    let reworded = format!(
+        "{WITHOUT}-- gaps --\nperturbation/looped/go * looped should make a cycle of three. Waits on sheets#4.\n"
+    );
+    let mut text = Vec::new();
+    report(at("a", &with), at("b", &reworded))
+        .write_text(&mut text)
+        .expect("the text");
+    assert_eq!(
+        String::from_utf8_lossy(&text),
+        format!(
+            "variants' gaps changed\n  {LOOPED}: known gap reworded: looped should make a cycle of three. Waits on sheets#4.\n"
+        ),
+        "where the gap's text changes, the text"
+    );
+    const UNRECORDED: &str = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go * looped should make a cycle of two. Waits on sheets#4.\n";
+    let mut text = Vec::new();
+    report(at("a", &with), at("b", UNRECORDED))
+        .write_text(&mut text)
+        .expect("the text");
+    assert_eq!(
+        String::from_utf8_lossy(&text),
+        format!(
+            "variants' gaps changed\n  {LOOPED}: unrecorded gap now: looped should make a cycle of two. Waits on sheets#4.\n"
+        ),
+        "where the variant's in/ tree goes, the text"
     );
 }
 

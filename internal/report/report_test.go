@@ -112,10 +112,12 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 
 // TestReportVariantGap: a change that adds a gap marking a perturbation's
 // variant itself, and changes nothing else, shows it: the text, under its
-// heading, as a known gap added, with its text; the Markdown, in its
-// state's count and in its details; and the HTML page, among the changes
-// and on the variant's row of the matrix. A change that removes it shows
-// it removed, with its text at A.
+// heading, as a known gap added, with its text; the Markdown, in its state's
+// count and in its details; and the HTML page, among the changes and on the
+// variant's row of the matrix. A change that removes it shows it removed, with
+// its text at A. A change of the gap's text alone shows it reworded, with its
+// text at B, and a change of how the run judges it, as unrecorded where the
+// variant's in/ tree goes, shows its state at B now.
 func TestReportVariantGap(t *testing.T) {
 	reg := &registry.Registry{
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
@@ -182,6 +184,22 @@ func TestReportVariantGap(t *testing.T) {
 	}
 	if want := "variants' gaps changed\n  " + looped + ": known gap removed: looped should make a cycle of two. Waits on sheets#4.\n"; text.String() != want {
 		t.Errorf("where the gap goes, the text is\n%s\nwant\n%s", text.String(), want)
+	}
+	const reworded = without + "-- gaps --\nperturbation/looped/go * looped should make a cycle of three. Waits on sheets#4.\n"
+	text.Reset()
+	if err := report(at("a", with), at("b", reworded)).WriteText(&text); err != nil {
+		t.Fatal(err)
+	}
+	if want := "variants' gaps changed\n  " + looped + ": known gap reworded: looped should make a cycle of three. Waits on sheets#4.\n"; text.String() != want {
+		t.Errorf("where the gap's text changes, the text is\n%s\nwant\n%s", text.String(), want)
+	}
+	const unrecorded = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go * looped should make a cycle of two. Waits on sheets#4.\n"
+	text.Reset()
+	if err := report(at("a", with), at("b", unrecorded)).WriteText(&text); err != nil {
+		t.Fatal(err)
+	}
+	if want := "variants' gaps changed\n  " + looped + ": unrecorded gap now: looped should make a cycle of two. Waits on sheets#4.\n"; text.String() != want {
+		t.Errorf("where the variant's in/ tree goes, the text is\n%s\nwant\n%s", text.String(), want)
 	}
 }
 

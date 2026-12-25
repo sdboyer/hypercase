@@ -479,6 +479,8 @@ fn view_cross_checks(
                         detail,
                         product: Vec::new(),
                         unwritten: Vec::new(),
+                        marked: Vec::new(),
+                        by_variant: Vec::new(),
                     });
                 }
                 cl.groups.push(grp);
@@ -493,12 +495,14 @@ fn view_cross_checks(
 }
 
 /// The standing of a comparison [`langs::compare`] makes, as the
-/// root-package check judges it: exempt where a gap marks a side; else
-/// differs where a side written differs from the first written, with the
-/// files that differ, each once, by top, then path; else unpaired where some
-/// side isn't written; else agrees. The places in its sides of the sides
-/// not written, and of those a gap marks, come after. A comparison of no
-/// side written has no standing, `None`. Go: langStanding.
+/// root-package check judges it, of the sides written that no gap marks:
+/// exempt where gaps leave fewer than two of them, as
+/// [`langs::Comparison::exempt`] judges it; else differs where one differs
+/// from the first, with the files that differ, each once, by top, then
+/// path; else unpaired where some side no gap marks isn't written; else
+/// agrees. The places in its sides of the sides no gap marks that aren't
+/// written, and of those a gap marks, come after. A comparison of no side
+/// written has no standing, `None`. Go: langStanding.
 fn lang_standing(
     cn: &langs::Comparison,
 ) -> (
@@ -508,7 +512,7 @@ fn lang_standing(
     Vec<usize>,
 ) {
     let unwritten: Vec<usize> = (0..cn.sides.len())
-        .filter(|&i| !cn.sides[i].written)
+        .filter(|&i| !cn.sides[i].marked && !cn.sides[i].written)
         .collect();
     let marked: Vec<usize> = (0..cn.sides.len())
         .filter(|&i| cn.sides[i].marked)
@@ -521,9 +525,9 @@ fn lang_standing(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    let standing = if unwritten.len() == cn.sides.len() {
+    let standing = if !cn.sides.iter().any(|x| x.written) {
         None
-    } else if !marked.is_empty() {
+    } else if cn.exempt() {
         Some(crosscheck::Standing::Exempt)
     } else if !files.is_empty() {
         Some(crosscheck::Standing::Differs)
@@ -620,6 +624,9 @@ fn view_lang_checks(
                         standing: standing.as_str().to_owned(),
                         ..view::VariantPair::default()
                     };
+                    if standing != crosscheck::Standing::Exempt {
+                        p.marked = pick(&marked);
+                    }
                     match standing {
                         crosscheck::Standing::Exempt => p.detail = pick(&marked),
                         crosscheck::Standing::Differs => {
@@ -645,11 +652,21 @@ fn view_lang_checks(
                 let tests = |places: &[usize]| -> Vec<String> {
                     places.iter().map(|&i| ids[i].to_string()).collect()
                 };
+                // the places of the sides marked by their variants' gaps
+                let by_variant: Vec<usize> = marked
+                    .iter()
+                    .copied()
+                    .filter(|&i| cn.sides[i].by_variant)
+                    .collect();
                 let mut std = view::CrossCheckInput {
                     inputs: inputs.clone(),
                     standing: standing.as_str().to_owned(),
+                    by_variant: tests(&by_variant),
                     ..view::CrossCheckInput::default()
                 };
+                if standing != crosscheck::Standing::Exempt {
+                    std.marked = tests(&marked);
+                }
                 match standing {
                     crosscheck::Standing::Exempt => std.detail = tests(&marked),
                     crosscheck::Standing::Unpaired => std.detail = tests(&unwritten),

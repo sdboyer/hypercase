@@ -202,12 +202,19 @@ impl VariantGapChange {
             .expect("a change has a gap at one revision")
     }
 
-    /// How the gap changed, after the gap's label: added, removed, or now,
-    /// for one at both revisions. Go: VariantGapChange.Words.
+    /// How the gap changed, after the gap's label: added, removed, or, for
+    /// one at both revisions, reworded, where the run judges it alike at
+    /// both, and now, where it judges it otherwise at B. Go:
+    /// VariantGapChange.Words.
     pub fn words(&self) -> String {
         match (&self.before, &self.after) {
             (None, Some(after)) => format!("{} added", after.label()),
             (Some(before), None) => format!("{} removed", before.label()),
+            (Some(before), Some(after))
+                if before.closed == after.closed && before.unrecorded == after.unrecorded =>
+            {
+                format!("{} reworded", after.label())
+            }
             (_, after) => format!("{} now", after.as_ref().expect("a gap at B").label()),
         }
     }

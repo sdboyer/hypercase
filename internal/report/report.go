@@ -193,14 +193,17 @@ func (ch VariantGapChange) Gap() *VariantGap {
 	return ch.After
 }
 
-// Words say how the gap changed, after the gap's label: added, removed,
-// or now, for one at both revisions.
+// Words say how the gap changed, after the gap's label: added, removed, or, for
+// one at both revisions, reworded, where the run judges it alike at both, and
+// now, where it judges it otherwise at B.
 func (ch VariantGapChange) Words() string {
 	switch {
 	case ch.Before == nil:
 		return ch.After.Label() + " added"
 	case ch.After == nil:
 		return ch.Before.Label() + " removed"
+	case ch.Before.Closed == ch.After.Closed && ch.Before.Unrecorded == ch.After.Unrecorded:
+		return ch.After.Label() + " reworded"
 	}
 	return ch.After.Label() + " now"
 }

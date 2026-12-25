@@ -268,11 +268,11 @@ fn variant_files(base: &BTreeMap<String, Vec<u8>>, v: &VariantInput) -> BTreeMap
     files
 }
 
-/// What makes a reason unfit for a perturbation's declined section, whose
-/// one line it is: a reason is UTF-8 text, one line, not empty, with no
-/// space at either end, and is kept as written, so no line shaped like a
-/// section marker. The reason is bytes, as a Go string is, so one that isn't
-/// UTF-8 is judged as Go judges it. Go: CheckDeclined.
+/// What makes a reason unfit for a perturbation's declined section, whose one
+/// line it is: a reason is UTF-8 text, one line, not empty, with no space at
+/// either end, and is kept as written, so no line shaped like a section marker.
+/// The reason is bytes, as a Go string is, so one that isn't UTF-8 reaches the
+/// check, which refuses it, as Go's does. Go: CheckDeclined.
 pub fn check_declined(reason: impl AsRef<[u8]>) -> Result<(), jenny::Error> {
     let reason = reason.as_ref();
     if std::str::from_utf8(reason).is_err() {

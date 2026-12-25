@@ -50,9 +50,17 @@ type Side struct {
 	Written bool
 	// Marked records that a gap marks the side's case, or its variant, or
 	// the perturbation's variant the case is on, which says that language's
-	// files are wrong.
+	// files are wrong, so the comparison leaves the side out.
 	Marked bool
+	// ByVariant records, of a case's side, that the gap that marks it is
+	// its variant's: a gap marks the perturbation's variant the case is on,
+	// and none marks the case.
+	ByVariant bool
 }
+
+// compared reports whether the comparison compares the side: one written
+// that no gap marks.
+func (x Side) compared() bool { return x.Written && !x.Marked }
 
 // Lang is the side's language: its test's, or its variant's.
 func (x Side) Lang() string {
@@ -84,37 +92,47 @@ type Comparison struct {
 	Sides []Side
 }
 
-// Exempt reports whether a gap marks one of the comparison's sides, which
-// says that language's files are wrong, so that it compares none of them.
+// Exempt reports whether gaps leave the comparison none to compare: a gap
+// marks one of its sides at least, which says that language's files are
+// wrong, so the comparison leaves the side out, and fewer than two sides
+// written remain that no gap marks.
 func (c Comparison) Exempt() bool {
-	return slices.ContainsFunc(c.Sides, func(x Side) bool { return x.Marked })
+	n := 0
+	for _, x := range c.Sides {
+		if x.compared() {
+			n++
+		}
+	}
+	return n < 2 && slices.ContainsFunc(c.Sides, func(x Side) bool { return x.Marked })
 }
 
 // A Difference is how one side's files differ from another's.
 type Difference struct {
 	// Against and Of are the two sides, by their places in the
-	// comparison's Sides: Against is the first side written, and Of one
-	// written after it.
+	// comparison's Sides: Against is the first side it compares, and Of one
+	// it compares after it.
 	Against, Of int
 	// Files are those one of them commits and the other doesn't, and those
 	// both commit whose bytes differ, by top, then path.
 	Files []File
 }
 
-// Differences returns how each side written after the first written one
-// differs from it, for each that does. A side not written isn't compared,
-// as one whose language's update hasn't written it yet, which that
-// language's normal run reports. An exempt comparison has none.
+// Differences returns how each side the comparison compares after the
+// first differs from it, for each that does. It compares the sides written
+// that no gap marks. A side not written isn't compared, as one whose
+// language's update hasn't written it yet, which that language's normal run
+// reports; nor is a side a gap marks, which says its files are wrong. An
+// exempt comparison has none.
 func (c Comparison) Differences() []Difference {
-	first := slices.IndexFunc(c.Sides, func(x Side) bool { return x.Written })
-	if c.Exempt() || first < 0 {
+	first := slices.IndexFunc(c.Sides, Side.compared)
+	if first < 0 {
 		return nil
 	}
 	x := c.Sides[first]
 	var out []Difference
 	for i := first + 1; i < len(c.Sides); i++ {
 		y := c.Sides[i]
-		if !y.Written {
+		if !y.compared() {
 			continue
 		}
 		keys := slices.Collect(maps.Keys(x.Files))
@@ -217,17 +235,23 @@ func Tests(d *registry.Declared, c *registry.Corpus) map[string][]*registry.Test
 // archive's gaps: a case's where a gap marks the case, or the
 // perturbation's variant the case is on, which says the variant is wrong,
 // and with it what each of its cases commits; and a variant's where a gap
-// marks the variant.
+// marks the variant. A gap marks a variant only where the archive records
+// it, as VariantFiles reads it, as a normal run and the loader judge it.
 func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Comparison {
 	tests := Tests(d, c)
 	marks := cases.Marks(a)
-	// marked reports whether a gap marks the case of test on in, or, for
-	// the zero test, the variant in, or marks in, a perturbation's variant,
-	// and so each case on it.
-	marked := func(in archive.InputID, test archive.TestID) bool {
-		_, ok := marks[cases.Case{Input: in, Test: test}]
+	// mark reports whether a gap marks the case of test on in, or, for the
+	// zero test, the variant in; or marks in, a perturbation's variant the
+	// archive records, and so each case on it, which byVariant reports of a
+	// case no gap marks itself.
+	mark := func(in archive.InputID, test archive.TestID) (marked, byVariant bool) {
 		_, whole := marks[cases.Case{Input: in}]
-		return ok || whole
+		whole = whole && len(VariantFiles(a, in)) > 0
+		if test.IsZero() {
+			return whole, false
+		}
+		_, own := marks[cases.Case{Input: in, Test: test}]
+		return own || whole, whole && !own
 	}
 	var out []Comparison
 	// casesOf adds the comparisons of the cases of each test that two
@@ -241,7 +265,8 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 				if !ok {
 					continue
 				}
-				x := Side{Input: in, Test: t.ID, Reg: *t.Owner, Files: map[File][]byte{}, Marked: marked(in, t.ID)}
+				x := Side{Input: in, Test: t.ID, Reg: *t.Owner, Files: map[File][]byte{}}
+				x.Marked, x.ByVariant = mark(in, t.ID)
 				for p, data := range cases.Committed(a, in.OutDir(t.ID)) {
 					x.Files[File{archive.Out, p}] = data
 				}
@@ -275,7 +300,8 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 		}
 		var sides []Side
 		for _, q := range ps {
-			x := Side{Input: q.ID, Reg: q.Owner, Files: VariantFiles(a, q.ID), Marked: marked(q.ID, archive.TestID{})}
+			x := Side{Input: q.ID, Reg: q.Owner, Files: VariantFiles(a, q.ID)}
+			x.Marked, _ = mark(q.ID, archive.TestID{})
 			x.Written = len(cases.Committed(a, q.ID.Prefix())) > 0
 			sides = append(sides, x)
 		}

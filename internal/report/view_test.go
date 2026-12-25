@@ -410,10 +410,10 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 	m := newModel(s, s.linker())
 	evaluators := []view.CrossCheckInput{
-		{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-		{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-		{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "differs", Detail: []string{"outcome"}, Product: []string{}, Unwritten: []string{}},
-		{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}, Unwritten: []string{}},
+		{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+		{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+		{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "differs", Detail: []string{"outcome"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+		{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 	}
 	want := []view.CrossCheck{
 		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Groups: []view.CrossCheckGroup{
@@ -421,16 +421,16 @@ func TestViewCrossChecks(t *testing.T) {
 		}},
 		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{
 			{Tests: []string{"evaluate/go", "evaluate-iterative/go"}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-				{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+				{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}},
 		}},
 		{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: ".", Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: []view.CrossCheckGroup{
 			{Tests: []string{"evaluate-iterative/go", "evaluate/go"}, Inputs: evaluators},
 			{Tests: []string{"format-iterative/go", "format/go"}, Inputs: []view.CrossCheckInput{
-				{Inputs: []string{"sheet/d", "sheet/d"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
+				{Inputs: []string{"sheet/d", "sheet/d"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}},
 		}},
 	}
@@ -513,7 +513,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		for i, test := range tests {
 			ids[i] = archive.NewTestID(test, l).String()
 		}
-		return view.CrossCheckGroup{Tests: ids, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}, Unwritten: []string{}}}}
+		return view.CrossCheckGroup{Tests: ids, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}}}}
 	}
 	sameValues := func(pkg string, g view.CrossCheckGroup) view.CrossCheck {
 		return view.CrossCheck{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: pkg, Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{g}}
@@ -521,7 +521,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	builtIn := func(name, standing string, detail []string) view.CrossCheck {
 		tests := []string{archive.NewTestID(name, lang.Go).String(), archive.NewTestID(name, rust).String()}
 		return view.CrossCheck{Name: name, BuiltIn: true, Tests: tests, Files: []string{}, Groups: []view.CrossCheckGroup{
-			{Tests: tests, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}, Unwritten: []string{}}}},
+			{Tests: tests, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}}}},
 		}}
 	}
 	twins := func(pkg string, gs ...view.CrossCheckGroup) view.CrossCheck {
@@ -621,14 +621,14 @@ func TestViewLangChecks(t *testing.T) {
 	both := func(in string) []string { return []string{in, in} }
 	want := []view.CrossCheck{
 		builtIn("evaluate",
-			view.CrossCheckInput{Inputs: both("sheet/a"), Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}},
-			view.CrossCheckInput{Inputs: both("sheet/a/variant/two"), Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-			view.CrossCheckInput{Inputs: []string{"sheet/a/perturbation/looped/go", "sheet/a/perturbation/looped/rust"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}},
-			view.CrossCheckInput{Inputs: both("sheet/b"), Standing: "unpaired", Detail: []string{"evaluate/rust"}, Product: []string{}, Unwritten: []string{}},
-			view.CrossCheckInput{Inputs: both("sheet/c"), Standing: "exempt", Detail: []string{"evaluate/rust"}, Product: []string{}, Unwritten: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/a"), Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/a/variant/two"), Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+			view.CrossCheckInput{Inputs: []string{"sheet/a/perturbation/looped/go", "sheet/a/perturbation/looped/rust"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/b"), Standing: "unpaired", Detail: []string{"evaluate/rust"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/c"), Standing: "exempt", Detail: []string{"evaluate/rust"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 		),
 		builtIn("import",
-			view.CrossCheckInput{Inputs: both("csv/p"), Standing: "differs", Detail: []string{}, Product: []string{"sheet/A1"}, Unwritten: []string{}},
+			view.CrossCheckInput{Inputs: both("csv/p"), Standing: "differs", Detail: []string{}, Product: []string{"sheet/A1"}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 		),
 	}
 	if !reflect.DeepEqual(m.CrossChecks, want) {
@@ -640,9 +640,9 @@ func TestViewLangChecks(t *testing.T) {
 	wantPairs := map[string][]view.VariantPair{
 		"csv": {},
 		"sheet": {
-			{Inputs: looped("a"), Standing: "agrees", Detail: []string{}, Unwritten: []string{}},
-			{Inputs: looped("b"), Standing: "differs", Detail: []string{"declined", "in/sheet/A1"}, Unwritten: []string{}},
-			{Inputs: looped("d"), Standing: "unpaired", Detail: []string{"sheet/d/perturbation/looped/rust"}, Unwritten: []string{}},
+			{Inputs: looped("a"), Standing: "agrees", Detail: []string{}, Unwritten: []string{}, Marked: []string{}},
+			{Inputs: looped("b"), Standing: "differs", Detail: []string{"declined", "in/sheet/A1"}, Unwritten: []string{}, Marked: []string{}},
+			{Inputs: looped("d"), Standing: "unpaired", Detail: []string{"sheet/d/perturbation/looped/rust"}, Unwritten: []string{}, Marked: []string{}},
 		},
 	}
 	for _, c := range m.Corpora {
@@ -716,8 +716,8 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 	m := newModel(s, s.linker())
 	tests := []string{"evaluate/go", "evaluate/rust", "evaluate/zig"}
 	want := []view.CrossCheck{{Name: "evaluate", BuiltIn: true, Tests: tests, Files: []string{}, Groups: []view.CrossCheckGroup{{Tests: tests, Inputs: []view.CrossCheckInput{
-		{Inputs: []string{"sheet/a", "sheet/a", "sheet/a"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{"evaluate/zig"}},
-		{Inputs: []string{"sheet/b", "sheet/b", "sheet/b"}, Standing: "unpaired", Detail: []string{"evaluate/zig"}, Product: []string{}, Unwritten: []string{}},
+		{Inputs: []string{"sheet/a", "sheet/a", "sheet/a"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}, Unwritten: []string{"evaluate/zig"}, Marked: []string{}, ByVariant: []string{}},
+		{Inputs: []string{"sheet/b", "sheet/b", "sheet/b"}, Standing: "unpaired", Detail: []string{"evaluate/zig"}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 	}}}}}
 	if !reflect.DeepEqual(m.CrossChecks, want) {
 		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
@@ -730,8 +730,85 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 		return out
 	}
 	wantPairs := []view.VariantPair{
-		{Inputs: looped("a"), Standing: "differs", Detail: []string{"in/sheet/A1"}, Unwritten: []string{"sheet/a/perturbation/looped/zig"}},
-		{Inputs: looped("b"), Standing: "unpaired", Detail: []string{"sheet/b/perturbation/looped/zig"}, Unwritten: []string{}},
+		{Inputs: looped("a"), Standing: "differs", Detail: []string{"in/sheet/A1"}, Unwritten: []string{"sheet/a/perturbation/looped/zig"}, Marked: []string{}},
+		{Inputs: looped("b"), Standing: "unpaired", Detail: []string{"sheet/b/perturbation/looped/zig"}, Unwritten: []string{}, Marked: []string{}},
+	}
+	if len(m.Corpora) != 1 || !reflect.DeepEqual(m.Corpora[0].VariantPairs, wantPairs) {
+		t.Errorf("the model's corpora %+v, want one, sheet, whose variant pairs are\n%+v", m.Corpora, wantPairs)
+	}
+}
+
+// TestViewLangChecksMarked: where three languages run a test of one name, and
+// list a perturbation of one name, a gap that marks one language's case, or its
+// variant, leaves that side out, and the built-in cross-check compares the
+// other two, as the root-package check does. Where a gap marks Go's case and
+// the other two differ, as on a, the input differs, with Go's test among those
+// a gap marks; where they agree, as on b, it agrees; and where the third
+// language has no case, as on c, too few are left to compare, so the input is
+// exempt. Where a gap marks Go's variant of looped, each pair of looped's
+// variants leaves Go's out in the same way, and Go's case on its variant is
+// marked by its variant's gap.
+func TestViewLangChecksMarked(t *testing.T) {
+	const rust, zig = "rust", "zig"
+	reg := func(l string) *registry.Registry {
+		sheet := registry.TypeName{Spelling: l + ".Sheet", Path: l + ".Sheet"}
+		return &registry.Registry{
+			Format: registry.Format,
+			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
+			}}},
+			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
+		}
+	}
+	regs := declareRegs(t, regAt(t, lang.Go, ".", reg(lang.Go)), regAt(t, rust, "sheets", reg(rust)), regAt(t, zig, "zig", reg(zig)))
+	// kase is the case of l's evaluate on in that prints values, and
+	// variant l's looped's variant, whose A1 is formula, with its case.
+	kase := func(in archive.InputID, l, values string) string {
+		id := archive.NewTestID("evaluate", l)
+		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
+	}
+	variant := func(l, formula string) string {
+		in := archive.PerturbationID("looped", l)
+		return fmt.Sprintf("-- %s --\n%s\n", in.In("sheet/A1"), formula) + kase(in, l, "A1 cycle")
+	}
+	const gaps = "-- gaps --\nevaluate/go Go's evaluate prints A1 0. Waits on sheets#1.\nperturbation/looped/go * Go's looped makes =A2. Waits on sheets#2.\n"
+	base := archive.InputID{}
+	files := fstest.MapFS{
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + kase(base, zig, "A1 2") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=B1"))},
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + kase(base, zig, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=A1"))},
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1"))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, s.linker())
+	looped := func(archive string) []string {
+		var out []string
+		for _, l := range []string{lang.Go, rust, zig} {
+			out = append(out, "sheet/"+archive+"/perturbation/looped/"+l)
+		}
+		return out
+	}
+	three := func(in string) []string { return []string{in, in, in} }
+	tests := []string{"evaluate/go", "evaluate/rust", "evaluate/zig"}
+	none, goTest := []string{}, []string{"evaluate/go"}
+	want := []view.CrossCheck{{Name: "evaluate", BuiltIn: true, Tests: tests, Files: []string{}, Groups: []view.CrossCheckGroup{{Tests: tests, Inputs: []view.CrossCheckInput{
+		{Inputs: three("sheet/a"), Standing: "differs", Detail: []string{"values.txt"}, Product: none, Unwritten: none, Marked: goTest, ByVariant: none},
+		{Inputs: looped("a"), Standing: "agrees", Detail: none, Product: none, Unwritten: none, Marked: goTest, ByVariant: goTest},
+		{Inputs: three("sheet/b"), Standing: "agrees", Detail: none, Product: none, Unwritten: none, Marked: goTest, ByVariant: none},
+		{Inputs: looped("b"), Standing: "agrees", Detail: none, Product: none, Unwritten: none, Marked: goTest, ByVariant: goTest},
+		{Inputs: three("sheet/c"), Standing: "exempt", Detail: goTest, Product: none, Unwritten: none, Marked: none, ByVariant: none},
+		{Inputs: looped("c"), Standing: "exempt", Detail: goTest, Product: none, Unwritten: none, Marked: none, ByVariant: goTest},
+	}}}}}
+	if !reflect.DeepEqual(m.CrossChecks, want) {
+		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
+	}
+	goLooped := func(archive string) []string { return looped(archive)[:1] }
+	wantPairs := []view.VariantPair{
+		{Inputs: looped("a"), Standing: "differs", Detail: []string{"in/sheet/A1"}, Unwritten: none, Marked: goLooped("a")},
+		{Inputs: looped("b"), Standing: "agrees", Detail: none, Unwritten: none, Marked: goLooped("b")},
+		{Inputs: looped("c"), Standing: "exempt", Detail: goLooped("c"), Unwritten: none, Marked: none},
 	}
 	if len(m.Corpora) != 1 || !reflect.DeepEqual(m.Corpora[0].VariantPairs, wantPairs) {
 		t.Errorf("the model's corpora %+v, want one, sheet, whose variant pairs are\n%+v", m.Corpora, wantPairs)
@@ -847,16 +924,19 @@ func TestViewVariantGap(t *testing.T) {
 	}
 }
 
-// TestViewVariantGapStates: a gap that marks a perturbation's variant is
-// judged as the run judges it. It is unrecorded where the archive has
-// none of the variant's in/, delete and declined sections (renamed), even
-// where it commits a case of the variant (spare). It is closed where the
-// other language's variant, which no gap marks, is the same (looped,
-// declined alike by dropped), and a known gap where it differs (upper),
-// where the other language commits no section of its variant (lone), or
-// where a gap marks the other language's variant too, the same as it
-// (both): another marked variant settles nothing. Each gap exempts its
-// variants' pair, whose detail names the variants the gaps mark.
+// TestViewVariantGapStates: a gap that marks a perturbation's variant is judged
+// as the run judges it. It is unrecorded where the archive has none of the
+// variant's in/, delete and declined sections (renamed), even where it commits
+// a case of the variant (spare). It is closed where the other language's
+// variant, which no gap marks, is the same (looped, declined alike by dropped),
+// and a known gap where it differs (upper), where the other language commits no
+// section of its variant (lone), or where a gap marks the other language's
+// variant too, the same as it (both): another marked variant settles nothing.
+// Each gap the archive records exempts its variants' pair, whose detail names
+// the variants the gaps mark. A gap that marks a variant the archive doesn't
+// record marks nothing, as the run judges it, so the pair compares the
+// variants: renamed's is unpaired, as Go's variant isn't written, and spare's
+// differs in in/sheet/A1, which only the other language's variant commits.
 func TestViewVariantGapStates(t *testing.T) {
 	reg := func() *registry.Registry {
 		var ps []registry.Perturbation
@@ -920,8 +1000,8 @@ func TestViewVariantGapStates(t *testing.T) {
 		"exempt sheet/x/perturbation/dropped/go",
 		"exempt sheet/x/perturbation/lone/go",
 		"exempt sheet/x/perturbation/looped/go",
-		"exempt sheet/x/perturbation/renamed/go",
-		"exempt sheet/x/perturbation/spare/go",
+		"unpaired sheet/x/perturbation/renamed/go",
+		"differs in/sheet/A1",
 		"exempt sheet/x/perturbation/upper/go",
 	}; !slices.Equal(pairs, want) {
 		t.Errorf("the variant pairs are\n%s\nwant\n%s", strings.Join(pairs, "\n"), strings.Join(want, "\n"))

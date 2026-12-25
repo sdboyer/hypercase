@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1880,
+        1885,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        738,
+        739,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6880,
+        fires: 6902,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2649,
+        fires: 2685,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1951,
+        fires: 1970,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 380,
+        fires: 392,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1940,7 +1940,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 13,
+        fires: 15,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
@@ -2031,7 +2031,7 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_R.rust,
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
-        fires: 11,
+        fires: 12,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -2178,7 +2178,7 @@ pub const RULES: &[Rule] = &[
         from: "/rust are different variants.",
         to: "/go are different variants.",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 3,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2191,6 +2191,65 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLangsCompared.txt",
         from: ", and perturbation/looped/rust/in/",
         to: ", and perturbation/looped/go/in/",
+        why: COMPARED_WHY,
+        fires: 4,
+    },
+    // The rule above has made each of the lines of this language's
+    // variant, whose in/ tree went, as the lines of the other's variant,
+    // which declined.
+    Rule {
+        scope: "testdata/transcripts/TestLangsCompared.txt",
+        from: "are different variants.\n        perturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\n        perturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.",
+        to: "are different variants.\n        perturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n        perturbation/looped/go/in/resolve/error is committed, and perturbation/looped/rust/in/resolve/error isn't.",
+        why: COMPARED_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: "/upper/rust script/errs/perturbation/upper/zig",
+        to: "/upper/go script/errs/perturbation/upper/zig",
+        why: COMPARED_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: "/looped/rust script/twice/perturbation/looped/zig",
+        to: "/looped/go script/twice/perturbation/looped/zig",
+        why: COMPARED_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: "/upper/rust script/twice/perturbation/upper/zig",
+        to: "/upper/go script/twice/perturbation/upper/zig",
+        why: COMPARED_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: " marked echo/rust",
+        to: " marked echo/go",
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: " by its variant echo/rust",
+        to: " by its variant echo/go",
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: "differ (-go +zig):",
+        to: "differ (-rust +zig):",
+        why: COMPARED_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: MARKED_OF_THREE,
+        from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and zig's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+        to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and zig's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
         fires: 2,
     },
@@ -2234,7 +2293,7 @@ pub const RULES: &[Rule] = &[
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 10,
+        fires: 11,
     },
     Rule {
         scope: VIEWED,
@@ -2536,6 +2595,10 @@ const OTHER_HYPOTHESES_WHY: &str = "the TestHypothesisOtherLanguage tests give t
 /// The transcript of TestLangsViewed, which notes the inputs of the
 /// cross-check hypercase view shows built in.
 const VIEWED: &str = "testdata/transcripts/TestLangsViewed.txt";
+
+/// The transcript of TestLangsMarkedOfThree, whose third language, zig,
+/// each language's test gives the other language's update.
+const MARKED_OF_THREE: &str = "testdata/transcripts/TestLangsMarkedOfThree.txt";
 
 /// Why a rule of the TestLangsCompared tests, or of TestLangsViewed, names
 /// each language's case or variant, its files and its update in the order

@@ -353,20 +353,22 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	}
 }
 
-// compareLangs fails where two languages commit different files, in the
-// archive a, at rel, of the given name in the corpus c, for what is one in
-// every language, as langs.Compare compares them by the registries d. A
-// test of one name is one test, so each of its cases commits the same files
-// in every language. A perturbation of one name is one perturbation, so it
-// makes the same variant of each input in every language, or declines it
-// alike, with the same reason. It reports each side that differs from the
-// first side written, file by file, a file one of them commits and the
-// other doesn't among them, so a variant one language makes and another
-// declines differs. A comparison a gap exempts reports none; but where a gap
-// that marks a perturbation's variant is closed, as Comparison.Closed judges
-// it, it fails, since the variant the gap says is wrong is the same as the
-// others. It runs in normal runs only, as the root-package check does, so an
-// update, which writes only its own language's files, never fails on it.
+// compareLangs fails where two languages commit different files, in the archive
+// a, at rel, of the given name in the corpus c, for what is one in every
+// language, as langs.Compare compares them by the registries d. A test of one
+// name is one test, so each of its cases commits the same files in every
+// language. A perturbation of one name is one perturbation, so it makes the
+// same variant of each input in every language, or declines it alike, with the
+// same reason. It reports each side that differs from the first side it
+// compares, file by file, a file one of them commits and the other doesn't
+// among them, so a variant one language makes and another declines differs. It
+// compares the sides written that no gap marks, so a side a gap marks is left
+// out, and a comparison that leaves fewer than two, which the gap exempts,
+// reports none; but where a gap that marks a perturbation's variant is closed,
+// as Comparison.Closed judges it, it fails, since the variant the gap says is
+// wrong is the same as the others. It runs in normal runs only, as the
+// root-package check does, so an update, which writes only its own language's
+// files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *registry.Corpus, name string, d *registry.Declared) {
 	t.Helper()
 	addr := func(x langs.Side) archive.CaseID { return archive.NewCaseID(c.Dir, name, x.Input, x.Test) }

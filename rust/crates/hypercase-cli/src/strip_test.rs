@@ -1209,7 +1209,9 @@ A1,6
 /// perturbation's variant a gap marks, and lists the variant, with the
 /// command that strips it: `--perturbation` with the variant, and `--gaps`.
 /// The cases on the variant, which no gap marks, go. That command strips
-/// the variant's sections, and `--gaps` with no other flag strips them too.
+/// the variant's sections, and those of the perturbation's variant of each
+/// other archive under the corpus root, which a gap marks too here, as the
+/// line says; and `--gaps` with no other flag strips them too.
 #[test]
 fn test_strip_variant_gap() {
     let gaps = "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n";
@@ -1218,7 +1220,13 @@ fn test_strip_variant_gap() {
         &format!("-- gaps --\n{gaps}-- out/evaluate/go/outcome --"),
         1,
     );
-    let files = with(&strip_module(), &[("testdata/sheet/twice.txtar", &twice)]);
+    let files = with(
+        &strip_module(),
+        &[
+            ("testdata/sheet/twice.txtar", &twice),
+            ("testdata/sheet/again.txtar", &twice),
+        ],
+    );
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &[]);
     assert!(
@@ -1227,38 +1235,42 @@ fn test_strip_variant_gap() {
         r.code,
         r.stderr
     );
-    let left = "testdata/sheet/twice.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, and every other section under perturbation/renamed/go/\n";
+    let left = |name: &str| {
+        format!(
+            "testdata/sheet/{name}.txtar: removed 13 sections\ntestdata/sheet/{name}.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, with every other section under perturbation/renamed/go/, and renamed/go's variants of the other archives under the corpus root, those a gap marks among them\n"
+        )
+    };
     assert!(
-        r.stdout.contains(&format!(
-            "testdata/sheet/twice.txtar: removed 13 sections\n{left}"
-        )),
-        "strip doesn't list the variant it left:\n{}",
+        r.stdout
+            .contains(&format!("{}{}", left("again"), left("twice"))),
+        "strip doesn't list the variants it left:\n{}",
         r.stdout
     );
     let kept = filtered(
         &twice,
         "^(out/|variant/cycle/out/|perturbation/looped/go/|perturbation/renamed/go/out/)",
     );
+    const BOTH: [&str; 2] = ["testdata/sheet/again.txtar", "testdata/sheet/twice.txtar"];
     let got = tree(&top.path);
-    assert!(
-        at(&got, "testdata/sheet/twice.txtar") == kept,
-        "twice (-want +got):\n{}",
-        diff::lines(
-            kept.as_bytes(),
-            at(&got, "testdata/sheet/twice.txtar").as_bytes()
-        )
-    );
+    for p in BOTH {
+        assert!(
+            at(&got, p) == kept,
+            "{p} (-want +got):\n{}",
+            diff::lines(kept.as_bytes(), at(&got, p).as_bytes())
+        );
+    }
     let stripped = got;
     let want = filtered(&kept, "^perturbation/renamed/go/");
+    let strips_both = format!(
+        "testdata/sheet/again.txtar: removed 3 sections\ntestdata/sheet/twice.txtar: removed 3 sections\n{}",
+        no_registry_line(".")
+    );
 
-    // The command strip printed strips the variant.
+    // The command strip printed strips the variant of each archive.
     strip_ok(
         &top.path,
         "",
-        &format!(
-            "testdata/sheet/twice.txtar: removed 3 sections\n{}",
-            no_registry_line(".")
-        ),
+        &strips_both,
         &[
             "--root",
             ".",
@@ -1268,35 +1280,25 @@ fn test_strip_variant_gap() {
         ],
     );
     let got = tree(&top.path);
-    assert!(
-        at(&got, "testdata/sheet/twice.txtar") == want,
-        "twice (-want +got):\n{}",
-        diff::lines(
-            want.as_bytes(),
-            at(&got, "testdata/sheet/twice.txtar").as_bytes()
-        )
-    );
+    for p in BOTH {
+        assert!(
+            at(&got, p) == want,
+            "{p} (-want +got):\n{}",
+            diff::lines(want.as_bytes(), at(&got, p).as_bytes())
+        );
+    }
 
     // So does --gaps alone.
     let top = write_tree(&stripped);
-    strip_ok(
-        &top.path,
-        "",
-        &format!(
-            "testdata/sheet/twice.txtar: removed 3 sections\n{}",
-            no_registry_line(".")
-        ),
-        &["--root", ".", "--gaps"],
-    );
+    strip_ok(&top.path, "", &strips_both, &["--root", ".", "--gaps"]);
     let got = tree(&top.path);
-    assert!(
-        at(&got, "testdata/sheet/twice.txtar") == want,
-        "twice (-want +got):\n{}",
-        diff::lines(
-            want.as_bytes(),
-            at(&got, "testdata/sheet/twice.txtar").as_bytes()
-        )
-    );
+    for p in BOTH {
+        assert!(
+            at(&got, p) == want,
+            "{p} (-want +got):\n{}",
+            diff::lines(want.as_bytes(), at(&got, p).as_bytes())
+        );
+    }
 }
 
 /// Go: TestStripGapCommand. The command strip prints for a marked case
