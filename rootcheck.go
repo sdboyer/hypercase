@@ -392,12 +392,13 @@ func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, produ
 // language, since the gap says that language's files are wrong.
 //
 // It compares each language's variant of a perturbation with the first
-// language's, section by section, and reports a section one of them
-// commits and the other doesn't, so a variant one language makes and
-// another declines, or lacks, differs. No gap marks a variant, so it
-// compares every variant. It runs in normal runs only, as the
-// root-package check does, so an update, which writes only its own
-// language's files, never fails on it.
+// language's that commits sections, section by section, and reports a section
+// one of them commits and the other doesn't, so a variant one language makes
+// and another declines differs. A variant that commits no section isn't
+// compared, as one whose language's update hasn't written it yet, which that
+// language's normal run reports. No gap marks a variant, so it compares every
+// other variant. It runs in normal runs only, as the root-package check does,
+// so an update, which writes only its own language's files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corpus, name string, langs map[string][]*registry.Test, perturbations map[string][]registry.CorpusPerturbation, products map[archive.TestID]bool, marks map[cases.Case]cases.Mark) {
 	t.Helper()
 	// A file is a case's out/<test>/<lang>/<path>, or its
@@ -509,6 +510,9 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 		}
 		var each []side
 		for _, q := range ps {
+			if len(committedUnder(a, q.ID.Prefix())) == 0 {
+				continue
+			}
 			files := map[file][]byte{}
 			for at, data := range committedUnder(a, q.ID.InDir()) {
 				files[file{archive.In, at}] = data
@@ -520,10 +524,10 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 			}
 			each = append(each, side{q.ID, archive.TestID{}, q.ID.Lang(), q.Owner, files})
 		}
-		for _, o := range each[1:] {
-			if lines := differ(each[0], o); len(lines) > 0 {
+		for i := 1; i < len(each); i++ {
+			if lines := differ(each[0], each[i]); len(lines) > 0 {
 				t.Errorf("%s: %s and %s are different variants.\n%s\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: %s's is %s, and %s's is %s.",
-					rel, addr(each[0]), addr(o), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, o.lang, o.reg.Registry.Update)
+					rel, addr(each[0]), addr(each[i]), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, each[i].lang, each[i].reg.Registry.Update)
 			}
 		}
 		compareCases(func(lang string) (archive.InputID, bool) {

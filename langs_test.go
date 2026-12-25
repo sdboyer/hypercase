@@ -371,7 +371,9 @@ func (s *sandbox) mirror(dir, corpus string) {
 // file that one language's case commits and the other's doesn't fails the
 // normal run. So does a variant of the other language's upper whose in/
 // tree differs from this one's, and a variant this language's looped makes
-// that the other language's looped lacks, or declines.
+// that the other language's looped declines. A variant a language's update
+// hasn't written isn't compared: the run of the language whose variant it
+// is fails on it, and names its update.
 func TestLangsCompared(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -436,9 +438,10 @@ func TestLangsCompared(t *testing.T) {
 	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
 	s.passes(s.normal("perturbations"))
 	made := archive.Parse(s.read(twice))
-	s.edit(twice, "the other language's looped makes no variant", drop("perturbation/looped/rust/"))
-	s.fails(s.normal("perturbations"),
-		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\nperturbation/looped/go/in/resolve/error is committed, and perturbation/looped/rust/in/resolve/error isn't.\n"+variants)
+	s.edit(twice, "the other language's update hasn't written its looped variant", drop("perturbation/looped/rust/"))
+	r := s.normal("perturbations")
+	s.passes(r)
+	s.lacks(r, "different variants")
 	s.edit(twice, "the other language's looped declines the base", func(a *archive.Archive) {
 		set("perturbation/looped/rust/declined", "the base's do/ tree already errs\n")(a)
 		*a = *a.Place()
@@ -446,6 +449,12 @@ func TestLangsCompared(t *testing.T) {
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n")
 	s.write(twice, made.Format(), "the other language's looped makes this one's variant again")
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "this language's update hasn't written its looped variant", drop("perturbation/looped/go/"))
+	r = s.normal("perturbations")
+	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
+	s.lacks(r, "different variants")
+	s.write(twice, made.Format(), "this language's looped variant, written again")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }

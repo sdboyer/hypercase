@@ -592,10 +592,12 @@ impl Runner {
     /// wrong.
     ///
     /// It compares each language's variant of a perturbation with the first
-    /// language's, section by section, and reports a section one of them
-    /// commits and the other doesn't, so a variant one language makes and
-    /// another declines, or lacks, differs. No gap marks a variant, so it
-    /// compares every variant. It runs in normal runs only, as the
+    /// language's that commits sections, section by section, and reports a
+    /// section one of them commits and the other doesn't, so a variant one
+    /// language makes and another declines differs. A variant that commits no
+    /// section isn't compared, as one whose language's update hasn't written it
+    /// yet, which that language's normal run reports. No gap marks a variant,
+    /// so it compares every other variant. It runs in normal runs only, as the
     /// root-package check does, so an update, which writes only its own
     /// language's files, never fails on it. Go: compareLangs.
     fn compare_langs(
@@ -718,6 +720,7 @@ impl Runner {
             }
             let each: Vec<Side<'_>> = ps
                 .iter()
+                .filter(|q| !committed_under(a.archive(), &q.id.prefix()).is_empty())
                 .map(|q| {
                     let mut files = BTreeMap::new();
                     for (p, data) in committed_under(a.archive(), &q.id.in_dir()) {
@@ -737,8 +740,8 @@ impl Runner {
                     }
                 })
                 .collect();
-            let x = &each[0];
-            for o in &each[1..] {
+            for o in each.iter().skip(1) {
+                let x = &each[0];
                 let lines = differ(x, o);
                 if lines.is_empty() {
                     continue;

@@ -562,7 +562,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1847,
+        1851,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6624,
+        fires: 6636,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2410,
+        fires: 2422,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1778,
+        fires: 1786,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 346,
+        fires: 345,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2171,7 +2171,7 @@ pub const RULES: &[Rule] = &[
         from: "/rust are different variants.",
         to: "/go are different variants.",
         why: COMPARED_WHY,
-        fires: 3,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2185,7 +2185,7 @@ pub const RULES: &[Rule] = &[
         from: ", and perturbation/looped/rust/in/",
         to: ", and perturbation/looped/go/in/",
         why: COMPARED_WHY,
-        fires: 4,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2220,7 +2220,7 @@ pub const RULES: &[Rule] = &[
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 8,
+        fires: 7,
     },
     // The TestHypothesisOtherLanguage tests: the harness of the other
     // language, which Go's tests give as Rust's and Rust's as Go's, its

@@ -1,11 +1,14 @@
 # hypercase in Rust
 
 A Rust implementation of hypercase, ported from the Go implementation at
-commit `38d7609`, and being caught up with the Go implementation in this
-repository. Where Go is ahead, a part of catching up (below) names what
-Rust doesn't do yet. Rust's registries are format 21, as Go's are. Where
-the two read the same corpus, they are meant to write the same bytes: the
-same registries, records, archives, transcripts and reports.
+commit `38d7609`, and caught up with the Go implementation in this
+repository: no test waits on code not yet ported. Every line of
+`pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
+case that Rust's types make impossible to write, or that they write
+differently (see "Tests that can't pass"). Rust's registries are format
+21, as Go's are. Where the two read the same corpus, they are meant to
+write the same bytes: the same registries, records, archives, transcripts
+and reports.
 
 ## Layout
 

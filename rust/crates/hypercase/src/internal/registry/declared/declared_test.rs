@@ -1198,6 +1198,59 @@ fn test_declare_disagreements() {
             )],
         },
         DisagreementCase {
+            name: "a converter's description and outputs in two languages",
+            edit: |tr| {
+                let mut parse = converter(
+                    "parse",
+                    type_name("m::Grid", "m::Grid"),
+                    type_name("m::Graph", "m::Graph"),
+                );
+                parse.description = own("Parses in Rust.");
+                tr.r.converters = vec![parse];
+            },
+            want: vec![format!(
+                "the test parse is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Parses.\"\n    ./r in rust: \"Parses in Rust.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a file converter's product files in two languages",
+            edit: |tr| {
+                let mut import = converter(
+                    "import",
+                    type_name("m::CSV", "m::CSV"),
+                    type_name("m::Grid", "m::Grid"),
+                );
+                import.description = own("Imports a CSV.");
+                import.file = true;
+                import.outputs = tr.ab.converters[0].outputs.clone();
+                tr.r.converters = vec![import];
+            },
+            want: vec![format!(
+                "the test import is declared otherwise in different languages, in productFiles:\n  productFiles:\n    ./a and ./a-b in go: sheet/* \"A cell.\" (inputs: func)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a perturbation's gives in two languages",
+            edit: |tr| {
+                tr.r.types.push(Type {
+                    dir: own("sheet"),
+                    description: own("A sheet."),
+                    r#type: type_name("m::Grid", "m::Grid"),
+                    perturbations: vec![Perturbation {
+                        name: own("upper"),
+                        description: own("Uppercases."),
+                        gives: strs(&["circular"]),
+                        keeps: strs(&["circular"]),
+                        probe: true,
+                        owned: true,
+                    }],
+                })
+            },
+            want: vec![own(
+                "the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in gives:\n  gives:\n    . in go: none\n    ./r in rust: circular\nA perturbation of one name is one perturbation",
+            )],
+        },
+        DisagreementCase {
             name: "a perturbation's description and flaws in two languages",
             edit: |tr| {
                 tr.r.types.push(Type {

@@ -680,6 +680,24 @@ func TestDeclareDisagreements(t *testing.T) {
 		}, []string{
 			"the test calc is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n" + declaredAlike,
 		}},
+		{"a converter's description and outputs in two languages", func(tr *declaredTree) {
+			tr.r.Converters = []Converter{{Name: "parse", Description: "Parses in Rust.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Graph", "m::Graph"}, Owned: true,
+				Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}}
+		}, []string{
+			"the test parse is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Parses.\"\n    ./r in rust: \"Parses in Rust.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n" + declaredAlike,
+		}},
+		{"a file converter's product files in two languages", func(tr *declaredTree) {
+			tr.r.Converters = []Converter{{Name: "import", Description: "Imports a CSV.", Input: TypeName{"m::CSV", "m::CSV"}, Product: TypeName{"m::Grid", "m::Grid"}, File: true, Owned: true,
+				Corpora: []string{}, Paths: []Path{}, Outputs: tr.ab.Converters[0].Outputs, ProductFiles: []Output{}}}
+		}, []string{
+			"the test import is declared otherwise in different languages, in productFiles:\n  productFiles:\n    ./a and ./a-b in go: sheet/* \"A cell.\" (inputs: func)\n    ./r in rust: none\n" + declaredAlike,
+		}},
+		{"a perturbation's gives in two languages", func(tr *declaredTree) {
+			tr.r.Types = append(tr.r.Types, Type{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m::Grid", "m::Grid"},
+				Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases.", Gives: []string{"circular"}, Keeps: []string{"circular"}, Probe: true, Owned: true}}})
+		}, []string{
+			"the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in gives:\n  gives:\n    . in go: none\n    ./r in rust: circular\nA perturbation of one name is one perturbation",
+		}},
 		{"a perturbation's description and flaws in two languages", func(tr *declaredTree) {
 			tr.r.Types = append(tr.r.Types, Type{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m::Grid", "m::Grid"},
 				Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases in Rust.", Gives: []string{}, Keeps: []string{}, Probe: true, Owned: true}}})

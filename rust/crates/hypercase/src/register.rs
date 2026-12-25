@@ -335,20 +335,20 @@ pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
 
 /// The option that passes the package's corpus root, as a clean slash path
 /// relative to the workspace root, such as tutorial/step03, or `..` for the
-/// directory above it: no name of it is empty or `.`, and each `..` comes
-/// first, so it has no slash at either end. `root(".")` passes the workspace
-/// root itself, which a package elsewhere that registers [`root_package`] names
-/// so. Without it, the corpus root is the workspace root. Corpora live under
-/// the corpus root, at `testdata/<corpus>/`, and every package over one corpus
-/// root shares its archives. The corpus root is a directory of the package's
-/// git repository, by a path through no symbolic link, and the repository's top
-/// has the package's registry, which records the corpus root, where each
-/// command finds it. A corpus root outside the workspace lets a project keep
-/// each language's code in a directory of its own. A package download is in no
-/// git repository, so [`main`](crate::main) run from one fails. Registering it
-/// panics with hypercase's refusal when `dir` is not a clean slash path
-/// relative to the workspace root, or when the registration already has a
-/// corpus root. Go: Root.
+/// directory above it: the path is `.`, or else none of its names is empty or
+/// `.`, and each `..` comes first, so it has no slash at either end.
+/// `root(".")` passes the workspace root itself, which a package elsewhere that
+/// registers [`root_package`] names so. Without it, the corpus root is the
+/// workspace root. Corpora live under the corpus root, at `testdata/<corpus>/`,
+/// and every package over one corpus root shares its archives. The corpus root
+/// is a directory of the package's git repository, by a path through no
+/// symbolic link, and the repository's top has the package's registry, which
+/// records the corpus root, where each command finds it. A corpus root outside
+/// the workspace lets a project keep each language's code in a directory of its
+/// own. A package download is in no git repository, so [`main`](crate::main)
+/// run from one fails. Registering it panics with hypercase's refusal when
+/// `dir` is not a clean slash path relative to the workspace root, or when the
+/// registration already has a corpus root. Go: Root.
 pub fn root(dir: &str) -> RegisterOption {
     let dir = dir.to_owned();
     RegisterOption {
@@ -390,11 +390,11 @@ pub fn root(dir: &str) -> RegisterOption {
 /// perturbation of one name, each language's case on the variant its own
 /// perturbation makes. A perturbation of one name is one perturbation, so
 /// each language's variant of an input has the same in/ tree and delete
-/// section, or the same declined section. A case that commits no file, as
-/// one whose language's update hasn't written it yet, isn't compared, nor
-/// is a case a gap marks in any language. No gap marks a variant, so every
-/// variant is compared, and a variant that one language makes and another
-/// lacks differs. Go: RootPackage.
+/// section, or the same declined section, and a variant that one language
+/// makes and another declines differs. A case that commits no file, or a
+/// variant no section, as one whose language's update hasn't written it
+/// yet, isn't compared, nor is a case a gap marks in any language. No gap
+/// marks a variant. Go: RootPackage.
 pub fn root_package() -> RegisterOption {
     RegisterOption {
         apply: Box::new(|r: &mut Registrations| {

@@ -607,8 +607,9 @@ fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
 /// file that one language's case commits and the other's doesn't fails the
 /// normal run. So does a variant of the other language's upper whose in/
 /// tree differs from this one's, and a variant this language's looped makes
-/// that the other language's looped lacks, or declines. Go:
-/// TestLangsCompared.
+/// that the other language's looped declines. A variant a language's update
+/// hasn't written isn't compared: the run of the language whose variant it
+/// is fails on it, and names its update. Go: TestLangsCompared.
 #[test]
 fn test_langs_compared() {
     run("TestLangsCompared", || {
@@ -768,14 +769,12 @@ fn test_langs_compared() {
         let made = s.read(TWICE);
         s.edit(
             TWICE,
-            "the other language's looped makes no variant",
+            "the other language's update hasn't written its looped variant",
             drop_sections("perturbation/looped/go/"),
         );
         let r = s.normal("perturbations", &[]);
-        s.fails(
-            &r,
-            &[&format!("testdata/script/twice.txtar: script/twice/perturbation/looped/rust and script/twice/perturbation/looped/go are different variants.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\nperturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.\n{variants}")],
-        );
+        s.passes(&r);
+        s.lacks(&r, &["different variants"]);
         s.edit(
             TWICE,
             "the other language's looped declines the base",
@@ -796,6 +795,27 @@ fn test_langs_compared() {
             TWICE,
             &made,
             "the other language's looped makes this one's variant again",
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "this language's update hasn't written its looped variant",
+            drop_sections("perturbation/looped/rust/"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\nRun {FIXTURE_UPDATE}=1 {} to write them",
+                TEST_COMMAND.rust
+            )],
+        );
+        s.lacks(&r, &["different variants"]);
+        s.write(
+            TWICE,
+            &made,
+            "this language's looped variant, written again",
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);

@@ -197,13 +197,14 @@ pub fn names() -> Suite<NameLists> {
                     // A Go string may be any bytes, and Go's parsers take
                     // them; Rust's take a str, so a name that is no UTF-8
                     // is no name this suite can take apart.
-                    let Ok(name) = String::from_utf8(name) else {
-                        t.fatal(format!(
+                    let name = match String::from_utf8(name) {
+                        Ok(name) => name,
+                        Err(err) => t.fatal(format!(
                             "names/{}, line {}, is no UTF-8 string: {}",
                             l.file,
                             i + 1,
-                            quote_bytes(line)
-                        ));
+                            quote_bytes(err.as_bytes())
+                        )),
                     };
                     writeln!(b, "{}", quote(&name)).expect("a String takes every write");
                     match (l.parse)(&name) {

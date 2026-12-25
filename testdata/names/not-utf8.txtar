@@ -35,7 +35,7 @@ passed
 "evaluate/\xff"
   refused: "evaluate/\xff" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 -- out/names/rust/failure --
-names/sections, line 1, is no UTF-8 string: "\"in/tree/\\xff\""
+names/sections, line 1, is no UTF-8 string: "in/tree/\xff"
 -- out/names/rust/inputs --
 -- out/names/rust/outcome --
 failed

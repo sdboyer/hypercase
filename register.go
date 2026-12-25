@@ -165,17 +165,17 @@ func Use(converters ...any) Option {
 
 // Root is the option that passes the package's corpus root, as a clean slash
 // path relative to the module root, such as tutorial/step03, or .. for the
-// directory above it: no name of it is empty or ., and each .. comes first, so
-// it has no slash at either end. Root(".") passes the module root itself, which
-// a package elsewhere that registers [RootPackage] names so. Without it, the
-// corpus root is the module root. Corpora live under the corpus root, at
-// testdata/<corpus>/, and every package over one corpus root shares its
-// archives. The corpus root is a directory of the package's git repository, by
-// a path through no symbolic link, and the repository's top has the package's
-// registry, which records the corpus root, where each command finds it. A
-// corpus root outside the module lets a project keep each language's code in a
-// directory of its own. A module download is in no git repository, so [Test]
-// run from one fails.
+// directory above it: the path is ., or else none of its names is empty or .,
+// and each .. comes first, so it has no slash at either end. Root(".") passes
+// the module root itself, which a package elsewhere that registers
+// [RootPackage] names so. Without it, the corpus root is the module root.
+// Corpora live under the corpus root, at testdata/<corpus>/, and every package
+// over one corpus root shares its archives. The corpus root is a directory of
+// the package's git repository, by a path through no symbolic link, and the
+// repository's top has the package's registry, which records the corpus root,
+// where each command finds it. A corpus root outside the module lets a project
+// keep each language's code in a directory of its own. A module download is in
+// no git repository, so [Test] run from one fails.
 func Root(dir string) Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootSet {
@@ -207,11 +207,11 @@ func Root(dir string) Option {
 // perturbation of one name, each language's case on the variant its own
 // perturbation makes. A perturbation of one name is one perturbation, so
 // each language's variant of an input has the same in/ tree and delete
-// section, or the same declined section. A case that commits no file, as
-// one whose language's update hasn't written it yet, isn't compared, nor is
-// a case a gap marks in any language. No gap marks a variant, so every
-// variant is compared, and a variant that one language makes and another
-// lacks differs.
+// section, or the same declined section, and a variant that one language
+// makes and another declines differs. A case that commits no file, or a
+// variant no section, as one whose language's update hasn't written it
+// yet, isn't compared, nor is a case a gap marks in any language. No gap
+// marks a variant.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootPackage {
