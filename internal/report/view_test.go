@@ -855,7 +855,8 @@ func TestViewVariantGap(t *testing.T) {
 // declined alike by dropped), and a known gap where it differs (upper),
 // where the other language commits no section of its variant (lone), or
 // where a gap marks the other language's variant too, the same as it
-// (both): another marked variant settles nothing.
+// (both): another marked variant settles nothing. Each gap exempts its
+// variants' pair, whose detail names the variants the gaps mark.
 func TestViewVariantGapStates(t *testing.T) {
 	reg := func() *registry.Registry {
 		var ps []registry.Perturbation
@@ -909,6 +910,21 @@ func TestViewVariantGapStates(t *testing.T) {
 		"sheet/x/perturbation/upper/go closed false, unrecorded false",
 	}; !slices.Equal(rows, want) {
 		t.Errorf("the rows' gaps are\n%s\nwant\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
+	}
+	var pairs []string
+	for _, p := range m.Corpora[0].VariantPairs {
+		pairs = append(pairs, p.Standing+" "+strings.Join(p.Detail, ", "))
+	}
+	if want := []string{
+		"exempt sheet/x/perturbation/both/go, sheet/x/perturbation/both/rust",
+		"exempt sheet/x/perturbation/dropped/go",
+		"exempt sheet/x/perturbation/lone/go",
+		"exempt sheet/x/perturbation/looped/go",
+		"exempt sheet/x/perturbation/renamed/go",
+		"exempt sheet/x/perturbation/spare/go",
+		"exempt sheet/x/perturbation/upper/go",
+	}; !slices.Equal(pairs, want) {
+		t.Errorf("the variant pairs are\n%s\nwant\n%s", strings.Join(pairs, "\n"), strings.Join(want, "\n"))
 	}
 	for _, r := range m.Corpora[0].Rows {
 		data, err := json.Marshal(r)

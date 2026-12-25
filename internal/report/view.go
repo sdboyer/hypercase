@@ -485,6 +485,8 @@ func viewLangChecks(s *snapshot, d *registry.Declared) ([]view.CrossCheck, map[s
 					// A perturbation's variants, of no test.
 					p := view.VariantPair{Inputs: inputs, Standing: standing, Detail: []string{}, Unwritten: []string{}}
 					switch standing {
+					case crosscheck.Exempt:
+						p.Detail = pick(marked)
 					case crosscheck.Differs:
 						for _, f := range files {
 							p.Detail = append(p.Detail, strings.TrimSuffix(f.Top+"/"+f.Path, "/"))

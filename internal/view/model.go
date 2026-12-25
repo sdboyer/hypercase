@@ -418,13 +418,16 @@ type VariantPair struct {
 	Inputs []string `json:"inputs"`
 	// Standing is "agrees", where every language's update has written its
 	// variant and the variants are alike; "differs", where some section
-	// is not the same in all the variants written; or "unpaired", where
-	// some are written and others aren't, and those written are alike.
+	// is not the same in all the variants written; "unpaired", where
+	// some are written and others aren't, and those written are alike; or
+	// "exempt", where a gap marks a language's variant, which says that
+	// language's variant is wrong, so it compares none.
 	Standing string `json:"standing"`
 	// Detail is the sections that differ, by name under
 	// perturbation/<name>/<lang>/, in/<path>, delete or declined, for a
-	// pair that differs, and the variants not written, for one that is
-	// unpaired. It is empty for one that agrees.
+	// pair that differs; the variants not written, for one that is
+	// unpaired; and the variants a gap marks, for one that is exempt. It is
+	// empty for one that agrees.
 	Detail []string `json:"detail"`
 	// Unwritten is the variants not written, for a pair that differs among
 	// those written, and empty otherwise.

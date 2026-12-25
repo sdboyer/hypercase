@@ -1398,7 +1398,8 @@ fn test_view_variant_gap() {
 /// declined alike by dropped), and a known gap where it differs (upper),
 /// where the other language commits no section of its variant (lone), or
 /// where a gap marks the other language's variant too, the same as it
-/// (both): another marked variant settles nothing.
+/// (both): another marked variant settles nothing. Each gap exempts its
+/// variants' pair, whose detail names the variants the gaps mark.
 #[test]
 fn test_view_variant_gap_states() {
     const NAMES: [&str; 7] = [
@@ -1490,6 +1491,24 @@ fn test_view_variant_gap_states() {
             "sheet/x/perturbation/upper/go closed false, unrecorded false",
         ],
         "the rows' gaps"
+    );
+    let pairs: Vec<String> = m.corpora[0]
+        .variant_pairs
+        .iter()
+        .map(|p| format!("{} {}", p.standing, p.detail.join(", ")))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            "exempt sheet/x/perturbation/both/go, sheet/x/perturbation/both/rust",
+            "exempt sheet/x/perturbation/dropped/go",
+            "exempt sheet/x/perturbation/lone/go",
+            "exempt sheet/x/perturbation/looped/go",
+            "exempt sheet/x/perturbation/renamed/go",
+            "exempt sheet/x/perturbation/spare/go",
+            "exempt sheet/x/perturbation/upper/go",
+        ],
+        "the variant pairs"
     );
     for r in &m.corpora[0].rows {
         let data = String::from_utf8_lossy(&json::marshal(r).expect("the row's JSON")).into_owned();

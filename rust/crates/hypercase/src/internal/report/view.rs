@@ -621,6 +621,7 @@ fn view_lang_checks(
                         ..view::VariantPair::default()
                     };
                     match standing {
+                        crosscheck::Standing::Exempt => p.detail = pick(&marked),
                         crosscheck::Standing::Differs => {
                             p.detail = files
                                 .iter()
@@ -635,7 +636,7 @@ fn view_lang_checks(
                             p.unwritten = pick(&unwritten);
                         }
                         crosscheck::Standing::Unpaired => p.detail = pick(&unwritten),
-                        _ => {}
+                        crosscheck::Standing::Agrees => {}
                     }
                     pairs.entry(c.dir.clone()).or_default().push(p);
                     continue;

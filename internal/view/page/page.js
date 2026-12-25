@@ -1148,12 +1148,18 @@
   // in its row's header: = where the variant is the one the perturbation of
   // its name makes in each other language, ≠ where some section differs,
   // and ? where some language's variant isn't written. Its title names the
-  // other languages' variants, and the sections that differ. A variant of
-  // no pair has none.
+  // other languages' variants, and the sections that differ. A pair a gap
+  // exempts has no sign, but the words not compared, titled with the
+  // variants the gap marks. A variant of no pair has none.
   function pairMark(input, v) {
     const p = v.kind === 'perturbation' ? pairOf.get(v.input) : null;
-    if (!p || !LINK[p.standing]) return '';
+    if (!p) return '';
     const name = i => { const o = input.variants.find(w => w.input === i); return o ? variantName(o) : i; };
+    if (p.standing === 'exempt') {
+      const marked = p.detail.includes(v.input) ? 'it, which says it is' : `${andList(p.detail.map(name))}, which says ${p.detail.length === 1 ? 'that variant is' : 'those variants are'}`;
+      return ' ' + fw('not compared', 'vp', `a perturbation of one name makes the same variant in every language, but a gap marks ${marked} wrong, so the variants aren’t compared`);
+    }
+    if (!LINK[p.standing]) return '';
     const unwritten = p.standing === 'unpaired' ? p.detail : p.unwritten;
     const others = p.inputs.filter(i => i !== v.input), written = others.filter(i => !unwritten.includes(i)), none = others.filter(i => unwritten.includes(i));
     const lacks = xs => `${andList(xs.map(name))} ${xs.length === 1 ? 'has' : 'have'} no variant written`;
@@ -1240,9 +1246,10 @@
       ...(CROSS.some(cl => cl.builtIn) ? [item(fw('built in'), '', 'hypercase’s own cross-check of a test’s languages: ' + BUILT_IN)] : []),
     ]) : '';
     // A perturbation's variant's sign shows where some corpus has a pair of
-    // variants.
-    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written' };
-    const pairs = pairOf.size ? group('after a perturbation’s variant’s name', ['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st]))) : '';
+    // variants, and not compared where some pair is one a gap exempts.
+    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written', exempt: 'a gap marks a language’s variant, which says it is wrong, so the variants aren’t compared' };
+    const exempt = [...pairOf.values()].some(p => p.standing === 'exempt');
+    const pairs = pairOf.size ? group('after a perturbation’s variant’s name', [...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st])), ...(exempt ? [item(fw('not compared'), 'exempt', PAIR_WORDS.exempt)] : [])]) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links + pairs;
   }
 

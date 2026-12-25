@@ -3231,6 +3231,53 @@ func TestVariantPairs(t *testing.T) {
 	}
 }
 
+// TestVariantPairExempt: where Go's looped makes negative's
+// sheet/table.txt otherwise than Rust's, and a gap marks Go's variant, as
+// a line perturbation/looped/go * added to negative's gaps does, the gap
+// exempts the variants' pair, which the root-package check then doesn't
+// compare. The header of each variant's row has no sign, though the
+// variants differ, but the words not compared, titled with the variant the
+// gap marks, and the marked one's header says known gap too. Prices's
+// variants, which no gap marks, keep their =, and the legend says what not
+// compared means.
+func TestVariantPairExempt(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsNegative)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps, _ := archive.Parse(data).Section(archive.Gaps)
+	rewrite(t, g, langsNegative, map[string]string{
+		archive.Gaps: string(gaps) + "perturbation/looped/go * looped's variant of negative is wrong. Waits on sheets#3.\n",
+		archive.PerturbationID("looped", lang.Go).In("sheet/table.txt").String(): "A1 =A1+1\n",
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative, langsPrices}}))
+	const (
+		lead = "a perturbation of one name makes the same variant in every language, but a gap marks "
+		same = "a perturbation of one name makes the same variant in every language: the same variant as "
+	)
+	if got, want := x.pairs(), []string{
+		"perturbation looped/go not compared " + lead + "it, which says it is wrong, so the variants aren’t compared",
+		"perturbation looped/rust not compared " + lead + "looped/go, which says that variant is wrong, so the variants aren’t compared",
+		"perturbation looped/go = " + same + "looped/rust",
+		"perturbation looped/rust = " + same + "looped/go",
+	}; !slices.Equal(got, want) {
+		t.Errorf("where a gap marks negative's looped/go, the signs of negative's and prices's variants are\n%q\nwant\n%q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vp') && th.querySelector('.vp').textContent === 'not compared').map(th => [...th.querySelectorAll('.fw')].map(f => f.textContent).join(', '))`),
+		[]string{"perturbation, not compared, known gap", "perturbation, not compared"}; !slices.Equal(got, want) {
+		t.Errorf("the words in the headers of negative's variants are %q, want %q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s variant’s name').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
+		[]string{"=agrees the same variant as the one the perturbation of its name makes in each other language", "≠differs some section differs from another language’s variant", "?unpaired some language’s variant isn’t written", "not comparedexempt a gap marks a language’s variant, which says it is wrong, so the variants aren’t compared"}; !slices.Equal(got, want) {
+		t.Errorf("the legend says of the variants' signs %q, want %q", got, want)
+	}
+}
+
 // TestBuiltInCrossCheckUnwritten: where a third language, zig, registers
 // the tests and the perturbation the other two do, and its update hasn't
 // written its cases or its variants, the built-in cross-check still
