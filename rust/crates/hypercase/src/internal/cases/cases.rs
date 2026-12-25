@@ -44,6 +44,23 @@ pub fn part(m: &Member, file_converters: &BTreeMap<TestId, bool>) -> bool {
     file_converters.get(m.test()).copied().unwrap_or(true)
 }
 
+/// The sections an archive commits under `dir`, by their paths below it:
+/// one test's `out/<test>/<lang>/` or one file converter's
+/// `via/<converter>/<lang>/` in an input, as [`InputId::out_dir`] and
+/// [`InputId::via_dir`] write it, or a perturbation's variant's sections,
+/// under its prefix or its in/. It runs for each case, often more than once,
+/// over every section of the archive, so it matches each name by the
+/// directory, and takes none apart. Go: Committed.
+pub fn committed(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    for s in &a.sections {
+        if let Some(p) = s.name.strip_prefix(dir) {
+            files.insert(p.to_owned(), s.data.clone());
+        }
+    }
+    files
+}
+
 /// The gap that marks a case.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Mark {

@@ -25,8 +25,9 @@ pub struct Model {
     pub problems: Vec<Problem>,
     /// The packages whose registries record the corpus root, by directory.
     pub packages: Vec<Package>,
-    /// The cross-checks the registries list, by package, then by name, each
-    /// with what the committed cases say of it.
+    /// The cross-checks the registries list, by package, then by name, then
+    /// those hypercase has built in, by name, each with what the committed
+    /// cases say of it.
     pub cross_checks: Vec<CrossCheck>,
     /// By name.
     pub flaws: Vec<Flaw>,
@@ -162,26 +163,40 @@ pub struct Check {
     pub read: bool,
 }
 
-/// A cross-check a registry lists: two or more tests, by name or by
-/// pattern, whose cases of each input commit the same files. Its groups'
+/// A cross-check: one a registry lists, two or more tests, by name or by
+/// pattern, whose cases of each input commit the same files; or one
+/// hypercase has built in, for each test name that two or more languages
+/// run over a corpus, since a test of one name is one test, so each of its
+/// cases commits the same files in every language that runs it. Its groups'
 /// standings are computed from the committed files, as the run computes
 /// them, and not read from the cross-check's findings.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CrossCheck {
+    /// A registered cross-check's name, and a built-in one's its tests'
+    /// name. `description` is a registered one's, and empty for a built-in
+    /// one. Go: Description, nil for a built-in one.
     pub name: String,
     pub description: Text,
-    /// The directory of the package that owns it.
+    /// The directory of the package that owns it, or empty for a built-in
+    /// one, which no package owns.
     pub package: String,
+    /// That hypercase has it built in, as
+    /// [`langs::compare`](crate::internal::crosscheck::langs::compare)
+    /// compares, which the root-package check enforces.
+    pub built_in: bool,
     /// Its tests as it gives them, by name or by pattern, in the order it
-    /// declares them.
+    /// declares them, and a built-in one's, in each language that runs
+    /// them, in the order of their owners' registries.
     pub tests: Vec<String>,
     /// The files it compares, by path under `out/<test>/<lang>/`, sorted.
-    /// It compares every file of a case where it lists none.
+    /// It compares every file of a case where it lists none, as a built-in
+    /// one does, a file converter's product among them.
     pub files: Vec<String>,
     /// The groups of tests it pairs, as
     /// [`crosscheck::pairs`](crate::internal::crosscheck::pairs) gives
-    /// them, each with the standings of its inputs.
+    /// them, each with the standings of its inputs; a built-in one has one,
+    /// of its tests.
     pub groups: Vec<CrossCheckGroup>,
 }
 
@@ -192,24 +207,39 @@ pub struct CrossCheckGroup {
     /// The group's tests, in the order of the cross-check's.
     pub tests: Vec<String>,
     /// The inputs that some test of the group has a case of, in the order
-    /// of the corpora's rows, each with its standing.
+    /// of the corpora's rows, by the first test's input, each with its
+    /// standing.
     pub inputs: Vec<CrossCheckInput>,
 }
 
-/// One input's standing under a cross-check.
+/// One input's standing under a cross-check: the standing of the group's
+/// tests' cases of the input, or, for a built-in cross-check over a
+/// perturbation's variants, of each test's case of the variant its
+/// language's perturbation of one name makes.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CrossCheckInput {
-    /// The input's name, as [`Row::input`] gives it.
-    pub input: String,
+    /// The input of each test's case, as [`Row::input`] gives it, in the
+    /// order of the group's tests: the same input for every test but for a
+    /// built-in cross-check over a perturbation's variants, whose inputs are
+    /// each language's variant.
+    pub inputs: Vec<String>,
     /// `agrees`, where every test of the group has a case of the input and
     /// the cases commit the same files; `differs`, where every test has a
-    /// case and some file is not the same in all of them; or `unpaired`,
-    /// where some tests have a case and others have none.
+    /// case and some file is not the same in all of them; `unpaired`, where
+    /// some tests have a case and others have none; or, for a built-in
+    /// cross-check, `exempt`, where a gap marks a test's case, which says
+    /// that language's files are wrong, so it compares none.
     pub standing: String,
-    /// The files that differ, for an input that differs, and the tests with
-    /// no case, for one that is unpaired. It is empty for one that agrees.
+    /// The files that differ, by path under `out/<test>/<lang>/`, for an
+    /// input that differs; the tests with no case, for one that is
+    /// unpaired; and the tests whose case a gap marks, for one that is
+    /// exempt. It is empty for one that agrees.
     pub detail: Vec<String>,
+    /// The files of a file converter's product that differ, by path under
+    /// `via/<test>/<lang>/`, for an input of a built-in cross-check that
+    /// differs, and empty otherwise.
+    pub product: Vec<String>,
 }
 
 /// A registered flaw, and the packages that register it. No package owns a
@@ -281,6 +311,9 @@ pub struct Test {
     pub name: String,
     #[serde(skip)]
     pub id: TestId,
+    /// The language of the hypercase that runs it, which a page names a
+    /// converter of the test's language with.
+    pub lang: String,
     /// [`CONVERTER`] or [`SUITE`], or empty for a test no registry lists,
     /// which a case or a gap names.
     pub kind: String,

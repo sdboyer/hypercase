@@ -22,7 +22,7 @@ use crate::internal::{diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
-use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
+use crate::run::{Called, Runner, and_list, call, problem_list};
 use crate::toolchain::{LANG, LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
 /// A corpus check: an assertion about a group of cases, read from their
@@ -729,12 +729,12 @@ impl Runner {
                             continue;
                         }
                         let e = &test.entry;
-                        let files = committed_under(a.archive(), &c.id.out_dir(&test.id));
+                        let files = casemarks::committed(a.archive(), &c.id.out_dir(&test.id));
                         let product = d
                             .test(&test.id)
                             .and_then(|l| l.converter())
                             .is_some_and(|l| l.file)
-                            .then(|| committed_under(a.archive(), &c.id.via_dir(&test.id)));
+                            .then(|| casemarks::committed(a.archive(), &c.id.via_dir(&test.id)));
                         let outcome = match files.get(OUTCOME_FILE) {
                             None => None,
                             Some(data) => Some(parse_outcome(data).map_err(|err| {

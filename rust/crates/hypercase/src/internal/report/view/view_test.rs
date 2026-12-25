@@ -562,9 +562,10 @@ fn test_view_cross_checks() {
     let links = s.linker();
     let m = new_model(&s, &links);
     let input = |input: &str, standing: &str, detail: &[&str]| CrossCheckInput {
-        input: input.to_owned(),
+        inputs: strs(&[input, input]),
         standing: standing.to_owned(),
         detail: strs(detail),
+        product: vec![],
     };
     let evaluators = vec![
         input("sheet/a", "agrees", &[]),
@@ -587,6 +588,7 @@ fn test_view_cross_checks() {
             name: "same-files".to_owned(),
             description: text("The evaluators commit the same files."),
             package: ".".to_owned(),
+            built_in: false,
             tests: strs(&["evaluate-iterative", "evaluate"]),
             files: vec![],
             groups: vec![group(
@@ -598,6 +600,7 @@ fn test_view_cross_checks() {
             name: "same-values".to_owned(),
             description: text("The evaluators print the same values."),
             package: ".".to_owned(),
+            built_in: false,
             tests: strs(&["evaluate", "evaluate-iterative"]),
             files: strs(&["values.txt"]),
             groups: vec![group(
@@ -614,6 +617,7 @@ fn test_view_cross_checks() {
             name: "twins".to_owned(),
             description: text("Each iterative test commits its twin's files."),
             package: ".".to_owned(),
+            built_in: false,
             tests: strs(&["*-iterative", "*"]),
             files: vec![],
             groups: vec![
@@ -634,11 +638,12 @@ fn test_view_cross_checks() {
         .map(|r| r.input.as_str())
         .collect();
     for input in &m.cross_checks[0].groups[0].inputs {
-        assert!(
-            rows.contains(input.input.as_str()),
-            "the cross-check's input {} is no row of the model",
-            input.input
-        );
+        for name in &input.inputs {
+            assert!(
+                rows.contains(name.as_str()),
+                "the cross-check's input {name} is no row of the model"
+            );
+        }
     }
     // A cross-check moves no test of the matrix: its tests stand where they
     // would with no cross-check, by their names here, which is not the order
@@ -661,7 +666,11 @@ fn test_view_cross_checks() {
 /// pairs its own language's cases: here the Go cases agree, and the Rust
 /// ones differ. A cross-check by pattern pairs the tests of its own
 /// language alone: Rust's format and format-iterative, which only Rust
-/// has, make a group of Rust's twins, and none of Go's.
+/// has, make a group of Rust's twins, and none of Go's. After them come the
+/// cross-checks hypercase has built in, one for each test name both
+/// languages run, of the two languages' cases: evaluate's agree, and
+/// evaluate-iterative's differ. Only Rust runs format and
+/// format-iterative, so neither has one.
 #[test]
 fn test_view_cross_checks_by_language() {
     let reg = |tests: &[&str]| Registry {
@@ -733,9 +742,10 @@ fn test_view_cross_checks_by_language() {
             .map(|t| TestId::new(t, l).to_string())
             .collect(),
         inputs: vec![CrossCheckInput {
-            input: "sheet/a".to_owned(),
+            inputs: strs(&["sheet/a", "sheet/a"]),
             standing: standing.to_owned(),
             detail: strs(detail),
+            product: vec![],
         }],
     };
     let text = |s: &str| {
@@ -748,6 +758,7 @@ fn test_view_cross_checks_by_language() {
         name: "same-values".to_owned(),
         description: text("The evaluators print the same values."),
         package: pkg.to_owned(),
+        built_in: false,
         tests: strs(&["evaluate", "evaluate-iterative"]),
         files: strs(&["values.txt"]),
         groups: vec![g],
@@ -756,9 +767,31 @@ fn test_view_cross_checks_by_language() {
         name: "twins".to_owned(),
         description: text("Each iterative test commits its twin's files."),
         package: pkg.to_owned(),
+        built_in: false,
         tests: strs(&["*-iterative", "*"]),
         files: vec![],
         groups,
+    };
+    let built_in = |name: &str, standing: &str, detail: &[&str]| {
+        let tests = vec![
+            TestId::new(name, LANG.go).to_string(),
+            TestId::new(name, LANG.rust).to_string(),
+        ];
+        view::CrossCheck {
+            name: name.to_owned(),
+            built_in: true,
+            tests: tests.clone(),
+            groups: vec![CrossCheckGroup {
+                tests,
+                inputs: vec![CrossCheckInput {
+                    inputs: strs(&["sheet/a", "sheet/a"]),
+                    standing: standing.to_owned(),
+                    detail: strs(detail),
+                    product: vec![],
+                }],
+            }],
+            ..view::CrossCheck::default()
+        }
     };
     let want = vec![
         same_values(
@@ -795,8 +828,225 @@ fn test_view_cross_checks_by_language() {
                 group(LANG.rust, "agrees", &[], &["format-iterative", "format"]),
             ],
         ),
+        built_in("evaluate", "agrees", &[]),
+        built_in("evaluate-iterative", "differs", &["values.txt"]),
     ];
     assert_eq!(m.cross_checks, want, "the model's cross-checks");
+}
+
+/// Go: TestViewLangChecks. For each test name that two languages run over a
+/// corpus, the model has a cross-check hypercase has built in, named for the
+/// test, after the registered ones, whose one group is the two languages'
+/// tests, in the order of their owners' registries, and which compares
+/// their cases as the root-package check does. evaluate's cases agree on
+/// a's base, and differ on its variant two in values.txt; on the variants
+/// each language's looped makes of a, each test's input is its own
+/// language's variant, and they differ. On b, only Go's case is written, so
+/// b is unpaired, with Rust's test, which has no case. On c, a gap marks
+/// Rust's case, so c is exempt, with Rust's test, whose gap exempts it,
+/// though the cases differ. import, a file converter, commits products that
+/// differ in sheet/A1, which the input names as a product's file, apart
+/// from the case's files under out/. Only Go runs format, so it has none.
+#[test]
+fn test_view_lang_checks() {
+    let reg = |spell: &dyn Fn(&str) -> TypeName, suites: &[&str]| {
+        let (sheet, csv) = (spell("Sheet"), spell("CSV"));
+        let path = |corpus: &str| Path {
+            corpus: corpus.to_owned(),
+            ..Path::default()
+        };
+        Registry {
+            format: registry::FORMAT,
+            types: vec![
+                Type {
+                    dir: "csv".to_owned(),
+                    description: "A CSV.".to_owned(),
+                    r#type: csv.clone(),
+                    ..Type::default()
+                },
+                Type {
+                    r#type: sheet.clone(),
+                    perturbations: vec![registry::Perturbation {
+                        name: "looped".to_owned(),
+                        description: "Puts A1 on a cycle.".to_owned(),
+                        owned: true,
+                        ..registry::Perturbation::default()
+                    }],
+                    ..sheet_type()
+                },
+            ],
+            converters: vec![Converter {
+                name: "import".to_owned(),
+                description: "Imports a CSV.".to_owned(),
+                input: csv,
+                product: sheet.clone(),
+                owned: true,
+                file: true,
+                corpora: strs(&["csv"]),
+                paths: vec![path("csv")],
+                product_files: vec![registry::Output {
+                    pattern: "sheet/*".to_owned(),
+                    description: "A cell.".to_owned(),
+                    inputs: registry::INPUTS_ALL.to_owned(),
+                    ..registry::Output::default()
+                }],
+                ..Converter::default()
+            }],
+            suites: suites
+                .iter()
+                .map(|name| Suite {
+                    name: (*name).to_owned(),
+                    description: "Runs.".to_owned(),
+                    consumes: sheet.clone(),
+                    corpora: strs(&["sheet"]),
+                    paths: vec![path("sheet")],
+                    probe: Some(false),
+                    ..Suite::default()
+                })
+                .collect(),
+            ..Registry::default()
+        }
+    };
+    let d = declare_regs(vec![
+        reg_at(
+            LANG.go,
+            ".",
+            reg(&|t| named(&format!("a.{t}")), &["evaluate", "format"]),
+        ),
+        reg_at(
+            LANG.rust,
+            "sheets",
+            reg(&|t| named(&format!("a::{t}")), &["evaluate"]),
+        ),
+    ]);
+    let kase = |input: &InputId, l: &str, test: &str, values: &str| {
+        let id = TestId::new(test, l);
+        format!(
+            "-- {} --\npassed\n-- {} --\n{values}\n",
+            input.out(&id, OUTCOME_FILE),
+            input.out(&id, "values.txt")
+        )
+    };
+    let (base, two) = (InputId::BASE, InputId::variant("two"));
+    let (looped_go, looped_rust) = (
+        InputId::perturbation("looped", LANG.go),
+        InputId::perturbation("looped", LANG.rust),
+    );
+    let (import_go, import_rust) = (
+        TestId::new("import", LANG.go),
+        TestId::new("import", LANG.rust),
+    );
+    let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase(&base, LANG.go, "evaluate", "A1 1")
+        + &kase(&base, LANG.rust, "evaluate", "A1 1")
+        + &kase(&base, LANG.go, "format", "A1 1")
+        + "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n"
+        + &kase(&two, LANG.go, "evaluate", "A1 2")
+        + &kase(&two, LANG.rust, "evaluate", "A1 3")
+        + &format!("-- {} --\n=A1\n", looped_go.r#in("sheet/A1"))
+        + &kase(&looped_go, LANG.go, "evaluate", "A1 cycle")
+        + &format!("-- {} --\n=A1\n", looped_rust.r#in("sheet/A1"))
+        + &kase(&looped_rust, LANG.rust, "evaluate", "A1 loop");
+    let b =
+        "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned() + &kase(&base, LANG.go, "evaluate", "A1 1");
+    let c =
+        "A sheet.\n-- gaps --\nevaluate/rust A1 is 1. Waits on sheets#1.\n-- in/sheet/A1 --\n1\n"
+            .to_owned()
+            + &kase(&base, LANG.go, "evaluate", "A1 1")
+            + &kase(&base, LANG.rust, "evaluate", "A1 9");
+    let p = format!(
+        "A CSV.\n-- in/csv/data --\na\n-- {} --\npassed\n-- {} --\na\n-- {} --\npassed\n-- {} --\nb\n",
+        base.out(&import_go, OUTCOME_FILE),
+        base.via(&import_go, "sheet/A1"),
+        base.out(&import_rust, OUTCOME_FILE),
+        base.via(&import_rust, "sheet/A1")
+    );
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[
+            ("testdata/sheet/a.txtar", &a),
+            ("testdata/sheet/b.txtar", &b),
+            ("testdata/sheet/c.txtar", &c),
+            ("testdata/csv/p.txtar", &p),
+        ],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let built_in = |name: &str, inputs: Vec<CrossCheckInput>| {
+        let tests = vec![
+            TestId::new(name, LANG.go).to_string(),
+            TestId::new(name, LANG.rust).to_string(),
+        ];
+        view::CrossCheck {
+            name: name.to_owned(),
+            built_in: true,
+            tests: tests.clone(),
+            groups: vec![CrossCheckGroup { tests, inputs }],
+            ..view::CrossCheck::default()
+        }
+    };
+    let input =
+        |inputs: &[&str], standing: &str, detail: &[&str], product: &[&str]| CrossCheckInput {
+            inputs: strs(inputs),
+            standing: standing.to_owned(),
+            detail: strs(detail),
+            product: strs(product),
+        };
+    let want = vec![
+        built_in(
+            "evaluate",
+            vec![
+                input(&["sheet/a", "sheet/a"], "agrees", &[], &[]),
+                input(
+                    &["sheet/a/variant/two", "sheet/a/variant/two"],
+                    "differs",
+                    &["values.txt"],
+                    &[],
+                ),
+                input(
+                    &[
+                        "sheet/a/perturbation/looped/go",
+                        "sheet/a/perturbation/looped/rust",
+                    ],
+                    "differs",
+                    &["values.txt"],
+                    &[],
+                ),
+                input(&["sheet/b", "sheet/b"], "unpaired", &["evaluate/rust"], &[]),
+                input(&["sheet/c", "sheet/c"], "exempt", &["evaluate/rust"], &[]),
+            ],
+        ),
+        built_in(
+            "import",
+            vec![input(&["csv/p", "csv/p"], "differs", &[], &["sheet/A1"])],
+        ),
+    ];
+    assert_eq!(m.cross_checks, want, "the model's cross-checks");
+    // Each input a built-in cross-check names is a row of the model, by the
+    // same name.
+    let rows: BTreeSet<&str> = m
+        .corpora
+        .iter()
+        .flat_map(|c| &c.rows)
+        .map(|r| r.input.as_str())
+        .collect();
+    for cl in &m.cross_checks {
+        for input in &cl.groups[0].inputs {
+            for name in &input.inputs {
+                assert!(
+                    rows.contains(name.as_str()),
+                    "the cross-check {}'s input {name} is no row of the model",
+                    cl.name
+                );
+            }
+        }
+    }
+    // Each test of the model has its language.
+    for c in &m.tests {
+        assert_eq!(c.lang, c.id.lang(), "the test {}'s language", c.name);
+    }
 }
 
 /// Go: TestViewPerturbationsByLanguage. Where the registries of two

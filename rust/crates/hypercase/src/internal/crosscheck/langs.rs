@@ -1,0 +1,271 @@
+// Ported from github.com/sdboyer/hypercase/internal/crosscheck/langs/langs.go (cd7eb18d).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! Compares, across languages, what is one in every language that has it:
+//! a test of one name, which each language runs, so each of its cases
+//! commits the same files in every language, and a perturbation of one
+//! name, which makes the same variant of each input in every language. It
+//! is the cross-check hypercase has built in, which no registry lists. The
+//! root-package check fails a normal run on each difference it finds, and
+//! hypercase view shows each comparison's standing, both through this
+//! module, so the two agree on what it compares. Nothing here is
+//! harness-related.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::archive::{
+    Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, TestId, VIA, variants,
+};
+use crate::internal::cases;
+use crate::internal::registry::{Corpus, CorpusPerturbation, Declared, Reg, Test};
+
+/// One file a side commits, by its top and its path: a case's
+/// `out/<test>/<lang>/<path>`, or its `via/<test>/<lang>/<path>`, a file
+/// converter's product; or a variant's `in/<path>`, or its delete or
+/// declined section, whose path is "". Files order by their tops, then
+/// their paths: the fields' order, which the derived Ord compares in. Go:
+/// File, and File.compare.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct File {
+    pub top: &'static str,
+    pub path: String,
+}
+
+/// One language's side of a comparison: a case, of its input and its test,
+/// or a perturbation's variant, of its input and the zero test. Go: Side.
+#[derive(Clone, Debug)]
+pub struct Side<'a> {
+    pub input: InputId,
+    pub test: TestId,
+    /// The registry whose update writes the side: its test's owner's, or
+    /// its perturbation's.
+    pub reg: &'a Reg,
+    /// What the side commits that the comparison compares: a case's files
+    /// under `out/<test>/<lang>/`, its outcome, its inputs file and its
+    /// declared outputs, and a file converter's product; or a variant's in/
+    /// tree, and its delete or declined section.
+    pub files: BTreeMap<File, Vec<u8>>,
+    /// That the language's update has written the side: a case that commits
+    /// a file, or a variant that commits a section, its cases' sections
+    /// among them.
+    pub written: bool,
+    /// That a gap marks the side's case, which says that language's files
+    /// are wrong.
+    pub marked: bool,
+}
+
+impl Side<'_> {
+    /// The side's language: its test's, or its variant's. Go: Side.Lang.
+    pub fn lang(&self) -> &str {
+        if self.test.is_zero() {
+            self.input.lang()
+        } else {
+            self.test.lang()
+        }
+    }
+
+    /// The member of the archive that is the side's file `f`. Go:
+    /// Side.Section.
+    pub fn section(&self, f: &File) -> Member {
+        match f.top {
+            OUT => self.input.out(&self.test, &f.path),
+            VIA => self.input.via(&self.test, &f.path),
+            IN => self.input.r#in(&f.path),
+            top => self.input.section(top),
+        }
+    }
+}
+
+/// What two or more languages each have of one thing that they make alike:
+/// a test's cases of one input, each language's on the base, or on one
+/// hand-written variant, or on the variant its own perturbation of one name
+/// makes; or those variants themselves. Its sides are each language's, in
+/// the order of their owners' registries. Go: Comparison.
+#[derive(Clone, Debug)]
+pub struct Comparison<'a> {
+    pub sides: Vec<Side<'a>>,
+}
+
+/// How one side's files differ from another's. Go: Difference.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Difference {
+    /// The two sides, by their places in the comparison's sides: `against`
+    /// is the first side written, and `of` one written after it.
+    pub against: usize,
+    pub of: usize,
+    /// Those one of them commits and the other doesn't, and those both
+    /// commit whose bytes differ, by top, then path.
+    pub files: Vec<File>,
+}
+
+impl Comparison<'_> {
+    /// Whether a gap marks the case of one of the comparison's sides, which
+    /// says that language's files are wrong, so that it compares none of
+    /// them. Go: Comparison.Exempt.
+    pub fn exempt(&self) -> bool {
+        self.sides.iter().any(|x| x.marked)
+    }
+
+    /// How each side written after the first written one differs from it,
+    /// for each that does. A side not written isn't compared, as one whose
+    /// language's update hasn't written it yet, which that language's normal
+    /// run reports. An exempt comparison has none. Go:
+    /// Comparison.Differences.
+    pub fn differences(&self) -> Vec<Difference> {
+        let Some(first) = self.sides.iter().position(|x| x.written) else {
+            return Vec::new();
+        };
+        if self.exempt() {
+            return Vec::new();
+        }
+        let x = &self.sides[first];
+        let mut out = Vec::new();
+        for (i, y) in self.sides.iter().enumerate().skip(first + 1) {
+            if !y.written {
+                continue;
+            }
+            let keys: BTreeSet<&File> = x.files.keys().chain(y.files.keys()).collect();
+            let files: Vec<File> = keys
+                .into_iter()
+                .filter(|k| x.files.get(*k) != y.files.get(*k))
+                .cloned()
+                .collect();
+            if !files.is_empty() {
+                out.push(Difference {
+                    against: first,
+                    of: i,
+                    files,
+                });
+            }
+        }
+        out
+    }
+}
+
+/// The tests packages own over the corpus `c`, as the registries `d`
+/// declare them, by name, each name's in the order of their owners'
+/// registries. A name with two or more is a test that many languages run
+/// over the corpus, whose cases [`compare`] compares. Go: Tests.
+pub fn tests<'a>(d: &'a Declared, c: &Corpus) -> BTreeMap<&'a str, Vec<&'a Test>> {
+    // each registry's place in the registries' order
+    let order = |g: &Reg| {
+        d.regs
+            .iter()
+            .position(|r| r.lang == g.lang && r.package == g.package)
+            .unwrap_or(usize::MAX)
+    };
+    let mut tests: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
+    for t in d.owned(&c.dir) {
+        tests.entry(t.id.name()).or_default().push(t);
+    }
+    for ts in tests.values_mut() {
+        ts.sort_by_key(|t| order(t.owner.as_ref().expect("an owned test has an owner")));
+    }
+    tests
+}
+
+/// The comparisons of the archive `a`, an input of the corpus `c`, as the
+/// registries `d` declare what runs over the corpus. A test of one name
+/// that two languages run over the corpus has a comparison for the base,
+/// and one for each hand-written variant, of every language's case of that
+/// input. A perturbation of one name that two languages list for the
+/// corpus's type has a comparison of the variants each language's makes of
+/// the base, and one for each test of one name that two of those languages
+/// run, of each language's case on the variant its own perturbation makes.
+/// The tests come by name, and the perturbations by name, the variants'
+/// comparison before their cases'.
+///
+/// A case's side is marked where a gap marks the case, as
+/// [`cases::marks`] reads the archive's gaps. No gap marks a variant, so no
+/// variant's side is marked. Go: Compare.
+pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Comparison<'a>> {
+    let tests = tests(d, c);
+    let marks = cases::marks_of(a);
+    // Whether a gap marks the case of `test` on `input`, or, for the zero
+    // test, the variant `input`, which none does.
+    let marked = |input: &InputId, test: &TestId| {
+        marks.contains_key(&cases::Case {
+            input: input.clone(),
+            test: test.clone(),
+        })
+    };
+    let mut out = Vec::new();
+    // Adds the comparisons of the cases of each test that two languages
+    // run, each language's on the input `input_of` gives for it, if any.
+    let cases_of = |out: &mut Vec<Comparison<'a>>, input_of: &dyn Fn(&str) -> Option<InputId>| {
+        for ts in tests.values() {
+            let mut sides = Vec::new();
+            for t in ts {
+                let Some(input) = input_of(t.id.lang()) else {
+                    continue;
+                };
+                let mut files = BTreeMap::new();
+                for (p, data) in cases::committed(a, &input.out_dir(&t.id)) {
+                    files.insert(File { top: OUT, path: p }, data);
+                }
+                if t.converter().is_some_and(|l| l.file) {
+                    for (p, data) in cases::committed(a, &input.via_dir(&t.id)) {
+                        files.insert(File { top: VIA, path: p }, data);
+                    }
+                }
+                sides.push(Side {
+                    marked: marked(&input, &t.id),
+                    input,
+                    test: t.id.clone(),
+                    reg: t.owner.as_ref().expect("an owned test has an owner"),
+                    written: !files.is_empty(),
+                    files,
+                });
+            }
+            if sides.len() > 1 {
+                out.push(Comparison { sides });
+            }
+        }
+    };
+    cases_of(&mut out, &|_| Some(InputId::BASE));
+    for v in variants(a) {
+        if v.id.kind() == Some(InputKind::Variant) {
+            cases_of(&mut out, &|_| Some(v.id.clone()));
+        }
+    }
+    for ps in d.perturbation_langs(c).values() {
+        if ps.len() < 2 {
+            continue;
+        }
+        let sides = ps
+            .iter()
+            .map(|q: &&CorpusPerturbation| {
+                let mut files = BTreeMap::new();
+                for (p, data) in cases::committed(a, &q.id.in_dir()) {
+                    files.insert(File { top: IN, path: p }, data);
+                }
+                for top in [DELETE, DECLINED] {
+                    if let Some(data) = a.section(&q.id.section(top).to_string()) {
+                        files.insert(
+                            File {
+                                top,
+                                path: String::new(),
+                            },
+                            data.to_vec(),
+                        );
+                    }
+                }
+                Side {
+                    input: q.id.clone(),
+                    test: TestId::default(),
+                    reg: &q.owner,
+                    files,
+                    written: !cases::committed(a, &q.id.prefix()).is_empty(),
+                    marked: marked(&q.id, &TestId::default()),
+                }
+            })
+            .collect();
+        out.push(Comparison { sides });
+        cases_of(&mut out, &|lang| {
+            ps.iter()
+                .find(|q| q.id.lang() == lang)
+                .map(|q| q.id.clone())
+        });
+    }
+    out
+}

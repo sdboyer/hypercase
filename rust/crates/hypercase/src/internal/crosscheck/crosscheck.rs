@@ -69,7 +69,7 @@ pub fn pairs(given: &[String], tests: &[String]) -> Vec<Vec<String>> {
 }
 
 /// A cross-check's standing for one input. Go: the constants Agrees,
-/// Differs and Unpaired, strings, which [`Standing::as_str`] gives.
+/// Differs, Unpaired and Exempt, strings, which [`Standing::as_str`] gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
     /// Every test of the cross-check has a case of the input, and the cases
@@ -81,16 +81,21 @@ pub enum Standing {
     /// Some tests of the cross-check have a case of the input and others
     /// have none.
     Unpaired,
+    /// A gap marks the case of one of the tests, which says that language's
+    /// files are wrong, so the cross-check compares none. Only the
+    /// cross-check hypercase has built in, of a test's languages, has it.
+    Exempt,
 }
 
 impl Standing {
-    /// The standing as Go's constant's string gives it: agrees, differs or
-    /// unpaired.
+    /// The standing as Go's constant's string gives it: agrees, differs,
+    /// unpaired or exempt.
     pub fn as_str(self) -> &'static str {
         match self {
             Standing::Agrees => "agrees",
             Standing::Differs => "differs",
             Standing::Unpaired => "unpaired",
+            Standing::Exempt => "exempt",
         }
     }
 }

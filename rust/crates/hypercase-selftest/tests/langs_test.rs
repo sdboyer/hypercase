@@ -19,6 +19,8 @@ use hypercase::archive::{
     IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, Section, TestId, VIA, parse_member,
 };
 use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
+use hypercase::internal::gittest;
+use hypercase::internal::report::{ViewOptions, build_view};
 use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
 use hypercase_selftest::fixtures::FIXTURE_UPDATE;
@@ -848,6 +850,219 @@ fn test_langs_compared_products() {
         s.fails(
             &r,
             &["testdata/export/prices.txtar: export/prices#import/rust and export/prices#import/go commit different files.\nvia/import/rust/quote/B1 and via/import/go/quote/B1 differ (-rust +go):\n- =A1*2\n+ =A1*3\nA test of one name is one test"],
+        );
+        s.done();
+    });
+}
+
+/// The inputs of the cross-check hypercase view shows built in for the test
+/// `name`, as the view of the sandbox's working tree has them, each a line
+/// of its inputs, its standing, and its detail and its product's files that
+/// differ, which it notes in the transcript. The first time, it makes the
+/// sandbox a git repository, which the view reads. Go: viewed.
+fn viewed(s: &mut Sandbox, name: &str) -> Vec<String> {
+    if !s.exists(".git/HEAD") {
+        s.git(&["init", "-q", "-b", "main", "--object-format=sha1"]);
+    }
+    let m = build_view(&ViewOptions {
+        dir: s.dir().to_str().expect("a UTF-8 path").to_owned(),
+        env: Some(gittest::env()),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("hypercase view of the sandbox: {err}"));
+    let mut out = Vec::new();
+    for cl in m.cross_checks.iter().filter(|c| c.built_in && c.name == name) {
+        for g in &cl.groups {
+            for input in &g.inputs {
+                let files: Vec<&str> = input
+                    .detail
+                    .iter()
+                    .chain(&input.product)
+                    .map(String::as_str)
+                    .collect();
+                let line = format!(
+                    "{} {} {}",
+                    input.inputs.join(" "),
+                    input.standing,
+                    files.join(", ")
+                );
+                out.push(line.trim().to_owned());
+            }
+        }
+    }
+    s.note(&format!(
+        "hypercase view's built-in cross-check {name}:\n{}",
+        out.join("\n")
+    ));
+    out
+}
+
+/// hypercase view shows the cross-check hypercase has built in for a test
+/// of one name in two languages, through the comparison the root-package
+/// check makes, so it says what a normal run says. With the other
+/// language's harness registering what the root package does, and each
+/// archive committing the other language's sections as a copy of this
+/// one's, a normal run passes, and echo's cases agree on the base, on the
+/// hand-written variant doubled and on each perturbation's variants, each
+/// language's on its own. Where the other language's cases of the base and
+/// of doubled print other values, the normal run fails on each, and the
+/// view shows each input's cases differ in values.txt. Where gaps mark the
+/// other language's case of the base and this one's of doubled, the normal
+/// run passes, and the view shows each exempt, with the test whose gap
+/// exempts it. Where the other language's case of its upper's variant
+/// prints another value, the normal run fails, and the view shows the two
+/// variants' cases differ. Where the other language's update hasn't written
+/// its looped variant, the normal run passes, and the view shows looped's
+/// variants' cases unpaired, with the other language's test, which has no
+/// case. Go: TestLangsViewed.
+#[test]
+fn test_langs_viewed() {
+    run("TestLangsViewed", || {
+        let mut s = sandbox("TestLangsViewed", "perturbations");
+        const TWICE: &str = "testdata/script/twice.txtar";
+        s.edit(
+            TWICE,
+            "a hand-written variant, doubled",
+            insert(
+                "variant/doubled/about",
+                "A1 is twice B1, which is doubled.\n",
+                "variant/doubled/in/",
+            ),
+        );
+        s.edit(
+            TWICE,
+            "doubled's value",
+            set("variant/doubled/in/do/out/values.txt", "a1 twelve\n"),
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        mirror(&mut s, "r", "testdata/script");
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        const BASE: &str = "script/twice script/twice";
+        const DOUBLED: &str = "script/twice/variant/doubled script/twice/variant/doubled";
+        const LOOPED: &str =
+            "script/twice/perturbation/looped/rust script/twice/perturbation/looped/go";
+        const UPPER: &str =
+            "script/twice/perturbation/upper/rust script/twice/perturbation/upper/go";
+        // want checks the inputs of twice, the archive the test changes.
+        let want = |s: &mut Sandbox, lines: &[String]| {
+            let mut got = viewed(s, "echo");
+            got.retain(|l| l.starts_with("script/twice"));
+            if got != lines {
+                s.error(format!(
+                    "hypercase view's built-in cross-check echo has the inputs of twice\n{}\nwant\n{}",
+                    got.join("\n"),
+                    lines.join("\n")
+                ));
+            }
+        };
+        want(
+            &mut s,
+            &[
+                format!("{BASE} agrees"),
+                format!("{DOUBLED} agrees"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees"),
+            ],
+        );
+
+        s.edit(
+            TWICE,
+            "the other language's echo prints other values",
+            |a| {
+                set("out/echo/go/values.txt", "a1 seven\n")(a);
+                set("variant/doubled/out/echo/go/values.txt", "a1 thirteen\n")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[
+                "testdata/script/twice.txtar: script/twice#echo/rust and script/twice#echo/go commit different files.\nout/echo/rust/values.txt and out/echo/go/values.txt differ (-rust +go):\n",
+                "testdata/script/twice.txtar: script/twice/variant/doubled#echo/rust and script/twice/variant/doubled#echo/go commit different files.\nvariant/doubled/out/echo/rust/values.txt and variant/doubled/out/echo/go/values.txt differ (-rust +go):\n",
+            ],
+        );
+        want(
+            &mut s,
+            &[
+                format!("{BASE} differs values.txt"),
+                format!("{DOUBLED} differs values.txt"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees"),
+            ],
+        );
+
+        s.edit(
+            TWICE,
+            "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go",
+            |a| {
+                insert(
+                    "gaps",
+                    "echo/go The other language's echo prints a1 six. Waits on sheets#9.\n",
+                    "out/",
+                )(a);
+                insert(
+                    "variant/doubled/gaps",
+                    "echo/rust echo errs on no input. Waits on sheets#9.\n",
+                    "variant/doubled/in/",
+                )(a);
+                set("variant/doubled/in/do/error", "A1: doubled\n")(a);
+                drop_sections("variant/doubled/out/echo/rust/")(a);
+            },
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        want(
+            &mut s,
+            &[
+                format!("{BASE} exempt echo/go"),
+                format!("{DOUBLED} exempt echo/rust"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} agrees"),
+            ],
+        );
+
+        s.edit(
+            TWICE,
+            "the other language's upper's variant prints another value",
+            set("perturbation/upper/go/out/echo/go/values.txt", "A1 SEVEN\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: script/twice/perturbation/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit different files.\nperturbation/upper/rust/out/echo/rust/values.txt and perturbation/upper/go/out/echo/go/values.txt differ (-rust +go):\n"],
+        );
+        want(
+            &mut s,
+            &[
+                format!("{BASE} exempt echo/go"),
+                format!("{DOUBLED} exempt echo/rust"),
+                format!("{LOOPED} agrees"),
+                format!("{UPPER} differs values.txt"),
+            ],
+        );
+
+        s.edit(
+            TWICE,
+            "the other language's upper's variant prints A1 SIX again, and the other language's update hasn't written its looped variant",
+            |a| {
+                set("perturbation/upper/go/out/echo/go/values.txt", "A1 SIX\n")(a);
+                drop_sections("perturbation/looped/go/")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        want(
+            &mut s,
+            &[
+                format!("{BASE} exempt echo/go"),
+                format!("{DOUBLED} exempt echo/rust"),
+                format!("{LOOPED} unpaired echo/go"),
+                format!("{UPPER} agrees"),
+            ],
         );
         s.done();
     });

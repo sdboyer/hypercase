@@ -14,8 +14,9 @@ use super::report::{Located, corpus_root, locate, names_none};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{
     FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
-    TestId,
+    TestId, VIA,
 };
+use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry;
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
@@ -281,6 +282,7 @@ pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
     }
     m.packages = view_packages(s, d, &text);
     m.cross_checks = view_cross_checks(s, d, &text);
+    m.cross_checks.extend(view_lang_checks(s, d));
     m.flaws = view_flaws(s, d, &text);
     let (tests, codes) = view_tests(s, d, &text);
     let types = view_types(s, d, &tests, &text);
@@ -452,6 +454,7 @@ fn view_cross_checks(
                 name: c.name.clone(),
                 description: text(c.description.as_bytes()),
                 package: s.loc.at(g.package.dir()),
+                built_in: false,
                 tests: cc.tests.clone(),
                 files: cc.files.clone(),
                 groups: Vec::new(),
@@ -470,9 +473,10 @@ fn view_cross_checks(
                         detail = written(&detail);
                     }
                     grp.inputs.push(view::CrossCheckInput {
-                        input: input.to_string(),
+                        inputs: vec![input.to_string(); g.len()],
                         standing: standing.as_str().to_owned(),
                         detail,
+                        product: Vec::new(),
                     });
                 }
                 cl.groups.push(grp);
@@ -482,6 +486,138 @@ fn view_cross_checks(
         // Go: slices.SortFunc, by name, which is unique in a registry.
         checks.sort_by(|a, b| a.name.cmp(&b.name));
         out.extend(checks);
+    }
+    out
+}
+
+/// The cross-checks hypercase has built in, by name: one for each test name
+/// that two or more languages run over a corpus, whose group is those
+/// languages' tests, in the order of their owners' registries, with an input
+/// for each comparison [`langs::compare`] makes of the tests' cases, as the
+/// root-package check compares them. An input is exempt where a gap marks a
+/// case of it; else, where some case is written, it is unpaired where
+/// another isn't, differs where a file differs, and agrees otherwise. A
+/// comparison of no case written has no input. Where a perturbation is of
+/// fewer of a name's languages than its tests, the comparisons of its
+/// variants' cases are a group of their own. Go: viewLangChecks.
+fn view_lang_checks(s: &Snapshot, d: &registry::Declared) -> Vec<view::CrossCheck> {
+    /// A group's tests, and each input's standing, after the first test's
+    /// input, which orders the group's inputs. Go: viewLangChecks's group
+    /// and item.
+    struct Group {
+        tests: Vec<String>,
+        items: Vec<(InputKey, view::CrossCheckInput)>,
+    }
+    /// The group of a test's name and its tests, which it adds where
+    /// `by_name` has none. Go: viewLangChecks's groupOf.
+    fn group_of<'g>(
+        by_name: &'g mut BTreeMap<String, Vec<Group>>,
+        name: &str,
+        tests: Vec<String>,
+    ) -> &'g mut Group {
+        let gs = by_name.entry(name.to_owned()).or_default();
+        match gs.iter().position(|g| g.tests == tests) {
+            Some(i) => &mut gs[i],
+            None => {
+                gs.push(Group {
+                    tests,
+                    items: Vec::new(),
+                });
+                gs.last_mut().expect("a group was just added")
+            }
+        }
+    }
+    // a test's name → its groups, in the order found
+    let mut by_name: BTreeMap<String, Vec<Group>> = BTreeMap::new();
+    let written =
+        |ids: &[&TestId]| -> Vec<String> { ids.iter().map(|id| id.to_string()).collect() };
+    for c in &d.corpora {
+        for (name, ts) in langs::tests(d, c) {
+            if ts.len() > 1 {
+                let ids: Vec<&TestId> = ts.iter().map(|t| &t.id).collect();
+                group_of(&mut by_name, name, written(&ids));
+            }
+        }
+        for (k, a) in s.archives.iter().filter(|(k, _)| k.corpus == c.dir) {
+            for cn in langs::compare(d, c, a) {
+                if cn.sides[0].test.is_zero() {
+                    continue; // a perturbation's variants, of no test
+                }
+                let at = |input: &InputId| InputKey {
+                    corpus: c.dir.clone(),
+                    archive: k.archive.clone(),
+                    input: input.clone(),
+                };
+                let ids: Vec<&TestId> = cn.sides.iter().map(|x| &x.test).collect();
+                let marked: Vec<&TestId> = cn
+                    .sides
+                    .iter()
+                    .filter(|x| x.marked)
+                    .map(|x| &x.test)
+                    .collect();
+                let unwritten: Vec<&TestId> = cn
+                    .sides
+                    .iter()
+                    .filter(|x| !x.written)
+                    .map(|x| &x.test)
+                    .collect();
+                let mut std = view::CrossCheckInput {
+                    inputs: cn.sides.iter().map(|x| at(&x.input).to_string()).collect(),
+                    ..view::CrossCheckInput::default()
+                };
+                if unwritten.len() == cn.sides.len() {
+                    continue;
+                } else if cn.exempt() {
+                    std.standing = crosscheck::Standing::Exempt.as_str().to_owned();
+                    std.detail = written(&marked);
+                } else if !unwritten.is_empty() {
+                    std.standing = crosscheck::Standing::Unpaired.as_str().to_owned();
+                    std.detail = written(&unwritten);
+                } else {
+                    std.standing = crosscheck::Standing::Agrees.as_str().to_owned();
+                    // Go: slices.Sort, then slices.Compact.
+                    let (mut detail, mut product) = (BTreeSet::new(), BTreeSet::new());
+                    for df in cn.differences() {
+                        std.standing = crosscheck::Standing::Differs.as_str().to_owned();
+                        for f in df.files {
+                            if f.top == VIA {
+                                product.insert(f.path);
+                            } else {
+                                detail.insert(f.path);
+                            }
+                        }
+                    }
+                    std.detail = detail.into_iter().collect();
+                    std.product = product.into_iter().collect();
+                }
+                group_of(&mut by_name, cn.sides[0].test.name(), written(&ids))
+                    .items
+                    .push((at(&cn.sides[0].input), std));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (name, gs) in by_name {
+        let mut cl = view::CrossCheck {
+            name,
+            built_in: true,
+            ..view::CrossCheck::default()
+        };
+        for mut g in gs {
+            for t in &g.tests {
+                if !cl.tests.contains(t) {
+                    cl.tests.push(t.clone());
+                }
+            }
+            // Go: slices.SortFunc, by inputKey.compare, which is unique in
+            // a group.
+            g.items.sort_by(|a, b| a.0.cmp(&b.0));
+            cl.groups.push(view::CrossCheckGroup {
+                tests: g.tests,
+                inputs: g.items.into_iter().map(|(_, std)| std).collect(),
+            });
+        }
+        out.push(cl);
     }
     out
 }
@@ -560,6 +696,7 @@ fn view_tests(
     let new_test = |id: &TestId| view::Test {
         name: id.to_string(),
         id: id.clone(),
+        lang: id.lang().to_owned(),
         ..view::Test::default()
     };
 

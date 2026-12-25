@@ -306,6 +306,7 @@ pub(crate) fn evaluate_cross_check(
                         }
                     }
                 }
+                Standing::Exempt => unreachable!("crosscheck::compare gives no exempt standing"),
             }
         }
         if !problems.is_empty() {
