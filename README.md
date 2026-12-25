@@ -73,7 +73,15 @@ are stored, not the point.
   changed, and each changed case its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into
   theirs, where there is more than one, and every variant that is no case
-  says why. A case opens to the stages of its path, from its input through
+  says why. Under each test's name are its cross-checks: those the project
+  registers, and, for a test whose name more than one language runs, the one
+  hypercase has built in, which compares the test's cases in each language,
+  as a normal run does. Each case a cross-check compares is marked = where
+  the tests' cases commit the same files, ≠ where some file differs, and ?
+  where only some of the tests have a case. So is the row of each variant
+  a perturbation of one name makes in more than one language, by whether
+  the languages' variants are alike.
+  A case opens to the stages of its path, from its input through
   each converter's product to its test's outputs, two side by side, each file on
   the right marked by the files and lines on the left it comes from. A
   switch shows instead lists of what the change leaves a person to do, one

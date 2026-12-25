@@ -12,6 +12,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/crosscheck/langs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -820,60 +821,28 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			s.inputs[k].flaws = append(s.inputs[k].flaws, stated{name: n, how: how})
 		}
 	}
-	s.judgeVariantGaps(corpus, marking, sections)
+	s.judgeVariantGaps(corpus, name, a, marking)
 	return nil
 }
 
-// judgeVariantGaps judges each gap of an archive that marks a
-// perturbation's variant itself, one of marking, from the archive's
-// sections, by name, as the run judges it. The gap is unrecorded where the
-// archive has none of the variant's in/, delete and declined sections,
-// so the update writes the variant as though no gap marked it. It is
-// closed, as the root-package check judges it, where the perturbation's
-// variants in the other languages the registries list that commit
-// sections and that no gap marks, of one at least, each have the same
-// in/, delete and declined sections as the marked one.
-func (s *snapshot) judgeVariantGaps(corpus string, marking []inputKey, sections map[string][]byte) {
-	// recorded returns the sections that record a variant, by their names
-	// under its prefix.
-	recorded := func(id archive.InputID) map[string]string {
-		out := map[string]string{}
-		for n, data := range sections {
-			if strings.HasPrefix(n, id.InDir()) || n == id.Prefix()+archive.Delete || n == id.Prefix()+archive.Declined {
-				out[strings.TrimPrefix(n, id.Prefix())] = string(data)
-			}
-		}
-		return out
-	}
-	commits := func(id archive.InputID) bool {
-		for n := range sections {
-			if strings.HasPrefix(n, id.Prefix()) {
-				return true
-			}
-		}
-		return false
-	}
+// judgeVariantGaps judges each gap of the archive a, name in the corpus,
+// that marks a perturbation's variant itself, one of marking, as the run
+// judges it. The gap is unrecorded where the archive records none of the
+// variant, as langs.VariantFiles reads it, so the update writes the variant
+// as though no gap marked it. It is closed where the root-package check
+// judges it closed, as langs.Comparison.Closed does.
+func (s *snapshot) judgeVariantGaps(corpus, name string, a *archive.Archive, marking []inputKey) {
 	for _, k := range marking {
-		in := s.inputs[k]
-		mine := recorded(k.in)
-		if in.gapUnrecorded = len(mine) == 0; in.gapUnrecorded {
-			continue
+		s.inputs[k].gapUnrecorded = len(langs.VariantFiles(a, k.in)) == 0
+	}
+	i := slices.IndexFunc(s.declared.Corpora, func(c registry.Corpus) bool { return c.Dir == corpus })
+	if len(marking) == 0 || i < 0 {
+		return
+	}
+	for _, cn := range langs.Compare(s.declared, &s.declared.Corpora[i], a) {
+		for _, at := range cn.Closed() {
+			s.inputs[inputKey{corpus: corpus, archive: name, in: cn.Sides[at].Input}].gapClosed = true
 		}
-		if _, ok := s.perturbations[corpus][k.in]; !ok {
-			continue
-		}
-		others, same := 0, true
-		for id := range s.perturbations[corpus] {
-			if id == k.in || id.Name() != k.in.Name() || !commits(id) {
-				continue
-			}
-			if o := s.inputs[inputKey{corpus: corpus, archive: k.archive, in: id}]; o != nil && o.gap != "" {
-				continue
-			}
-			others++
-			same = same && maps.Equal(recorded(id), mine)
-		}
-		in.gapClosed = others > 0 && same
 	}
 }
 

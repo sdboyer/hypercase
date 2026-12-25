@@ -65,6 +65,10 @@
   const rows = new Map(); // input → row
   for (const c of M.corpora) for (const r of c.rows) rows.set(r.input, r);
   const corpora = new Map(M.corpora.map(c => [c.name, c]));
+  // pairOf is each perturbation's variant's pair: how the variants a
+  // perturbation of its name makes in each language that lists it compare.
+  const pairOf = new Map();
+  for (const c of M.corpora) for (const p of c.variantPairs) for (const i of p.inputs) pairOf.set(i, p);
   const testAt = new Map(X.tests.map((t, i) => [t, i]));
   const tests = []; // every test, with its test group
   X.testGroups.forEach((g, gi) => g.tests.forEach(t => tests.push({ g: gi, t })));
@@ -75,52 +79,75 @@
   const hkey = (archive, test) => archive + '\u0000' + test;
   // ---- cross-checks ----
   // A cross-check says that the cases of each group of tests it pairs, of
-  // each input, commit the same files. So it states one relation for each
-  // group and each input the group covers, between the hypercases of the
-  // group's tests, with a standing. CROSS has a cross-check's groups each
-  // as a cross-check of its own, with the group's tests and inputs, and the
-  // tests as the cross-check gives them, by name or by pattern, as given;
-  // the page draws and counts a group as it would a cross-check of those
-  // tests. crossCheckAt is the list of the relations, each group's by the
-  // input, and crossChecksOf the groups that have a test, by the test.
+  // each input, commit the same files: a registered one, of the tests it
+  // gives, and one hypercase has built in, of a test of one name in each
+  // language that runs it. So it states one relation for each group and
+  // each input the group covers, between the hypercases of the group's
+  // tests, with a standing. A built-in one over a perturbation's variants
+  // relates each test's case of its own language's variant, so the cases
+  // it relates are in rows of their own. CROSS has a cross-check's groups
+  // each as a cross-check of its own, with the group's tests and inputs,
+  // and the tests as the cross-check gives them, by name or by pattern, as
+  // given; the page draws and counts a group as it would a cross-check of
+  // those tests. crossCheckAt is the list of the relations, each group's by
+  // a test of the group and the input of its case, and crossChecksOf the
+  // groups that have a test, by the test.
   const CROSS = M.crossChecks.flatMap(cl => cl.groups.map(g => ({ ...cl, given: cl.tests, tests: g.tests, inputs: g.inputs })));
-  const crossCheckAt = CROSS.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
+  const tkey = (test, input) => test + '\u0000' + input;
+  const crossCheckAt = CROSS.map(cl => new Map(cl.inputs.flatMap(x => cl.tests.map((t, k) => [tkey(t, x.inputs[k]), x]))));
   const crossChecksOf = new Map();
   CROSS.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
   // LINK is the sign of a cross-check's standing. The matrix draws it in the
-  // entry of each of the cross-check's tests, wherever the test stands.
+  // entry of each of the cross-check's tests, wherever the test stands. An
+  // input a gap exempts from a built-in cross-check has no sign.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
-  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case' };
+  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case', exempt: 'a gap marks a test’s case, so its files aren’t compared' };
   const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
   const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-  // crossCheckStanding is a cross-check's standing over rows: a variant's row gives
-  // its variant, and an input's row every variant of the input. Over one
-  // variant, it is the variant's own. Over more, it is theirs together,
-  // which differs where one differs, is unpaired where one is and none
-  // differs, and otherwise agrees. It is null where the cross-check covers
-  // none of them.
-  function crossCheckStanding(rs, ci) {
+  // BUILT_IN says what a built-in cross-check compares, and crossName names
+  // a cross-check, as built in where it is.
+  const BUILT_IN = 'a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it';
+  const crossName = cl => `${cl.builtIn ? 'built-in cross-check' : 'cross-check'} ${cl.name}`;
+  // inputsOf names the inputs of an input's relation: the one input of its
+  // tests' cases, or each language's variant, which a built-in cross-check
+  // relates across rows. filesOf names the files that differ, the files of a
+  // file converter's product among them.
+  const inputsOf = x => andList([...new Set(x.inputs)]);
+  const filesOf = x => [...x.detail, ...x.product.map(p => `the product's ${p}`)];
+  // crossCheckStanding is a cross-check's standing over rows, of the cases of
+  // the tests ts: a variant's row gives its variant, and an input's row
+  // every variant of the input. Over one variant, it is the variant's own.
+  // Over more, it is theirs together, which differs where one differs, is
+  // unpaired where one is and none differs, and otherwise agrees. An input a
+  // gap exempts counts for none. It is null where the cross-check covers
+  // none of them, or exempts each it covers. partners are the inputs of the
+  // relations' other cases, those of a built-in cross-check over a
+  // perturbation's variants, that none of the rows gives.
+  function crossCheckStanding(rs, ci, ts) {
     const at = crossCheckAt[ci], cl = CROSS[ci];
     const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
-    const got = [...ins].map(i => at.get(i)).filter(Boolean);
+    const got = [...new Set(ts.flatMap(t => [...ins].map(i => at.get(tkey(t, i))).filter(Boolean)))].filter(x => x.standing !== 'exempt');
     if (!got.length) return null;
     const n = st => got.filter(x => x.standing === st).length;
     const standing = n('differs') ? 'differs' : n('unpaired') ? 'unpaired' : 'agrees';
     let title;
     if (got.length > 1) title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
-    else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${got[0].input}`;
-    else if (standing === 'differs') title = `${andList(cl.tests)} differ for ${got[0].input}: ${got[0].detail.join(', ')}`;
-    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${got[0].input}`;
-    return { standing, title: `cross-check ${cl.name}: ${title}` };
+    else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${inputsOf(got[0])}`;
+    else if (standing === 'differs') title = `${andList(cl.tests.filter(t => !got[0].unwritten.includes(t)))} differ for ${inputsOf(got[0])}: ${filesOf(got[0]).join(', ')}` + (got[0].unwritten.length ? `; ${andList(got[0].unwritten)} ${got[0].unwritten.length === 1 ? 'has' : 'have'} no case` : '');
+    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${inputsOf(got[0])}`;
+    const partners = [...new Set(got.flatMap(x => x.inputs))].filter(i => !ins.has(i));
+    return { standing, partners, title: `${crossName(cl)}: ${title}` };
   }
   // crossCheckMarks is the relations an entry is in, and their signs: for each
   // cross-check that names a test the entry is under, the test itself and not a
-  // variant of it, the cross-check's standing over the entry's rows. rel is
-  // those relations, each a cross-check and its standing.
+  // variant of it, the cross-check's standing over the entry's rows, of the
+  // cases of those of its tests the entry is under. rel is those relations,
+  // each a cross-check, its standing and its partners.
   function crossCheckMarks(sp) {
-    const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => crossChecksOf.get(d.test) || []))].sort((a, b) => a - b);
-    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(sp.rows, ci) })).filter(x => x.st);
-    return { rel: marks.map(x => ({ ci: x.ci, standing: x.st.standing })), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
+    const ds = sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).map(d => d.test);
+    const cis = [...new Set(ds.flatMap(t => crossChecksOf.get(t) || []))].sort((a, b) => a - b);
+    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(sp.rows, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st);
+    return { rel: marks.map(x => ({ ci: x.ci, standing: x.st.standing, partners: x.st.partners })), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
   }
   const changes = new Map();
   const memberChanges = new Map(); // archive, test, input → member change
@@ -959,8 +986,15 @@
       }
     }
     // rel is the relations each entry is in, by the entry's row and
-    // display test, for the pointer to find.
-    layout = { dtests, drows, grid, span, tgroups, rel: new Map() };
+    // display test, for the pointer to find, and variantRows the rows of
+    // each variant the matrix shows in a row of its own, by its input, where
+    // a relation's partners are.
+    layout = { dtests, drows, grid, span, tgroups, rel: new Map(), variantRows: new Map() };
+    drows.forEach((r, i) => {
+      if (r.kind !== 'variant') return;
+      const k = r.input.variants[r.v].input;
+      layout.variantRows.set(k, [...(layout.variantRows.get(k) || []), i]);
+    });
 
     let html = '<table class="hx"><thead><tr>';
     const hrows = anyTV ? 3 : 2;
@@ -989,13 +1023,15 @@
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
       const added = to && to.new ? only('after') : { cls: '', title: '' };
       // Each cross-check that names the test is under its name, with how many
-      // inputs have each standing. The cross-check's name opens the cross-check.
+      // inputs have each standing, a built-in one's marked so. The
+      // cross-check's name opens the cross-check.
       const cis = crossChecksOf.get(t.name) || [];
       const lines = cis.map(ci => {
         const cl = CROSS[ci];
         const n = st => cl.inputs.filter(x => x.standing === st).length;
         const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
-        return `<div class="crosscheck" data-ci="${ci}" title="${esc(`cross-check ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('cross-check')} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
+        const built = cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : '';
+        return `<div class="crosscheck" data-ci="${ci}" title="${esc(`${crossName(cl)}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('cross-check')} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button>${built} <span class="lkn">${counts}</span></div>`;
       }).join('');
       const lk = cis.length ? ` data-lk="${cis.join(' ')}"` : '';
       html += shown
@@ -1108,6 +1144,26 @@
     variant: 'no test with a change reaches the input at a revision that has the unreached ones',
   };
 
+  // pairMark is the sign of a perturbation's variant's pair, after its name
+  // in its row's header: = where the variant is the one the perturbation of
+  // its name makes in each other language, ≠ where some section differs,
+  // and ? where some language's variant isn't written. Its title names the
+  // other languages' variants, and the sections that differ. A variant of
+  // no pair has none.
+  function pairMark(input, v) {
+    const p = v.kind === 'perturbation' ? pairOf.get(v.input) : null;
+    if (!p || !LINK[p.standing]) return '';
+    const name = i => { const o = input.variants.find(w => w.input === i); return o ? variantName(o) : i; };
+    const unwritten = p.standing === 'unpaired' ? p.detail : p.unwritten;
+    const others = p.inputs.filter(i => i !== v.input), written = others.filter(i => !unwritten.includes(i)), none = others.filter(i => unwritten.includes(i));
+    const lacks = xs => `${andList(xs.map(name))} ${xs.length === 1 ? 'has' : 'have'} no variant written`;
+    let words;
+    if (unwritten.includes(v.input)) words = `its language’s update hasn’t written it, so it isn’t compared with ${andList(others.map(name))}` + (p.standing === 'differs' ? `, which differ in ${p.detail.join(', ')}` : '');
+    else if (p.standing === 'agrees') words = `the same variant as ${andList(written.map(name))}`;
+    else if (p.standing === 'differs') words = `differs from ${andList(written.map(name))} in ${p.detail.join(', ')}` + (none.length ? `; ${lacks(none)}` : '');
+    else words = (written.length ? `the same variant as ${andList(written.map(name))}; ` : '') + lacks(none);
+    return ` <span class="lk lk-${p.standing} vp" title="${esc(`a perturbation of one name makes the same variant in every language: ${words}`)}">${LINK[p.standing]}</span>`;
+  }
   function rowHeader(r) {
     const input = r.input;
     if (r.kind === 'ifold') return `<th class="rh lvl0 fold">${foldHandle('ui', r.n, r.u, 'input')}</th>`;
@@ -1146,7 +1202,7 @@
       : row.gapClosed ? ' ' + fw('closed gap', 'bad', `a gap marks the variant, and the other languages’ variants are the same as it, so the gap is closed, and the run fails until it is removed: ${plain(row.gap)}`)
       : row.gapUnrecorded ? ' ' + fw('unrecorded gap', '', `a gap marks the variant, and the archive records none of it, so an update writes it as though no gap marked it: ${plain(row.gap)}`)
       : ' ' + fw('known gap', 'gap', `a gap marks the variant: ${plain(row.gap)}`);
-    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${gap}` +
+    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${pairMark(input, v)}${gap}` +
       (states.length ? ` <span class="stated-flaws" title="the flaws it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
   }
 
@@ -1176,12 +1232,18 @@
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
-    // The signs of a cross-check show where the revision has one.
+    // The signs of a cross-check show where the revision has one, and what
+    // built in means where it has a built-in one.
     const links = CROSS.length ? group('in the entries of a cross-check’s tests', [
       ...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input')),
       item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the cross-check relates to it, in the sign’s color'),
+      ...(CROSS.some(cl => cl.builtIn) ? [item(fw('built in'), '', 'hypercase’s own cross-check of a test’s languages: ' + BUILT_IN)] : []),
     ]) : '';
-    document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links;
+    // A perturbation's variant's sign shows where some corpus has a pair of
+    // variants.
+    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written' };
+    const pairs = pairOf.size ? group('after a perturbation’s variant’s name', ['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st]))) : '';
+    document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links + pairs;
   }
 
   // ---- the to-do view: what to do about the revision, or the change ----
@@ -1448,25 +1510,34 @@
   }
   // crossCheckPop says what a cross-check relates and compares, how many inputs
   // have each standing, and which inputs differ or are unpaired, each
-  // with the files that differ or the tests that have no case. A test's
-  // name beside an input that differs opens its case.
+  // with the files that differ or the tests that have no case, an input of
+  // a built-in cross-check that differs where some tests have none with
+  // both, and, of a
+  // built-in one, which inputs a gap exempts, with the tests whose gaps
+  // exempt them. A test's name beside an input opens its case, of its own
+  // language's variant where a built-in cross-check relates variants
+  // across rows.
   function crossCheckPop(i) {
     const cl = CROSS[i];
     if (!cl) return '';
     const of = st => cl.inputs.filter(x => x.standing === st);
-    const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ');
-    const cases = x => { const r = rows.get(x.input); return r ? cl.tests.map(t => `<button class="link" ${data('open', [r.archive, x.input, t])}>${esc(t)}</button>`).join(' ') : ''; };
-    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}</h3>` +
-      (plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
+    const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ') +
+      (cl.builtIn ? ` · ${of('exempt').length} ${fw('exempt', '', LINK_WORDS.exempt)}` : '');
+    const kase = (x, t) => { const k = cl.tests.indexOf(t), r = rows.get(x.inputs[k]); return r && caseOf(x.inputs[k], t) ? `<button class="link" ${data('open', [r.archive, x.inputs[k], t])}>${esc(t)}</button>` : nm(t); };
+    const cases = x => cl.tests.map(t => kase(x, t)).join(' ');
+    const list = (st, line) => of(st).length ? `<h4>${fw(st)}</h4><ul class="drill">` + of(st).map(line).join('') + '</ul>' : '';
+    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''}</h3>` +
+      (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, except where a gap marks a language’s case.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
       dl([
-        ['owner', nm(cl.package)],
+        cl.builtIn ? null : ['owner', nm(cl.package)],
         ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
         ['tests', cl.tests.map(nm).join(', ')],
-        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', 'each file a case commits, its outcome and its inputs file among them')],
+        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a case commits, its outcome, its inputs file and a file converter’s product among them' : 'each file a case commits, its outcome and its inputs file among them')],
         ['inputs', counts],
       ]) +
-      (of('differs').length ? `<h4>${fw('differs')}</h4><ul class="drill">` + of('differs').map(x => `<li>${linkMark('differs')} ${nm(x.input)} ${fw('in')} ${x.detail.map(nm).join(', ')}<div class="since">${cases(x)}</div></li>`).join('') + '</ul>' : '') +
-      (of('unpaired').length ? `<h4>${fw('unpaired')}</h4><ul class="drill">` + of('unpaired').map(x => `<li>${linkMark('unpaired')} ${nm(x.input)} ${fw('no case under')} ${x.detail.map(nm).join(', ')}</li>`).join('') + '</ul>' : '');
+      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : ''}<div class="since">${cases(x)}</div></li>`) +
+      list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no case under')} ${x.detail.map(nm).join(', ')}</li>`) +
+      list('exempt', x => `<li>${nm(inputsOf(x))} ${fw('a gap marks the case under', '', LINK_WORDS.exempt)} ${x.detail.map(t => kase(x, t)).join(', ')}</li>`);
   }
   // findingsPop lists the corpus checks whose findings changed, each with
   // its findings only at the base and only at the head.
@@ -1774,18 +1845,27 @@
   // it has one cross-check or several: a line for each cross-check that names the
   // case's test and covers its input, with the cross-check's standing for the
   // input and the cross-check's other tests. Each of those that has a case of
-  // the input opens it. It is null for a case of no cross-check.
+  // the input, or, where a built-in cross-check relates variants across rows,
+  // of its own language's variant, which the line names, opens it. A gap
+  // exempts an input from a built-in cross-check, whose line has no sign,
+  // and names the tests whose gaps exempt it. It is null for a case of no
+  // cross-check. An input of a built-in cross-check that differs where some
+  // tests have no case names those tests after the files.
   function crossCheckLines(archive, input, test) {
     const lines = (crossChecksOf.get(test) || []).map(ci => {
-      const cl = CROSS[ci], x = crossCheckAt[ci].get(input);
+      const cl = CROSS[ci], x = crossCheckAt[ci].get(tkey(test, input));
       if (!x) return '';
-      const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
+      const at = t => x.inputs[cl.tests.indexOf(t)];
+      const link = t => (caseOf(at(t), t) ? `<button class="link" ${data('open', [archive, at(t), t])}>${esc(t)}</button>` : nm(t)) + (at(t) === input ? '' : ` ${fw('of')} ${nm(at(t))}`);
       const others = cl.tests.filter(t => t !== test);
       const has = others.filter(t => !x.detail.includes(t));
+      const compared = others.filter(t => !x.unwritten.includes(t));
       const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
-        : x.standing === 'differs' ? `${x.detail.map(nm).join(', ')} ${fw(others.length === 1 ? 'differs from' : 'differs among this test and')} ${others.map(link).join(', ')}`
+        : x.standing === 'differs' ? `${filesOf(x).map(nm).join(', ')} ${fw(compared.length === 1 ? 'differs from' : 'differs among this test and')} ${compared.map(link).join(', ')}` + (x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : '')
+        : x.standing === 'exempt' ? `${fw('not compared', '', LINK_WORDS.exempt)} ${fw('a gap marks the case under')} ${x.detail.map(t => t === test ? nm(t) : link(t)).join(', ')}`
         : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
-      return `<span class="cl">${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> ${says}</span>`;
+      const sign = x.standing === 'exempt' ? '' : linkMark(x.standing, LINK_WORDS[x.standing], ci) + ' ';
+      return `<span class="cl">${sign}<button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button>${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''} ${says}</span>`;
     }).filter(Boolean);
     return lines.length ? ['cross-checks', lines.join('')] : null;
   }
@@ -2106,18 +2186,22 @@
     return null;
   }
   // flashStopped marks the converter's entries in the rows a stopped entry
-  // spans.
+  // spans. A case's outcome names the converter it stopped at by its name,
+  // and the converter is the one of that name in the language of the
+  // case's test, so an entry over the tests of two languages marks each
+  // language's converter.
   function flashStopped(td, converter) {
     const [i, j] = td.dataset.rc.split(',').map(Number);
     const sp = layout.span[i][j];
     document.querySelectorAll('td.flash').forEach(x => x.classList.remove('flash'));
+    const names = [...new Set(sp.dtests.map(d => decls.get(d.test)).filter(Boolean).map(c => `${converter}/${c.lang}`))];
     let first = null;
-    sp.rows.forEach(r => {
-      const dtest = layout.dtests.find(c => c.test === converter && c.tv === null);
+    sp.rows.forEach(r => names.forEach(name => {
+      const dtest = layout.dtests.find(c => c.test === name && c.tv === null);
       if (!dtest) return;
       const el = entryElement(r, dtest);
       if (el) { el.classList.add('flash'); first = first || el; }
-    });
+    }));
     if (first) scrollToEntry(first);
   }
   // scrollToEntry scrolls the matrix to an element of it. The row headers
@@ -2306,14 +2390,16 @@
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
   // relate outlines the relations of the matrix's entry or test under
   // the pointer, or with the keyboard's focus. From an entry, that is the
-  // entries of its cross-checks' tests in the entry's rows, and those tests'
-  // headers; from a test's header, the cross-check's tests and every entry in
-  // a relation of the cross-check. A sign, or a cross-check's line in a header,
-  // gives its own cross-check alone, and anything else in the entry or header
-  // every cross-check of it. An entry is outlined in the color of its
-  // relation's standing, as its sign is. The line tells the cross-checks of
-  // the entry or header apart: solid for the first, dashed for the
-  // second, dotted for the third, and so on around.
+  // entries of its cross-checks' tests in the entry's rows, and in the rows
+  // of its relations' partners, the variants a built-in cross-check relates
+  // across rows, and those tests' headers; from a test's header, the
+  // cross-check's tests and every entry in a relation of the cross-check. A
+  // sign, or a cross-check's line in a header, gives its own cross-check
+  // alone, and anything else in the entry or header every cross-check of it.
+  // An entry is outlined in the color of its relation's standing, as its
+  // sign is. The line tells the cross-checks of the entry or header apart:
+  // solid for the first, dashed for the second, dotted for the third, and
+  // so on around.
   const RELATED = ['lk-on', 'lk-on-agrees', 'lk-on-differs', 'lk-on-unpaired', 'lk-n1', 'lk-n2'];
   let relAt = null, relOne = null;
   const relate = el => {
@@ -2326,16 +2412,19 @@
     const mine = at.dataset.lk.split(' ');
     const cis = one && at.contains(one) ? [one.dataset.ci] : mine;
     const rowsOf = td => { const i = Number(td.dataset.rc.split(',')[0]); return [i, i + td.rowSpan]; };
-    const rows = at.tagName === 'TD' ? rowsOf(at) : null;
+    const relOf = (td, ci) => layout.rel.get(td.dataset.rc).find(r => String(r.ci) === ci);
+    // The rows each of the entry's relations covers: its own, and its
+    // partners'.
+    const spans = at.tagName === 'TD' ? ci => [rowsOf(at), ...relOf(at, ci).partners.flatMap(p => layout.variantRows.get(p) || []).map(i => [i, i + 1])] : null;
     for (const x of document.querySelectorAll('#matrix [data-lk]')) {
       const of = x.dataset.lk.split(' ');
       const ci = cis.find(c => of.includes(c));
       if (ci === undefined) continue;
       const entry = x.tagName === 'TD';
-      if (rows && entry) { const [a, b] = rowsOf(x); if (a >= rows[1] || b <= rows[0]) continue; }
+      if (spans && entry) { const [a, b] = rowsOf(x); if (!spans(ci).some(([c, d]) => a < d && b > c)) continue; }
       const n = mine.indexOf(ci) % 3;
       x.classList.add('lk-on', ...(n ? ['lk-n' + n] : []));
-      if (entry) x.classList.add('lk-on-' + layout.rel.get(x.dataset.rc).find(r => String(r.ci) === ci).standing);
+      if (entry) x.classList.add('lk-on-' + relOf(x, ci).standing);
     }
   };
   document.addEventListener('mouseover', e => relate(e.target));

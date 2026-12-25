@@ -4,14 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::archive::{
-    self, CaseId, DECLINED, DELETE, FLAWS, GAPS, Gap, IN, InputId, InputKind, Member, NAME_RULE,
-    OUT, PERTURBATION, PROPERTIES, Statement, TestId, VARIANT, VIA, parse_member, valid_name,
+    self, CaseId, FLAWS, GAPS, Gap, InputId, InputKind, Member, NAME_RULE, OUT, PERTURBATION,
+    PROPERTIES, Statement, TestId, VARIANT, VIA, parse_member, valid_name,
 };
 use crate::harness::NodeRun;
+use crate::internal::crosscheck::langs;
 use crate::internal::root as introot;
 use crate::internal::{cases, diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
-use crate::run::{Runner, and_list, committed_under, problem_lines, problem_list};
+use crate::run::{Runner, and_list, problem_lines, problem_list};
 use crate::toolchain::ROOT;
 
 impl Runner {
@@ -152,13 +153,6 @@ impl Runner {
                 "{rel} holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives."
             ));
         }
-        // each registry's place in the registries' order
-        let order = |g: &registry::Reg| {
-            d.regs
-                .iter()
-                .position(|r| r.lang == g.lang && r.package == g.package)
-                .unwrap_or(usize::MAX)
-        };
         for c in &d.corpora {
             let Some(inputs) = archives.get(&c.dir) else {
                 continue;
@@ -167,39 +161,28 @@ impl Runner {
             // among them, what the registries say of the file converters
             // over it, as strip reads them, to say which gaps keep it from
             // removing a section, and the variants of its perturbations.
-            // langs are the tests of each name, each in its language, and
-            // perturbations the perturbations of each name, each in its
-            // language, in the order of their owners' registries.
             let mut tests = BTreeSet::new();
             let mut products = BTreeSet::new();
-            let mut langs: BTreeMap<&str, Vec<&registry::Test>> = BTreeMap::new();
             for o in d.owned(&c.dir) {
                 tests.insert(o.id.clone());
                 if o.converter().is_some_and(|l| l.file) {
                     products.insert(o.id.clone());
                 }
-                langs.entry(o.id.name()).or_default().push(o);
-            }
-            for ts in langs.values_mut() {
-                ts.sort_by_key(|t| order(t.owner.as_ref().expect("an owned test has an owner")));
             }
             let variants: BTreeSet<InputId> =
                 c.perturbations.iter().map(|tr| tr.id.clone()).collect();
-            let perturbations = d.perturbation_langs(c);
             let file_converters = d.file_converters(&c.dir);
             for input in inputs {
                 self.check_archive(
                     t,
                     &self.under_root(&input.path),
                     &ArchiveContext {
-                        corpus: &c.dir,
+                        corpus: c,
                         name: &input.name,
                         tests: &tests,
                         products: &products,
                         file_converters: &file_converters,
                         variants: &variants,
-                        langs: &langs,
-                        perturbations: &perturbations,
                         declared: d,
                     },
                 );
@@ -287,7 +270,7 @@ fn reversed(s: &[String]) -> Vec<String> {
 /// What [`Runner::check_archive`] knows of an archive's corpus. Go:
 /// checkArchive's parameters but the archive's path.
 struct ArchiveContext<'a> {
-    corpus: &'a str,
+    corpus: &'a registry::Corpus,
     /// The archive's name in the corpus.
     name: &'a str,
     /// The tests packages own over the corpus, each in the language of the
@@ -301,16 +284,9 @@ struct ArchiveContext<'a> {
     /// The variants of the corpus type's perturbations, one per
     /// perturbation in the language of each registry that lists it.
     variants: &'a BTreeSet<InputId>,
-    /// The tests over the corpus of each name, each in its language, in the
-    /// order of their owners' registries, as
-    /// [`Runner::compare_langs`] takes them.
-    langs: &'a BTreeMap<&'a str, Vec<&'a registry::Test>>,
-    /// The corpus type's perturbations of each name, each in its language,
-    /// in the order of their owners' registries, as
-    /// [`Runner::compare_langs`] takes them.
-    perturbations: &'a BTreeMap<&'a str, Vec<&'a registry::CorpusPerturbation>>,
     /// The corpus root's registries, whose flaws and properties the
-    /// archive may state.
+    /// archive may state, and which say what runs over the corpus, as
+    /// [`Runner::compare_langs`] compares it.
     declared: &'a registry::Declared,
 }
 
@@ -366,7 +342,7 @@ impl Runner {
     /// knows of its corpus. Go: checkArchive.
     fn check_archive(&self, t: &mut NodeRun<'_>, p: &str, cx: &ArchiveContext<'_>) {
         let rel = self.rel(p);
-        let corpus = cx.corpus;
+        let corpus = cx.corpus.dir.as_str();
         let data = match osfs::read_file(p) {
             Ok(data) => data,
             Err(err) => {
@@ -461,7 +437,7 @@ impl Runner {
         // say of the tests over the corpus.
         let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
         let marks = cases::marks(&a);
-        self.compare_langs(t, &rel, &a, cx, &marks);
+        self.compare_langs(t, &rel, &a, cx);
         // Go: appending to unclaimed, then keep.
         let mut add = |c: Claim, m: &Member| {
             if let Some(l) = strip_keeps(&marks, m, cx.file_converters) {
@@ -568,235 +544,99 @@ impl Runner {
     }
 
     /// Fails where two languages commit different files, in the archive
-    /// `a`, at `rel`, for what is one in every language. A test of one name
-    /// is one test, so each of its cases commits the same files in every
-    /// language, its outcome, its inputs file, its declared outputs and a
-    /// file converter's product among them. A perturbation of one name is
-    /// one perturbation, so it makes the same variant of each input in every
-    /// language, its in/ tree and its delete section alike, or declines it
-    /// alike, with the same reason. `cx` gives the tests over the archive's
-    /// corpus of each name, each in its language, and the corpus type's
-    /// perturbations of each name, each in the order of their owners'
-    /// registries, and the file converters among the tests, and `marks` are
-    /// the cases the archive's gaps mark.
-    ///
-    /// It compares a test's cases on the base and on each hand-written
-    /// variant, every language's on that input, and on each variant of a
-    /// perturbation that two languages run, each language's on the variant
-    /// its own perturbation makes. It compares each language's case with the
-    /// first language's that commits files, file by file, and reports a file
-    /// one of them commits and the other doesn't. A case that commits no
-    /// file isn't compared, as one whose language's update hasn't written it
-    /// yet, which that language's normal run reports. Nor is a case a gap
-    /// marks in any language, since the gap says that language's files are
-    /// wrong.
-    ///
-    /// It compares each language's variant of a perturbation with the first
-    /// language's that commits sections, section by section, and reports a
-    /// section one of them commits and the other doesn't, so a variant one
-    /// language makes and another declines differs. A variant that commits no
-    /// section isn't compared, as one whose language's update hasn't written it
-    /// yet, which that language's normal run reports. Nor is a variant a gap
-    /// marks, nor the cases on it, since the gap says that language's variant
-    /// is wrong; but where the variants that commit sections and that no gap
-    /// marks, of one at least, are each the same as the marked one, section
-    /// by section, the gap is closed, and it fails. Another marked variant
-    /// settles nothing, so two languages may mark the same wrong variant. It
-    /// runs in normal runs only, as the root-package check does, so an
-    /// update, which writes only its own language's files, never fails on
-    /// it. Go: compareLangs.
+    /// `a`, at `rel`, of the name and in the corpus `cx` gives, for what is
+    /// one in every language, as [`langs::compare`] compares them by the
+    /// registries `cx` gives. A test of one name is one test, so each of its
+    /// cases commits the same files in every language. A perturbation of one
+    /// name is one perturbation, so it makes the same variant of each input
+    /// in every language, or declines it alike, with the same reason. It
+    /// reports each side that differs from the first side written, file by
+    /// file, a file one of them commits and the other doesn't among them, so
+    /// a variant one language makes and another declines differs. A
+    /// comparison a gap exempts reports none; but where a gap that marks a
+    /// perturbation's variant is closed, as [`langs::Comparison::closed`]
+    /// judges it, it fails, since the variant the gap says is wrong is the
+    /// same as the others. It runs in normal runs only, as the root-package
+    /// check does, so an update, which writes only its own language's files,
+    /// never fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
         rel: &str,
         a: &archive::CheckedArchive,
         cx: &ArchiveContext<'_>,
-        marks: &BTreeMap<cases::Case, cases::Mark>,
     ) {
-        /// One language's files: a case's, of its input and test, or a
-        /// variant's, of its input and the zero test, and the registry whose
-        /// update writes them. A file is a case's `out/<test>/<lang>/<path>`,
-        /// or its `via/<test>/<lang>/<path>`, by its top and its path; or a
-        /// variant's `in/<path>`, by its top and its path, or its delete or
-        /// declined section, by its top and "".
-        struct Side<'t> {
-            input: InputId,
-            test: TestId,
-            lang: &'t str,
-            reg: &'t registry::Reg,
-            files: BTreeMap<(&'static str, String), Vec<u8>>,
-        }
-        let section = |x: &Side<'_>, (top, p): &(&'static str, String)| match *top {
-            OUT => x.input.out(&x.test, p).to_string(),
-            VIA => x.input.via(&x.test, p).to_string(),
-            IN => x.input.r#in(p).to_string(),
-            top => x.input.section(top).to_string(),
-        };
-        let addr = |x: &Side<'_>| CaseId::new(cx.corpus, cx.name, &x.input, &x.test);
-        // Says how y's files differ from x's, a line for each file one of
-        // them commits and the other doesn't, and a diff for each both
-        // commit whose bytes differ.
-        let differ = |x: &Side<'_>, y: &Side<'_>| {
-            let keys: BTreeSet<&(&str, String)> = x.files.keys().chain(y.files.keys()).collect();
-            let mut lines = Vec::new();
-            for k in keys {
-                let (xs, ys) = (section(x, k), section(y, k));
-                match (x.files.get(k), y.files.get(k)) {
-                    (Some(_), None) => lines.push(format!("{xs} is committed, and {ys} isn't.")),
-                    (None, Some(_)) => lines.push(format!("{ys} is committed, and {xs} isn't.")),
-                    (Some(xd), Some(yd)) if xd != yd => lines.push(format!(
-                        "{xs} and {ys} differ (-{} +{}):\n{}",
-                        x.lang,
-                        y.lang,
-                        trim_newline(&diff::lines(xd, yd))
-                    )),
-                    _ => {}
-                }
-            }
-            lines
-        };
-        // Compares the cases of each test that two languages run, each
-        // language's on the input `input_of` gives for it, if any.
-        let compare_cases = |t: &mut NodeRun<'_>, input_of: &dyn Fn(&str) -> Option<InputId>| {
-            for ts in cx.langs.values() {
-                let mut each = Vec::new();
-                let mut marked = false;
-                for c in ts {
-                    let Some(input) = input_of(c.id.lang()) else {
-                        continue;
-                    };
-                    if marks.contains_key(&cases::Case {
-                        input: input.clone(),
-                        test: c.id.clone(),
-                    }) {
-                        marked = true;
-                        break;
-                    }
-                    let mut files = BTreeMap::new();
-                    for (p, data) in committed_under(a.archive(), &input.out_dir(&c.id)) {
-                        files.insert((OUT, p), data);
-                    }
-                    if cx.products.contains(&c.id) {
-                        for (p, data) in committed_under(a.archive(), &input.via_dir(&c.id)) {
-                            files.insert((VIA, p), data);
-                        }
-                    }
-                    if !files.is_empty() {
-                        each.push(Side {
-                            input,
-                            test: c.id.clone(),
-                            lang: c.id.lang(),
-                            reg: c.owner.as_ref().expect("an owned test has an owner"),
-                            files,
-                        });
+        let addr = |x: &langs::Side<'_>| CaseId::new(&cx.corpus.dir, cx.name, &x.input, &x.test);
+        for cn in langs::compare(cx.declared, cx.corpus, a.archive()) {
+            for df in cn.differences() {
+                let (x, y) = (&cn.sides[df.against], &cn.sides[df.of]);
+                // A line for each file one of them commits and the other
+                // doesn't, and a diff for each both commit whose bytes
+                // differ.
+                let mut lines = Vec::new();
+                for f in &df.files {
+                    let (xs, ys) = (x.section(f), y.section(f));
+                    match (x.files.get(f), y.files.get(f)) {
+                        (_, None) => lines.push(format!("{xs} is committed, and {ys} isn't.")),
+                        (None, _) => lines.push(format!("{ys} is committed, and {xs} isn't.")),
+                        (Some(xd), Some(yd)) => lines.push(format!(
+                            "{xs} and {ys} differ (-{} +{}):\n{}",
+                            x.lang(),
+                            y.lang(),
+                            trim_newline(&diff::lines(xd, yd))
+                        )),
                     }
                 }
-                if marked || each.len() < 2 {
-                    continue;
-                }
-                let x = &each[0];
-                for o in &each[1..] {
-                    let lines = differ(x, o);
-                    if lines.is_empty() {
-                        continue;
-                    }
+                if x.test.is_zero() {
                     t.error(format_args!(
-                        "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                        "{rel}: {} and {} are different variants.\n{}\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
                         addr(x),
-                        addr(o),
+                        addr(y),
                         lines.join("\n"),
-                        x.lang,
+                        x.lang(),
                         x.reg.registry.update,
-                        o.lang,
-                        o.reg.registry.update
+                        y.lang(),
+                        y.reg.registry.update
                     ));
-                }
-            }
-        };
-        compare_cases(t, &|_| Some(InputId::BASE));
-        for v in a.variants() {
-            if v.id.kind() == Some(InputKind::Variant) {
-                compare_cases(t, &|_| Some(v.id.clone()));
-            }
-        }
-        for ps in cx.perturbations.values() {
-            if ps.len() < 2 {
-                continue;
-            }
-            let marks_variant = |id: &InputId| {
-                marks.contains_key(&cases::Case {
-                    input: id.clone(),
-                    test: TestId::ZERO,
-                })
-            };
-            let (marked, each): (Vec<Side<'_>>, Vec<Side<'_>>) = ps
-                .iter()
-                .filter(|q| !committed_under(a.archive(), &q.id.prefix()).is_empty())
-                .map(|q| {
-                    let mut files = BTreeMap::new();
-                    for (p, data) in committed_under(a.archive(), &q.id.in_dir()) {
-                        files.insert((IN, p), data);
-                    }
-                    for top in [DELETE, DECLINED] {
-                        if let Some(data) = a.archive().section(&q.id.section(top).to_string()) {
-                            files.insert((top, String::new()), data.to_vec());
-                        }
-                    }
-                    Side {
-                        input: q.id.clone(),
-                        test: TestId::default(),
-                        lang: q.id.lang(),
-                        reg: &q.owner,
-                        files,
-                    }
-                })
-                .partition(|x| marks_variant(&x.input));
-            for o in each.iter().skip(1) {
-                let x = &each[0];
-                let lines = differ(x, o);
-                if lines.is_empty() {
                     continue;
                 }
                 t.error(format_args!(
-                    "{rel}: {} and {} are different variants.\n{}\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                    "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
                     addr(x),
-                    addr(o),
+                    addr(y),
                     lines.join("\n"),
-                    x.lang,
+                    x.lang(),
                     x.reg.registry.update,
-                    o.lang,
-                    o.reg.registry.update
+                    y.lang(),
+                    y.reg.registry.update
                 ));
             }
-            // A marked variant's gap is closed where the variants no gap
-            // marks, of one at least, are each the same as it.
-            for x in &marked {
-                let mut others = Vec::new();
-                let mut same = !x.files.is_empty() && !each.is_empty();
-                for o in &each {
-                    others.push(addr(o).to_string());
-                    same = same && differ(x, o).is_empty();
-                }
-                if same {
-                    let m = &marks[&cases::Case {
-                        input: x.input.clone(),
-                        test: TestId::ZERO,
-                    }];
-                    t.error(format_args!(
-                        "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed.\nRemove the line.",
-                        m.gaps,
-                        m.line,
-                        addr(x),
-                        and_list(&others)
-                    ));
-                }
+            let closed = cn.closed();
+            if closed.is_empty() {
+                continue;
             }
-            compare_cases(t, &|lang| {
-                ps.iter()
-                    .find(|q| q.id.lang() == lang)
-                    .map(|q| q.id.clone())
-                    .filter(|id| !marks_variant(id))
-            });
+            // the variants written that no gap marks
+            let others: Vec<String> = cn
+                .sides
+                .iter()
+                .filter(|y| y.written && !y.marked)
+                .map(|y| addr(y).to_string())
+                .collect();
+            let marks = cases::marks(a);
+            for i in closed {
+                let x = &cn.sides[i];
+                let m = &marks[&cases::Case {
+                    input: x.input.clone(),
+                    test: TestId::ZERO,
+                }];
+                t.error(format_args!(
+                    "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed.\nRemove the line.",
+                    m.gaps,
+                    m.line,
+                    addr(x),
+                    and_list(&others)
+                ));
+            }
         }
     }
 

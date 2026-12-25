@@ -86,6 +86,11 @@ const (
 	// Unpaired means some tests of the cross-check have a case of the input and
 	// others have none.
 	Unpaired = "unpaired"
+	// Exempt means a gap marks the case of one of the tests, which says
+	// that language's files are wrong, so the cross-check compares none.
+	// Only the cross-check hypercase has built in, of a test's languages,
+	// has it.
+	Exempt = "exempt"
 )
 
 // Compare gives a cross-check's standing for one input.

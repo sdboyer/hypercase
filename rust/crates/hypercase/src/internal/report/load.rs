@@ -14,6 +14,7 @@ use crate::archive::{
     InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
 };
 use crate::internal::cases::{self, Case};
+use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{
     self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, RootCheckError, SetError,
@@ -860,7 +861,7 @@ pub(super) fn load(
                     err,
                 )
             })?;
-            s.add_archive(corpus, &input.name, &input.path, &data)
+            s.add_archive(&d, corpus, &input.name, &input.path, &data)
                 .map_err(|err| {
                     jenny::Error::wrap(format!("{} at {}: {err}", input.path, rev.name), err)
                 })?;
@@ -942,22 +943,23 @@ impl Snapshot {
         self.cases.entry(ck.clone()).or_insert_with(CaseAt::empty)
     }
 
-    /// Reads the inputs and cases of the archive at `p`. It places each
-    /// section by its name: an input's in/ sections and its other
-    /// hand-written sections, and a perturbation's in/ and delete, belong
-    /// to the input, its `out/<test>/<lang>/` sections to its cases, and
-    /// its `via/<converter>/<lang>/` sections, a file converter's product,
-    /// to the converter's case. A perturbation's declined section says why
-    /// the perturbation declines the base, and it places it in no input:
-    /// the report doesn't show it, and the section is a problem only where
-    /// no corpus type lists the perturbation and the archive has no other
-    /// section of its variant. A section it can't place is a problem, and
-    /// so is a case with no outcome file, which doesn't exist. It reads
-    /// what an input states and what a case's outcome is with the archive
-    /// module's parsers, and fails on a section of those it can't read. Go:
-    /// snapshot.addArchive.
+    /// Reads the inputs and cases of the archive at `p`. It places each section
+    /// by its name: an input's in/ sections and its other hand-written
+    /// sections, and a perturbation's in/ and delete, belong to the input, its
+    /// `out/<test>/<lang>/` sections to its cases, and its
+    /// `via/<converter>/<lang>/` sections, a file converter's product, to the
+    /// converter's case. A perturbation's declined section says why the
+    /// perturbation declines the base, and it places it in no input: the report
+    /// doesn't show it, and the section is a problem only where no corpus type
+    /// lists the perturbation and the archive has no other section of its
+    /// variant. A section it can't place is a problem, and so is a case with no
+    /// outcome file, which doesn't exist. It reads what an input states and
+    /// what a case's outcome is with the archive module's parsers, and fails on
+    /// a section of those it can't read. It judges the gaps that mark its
+    /// perturbations' variants by the registries `d`. Go: snapshot.addArchive.
     fn add_archive(
         &mut self,
+        d: &registry::Declared,
         corpus: &str,
         name: &str,
         p: &str,
@@ -1278,78 +1280,50 @@ impl Snapshot {
                 .flaws
                 .extend(stated);
         }
-        self.judge_variant_gaps(corpus, &st.marking, &akey);
+        self.judge_variant_gaps(d, corpus, name, &a, &st.marking);
         self.archives.insert(akey, a);
         Ok(())
     }
 
-    /// Judges each gap of an archive that marks a perturbation's variant
-    /// itself, one of `marking`, from the archive's sections, as the run
-    /// judges it. The gap is unrecorded where the archive has none of the
-    /// variant's in/, delete and declined sections, so the update writes the
-    /// variant as though no gap marked it. It is closed, as the
-    /// root-package check judges it, where the perturbation's variants in
-    /// the other languages the registries list that commit sections and
-    /// that no gap marks, of one at least, each have the same in/, delete
-    /// and declined sections as the marked one. Go: judgeVariantGaps.
-    fn judge_variant_gaps(&mut self, corpus: &str, marking: &[InputKey], akey: &ArchiveKey) {
-        let sections = &self.sections[akey];
-        // The sections that record a variant, by their names under its
-        // prefix.
-        let recorded = |id: &InputId| -> BTreeMap<Vec<u8>, Vec<u8>> {
-            let (prefix, in_dir) = (id.prefix(), id.in_dir());
-            let (delete, declined) = (format!("{prefix}{DELETE}"), format!("{prefix}{DECLINED}"));
-            sections
-                .iter()
-                .filter(|(n, _)| {
-                    n.starts_with(in_dir.as_bytes())
-                        || n.as_slice() == delete.as_bytes()
-                        || n.as_slice() == declined.as_bytes()
-                })
-                .map(|(n, data)| (n[prefix.len()..].to_vec(), data.clone()))
-                .collect()
-        };
-        let commits = |id: &InputId| {
-            sections
-                .keys()
-                .any(|n| n.starts_with(id.prefix().as_bytes()))
-        };
-        let mut judged = Vec::new();
+    /// Judges each gap of the archive `a`, `name` in the corpus, that marks
+    /// a perturbation's variant itself, one of `marking`, as the run judges
+    /// it, by the registries `d`. The gap is unrecorded where the archive
+    /// records none of the variant, as [`langs::variant_files`] reads it, so
+    /// the update writes the variant as though no gap marked it. It is
+    /// closed where the root-package check judges it closed, as
+    /// [`langs::Comparison::closed`] does. Go: judgeVariantGaps.
+    fn judge_variant_gaps(
+        &mut self,
+        d: &registry::Declared,
+        corpus: &str,
+        name: &str,
+        a: &Archive,
+        marking: &[InputKey],
+    ) {
         for k in marking {
-            let mine = recorded(&k.input);
-            if mine.is_empty() {
-                judged.push((k.clone(), false, true));
-                continue;
-            }
-            let Some(declared) = self
-                .perturbations
-                .get(corpus)
-                .filter(|t| t.contains_key(&k.input))
-            else {
-                continue;
-            };
-            let (mut others, mut same) = (0, true);
-            for id in declared.keys() {
-                if id == &k.input || id.name() != k.input.name() || !commits(id) {
-                    continue;
-                }
-                let o = InputKey {
-                    corpus: corpus.to_owned(),
-                    archive: k.archive.clone(),
-                    input: id.clone(),
-                };
-                if self.inputs.get(&o).is_some_and(|o| !o.gap.is_empty()) {
-                    continue;
-                }
-                others += 1;
-                same = same && recorded(id) == mine;
-            }
-            judged.push((k.clone(), others > 0 && same, false));
+            let input = self.inputs.get_mut(k).expect("a variant a gap marks");
+            input.gap_unrecorded = langs::variant_files(a, &k.input).is_empty();
         }
-        for (k, closed, unrecorded) in judged {
-            let input = self.inputs.get_mut(&k).expect("a variant a gap marks");
-            input.gap_closed = closed;
-            input.gap_unrecorded = unrecorded;
+        let Some(c) = d
+            .corpora
+            .iter()
+            .find(|c| c.dir == corpus)
+            .filter(|_| !marking.is_empty())
+        else {
+            return;
+        };
+        for cn in langs::compare(d, c, a) {
+            for at in cn.closed() {
+                let k = InputKey {
+                    corpus: corpus.to_owned(),
+                    archive: name.to_owned(),
+                    input: cn.sides[at].input.clone(),
+                };
+                self.inputs
+                    .get_mut(&k)
+                    .expect("a variant a gap marks")
+                    .gap_closed = true;
+            }
         }
     }
 
