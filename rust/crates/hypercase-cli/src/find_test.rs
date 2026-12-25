@@ -414,10 +414,11 @@ fn test_first_sentence() {
 /// Go: TestWriteFound. Each part of the text find writes. A closed and a
 /// misplaced gap say so, as does a gap the run fails, and a case with no
 /// outcome. A gap that marks a perturbation's variant says it marks the
-/// variant. The problems come last, each with its place where it has one.
-/// A link whose text is its URL shows once. An input's issues come before
-/// its flaws, a flaw a perturbation gives or keeps says so, and an input
-/// with no description shows its name alone.
+/// variant, and says so where it is a closed gap or the archive doesn't
+/// record the variant. The problems come last, each with its place where
+/// it has one. A link whose text is its URL shows once. An input's issues
+/// come before its flaws, a flaw a perturbation gives or keeps says so, and
+/// an input with no description shows its name alone.
 #[test]
 fn test_write_found() {
     let issue = Segment {
@@ -485,6 +486,25 @@ fn test_write_found() {
                     "looped declines a sheet of one formula. Waits on sheets#3.",
                 )
             },
+            FoundGap {
+                variant: true,
+                fails: true,
+                closed: true,
+                ..gap(
+                    "sheet/twice/perturbation/upper/go",
+                    "",
+                    "upper makes A1 SIX.",
+                )
+            },
+            FoundGap {
+                variant: true,
+                unrecorded: true,
+                ..gap(
+                    "sheet/twice/perturbation/renamed/go",
+                    "",
+                    "renamed keeps A1.",
+                )
+            },
         ],
         inputs: vec![
             FoundInput {
@@ -546,6 +566,10 @@ fn test_write_found() {
   sheet/twice/perturbation/looped/go: the variant
     looped declines a sheet of one formula. Waits on sheets#3.
     issue sheets#3: https://example.com/sheets/issues/3
+  sheet/twice/perturbation/upper/go: the variant, a closed gap
+    upper makes A1 SIX.
+  sheet/twice/perturbation/renamed/go: the variant, which the archive doesn't record
+    renamed keeps A1.
 inputs
   sheet/twice/variant/cycle: B1 refers back to A1, so the sheet has a cycle; see sheets#3.
     issue sheets#3: https://example.com/sheets/issues/3

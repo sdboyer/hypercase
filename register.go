@@ -211,9 +211,9 @@ func Root(dir string) Option {
 // makes and another declines differs. A case that commits no file, or a
 // variant no section, as one whose language's update hasn't written it
 // yet, isn't compared, nor is a case a gap marks in any language, nor a
-// variant a gap marks and the cases on it. Where every other language's
-// variant that commits sections, of one at least, is the same as a marked
-// one, the gap is closed, and the check fails.
+// variant a gap marks and the cases on it. Where the variants that commit
+// sections and that no gap marks, of one at least, are each the same as a
+// marked one, the gap is closed, and the check fails.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootPackage {

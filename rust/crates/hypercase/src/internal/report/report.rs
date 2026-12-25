@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/internal/report/report.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use jenny::fs::Fs;
@@ -14,7 +14,9 @@ use super::load::{
     path_join, read_registries, registered, unlisted_base, unread_base,
 };
 use super::view::misplaced_gaps;
-use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, matrices};
+use super::{
+    Corpus, Described, FindingsChange, Inputs, Matrix, Text, VariantGap, describe, matrices,
+};
 use crate::archive::{InputId, PASSED, TestId};
 use crate::internal::gitfs::{Repo, Tree};
 use crate::internal::registry::SetFailure;
@@ -69,6 +71,8 @@ pub struct Report {
     pub problems: Vec<Problem>,
     /// The corpus checks whose findings changed, by package, then check.
     pub findings: Vec<FindingsChange>,
+    /// The perturbations' variants whose own gap changed, by input.
+    pub variant_gaps: Vec<VariantGapChange>,
     /// The cases that changed, in rank order, and within a rank by input,
     /// then test.
     pub changes: Vec<Change>,
@@ -175,6 +179,72 @@ pub struct Change {
     pub closed: Text,
     /// `closed` was a `variant/*` gap of the base's.
     pub closed_shared: bool,
+}
+
+/// A perturbation's variant whose own gap changed between A and B: one
+/// revision alone has the gap, or its text, or how the run judges it,
+/// differs. `before` and `after` are the gap at A and at B, each `None`
+/// where no gap marks the variant there. Go: VariantGapChange.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VariantGapChange {
+    pub input: String,
+    pub before: Option<VariantGap>,
+    pub after: Option<VariantGap>,
+}
+
+impl VariantGapChange {
+    /// The gap the change shows: B's, or A's where B has none. Go:
+    /// VariantGapChange.Gap.
+    pub fn gap(&self) -> &VariantGap {
+        self.after
+            .as_ref()
+            .or(self.before.as_ref())
+            .expect("a change has a gap at one revision")
+    }
+
+    /// How the gap changed, after the gap's label: added, removed, or now,
+    /// for one at both revisions. Go: VariantGapChange.Words.
+    pub fn words(&self) -> String {
+        match (&self.before, &self.after) {
+            (None, Some(after)) => format!("{} added", after.label()),
+            (Some(before), None) => format!("{} removed", before.label()),
+            (_, after) => format!("{} now", after.as_ref().expect("a gap at B").label()),
+        }
+    }
+}
+
+/// The changes to the gaps that mark perturbations' variants themselves,
+/// by input. It compares a gap's text as the archive writes it, and links
+/// it as B does. Go: variantGapChanges.
+pub(super) fn variant_gap_changes(
+    a: &Snapshot,
+    b: &Snapshot,
+    links: &Linker,
+) -> Vec<VariantGapChange> {
+    let mut marked: BTreeSet<&InputKey> = BTreeSet::new();
+    for s in [a, b] {
+        marked.extend(
+            s.inputs
+                .iter()
+                .filter(|(_, i)| !i.gap.is_empty())
+                .map(|(k, _)| k),
+        );
+    }
+    let judged = |s: &Snapshot, k: &InputKey| {
+        s.inputs
+            .get(k)
+            .map(|i| (i.gap.clone(), i.gap_closed, i.gap_unrecorded))
+            .unwrap_or_default()
+    };
+    marked
+        .into_iter()
+        .filter(|k| judged(a, k) != judged(b, k))
+        .map(|k| VariantGapChange {
+            input: k.to_string(),
+            before: a.variant_gap(k, links),
+            after: b.variant_gap(k, links),
+        })
+        .collect()
 }
 
 /// One file of a case that changed, by its path under the test's directory,
@@ -353,6 +423,7 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let mut flaws = a.flaws.clone();
     flaws.extend(b.flaws.iter().map(|(k, v)| (k.clone(), v.clone())));
     r.findings = findings_changes(&a, &b, &links);
+    r.variant_gaps = variant_gap_changes(&a, &b, &links);
     r.changes = changes(&a, &b, &flaws, &links);
     r.matrices = matrices(&b, &r.changes, &flaws, &links);
     (r.corpora, r.flaws) = describe(&a, &b, &links);

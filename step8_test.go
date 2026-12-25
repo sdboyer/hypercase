@@ -743,6 +743,30 @@ func TestChecks(t *testing.T) {
 	s.done()
 }
 
+// TestChecksVariantGapDecline: where a gap marks a perturbation's variant,
+// the archive keeps the variant's committed inputs after the perturbation
+// comes to decline the base for a flaw it states, and no update records
+// the decline while the gap stands. The checks read the variant's cases as
+// committed, and the run of the package that owns the perturbation fails on
+// the change.
+func TestChecksVariantGapDecline(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	s.passes(s.update("tr-checks"))
+	s.edit(twice, "gaps mark both variants, and the base states a flaw each perturbation declines", func(a *archive.Archive) {
+		insert("gaps", "perturbation/looped/go * looped makes a variant of a malformed base. Waits on sheets#15.\nperturbation/upper/go * upper makes a variant of a malformed base. Waits on sheets#15.\n", "out/")(a)
+		insert("flaws", "malformed\n", "out/")(a)
+	})
+	for _, update := range []bool{false, true} {
+		r := s.run(".", "tr-checks", update)
+		s.fails(r,
+			"Its committed sections record today's behavior, and looped now gives different ones:",
+			"Its committed sections record today's behavior, and upper now gives different ones:")
+		s.lacks(r, "can't read its cases")
+	}
+	s.done()
+}
+
 // TestCheckGaps: a case carries the text of the gap that marks it:
 // the input's own, or for a perturbation's variant, the base's line that names
 // the perturbation. The check's findings record every case's gap, so no line

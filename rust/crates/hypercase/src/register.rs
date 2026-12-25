@@ -393,8 +393,10 @@ pub fn root(dir: &str) -> RegisterOption {
 /// section, or the same declined section, and a variant that one language
 /// makes and another declines differs. A case that commits no file, or a
 /// variant no section, as one whose language's update hasn't written it
-/// yet, isn't compared, nor is a case a gap marks in any language. No gap
-/// marks a variant. Go: RootPackage.
+/// yet, isn't compared, nor is a case a gap marks in any language, nor a
+/// variant a gap marks and the cases on it. Where the variants that commit
+/// sections and that no gap marks, of one at least, are each the same as a
+/// marked one, the gap is closed, and the check fails. Go: RootPackage.
 pub fn root_package() -> RegisterOption {
     RegisterOption {
         apply: Box::new(|r: &mut Registrations| {

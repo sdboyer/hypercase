@@ -29,7 +29,43 @@ type Row struct {
 	Input       string
 	Description Text
 	Flaws       []Flaw
-	Cases       []Case // one per test, in the matrix's test order
+	// Gap is the gap that marks a perturbation's variant itself, or nil.
+	Gap   *VariantGap
+	Cases []Case // one per test, in the matrix's test order
+}
+
+// A VariantGap is the gap that marks a perturbation's variant itself, at
+// one revision: its text, and how the run judges it there. Closed records
+// that the perturbation's variants in the other languages that commit
+// sections and that no gap marks, of one at least, are the same as it, so
+// the gap is closed, and the root-package check fails it until it is
+// removed. Unrecorded records that the archive has none of the variant's
+// in/, delete and declined sections, so the update writes the variant as
+// though no gap marked it. A gap that is neither is a known gap.
+type VariantGap struct {
+	Text               Text
+	Closed, Unrecorded bool
+}
+
+// Label names the gap as the report shows it: a closed gap, an
+// unrecorded gap or a known gap.
+func (g *VariantGap) Label() string {
+	switch {
+	case g.Closed:
+		return "closed gap"
+	case g.Unrecorded:
+		return "unrecorded gap"
+	}
+	return "known gap"
+}
+
+// variantGap returns the gap that marks an input itself, or nil.
+func (s *snapshot) variantGap(k inputKey, links *linker) *VariantGap {
+	in := s.inputs[k]
+	if in == nil || in.gap == "" {
+		return nil
+	}
+	return &VariantGap{Text: links.text(in.gap), Closed: in.gapClosed, Unrecorded: in.gapUnrecorded}
 }
 
 // A Case is one case of the matrix.
@@ -100,6 +136,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 				Input:       k.String(),
 				Description: links.text(b.inputs[k].description),
 				Flaws:       b.statedFlaws(k, flaws, links),
+				Gap:         b.variantGap(k, links),
 			}
 			for _, test := range m.Tests {
 				ck := caseKey{c: k, test: test.id}

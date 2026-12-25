@@ -11,7 +11,7 @@ use crate::archive::{
 /// A case, named by its input and its test, in the language of the
 /// hypercase that ran it. A case with [`TestId::ZERO`] for its test names
 /// a perturbation's variant itself, whose in/, delete and declined
-/// sections a gap that names the variant and no test marks.
+/// sections a gap that names the variant, then `*`, marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Case {
     pub input: InputId,
@@ -76,8 +76,8 @@ pub struct Mark {
 
 /// The cases the archive's gaps mark, with the gap that marks each: the
 /// base's gaps mark the base's cases and, by entries that name a
-/// perturbation, its variant's, or the variant itself, for an entry that
-/// names no test; a hand-written variant's gaps mark its own.
+/// perturbation, its variant's, or the variant itself, for an entry whose
+/// test is `*`; a hand-written variant's gaps mark its own.
 /// A `variant/*` gap of the base's marks each hand-written variant's case
 /// of its test that the variant's own gaps don't mark, and whose committed
 /// failure file is the base's case's, byte for byte, as the run judges it

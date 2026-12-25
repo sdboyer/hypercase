@@ -1702,7 +1702,7 @@ func TestVariantGapWord(t *testing.T) {
 	if !strings.Contains(string(data), "\n-- gaps --\n") {
 		t.Fatalf("%s has no gaps section, which the test adds a line to", archive)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go "+gap+"\n", 1)})
+	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go * "+gap+"\n", 1)})
 	page, m := serve(t, g, "")
 	ctx := tab(t)
 	k, _ := json.Marshal(rowOf(t, m, "sheet/negative").Archive)
@@ -1710,6 +1710,113 @@ func TestVariantGapWord(t *testing.T) {
 	got := eval[[][]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .fw.gap')].map(e => [e.closest('th').querySelector('.vname').textContent, e.innerText, e.title])`)
 	if want := [][]string{{"perturbation looped/go", "KNOWN GAP", "a gap marks the variant: " + gap}}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("the row headers that give a known gap are %q, want %q", got, want)
+	}
+}
+
+// TestVariantGapStates: a known gap that marks a perturbation's variant
+// itself counts once among the known gaps the page's header gives, apart
+// from the hypercases' cases, and is an item of the known gaps' list,
+// under the issue it names, with no test, whose disclosure shows the gap's
+// text. Where its row says the gap is closed, the variant's header says
+// closed gap, and the gap is an item of the closed gaps' list, and no
+// known gap; where its row says the archive doesn't record the variant,
+// the header says unrecorded gap, and the gap is in neither list.
+func TestVariantGapStates(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gap = "looped puts A1 on a cycle of its own. Waits on sheets#3."
+	if !strings.Contains(string(data), "\n-- gaps --\n") {
+		t.Fatalf("%s has no gaps section, which the test adds a line to", archive)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go * "+gap+"\n", 1)})
+	_, m := serve(t, g, "")
+	const looped = "sheet/negative/perturbation/looped/go"
+	var row *view.Row
+	for ci := range m.Corpora {
+		for ri := range m.Corpora[ci].Rows {
+			if m.Corpora[ci].Rows[ri].Input == looped {
+				row = &m.Corpora[ci].Rows[ri]
+			}
+		}
+	}
+	if row == nil || row.Gap == nil || row.GapClosed || row.GapUnrecorded {
+		t.Fatalf("the model's row of %s is %+v, and the test needs one a known gap marks", looped, row)
+	}
+	cases := 0
+	for _, gr := range m.Matrix.Rows {
+		for _, in := range gr.Inputs {
+			for _, h := range in.Hypercases {
+				if h.Unreached == "" {
+					cases += h.Gaps
+				}
+			}
+		}
+	}
+	// item returns the key of the variant's item in a to-do list, or "".
+	item := func(kind string) string {
+		for _, l := range m.Todo.Lists {
+			for _, gr := range l.Groups {
+				for _, c := range gr.Cases {
+					if l.Kind == kind && c.Input == looped && c.Test == "" {
+						return c.Key
+					}
+				}
+			}
+		}
+		return ""
+	}
+	ctx := tab(t)
+	k, _ := json.Marshal(row.Archive)
+	for _, tt := range []struct {
+		name               string
+		closed, unrecorded bool
+		word, list         string
+		known              int
+	}{
+		{"known", false, false, "KNOWN GAP", view.TodoGaps, cases + 1},
+		{"closed", true, false, "CLOSED GAP", view.TodoClosed, cases},
+		{"unrecorded", false, true, "UNRECORDED GAP", "", cases},
+	} {
+		row.GapClosed, row.GapUnrecorded = tt.closed, tt.unrecorded
+		m.AddTodo()
+		page := servePage(t, m)
+		do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+		words := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vname')?.textContent === 'perturbation looped/go').map(th => [...th.querySelectorAll('.fw[title^="a gap marks the variant"]')].map(e => e.innerText).join(' '))`)
+		if want := []string{tt.word}; !slices.Equal(words, want) {
+			t.Errorf("%s: the variant's header says %q, want %q", tt.name, words, want)
+		}
+		stat := eval[string](t, ctx, `document.querySelector('#top .stat').textContent`)
+		if want := fmt.Sprintf("%d known gap", tt.known); !strings.Contains(stat, want) {
+			t.Errorf("%s: the header says %q, want it to give %s", tt.name, stat, want)
+		}
+		for _, kind := range []string{view.TodoGaps, view.TodoClosed} {
+			if key := item(kind); (key != "") != (kind == tt.list) {
+				t.Errorf("%s: the variant's item in the list %s is %q", tt.name, kind, key)
+			}
+		}
+		if tt.list == "" {
+			continue
+		}
+		disc := `#tl-` + tt.list + ` button.tdisc[data-tp="` + item(tt.list) + `"]`
+		do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(disc)))
+		got := eval[[]string](t, ctx, `(() => {
+			const it = document.querySelector(`+jsString(disc)+`).closest('.it');
+			let h = it.previousElementSibling;
+			while (h && !h.classList.contains('tgh')) h = h.previousElementSibling;
+			return [it.querySelector('.c-v').innerText, it.querySelector('.c-t').innerText, it.nextElementSibling.innerText, h ? h.textContent : ''];
+		})()`)
+		group := ""
+		if tt.list == view.TodoGaps {
+			group = "sheets#3"
+		}
+		if len(got) != 4 || got[0] != "PERTURBATION looped" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
+			t.Errorf("%s: the variant's item shows %q, want the variant, no test, the gap's text %q and the group %q", tt.name, got, gap, group)
+		}
 	}
 }
 

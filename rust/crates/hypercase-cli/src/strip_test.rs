@@ -1212,7 +1212,7 @@ A1,6
 /// the variant's sections, and `--gaps` with no other flag strips them too.
 #[test]
 fn test_strip_variant_gap() {
-    let gaps = "perturbation/renamed/go renamed keeps the names A1 and B1. Waits on sheets#8.\n";
+    let gaps = "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n";
     let twice = TWICE_FULL.replacen(
         "-- out/evaluate/go/outcome --",
         &format!("-- gaps --\n{gaps}-- out/evaluate/go/outcome --"),

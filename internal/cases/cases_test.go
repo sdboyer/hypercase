@@ -79,7 +79,7 @@ func TestMarks(t *testing.T) {
 -- gaps --
 evaluate/go Evaluates A1 to 6. Waits on sheets#4.
 perturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.
-perturbation/renamed/rust Renames the sheet as Go's renamed does. Waits on sheets#7.
+perturbation/renamed/rust * Renames the sheet as Go's renamed does. Waits on sheets#7.
 -- variant/cycle/about --
 B1 refers back to A1.
 -- variant/cycle/gaps --

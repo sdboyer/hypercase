@@ -481,10 +481,21 @@ pub struct Row {
     pub name: String,
     pub description: Text,
     pub flaws: Vec<Stated>,
-    /// The text of the gap that marks a perturbation's variant itself, a
-    /// known gap, and empty for an input no gap marks.
+    /// The text of the gap that marks a perturbation's variant itself, and
+    /// empty for an input no gap marks. `gap_closed` records that the
+    /// perturbation's variants in the other languages that commit sections
+    /// and that no gap marks, of one at least, are the same as it: a gap
+    /// that is closed, which the root-package check fails until the gap is
+    /// removed. `gap_unrecorded` records that the archive has none of the
+    /// variant's in/, delete and declined sections, so the update writes the
+    /// variant as though no gap marked it. A gap that is neither is a known
+    /// gap.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub gap: Text,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap_closed: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap_unrecorded: bool,
     /// In the corpus's order of tests.
     pub cases: Vec<Case>,
     /// The stages of its cases' paths, as [`Model::add_stages`] makes them.

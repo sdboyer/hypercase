@@ -585,7 +585,7 @@ fn strip_root_check_refused_name(how: &str) {
             archive::PERTURBATION
         )
     };
-    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
+    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
     let r = s.normal("strip-a", &[]);
     s.fails(
         &r,

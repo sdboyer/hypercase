@@ -60,8 +60,10 @@ pub const TODO_FINDINGS: &str = "findings";
 /// probe. Go: TodoFailed.
 pub const TODO_FAILED: &str = "failed";
 /// The cases a gap marks whose test passed
-/// ([`Case::closed`](super::Case::closed)): a gap that is closed, which the
-/// run fails until the gap is removed. Go: TodoClosed.
+/// ([`Case::closed`](super::Case::closed)), and the perturbations' variants
+/// a gap marks that are the same as the other languages'
+/// ([`Row::gap_closed`]), each with no test: a gap that is closed, which
+/// the run fails until the gap is removed. Go: TodoClosed.
 pub const TODO_CLOSED: &str = "closed";
 /// The cases a gap marks that ran nothing
 /// ([`Case::misplaced`](super::Case::misplaced)), which the run refuses.
@@ -75,8 +77,9 @@ pub const TODO_NO_OUTCOME: &str = "nooutcome";
 /// What the loader found that it can't show as it is, at the head, but for
 /// the misplaced gaps [`TODO_MISPLACED`] shows. Go: TodoProblems.
 pub const TODO_PROBLEMS: &str = "problems";
-/// The known gaps no list before it takes, grouped by the issue each gap names.
-/// Go: TodoGaps.
+/// The known gaps no list before it takes, those that mark a
+/// perturbation's variant itself each with no test, grouped by the issue
+/// each gap names. Go: TodoGaps.
 pub const TODO_GAPS: &str = "gaps";
 
 /// The kinds of change, as [`TODO_APPROVE`] groups its cases: the new cases
@@ -141,7 +144,9 @@ pub struct TodoGroup {
 }
 
 /// One case of a to-do list, or, in [`TODO_NO_OUTCOME`]'s group
-/// [`TODO_GROUP_MISSING`], one perturbation's missing variant.
+/// [`TODO_GROUP_MISSING`], one perturbation's missing variant, or, in
+/// [`TODO_CLOSED`] and [`TODO_GAPS`], one perturbation's variant a gap
+/// marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TodoCase {
@@ -160,11 +165,11 @@ pub struct TodoCase {
     /// The variant's name, from whichever revision has it, the head first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
-    /// Its test, or empty for a missing variant, and for a change of a
-    /// perturbation that made no variant at either revision, whose `tests`
-    /// are the tests whose hypercases it changed in with its kind of
-    /// change, in the changes' order: the change is the variant's, the same
-    /// under each, so it is one item for each kind of change.
+    /// Its test, or empty for a missing variant, a variant a gap marks, and
+    /// a change of a perturbation that made no variant at either revision,
+    /// whose `tests` are the tests whose hypercases it changed in with its
+    /// kind of change, in the changes' order: the change is the variant's,
+    /// the same under each, so it is one item for each kind of change.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub test: String,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -173,7 +178,7 @@ pub struct TodoCase {
     /// it, where a page opens it: where its member opens
     /// ([`Member::opens`](super::Member::opens)), or, in [`TODO_APPROVE`],
     /// where it changed. It is empty where none does, as for a missing
-    /// variant and a case with no outcome.
+    /// variant, a variant a gap marks and a case with no outcome.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub address: String,
     /// Names the item uniquely in the [`Todo`], for a page to keep what it
@@ -205,7 +210,8 @@ pub struct TodoCase {
     /// Its standing in its hypercase at the head, as
     /// [`Member::standing`](super::Member::standing) gives it, or
     /// [`STAND_NONE`](super::STAND_NONE) where the head lacks the case's
-    /// variant or its hypercase.
+    /// variant or its hypercase, as for a variant a gap marks, which is in
+    /// none.
     pub standing: String,
     /// In [`TODO_MISPLACED`], where its gap is, as the loader's
     /// problem names it.
@@ -249,6 +255,28 @@ impl Model {
                             let tc = t.new_case(input, vi, "", &missing);
                             t.add(TODO_NO_OUTCOME, TODO_GROUP_MISSING, None, &[], tc);
                             t.missing.insert(&v.input);
+                        }
+                        // A gap that marks a perturbation's variant itself is
+                        // an item of its own, with no test: a closed one, or
+                        // a known one. One that marks a variant the archive
+                        // doesn't record is neither.
+                        if let Some(row) = t
+                            .rows
+                            .get(v.input.as_str())
+                            .copied()
+                            .filter(|r| !r.gap.is_empty())
+                        {
+                            let none = Member {
+                                standing: STAND_NONE.to_owned(),
+                                ..Member::default()
+                            };
+                            let mut tc = t.new_case(input, vi, "", &none);
+                            if row.gap_closed {
+                                tc.issue = issue_of(&row.gap);
+                                t.add(TODO_CLOSED, "", None, &[], tc);
+                            } else if !row.gap_unrecorded {
+                                gaps.push(tc);
+                            }
                         }
                         for (ti, test) in mx.tests.iter().enumerate() {
                             let mb = &input.hypercases[ti].members[vi];
@@ -326,8 +354,12 @@ impl Model {
                     continue;
                 }
                 let row = t.rows.get(tc.input.as_str()).copied();
-                let kase = row.and_then(|r| case_at(r, &tc.test));
-                let issue = kase.and_then(|k| issue_of(&k.gap));
+                let issue = if tc.test.is_empty() {
+                    row.and_then(|r| issue_of(&r.gap))
+                } else {
+                    let kase = row.and_then(|r| case_at(r, &tc.test));
+                    kase.and_then(|k| issue_of(&k.gap))
+                };
                 t.add(TODO_GAPS, "", issue, &[], tc);
             }
             for p in &m.problems {

@@ -6,7 +6,7 @@ $ go test  # pkg-a
     testdata/script/twice.txtar: gaps, line 1, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
     testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+        If a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -20,7 +20,7 @@ $ go test  # pkg-a
     testdata/script/twice.txtar: gaps, line 1, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
     testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+        If a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

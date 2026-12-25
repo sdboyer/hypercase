@@ -598,7 +598,7 @@ func TestViewVariantGap(t *testing.T) {
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\nperturbation/looped/go looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go spill is no perturbation. Waits on sheets#13.\n" +
+		"-- gaps --\nperturbation/looped/go * looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go * renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go * spill is no perturbation. Waits on sheets#13.\n" +
 		"-- perturbation/looped/go/declined --\nthe sheet has one formula\n"
 	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
@@ -634,6 +634,83 @@ func TestViewVariantGap(t *testing.T) {
 	}
 	if want := []string{"testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."}; !slices.Equal(problems, want) {
 		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestViewVariantGapStates: a gap that marks a perturbation's variant is
+// judged as the run judges it. It is unrecorded where the archive has
+// none of the variant's in/, delete and declined sections (renamed), even
+// where it commits a case of the variant (spare). It is closed where the
+// other language's variant, which no gap marks, is the same (looped,
+// declined alike by dropped), and a known gap where it differs (upper),
+// where the other language commits no section of its variant (lone), or
+// where a gap marks the other language's variant too, the same as it
+// (both): another marked variant settles nothing.
+func TestViewVariantGapStates(t *testing.T) {
+	reg := func() *registry.Registry {
+		var ps []registry.Perturbation
+		for _, n := range []string{"both", "dropped", "lone", "looped", "renamed", "spare", "upper"} {
+			ps = append(ps, registry.Perturbation{Name: n, Description: "Changes A1.", Gives: []string{}, Keeps: []string{}, Owned: true})
+		}
+		return &registry.Registry{
+			Format: registry.Format,
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: ps}},
+		}
+	}
+	const rust = "rust"
+	regs := declareRegs(t, regAt(t, lang.Go, ".", reg()), regAt(t, rust, "sheets", reg()))
+	var gaps, sections strings.Builder
+	for _, n := range []string{"both", "dropped", "lone", "looped", "renamed", "spare", "upper"} {
+		fmt.Fprintf(&gaps, "perturbation/%s/go * %s waits on sheets#11.\n", n, n)
+	}
+	gaps.WriteString("perturbation/both/rust * both waits on sheets#11.\n")
+	for _, s := range [][2]string{
+		{"perturbation/both/go/in/sheet/A1", "X\n"}, {"perturbation/both/rust/in/sheet/A1", "X\n"},
+		{"perturbation/dropped/go/declined", "the sheet has one formula\n"}, {"perturbation/dropped/rust/declined", "the sheet has one formula\n"},
+		{"perturbation/lone/go/in/sheet/A1", "Y\n"},
+		{"perturbation/looped/go/in/sheet/A1", "=A1\n"}, {"perturbation/looped/go/delete", "sheet/B1\n"},
+		{"perturbation/looped/rust/in/sheet/A1", "=A1\n"}, {"perturbation/looped/rust/delete", "sheet/B1\n"},
+		{"perturbation/renamed/rust/in/sheet/A1", "Z\n"},
+		{"perturbation/spare/go/out/calc/go/outcome", "passed\n"}, {"perturbation/spare/rust/in/sheet/A1", "W\n"},
+		{"perturbation/upper/go/in/sheet/A1", "SIX\n"}, {"perturbation/upper/rust/in/sheet/A1", "SEVEN\n"},
+	} {
+		fmt.Fprintf(&sections, "-- %s --\n%s", s[0], s[1])
+	}
+	x := "A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- gaps --\n" + gaps.String() + sections.String()
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, s.linker())
+	var rows []string
+	for _, r := range m.Corpora[0].Rows {
+		if r.Gap != nil {
+			rows = append(rows, fmt.Sprintf("%s closed %t, unrecorded %t", r.Input, r.GapClosed, r.GapUnrecorded))
+		}
+	}
+	if want := []string{
+		"sheet/x/perturbation/both/go closed false, unrecorded false",
+		"sheet/x/perturbation/both/rust closed false, unrecorded false",
+		"sheet/x/perturbation/dropped/go closed true, unrecorded false",
+		"sheet/x/perturbation/lone/go closed false, unrecorded false",
+		"sheet/x/perturbation/looped/go closed true, unrecorded false",
+		"sheet/x/perturbation/renamed/go closed false, unrecorded true",
+		"sheet/x/perturbation/spare/go closed false, unrecorded true",
+		"sheet/x/perturbation/upper/go closed false, unrecorded false",
+	}; !slices.Equal(rows, want) {
+		t.Errorf("the rows' gaps are\n%s\nwant\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
+	}
+	for _, r := range m.Corpora[0].Rows {
+		data, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := strings.Contains(string(data), `"gapClosed":true`), r.GapClosed; got != want {
+			t.Errorf("%s's JSON writes gapClosed %t, want %t: %s", r.Input, got, want, data)
+		}
+		if got, want := strings.Contains(string(data), `"gapUnrecorded":true`), r.GapUnrecorded; got != want {
+			t.Errorf("%s's JSON writes gapUnrecorded %t, want %t: %s", r.Input, got, want, data)
+		}
 	}
 }
 

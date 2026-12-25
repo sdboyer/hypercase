@@ -8,13 +8,13 @@
 //! [`main`](crate::main) runs them.
 //!
 //! It tells the sections apart by name alone, as
-//! [`hand_written`](crate::archive::hand_written) does: it reads no
-//! registry and runs no code of the project. The sections of a case a gaps
-//! line marks, and the in/, delete and declined sections of a
-//! perturbation's variant a gaps line marks, are left in place unless the
-//! selection says to strip them too. Whether a `via/<test>/<lang>/…` section is part of a case turns on
-//! whether the test is a file converter, which no name tells, so the caller
-//! says what it knows in [`Selection::file_converters`].
+//! [`hand_written`](crate::archive::hand_written) does: it reads no registry
+//! and runs no code of the project. The sections of a case a gaps line marks,
+//! and the in/, delete and declined sections of a perturbation's variant a gaps
+//! line marks, are left in place unless the selection says to strip them too.
+//! Whether a `via/<test>/<lang>/…` section is part of a case turns on whether
+//! the test is a file converter, which no name tells, so the caller says what
+//! it knows in [`Selection::file_converters`].
 //!
 //! The module uses nothing of the test harness, and the runner uses
 //! nothing of it. Go: `github.com/sdboyer/hypercase/strip`.

@@ -119,19 +119,19 @@ func writeFoundJSON(w io.Writer, f view.Found) error {
 	return err
 }
 
-// writeFound writes what find found as plain text: the heading gaps, then
-// the heading inputs, each followed by its items, or by none where it has
-// no item, then, where there are any, the heading problems, followed by
-// each problem. A gap is a line of its case's address and outcome, or no
-// outcome, marked where it is a closed or a misplaced gap or the run fails
-// it, or, for a gap that marks a perturbation's variant, of the variant's
-// address and the words the variant; then a line of its text, which names
-// the base's variant/* line where that is the line, then a line for each
-// issue the text links to. An input is a line of its name and the first
-// sentence of its description, then a line for each issue the description
-// links to, a line of the flaws it states, where it states any, and a line
-// for each of its cases that find matched, with its outcome. A problem is
-// a line of where it is and what it is.
+// writeFound writes what find found as plain text: the heading gaps, then the
+// heading inputs, each followed by its items, or by none where it has no item,
+// then, where there are any, the heading problems, followed by each problem. A
+// gap is a line of its case's address and outcome, or no outcome, marked where
+// it is a closed or a misplaced gap or the run fails it, or, for a gap that
+// marks a perturbation's variant, of the variant's address and the words the
+// variant, marked where it is a closed gap or the archive doesn't record the
+// variant; then a line of its text, which names the base's variant/* line where
+// that is the line, then a line for each issue the text links to. An input is a
+// line of its name and the first sentence of its description, then a line for
+// each issue the description links to, a line of the flaws it states, where it
+// states any, and a line for each of its cases that find matched, with its
+// outcome. A problem is a line of where it is and what it is.
 func writeFound(w io.Writer, f view.Found) error {
 	bw := bufio.NewWriter(w)
 	issues := func(links []view.Segment) {
@@ -150,6 +150,10 @@ func writeFound(w io.Writer, f view.Found) error {
 	for _, g := range f.Gaps {
 		line := "  " + g.Address + ": " + outcomeOrNone(g.Outcome)
 		switch {
+		case g.Variant && g.Closed:
+			line = "  " + g.Address + ": the variant, a closed gap"
+		case g.Variant && g.Unrecorded:
+			line = "  " + g.Address + ": the variant, which the archive doesn't record"
 		case g.Variant:
 			line = "  " + g.Address + ": the variant"
 		case g.Closed:

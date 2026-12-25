@@ -157,6 +157,71 @@ func TestTodoLists(t *testing.T) {
 	}
 }
 
+// TestTodoVariantGaps: a gap that marks a perturbation's variant itself
+// is an item of its own, with no test and no address, in the matrix's
+// order: a known one with the known gaps, under the issue it names, as
+// divide's looped variant's, and a closed one with the closed gaps, as
+// loop's looped variant's, with its issue. One that marks a variant the
+// archive doesn't record, as empty's looped variant's, is in neither.
+func TestTodoVariantGaps(t *testing.T) {
+	t.Parallel()
+	m := sheetsTodo()
+	link := func(words, issue string) Text {
+		return Text{{Text: words + " Waits on "}, {Text: issue, URL: "https://example.com/" + strings.TrimPrefix(issue, "#")}, {Text: "."}}
+	}
+	rows := m.Corpora[2].Rows
+	i := slices.IndexFunc(rows, func(r Row) bool { return r.Input == "sheet/divide/perturbation/looped/go" })
+	if i < 0 {
+		t.Fatal("the sheets model has no row of divide's looped variant")
+	}
+	rows[i].Gap = link("looped should make a cycle of A1 alone.", "#12")
+	variant := func(archive, name string) Row {
+		in := "sheet/" + name + "/perturbation/looped/go"
+		return Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{}}
+	}
+	loop, empty := variant(loopA, "loop"), variant(emptyA, "empty")
+	loop.Gap, loop.GapClosed = link("looped differs in the other language.", "#7"), true
+	empty.Gap, empty.GapUnrecorded = link("looped should keep the empty sheet.", "#8"), true
+	m.Corpora[2].Rows = append(rows, loop, empty)
+	td := todoOf(m)
+	var lists []string
+	in := false
+	for _, line := range outline(td) {
+		if !strings.HasPrefix(line, " ") {
+			in = strings.HasPrefix(line, TodoClosed+" ") || strings.HasPrefix(line, TodoGaps+" ")
+		}
+		if in {
+			lists = append(lists, line)
+		}
+	}
+	want := []string{
+		"closed 2",
+		"  ",
+		"    csv/prices#calc/go",
+		"    sheet/loop/perturbation/looped/go (no address)",
+		"gaps 4",
+		"  #3",
+		"    sheet/empty#calc/go",
+		"  #12",
+		"    sheet/divide#evaluate/go",
+		"    sheet/divide/perturbation/looped/go (no address)",
+		"  ",
+		"    sheet/divide/perturbation/looped/go#resolve/go",
+	}
+	if got := lists; !reflect.DeepEqual(got, want) {
+		t.Errorf("the to-do lists\n got %q\nwant %q", got, want)
+	}
+	for _, l := range td.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if c.Input == loop.Input && l.Kind == TodoClosed && (c.Issue == nil || c.Issue.Text != "#7" || c.Test != "" || c.Standing != StandNone) {
+					t.Errorf("loop's looped variant's item is %+v, want its issue #7, no test and the standing none", c)
+				}
+			}
+		}
+	}
+}
+
 // TestTodoNothing: a revision whose run fails nothing, with no known gap,
 // no problem and nothing for an update to write, has no lists.
 func TestTodoNothing(t *testing.T) {

@@ -2360,12 +2360,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],

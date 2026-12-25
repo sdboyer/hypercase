@@ -47,8 +47,9 @@ const (
 	// or skipped under a test with no probe.
 	TodoFailed = "failed"
 	// TodoClosed is the cases a gap marks whose test passed
-	// (Case.Closed): a gap that is closed, which the run fails until the
-	// gap is removed.
+	// (Case.Closed), and the perturbations' variants a gap marks that are
+	// the same as the other languages' (Row.GapClosed), each with no test:
+	// a gap that is closed, which the run fails until the gap is removed.
 	TodoClosed = "closed"
 	// TodoMisplaced is the cases a gap marks that ran nothing
 	// (Case.Misplaced), which the run refuses.
@@ -61,7 +62,8 @@ const (
 	// TodoProblems is what the loader found that it can't show as it is,
 	// at the head, but for the misplaced gaps TodoMisplaced shows.
 	TodoProblems = "problems"
-	// TodoGaps is the known gaps no list before it takes, grouped by the
+	// TodoGaps is the known gaps no list before it takes, those that mark
+	// a perturbation's variant itself each with no test, grouped by the
 	// issue each gap names.
 	TodoGaps = "gaps"
 )
@@ -107,7 +109,8 @@ type TodoGroup struct {
 }
 
 // A TodoCase is one case of a to-do list, or, in TodoNoOutcome's group
-// TodoGroupMissing, one perturbation's missing variant.
+// TodoGroupMissing, one perturbation's missing variant, or, in TodoClosed
+// and TodoGaps, one perturbation's variant a gap marks.
 type TodoCase struct {
 	// Archive is its archive's path, and Name the archive's input's name,
 	// its base's Row.Input.
@@ -120,17 +123,18 @@ type TodoCase struct {
 	id      archive.CaseID
 	Kind    string `json:"kind"`
 	Variant string `json:"variant,omitempty"`
-	// Test is its test, or "" for a missing variant, and for a change of
-	// a perturbation that made no variant at either revision, whose Tests
-	// are the tests whose hypercases it changed in with its kind of
-	// change, in Changes' order: the change is the variant's, the same
-	// under each, so it is one item for each kind of change.
+	// Test is its test, or "" for a missing variant, a variant a gap
+	// marks, and a change of a perturbation that made no variant at either
+	// revision, whose Tests are the tests whose hypercases it changed in
+	// with its kind of change, in Changes' order: the change is the
+	// variant's, the same under each, so it is one item for each kind of
+	// change.
 	Test  string   `json:"test,omitempty"`
 	Tests []string `json:"tests,omitempty"`
 	// Address is the case's, as Case.Address names it, where a page opens
 	// it: where its member opens (Member.Opens), or, in TodoApprove, where
-	// it changed. It is "" where none does, as for a missing variant and a
-	// case with no outcome.
+	// it changed. It is "" where none does, as for a missing variant, a
+	// variant a gap marks and a case with no outcome.
 	Address string `json:"address,omitempty"`
 	// Key names the item uniquely in the Todo, for a page to keep what it
 	// shows of it by: its address, or, where it has none, its list's kind,
@@ -152,7 +156,8 @@ type TodoCase struct {
 	Next string `json:"next,omitempty"`
 	// Standing is its standing in its hypercase at the head, as
 	// Member.Standing gives it, or StandNone where the head lacks the
-	// case's variant or its hypercase.
+	// case's variant or its hypercase, as for a variant a gap marks, which
+	// is in none.
 	Standing string `json:"standing"`
 	// Where is, in TodoMisplaced, where its gap is, as the loader's
 	// problem names it.
@@ -184,6 +189,20 @@ func (m *Model) AddTodo() {
 				if v.Missing {
 					t.add(TodoNoOutcome, TodoGroupMissing, nil, nil, t.newCase(&in, vi, "", Member{Standing: StandMissing}))
 					t.missing[v.Input] = true
+				}
+				// A gap that marks a perturbation's variant itself is an
+				// item of its own, with no test: a closed one, or a known
+				// one. One that marks a variant the archive doesn't record
+				// is neither.
+				if row, ok := t.rows[v.Input]; ok && row.Gap != nil {
+					tc := t.newCase(&in, vi, "", Member{Standing: StandNone})
+					switch {
+					case row.GapClosed:
+						tc.Issue = issueOf(row.Gap)
+						t.add(TodoClosed, "", nil, nil, tc)
+					case !row.GapUnrecorded:
+						gaps = append(gaps, tc)
+					}
 				}
 				for ti, test := range m.Matrix.Tests {
 					mb := in.Hypercases[ti].Members[vi]
@@ -252,8 +271,12 @@ func (m *Model) AddTodo() {
 		if t.taken[[2]string{tc.Input, tc.Test}] {
 			continue
 		}
-		kase, _ := caseAt(t.rows[tc.Input], tc.Test)
-		t.add(TodoGaps, "", issueOf(kase.Gap), nil, tc)
+		gap := t.rows[tc.Input].Gap
+		if tc.Test != "" {
+			kase, _ := caseAt(t.rows[tc.Input], tc.Test)
+			gap = kase.Gap
+		}
+		t.add(TodoGaps, "", issueOf(gap), nil, tc)
 	}
 	for _, p := range m.Problems {
 		if !t.misplaced[p.Case] {

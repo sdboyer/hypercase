@@ -202,8 +202,12 @@ pub(super) struct InputAt {
     pub(super) description: Vec<u8>,
     pub(super) flaws: Vec<Stated>,
     /// The text of the gap that marks the input itself, a perturbation's
-    /// variant, or empty where none does.
+    /// variant, or empty where none does. `gap_closed` and `gap_unrecorded`
+    /// are how the run judges it, as [`Snapshot::judge_variant_gaps`] sets
+    /// them.
     pub(super) gap: Vec<u8>,
+    pub(super) gap_closed: bool,
+    pub(super) gap_unrecorded: bool,
 }
 
 /// A flaw an input states. `how` is empty for one its own section states,
@@ -882,6 +886,8 @@ struct ArchiveState {
     with_sections: BTreeSet<InputKey>,
     /// The archive's cases, in the order found. Go: inArchive.
     in_archive: Vec<CaseKey>,
+    /// The variants a gap marks.
+    marking: Vec<InputKey>,
     /// The sections the loader leaves out, until the cases with no outcome
     /// file are gone, when the snapshot takes them.
     dropped: BTreeSet<String>,
@@ -899,6 +905,8 @@ impl Snapshot {
             description: Vec::new(),
             flaws: Vec::new(),
             gap: Vec::new(),
+            gap_closed: false,
+            gap_unrecorded: false,
         })
     }
 
@@ -964,6 +972,8 @@ impl Snapshot {
                 description: trim_space(&a.comment).to_vec(),
                 flaws: Vec::new(),
                 gap: Vec::new(),
+                gap_closed: false,
+                gap_unrecorded: false,
             },
         );
         let mut st = ArchiveState {
@@ -1115,6 +1125,7 @@ impl Snapshot {
                             input: g.perturbation.clone(),
                         };
                         self.input_of(&mut st, &vk).gap = g.text;
+                        st.marking.push(vk.clone());
                         if !self
                             .perturbations
                             .get(corpus)
@@ -1267,8 +1278,79 @@ impl Snapshot {
                 .flaws
                 .extend(stated);
         }
+        self.judge_variant_gaps(corpus, &st.marking, &akey);
         self.archives.insert(akey, a);
         Ok(())
+    }
+
+    /// Judges each gap of an archive that marks a perturbation's variant
+    /// itself, one of `marking`, from the archive's sections, as the run
+    /// judges it. The gap is unrecorded where the archive has none of the
+    /// variant's in/, delete and declined sections, so the update writes the
+    /// variant as though no gap marked it. It is closed, as the
+    /// root-package check judges it, where the perturbation's variants in
+    /// the other languages the registries list that commit sections and
+    /// that no gap marks, of one at least, each have the same in/, delete
+    /// and declined sections as the marked one. Go: judgeVariantGaps.
+    fn judge_variant_gaps(&mut self, corpus: &str, marking: &[InputKey], akey: &ArchiveKey) {
+        let sections = &self.sections[akey];
+        // The sections that record a variant, by their names under its
+        // prefix.
+        let recorded = |id: &InputId| -> BTreeMap<Vec<u8>, Vec<u8>> {
+            let (prefix, in_dir) = (id.prefix(), id.in_dir());
+            let (delete, declined) = (format!("{prefix}{DELETE}"), format!("{prefix}{DECLINED}"));
+            sections
+                .iter()
+                .filter(|(n, _)| {
+                    n.starts_with(in_dir.as_bytes())
+                        || n.as_slice() == delete.as_bytes()
+                        || n.as_slice() == declined.as_bytes()
+                })
+                .map(|(n, data)| (n[prefix.len()..].to_vec(), data.clone()))
+                .collect()
+        };
+        let commits = |id: &InputId| {
+            sections
+                .keys()
+                .any(|n| n.starts_with(id.prefix().as_bytes()))
+        };
+        let mut judged = Vec::new();
+        for k in marking {
+            let mine = recorded(&k.input);
+            if mine.is_empty() {
+                judged.push((k.clone(), false, true));
+                continue;
+            }
+            let Some(declared) = self
+                .perturbations
+                .get(corpus)
+                .filter(|t| t.contains_key(&k.input))
+            else {
+                continue;
+            };
+            let (mut others, mut same) = (0, true);
+            for id in declared.keys() {
+                if id == &k.input || id.name() != k.input.name() || !commits(id) {
+                    continue;
+                }
+                let o = InputKey {
+                    corpus: corpus.to_owned(),
+                    archive: k.archive.clone(),
+                    input: id.clone(),
+                };
+                if self.inputs.get(&o).is_some_and(|o| !o.gap.is_empty()) {
+                    continue;
+                }
+                others += 1;
+                same = same && recorded(id) == mine;
+            }
+            judged.push((k.clone(), others > 0 && same, false));
+        }
+        for (k, closed, unrecorded) in judged {
+            let input = self.inputs.get_mut(&k).expect("a variant a gap marks");
+            input.gap_closed = closed;
+            input.gap_unrecorded = unrecorded;
+        }
     }
 
     /// Records the cases of an archive's hand-written variants that the

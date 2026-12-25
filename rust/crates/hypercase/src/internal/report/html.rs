@@ -25,14 +25,16 @@ impl Report {
     /// Writes the report as one static HTML page, which loads nothing: its
     /// style sheet and its icon, hypercase's mark, are inline, and it has no
     /// scripts. It holds the problems the report found, the corpus checks
-    /// whose findings changed, the ranked changes with each changed file's
-    /// line diff, what changed in its reverse map and the input lines it
-    /// comes from, and each change's gap, labelled a closed gap where the
-    /// case's test passed and a misplaced gap where the case ran nothing, or
-    /// the known gap it closed, then the matrix of each corpus at B, each
-    /// input with the flaws it states, each known gap on the case it marks,
-    /// and each case marked where the run fails it or it is a known gap,
-    /// then the descriptions of what the registries declare. Where the
+    /// whose findings changed, the perturbations' variants whose own gap
+    /// changed, the ranked changes with each changed file's line diff, what
+    /// changed in its reverse map and the input lines it comes from, and each
+    /// change's gap, labelled a closed gap where the case's test passed and a
+    /// misplaced gap where the case ran nothing, or the known gap it closed,
+    /// then the matrix of each corpus at B, each input with the flaws it
+    /// states and the gap that marks it, where it is a perturbation's variant
+    /// a gap marks, labelled a known, a closed or an unrecorded gap, each
+    /// known gap on the case it marks, and each case marked where the run
+    /// fails it or it is a known gap, then the descriptions of what the registries declare. Where the
     /// report read nothing at A ([`Report::unread`]), what it says of A
     /// takes the changes' place. Text that names an issue links to it.
     ///
@@ -119,6 +121,21 @@ impl Report {
             }
             p.lit("\n</ul>");
         }
+        if !self.variant_gaps.is_empty() {
+            p.lit("\n<h3 class=\"rank variant-gaps-changed\">variants' gaps changed <span class=\"count\">");
+            p.html(self.variant_gaps.len().to_string().as_bytes());
+            p.lit("</span></h3>\n<ul class=\"changes\">");
+            for ch in &self.variant_gaps {
+                p.lit("\n<li class=\"change variant-gaps-changed\">\n<div class=\"line\"><span class=\"input\">");
+                p.html(ch.input.as_bytes());
+                p.lit("</span></div>\n<p class=\"gap\"><span class=\"badge\">");
+                p.html(ch.words().as_bytes());
+                p.lit("</span> ");
+                p.text(&ch.gap().text);
+                p.lit("</p>\n</li>");
+            }
+            p.lit("\n</ul>");
+        }
         if !self.unread.is_empty() {
             p.lit("\n<p class=\"unread\">");
             p.html(self.unread.as_bytes());
@@ -168,6 +185,13 @@ impl Report {
                 if !row.description.is_empty() {
                     p.lit("<div class=\"desc\">");
                     p.text(&row.description);
+                    p.lit("</div>");
+                }
+                if let Some(gap) = &row.gap {
+                    p.lit("<div class=\"gap\"><span class=\"badge\">");
+                    p.lit(gap.label());
+                    p.lit("</span> ");
+                    p.text(&gap.text);
                     p.lit("</div>");
                 }
                 p.lit("</th>");

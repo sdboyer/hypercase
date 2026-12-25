@@ -788,7 +788,9 @@ impl Runner {
         let mut why = v.declined.clone();
         if v.marked {
             let data = a.section(&v.declined_section()).unwrap_or_default();
-            why = String::from_utf8_lossy(data.strip_suffix(b"\n").unwrap_or(data)).into_owned();
+            why = std::str::from_utf8(data.strip_suffix(b"\n").unwrap_or(data))
+                .expect("the archive's check refuses a declined section that isn't UTF-8")
+                .to_owned();
             if owner {
                 ns = self.marked_notes(c, pc, v);
             }

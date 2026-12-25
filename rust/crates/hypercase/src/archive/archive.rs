@@ -111,7 +111,9 @@ impl Archive {
 
     /// The problems of the archive's form, in section order. It takes each
     /// section's name apart with [`parse_member`], whose refusal is the
-    /// section's problem. Go: Check.
+    /// section's problem, and refuses a perturbation's declined section that
+    /// isn't UTF-8, since a reason, which
+    /// [`check_declined`](super::check_declined) judges, is text. Go: Check.
     fn problems(&self) -> Vec<Problem> {
         let mut ps = Vec::new();
         let mut seen = HashSet::new();
@@ -136,6 +138,11 @@ impl Archive {
                 FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
                 PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
                 GAPS => ps.extend(parse_gaps_in(&s.name, &s.data).1),
+                DECLINED if std::str::from_utf8(&s.data).is_err() => ps.push(problem(
+                    &s.name,
+                    "the section isn't UTF-8: a declined section is a reason, which is text"
+                        .to_owned(),
+                )),
                 _ => {}
             }
         }

@@ -373,8 +373,9 @@ func (s *sandbox) mirror(dir, corpus string) {
 // tree differs from this one's, and a variant this language's looped makes
 // that the other language's looped declines, until a gap marks the other
 // language's variant. A variant a gap marks isn't compared, nor are the
-// cases on it, but where it is the same as every other language's variant,
-// the gap is closed, and the normal run fails. A variant a language's
+// cases on it, but where it is the same as the variants no gap marks, the
+// gap is closed, and the normal run fails; another marked variant closes no
+// gap, so two languages may mark the same variant. A variant a language's
 // update hasn't written isn't compared: the run of the language whose
 // variant it is fails on it, and names its update.
 func TestLangsCompared(t *testing.T) {
@@ -443,13 +444,15 @@ func TestLangsCompared(t *testing.T) {
 	s.edit(twice, "the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant", func(a *archive.Archive) {
 		set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")(a)
 		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n")(a)
-		insert("gaps", "perturbation/upper/rust The other language's upper makes A1 SEVEN. Waits on sheets#12.\n", "out/")(a)
+		insert("gaps", "perturbation/upper/rust * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n", "out/")(a)
 	})
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again, and the gap stays", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
 	r := s.normal("perturbations")
 	s.fails(r, "testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/rust, which is the same variant as script/twice/perturbation/upper/go: the gap is closed.\nRemove the line.")
 	s.lacks(r, "commit different files")
+	s.edit(twice, "a gap marks this language's upper variant too, which is the same as the other's", set("gaps", "perturbation/upper/go * This language's upper makes A1 SIX, as the other's does. Waits on sheets#12.\nperturbation/upper/rust * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n"))
+	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the gap is gone, and the other language's echo prints A1 SIX again", func(a *archive.Archive) {
 		drop("gaps")(a)
 		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
@@ -466,7 +469,7 @@ func TestLangsCompared(t *testing.T) {
 	})
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n")
-	s.edit(twice, "a gap marks the other language's looped variant", insert("gaps", "perturbation/looped/rust The other language's looped declines the base. Waits on sheets#11.\n", "out/"))
+	s.edit(twice, "a gap marks the other language's looped variant", insert("gaps", "perturbation/looped/rust * The other language's looped declines the base. Waits on sheets#11.\n", "out/"))
 	r = s.normal("perturbations")
 	s.passes(r)
 	s.lacks(r, "different variants")

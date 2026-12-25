@@ -907,7 +907,7 @@ fn test_view_variant_gap() {
         ..Registry::default()
     };
     let d = declare_regs(vec![reg_at(LANG.go, ".", reg)]);
-    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go spill is no perturbation. Waits on sheets#13.\n-- perturbation/looped/go/declined --\nthe sheet has one formula\n";
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go * looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go * renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go * spill is no perturbation. Waits on sheets#13.\n-- perturbation/looped/go/declined --\nthe sheet has one formula\n";
     let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", x)]);
     let links = s.linker();
     let m = new_model(&s, &links);
@@ -952,6 +952,124 @@ fn test_view_variant_gap() {
         ],
         "the problems"
     );
+}
+
+/// Go: TestViewVariantGapStates. A gap that marks a perturbation's variant
+/// is judged as the run judges it. It is unrecorded where the archive has
+/// none of the variant's in/, delete and declined sections (renamed), even
+/// where it commits a case of the variant (spare). It is closed where the
+/// other language's variant, which no gap marks, is the same (looped,
+/// declined alike by dropped), and a known gap where it differs (upper),
+/// where the other language commits no section of its variant (lone), or
+/// where a gap marks the other language's variant too, the same as it
+/// (both): another marked variant settles nothing.
+#[test]
+fn test_view_variant_gap_states() {
+    const NAMES: [&str; 7] = [
+        "both", "dropped", "lone", "looped", "renamed", "spare", "upper",
+    ];
+    let reg = || Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            perturbations: NAMES
+                .iter()
+                .map(|n| registry::Perturbation {
+                    name: (*n).to_owned(),
+                    description: "Changes A1.".to_owned(),
+                    owned: true,
+                    ..registry::Perturbation::default()
+                })
+                .collect(),
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg()),
+        reg_at(LANG.rust, "sheets", reg()),
+    ]);
+    let mut gaps: String = NAMES
+        .iter()
+        .map(|n| format!("perturbation/{n}/go * {n} waits on sheets#11.\n"))
+        .collect();
+    gaps.push_str("perturbation/both/rust * both waits on sheets#11.\n");
+    let sections: String = [
+        ("perturbation/both/go/in/sheet/A1", "X\n"),
+        ("perturbation/both/rust/in/sheet/A1", "X\n"),
+        (
+            "perturbation/dropped/go/declined",
+            "the sheet has one formula\n",
+        ),
+        (
+            "perturbation/dropped/rust/declined",
+            "the sheet has one formula\n",
+        ),
+        ("perturbation/lone/go/in/sheet/A1", "Y\n"),
+        ("perturbation/looped/go/in/sheet/A1", "=A1\n"),
+        ("perturbation/looped/go/delete", "sheet/B1\n"),
+        ("perturbation/looped/rust/in/sheet/A1", "=A1\n"),
+        ("perturbation/looped/rust/delete", "sheet/B1\n"),
+        ("perturbation/renamed/rust/in/sheet/A1", "Z\n"),
+        ("perturbation/spare/go/out/calc/go/outcome", "passed\n"),
+        ("perturbation/spare/rust/in/sheet/A1", "W\n"),
+        ("perturbation/upper/go/in/sheet/A1", "SIX\n"),
+        ("perturbation/upper/rust/in/sheet/A1", "SEVEN\n"),
+    ]
+    .iter()
+    .map(|(name, data)| format!("-- {name} --\n{data}"))
+    .collect();
+    let x = format!(
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- gaps --\n{gaps}{sections}"
+    );
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[("testdata/sheet/x.txtar", x.as_str())],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let rows: Vec<String> = m.corpora[0]
+        .rows
+        .iter()
+        .filter(|r| !r.gap.is_empty())
+        .map(|r| {
+            format!(
+                "{} closed {}, unrecorded {}",
+                r.input, r.gap_closed, r.gap_unrecorded
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "sheet/x/perturbation/both/go closed false, unrecorded false",
+            "sheet/x/perturbation/both/rust closed false, unrecorded false",
+            "sheet/x/perturbation/dropped/go closed true, unrecorded false",
+            "sheet/x/perturbation/lone/go closed false, unrecorded false",
+            "sheet/x/perturbation/looped/go closed true, unrecorded false",
+            "sheet/x/perturbation/renamed/go closed false, unrecorded true",
+            "sheet/x/perturbation/spare/go closed false, unrecorded true",
+            "sheet/x/perturbation/upper/go closed false, unrecorded false",
+        ],
+        "the rows' gaps"
+    );
+    for r in &m.corpora[0].rows {
+        let data = String::from_utf8_lossy(&json::marshal(r).expect("the row's JSON")).into_owned();
+        assert_eq!(
+            data.contains(r#""gapClosed":true"#),
+            r.gap_closed,
+            "{}'s JSON writes gapClosed: {data}",
+            r.input
+        );
+        assert_eq!(
+            data.contains(r#""gapUnrecorded":true"#),
+            r.gap_unrecorded,
+            "{}'s JSON writes gapUnrecorded: {data}",
+            r.input
+        );
+    }
 }
 
 /// Go: TestViewTypesByLanguage. The model has one type node for each set of

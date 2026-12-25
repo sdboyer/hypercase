@@ -355,16 +355,16 @@ func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, produ
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
 			continue
 		}
 		first := ""
 		if ls := kept[c]; len(ls) == 1 {
-			first = fmt.Sprintf("remove %s, which marks a case of theirs, so that strip removes them; then ", ls[0])
+			first = fmt.Sprintf("remove %s, which marks a case or a variant of theirs, so that strip removes them; then ", ls[0])
 		} else if len(ls) > 1 {
-			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
+			first = fmt.Sprintf("remove %s, which mark cases or variants of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases and variants a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
 	}
 }
 
@@ -397,12 +397,14 @@ func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, produ
 // one of them commits and the other doesn't, so a variant one language makes
 // and another declines differs. A variant that commits no section isn't
 // compared, as one whose language's update hasn't written it yet, which that
-// language's normal run reports. Nor is a variant a gap marks, nor the cases
-// on it, since the gap says that language's variant is wrong; but where
-// every other language's variant that commits sections, of one at least, is
-// the same as the marked one, section by section, the gap is closed, and it
-// fails. It runs in normal runs only, as the root-package check does, so an
-// update, which writes only its own language's files, never fails on it.
+// language's normal run reports. Nor is a variant a gap marks, nor the cases on
+// it, since the gap says that language's variant is wrong; but where the
+// variants that commit sections and that no gap marks, of one at least, are
+// each the same as the marked one, section by section, the gap is closed, and
+// it fails. Another marked variant settles nothing, so two languages may mark
+// the same wrong variant. It runs in normal runs only, as the root-package
+// check does, so an update, which writes only its own language's files, never
+// fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corpus, name string, langs map[string][]*registry.Test, perturbations map[string][]registry.CorpusPerturbation, products map[archive.TestID]bool, marks map[cases.Case]cases.Mark) {
 	t.Helper()
 	// A file is a case's out/<test>/<lang>/<path>, or its
@@ -539,17 +541,16 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 					rel, addr(each[0]), addr(each[i]), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, each[i].lang, each[i].reg.Registry.Update)
 			}
 		}
+		// A marked variant's gap is closed where the variants no gap
+		// marks, of one at least, are each the same as it.
 		for _, x := range marked {
 			var others []string
-			same := true
-			for _, o := range append(slices.Clone(each), marked...) {
-				if o.in == x.in {
-					continue
-				}
+			same := len(x.files) > 0 && len(each) > 0
+			for _, o := range each {
 				others = append(others, addr(o).String())
 				same = same && len(differ(x, o)) == 0
 			}
-			if len(x.files) > 0 && len(others) > 0 && same {
+			if same {
 				m := marks[cases.Case{Input: x.in}]
 				t.Errorf("%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed.\nRemove the line.", rel, m.Gaps, m.Line, addr(x), andList(others))
 			}

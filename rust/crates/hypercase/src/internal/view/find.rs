@@ -46,7 +46,7 @@ pub struct Found {
 
 /// A gap, by the case it marks: a known gap, where the run runs the case
 /// and judges it failed, or any other case a gap marks; or by the
-/// perturbation's variant it marks, a known gap too. Go: FoundGap.
+/// perturbation's variant it marks. Go: FoundGap.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FoundGap {
@@ -76,13 +76,17 @@ pub struct FoundGap {
     /// As [`Case`]'s fields: the case is a known gap; the run fails it as
     /// it is committed; its test passed, a closed gap; or it ran nothing, a
     /// misplaced gap, which the run refuses. A gap on a case with no
-    /// outcome has none of them.
+    /// outcome has none of them. A gap that marks a variant is a known gap,
+    /// or closed, as its row's `gap_closed` says, which the run fails, or
+    /// `unrecorded`, as its row's `gap_unrecorded` says.
     pub known_gap: bool,
     pub fails: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub closed: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub misplaced: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub unrecorded: bool,
 }
 
 /// An input: an archive's base, or one of its variants. Go: FoundInput.
@@ -123,24 +127,23 @@ impl Model {
     /// [`build_view`](crate::internal::report::build_view) built, whose
     /// cases have their addresses ([`Model::add_stages`]).
     ///
-    /// A case matches q's tests where its test is one of them, and q's
-    /// codes where its outcome records one of them, whatever the case of
-    /// their letters. A gap is found where the case it marks matches q's
-    /// tests and codes, its text names one of q's issues, and each of q's
-    /// words is in the case's address or outcome, the gap's text, or one of
-    /// its input's texts. A gap that marks a perturbation's variant, which
-    /// has no case, is found where q asks for no test and no code, its text
-    /// names one of q's issues, and each of q's words is in the variant's
-    /// address, the gap's text, or one of the variant's texts. An input is
-    /// found where one of its cases matches
-    /// q's tests and codes, its description names one of q's issues, and
-    /// each of q's words is in one of its texts: its name, its description
-    /// and the names of the flaws it states. A text names an issue where
-    /// one of its links has the issue as its text or its URL, or where the
-    /// text has the issue with no letter or digit next to it, each
-    /// whatever the case of their letters. A word is in a text where the
-    /// text has it, whatever the case of its letters, with each run of
-    /// white space in either read as one space. Go: Model.Find.
+    /// A case matches q's tests where its test is one of them, and q's codes
+    /// where its outcome records one of them, whatever the case of their
+    /// letters. A gap is found where the case it marks matches q's tests and
+    /// codes, its text names one of q's issues, and each of q's words is in the
+    /// case's address or outcome, the gap's text, or one of its input's texts.
+    /// A gap that marks a perturbation's variant, which has no case, is found
+    /// where q asks for no test and no code, its text names one of q's issues,
+    /// and each of q's words is in the variant's address, the gap's text, or
+    /// one of the variant's texts. An input is found where one of its cases
+    /// matches q's tests and codes, its description names one of q's issues,
+    /// and each of q's words is in one of its texts: its name, its description
+    /// and the names of the flaws it states. A text names an issue where one of
+    /// its links has the issue as its text or its URL, or where the text has
+    /// the issue with no letter or digit next to it, each whatever the case of
+    /// their letters. A word is in a text where the text has it, whatever the
+    /// case of its letters, with each run of white space in either read as one
+    /// space. Go: Model.Find.
     pub fn find(&self, q: &Query) -> Found {
         let mut f = Found {
             root: self.root.clone(),
@@ -200,7 +203,10 @@ impl Model {
                             gap,
                             issues: links(&r.gap),
                             variant: true,
-                            known_gap: true,
+                            known_gap: !r.gap_closed && !r.gap_unrecorded,
+                            fails: r.gap_closed,
+                            closed: r.gap_closed,
+                            unrecorded: r.gap_unrecorded,
                             ..FoundGap::default()
                         });
                     }
@@ -229,6 +235,7 @@ impl Model {
                             fails: c.fails,
                             closed: c.closed,
                             misplaced: c.misplaced,
+                            unrecorded: false,
                         });
                     }
                 }

@@ -474,7 +474,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 			reserved := func(name string) string {
 				return fmt.Sprintf(", and none can, since the name %s is reserved: an input's subtests name its variants %s/<name> and %s/<name>/<lang>.\n", name, archive.Variant, archive.Perturbation)
 			}
-			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports."
+			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports."
 			r := s.normal("strip-a")
 			s.fails(r,
 				"testdata/export/prices.txtar: no registry claims out/Old/go/outcome: no go test named Old runs over the corpus export"+none+advice,

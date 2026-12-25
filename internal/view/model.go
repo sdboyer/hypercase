@@ -404,9 +404,18 @@ type Row struct {
 	Description Text     `json:"description"`
 	Flaws       []Stated `json:"flaws"`
 	// Gap is the text of the gap that marks a perturbation's variant
-	// itself, a known gap, and nil for an input no gap marks.
-	Gap   Text   `json:"gap,omitempty"`
-	Cases []Case `json:"cases"` // in the corpus's order of tests
+	// itself, and nil for an input no gap marks. GapClosed records that
+	// the perturbation's variants in the other languages that commit
+	// sections and that no gap marks, of one at least, are the same as
+	// it: a gap that is closed, which the root-package check fails until
+	// the gap is removed. GapUnrecorded records that the archive has
+	// none of the variant's in/, delete and declined sections, so the
+	// update writes the variant as though no gap marked it. A gap that is
+	// neither is a known gap.
+	Gap           Text   `json:"gap,omitempty"`
+	GapClosed     bool   `json:"gapClosed,omitempty"`
+	GapUnrecorded bool   `json:"gapUnrecorded,omitempty"`
+	Cases         []Case `json:"cases"` // in the corpus's order of tests
 	// Stages are the stages of its cases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }

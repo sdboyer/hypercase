@@ -559,8 +559,13 @@ func polarityText(in *hypothesisInput) string {
 	}
 	if in.pred != nil && in.pred.stopped != "" {
 		s += "; converting stopped at " + in.pred.stopped + " before the predicate"
-		if c, ok := in.cases[testID(in.pred.stopped)]; ok && c.Gap != "" {
-			s += " (known gap: " + in.name + " " + in.pred.stopped + ")"
+		if c, ok := in.cases[testID(in.pred.stopped)]; ok {
+			switch {
+			case c.Gap != "":
+				s += " (known gap: " + in.name + " " + in.pred.stopped + ")"
+			case c.VariantGap != "":
+				s += " (known gap: " + in.name + ")"
+			}
 		}
 	}
 	return s
@@ -605,13 +610,16 @@ func committed(c Case) string {
 	return fmt.Sprintf("%q", predicted(c.Outcome))
 }
 
-// gapNote names the known gap behind a case: its own gap, or, for a case
-// where converting stopped, the gap on the case of the converter where it
-// stopped.
+// gapNote names the known gap behind a case: its own gap; the gap that
+// marks its input, a perturbation's variant, by the input's name; or, for
+// a case where converting stopped, the gap on the case of the converter
+// where it stopped.
 func gapNote(in *hypothesisInput, c Case) string {
 	switch {
 	case c.Gap != "":
 		return " (known gap: " + in.name + " " + c.Test.Name() + ")"
+	case c.VariantGap != "":
+		return " (known gap: " + in.name + ")"
 	case c.Outcome.State == archive.Stopped:
 		if l, ok := in.cases[archive.NewTestID(c.Outcome.Detail, c.Test.Lang())]; ok && l.Gap != "" {
 			return " (known gap: " + in.name + " " + l.Test.Name() + ")"

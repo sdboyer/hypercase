@@ -121,6 +121,13 @@ type Case struct {
 	// exempts no known gap from a check: each check decides whether a
 	// known gap excuses a case.
 	Gap string
+	// VariantGap is, for a case on a perturbation's variant, the text of
+	// the gap that marks the variant itself, a line of the base's that
+	// starts perturbation/<name>/<lang> *, which says the variant is wrong,
+	// and with it what each of its cases commits. It is "" where no gap
+	// marks the variant. A check decides whether it excuses the case, as
+	// for Gap.
+	VariantGap string
 	// stated is what the input states of properties, which hypotheses
 	// read, and no corpus check.
 	stated []archive.Statement
@@ -436,9 +443,10 @@ func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string,
 // can't be read, or a case's outcome, is an error, and so is a
 // perturbation's variant whose flaws can't be known: one no corpus type
 // lists, or one its perturbation declines by the flaws the base states,
-// unless the archive records the decline, holding the variant's declined
-// section and none of its inputs. A variant whose decline the archive
-// records has no cases. An entry of a corpus's directory that walk.Inputs
+// unless the archive records the decline, with the variant's declined
+// section and none of its inputs, or a gap marks the variant, whose
+// committed inputs no update rewrites while the gap stands. A variant whose
+// decline the archive records has no cases. An entry of a corpus's directory that walk.Inputs
 // refuses is a *walk.EntryError.
 func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
@@ -502,6 +510,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 				id         archive.InputID
 				flaws      []string
 				properties []archive.Statement
+				variantGap string // the text of the gap that marks a perturbation's variant
 			}
 			stated, marks := a.Flaws(), casemarks.Marks(a)
 			inputs := []checkedInput{{flaws: stated, properties: a.Properties()}}
@@ -516,8 +525,16 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 					if declined && !v.Inputs {
 						continue
 					}
+					// A gap that marks the variant the archive records
+					// keeps its committed inputs, whatever the perturbation
+					// makes now, and the run of the package that owns it
+					// reports a decline.
+					mark, marked := marks[casemarks.Case{Input: v.ID}]
+					if marked = marked && (v.Inputs || declined); marked {
+						c.variantGap = mark.Text
+					}
 					var neither []string
-					if c.flaws, neither = registry.VariantFlaws(tr.Gives, tr.Keeps, stated); len(neither) > 0 {
+					if c.flaws, neither = registry.VariantFlaws(tr.Gives, tr.Keeps, stated); len(neither) > 0 && !marked {
 						unrecorded := "The archive doesn't record the decline"
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
@@ -535,7 +552,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 						continue
 					}
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, stated: c.properties}
+					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
 					kase.Files = committedUnder(a, c.id.OutDir(test.id))
 					if l := d.Test(test.id); l.Converter != nil && l.Converter.File {
 						kase.Product = committedUnder(a, c.id.ViaDir(test.id))

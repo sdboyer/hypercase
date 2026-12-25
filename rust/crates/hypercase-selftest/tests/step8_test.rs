@@ -1343,6 +1343,45 @@ fn test_checks() {
     });
 }
 
+/// Where a gap marks a perturbation's variant, the archive keeps the
+/// variant's committed inputs after the perturbation comes to decline the
+/// base for a flaw it states, and no update records the decline while the
+/// gap stands. The checks read the variant's cases as committed, and the
+/// run of the package that owns the perturbation fails on the change. Go:
+/// TestChecksVariantGapDecline.
+#[test]
+fn test_checks_variant_gap_decline() {
+    run("TestChecksVariantGapDecline", || {
+        let mut s = sandbox("TestChecksVariantGapDecline", "perturbations");
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "gaps mark both variants, and the base states a flaw each perturbation declines",
+            |a| {
+                insert(
+                    "gaps",
+                    "perturbation/looped/rust * looped makes a variant of a malformed base. Waits on sheets#15.\nperturbation/upper/rust * upper makes a variant of a malformed base. Waits on sheets#15.\n",
+                    "out/",
+                )(a);
+                insert("flaws", "malformed\n", "out/")(a);
+            },
+        );
+        for update in [false, true] {
+            let r = s.run(".", "tr-checks", update, &[]);
+            s.fails(
+                &r,
+                &[
+                    "Its committed sections record today's behavior, and looped now gives different ones:",
+                    "Its committed sections record today's behavior, and upper now gives different ones:",
+                ],
+            );
+            s.lacks(&r, &["can't read its cases"]);
+        }
+        s.done();
+    });
+}
+
 /// A case carries the text of the gap that marks it: the input's own,
 /// or for a perturbation's variant, the base's line that names the
 /// perturbation. The check's findings record every case's gap, so no line

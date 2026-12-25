@@ -460,7 +460,7 @@ do/fail
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/negative.txtar: no registry claims out/shout/rust/failure and variant/doubled/out/shout/rust/failure: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them;"],
+            &["testdata/script/negative.txtar: no registry claims out/shout/rust/failure and variant/doubled/out/shout/rust/failure: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases or variants of theirs, so that strip removes them;"],
         );
         s.done();
     });
@@ -563,7 +563,7 @@ fn test_variant_root_check() {
                 "testdata/script/twice.txtar: variant/more/gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
                 "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
                 "testdata/script/twice.txtar: no registry claims variant/more/out/shout/rust/values.txt: no rust test named shout runs over the corpus script.",
-                "testdata/script/twice.txtar: no registry claims perturbation/nope/rust/in/do/out/values.txt and perturbation/nope/rust/out/echo/rust/values.txt: no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/rust at the workspace root.",
+                "testdata/script/twice.txtar: no registry claims perturbation/nope/rust/in/do/out/values.txt and perturbation/nope/rust/out/echo/rust/values.txt: no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/rust at the workspace root.",
             ],
         );
         s.done();
@@ -1218,7 +1218,7 @@ fn test_perturbation_variant_gap() {
             "mark upper's variant",
             insert(
                 "gaps",
-                "perturbation/upper/rust upper keeps the case of each letter. Waits on sheets#11.\n",
+                "perturbation/upper/rust * upper keeps the case of each letter. Waits on sheets#11.\n",
                 "out/",
             ),
         );
@@ -1233,7 +1233,7 @@ fn test_perturbation_variant_gap() {
         // the change, and writes nothing to the variant; the normal run
         // fails on it too, and its case reads the committed inputs.
         let changed = "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n\
-            gaps, line 1, marks the variant: \"perturbation/upper/rust upper keeps the case of each letter. Waits on sheets#11.\"\n\
+            gaps, line 1, marks the variant: \"perturbation/upper/rust * upper keeps the case of each letter. Waits on sheets#11.\"\n\
             Its committed sections record today's behavior, and upper now gives different ones:\n\
             perturbation/upper/rust/in/do/out/values.txt differs (-committed +made):\n  \
             A1 SIX\n+ A1 SIX\n\
@@ -1315,14 +1315,14 @@ fn test_perturbation_variant_gap() {
             |a| {
                 set(
                     "gaps",
-                    "perturbation/looped/rust looped makes a variant of a base that errs. Waits on sheets#12.\n",
+                    "perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\n",
                 )(a);
                 insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a);
                 insert("flaws", "circular\n", "out/")(a);
             },
         );
         let declines = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n\
-            gaps, line 1, marks the variant: \"perturbation/looped/rust looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
+            gaps, line 1, marks the variant: \"perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
             Its committed sections record today's behavior, and looped now gives different ones:\n\
             perturbation/looped/rust/declined is new\n\
             perturbation/looped/rust/in/do/error is no longer made\n\
@@ -1381,7 +1381,7 @@ fn test_perturbation_variant_gap() {
             |a| {
                 set(
                     "gaps",
-                    "perturbation/looped/rust looped makes a variant of a base that errs. Waits on sheets#12.\n",
+                    "perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\n",
                 )(a);
                 drop_sections("perturbation/looped/rust/")(a);
                 insert(
@@ -1392,7 +1392,7 @@ fn test_perturbation_variant_gap() {
             },
         );
         let makes = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n\
-            gaps, line 1, marks the variant: \"perturbation/looped/rust looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
+            gaps, line 1, marks the variant: \"perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
             Its committed sections record today's behavior, and looped now gives different ones:\n\
             perturbation/looped/rust/in/do/error is new\n\
             perturbation/looped/rust/in/resolve/error is new\n\

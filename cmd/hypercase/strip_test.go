@@ -729,7 +729,7 @@ A1,6
 // sections, and --gaps with no other flag strips them too.
 func TestStripVariantGap(t *testing.T) {
 	t.Parallel()
-	const gaps = "perturbation/renamed/go renamed keeps the names A1 and B1. Waits on sheets#8.\n"
+	const gaps = "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n"
 	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\n"+gaps+"-- out/evaluate/go/outcome --", 1)
 	files := with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice})
 	top := writeTree(t, files)

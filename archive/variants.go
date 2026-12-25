@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The sections of a variant below its name, beside in/ and out/: about
@@ -185,11 +186,14 @@ func (b Base) VariantSections(id InputID, view map[string][]byte) []Section {
 	return ss
 }
 
-// CheckDeclined reports what makes a reason one that a perturbation's
-// declined section can't hold as its one line: a reason is one line, not
-// empty, with no space at either end, and is kept as written, so no line
-// shaped like a section marker.
+// CheckDeclined reports what makes a reason unfit for a perturbation's
+// declined section, whose one line it is: a reason is UTF-8 text, one line,
+// not empty, with no space at either end, and is kept as written, so no
+// line shaped like a section marker.
 func CheckDeclined(reason string) error {
+	if !utf8.ValidString(reason) {
+		return fmt.Errorf("%q can't be a declined section's reason: it isn't UTF-8", reason)
+	}
 	if !oneLine(reason) {
 		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)
 	}

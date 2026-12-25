@@ -330,7 +330,7 @@ do/fail
 		insert("out/shout/go/failure", "shouted\n", "variant/doubled/about")(a)
 		insert("variant/doubled/out/shout/go/failure", "shouted\n", "variant/summed/about")(a)
 	})
-	s.fails(s.normal("variants"), "testdata/script/negative.txtar: no registry claims out/shout/go/failure and variant/doubled/out/shout/go/failure: no go test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them;")
+	s.fails(s.normal("variants"), "testdata/script/negative.txtar: no registry claims out/shout/go/failure and variant/doubled/out/shout/go/failure: no go test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases or variants of theirs, so that strip removes them;")
 	s.done()
 }
 
@@ -390,7 +390,7 @@ func TestVariantRootCheck(t *testing.T) {
 		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
 		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
 		"testdata/script/twice.txtar: no registry claims variant/more/out/shout/go/values.txt: no go test named shout runs over the corpus script.",
-		"testdata/script/twice.txtar: no registry claims perturbation/nope/go/in/do/out/values.txt and perturbation/nope/go/out/echo/go/values.txt: no corpus type of testdata/script/ in a go registry lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/go at the module root.")
+		"testdata/script/twice.txtar: no registry claims perturbation/nope/go/in/do/out/values.txt and perturbation/nope/go/out/echo/go/values.txt: no corpus type of testdata/script/ in a go registry lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/go at the module root.")
 	s.done()
 }
 
@@ -708,7 +708,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
-	s.edit(twice, "mark upper's variant", insert("gaps", "perturbation/upper/go upper keeps the case of each letter. Waits on sheets#11.\n", "out/"))
+	s.edit(twice, "mark upper's variant", insert("gaps", "perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11.\n", "out/"))
 	marked := s.read(twice)
 	s.passes(s.normal("perturbations"))
 	s.passes(s.update("perturbations"))
@@ -718,7 +718,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 	// change, and writes nothing to the variant; the normal run fails on it
 	// too, and its case reads the committed inputs.
 	changed := "script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n" +
-		"gaps, line 1, marks the variant: \"perturbation/upper/go upper keeps the case of each letter. Waits on sheets#11.\"\n" +
+		"gaps, line 1, marks the variant: \"perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11.\"\n" +
 		"Its committed sections record today's behavior, and upper now gives different ones:\n" +
 		"perturbation/upper/go/in/do/out/values.txt differs (-committed +made):\n" +
 		"  A1 SIX\n+ A1 SIX\n" +
@@ -760,12 +760,12 @@ func TestPerturbationVariantGap(t *testing.T) {
 	// inputs, which its cases read, in place of a declined section.
 	s.write(twice, marked, "upper's variant as upper made it")
 	s.edit(twice, "mark looped's variant, and make the base err, so looped declines it", func(a *archive.Archive) {
-		set("gaps", "perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
+		set("gaps", "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
 		insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a)
 		insert("flaws", "circular\n", "out/")(a)
 	})
 	declines := "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n" +
-		"gaps, line 1, marks the variant: \"perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
+		"gaps, line 1, marks the variant: \"perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
 		"Its committed sections record today's behavior, and looped now gives different ones:\n" +
 		"perturbation/looped/go/declined is new\n" +
 		"perturbation/looped/go/in/do/error is no longer made\n" +
@@ -792,12 +792,12 @@ func TestPerturbationVariantGap(t *testing.T) {
 	// gone, it writes the variant.
 	s.write(twice, marked, "upper's variant as upper made it, and a base that doesn't err")
 	s.edit(twice, "mark looped's variant, and record that looped declines the base, in place of the variant", func(a *archive.Archive) {
-		set("gaps", "perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
+		set("gaps", "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
 		drop("perturbation/looped/go/")(a)
 		insert("perturbation/looped/go/declined", "the base's do/ tree already errs\n", "perturbation/upper/go/")(a)
 	})
 	makes := "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n" +
-		"gaps, line 1, marks the variant: \"perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
+		"gaps, line 1, marks the variant: \"perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
 		"Its committed sections record today's behavior, and looped now gives different ones:\n" +
 		"perturbation/looped/go/in/do/error is new\n" +
 		"perturbation/looped/go/in/resolve/error is new\n" +

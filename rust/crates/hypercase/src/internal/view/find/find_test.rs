@@ -880,6 +880,66 @@ fn test_find_variant_gap() {
     );
 }
 
+/// Go: TestFindVariantGapStates. A gap that marks a perturbation's variant
+/// is found as its row judges it: a closed gap, which the run fails, where
+/// the row says `gap_closed`, and one the archive doesn't record where it
+/// says `gap_unrecorded`, each no known gap.
+#[test]
+fn test_find_variant_gap_states() {
+    let variant = |name: &str, closed: bool, unrecorded: bool| {
+        let mut r = row(
+            &format!("sheet/twice/perturbation/{name}/go"),
+            PERTURBATION_VARIANT,
+            "",
+            Vec::new(),
+            Vec::new(),
+        );
+        r.gap = Text(vec![plain(&format!("{name} waits on sheets#11."))]);
+        (r.gap_closed, r.gap_unrecorded) = (closed, unrecorded);
+        r
+    };
+    let m = Model {
+        root: "sheets".to_owned(),
+        corpora: vec![Corpus {
+            name: "sheet".to_owned(),
+            r#type: "Sheet".to_owned(),
+            tests: go_names(&["calc"]),
+            rows: vec![
+                row("sheet/twice", BASE, "", Vec::new(), Vec::new()),
+                variant("looped", false, false),
+                variant("renamed", false, true),
+                variant("upper", true, false),
+            ],
+            ..Corpus::default()
+        }],
+        ..Model::default()
+    };
+    let q = Query {
+        words: strs(&["sheets#11"]),
+        ..Query::default()
+    };
+    let got: Vec<String> = m
+        .find(&q)
+        .gaps
+        .iter()
+        .map(|g| {
+            format!(
+                "{} known {}, fails {}, closed {}, unrecorded {}",
+                g.address, g.known_gap, g.fails, g.closed, g.unrecorded
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "sheet/twice/perturbation/looped/go known true, fails false, closed false, unrecorded false",
+            "sheet/twice/perturbation/renamed/go known false, fails false, closed false, unrecorded true",
+            "sheet/twice/perturbation/upper/go known false, fails true, closed true, unrecorded false",
+        ],
+        "find found the gaps"
+    );
+}
+
 /// Go: TestHoldsAlone. A text names an issue in its own words where no
 /// letter or digit is next to it, so any other character ends it, an
 /// underscore, a dash and a full stop among them, as find's docs say.

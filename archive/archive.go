@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/tools/txtar"
 )
@@ -160,7 +161,8 @@ func (p Problem) String() string {
 // Check reports the problems of the archive's form, in section order. An
 // archive with a problem of form runs no cases, and no update writes it.
 // It takes each section's name apart with [ParseMember], whose refusal is
-// the section's problem.
+// the section's problem, and refuses a perturbation's declined section
+// that isn't UTF-8, since a reason, which [CheckDeclined] judges, is text.
 func (a *Archive) Check() []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
@@ -189,6 +191,10 @@ func (a *Archive) Check() []Problem {
 		case Gaps:
 			_, lps := ParseGapsIn(s.Name, s.Data)
 			ps = append(ps, lps...)
+		case Declined:
+			if !utf8.Valid(s.Data) {
+				ps = append(ps, Problem{Section: s.Name, Msg: "the section isn't UTF-8: a declined section is a reason, which is text"})
+			}
 		}
 	}
 	ps = append(ps, Conflicts(names)...)

@@ -280,6 +280,55 @@ fn test_hypothesis_pair() {
     });
 }
 
+/// A case on a perturbation's variant that a gap marks is a known gap to a
+/// hypothesis, whose line names the variant. Here a gap marks twice's
+/// looped variant, and format's probe says no to it, as in
+/// TestHypothesisPair, so the violation of circular's SameOutcome names the
+/// gap. Go: TestHypothesisVariantGap.
+#[test]
+fn test_hypothesis_variant_gap() {
+    run("TestHypothesisVariantGap", || {
+        let mut s = sandbox("TestHypothesisVariantGap", "hypotheses");
+        let r = s.update("hyp", &[]);
+        s.passes(&r);
+        s.edit(
+            "testdata/cells/twice.txtar",
+            "a gap marks twice's looped variant",
+            insert(
+                "gaps",
+                "perturbation/looped/rust * looped makes a cycle of one formula, which no sheet of twice's has. Waits on sheets#14.\n",
+                "out/",
+            ),
+        );
+        let r = s.normal("hyp", &[]);
+        s.passes(&r);
+        s.commit("the corpus, with a gap that marks twice's looped variant");
+        let r = s.update("hyp-format-skips", &[]);
+        s.fails(
+            &r,
+            &["perturbation/looped/rust/out/format/rust/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+        );
+        for f in ["loop", "interest", "missing", "twice"] {
+            s.edit(
+                &format!("testdata/cells/{f}.txtar"),
+                "delete what format no longer writes",
+                drop_sections("perturbation/looped/rust/out/format/rust/"),
+            );
+        }
+        let r = s.update("hyp-format-skips", &[]);
+        s.passes(&r);
+        s.commit("format skips a sheet whose first formula refers to itself");
+        let d = s.findings_diff();
+        diff_has(
+            &mut s,
+            &d,
+            &["violation cells/twice/perturbation/looped/rust format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\" (known gap: cells/twice/perturbation/looped/rust)".to_owned()],
+            &[],
+        );
+        s.done();
+    });
+}
+
 /// Question 2's scenario: parse drops a reference a * follows, so
 /// interest's cycle, through B1's product, is gone, and resolve accepts
 /// the sheet. The predicate reads parse's product, so it follows the bug:

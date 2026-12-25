@@ -346,6 +346,12 @@
     let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, gaps = 0;
     for (const g of X.rows) for (const i of g.inputs) {
       nInputs++;
+      // A known gap that marks a perturbation's variant itself counts
+      // once, apart from its cases.
+      for (const v of i.variants) {
+        const r = rows.get(v.input);
+        if (r && r.gap && !r.gapClosed && !r.gapUnrecorded) gaps++;
+      }
       for (const h of i.hypercases) {
         if (h.unreached) continue;
         hc++; cases += h.cases; na += h.na;
@@ -1134,8 +1140,12 @@
     const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : '';
     const name = `<span class="vname" title="${esc(variantLabel(v))}${made(v) && row ? ': its input' : ''}">${vlabel(v, made(v) && row ? data('open', [input.archive, v.input, '']) : '')}</span>`;
     // A gap that marks a perturbation's variant itself makes it a known
-    // gap, which its header says in words, with the gap's text.
-    const gap = row && row.gap ? ' ' + fw('known gap', 'gap', `a gap marks the variant: ${plain(row.gap)}`) : '';
+    // gap, a closed one or one that marks nothing the archive records,
+    // which its header says in words, with the gap's text.
+    const gap = !row || !row.gap ? ''
+      : row.gapClosed ? ' ' + fw('closed gap', 'bad', `a gap marks the variant, and the other languages’ variants are the same as it, so the gap is closed, and the run fails until it is removed: ${plain(row.gap)}`)
+      : row.gapUnrecorded ? ' ' + fw('unrecorded gap', '', `a gap marks the variant, and the archive records none of it, so an update writes it as though no gap marked it: ${plain(row.gap)}`)
+      : ' ' + fw('known gap', 'gap', `a gap marks the variant: ${plain(row.gap)}`);
     return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${gap}` +
       (states.length ? ` <span class="stated-flaws" title="the flaws it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
   }
@@ -1195,11 +1205,11 @@
     unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
     failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
-    closed: ['closed gaps', 'A gap marks each, and its test passed, so the gap is closed. The run fails the case until the gap is removed.'],
+    closed: ['closed gaps', 'A gap marks each, and its test passed, or, for a perturbation’s variant, the other languages’ variants are the same as it, so the gap is closed. The run fails until the gap is removed.'],
     misplaced: ['misplaced gaps', 'Each case ran nothing, so no gap belongs on it, and the run refuses the gap.'],
     nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
     problems: ['problems', 'What the loader found that it can’t show as it is.'],
-    gaps: ['known gaps', 'Each case’s test fails, and a gap marks it, by the issue the gap names.'],
+    gaps: ['known gaps', 'Each case’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.'],
   };
   // openTodo opens a to-do case in the modal at its handles.
   function openTodo(c) {
@@ -1250,7 +1260,12 @@
     switch (l.kind) {
       case 'approve': { const mc = changeOf(c); return mc ? changeWords(mc, true, true) + (c.tests ? ` <span class="what">under ${c.tests.map(nm).join(', ')}</span>` : '') : ''; }
       case 'failed': return kase ? outcomeWords(kase, c.standing === 'case', c.test) : '';
-      case 'closed': case 'gaps': return kase && kase.gap ? prose(text(kase.gap)) : '';
+      case 'closed': case 'gaps': {
+        // An item with no test is a perturbation's variant, whose row has
+        // the gap.
+        const gap = c.test ? kase && kase.gap : (rows.get(c.input) || {}).gap;
+        return gap ? prose(text(gap)) : '';
+      }
       case 'misplaced': return kase ? `${prose(text(kase.gap))}<div class="where">${fw('at')} ${nm(c.where)}</div>` : '';
       default: return '';
     }

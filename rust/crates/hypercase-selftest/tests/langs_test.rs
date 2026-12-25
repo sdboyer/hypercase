@@ -609,8 +609,9 @@ fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
 /// tree differs from this one's, and a variant this language's looped makes
 /// that the other language's looped declines, until a gap marks the other
 /// language's variant. A variant a gap marks isn't compared, nor are the
-/// cases on it, but where it is the same as every other language's variant,
-/// the gap is closed, and the normal run fails. A variant a language's
+/// cases on it, but where it is the same as the variants no gap marks, the
+/// gap is closed, and the normal run fails; another marked variant closes no
+/// gap, so two languages may mark the same variant. A variant a language's
 /// update hasn't written isn't compared: the run of the language whose
 /// variant it is fails on it, and names its update. Go: TestLangsCompared.
 #[test]
@@ -777,7 +778,7 @@ fn test_langs_compared() {
                 set("perturbation/upper/go/out/echo/go/values.txt", "A1 SEVEN\n")(a);
                 insert(
                     "gaps",
-                    "perturbation/upper/go The other language's upper makes A1 SEVEN. Waits on sheets#12.\n",
+                    "perturbation/upper/go * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n",
                     "out/",
                 )(a);
             },
@@ -795,6 +796,16 @@ fn test_langs_compared() {
             &["testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/go, which is the same variant as script/twice/perturbation/upper/rust: the gap is closed.\nRemove the line."],
         );
         s.lacks(&r, &["commit different files"]);
+        s.edit(
+            TWICE,
+            "a gap marks this language's upper variant too, which is the same as the other's",
+            set(
+                "gaps",
+                "perturbation/upper/rust * This language's upper makes A1 SIX, as the other's does. Waits on sheets#12.\nperturbation/upper/go * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n",
+            ),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
         s.edit(
             TWICE,
             "the gap is gone, and the other language's echo prints A1 SIX again",
@@ -835,7 +846,7 @@ fn test_langs_compared() {
             "a gap marks the other language's looped variant",
             insert(
                 "gaps",
-                "perturbation/looped/go The other language's looped declines the base. Waits on sheets#11.\n",
+                "perturbation/looped/go * The other language's looped declines the base. Waits on sheets#11.\n",
                 "out/",
             ),
         );

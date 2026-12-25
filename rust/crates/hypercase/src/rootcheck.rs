@@ -535,7 +535,7 @@ impl Runner {
             let ls = kept.get(c).unwrap_or(&none);
             if c.strip.is_empty() {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                     c.why,
                     self.update_cmd(),
                     self.strip_cmd(""),
@@ -548,15 +548,15 @@ impl Runner {
             let first = match ls.as_slice() {
                 [] => String::new(),
                 [l] => format!(
-                    "remove {l}, which marks a case of theirs, so that strip removes them; then "
+                    "remove {l}, which marks a case or a variant of theirs, so that strip removes them; then "
                 ),
                 _ => format!(
-                    "remove {}, which mark cases of theirs, so that strip removes them; then ",
+                    "remove {}, which mark cases or variants of theirs, so that strip removes them; then ",
                     and_list(ls)
                 ),
             };
             t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
                 c.why,
                 self.strip_cmd(&c.strip),
                 ROOT.rust,
@@ -598,11 +598,13 @@ impl Runner {
     /// section isn't compared, as one whose language's update hasn't written it
     /// yet, which that language's normal run reports. Nor is a variant a gap
     /// marks, nor the cases on it, since the gap says that language's variant
-    /// is wrong; but where every other language's variant that commits
-    /// sections, of one at least, is the same as the marked one, section by
-    /// section, the gap is closed, and it fails. It runs in normal runs only,
-    /// as the root-package check does, so an update, which writes only its
-    /// own language's files, never fails on it. Go: compareLangs.
+    /// is wrong; but where the variants that commit sections and that no gap
+    /// marks, of one at least, are each the same as the marked one, section
+    /// by section, the gap is closed, and it fails. Another marked variant
+    /// settles nothing, so two languages may mark the same wrong variant. It
+    /// runs in normal runs only, as the root-package check does, so an
+    /// update, which writes only its own language's files, never fails on
+    /// it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
@@ -766,17 +768,16 @@ impl Runner {
                     o.reg.registry.update
                 ));
             }
+            // A marked variant's gap is closed where the variants no gap
+            // marks, of one at least, are each the same as it.
             for x in &marked {
                 let mut others = Vec::new();
-                let mut same = true;
-                for o in each.iter().chain(&marked) {
-                    if o.input == x.input {
-                        continue;
-                    }
+                let mut same = !x.files.is_empty() && !each.is_empty();
+                for o in &each {
                     others.push(addr(o).to_string());
                     same = same && differ(x, o).is_empty();
                 }
-                if !x.files.is_empty() && !others.is_empty() && same {
+                if same {
                     let m = &marks[&cases::Case {
                         input: x.input.clone(),
                         test: TestId::ZERO,

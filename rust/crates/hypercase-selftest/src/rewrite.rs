@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1861,
+        1875,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        731,
+        736,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6716,
+        fires: 6855,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2560,
+        fires: 2604,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1867,
+        fires: 1930,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 353,
+        fires: 362,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1713,6 +1713,13 @@ pub const RULES: &[Rule] = &[
         to: LANG_DOUBLE_QUOTE.rust,
         why: LANG_WHY,
         fires: 9,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_PAREN.go,
+        to: LANG_PAREN.rust,
+        why: LANG_WHY,
+        fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2333,6 +2340,13 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: "testdata/transcripts/TestHypothesisVariantGap.txt",
+        from: "index 53c8188..d48879c",
+        to: "index 94feeeb..8d54452",
+        why: FINDINGS_HASH,
+        fires: 1,
+    },
+    Rule {
         scope: "testdata/transcripts/TestHypothesisViolation.txt",
         from: "index 9315809..391964b",
         to: "index d46e988..d6eec09",
@@ -2436,6 +2450,7 @@ const LANG_SPACE: Fact = lang!("/", " ");
 const LANG_COMMA: Fact = lang!("/", ",");
 const LANG_QUOTE: Fact = lang!("/", "'");
 const LANG_DOUBLE_QUOTE: Fact = lang!("/", "\"");
+const LANG_PAREN: Fact = lang!("/", ")");
 const LANG_TAG: Fact = lang!("/", "<");
 const LANG_HASH: Fact = lang!("/", "#");
 const LANG_NO_TEST: Fact = lang!("no ", " test named");

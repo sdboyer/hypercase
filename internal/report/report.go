@@ -1,21 +1,22 @@
 // Package report builds hypercase report: what changed in a corpus root
 // between two git revisions, read from the repository's object store.
 //
-// It reads registries, archives and corpus checks' findings files, never
-// Go source, and works from the cases' committed outcomes alone: a case
-// exists at a revision when its outcome file does. It shows each corpus
-// check whose findings changed, and ranks the changes: changed outcomes
-// first, then cases that disappeared, then cases whose files changed under
-// the same outcome, then cases whose inputs file alone changed, then cases
-// that appeared, each with a line diff of its files, what changed in their
-// reverse maps, and the input lines they come from, and the known gap the
-// change closed, where it closed one. It shows the matrix of each corpus
-// at the second revision, each input with the flaws it states, each known
+// It reads registries, archives and corpus checks' findings files, never Go
+// source, and works from the cases' committed outcomes alone: a case exists at
+// a revision when its outcome file does. It shows each corpus check whose
+// findings changed, and each perturbation's variant whose own gap changed, and
+// ranks the changes: changed outcomes first, then cases that disappeared, then
+// cases whose files changed under the same outcome, then cases whose inputs
+// file alone changed, then cases that appeared, each with a line diff of its
+// files, what changed in their reverse maps, and the input lines they come
+// from, and the known gap the change closed, where it closed one. It shows the
+// matrix of each corpus at the second revision, each input with the flaws it
+// states, and, for a perturbation's variant, the gap that marks it, each known
 // gap on the case it marks, linked to its issue, and each case as the run
 // judges it, as the view does; the descriptions of what the registries and
-// archives declare; and the problems it found, where it doesn't pick. It
-// writes the report as an HTML page, as plain text, or as Markdown for a
-// comment on a pull or merge request.
+// archives declare; and the problems it found, where it doesn't pick. It writes
+// the report as an HTML page, as plain text, or as Markdown for a comment on a
+// pull or merge request.
 //
 // It also builds the model of hypercase view, BuildView: one revision, the
 // working tree or a commit, read through the same loader.
@@ -80,6 +81,9 @@ type Report struct {
 	// Findings are the corpus checks whose findings changed, by package,
 	// then check.
 	Findings []FindingsChange
+	// VariantGaps are the perturbations' variants whose own gap changed,
+	// by input.
+	VariantGaps []VariantGapChange
 	// Changes are the cases that changed, in rank order, and within a rank
 	// by input, then test.
 	Changes []Change
@@ -170,6 +174,66 @@ type Change struct {
 	// ClosedShared records that the gap was a variant/* gap of the base's.
 	Closed       Text
 	ClosedShared bool
+}
+
+// A VariantGapChange is a perturbation's variant whose own gap changed
+// between A and B: one revision alone has the gap, or its text, or how
+// the run judges it, differs. Before and After are the gap at A and at B,
+// each nil where no gap marks the variant there.
+type VariantGapChange struct {
+	Input         string
+	Before, After *VariantGap
+}
+
+// Gap is the gap the change shows: B's, or A's where B has none.
+func (ch VariantGapChange) Gap() *VariantGap {
+	if ch.After == nil {
+		return ch.Before
+	}
+	return ch.After
+}
+
+// Words say how the gap changed, after the gap's label: added, removed,
+// or now, for one at both revisions.
+func (ch VariantGapChange) Words() string {
+	switch {
+	case ch.Before == nil:
+		return ch.After.Label() + " added"
+	case ch.After == nil:
+		return ch.Before.Label() + " removed"
+	}
+	return ch.After.Label() + " now"
+}
+
+// variantGapChanges returns the changes to the gaps that mark
+// perturbations' variants themselves, by input. It compares a gap's text
+// as the archive writes it, and links it as B does.
+func variantGapChanges(a, b *snapshot, links *linker) []VariantGapChange {
+	marked := map[inputKey]bool{}
+	for _, s := range []*snapshot{a, b} {
+		for k, in := range s.inputs {
+			if in.gap != "" {
+				marked[k] = true
+			}
+		}
+	}
+	type judgedGap struct {
+		text               string
+		closed, unrecorded bool
+	}
+	judged := func(s *snapshot, k inputKey) judgedGap {
+		if in := s.inputs[k]; in != nil {
+			return judgedGap{in.gap, in.gapClosed, in.gapUnrecorded}
+		}
+		return judgedGap{}
+	}
+	var out []VariantGapChange
+	for _, k := range slices.SortedFunc(maps.Keys(marked), inputKey.compare) {
+		if judged(a, k) != judged(b, k) {
+			out = append(out, VariantGapChange{Input: k.String(), Before: a.variantGap(k, links), After: b.variantGap(k, links)})
+		}
+	}
+	return out
 }
 
 // A FileChange is one file of a case that changed, by its path under the
@@ -310,6 +374,7 @@ func Build(opts Options) (*Report, error) {
 	flaws := maps.Clone(a.flaws)
 	maps.Copy(flaws, b.flaws)
 	r.Findings = findingsChanges(a, b, links)
+	r.VariantGaps = variantGapChanges(a, b, links)
 	r.Changes = changes(a, b, flaws, links)
 	r.Matrices = matrices(b, r.Changes, flaws, links)
 	r.Corpora, r.Flaws = describe(a, b, links)

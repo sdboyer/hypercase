@@ -872,7 +872,8 @@ fn view_row(
         });
     }
     if !ca.gap.is_empty() {
-        row.gap = text(&ca.gap);
+        (row.gap, row.gap_closed, row.gap_unrecorded) =
+            (text(&ca.gap), ca.gap_closed, ca.gap_unrecorded);
     }
     for test in tests {
         let ck = CaseKey {

@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -354,6 +355,40 @@ func TestFindVariantGap(t *testing.T) {
 	}
 	if got, want := foundOutline(m.Find(Query{Words: []string{"looped"}})), []string{"gap sheet/twice/perturbation/looped/go", "gap sheet/twice/perturbation/looped/go#calc/go", "input sheet/twice/perturbation/looped/go"}; !slices.Equal(got, want) {
 		t.Errorf("Find of looped found\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestFindVariantGapStates: a gap that marks a perturbation's variant is
+// found as its row judges it: a closed gap, which the run fails, where
+// the row says GapClosed, and one the archive doesn't record where it
+// says GapUnrecorded, each no known gap.
+func TestFindVariantGapStates(t *testing.T) {
+	t.Parallel()
+	row := func(name string, closed, unrecorded bool) Row {
+		in := "sheet/twice/perturbation/" + name + "/go"
+		return Row{Input: in, ID: address(in), Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant, Flaws: []Stated{},
+			Gap: Text{{Text: name + " waits on sheets#11."}}, GapClosed: closed, GapUnrecorded: unrecorded}
+	}
+	m := &Model{
+		Root: "sheets",
+		Corpora: []Corpus{{
+			Name: "sheet", Type: "Sheet", Tests: goNames("calc"),
+			Rows: []Row{
+				{Input: "sheet/twice", ID: address("sheet/twice"), Archive: "testdata/sheet/twice.txtar", Kind: Base, Flaws: []Stated{}},
+				row("looped", false, false), row("renamed", false, true), row("upper", true, false),
+			},
+		}},
+	}
+	var got []string
+	for _, g := range m.Find(Query{Words: []string{"sheets#11"}}).Gaps {
+		got = append(got, fmt.Sprintf("%s known %t, fails %t, closed %t, unrecorded %t", g.Address, g.KnownGap, g.Fails, g.Closed, g.Unrecorded))
+	}
+	if want := []string{
+		"sheet/twice/perturbation/looped/go known true, fails false, closed false, unrecorded false",
+		"sheet/twice/perturbation/renamed/go known false, fails false, closed false, unrecorded true",
+		"sheet/twice/perturbation/upper/go known false, fails true, closed true, unrecorded false",
+	}; !slices.Equal(got, want) {
+		t.Errorf("find found the gaps\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

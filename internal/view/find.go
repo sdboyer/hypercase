@@ -38,7 +38,7 @@ type Found struct {
 
 // A FoundGap is a gap, by the case it marks: a known gap, where the run
 // runs the case and judges it failed, or any other case a gap marks; or
-// by the perturbation's variant it marks, a known gap too.
+// by the perturbation's variant it marks.
 type FoundGap struct {
 	// Address is the case's address, Input its row's input and Test its
 	// test's Name; or, for a gap that marks a variant, the variant's
@@ -64,11 +64,14 @@ type FoundGap struct {
 	// KnownGap, Fails, Closed and Misplaced are as Case's fields: the case
 	// is a known gap; the run fails it as it is committed; its test
 	// passed, a closed gap; or it ran nothing, a misplaced gap, which the
-	// run refuses. A gap on a case with no outcome has none of them.
-	KnownGap  bool `json:"knownGap"`
-	Fails     bool `json:"fails"`
-	Closed    bool `json:"closed,omitempty"`
-	Misplaced bool `json:"misplaced,omitempty"`
+	// run refuses. A gap on a case with no outcome has none of them. A gap
+	// that marks a variant is a known gap, or closed, as Row.GapClosed
+	// says, which the run fails, or Unrecorded, as Row.GapUnrecorded says.
+	KnownGap   bool `json:"knownGap"`
+	Fails      bool `json:"fails"`
+	Closed     bool `json:"closed,omitempty"`
+	Misplaced  bool `json:"misplaced,omitempty"`
+	Unrecorded bool `json:"unrecorded,omitempty"`
 }
 
 // A FoundInput is an input: an archive's base, or one of its variants.
@@ -177,7 +180,8 @@ func (m *Model) Find(q Query) Found {
 			if gap := plainText(r.Gap); r.Gap != nil && !asksCases && namesIssue(r.Gap) && holds(append([]string{r.ID.String(), gap}, texts...)) {
 				f.Gaps = append(f.Gaps, FoundGap{
 					Address: r.ID.String(), Input: r.Input, Archive: r.Archive,
-					Codes: []string{}, Gap: gap, Issues: links(r.Gap), Variant: true, KnownGap: true,
+					Codes: []string{}, Gap: gap, Issues: links(r.Gap), Variant: true,
+					KnownGap: !r.GapClosed && !r.GapUnrecorded, Fails: r.GapClosed, Closed: r.GapClosed, Unrecorded: r.GapUnrecorded,
 				})
 			}
 			for _, c := range r.Cases {

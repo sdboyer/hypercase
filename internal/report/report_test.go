@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -107,6 +108,81 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 		t.Fatalf("at %s: %v", name, s.problems)
 	}
 	return s
+}
+
+// TestReportVariantGap: a change that adds a gap marking a perturbation's
+// variant itself, and changes nothing else, shows it: the text, under its
+// heading, as a known gap added, with its text; the Markdown, in its
+// state's count and in its details; and the HTML page, among the changes
+// and on the variant's row of the matrix. A change that removes it shows
+// it removed, with its text at A.
+func TestReportVariantGap(t *testing.T) {
+	reg := &registry.Registry{
+		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
+		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Perturbations: []registry.Perturbation{
+			{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
+		}}},
+	}
+	const without = "A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/in/sheet/A1 --\n=A1\n"
+	const with = without + "-- gaps --\nperturbation/looped/go * looped should make a cycle of two. Waits on sheets#4.\n"
+	at := func(name, x string) *snapshot {
+		t.Helper()
+		tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}
+		s, err := load(command, true, Rev{Name: name, Commit: name + "0000000000"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.problems) > 0 {
+			t.Fatalf("at %s: %v", name, s.problems)
+		}
+		return s
+	}
+	report := func(a, b *snapshot) *Report {
+		links := b.linker()
+		r := &Report{A: a.rev, B: b.rev, Root: "."}
+		r.VariantGaps = variantGapChanges(a, b, links)
+		r.Changes = changes(a, b, b.flaws, links)
+		r.Matrices = matrices(b, r.Changes, b.flaws, links)
+		return r
+	}
+	const looped = "sheet/x/perturbation/looped/go"
+	added := report(at("a", without), at("b", with))
+	var text, md, page strings.Builder
+	if err := added.WriteText(&text); err != nil {
+		t.Fatal(err)
+	}
+	if want := "variants' gaps changed\n  " + looped + ": known gap added: looped should make a cycle of two. Waits on sheets#4.\n"; text.String() != want {
+		t.Errorf("the text is\n%s\nwant\n%s", text.String(), want)
+	}
+	if err := added.WriteMarkdown(&md, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"0 cases fail · 0 cases changed · 1 variant's gap changed\n",
+		"<details><summary>1 variant's gap changed</summary>\n\n- `" + looped + "`: known gap added: looped should make a cycle of two\\. Waits on [sheets\\#4](<https://example.com/sheets/issues/4>)\\.\n",
+	} {
+		if !strings.Contains(md.String(), want) {
+			t.Errorf("the Markdown lacks\n%s\nin\n%s", want, md.String())
+		}
+	}
+	if err := added.WriteHTML(&page); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<div class="line"><span class="input">` + looped + `</span></div>` + "\n" + `<p class="gap"><span class="badge">known gap added</span> looped should make a cycle of two.`,
+		`<span class="input">` + looped + `</span><div class="gap"><span class="badge">known gap</span> looped should make a cycle of two.`,
+	} {
+		if !strings.Contains(page.String(), want) {
+			t.Errorf("the page lacks\n%s", want)
+		}
+	}
+	text.Reset()
+	if err := report(at("a", with), at("b", without)).WriteText(&text); err != nil {
+		t.Fatal(err)
+	}
+	if want := "variants' gaps changed\n  " + looped + ": known gap removed: looped should make a cycle of two. Waits on sheets#4.\n"; text.String() != want {
+		t.Errorf("where the gap goes, the text is\n%s\nwant\n%s", text.String(), want)
+	}
 }
 
 // TestDescribeOutputsOfOnePattern: a test's output declarations come by

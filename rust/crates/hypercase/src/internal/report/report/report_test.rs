@@ -4,8 +4,12 @@
 use std::collections::BTreeMap;
 
 use super::super::load::{CaseKey, InputKey, Snapshot, declare, load};
-use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
-use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
+use super::super::{
+    DEFAULT_MAX_BYTES, Inputs, Map, MarkdownOptions, Segment, Text, describe, matrices, new_linker,
+};
+use super::{
+    COMMAND, Change, FileChange, Located, Rank, Report, Rev, changes, variant_gap_changes,
+};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{
@@ -215,6 +219,127 @@ fn m_sheet() -> TypeName {
         spelling: "m.Sheet".to_owned(),
         path: "example.com/m.Sheet".to_owned(),
     }
+}
+
+/// Go: TestReportVariantGap. A change that adds a gap marking a
+/// perturbation's variant itself, and changes nothing else, shows it: the
+/// text, under its heading, as a known gap added, with its text; the
+/// Markdown, in its state's count and in its details; and the HTML page,
+/// among the changes and on the variant's row of the matrix. A change that
+/// removes it shows it removed, with its text at A.
+#[test]
+fn test_report_variant_gap() {
+    let reg = Registry {
+        issue_links: vec![IssueLink {
+            pattern: r"sheets#(\d+)".to_owned(),
+            url: "https://example.com/sheets/issues/$1".to_owned(),
+        }],
+        types: vec![Type {
+            dir: "sheet".to_owned(),
+            description: "A sheet.".to_owned(),
+            perturbations: vec![registry::Perturbation {
+                name: "looped".to_owned(),
+                description: "Puts A1 on a cycle.".to_owned(),
+                owned: true,
+                ..registry::Perturbation::default()
+            }],
+            ..Type::default()
+        }],
+        ..Registry::default()
+    };
+    const WITHOUT: &str =
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/in/sheet/A1 --\n=A1\n";
+    let with = format!(
+        "{WITHOUT}-- gaps --\nperturbation/looped/go * looped should make a cycle of two. Waits on sheets#4.\n"
+    );
+    let at = |name: &str, x: &str| {
+        let tree = View::new(BTreeMap::from([(
+            "testdata/sheet/x.txtar".to_owned(),
+            x.as_bytes().to_vec(),
+        )]));
+        let rev = Rev {
+            name: name.to_owned(),
+            commit: format!("{name}0000000000"),
+        };
+        let s = load(
+            COMMAND,
+            true,
+            &rev,
+            &tree,
+            &Located::at_workspace_root(),
+            declare(vec![(".", reg.clone())]),
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
+        assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
+        s
+    };
+    let report = |a: Snapshot, mut b: Snapshot| {
+        let links = b.linker();
+        let mut r = Report {
+            a: a.rev.clone(),
+            b: b.rev.clone(),
+            root: b".".to_vec(),
+            ..Report::default()
+        };
+        r.variant_gaps = variant_gap_changes(&a, &b, &links);
+        r.changes = changes(&a, &b, &b.flaws, &links);
+        r.matrices = matrices(&b, &r.changes, &b.flaws, &links);
+        r
+    };
+    const LOOPED: &str = "sheet/x/perturbation/looped/go";
+    let added = report(at("a", WITHOUT), at("b", &with));
+    let mut text = Vec::new();
+    added.write_text(&mut text).expect("the text");
+    assert_eq!(
+        String::from_utf8_lossy(&text),
+        format!(
+            "variants' gaps changed\n  {LOOPED}: known gap added: looped should make a cycle of two. Waits on sheets#4.\n"
+        ),
+        "the text"
+    );
+    let mut md = Vec::new();
+    added
+        .write_markdown(
+            &mut md,
+            &MarkdownOptions {
+                max_bytes: DEFAULT_MAX_BYTES,
+                ..MarkdownOptions::default()
+            },
+        )
+        .expect("the Markdown");
+    let md = String::from_utf8_lossy(&md);
+    for want in [
+        "0 cases fail · 0 cases changed · 1 variant's gap changed\n".to_owned(),
+        format!(
+            "<details><summary>1 variant's gap changed</summary>\n\n- `{LOOPED}`: known gap added: looped should make a cycle of two\\. Waits on [sheets\\#4](<https://example.com/sheets/issues/4>)\\.\n"
+        ),
+    ] {
+        assert!(md.contains(&want), "the Markdown lacks\n{want}\nin\n{md}");
+    }
+    let mut page = Vec::new();
+    added.write_html(&mut page).expect("the page");
+    let page = String::from_utf8_lossy(&page);
+    for want in [
+        format!(
+            "<div class=\"line\"><span class=\"input\">{LOOPED}</span></div>\n<p class=\"gap\"><span class=\"badge\">known gap added</span> looped should make a cycle of two."
+        ),
+        format!(
+            "<span class=\"input\">{LOOPED}</span><div class=\"gap\"><span class=\"badge\">known gap</span> looped should make a cycle of two."
+        ),
+    ] {
+        assert!(page.contains(&want), "the page lacks\n{want}");
+    }
+    let mut text = Vec::new();
+    report(at("a", &with), at("b", WITHOUT))
+        .write_text(&mut text)
+        .expect("the text");
+    assert_eq!(
+        String::from_utf8_lossy(&text),
+        format!(
+            "variants' gaps changed\n  {LOOPED}: known gap removed: looped should make a cycle of two. Waits on sheets#4.\n"
+        ),
+        "where the gap goes, the text"
+    );
 }
 
 /// Go: TestDescribeOutputsOfOnePattern. A test's output declarations come
