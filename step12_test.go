@@ -3,7 +3,9 @@ package hypercase_test
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -663,10 +665,11 @@ func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.S
 // TestHypothesisOtherLanguageVariants: a hypothesis is evaluated on the
 // cases of its own language's tests, and only those. The other language's
 // harness r lists looped over testdata/cells/ too, and runs list over it,
-// so twice has the other language's looped variant and its cases, which
-// this language's run never runs. circular, whose predicate classifies
-// the inputs of its own language's cases, is evaluated still, and its
-// findings are as they were.
+// so each archive has the other language's looped variant, the same as
+// this language's, and twice has list's cases, which this language's run
+// never runs. circular, whose predicate classifies the inputs of its own
+// language's cases, is evaluated still, and its findings are as they
+// were.
 func TestHypothesisOtherLanguageVariants(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
@@ -683,9 +686,29 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it")
 	list, looped := archive.NewTestID("list", otherLang), archive.PerturbationID("looped", otherLang)
-	s.edit(twiceSheet, "sections the other language's hypercase writes: its looped variant, and list's outcomes on the base and on the variant", func(a *archive.Archive) {
-		set(looped.In("c/A1").String(), "3\n")(a)
-		set(looped.In("c/B1").String(), "=B1\n")(a)
+	entries, err := os.ReadDir(s.path("testdata/cells"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		s.edit(path.Join("testdata/cells", e.Name()), "the other language's looped variant, as this language's looped makes it", func(a *archive.Archive) {
+			for _, sec := range a.Sections {
+				m, err := archive.ParseMember(sec.Name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				switch {
+				case m.Input() != archive.PerturbationID("looped", lang.Go):
+				case m.Top() == archive.In:
+					a.Sections = append(a.Sections, archive.Section{Name: looped.In(m.Path()).String(), Data: sec.Data})
+				case m.Top() == archive.Delete || m.Top() == archive.Declined:
+					a.Sections = append(a.Sections, archive.Section{Name: looped.Section(m.Top()).String(), Data: sec.Data})
+				}
+			}
+			*a = *a.Place()
+		})
+	}
+	s.edit(twiceSheet, "list's outcomes on the base and on the other language's looped variant", func(a *archive.Archive) {
 		set(archive.InputID{}.Out(list, archive.OutcomeFile).String(), "passed\n")(a)
 		set(looped.Out(list, archive.OutcomeFile).String(), "passed\n")(a)
 		*a = *a.Place()

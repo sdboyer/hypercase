@@ -1,11 +1,14 @@
 # hypercase in Rust
 
 A Rust implementation of hypercase, ported from the Go implementation at
-commit `38d7609`, and being caught up with the Go implementation in this
-repository. The parts of catching up, below, say what Go does that Rust
-doesn't do yet. Rust's registries are format 21, as Go's are. Where the
-two read the same corpus, they are meant to write the same bytes: the same
-registries, records, archives, transcripts and reports.
+commit `38d7609`, and caught up with the Go implementation in this
+repository: no test waits on code not yet ported. Every line of
+`pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
+case that Rust's types make impossible to write, or that they write
+differently (see "Tests that can't pass"). Rust's registries are format
+21, as Go's are. Where the two read the same corpus, they are meant to
+write the same bytes: the same registries, records, archives, transcripts
+and reports.
 
 ## Layout
 
@@ -19,7 +22,8 @@ crates are under `rust/`:
   `strip` and `view`.
 - `crates/hypercase-selftest`: hypercase's self-tests. They run the Go
   implementation's test fixtures and compare each run with the transcript
-  of the same test's run in Go.
+  of the same test's run in Go. Its `corpus` test target runs Rust's
+  suites over hypercase's own corpus (below).
 - `crates/jenny`: the code generators, and the file-system interface,
   error type and quoting that hypercase shares with them.
 - `crates/hypercase/walkthrough/sheets`: the sheets toy, the walkthrough's
@@ -43,6 +47,29 @@ writes after a test's name, `rust` where Go's writes `go`, the rewrite
 table of `hypercase-selftest` changes the text of Go's transcripts,
 fixtures and toy goldens before the comparison. Its `rewrite_table` test
 checks that each rule applies where it says it does.
+
+## hypercase's own corpus
+
+hypercase's own corpus is the workspace-root corpus, `testdata/<corpus>/` at
+the repository's root, which Go's root package runs too. The `corpus` test
+target of `hypercase-selftest` registers the suites `names`, over
+`testdata/names/`, and `listing`, over `testdata/listings/`, with the
+root-package check, which it registers from its crate by naming the
+workspace root as its corpus root, `hypercase::root(".")`. The suites
+`packages` and `corpus-roots` are Go's alone: they test how Go finds its
+modules and packages.
+
+A test of one name is one test in both languages, so `names` and `listing`
+describe themselves, their outputs and their corpus types as Go's do, and
+each of their cases commits the same files in both. The root-package check
+of each language's normal run fails where they differ, but for a case a
+gap marks in either language. Rust's update writes Rust's files, its
+cases' `out/names/rust/` and `out/listing/rust/` sections and its
+registry, `testdata/hypercase/rust/rust~crates~hypercase-selftest.json`:
+
+```
+HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace
+```
 
 ## Running the tests
 
@@ -114,19 +141,16 @@ HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test --workspace
 HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test -p hypercase-selftest --test replayed -- --ignored
 ```
 
-Go is ahead of the port, so some tests wait on the part of catching up
-that makes them pass, and some transcripts on the part that ports their
-tests. A line of `pending.txt` or `unreplayed.txt` gives that part as its
-reason, and a test outside the self-tests is ignored with the reason
+Where Go is ahead of the port, a test waits on the part of catching up
+that makes it pass, and a transcript on the part that ports its test. A
+line of `pending.txt` or `unreplayed.txt` gives that part as its reason,
+and a test outside the self-tests is ignored with the reason
 `catch-up: <part>`. A test that waits on more than one part gives one of
 them, and once that part is ported, the next. A golden of Go's sheets toy
-that the Rust toy doesn't match yet is listed in `WAITING`, in the
+that the Rust toy doesn't match is listed in `WAITING`, in the
 `walkthrough_goldens` test of `hypercase-selftest`, with the part it waits
 on, and that test fails on a listed golden that the toy matches or that
-Go's toy no longer has, so that its line is removed. The parts are:
-
-- `C18`: hypercase's own corpus, Go and Rust in one corpus root
-  (hypercase#212).
+Go's toy no longer has, so that its line is removed.
 
 ## Matching Go's output
 

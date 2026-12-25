@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
@@ -120,25 +122,38 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		}
 		t.Errorf("%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.", rel)
 	}
+	order := map[registry.Reg]int{} // each registry's place in the registries' order
+	for i, g := range d.Regs {
+		order[g] = i
+	}
 	for _, c := range d.Corpora {
 		// The tests packages own over the corpus, the file converters
 		// among them, what the registries say of the file converters over
 		// it, as strip reads them, to say which gaps keep it from removing
-		// a section, and the variants of its perturbations.
+		// a section, and the variants of its perturbations. langs are the
+		// tests of each name, each in its language, and perturbations the
+		// perturbations of each name, each in its language, in the order of
+		// their owners' registries.
 		tests, products := map[archive.TestID]bool{}, map[archive.TestID]bool{}
+		langs := map[string][]*registry.Test{}
 		for _, o := range d.Owned(c.Dir) {
 			tests[o.ID] = true
 			if o.Converter != nil && o.Converter.File {
 				products[o.ID] = true
 			}
+			langs[o.ID.Name()] = append(langs[o.ID.Name()], o)
+		}
+		for _, ts := range langs {
+			slices.SortStableFunc(ts, func(a, b *registry.Test) int { return cmp.Compare(order[*a.Owner], order[*b.Owner]) })
 		}
 		variants := map[archive.InputID]bool{}
 		for _, tr := range c.Perturbations {
 			variants[tr.ID] = true
 		}
+		perturbations := d.PerturbationLangs(&c)
 		fileConverters := d.FileConverters(c.Dir)
 		for _, in := range archives[c.Dir] {
-			r.checkArchive(t, r.underRoot(in.Path), c.Dir, tests, products, fileConverters, variants, d)
+			r.checkArchive(t, r.underRoot(in.Path), c.Dir, in.Name, tests, products, fileConverters, variants, langs, perturbations, d)
 		}
 	}
 }
@@ -206,15 +221,18 @@ func reversed(s []string) []string {
 	return out
 }
 
-// checkArchive reports the problems of one archive as a whole. tests are
-// the tests packages own over its corpus, each in the language of the
-// registry that records it, products the file converters among them,
-// fileConverters what the registries say of the tests over it as strip
-// reads them (see [registry.Declared.FileConverters]), variants the
-// variants of its corpus type's perturbations, one per perturbation in the
-// language of each registry that lists it, and d the corpus root's
-// registries, whose flaws and properties the archive may state.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileConverters map[archive.TestID]bool, variants map[archive.InputID]bool, d *registry.Declared) {
+// checkArchive reports the problems of one archive as a whole, at p, of
+// the given name in the corpus. tests are the tests packages own over its
+// corpus, each in the language of the registry that records it, products
+// the file converters among them, fileConverters what the registries say
+// of the tests over it as strip reads them (see
+// [registry.Declared.FileConverters]), variants the variants of its corpus
+// type's perturbations, one per perturbation in the language of each
+// registry that lists it, langs the tests of each name and perturbations
+// the perturbations of each name, as compareLangs takes them, and d the
+// corpus root's registries, whose flaws and properties the archive may
+// state.
+func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, products, fileConverters map[archive.TestID]bool, variants map[archive.InputID]bool, langs map[string][]*registry.Test, perturbations map[string][]registry.CorpusPerturbation, d *registry.Declared) {
 	t.Helper()
 	rel := r.rel(p)
 	data, err := os.ReadFile(p)
@@ -298,6 +316,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	// the tests over the corpus.
 	kept := map[claim][]string{}
 	marks := cases.Marks(a)
+	r.compareLangs(t, rel, a, corpus, name, langs, perturbations, products, marks)
 	keep := func(c claim, m archive.Member) {
 		if l, ok := stripKeeps(marks, m, fileConverters); ok && !slices.Contains(kept[c], l) {
 			kept[c] = append(kept[c], l)
@@ -345,6 +364,179 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
 		}
 		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
+	}
+}
+
+// compareLangs fails where two languages commit different files, in the
+// archive a, at rel, of the given name in the corpus, for what is one in
+// every language. A test of one name is one test, so each of its cases
+// commits the same files in every language, its outcome, its inputs file,
+// its declared outputs and a file converter's product among them. A
+// perturbation of one name is one perturbation, so it makes the same
+// variant of each input in every language, its in/ tree and its delete
+// section alike, or declines it alike, with the same reason. langs are the
+// tests over the archive's corpus of each name, each in its language, in
+// the order of their owners' registries, perturbations the corpus type's
+// perturbations of each name, in the order of their owners' registries,
+// products the file converters among the tests, and marks the cases the
+// archive's gaps mark.
+//
+// It compares a test's cases on the base and on each hand-written variant,
+// every language's on that input, and on each variant of a perturbation
+// that two languages run, each language's on the variant its own
+// perturbation makes. It compares each language's case with the first
+// language's that commits files, file by file, and reports a file one of
+// them commits and the other doesn't. A case that commits no file isn't
+// compared, as one whose language's update hasn't written it yet, which
+// that language's normal run reports. Nor is a case a gap marks in any
+// language, since the gap says that language's files are wrong.
+//
+// It compares each language's variant of a perturbation with the first
+// language's that commits sections, section by section, and reports a section
+// one of them commits and the other doesn't, so a variant one language makes
+// and another declines differs. A variant that commits no section isn't
+// compared, as one whose language's update hasn't written it yet, which that
+// language's normal run reports. No gap marks a variant, so it compares every
+// other variant. It runs in normal runs only, as the root-package check does,
+// so an update, which writes only its own language's files, never fails on it.
+func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corpus, name string, langs map[string][]*registry.Test, perturbations map[string][]registry.CorpusPerturbation, products map[archive.TestID]bool, marks map[cases.Case]cases.Mark) {
+	t.Helper()
+	// A file is a case's out/<test>/<lang>/<path>, or its
+	// via/<test>/<lang>/<path>, by its top and its path; or a variant's
+	// in/<path>, by its top and its path, or its delete or declined
+	// section, by its top.
+	type file struct{ top, path string }
+	// A side is one language's files: a case's, of its input and test, or
+	// a variant's, of its input and the zero test, and reg is the registry
+	// whose update writes them.
+	type side struct {
+		in    archive.InputID
+		test  archive.TestID
+		lang  string
+		reg   registry.Reg
+		files map[file][]byte
+	}
+	section := func(x side, f file) string {
+		switch f.top {
+		case archive.Out:
+			return x.in.Out(x.test, f.path).String()
+		case archive.Via:
+			return x.in.Via(x.test, f.path).String()
+		case archive.In:
+			return x.in.In(f.path).String()
+		}
+		return x.in.Section(f.top).String()
+	}
+	addr := func(x side) archive.CaseID { return archive.NewCaseID(corpus, name, x.in, x.test) }
+	// differ says how y's files differ from x's, a line for each file
+	// one of them commits and the other doesn't, and a diff for each both
+	// commit whose bytes differ.
+	differ := func(x, y side) []string {
+		keys := slices.Collect(maps.Keys(x.files))
+		for k := range y.files {
+			if _, ok := x.files[k]; !ok {
+				keys = append(keys, k)
+			}
+		}
+		slices.SortFunc(keys, func(a, b file) int { return cmp.Or(strings.Compare(a.top, b.top), strings.Compare(a.path, b.path)) })
+		var lines []string
+		for _, k := range keys {
+			xs, ys := section(x, k), section(y, k)
+			xd, xok := x.files[k]
+			yd, yok := y.files[k]
+			switch {
+			case !yok:
+				lines = append(lines, fmt.Sprintf("%s is committed, and %s isn't.", xs, ys))
+			case !xok:
+				lines = append(lines, fmt.Sprintf("%s is committed, and %s isn't.", ys, xs))
+			case !bytes.Equal(xd, yd):
+				lines = append(lines, fmt.Sprintf("%s and %s differ (-%s +%s):\n%s", xs, ys, x.lang, y.lang, strings.TrimSuffix(diff.Lines(xd, yd), "\n")))
+			}
+		}
+		return lines
+	}
+	// compareCases compares the cases of each test that two languages
+	// run, each language's on the input inputOf gives for it, if any.
+	compareCases := func(inputOf func(lang string) (archive.InputID, bool)) {
+		for _, test := range slices.Sorted(maps.Keys(langs)) {
+			var each []side
+			marked := false
+			for _, c := range langs[test] {
+				in, ok := inputOf(c.ID.Lang())
+				if !ok {
+					continue
+				}
+				if _, ok := marks[cases.Case{Input: in, Test: c.ID}]; ok {
+					marked = true
+					break
+				}
+				files := map[file][]byte{}
+				for p, data := range committedUnder(a, in.OutDir(c.ID)) {
+					files[file{archive.Out, p}] = data
+				}
+				if products[c.ID] {
+					for p, data := range committedUnder(a, in.ViaDir(c.ID)) {
+						files[file{archive.Via, p}] = data
+					}
+				}
+				if len(files) > 0 {
+					each = append(each, side{in, c.ID, c.ID.Lang(), *c.Owner, files})
+				}
+			}
+			if marked || len(each) < 2 {
+				continue
+			}
+			for _, o := range each[1:] {
+				if lines := differ(each[0], o); len(lines) > 0 {
+					t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
+						rel, addr(each[0]), addr(o), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, o.lang, o.reg.Registry.Update)
+				}
+			}
+		}
+	}
+	every := func(in archive.InputID) func(string) (archive.InputID, bool) {
+		return func(string) (archive.InputID, bool) { return in, true }
+	}
+	compareCases(every(archive.InputID{}))
+	for _, v := range a.Variants() {
+		if v.ID.Kind() == archive.Variant {
+			compareCases(every(v.ID))
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(perturbations)) {
+		ps := perturbations[p]
+		if len(ps) < 2 {
+			continue
+		}
+		var each []side
+		for _, q := range ps {
+			if len(committedUnder(a, q.ID.Prefix())) == 0 {
+				continue
+			}
+			files := map[file][]byte{}
+			for at, data := range committedUnder(a, q.ID.InDir()) {
+				files[file{archive.In, at}] = data
+			}
+			for _, top := range []string{archive.Delete, archive.Declined} {
+				if data, ok := a.Section(q.ID.Section(top).String()); ok {
+					files[file{top, ""}] = data
+				}
+			}
+			each = append(each, side{q.ID, archive.TestID{}, q.ID.Lang(), q.Owner, files})
+		}
+		for i := 1; i < len(each); i++ {
+			if lines := differ(each[0], each[i]); len(lines) > 0 {
+				t.Errorf("%s: %s and %s are different variants.\n%s\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: %s's is %s, and %s's is %s.",
+					rel, addr(each[0]), addr(each[i]), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, each[i].lang, each[i].reg.Registry.Update)
+			}
+		}
+		compareCases(func(lang string) (archive.InputID, bool) {
+			i := slices.IndexFunc(ps, func(q registry.CorpusPerturbation) bool { return q.ID.Lang() == lang })
+			if i < 0 {
+				return archive.InputID{}, false
+			}
+			return ps[i].ID, true
+		})
 	}
 }
 

@@ -800,10 +800,10 @@ fn test_view_cross_checks_by_language() {
 }
 
 /// Go: TestViewPerturbationsByLanguage. Where the registries of two
-/// languages list a perturbation of one name, each with its own
-/// description and owner, the model has the perturbation of each, and
-/// writes each with its language, so a page finds the perturbation of a
-/// variant by its name and language. Each variant of the input that a
+/// languages list a perturbation of one name, alike but for its owner, the
+/// model has the perturbation of each, and writes each with its language
+/// and owner, so a page finds the perturbation of a variant by its name
+/// and language. Each variant of the input that a
 /// perturbation of the name made, the Go one here, or would make, the Rust
 /// one, has its perturbation's language.
 #[test]
@@ -824,7 +824,7 @@ fn test_view_perturbations_by_language() {
     };
     let d = declare_regs(vec![
         reg_at(LANG.go, ".", reg("Puts A1 on a cycle.")),
-        reg_at(LANG.rust, "sheets", reg("Makes A1 refer to itself.")),
+        reg_at(LANG.rust, "sheets", reg("Puts A1 on a cycle.")),
     ]);
     let looped = InputId::perturbation("looped", LANG.go);
     let archive = format!(
@@ -851,7 +851,7 @@ fn test_view_perturbations_by_language() {
         format!(
             "[{},{}]",
             one(LANG.go, "Puts A1 on a cycle.", "."),
-            one(LANG.rust, "Makes A1 refer to itself.", "sheets")
+            one(LANG.rust, "Puts A1 on a cycle.", "sheets")
         ),
         "the model writes the perturbations"
     );

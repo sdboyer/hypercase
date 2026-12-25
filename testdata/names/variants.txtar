@@ -112,3 +112,86 @@ passed
   refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
 "variant/cycle/out"
   refused: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>
+-- out/names/rust/inputs --
+sections.txt
+  all inputs
+-- out/names/rust/outcome --
+passed
+-- out/names/rust/sections.txt --
+"variant/cycle/about"
+  input: the variant cycle
+  top: about
+  hand-written
+"variant/cycle/delete"
+  input: the variant cycle
+  top: delete
+  hand-written
+"variant/cycle/in/sheet/B1"
+  input: the variant cycle
+  top: in
+  path: sheet/B1
+  hand-written
+"variant/cycle/out/calc/go/stdout.txt"
+  input: the variant cycle
+  top: out
+  test: calc
+  lang: go
+  path: stdout.txt
+  update-written
+"variant/cycle/via/parse/go/sheet/B1"
+  input: the variant cycle
+  top: via
+  test: parse
+  lang: go
+  path: sheet/B1
+  update-written
+"variant/cycle/flaws"
+  input: the variant cycle
+  top: flaws
+  hand-written
+"variant/cycle/properties"
+  input: the variant cycle
+  top: properties
+  hand-written
+"variant/cycle/gaps"
+  input: the variant cycle
+  top: gaps
+  hand-written
+"variant"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/"
+  refused: the name is not a valid slash path
+"variant/cycle"
+  refused: a variant's section belongs under its name, as variant/<name>/<section>
+"variant/Cycle/about"
+  refused: the variant's name, "Cycle", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/two words/about"
+  refused: the variant's name, "two words", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/cycle/go/about"
+  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+"variant/cycle/declined"
+  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+"variant/cycle/variant/x/about"
+  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+"variant/cycle/about/x"
+  refused: about is one section, with nothing below it
+"variant/cycle/delete/x"
+  refused: delete is one section, with nothing below it
+"variant/cycle/in/B1"
+  refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
+"variant/cycle/in/params/x"
+  refused: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
+"variant/cycle/out/calc"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>
+"variant/cycle/out/calc/go"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>
+"variant/cycle/via/parse"
+  refused: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>
+"variant/cycle/via/parse/go"
+  refused: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>
+"variant/cycle/via/parse/go/B1"
+  refused: a product's file belongs in a tree, as variant/cycle/via/parse/go/<tree>/<file>
+"variant/cycle/in"
+  refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
+"variant/cycle/out"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>

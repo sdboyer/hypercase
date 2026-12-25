@@ -679,11 +679,10 @@ fn test_declare_relates() {
     tr.dot.converters[0].product = a.clone();
     tr.a.converters[0].product = a;
     tr.dot.converters.push(converter("reparse", go_sheet(), b));
-    tr.r.converters.push(converter(
-        "parse",
-        rust_grid(),
-        type_name("m::Parsed", "m::Parsed"),
-    ));
+    let mut parse = converter("parse", rust_grid(), type_name("m::Parsed", "m::Parsed"));
+    parse.description = own("Parses.");
+    parse.outputs = tr.dot.converters[0].outputs.clone();
+    tr.r.converters.push(parse);
     let d = tr.declared().unwrap_or_else(|f| panic!("{f:?}"));
     for (test, want) in [
         (
@@ -732,7 +731,7 @@ fn test_declare_raw_inputs() {
             corpora: strs(corpora),
             paths: corpora.iter().flat_map(|c| from(c)).collect(),
             probe: Some(false),
-            outputs: Vec::new(),
+            outputs: tr.z.suites[0].outputs.clone(),
             classifier: None,
         });
         let d = tr
@@ -770,7 +769,7 @@ fn test_declare_one_harness() {
         corpora: strs(&["loose"]),
         paths: from("loose"),
         probe: Some(false),
-        outputs: Vec::new(),
+        outputs: tr.z.suites[0].outputs.clone(),
         classifier: None,
     };
     tr.dot.suites.push(Suite {
@@ -835,6 +834,11 @@ const GO_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's to
 /// The updates of the tree's Go and Rust registries, as a fix names them.
 /// Go: bothRun.
 const BOTH_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
+
+/// The end of the disagreement of a test that two languages declare
+/// otherwise, before the updates it names. Go: declaredAlike, in
+/// TestDeclareDisagreements.
+const DECLARED_ALIKE: &str = "A test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.\nDeclare the test alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: ";
 
 /// TestUnchecked: a language whose registries over the corpus root record
 /// no root-package check is unchecked, whatever other languages' record,
@@ -1060,11 +1064,14 @@ fn test_declare_disagreements() {
         DisagreementCase {
             name: "a chain through a converter's product",
             edit: |tr| {
-                tr.r.converters = vec![converter(
+                let mut parse = converter(
                     "parse",
                     type_name("m::Text", "m::Text"),
                     type_name("m::Grid", "m::Grid"),
-                )];
+                );
+                parse.description = own("Parses.");
+                parse.outputs = tr.dot.converters[0].outputs.clone();
+                tr.r.converters = vec![parse];
             },
             want: vec![own(
                 "names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the converter parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the converter parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
@@ -1078,6 +1085,7 @@ fn test_declare_disagreements() {
             edit: |tr| {
                 let mut tally = tr.r.suites[0].clone();
                 tally.name = own("tally");
+                tally.description = own("Tallies.");
                 tr.r.suites.push(tally);
             },
             want: vec![own(
@@ -1093,6 +1101,7 @@ fn test_declare_disagreements() {
                 tr.z.suites[0].paths.extend(from("more"));
                 let mut tally = tr.r.suites[0].clone();
                 tally.name = own("tally");
+                tally.description = own("Tallies.");
                 tr.r.suites.push(tally);
             },
             want: vec![own(
@@ -1156,6 +1165,110 @@ fn test_declare_disagreements() {
             },
             want: vec![format!(
                 "the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's descriptions in two languages",
+            edit: |tr| tr.r.suites[0].description = own("Runs Rust's calc."),
+            want: vec![format!(
+                "the test calc is declared otherwise in different languages, in description:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's outputs in two languages",
+            edit: |tr| {
+                tr.r.suites[0].outputs = vec![Output {
+                    pattern: own("stdout.txt"),
+                    description: own("What Rust's calc prints."),
+                    inputs: own(INPUTS_ALL),
+                }]
+            },
+            want: vec![format!(
+                "the test calc is declared otherwise in different languages, in outputs:\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: stdout.txt \"What Rust's calc prints.\" (inputs: all)\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's description and outputs in two languages",
+            edit: |tr| {
+                tr.r.suites[0].description = own("Runs Rust's calc.");
+                tr.r.suites[0].outputs = Vec::new();
+            },
+            want: vec![format!(
+                "the test calc is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a converter's description and outputs in two languages",
+            edit: |tr| {
+                let mut parse = converter(
+                    "parse",
+                    type_name("m::Grid", "m::Grid"),
+                    type_name("m::Graph", "m::Graph"),
+                );
+                parse.description = own("Parses in Rust.");
+                tr.r.converters = vec![parse];
+            },
+            want: vec![format!(
+                "the test parse is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Parses.\"\n    ./r in rust: \"Parses in Rust.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a file converter's product files in two languages",
+            edit: |tr| {
+                let mut import = converter(
+                    "import",
+                    type_name("m::CSV", "m::CSV"),
+                    type_name("m::Grid", "m::Grid"),
+                );
+                import.description = own("Imports a CSV.");
+                import.file = true;
+                import.outputs = tr.ab.converters[0].outputs.clone();
+                tr.r.converters = vec![import];
+            },
+            want: vec![format!(
+                "the test import is declared otherwise in different languages, in productFiles:\n  productFiles:\n    ./a and ./a-b in go: sheet/* \"A cell.\" (inputs: func)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a perturbation's gives in two languages",
+            edit: |tr| {
+                tr.r.types.push(Type {
+                    dir: own("sheet"),
+                    description: own("A sheet."),
+                    r#type: type_name("m::Grid", "m::Grid"),
+                    perturbations: vec![Perturbation {
+                        name: own("upper"),
+                        description: own("Uppercases."),
+                        gives: strs(&["circular"]),
+                        keeps: strs(&["circular"]),
+                        probe: true,
+                        owned: true,
+                    }],
+                })
+            },
+            want: vec![own(
+                "the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in gives:\n  gives:\n    . in go: none\n    ./r in rust: circular\nA perturbation of one name is one perturbation",
+            )],
+        },
+        DisagreementCase {
+            name: "a perturbation's description and flaws in two languages",
+            edit: |tr| {
+                tr.r.types.push(Type {
+                    dir: own("sheet"),
+                    description: own("A sheet."),
+                    r#type: type_name("m::Grid", "m::Grid"),
+                    perturbations: vec![Perturbation {
+                        name: own("upper"),
+                        description: own("Uppercases in Rust."),
+                        gives: Vec::new(),
+                        keeps: Vec::new(),
+                        probe: true,
+                        owned: true,
+                    }],
+                })
+            },
+            want: vec![format!(
+                "the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in description and keeps:\n  description:\n    . in go: \"Uppercases.\"\n    ./r in rust: \"Uppercases in Rust.\"\n  keeps:\n    . in go: circular\n    ./r in rust: none\nA perturbation of one name is one perturbation, which each language runs, so every language declares it alike: its description, and the flaws it gives and keeps.\nDeclare the perturbation alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {

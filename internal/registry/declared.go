@@ -214,6 +214,15 @@ func (t *Test) Kind() string {
 	return "converter"
 }
 
+// Description is the test's description: its suite's, or its
+// converter's.
+func (t *Test) Description() string {
+	if t.Suite != nil {
+		return t.Suite.Description
+	}
+	return t.Converter.Description
+}
+
 // Corpora returns the corpora the test runs over: its owner's entry's, or,
 // for a converter that packages only use, every user's, sorted, each once.
 func (t *Test) Corpora() []string {
@@ -431,6 +440,12 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that each type of a language, by its path, has one spelling;
 //   - that a test of one name in more than one language is a suite in
 //     each or a converter in each;
+//   - that a test of one name in more than one language, a suite in each
+//     or a converter in each, is declared alike in every language: its
+//     description and its output declarations;
+//   - that a perturbation of one name over one corpus directory in more
+//     than one language is declared alike in every language: its
+//     description and the flaws it gives and keeps;
 //   - that the names the project gives relate at most one type of each
 //     language, as relateTypes relates them.
 func Declare(s *Set) (*Declared, error) {
@@ -453,6 +468,8 @@ func Declare(s *Set) (*Declared, error) {
 	es = append(es, d.converterEntries()...)
 	es = append(es, d.declareSpellings()...)
 	es = append(es, d.testKinds()...)
+	es = append(es, d.testDeclarations()...)
+	es = append(es, d.perturbationDeclarations()...)
 	es = append(es, d.relateTypes()...)
 	if len(es) > 0 {
 		return nil, es
@@ -1083,6 +1100,153 @@ func (d *Declared) testKinds() Disagreements {
 			Fact: fmt.Sprintf("the test %s is a suite in some languages and a converter in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.", name, strings.Join(lines, "\n")),
 			Fix:  "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 		})
+	}
+	return es
+}
+
+// testFields are the fields of a test's registry entry that every language
+// declares alike for a test of one name, each by its key in the registry
+// and as a disagreement shows it: its description, and its output
+// declarations, a file converter's product files among them.
+var testFields = []struct {
+	name  string
+	value func(t *Test) string
+}{
+	{"description", func(t *Test) string { return fmt.Sprintf("%q", t.Description()) }},
+	{"outputs", func(t *Test) string {
+		if t.Suite != nil {
+			return outputsEntry(t.Suite.Outputs)
+		}
+		return outputsEntry(t.Converter.Outputs)
+	}},
+	{"productFiles", func(t *Test) string {
+		if t.Suite != nil {
+			return outputsEntry(nil)
+		}
+		return outputsEntry(t.Converter.ProductFiles)
+	}},
+}
+
+// testDeclarations refuses each test of one name in more than one language
+// that the languages declare otherwise, in one of testFields: a test of one
+// name is one test, which each language runs, so it has one description, as
+// a corpus type does, and one declaration of each output, as a converter has
+// in every package that owns or uses it. A test that is a suite in some
+// languages and a converter in others, which testKinds refuses, isn't
+// compared. A disagreement lists the languages in the order of the
+// registries of the tests' owners, or of their first users.
+func (d *Declared) testDeclarations() Disagreements {
+	byName := d.byName()
+	var es Disagreements
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		ts := byName[name]
+		if slices.ContainsFunc(ts, func(t *Test) bool { return t.Kind() != ts[0].Kind() }) {
+			continue
+		}
+		var differ, blocks []string
+		for _, f := range testFields {
+			if !slices.ContainsFunc(ts, func(t *Test) bool { return f.value(t) != f.value(ts[0]) }) {
+				continue
+			}
+			differ = append(differ, f.name)
+			blocks = append(blocks, "  "+f.name+":")
+			for _, t := range ts {
+				blocks = append(blocks, fmt.Sprintf("    %s: %s", regNames(t.Regs()), f.value(t)))
+			}
+		}
+		if len(differ) == 0 {
+			continue
+		}
+		var regs []Reg
+		for _, t := range ts {
+			regs = append(regs, t.Regs()...)
+		}
+		es = append(es, &Disagreement{
+			Fact: fmt.Sprintf("the test %s is declared otherwise in different languages, in %s:\n%s\nA test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.", name, andList(differ), strings.Join(blocks, "\n")),
+			Fix:  "Declare the test alike in every language. If the code declares it alike already, a registry is stale. " + Rewrite(regs),
+		})
+	}
+	return es
+}
+
+// PerturbationLangs returns the corpus type's perturbations of c by name,
+// each in its language, in the order of their owners' registries: a
+// perturbation of one name over one corpus directory is one perturbation,
+// which each language runs.
+func (d *Declared) PerturbationLangs(c *Corpus) map[string][]CorpusPerturbation {
+	order := map[Reg]int{} // each registry's place in the registries' order
+	for i, g := range d.Regs {
+		order[g] = i
+	}
+	out := map[string][]CorpusPerturbation{}
+	for _, p := range c.Perturbations {
+		out[p.ID.Name()] = append(out[p.ID.Name()], p)
+	}
+	for _, ps := range out {
+		slices.SortStableFunc(ps, func(a, b CorpusPerturbation) int { return cmp.Compare(order[a.Owner], order[b.Owner]) })
+	}
+	return out
+}
+
+// perturbationFields are the fields of a perturbation's registry entry that
+// every language lists alike for a perturbation of one name over one corpus
+// directory, each by its key in the registry and as a disagreement shows
+// it: its description, and the flaws it gives and keeps.
+var perturbationFields = []struct {
+	name  string
+	value func(p Perturbation) string
+}{
+	{"description", func(p Perturbation) string { return fmt.Sprintf("%q", p.Description) }},
+	{"gives", func(p Perturbation) string { return flawsEntry(p.Gives) }},
+	{"keeps", func(p Perturbation) string { return flawsEntry(p.Keeps) }},
+}
+
+// flawsEntry shows the flaws a perturbation gives or keeps, in their
+// order.
+func flawsEntry(flaws []string) string {
+	if len(flaws) == 0 {
+		return "none"
+	}
+	return strings.Join(flaws, ", ")
+}
+
+// perturbationDeclarations refuses each perturbation of one name over a
+// corpus directory that two languages list otherwise, in one of
+// perturbationFields: a perturbation of one name is one perturbation,
+// which each language runs, so it makes the same variants in every
+// language, as the root-package check compares them, and every language
+// declares it alike. A disagreement lists the languages in the order of the
+// registries of the perturbation's owners.
+func (d *Declared) perturbationDeclarations() Disagreements {
+	var es Disagreements
+	for i := range d.Corpora {
+		c := &d.Corpora[i]
+		byName := d.PerturbationLangs(c)
+		for _, name := range slices.Sorted(maps.Keys(byName)) {
+			ps := byName[name]
+			var differ, blocks []string
+			for _, f := range perturbationFields {
+				if !slices.ContainsFunc(ps, func(p CorpusPerturbation) bool { return f.value(p.Entry) != f.value(ps[0].Entry) }) {
+					continue
+				}
+				differ = append(differ, f.name)
+				blocks = append(blocks, "  "+f.name+":")
+				for _, p := range ps {
+					blocks = append(blocks, fmt.Sprintf("    %s: %s", regNames([]Reg{p.Owner}), f.value(p.Entry)))
+				}
+			}
+			if len(differ) == 0 {
+				continue
+			}
+			var regs []Reg
+			for _, p := range ps {
+				regs = append(regs, p.Owner)
+			}
+			es = append(es, &Disagreement{
+				Fact: fmt.Sprintf("the perturbation %s, of testdata/%s/, is declared otherwise in different languages, in %s:\n%s\nA perturbation of one name is one perturbation, which each language runs, so every language declares it alike: its description, and the flaws it gives and keeps.", name, c.Dir, andList(differ), strings.Join(blocks, "\n")),
+				Fix:  "Declare the perturbation alike in every language. If the code declares it alike already, a registry is stale. " + Rewrite(regs),
+			})
+		}
 	}
 	return es
 }

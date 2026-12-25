@@ -77,7 +77,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
 $ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it
-$ edit testdata/cells/twice.txtar  # sections the other language's hypercase writes: its looped variant, and list's outcomes on the base and on the variant
+$ edit testdata/cells/interest.txtar  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/cells/loop.txtar  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/cells/missing.txtar  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/cells/negative.txtar  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/cells/twice.txtar  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/cells/twice.txtar  # list's outcomes on the base and on the other language's looped variant
 $ go test  # hyp
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/go/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.

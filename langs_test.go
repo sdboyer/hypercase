@@ -2,7 +2,9 @@ package hypercase_test
 
 import (
 	"fmt"
+	"os"
 	"path"
+	"slices"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -292,5 +294,185 @@ func TestLangsApart(t *testing.T) {
 	g.Suites[0].Consumes = script
 	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views")
 	s.fails(s.run("go", "apart-go", false), "If the code does one of these already, a registry is stale. Each registry's update rewrites it: run "+fixtureUpdate+"=1 go test ./... in go and "+otherUpdate+" in rust.")
+	s.done()
+}
+
+// inOther returns the name of the other language's copy of a section, m,
+// that the root package's update writes, and whether m is one: a section
+// of a test of the root package's language, or of a variant its
+// perturbation makes, in the other language.
+func inOther(m archive.Member) (string, bool) {
+	in := m.Input()
+	made := in.Kind() == archive.Perturbation && in.Lang() == lang.Go
+	if made {
+		in = archive.PerturbationID(in.Name(), otherLang)
+	}
+	switch test := archive.NewTestID(m.Test().Name(), otherLang); {
+	case m.Top() == archive.Out && m.Test().Lang() == lang.Go:
+		return in.Out(test, m.Path()).String(), true
+	case m.Top() == archive.Via && m.Test().Lang() == lang.Go:
+		return in.Via(test, m.Path()).String(), true
+	case made && m.Top() == archive.In:
+		return in.In(m.Path()).String(), true
+	case made:
+		return in.Section(m.Top()).String(), true
+	}
+	return "", false
+}
+
+// mirror gives dir the other language's harness, its test file and its
+// registry, which registers what the root package does, and gives each
+// archive of the corpus in corpus, a slash path from the module root, the
+// other language's sections: a copy, in the other language, of each
+// section the root package's update wrote.
+func (s *sandbox) mirror(dir, corpus string) {
+	s.t.Helper()
+	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	g.TestFiles, g.Update.Command = otherTestFiles, otherUpdate
+	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
+	s.write(s.registryOf(otherLang, dir), g.Marshal(), "the registry the other language's update writes for its harness")
+	entries, err := os.ReadDir(s.path(corpus))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, e := range entries {
+		s.edit(path.Join(corpus, e.Name()), "the other language's sections, a copy of the root package's language's", func(a *archive.Archive) {
+			for _, sec := range a.Sections {
+				m, err := archive.ParseMember(sec.Name)
+				if err != nil {
+					s.t.Fatal(err)
+				}
+				if name, ok := inOther(m); ok {
+					a.Sections = append(a.Sections, archive.Section{Name: name, Data: sec.Data})
+				}
+			}
+			*a = *a.Place()
+		})
+	}
+}
+
+// TestLangsCompared: a test of one name in two languages is one test, so
+// each of its cases commits the same files in both, as the root-package
+// check of each language compares them. With the other language's harness
+// registering what the root package does, and each archive committing the
+// other language's sections as a copy of this one's, a normal run passes.
+// The other language's echo described otherwise is refused. A file of the
+// other language's case of a base, or of a hand-written variant, that
+// differs from this one's fails the normal run, which names both cases,
+// each file, and each language's update; an update passes, since the
+// other language's update writes its files. A case a gap marks, in either
+// language, isn't compared. A perturbation of one name in two languages
+// is one perturbation: a file of the other language's case on the variant
+// its upper makes that differs from this one's on the variant this
+// language's upper makes fails the normal run, until a gap marks it. A
+// file that one language's case commits and the other's doesn't fails the
+// normal run. So does a variant of the other language's upper whose in/
+// tree differs from this one's, and a variant this language's looped makes
+// that the other language's looped declines. A variant a language's update
+// hasn't written isn't compared: the run of the language whose variant it
+// is fails on it, and names its update.
+func TestLangsCompared(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	const twice = "testdata/script/twice.txtar"
+	s.edit(twice, "a hand-written variant, doubled", insert("variant/doubled/about", "A1 is twice B1, which is doubled.\n", "variant/doubled/in/"))
+	s.edit(twice, "doubled's value", set("variant/doubled/in/do/out/values.txt", "a1 twelve\n"))
+	s.passes(s.update("perturbations"))
+	s.mirror("r", "testdata/script")
+	s.passes(s.normal("perturbations"))
+
+	reg := s.registryOf(otherLang, "r")
+	g, err := registry.Parse(s.read(reg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	described := *g
+	described.Suites = slices.Clone(g.Suites)
+	described.Suites[0].Description = "Does what the input's do/ tree says, in the other language."
+	s.write(reg, described.Marshal(), "the other language's echo, described otherwise")
+	s.fails(s.normal("perturbations"), "the registries of the module-root corpus disagree: the test echo is declared otherwise in different languages, in description:")
+	s.write(reg, g.Marshal(), "the other language's echo, described alike")
+
+	s.edit(twice, "the other language's echo prints other values", func(a *archive.Archive) {
+		set("out/echo/rust/values.txt", "a1 seven\n")(a)
+		set("variant/doubled/out/echo/rust/values.txt", "a1 thirteen\n")(a)
+	})
+	updates := "go's is " + fixtureUpdate + "=1 go test ./... at the repository's top, and rust's is " + otherUpdate + " at the repository's top."
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates,
+		"testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\nvariant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):\n- a1 twelve\n+ a1 thirteen\n")
+	s.passes(s.update("perturbations"))
+	s.edit(twice, "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
+		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
+		insert("variant/doubled/gaps", "echo/go echo errs on no input. Waits on sheets#9.\n", "variant/doubled/in/")(a)
+		set("variant/doubled/in/do/error", "A1: doubled\n")(a)
+		drop("variant/doubled/out/echo/go/")(a)
+	})
+	s.passes(s.update("perturbations"))
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the other language's upper's variant prints another value", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	s.edit(twice, "a gap marks the other language's case of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt", func(a *archive.Archive) {
+		drop("gaps")(a)
+		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
+		drop("out/echo/rust/values.txt")(a)
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt is committed, and out/echo/rust/values.txt isn't.\nA test of one name is one test")
+	s.edit(twice, "the other language's case of the base commits values.txt again", func(a *archive.Archive) {
+		set("out/echo/rust/values.txt", "a1 six\n")(a)
+		*a = *a.Place()
+	})
+	s.passes(s.normal("perturbations"))
+
+	variants := "A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: " + updates
+	s.edit(twice, "the other language's upper makes another do/out/values.txt", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/rust are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/rust/in/do/out/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\n"+variants)
+	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
+	s.passes(s.normal("perturbations"))
+	made := archive.Parse(s.read(twice))
+	s.edit(twice, "the other language's update hasn't written its looped variant", drop("perturbation/looped/rust/"))
+	r := s.normal("perturbations")
+	s.passes(r)
+	s.lacks(r, "different variants")
+	s.edit(twice, "the other language's looped declines the base", func(a *archive.Archive) {
+		set("perturbation/looped/rust/declined", "the base's do/ tree already errs\n")(a)
+		*a = *a.Place()
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n")
+	s.write(twice, made.Format(), "the other language's looped makes this one's variant again")
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "this language's update hasn't written its looped variant", drop("perturbation/looped/go/"))
+	r = s.normal("perturbations")
+	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
+	s.lacks(r, "different variants")
+	s.write(twice, made.Format(), "this language's looped variant, written again")
+	s.passes(s.normal("perturbations"))
+	s.done()
+}
+
+// TestLangsComparedProducts: a file converter's product is a file of each
+// of its cases, so the root-package check compares it as it compares the
+// case's outputs. With the other language's harness registering what the
+// root package does, and each archive committing the other language's
+// sections as a copy of this one's, a normal run passes. A file of the
+// product of the other language's import that differs from this one's
+// fails it.
+func TestLangsComparedProducts(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain")
+	s.passes(s.update("chain"))
+	s.mirror("r", "testdata/export")
+	s.passes(s.normal("chain"))
+	s.edit("testdata/export/prices.txtar", "the other language's import quotes B1 otherwise", set("via/import/rust/quote/B1", "=A1*3\n"))
+	s.fails(s.normal("chain"), "testdata/export/prices.txtar: export/prices#import/go and export/prices#import/rust commit different files.\nvia/import/go/quote/B1 and via/import/rust/quote/B1 differ (-go +rust):\n- =A1*2\n+ =A1*3\nA test of one name is one test")
 	s.done()
 }

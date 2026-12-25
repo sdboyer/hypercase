@@ -98,3 +98,74 @@ passed
   refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust
 "perturbation/looped/rust/via/parse/go/sheet/A1"
   refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/rust/ belongs to a test of rust, not of go
+-- out/names/rust/inputs --
+sections.txt
+  all inputs
+-- out/names/rust/outcome --
+passed
+-- out/names/rust/sections.txt --
+"perturbation/looped/go/in/sheet/A1"
+  input: the perturbation looped, made by the go hypercase
+  top: in
+  path: sheet/A1
+  update-written
+"perturbation/looped/go/delete"
+  input: the perturbation looped, made by the go hypercase
+  top: delete
+  update-written
+"perturbation/looped/go/declined"
+  input: the perturbation looped, made by the go hypercase
+  top: declined
+  update-written
+"perturbation/looped/go/out/calc/go/stdout.txt"
+  input: the perturbation looped, made by the go hypercase
+  top: out
+  test: calc
+  lang: go
+  path: stdout.txt
+  update-written
+"perturbation/looped/go/via/parse/go/sheet/A1"
+  input: the perturbation looped, made by the go hypercase
+  top: via
+  test: parse
+  lang: go
+  path: sheet/A1
+  update-written
+"perturbation/looped/rust/delete"
+  input: the perturbation looped, made by the rust hypercase
+  top: delete
+  update-written
+"perturbation"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>, and the language, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/go"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>
+"perturbation/looped/delete"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>
+"perturbation/looped/in/sheet/A1"
+  refused: sheet is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/Go/delete"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>, and the language, "Go", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/Looped/go/delete"
+  refused: the variant's name, "Looped", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/go/about"
+  refused: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/flaws"
+  refused: flaws is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/properties"
+  refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/gaps"
+  refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/declined/x"
+  refused: declined is one section, with nothing below it
+"perturbation/looped/go/in/A1"
+  refused: an input belongs in a tree, as perturbation/looped/go/in/<tree>/<file>
+"perturbation/looped/go/out/calc/go"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as perturbation/looped/go/out/<test>/<lang>/<file>
+"perturbation/looped/go/via/parse/go/A1"
+  refused: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>
+"perturbation/looped/go/out/calc/rust/stdout.txt"
+  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust
+"perturbation/looped/rust/via/parse/go/sheet/A1"
+  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/rust/ belongs to a test of rust, not of go

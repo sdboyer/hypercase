@@ -134,7 +134,7 @@ func TestFindUsage(t *testing.T) {
 		{[]string{"--issue", "sheets#3\n"}, "hypercase find: --issue names an issue, and was given \"sheets#3\\n\", with white space around it." + usage},
 		{[]string{"--test", "parse/go "}, "hypercase find: --test names a test, and was given \"parse/go \", with white space around it." + usage},
 		{[]string{"--root", "", "negative"}, "hypercase find: --root names the corpus root, and was given an empty name." + usage},
-		{[]string{"--test", "calc", "negative"}, `hypercase find: --test "calc" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go.` + usage},
+		{[]string{"--test", "calc", "negative"}, `hypercase find: --test "calc" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust.` + usage},
 		{[]string{"--test", "calc/go", "--test", "variant/go"}, `hypercase find: --test "variant/go" names no test: a test's name is`},
 		{[]string{"--root", "step11", "--root", "step11", "negative"}, "hypercase find: --root is given twice, and each flag may be given once\n" + cobraUsage},
 		{[]string{"--json", "--json", "negative"}, "hypercase find: --json is given twice, and each flag may be given once\n" + cobraUsage},

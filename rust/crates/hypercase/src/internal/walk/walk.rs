@@ -359,8 +359,9 @@ impl Listing for OsDir<'_> {
 }
 
 /// The trees of tests, as Go's tests list an fs.FS: an archive's input
-/// view, of which Go's fs.Lstat is its Stat.
-#[cfg(test)]
+/// view, of which Go's fs.Lstat is its Stat. hypercase's own corpus lists
+/// the corpus directory of each input of its listings with it.
+#[cfg(any(test, feature = "testkit"))]
 impl Listing for crate::archive::View {
     fn lstat(&self, name: &str) -> Result<FileMode, jenny::Error> {
         jenny::fs::Fs::stat(self, name).map(|fi| fi.mode())

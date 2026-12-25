@@ -164,3 +164,127 @@ passed
   refused: flaws is one section, with nothing below it
 "gaps/x"
   refused: gaps is one section, with nothing below it
+-- out/names/rust/inputs --
+sections.txt
+  all inputs
+-- out/names/rust/outcome --
+passed
+-- out/names/rust/sections.txt --
+"in/sheet/A1"
+  input: the base
+  top: in
+  path: sheet/A1
+  hand-written
+"in/sheet/sub/A1"
+  input: the base
+  top: in
+  path: sheet/sub/A1
+  hand-written
+"out/calc/go/stdout.txt"
+  input: the base
+  top: out
+  test: calc
+  lang: go
+  path: stdout.txt
+  update-written
+"out/calc/go/tables/a.csv"
+  input: the base
+  top: out
+  test: calc
+  lang: go
+  path: tables/a.csv
+  update-written
+"out/calc/rust/outcome"
+  input: the base
+  top: out
+  test: calc
+  lang: rust
+  path: outcome
+  update-written
+"via/parse/go/sheet/A1"
+  input: the base
+  top: via
+  test: parse
+  lang: go
+  path: sheet/A1
+  update-written
+"via/parse/go/sheet/sub/A1"
+  input: the base
+  top: via
+  test: parse
+  lang: go
+  path: sheet/sub/A1
+  update-written
+"via/parse/rust/sheet/A1"
+  input: the base
+  top: via
+  test: parse
+  lang: rust
+  path: sheet/A1
+  update-written
+"flaws"
+  input: the base
+  top: flaws
+  hand-written
+"properties"
+  input: the base
+  top: properties
+  hand-written
+"gaps"
+  input: the base
+  top: gaps
+  hand-written
+""
+  refused: the name is not a valid slash path
+"."
+  refused: the name is not a valid slash path
+"in//sheet/A1"
+  refused: the name is not a valid slash path
+"./in/sheet/A1"
+  refused: the name is not a valid slash path
+"in/sheet/"
+  refused: the name is not a valid slash path
+"/in/sheet/A1"
+  refused: the name is not a valid slash path
+"about"
+  refused: about is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"delete"
+  refused: delete is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"sheet/A1"
+  refused: sheet is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"in"
+  refused: an input belongs in a tree, as in/<tree>/<file>
+"in/A1"
+  refused: an input belongs in a tree, as in/<tree>/<file>
+"in/params/x"
+  refused: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
+"out"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
+"out/calc"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
+"out/calc/go"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
+"out/calc/stdout.txt"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
+"out/calc/Go/stdout.txt"
+  refused: the language, "Go", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"out//x"
+  refused: the name is not a valid slash path
+"via"
+  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+"via/parse"
+  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+"via/parse/go"
+  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+"via/parse/go/A1"
+  refused: a product's file belongs in a tree, as via/parse/go/<tree>/<file>
+"via/parse/sheet/A1"
+  refused: a product's file belongs in a tree, as via/parse/sheet/<tree>/<file>
+"via/parse/Go/sheet/A1"
+  refused: the language, "Go", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"via/parse/go/params/x"
+  refused: the tree name params is reserved in every input view, a product's included
+"flaws/x"
+  refused: flaws is one section, with nothing below it
+"gaps/x"
+  refused: gaps is one section, with nothing below it

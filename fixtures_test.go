@@ -662,12 +662,14 @@ var registrations = map[string]func(){
 	"pkg-b-circular": func() { hypercase.Register(project, circular, scriptType, own(withJudge(shout, circular))) },
 	"pkg-b-loop":     func() { hypercase.Register(project, loop, scriptType, own(withJudge(shout, loop))) },
 	"pkg-b-root":     func() { hypercase.Register(project, rootPkg, scriptType, own(shout)) },
-	"pkg-b-other":    func() { hypercase.Register(project, hypercase.Root("other"), scriptType, own(shout)) },
-	"pkg-b-later":    func() { hypercase.Register(project, laterType, own(steered[Later]("shout", "shout"))) },
-	"corp-a":         func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(echo)) },
-	"corp-b":         func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(shout)) },
-	"corp-root-only": func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg) },
-	"spaced-a":       func() { hypercase.Register(project, hypercase.Root("my corp"), rootPkg, scriptType, own(echo)) },
+	// pkg-b-root-named names the module root as its corpus root.
+	"pkg-b-root-named": func() { hypercase.Register(project, hypercase.Root("."), rootPkg, scriptType, own(shout)) },
+	"pkg-b-other":      func() { hypercase.Register(project, hypercase.Root("other"), scriptType, own(shout)) },
+	"pkg-b-later":      func() { hypercase.Register(project, laterType, own(steered[Later]("shout", "shout"))) },
+	"corp-a":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(echo)) },
+	"corp-b":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(shout)) },
+	"corp-root-only":   func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg) },
+	"spaced-a":         func() { hypercase.Register(project, hypercase.Root("my corp"), rootPkg, scriptType, own(echo)) },
 
 	// Issue links, given out of order.
 	"echo-links": func() {

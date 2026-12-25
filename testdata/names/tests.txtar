@@ -26,7 +26,37 @@ passed
   name: evaluate-iterative
   lang: rust
 "evaluate"
-  refused: "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
+  refused: "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
+"evaluate/"
+  refused: "evaluate/" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"/go"
+  refused: "/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"Evaluate/go"
+  refused: "Evaluate/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"evaluate/Go"
+  refused: "evaluate/Go" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"evaluate/go/x"
+  refused: "evaluate/go/x" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/go"
+  refused: "variant/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"perturbation/go"
+  refused: "perturbation/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"evaluate//go"
+  refused: "evaluate//go" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+-- out/names/rust/inputs --
+tests.txt
+  all inputs
+-- out/names/rust/outcome --
+passed
+-- out/names/rust/tests.txt --
+"evaluate/go"
+  name: evaluate
+  lang: go
+"evaluate-iterative/rust"
+  name: evaluate-iterative
+  lang: rust
+"evaluate"
+  refused: "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
 "evaluate/"
   refused: "evaluate/" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "/go"

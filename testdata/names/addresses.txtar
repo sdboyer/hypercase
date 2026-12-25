@@ -67,9 +67,9 @@ address, with no test; and addresses that are no case's.
 "checks/prices#calc/go"
   refused: "checks/prices#calc/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
 "csv/prices#"
-  refused: "csv/prices#" is no case's address: a test follows #, and "" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
+  refused: "csv/prices#" is no case's address: a test follows #, and "" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
 "csv/prices#evaluate"
-  refused: "csv/prices#evaluate" is no case's address: a test follows #, and "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
+  refused: "csv/prices#evaluate" is no case's address: a test follows #, and "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
 "csv/prices#calc/Go"
   refused: "csv/prices#calc/Go" is no case's address: a test follows #, and "calc/Go" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "csv/prices#calc/go/x"
@@ -87,9 +87,9 @@ address, with no test; and addresses that are no case's.
 "sheet/a/"
   refused: "sheet/a/" is no case's address: the address of that case is "sheet/a"
 "sheet/a#."
-  refused: "sheet/a#." is no case's address: a test follows #, and "." names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
+  refused: "sheet/a#." is no case's address: a test follows #, and "." names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
 "sheet/a#x#y"
-  refused: "sheet/a#x#y" is no case's address: a test follows #, and "x#y" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go
+  refused: "sheet/a#x#y" is no case's address: a test follows #, and "x#y" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
 "sheet/a#variant/go"
   refused: "sheet/a#variant/go" is no case's address: a test follows #, and "variant/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
 "sheet/a#Calc/go"
@@ -100,4 +100,78 @@ address, with no test; and addresses that are no case's.
 addresses.txt
   all inputs
 -- out/names/go/outcome --
+passed
+-- out/names/rust/addresses.txt --
+"csv/prices#evaluate/go"
+  corpus: csv
+  archive: prices
+  input: the base
+  test: evaluate
+  lang: go
+"sheet/twice/variant/cycle#resolve/go"
+  corpus: sheet
+  archive: twice
+  input: the variant cycle
+  test: resolve
+  lang: go
+"sheet/twice/perturbation/looped/go#calc/rust"
+  corpus: sheet
+  archive: twice
+  input: the perturbation looped, made by the go hypercase
+  test: calc
+  lang: rust
+"csv/prices"
+  corpus: csv
+  archive: prices
+  input: the base
+"sheet/twice/variant/cycle"
+  corpus: sheet
+  archive: twice
+  input: the variant cycle
+"sheet/twice/perturbation/looped/go"
+  corpus: sheet
+  archive: twice
+  input: the perturbation looped, made by the go hypercase
+"csv"
+  refused: "csv" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
+"csv#evaluate/go"
+  refused: "csv#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
+"Csv/prices#evaluate/go"
+  refused: "Csv/prices#evaluate/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
+"checks/prices#calc/go"
+  refused: "checks/prices#calc/go" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks or hypercase
+"csv/prices#"
+  refused: "csv/prices#" is no case's address: a test follows #, and "" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
+"csv/prices#evaluate"
+  refused: "csv/prices#evaluate" is no case's address: a test follows #, and "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
+"csv/prices#calc/Go"
+  refused: "csv/prices#calc/Go" is no case's address: a test follows #, and "calc/Go" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"csv/prices#calc/go/x"
+  refused: "csv/prices#calc/go/x" is no case's address: a test follows #, and "calc/go/x" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"sheet/twice/perturbation/looped#calc/go"
+  refused: "sheet/twice/perturbation/looped#calc/go" is no case's address: "perturbation/looped" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"csv/prices/variant#evaluate/go"
+  refused: "csv/prices/variant#evaluate/go" is no case's address: "variant" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"csv/prices/variant/Cycle#evaluate/go"
+  refused: "csv/prices/variant/Cycle#evaluate/go" is no case's address: the variant's name, "Cycle", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"csv/prices/in/sheet/A1#evaluate/go"
+  refused: "csv/prices/in/sheet/A1#evaluate/go" is no case's address: "in/sheet/A1" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"csv/prices/variant/cycle/about#evaluate/go"
+  refused: "csv/prices/variant/cycle/about#evaluate/go" is no case's address: "variant/cycle/about" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"sheet/a/"
+  refused: "sheet/a/" is no case's address: the address of that case is "sheet/a"
+"sheet/a#."
+  refused: "sheet/a#." is no case's address: a test follows #, and "." names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
+"sheet/a#x#y"
+  refused: "sheet/a#x#y" is no case's address: a test follows #, and "x#y" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust
+"sheet/a#variant/go"
+  refused: "sheet/a#variant/go" is no case's address: a test follows #, and "variant/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a#Calc/go"
+  refused: "sheet/a#Calc/go" is no case's address: a test follows #, and "Calc/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a/variant/cycle/#calc/go"
+  refused: "sheet/a/variant/cycle/#calc/go" is no case's address: "variant/cycle/" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+-- out/names/rust/inputs --
+addresses.txt
+  all inputs
+-- out/names/rust/outcome --
 passed

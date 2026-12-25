@@ -1022,7 +1022,7 @@ fn test_strip_usage() {
         // hypercase that refuses the name, as Go's is of Go.
         (
             &["--test", "evaluate"],
-            format!(r#"hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{}."#, LANG.rust),
+            format!(r#"hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{} or evaluate/{}."#, LANG.go, LANG.rust),
         ),
         (
             &["--perturbation", "Looped/go"],

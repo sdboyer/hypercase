@@ -608,7 +608,7 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"--root="}, "hypercase strip: --root names the corpus root, and was given an empty name." + usage},
 		{[]string{"--test", "out/evaluate/go"}, `hypercase strip: --test "out/evaluate/go" names no test: the language after its name is lowercase ASCII letters and digits`},
 		{[]string{"--test", "Evaluate/go"}, `hypercase strip: --test "Evaluate/go" names no test: a test's name is lowercase ASCII letters and digits`},
-		{[]string{"--test", "evaluate"}, `hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go.`},
+		{[]string{"--test", "evaluate"}, `hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust.`},
 		{[]string{"--perturbation", "Looped/go"}, `hypercase strip: --perturbation "Looped/go" names no perturbation's variant: one is written <name>/<lang>, the perturbation's name and the language of the hypercase that made it, as looped/go, each lowercase ASCII letters and digits`},
 		{[]string{"--perturbation", "looped"}, `hypercase strip: --perturbation "looped" names no perturbation's variant: one is written <name>/<lang>`},
 	} {

@@ -529,10 +529,9 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 }
 
 // TestViewPerturbationsByLanguage: where the registries of two languages
-// list a perturbation of one name, each with its own description and
-// owner, the model has the perturbation of each, and writes each with its
-// language, so a page finds the perturbation of a variant by its name and
-// language. Each variant of the input that a perturbation of the name
+// list a perturbation of one name, alike but for its owner, the model has
+// the perturbation of each, and writes each with its language and owner,
+// so a page finds the perturbation of a variant by its name and language. Each variant of the input that a perturbation of the name
 // made, the Go one here, or would make, the Rust one, has its
 // perturbation's language.
 func TestViewPerturbationsByLanguage(t *testing.T) {
@@ -547,7 +546,7 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	const rust = "rust"
 	regs := declareRegs(t,
 		regAt(t, lang.Go, ".", reg("Puts A1 on a cycle.")),
-		regAt(t, rust, "sheets", reg("Makes A1 refer to itself.")),
+		regAt(t, rust, "sheets", reg("Puts A1 on a cycle.")),
 	)
 	looped := archive.PerturbationID("looped", lang.Go)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte(fmt.Sprintf("A sheet.\n-- in/sheet/A1 --\n1\n-- %s --\n=A1\n", looped.In("sheet/A1")))}}
@@ -564,7 +563,7 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := `{"name":"looped","lang":%q,"description":[{"text":%q}],"gives":[],"keeps":[],"probe":false,"owner":%q}`
-	if want := "[" + fmt.Sprintf(one, lang.Go, "Puts A1 on a cycle.", ".") + "," + fmt.Sprintf(one, rust, "Makes A1 refer to itself.", "sheets") + "]"; string(got) != want {
+	if want := "[" + fmt.Sprintf(one, lang.Go, "Puts A1 on a cycle.", ".") + "," + fmt.Sprintf(one, rust, "Puts A1 on a cycle.", "sheets") + "]"; string(got) != want {
 		t.Errorf("the model writes the perturbations as\n%s\nwant\n%s", got, want)
 	}
 	var variants []string

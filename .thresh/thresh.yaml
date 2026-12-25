@@ -36,3 +36,15 @@ seams:
     consult:
       - "the other language's view, which must write the same JSON"
       - "internal/view/page/page.js, everything it reads of the JSON"
+
+  own-corpus:
+    kind: shared-kernel
+    purpose: "The suites of hypercase's own corpus that both languages run, names and listing, and their corpus types. A test of one name is one test in every language, so each states the same descriptions, of its corpus types, its suites and their outputs, byte for byte, and each of their cases commits the same files in both languages, which each language's root-package check compares."
+    paths:
+      - corpus_test.go
+      - names_test.go
+      - listings_test.go
+      - "rust/crates/hypercase-selftest/tests/corpus/*.rs"
+    consult:
+      - "the other language's registration of the suite, which must describe it, its outputs and its corpus type alike"
+      - "the archives of testdata/names/ and testdata/listings/, whose committed files each language's update writes"

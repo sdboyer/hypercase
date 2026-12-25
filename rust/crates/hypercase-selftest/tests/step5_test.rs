@@ -412,8 +412,12 @@ fn test_registry() {
     });
 }
 
-/// The workspace-root corpus's check runs in the workspace's root package.
-/// Go: TestModuleRootCheckPlace.
+/// The workspace-root corpus's check runs in the workspace's root package,
+/// or in a package elsewhere that names the workspace root with
+/// `hypercase::root(".")`. b, which registers the check and names no
+/// corpus root, is refused. Once the root package registers no check, b
+/// registers it, naming the workspace root, and its runs pass, and so does
+/// the root package's. Go: TestModuleRootCheckPlace.
 #[test]
 fn test_module_root_check_place() {
     let mut s = sandbox("TestModuleRootCheckPlace", "shared");
@@ -422,5 +426,13 @@ fn test_module_root_check_place() {
         &r,
         &["the package registers the root-package check for the workspace-root corpus, and is not the workspace's root package"],
     );
+    let r = s.update("pkg-a-noroot", &[]);
+    s.passes(&r);
+    let r = s.run("b", "pkg-b-root-named", true, &[]);
+    s.passes(&r);
+    let r = s.run("b", "pkg-b-root-named", false, &[]);
+    s.passes(&r);
+    let r = s.normal("pkg-a-noroot", &[]);
+    s.passes(&r);
     s.done();
 }

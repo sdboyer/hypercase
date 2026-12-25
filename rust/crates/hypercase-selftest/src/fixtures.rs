@@ -1079,6 +1079,16 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("pkg-b-root", || {
         register![project(), root_package(), script_type(), own![shout()]]
     }),
+    // pkg-b-root-named names the workspace root as its corpus root.
+    ("pkg-b-root-named", || {
+        register![
+            project(),
+            root("."),
+            root_package(),
+            script_type(),
+            own![shout()]
+        ]
+    }),
     ("pkg-b-other", || {
         register![project(), root("other"), script_type(), own![shout()]]
     }),

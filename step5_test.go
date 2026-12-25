@@ -232,10 +232,18 @@ func TestRegistry(t *testing.T) {
 }
 
 // TestModuleRootCheckPlace: the module-root corpus's check runs in the
-// module's root package.
+// module's root package, or in a package elsewhere that names the module
+// root with hypercase.Root("."). b, which registers the check and names no
+// corpus root, is refused. Once the root package registers no check, b
+// registers it, naming the module root, and its runs pass, and so does
+// the root package's.
 func TestModuleRootCheckPlace(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.fails(s.run("b", "pkg-b-root", false), "the package registers the root-package check for the module-root corpus, and is not the module's root package")
+	s.passes(s.update("pkg-a-noroot"))
+	s.passes(s.run("b", "pkg-b-root-named", true))
+	s.passes(s.run("b", "pkg-b-root-named", false))
+	s.passes(s.normal("pkg-a-noroot"))
 	s.done()
 }
