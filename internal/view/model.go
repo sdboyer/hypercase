@@ -177,11 +177,13 @@ type CrossCheckInput struct {
 	Inputs []string `json:"inputs"`
 	// Standing is "agrees", where every test of the group has a case of
 	// the input and the cases commit the same files; "differs", where
-	// every test has a case and some file is not the same in all of them;
-	// "unpaired", where some tests have a case and others have none; or,
-	// for a built-in cross-check, "exempt", where a gap marks a test's
-	// case, which says that language's files are wrong, so it compares
-	// none.
+	// every test has a case and some file is not the same in all of them,
+	// or, for a built-in cross-check, where some file is not the same in
+	// all the cases there are; "unpaired", where some tests have a case
+	// and others have none, and, for a built-in cross-check, the cases
+	// there are commit the same files; or, for a built-in cross-check,
+	// "exempt", where a gap marks a test's case, which says that
+	// language's files are wrong, so it compares none.
 	Standing string `json:"standing"`
 	// Detail is the files that differ, by path under out/<test>/<lang>/,
 	// for an input that differs; the tests with no case, for one that is
@@ -192,6 +194,10 @@ type CrossCheckInput struct {
 	// path under via/<test>/<lang>/, for an input of a built-in cross-check
 	// that differs, and empty otherwise.
 	Product []string `json:"product"`
+	// Unwritten is the tests with no case, whose language's update hasn't
+	// written one, for an input of a built-in cross-check that differs
+	// among the cases there are, and empty otherwise.
+	Unwritten []string `json:"unwritten"`
 }
 
 // A Flaw is a registered flaw, and the packages that register it. No
@@ -385,6 +391,10 @@ type Corpus struct {
 	Type          string         `json:"type"`
 	Description   Text           `json:"description"`
 	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name, then language
+	// VariantPairs are how the variants of each of its archives' bases,
+	// that a perturbation of one name makes in each language that lists it
+	// for the corpus's type, compare, by archive, then perturbation name.
+	VariantPairs []VariantPair `json:"variantPairs"`
 	// Tests are its matrix's tests: its converters, then its suites, each
 	// by the depth of the type it consumes, then by name; then the tests
 	// no registry lists, by name.
@@ -393,6 +403,32 @@ type Corpus struct {
 	// variants by name, then its perturbations' variants by perturbation
 	// name, then language.
 	Rows []Row `json:"rows"`
+}
+
+// A VariantPair is how the variants that a perturbation of one name makes
+// of one archive's base, in each language that lists it for the corpus's
+// type, compare: their in/ trees and their delete and declined sections,
+// which hypercase's built-in cross-check compares, as langs.Compare does,
+// since a perturbation of one name makes the same variant in every
+// language. The root-package check fails a normal run where they differ.
+// A pair of no variant written is none.
+type VariantPair struct {
+	// Inputs are each language's variant, as Variant.Input gives it, in
+	// the order of the registries that list its perturbation.
+	Inputs []string `json:"inputs"`
+	// Standing is "agrees", where every language's update has written its
+	// variant and the variants are alike; "differs", where some section
+	// is not the same in all the variants written; or "unpaired", where
+	// some are written and others aren't, and those written are alike.
+	Standing string `json:"standing"`
+	// Detail is the sections that differ, by name under
+	// perturbation/<name>/<lang>/, in/<path>, delete or declined, for a
+	// pair that differs, and the variants not written, for one that is
+	// unpaired. It is empty for one that agrees.
+	Detail []string `json:"detail"`
+	// Unwritten is the variants not written, for a pair that differs among
+	// those written, and empty otherwise.
+	Unwritten []string `json:"unwritten"`
 }
 
 // A Perturbation is one of a corpus type's perturbations, as the

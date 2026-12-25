@@ -26,8 +26,8 @@ import (
 // section, whose path is "".
 type File struct{ Top, Path string }
 
-// compare orders files by their tops, then their paths.
-func (f File) compare(o File) int {
+// Compare orders files by their tops, then their paths.
+func (f File) Compare(o File) int {
 	return cmp.Or(strings.Compare(f.Top, o.Top), strings.Compare(f.Path, o.Path))
 }
 
@@ -123,7 +123,7 @@ func (c Comparison) Differences() []Difference {
 				keys = append(keys, k)
 			}
 		}
-		slices.SortFunc(keys, File.compare)
+		slices.SortFunc(keys, File.Compare)
 		var files []File
 		for _, k := range keys {
 			xd, xok := x.Files[k]

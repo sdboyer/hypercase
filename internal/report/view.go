@@ -195,14 +195,15 @@ func newModel(s *snapshot, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, d, text)
-	m.CrossChecks = append(viewCrossChecks(s, d, text), viewLangChecks(s, d)...)
+	langChecks, pairs := viewLangChecks(s, d)
+	m.CrossChecks = append(viewCrossChecks(s, d, text), langChecks...)
 	m.Flaws = viewFlaws(s, d, text)
 	tests, codes := viewTests(s, d, text)
 	types := viewTypes(s, d, tests, text)
 	m.Types = list(slices.SortedFunc(maps.Values(types), func(a, b view.Type) int {
 		return cmp.Or(cmp.Compare(a.Depth, b.Depth), cmp.Compare(a.ID, b.ID))
 	}))
-	m.Corpora = viewCorpora(s, d, tests, types, text)
+	m.Corpora = viewCorpora(s, d, tests, types, pairs, text)
 	for _, p := range misplacedGaps(s) {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg, Case: p.Case})
 	}
@@ -358,7 +359,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 					if standing == crosscheck.Unpaired {
 						detail = written(lang, detail)
 					}
-					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Inputs: slices.Repeat([]string{in.String()}, len(g)), Standing: standing, Detail: list(detail), Product: []string{}})
+					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Inputs: slices.Repeat([]string{in.String()}, len(g)), Standing: standing, Detail: list(detail), Product: []string{}, Unwritten: []string{}})
 				}
 				cl.Groups = append(cl.Groups, grp)
 			}
@@ -370,17 +371,53 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 	return out
 }
 
-// viewLangChecks returns the cross-checks hypercase has built in, by name:
-// one for each test name that two or more languages run over a corpus,
-// whose group is those languages' tests, in the order of their owners'
-// registries, with an input for each comparison langs.Compare makes of the
-// tests' cases, as the root-package check compares them. An input is exempt
-// where a gap marks a case of it; else, where some case is written, it is
-// unpaired where another isn't, differs where a file differs, and agrees
-// otherwise. A comparison of no case written has no input. Where a
-// perturbation is of fewer of a name's languages than its tests, the
-// comparisons of its variants' cases are a group of their own.
-func viewLangChecks(s *snapshot, d *registry.Declared) []view.CrossCheck {
+// langStanding returns the standing of a comparison langs.Compare makes,
+// as the root-package check judges it: exempt where a gap marks a side;
+// else differs where a side written differs from the first written, with
+// the files that differ, each once, by top, then path; else unpaired where
+// some side isn't written; else agrees. unwritten are the places in its
+// Sides of the sides not written, and marked those of the sides a gap
+// marks. A comparison of no side written has no standing, "".
+func langStanding(cn langs.Comparison) (standing string, files []langs.File, unwritten, marked []int) {
+	for i, x := range cn.Sides {
+		if !x.Written {
+			unwritten = append(unwritten, i)
+		}
+		if x.Marked {
+			marked = append(marked, i)
+		}
+	}
+	for _, df := range cn.Differences() {
+		files = append(files, df.Files...)
+	}
+	slices.SortFunc(files, langs.File.Compare)
+	files = slices.Compact(files)
+	switch {
+	case len(unwritten) == len(cn.Sides):
+		return "", nil, unwritten, marked
+	case len(marked) > 0:
+		return crosscheck.Exempt, nil, unwritten, marked
+	case len(files) > 0:
+		return crosscheck.Differs, files, unwritten, marked
+	case len(unwritten) > 0:
+		return crosscheck.Unpaired, nil, unwritten, marked
+	}
+	return crosscheck.Agrees, nil, unwritten, marked
+}
+
+// viewLangChecks returns the cross-checks hypercase has built in, by name,
+// and the variant pairs of each corpus, by its directory, both from the
+// comparisons langs.Compare makes, as the root-package check compares
+// them, each with its standing as langStanding judges it. There is a
+// cross-check for each test name that two or more languages run over a
+// corpus, whose group is those languages' tests, in the order of their
+// owners' registries, with an input for each comparison of the tests'
+// cases that has a standing. Where a perturbation is of fewer of a name's
+// languages than its tests, the comparisons of its variants' cases are a
+// group of their own. Each comparison of a perturbation's variants that
+// has a standing is a variant pair of its corpus, by archive, then
+// perturbation name.
+func viewLangChecks(s *snapshot, d *registry.Declared) ([]view.CrossCheck, map[string][]view.VariantPair) {
 	// An item is an input's standing, and the first test's input, which
 	// orders the group's inputs.
 	type item struct {
@@ -391,7 +428,8 @@ func viewLangChecks(s *snapshot, d *registry.Declared) []view.CrossCheck {
 		tests []string
 		items []item
 	}
-	byName := map[string][]*group{} // a test's name → its groups, in the order found
+	byName := map[string][]*group{}          // a test's name → its groups, in the order found
+	pairs := map[string][]view.VariantPair{} // a corpus's directory → its variant pairs
 	groupOf := func(name string, tests []string) *group {
 		for _, g := range byName[name] {
 			if slices.Equal(g.tests, tests) {
@@ -428,43 +466,62 @@ func viewLangChecks(s *snapshot, d *registry.Declared) []view.CrossCheck {
 				continue
 			}
 			for _, cn := range langs.Compare(d, &c, s.archives[k]) {
-				if cn.Sides[0].Test.IsZero() {
-					continue // a perturbation's variants, of no test
+				standing, files, unwritten, marked := langStanding(cn)
+				if standing == "" {
+					continue
 				}
-				var ids, marked, unwritten []archive.TestID
-				std := view.CrossCheckInput{Inputs: []string{}, Detail: []string{}, Product: []string{}}
+				inputs := []string{}
+				for _, x := range cn.Sides {
+					inputs = append(inputs, inputKey{corpus: c.Dir, archive: k.archive, in: x.Input}.String())
+				}
+				pick := func(at []int) []string {
+					out := []string{}
+					for _, i := range at {
+						out = append(out, inputs[i])
+					}
+					return out
+				}
+				if cn.Sides[0].Test.IsZero() {
+					// A perturbation's variants, of no test.
+					p := view.VariantPair{Inputs: inputs, Standing: standing, Detail: []string{}, Unwritten: []string{}}
+					switch standing {
+					case crosscheck.Differs:
+						for _, f := range files {
+							p.Detail = append(p.Detail, strings.TrimSuffix(f.Top+"/"+f.Path, "/"))
+						}
+						p.Unwritten = pick(unwritten)
+					case crosscheck.Unpaired:
+						p.Detail = pick(unwritten)
+					}
+					pairs[c.Dir] = append(pairs[c.Dir], p)
+					continue
+				}
+				var ids []archive.TestID
 				for _, x := range cn.Sides {
 					ids = append(ids, x.Test)
-					std.Inputs = append(std.Inputs, inputKey{corpus: c.Dir, archive: k.archive, in: x.Input}.String())
-					if x.Marked {
-						marked = append(marked, x.Test)
-					}
-					if !x.Written {
-						unwritten = append(unwritten, x.Test)
-					}
 				}
-				switch {
-				case len(unwritten) == len(cn.Sides):
-					continue
-				case cn.Exempt():
-					std.Standing, std.Detail = crosscheck.Exempt, written(marked)
-				case len(unwritten) > 0:
-					std.Standing, std.Detail = crosscheck.Unpaired, written(unwritten)
-				default:
-					std.Standing = crosscheck.Agrees
-					for _, df := range cn.Differences() {
-						std.Standing = crosscheck.Differs
-						for _, f := range df.Files {
-							if f.Top == archive.Via {
-								std.Product = append(std.Product, f.Path)
-							} else {
-								std.Detail = append(std.Detail, f.Path)
-							}
+				tests := func(at []int) []string {
+					out := []string{}
+					for _, i := range at {
+						out = append(out, ids[i].String())
+					}
+					return out
+				}
+				std := view.CrossCheckInput{Inputs: inputs, Standing: standing, Detail: []string{}, Product: []string{}, Unwritten: []string{}}
+				switch standing {
+				case crosscheck.Exempt:
+					std.Detail = tests(marked)
+				case crosscheck.Unpaired:
+					std.Detail = tests(unwritten)
+				case crosscheck.Differs:
+					for _, f := range files {
+						if f.Top == archive.Via {
+							std.Product = append(std.Product, f.Path)
+						} else {
+							std.Detail = append(std.Detail, f.Path)
 						}
 					}
-					slices.Sort(std.Detail)
-					slices.Sort(std.Product)
-					std.Detail, std.Product = slices.Compact(std.Detail), slices.Compact(std.Product)
+					std.Unwritten = tests(unwritten)
 				}
 				g := groupOf(cn.Sides[0].Test.Name(), written(ids))
 				g.items = append(g.items, item{inputKey{corpus: c.Dir, archive: k.archive, in: cn.Sides[0].Input}, std})
@@ -489,7 +546,7 @@ func viewLangChecks(s *snapshot, d *registry.Declared) []view.CrossCheck {
 		}
 		out = append(out, cl)
 	}
-	return out
+	return out, pairs
 }
 
 // viewFlaws returns each flaw the registries list, by name, with its
@@ -684,8 +741,9 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 }
 
 // viewCorpora returns each corpus the registries declare, by directory,
-// with its perturbations and its matrix.
-func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view.Test, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
+// with its perturbations, its variant pairs, as pairs gives them by
+// directory, and its matrix.
+func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view.Test, types map[string]view.Type, pairs map[string][]view.VariantPair, text func(string) view.Text) []view.Corpus {
 	type trKey struct {
 		corpus  string
 		variant archive.InputID
@@ -719,7 +777,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 	}
 	out := []view.Corpus{}
 	for _, dir := range slices.Sorted(maps.Keys(s.corpora())) {
-		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Perturbations: []view.Perturbation{}, Rows: []view.Row{}}
+		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Perturbations: []view.Perturbation{}, VariantPairs: append([]view.VariantPair{}, pairs[dir]...), Rows: []view.Row{}}
 		for _, id := range slices.SortedFunc(maps.Keys(s.perturbations[dir]), archive.InputID.Compare) {
 			tr := s.perturbations[dir][id]
 			cp.Perturbations = append(cp.Perturbations, view.Perturbation{

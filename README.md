@@ -77,7 +77,9 @@ are stored, not the point.
   hypercase has built in, which compares the test's cases in each language,
   as a normal run does. Each case a cross-check compares is marked = where
   the tests' cases commit the same files, ≠ where some file differs, and ?
-  where only some of the tests have a case.
+  where only some of the tests have a case. So is the row of each variant
+  a perturbation of one name makes in more than one language, by whether
+  the languages' variants are alike.
   A case opens to the stages of its path, from its input through
   each converter's product to its test's outputs, two side by side, each file on
   the right marked by the files and lines on the left it comes from. A

@@ -815,6 +815,7 @@
         }
       ],
       "perturbations": [],
+      "variantPairs": [],
       "tests": [
         "import/go",
         "parse/go",
@@ -3431,6 +3432,7 @@
           "owner": "step11"
         }
       ],
+      "variantPairs": [],
       "tests": [
         "parse/go",
         "resolve/go",
