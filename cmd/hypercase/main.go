@@ -385,6 +385,32 @@
 // outputs, and a file converter's product; and the page's problems, what
 // the loader found that it can't show as it is.
 //
+// Under a test's name is a line for each cross-check that names it: each
+// cross-check a project registers, and, for a test whose name more than one
+// language runs, the one hypercase has built in, which compares the test's
+// cases in each language as a normal run's root-package check does. The line
+// counts the cross-check's inputs that agree, differ and are unpaired. Each
+// case a cross-check compares carries a sign in its entry, a glyph: = where the
+// tests' cases commit the same files, ≠ where some file differs, and ? where
+// only some of the tests have a case; an entry over several cases, as one
+// merged across tests, carries each sign its cases have. The built-in
+// cross-check compares no case of an input whose case a gap marks in some
+// language, an input it calls exempt, and gives it no sign. It compares each
+// language's case of its own perturbation's variant with the other languages'
+// cases of theirs, so each variant's row carries the sign of its language's
+// case. Pointing at an entry outlines the entries of the cases a cross-check
+// compares it with, wherever they show, each cross-check's in a line style of
+// its own, and pointing at a cross-check's line outlines its entries. Selecting
+// a cross-check's name shows its description and its owner, or, for the
+// built-in one, that hypercase has it, then its tests, the files it compares
+// and how many inputs have each standing, then the inputs that differ, with
+// their files and their cases, those that are unpaired, with the tests that
+// have no case, and those a gap exempts, with the tests whose gap marks a case.
+// A case's modal has a line for each cross-check that compares it, which says
+// that its files are the same as the other tests' cases, which files differ
+// from them, which tests have no case, or which tests' gaps exempt it, each
+// other case a link to it.
+//
 // With --base, the page starts from what changed. A hypercase changed where
 // one of its variants did, and each variant's change has kinds and a mark.
 // Its kinds are first the rank report gives its case: its outcome changed,

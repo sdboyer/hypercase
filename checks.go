@@ -536,9 +536,9 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 					}
 					e := test.entry
 					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, stated: c.properties}
-					kase.Files = committedUnder(a, c.id.OutDir(test.id))
+					kase.Files = casemarks.Committed(a, c.id.OutDir(test.id))
 					if l := d.Test(test.id); l.Converter != nil && l.Converter.File {
-						kase.Product = committedUnder(a, c.id.ViaDir(test.id))
+						kase.Product = casemarks.Committed(a, c.id.ViaDir(test.id))
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {

@@ -410,10 +410,10 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 	m := newModel(s, s.linker())
 	evaluators := []view.CrossCheckInput{
-		{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
-		{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
-		{Input: "sheet/b", Standing: "differs", Detail: []string{"outcome"}},
-		{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}},
+		{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}},
+		{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}},
+		{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "differs", Detail: []string{"outcome"}, Product: []string{}},
+		{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}},
 	}
 	want := []view.CrossCheck{
 		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Groups: []view.CrossCheckGroup{
@@ -421,16 +421,16 @@ func TestViewCrossChecks(t *testing.T) {
 		}},
 		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{
 			{Tests: []string{"evaluate/go", "evaluate-iterative/go"}, Inputs: []view.CrossCheckInput{
-				{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
-				{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
-				{Input: "sheet/b", Standing: "agrees", Detail: []string{}},
-				{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}},
+				{Inputs: []string{"sheet/a", "sheet/a"}, Standing: "agrees", Detail: []string{}, Product: []string{}},
+				{Inputs: []string{"sheet/a/variant/two", "sheet/a/variant/two"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}},
+				{Inputs: []string{"sheet/b", "sheet/b"}, Standing: "agrees", Detail: []string{}, Product: []string{}},
+				{Inputs: []string{"sheet/c", "sheet/c"}, Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}, Product: []string{}},
 			}},
 		}},
 		{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: ".", Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: []view.CrossCheckGroup{
 			{Tests: []string{"evaluate-iterative/go", "evaluate/go"}, Inputs: evaluators},
 			{Tests: []string{"format-iterative/go", "format/go"}, Inputs: []view.CrossCheckInput{
-				{Input: "sheet/d", Standing: "agrees", Detail: []string{}},
+				{Inputs: []string{"sheet/d", "sheet/d"}, Standing: "agrees", Detail: []string{}, Product: []string{}},
 			}},
 		}},
 	}
@@ -445,8 +445,10 @@ func TestViewCrossChecks(t *testing.T) {
 		}
 	}
 	for _, in := range m.CrossChecks[0].Groups[0].Inputs {
-		if !rows[in.Input] {
-			t.Errorf("the cross-check's input %s is no row of the model", in.Input)
+		for _, name := range in.Inputs {
+			if !rows[name] {
+				t.Errorf("the cross-check's input %s is no row of the model", name)
+			}
 		}
 	}
 	// A cross-check moves no test of the matrix: its tests stand where they
@@ -463,7 +465,11 @@ func TestViewCrossChecks(t *testing.T) {
 // pairs its own language's cases: here the Go cases agree, and the Rust
 // ones differ. A cross-check by pattern pairs the tests of its own
 // language alone: Rust's format and format-iterative, which only Rust
-// has, make a group of Rust's twins, and none of Go's.
+// has, make a group of Rust's twins, and none of Go's. After them come the
+// cross-checks hypercase has built in, one for each test name both
+// languages run, of the two languages' cases: evaluate's agree, and
+// evaluate-iterative's differ. Only Rust runs format and
+// format-iterative, so neither has one.
 func TestViewCrossChecksByLanguage(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := func(tests ...string) *registry.Registry {
@@ -507,10 +513,16 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		for i, test := range tests {
 			ids[i] = archive.NewTestID(test, l).String()
 		}
-		return view.CrossCheckGroup{Tests: ids, Inputs: []view.CrossCheckInput{{Input: "sheet/a", Standing: standing, Detail: detail}}}
+		return view.CrossCheckGroup{Tests: ids, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}}}}
 	}
 	sameValues := func(pkg string, g view.CrossCheckGroup) view.CrossCheck {
 		return view.CrossCheck{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: pkg, Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{g}}
+	}
+	builtIn := func(name, standing string, detail []string) view.CrossCheck {
+		tests := []string{archive.NewTestID(name, lang.Go).String(), archive.NewTestID(name, rust).String()}
+		return view.CrossCheck{Name: name, BuiltIn: true, Tests: tests, Files: []string{}, Groups: []view.CrossCheckGroup{
+			{Tests: tests, Inputs: []view.CrossCheckInput{{Inputs: []string{"sheet/a", "sheet/a"}, Standing: standing, Detail: detail, Product: []string{}}}},
+		}}
 	}
 	twins := func(pkg string, gs ...view.CrossCheckGroup) view.CrossCheck {
 		return view.CrossCheck{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: pkg, Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: gs}
@@ -522,9 +534,121 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		twins("sheets",
 			group(rust, "differs", []string{"values.txt"}, "evaluate-iterative", "evaluate"),
 			group(rust, "agrees", []string{}, "format-iterative", "format")),
+		builtIn("evaluate", "agrees", []string{}),
+		builtIn("evaluate-iterative", "differs", []string{"values.txt"}),
 	}
 	if !reflect.DeepEqual(m.CrossChecks, want) {
 		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
+	}
+}
+
+// TestViewLangChecks: for each test name that two languages run over a
+// corpus, the model has a cross-check hypercase has built in, named for the
+// test, after the registered ones, whose one group is the two languages'
+// tests, in the order of their owners' registries, and which compares their
+// cases as the root-package check does. evaluate's cases agree on a's base,
+// and differ on its variant two in values.txt; on the variants each
+// language's looped makes of a, each test's input is its own language's
+// variant, and they differ. On b, only Go's case is written, so b is
+// unpaired, with Rust's test, which has no case. On c, a gap marks Rust's
+// case, so c is exempt, with Rust's test, whose gap exempts it, though the
+// cases differ. import, a file converter, commits products that differ in
+// sheet/A1, which the input names as a product's file, apart from the
+// case's files under out/. Only Go runs format, so it has none.
+func TestViewLangChecks(t *testing.T) {
+	const rust = "rust"
+	reg := func(spell func(string) registry.TypeName) *registry.Registry {
+		sheet, csv := spell("Sheet"), spell("CSV")
+		suite := func(name string) registry.Suite {
+			return registry.Suite{Name: name, Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}
+		}
+		return &registry.Registry{
+			Format: registry.Format,
+			Types: []registry.Type{
+				{Dir: "csv", Description: "A CSV.", Type: csv, Perturbations: []registry.Perturbation{}},
+				{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+					{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
+				}},
+			},
+			Converters: []registry.Converter{{Name: "import", Description: "Imports a CSV.", Input: csv, Product: sheet, Owned: true, File: true,
+				Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv", Converters: []string{}}}, Outputs: []registry.Output{},
+				ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: registry.InputsAll}}}},
+			Suites: []registry.Suite{suite("evaluate")},
+		}
+	}
+	goReg := reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a." + t, Path: "a." + t} })
+	goReg.Suites = append(goReg.Suites, registry.Suite{Name: "format", Description: "Runs.", Consumes: goReg.Suites[0].Consumes, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}})
+	regs := declareRegs(t,
+		regAt(t, lang.Go, ".", goReg),
+		regAt(t, rust, "sheets", reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a::" + t, Path: "a::" + t} })),
+	)
+	kase := func(in archive.InputID, l, test, values string) string {
+		id := archive.NewTestID(test, l)
+		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
+	}
+	base, two := archive.InputID{}, archive.VariantID("two")
+	loopedGo, loopedRust := archive.PerturbationID("looped", lang.Go), archive.PerturbationID("looped", rust)
+	importGo, importRust := archive.NewTestID("import", lang.Go), archive.NewTestID("import", rust)
+	files := fstest.MapFS{
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase(base, lang.Go, "evaluate", "A1 1") + kase(base, rust, "evaluate", "A1 1") + kase(base, lang.Go, "format", "A1 1") +
+			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
+			kase(two, lang.Go, "evaluate", "A1 2") + kase(two, rust, "evaluate", "A1 3") +
+			fmt.Sprintf("-- %s --\n=A1\n", loopedGo.In("sheet/A1")) + kase(loopedGo, lang.Go, "evaluate", "A1 cycle") +
+			fmt.Sprintf("-- %s --\n=A1\n", loopedRust.In("sheet/A1")) + kase(loopedRust, rust, "evaluate", "A1 loop"))},
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(base, lang.Go, "evaluate", "A1 1"))},
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- gaps --\nevaluate/rust A1 is 1. Waits on sheets#1.\n-- in/sheet/A1 --\n1\n" +
+			kase(base, lang.Go, "evaluate", "A1 1") + kase(base, rust, "evaluate", "A1 9"))},
+		"testdata/csv/p.txtar": {Data: []byte(fmt.Sprintf("A CSV.\n-- in/csv/data --\na\n-- %s --\npassed\n-- %s --\na\n-- %s --\npassed\n-- %s --\nb\n",
+			base.Out(importGo, archive.OutcomeFile), base.Via(importGo, "sheet/A1"), base.Out(importRust, archive.OutcomeFile), base.Via(importRust, "sheet/A1")))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, s.linker())
+	builtIn := func(name string, inputs ...view.CrossCheckInput) view.CrossCheck {
+		tests := []string{archive.NewTestID(name, lang.Go).String(), archive.NewTestID(name, rust).String()}
+		return view.CrossCheck{Name: name, BuiltIn: true, Tests: tests, Files: []string{}, Groups: []view.CrossCheckGroup{{Tests: tests, Inputs: inputs}}}
+	}
+	both := func(in string) []string { return []string{in, in} }
+	want := []view.CrossCheck{
+		builtIn("evaluate",
+			view.CrossCheckInput{Inputs: both("sheet/a"), Standing: "agrees", Detail: []string{}, Product: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/a/variant/two"), Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}},
+			view.CrossCheckInput{Inputs: []string{"sheet/a/perturbation/looped/go", "sheet/a/perturbation/looped/rust"}, Standing: "differs", Detail: []string{"values.txt"}, Product: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/b"), Standing: "unpaired", Detail: []string{"evaluate/rust"}, Product: []string{}},
+			view.CrossCheckInput{Inputs: both("sheet/c"), Standing: "exempt", Detail: []string{"evaluate/rust"}, Product: []string{}},
+		),
+		builtIn("import",
+			view.CrossCheckInput{Inputs: both("csv/p"), Standing: "differs", Detail: []string{}, Product: []string{"sheet/A1"}},
+		),
+	}
+	if !reflect.DeepEqual(m.CrossChecks, want) {
+		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
+	}
+	// Each input a built-in cross-check names is a row of the model, by
+	// the same name.
+	rows := map[string]bool{}
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			rows[r.Input] = true
+		}
+	}
+	for _, cl := range m.CrossChecks {
+		for _, in := range cl.Groups[0].Inputs {
+			for _, name := range in.Inputs {
+				if !rows[name] {
+					t.Errorf("the cross-check %s's input %s is no row of the model", cl.Name, name)
+				}
+			}
+		}
+	}
+	// Each test of the model has its language.
+	for _, c := range m.Tests {
+		if c.Lang != c.ID.Lang() {
+			t.Errorf("the test %s has the language %q, want %q", c.Name, c.Lang, c.ID.Lang())
+		}
 	}
 }
 

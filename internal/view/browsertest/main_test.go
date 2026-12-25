@@ -18,12 +18,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -239,15 +241,26 @@ func toy(t *testing.T) *gittest.Repo {
 // its corpus root's path from there.
 func toyRegistries(t *testing.T, dir string) map[string]string {
 	t.Helper()
+	return registriesOf(t, lang.Go, toyAt, dir, func(pkg string) string { return pkg })
+}
+
+// registriesOf returns the registries of the language l, in this
+// repository's working tree, of the packages in dir or below it, a slash
+// path from the module root at, a slash path from this repository's top,
+// each as it is in a repository whose top is that module root: at the path
+// that names its package from there, as place gives it from the package's
+// path from there, recording its corpus root's path from there.
+func registriesOf(t *testing.T, l, at, dir string, place func(pkg string) string) map[string]string {
+	t.Helper()
 	// fromToy returns p, a slash path from this repository's top, from the
-	// toy's module root, if it is there or below it.
+	// module root, if it is there or below it.
 	fromToy := func(p string) (string, bool) {
-		if p == toyAt {
+		if p == at {
 			return ".", true
 		}
-		return strings.CutPrefix(p, toyAt+"/")
+		return strings.CutPrefix(p, at+"/")
 	}
-	regs := filepath.Join(hcTop, filepath.FromSlash(introot.Registries), lang.Go)
+	regs := filepath.Join(hcTop, filepath.FromSlash(introot.Registries), l)
 	entries, err := os.ReadDir(regs)
 	if err != nil {
 		t.Fatal(err)
@@ -277,16 +290,127 @@ func toyRegistries(t *testing.T, dir string) map[string]string {
 		if g.CorpusRoot, err = introot.ParseRepoDir(c); err != nil {
 			t.Fatal(err)
 		}
-		at, err := introot.ParsePackage(rel)
+		placed, err := introot.ParsePackage(place(rel))
 		if err != nil {
 			t.Fatal(err)
 		}
-		files[registry.PathOf(lang.Go, at)] = string(g.Marshal())
+		files[registry.PathOf(l, placed)] = string(g.Marshal())
 	}
 	if len(files) == 0 {
-		t.Fatalf("no Go registry of this repository is of a package of the toy's %s", dir)
+		t.Fatalf("no %s registry of this repository is of a package of %s's %s", l, at, dir)
 	}
 	return files
+}
+
+// rustToyDir is the Rust port's sheets toy's module, in this repository's
+// working tree, and rustToyAt the same by its slash path from this
+// repository's top.
+const rustToyDir, rustToyAt = "../../../rust/crates/hypercase/walkthrough/sheets", "rust/crates/hypercase/walkthrough/sheets"
+
+// langsAt is the corpus root of langsToy, and the directory of its Go
+// package, and langsRust the directory of its Rust package.
+const langsAt, langsRust = "tutorial/step11", "tutorial/step11/rust"
+
+// langsToy makes a scratch repository of what hypercase view reads of the
+// sheets toy's tutorial step 11 in both languages, as one corpus: Go's,
+// as toy makes the toy's step 11, its go.mod, each archive, findings file
+// and _test.go file under tutorial/step11/, and the Go registry of its
+// package there; and the Rust port's, its package in tutorial/step11/rust/,
+// with its tests/ files, its findings file and its registry, which names
+// tutorial/step11 as its corpus root. Each archive is the Go toy's with the
+// Rust toy's sections of its tests and of its perturbation's variants
+// added, and each Rust gap line added to the Go toy's gaps, as one corpus's
+// archive has both languages' sections, each language's update writing
+// its own. The two toys' archives write their other hand-written sections
+// alike, as the merge checks. All of it is uncommitted, with the toy's
+// module root the scratch repository's top.
+func langsToy(t *testing.T) *gittest.Repo {
+	t.Helper()
+	files := map[string]string{}
+	read := func(dir, p string) []byte {
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	files["go.mod"] = string(read(toyDir, "go.mod"))
+	walk := func(dir, at string, add func(p string)) {
+		err := fs.WalkDir(os.DirFS(dir), at, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			add(p)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	walk(toyDir, langsAt, func(p string) {
+		dir := path.Dir(p)
+		switch {
+		case strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata":
+			files[p] = string(mergeArchives(t, p, read(toyDir, p), read(rustToyDir, p)))
+		case strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks",
+			strings.HasSuffix(p, "_test.go"):
+			files[p] = string(read(toyDir, p))
+		}
+	})
+	walk(rustToyDir, langsAt, func(p string) {
+		rel := strings.TrimPrefix(p, langsAt+"/")
+		dir := path.Dir(p)
+		if strings.HasSuffix(p, ".rs") && path.Base(dir) == "tests" || strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks" {
+			files[path.Join(langsRust, rel)] = string(read(rustToyDir, p))
+		}
+	})
+	maps.Copy(files, registriesOf(t, lang.Go, toyAt, langsAt, func(pkg string) string { return pkg }))
+	maps.Copy(files, registriesOf(t, rust, rustToyAt, langsAt, func(pkg string) string { return langsRust + strings.TrimPrefix(pkg, langsAt) }))
+	g := gittest.New(t)
+	g.Write(files)
+	return g
+}
+
+// rust is the language of the Rust port's hypercase.
+const rust = "rust"
+
+// mergeArchives returns the archive at p in both languages, from the Go
+// toy's, goData, and the Rust toy's, rustData: Go's, with the Rust
+// archive's sections of its tests and its perturbation's variants, and
+// with its gap lines after Go's, each section in its place. It fails where
+// the two archives differ otherwise: in their comments, or in a
+// hand-written section but the gaps.
+func mergeArchives(t *testing.T, p string, goData, rustData []byte) []byte {
+	t.Helper()
+	a, r := archive.Parse(goData), archive.Parse(rustData)
+	if !bytes.Equal(a.Comment, r.Comment) {
+		t.Fatalf("%s: the Go toy's and the Rust toy's comments differ", p)
+	}
+	written := func(m archive.Member) bool {
+		return m.Top() == archive.Out || m.Top() == archive.Via || m.Input().Kind() == archive.Perturbation
+	}
+	for _, sec := range r.Sections {
+		m, err := archive.ParseMember(sec.Name)
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		mine, ok := a.Section(sec.Name)
+		switch {
+		case written(m) && ok:
+			t.Fatalf("%s: the Go toy's archive has the Rust toy's section %s", p, sec.Name)
+		case written(m):
+			a.Sections = append(a.Sections, sec)
+		case m.Top() == archive.Gaps && ok:
+			for i := range a.Sections {
+				if a.Sections[i].Name == sec.Name {
+					a.Sections[i].Data = append(slices.Clone(mine), sec.Data...)
+				}
+			}
+		case !ok || !bytes.Equal(mine, sec.Data):
+			t.Fatalf("%s: the Go toy's and the Rust toy's archives write %s otherwise", p, sec.Name)
+		}
+	}
+	return a.Place().Format()
 }
 
 // serve builds the view of the toy's step 11 in g, given a base or not,
@@ -294,7 +418,14 @@ func toyRegistries(t *testing.T, dir string) map[string]string {
 // shows.
 func serve(t *testing.T, g *gittest.Repo, base string) (string, *view.Model) {
 	t.Helper()
-	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, "step11"), Env: gittest.Env(), Base: base})
+	return serveAt(t, g, "step11", base)
+}
+
+// serveAt builds the view of the corpus root at dir in g, given a base or
+// not, and serves its page, as serve does.
+func serveAt(t *testing.T, g *gittest.Repo, dir, base string) (string, *view.Model) {
+	t.Helper()
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, filepath.FromSlash(dir)), Env: gittest.Env(), Base: base})
 	if err != nil {
 		t.Fatal(err)
 	}

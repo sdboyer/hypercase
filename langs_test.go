@@ -5,11 +5,14 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/report"
 	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
@@ -474,5 +477,109 @@ func TestLangsComparedProducts(t *testing.T) {
 	s.passes(s.normal("chain"))
 	s.edit("testdata/export/prices.txtar", "the other language's import quotes B1 otherwise", set("via/import/rust/quote/B1", "=A1*3\n"))
 	s.fails(s.normal("chain"), "testdata/export/prices.txtar: export/prices#import/go and export/prices#import/rust commit different files.\nvia/import/go/quote/B1 and via/import/rust/quote/B1 differ (-go +rust):\n- =A1*2\n+ =A1*3\nA test of one name is one test")
+	s.done()
+}
+
+// viewed returns the inputs of the cross-check hypercase view shows built
+// in for the test name, as the view of the sandbox's working tree has
+// them, each a line of its inputs, its standing, and its detail and its
+// product's files that differ, and notes them in the transcript. The
+// first time, it makes the sandbox a git repository, which the view reads.
+func (s *sandbox) viewed(name string) []string {
+	s.t.Helper()
+	if !s.exists(".git/HEAD") {
+		s.git("init", "-q", "-b", "main", "--object-format=sha1")
+	}
+	m, err := report.BuildView(report.ViewOptions{Dir: s.dir, Env: gittest.Env()})
+	if err != nil {
+		s.t.Fatalf("hypercase view of the sandbox: %v", err)
+	}
+	var out []string
+	for _, cl := range m.CrossChecks {
+		if !cl.BuiltIn || cl.Name != name {
+			continue
+		}
+		for _, g := range cl.Groups {
+			for _, in := range g.Inputs {
+				out = append(out, strings.TrimSpace(fmt.Sprintf("%s %s %s", strings.Join(in.Inputs, " "), in.Standing, strings.Join(append(in.Detail, in.Product...), ", "))))
+			}
+		}
+	}
+	s.note("hypercase view's built-in cross-check %s:\n%s", name, strings.Join(out, "\n"))
+	return out
+}
+
+// TestLangsViewed: hypercase view shows the cross-check hypercase has
+// built in for a test of one name in two languages, through the comparison
+// the root-package check makes, so it says what a normal run says. With
+// the other language's harness registering what the root package does, and
+// each archive committing the other language's sections as a copy of this
+// one's, a normal run passes, and echo's cases agree on the base, on the
+// hand-written variant doubled and on each perturbation's variants, each
+// language's on its own. Where the other language's cases of the base and
+// of doubled print other values, the normal run fails on each, and the view
+// shows each input's cases differ in values.txt. Where gaps mark the other
+// language's case of the base and this one's of doubled, the normal run
+// passes, and the view shows each exempt, with the test whose gap exempts
+// it. Where the other language's case of its upper's variant prints another
+// value, the normal run fails, and the view shows the two variants' cases
+// differ. Where the other language's update hasn't written its looped
+// variant, the normal run passes, and the view shows looped's variants'
+// cases unpaired, with the other language's test, which has no case.
+func TestLangsViewed(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	const twice = "testdata/script/twice.txtar"
+	s.edit(twice, "a hand-written variant, doubled", insert("variant/doubled/about", "A1 is twice B1, which is doubled.\n", "variant/doubled/in/"))
+	s.edit(twice, "doubled's value", set("variant/doubled/in/do/out/values.txt", "a1 twelve\n"))
+	s.passes(s.update("perturbations"))
+	s.mirror("r", "testdata/script")
+	s.passes(s.normal("perturbations"))
+	const (
+		base    = "script/twice script/twice"
+		doubled = "script/twice/variant/doubled script/twice/variant/doubled"
+		looped  = "script/twice/perturbation/looped/go script/twice/perturbation/looped/rust"
+		upper   = "script/twice/perturbation/upper/go script/twice/perturbation/upper/rust"
+	)
+	// want checks the inputs of twice, the archive the test changes.
+	want := func(lines ...string) {
+		t.Helper()
+		got := slices.DeleteFunc(s.viewed("echo"), func(l string) bool { return !strings.HasPrefix(l, "script/twice") })
+		if !slices.Equal(got, lines) {
+			t.Errorf("hypercase view's built-in cross-check echo has the inputs of twice\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(lines, "\n"))
+		}
+	}
+	want(base+" agrees", doubled+" agrees", looped+" agrees", upper+" agrees")
+
+	s.edit(twice, "the other language's echo prints other values", func(a *archive.Archive) {
+		set("out/echo/rust/values.txt", "a1 seven\n")(a)
+		set("variant/doubled/out/echo/rust/values.txt", "a1 thirteen\n")(a)
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):\n",
+		"testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\nvariant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):\n")
+	want(base+" differs values.txt", doubled+" differs values.txt", looped+" agrees", upper+" agrees")
+
+	s.edit(twice, "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
+		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
+		insert("variant/doubled/gaps", "echo/go echo errs on no input. Waits on sheets#9.\n", "variant/doubled/in/")(a)
+		set("variant/doubled/in/do/error", "A1: doubled\n")(a)
+		drop("variant/doubled/out/echo/go/")(a)
+	})
+	s.passes(s.update("perturbations"))
+	s.passes(s.normal("perturbations"))
+	want(base+" exempt echo/rust", doubled+" exempt echo/go", looped+" agrees", upper+" agrees")
+
+	s.edit(twice, "the other language's upper's variant prints another value", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n")
+	want(base+" exempt echo/rust", doubled+" exempt echo/go", looped+" agrees", upper+" differs values.txt")
+
+	s.edit(twice, "the other language's upper's variant prints A1 SIX again, and the other language's update hasn't written its looped variant", func(a *archive.Archive) {
+		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
+		drop("perturbation/looped/rust/")(a)
+	})
+	s.passes(s.normal("perturbations"))
+	want(base+" exempt echo/rust", doubled+" exempt echo/go", looped+" unpaired echo/rust", upper+" agrees")
 	s.done()
 }

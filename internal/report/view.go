@@ -14,6 +14,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
+	"github.com/sdboyer/hypercase/internal/crosscheck/langs"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -194,7 +195,7 @@ func newModel(s *snapshot, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, d, text)
-	m.CrossChecks = viewCrossChecks(s, d, text)
+	m.CrossChecks = append(viewCrossChecks(s, d, text), viewLangChecks(s, d)...)
 	m.Flaws = viewFlaws(s, d, text)
 	tests, codes := viewTests(s, d, text)
 	types := viewTypes(s, d, tests, text)
@@ -357,7 +358,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 					if standing == crosscheck.Unpaired {
 						detail = written(lang, detail)
 					}
-					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Input: in.String(), Standing: standing, Detail: list(detail)})
+					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Inputs: slices.Repeat([]string{in.String()}, len(g)), Standing: standing, Detail: list(detail), Product: []string{}})
 				}
 				cl.Groups = append(cl.Groups, grp)
 			}
@@ -365,6 +366,128 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 		}
 		slices.SortFunc(checks, func(a, b view.CrossCheck) int { return cmp.Compare(a.Name, b.Name) })
 		out = append(out, checks...)
+	}
+	return out
+}
+
+// viewLangChecks returns the cross-checks hypercase has built in, by name:
+// one for each test name that two or more languages run over a corpus,
+// whose group is those languages' tests, in the order of their owners'
+// registries, with an input for each comparison langs.Compare makes of the
+// tests' cases, as the root-package check compares them. An input is exempt
+// where a gap marks a case of it; else, where some case is written, it is
+// unpaired where another isn't, differs where a file differs, and agrees
+// otherwise. A comparison of no case written has no input. Where a
+// perturbation is of fewer of a name's languages than its tests, the
+// comparisons of its variants' cases are a group of their own.
+func viewLangChecks(s *snapshot, d *registry.Declared) []view.CrossCheck {
+	// An item is an input's standing, and the first test's input, which
+	// orders the group's inputs.
+	type item struct {
+		at  inputKey
+		std view.CrossCheckInput
+	}
+	type group struct {
+		tests []string
+		items []item
+	}
+	byName := map[string][]*group{} // a test's name → its groups, in the order found
+	groupOf := func(name string, tests []string) *group {
+		for _, g := range byName[name] {
+			if slices.Equal(g.tests, tests) {
+				return g
+			}
+		}
+		g := &group{tests: tests}
+		byName[name] = append(byName[name], g)
+		return g
+	}
+	written := func(ids []archive.TestID) []string {
+		out := []string{}
+		for _, id := range ids {
+			out = append(out, id.String())
+		}
+		return out
+	}
+	keys := slices.SortedFunc(maps.Keys(s.archives), func(a, b archiveKey) int {
+		return cmp.Or(cmp.Compare(a.corpus, b.corpus), cmp.Compare(a.archive, b.archive))
+	})
+	for _, c := range d.Corpora {
+		tests := langs.Tests(d, &c)
+		for _, name := range slices.Sorted(maps.Keys(tests)) {
+			if ts := tests[name]; len(ts) > 1 {
+				var ids []archive.TestID
+				for _, t := range ts {
+					ids = append(ids, t.ID)
+				}
+				groupOf(name, written(ids))
+			}
+		}
+		for _, k := range keys {
+			if k.corpus != c.Dir {
+				continue
+			}
+			for _, cn := range langs.Compare(d, &c, s.archives[k]) {
+				if cn.Sides[0].Test.IsZero() {
+					continue // a perturbation's variants, of no test
+				}
+				var ids, marked, unwritten []archive.TestID
+				std := view.CrossCheckInput{Inputs: []string{}, Detail: []string{}, Product: []string{}}
+				for _, x := range cn.Sides {
+					ids = append(ids, x.Test)
+					std.Inputs = append(std.Inputs, inputKey{corpus: c.Dir, archive: k.archive, in: x.Input}.String())
+					if x.Marked {
+						marked = append(marked, x.Test)
+					}
+					if !x.Written {
+						unwritten = append(unwritten, x.Test)
+					}
+				}
+				switch {
+				case len(unwritten) == len(cn.Sides):
+					continue
+				case cn.Exempt():
+					std.Standing, std.Detail = crosscheck.Exempt, written(marked)
+				case len(unwritten) > 0:
+					std.Standing, std.Detail = crosscheck.Unpaired, written(unwritten)
+				default:
+					std.Standing = crosscheck.Agrees
+					for _, df := range cn.Differences() {
+						std.Standing = crosscheck.Differs
+						for _, f := range df.Files {
+							if f.Top == archive.Via {
+								std.Product = append(std.Product, f.Path)
+							} else {
+								std.Detail = append(std.Detail, f.Path)
+							}
+						}
+					}
+					slices.Sort(std.Detail)
+					slices.Sort(std.Product)
+					std.Detail, std.Product = slices.Compact(std.Detail), slices.Compact(std.Product)
+				}
+				g := groupOf(cn.Sides[0].Test.Name(), written(ids))
+				g.items = append(g.items, item{inputKey{corpus: c.Dir, archive: k.archive, in: cn.Sides[0].Input}, std})
+			}
+		}
+	}
+	out := []view.CrossCheck{}
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		cl := view.CrossCheck{Name: name, BuiltIn: true, Tests: []string{}, Files: []string{}, Groups: []view.CrossCheckGroup{}}
+		for _, g := range byName[name] {
+			for _, t := range g.tests {
+				if !slices.Contains(cl.Tests, t) {
+					cl.Tests = append(cl.Tests, t)
+				}
+			}
+			slices.SortFunc(g.items, func(a, b item) int { return a.at.compare(b.at) })
+			grp := view.CrossCheckGroup{Tests: g.tests, Inputs: []view.CrossCheckInput{}}
+			for _, it := range g.items {
+				grp.Inputs = append(grp.Inputs, it.std)
+			}
+			cl.Groups = append(cl.Groups, grp)
+		}
+		out = append(out, cl)
 	}
 	return out
 }
@@ -433,7 +556,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 	}
 	newTest := func(id archive.TestID) *view.Test {
 		return &view.Test{
-			Name: id.String(), ID: id, Users: []string{}, Registries: []string{}, Corpora: []string{},
+			Name: id.String(), ID: id, Lang: id.Lang(), Users: []string{}, Registries: []string{}, Corpora: []string{},
 			Outputs: []view.Output{}, ProductFiles: []view.Output{},
 		}
 	}

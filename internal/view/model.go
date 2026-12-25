@@ -36,7 +36,8 @@ type Model struct {
 	// by directory.
 	Packages []Package `json:"packages"`
 	// CrossChecks are the cross-checks the registries list, by package, then by
-	// name, each with what the committed cases say of it.
+	// name, then those hypercase has built in, by name, each with what the
+	// committed cases say of it.
 	CrossChecks []CrossCheck `json:"crossChecks"`
 	Flaws       []Flaw       `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
@@ -120,24 +121,37 @@ type Check struct {
 	Read        bool     `json:"read"`
 }
 
-// A CrossCheck is a cross-check a registry lists: two or more tests, by
-// name or by pattern, whose cases of each input commit the same files. Its
-// groups' standings are computed from the committed files, as the run
-// computes them, and not read from the cross-check's findings.
+// A CrossCheck is a cross-check: one a registry lists, two or more tests,
+// by name or by pattern, whose cases of each input commit the same files; or
+// one hypercase has built in, for each test name that two or more languages
+// run over a corpus, since a test of one name is one test, so each of its
+// cases commits the same files in every language that runs it. Its groups'
+// standings are computed from the committed files, as the run computes
+// them, and not read from the cross-check's findings.
 type CrossCheck struct {
+	// Name is a registered cross-check's name, and a built-in one's its
+	// tests' name. Description is a registered one's, and nil for a
+	// built-in one.
 	Name        string `json:"name"`
 	Description Text   `json:"description"`
-	// Package is the directory of the package that owns it.
+	// Package is the directory of the package that owns it, or "" for a
+	// built-in one, which no package owns.
 	Package string `json:"package"`
+	// BuiltIn records that hypercase has it built in, as langs.Compare
+	// compares, which the root-package check enforces.
+	BuiltIn bool `json:"builtIn"`
 	// Tests are its tests as it gives them, by name or by pattern, in the
-	// order it declares them.
+	// order it declares them, and a built-in one's, in each language that
+	// runs them, in the order of their owners' registries.
 	Tests []string `json:"tests"`
 	// Files are the files it compares, by path under out/<test>/<lang>/,
 	// sorted.
-	// It compares every file of a case where it lists none.
+	// It compares every file of a case where it lists none, as a built-in
+	// one does, a file converter's product among them.
 	Files []string `json:"files"`
 	// Groups are the groups of tests it pairs, as crosscheck.Pairs gives
-	// them, each with the standings of its inputs.
+	// them, each with the standings of its inputs; a built-in one has one,
+	// of its tests.
 	Groups []CrossCheckGroup `json:"groups"`
 }
 
@@ -146,23 +160,38 @@ type CrossCheckGroup struct {
 	// Tests are the group's tests, in the order of the cross-check's.
 	Tests []string `json:"tests"`
 	// Inputs are the inputs that some test of the group has a case of, in
-	// the order of the corpora's rows, each with its standing.
+	// the order of the corpora's rows, by the first test's input, each with
+	// its standing.
 	Inputs []CrossCheckInput `json:"inputs"`
 }
 
-// A CrossCheckInput is one input's standing under a cross-check.
+// A CrossCheckInput is one input's standing under a cross-check: the
+// standing of the group's tests' cases of the input, or, for a built-in
+// cross-check over a perturbation's variants, of each test's case of the
+// variant its language's perturbation of one name makes.
 type CrossCheckInput struct {
-	// Input is the input's name, as Row.Input gives it.
-	Input string `json:"input"`
+	// Inputs are the input of each test's case, as Row.Input gives it, in
+	// the order of the group's tests: the same input for every test but for
+	// a built-in cross-check over a perturbation's variants, whose inputs
+	// are each language's variant.
+	Inputs []string `json:"inputs"`
 	// Standing is "agrees", where every test of the group has a case of
 	// the input and the cases commit the same files; "differs", where
 	// every test has a case and some file is not the same in all of them;
-	// or "unpaired", where some tests have a case and others have none.
+	// "unpaired", where some tests have a case and others have none; or,
+	// for a built-in cross-check, "exempt", where a gap marks a test's
+	// case, which says that language's files are wrong, so it compares
+	// none.
 	Standing string `json:"standing"`
-	// Detail is the files that differ, for an input that differs, and the
-	// tests with no case, for one that is unpaired. It is empty for one
-	// that agrees.
+	// Detail is the files that differ, by path under out/<test>/<lang>/,
+	// for an input that differs; the tests with no case, for one that is
+	// unpaired; and the tests whose case a gap marks, for one that is
+	// exempt. It is empty for one that agrees.
 	Detail []string `json:"detail"`
+	// Product is the files of a file converter's product that differ, by
+	// path under via/<test>/<lang>/, for an input of a built-in cross-check
+	// that differs, and empty otherwise.
+	Product []string `json:"product"`
 }
 
 // A Flaw is a registered flaw, and the packages that register it. No
@@ -227,6 +256,9 @@ type Test struct {
 	// builds sections' names and addresses from.
 	Name string         `json:"name"`
 	ID   archive.TestID `json:"-"`
+	// Lang is the language of the hypercase that runs it, which a page
+	// names a converter of the test's language with.
+	Lang string `json:"lang"`
 	// Kind is Converter or Suite, or "" for a test no registry lists, which
 	// a case or a gap names.
 	Kind        string `json:"kind"`
