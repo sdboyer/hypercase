@@ -413,7 +413,8 @@ fn test_first_sentence() {
 
 /// Go: TestWriteFound. Each part of the text find writes. A closed and a
 /// misplaced gap say so, as does a gap the run fails, and a case with no
-/// outcome. The problems come last, each with its place where it has one.
+/// outcome. A gap that marks a perturbation's variant says it marks the
+/// variant. The problems come last, each with its place where it has one.
 /// A link whose text is its URL shows once. An input's issues come before
 /// its flaws, a flaw a perturbation gives or keeps says so, and an input
 /// with no description shows its name alone.
@@ -474,6 +475,16 @@ fn test_write_found() {
                     "Waits on sheets#3, or https://example.com/sheets/issues/4.",
                 )
             },
+            FoundGap {
+                issues: vec![issue.clone()],
+                variant: true,
+                known_gap: true,
+                ..gap(
+                    "sheet/twice/perturbation/looped/go",
+                    "",
+                    "looped declines a sheet of one formula. Waits on sheets#3.",
+                )
+            },
         ],
         inputs: vec![
             FoundInput {
@@ -532,6 +543,9 @@ fn test_write_found() {
     the base's variant/* line: Waits on sheets#3, or https://example.com/sheets/issues/4.
     issue sheets#3: https://example.com/sheets/issues/3
     issue https://example.com/sheets/issues/4
+  sheet/twice/perturbation/looped/go: the variant
+    looped declines a sheet of one formula. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
 inputs
   sheet/twice/variant/cycle: B1 refers back to A1, so the sheet has a cycle; see sheets#3.
     issue sheets#3: https://example.com/sheets/issues/3

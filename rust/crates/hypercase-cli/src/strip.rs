@@ -36,7 +36,7 @@ pub(crate) const STRIP: Command<Runner> = Command {
         },
         Flag {
             name: "gaps",
-            usage: "strip the sections of cases a gap marks too",
+            usage: "strip the sections of cases and variants a gap marks too",
             kind: Kind::OnceBool,
         },
     ],
@@ -388,6 +388,29 @@ pub(crate) fn strip_root(
             n => add(p, format!("removed {n} sections"), false),
         }
         for g in &r.gaps {
+            if g.test.is_zero() {
+                // A perturbation's variant a gap marks: the command that
+                // strips it strips every section under it, in every
+                // archive.
+                let gap_sel = Selection {
+                    perturbation: g.input.clone(),
+                    gaps: true,
+                    ..Selection::default()
+                };
+                add(
+                    p,
+                    format!(
+                        "left the variant {}, which the gap on line {} of {} marks; {} strips it, and every other section under {}",
+                        g.input,
+                        g.line,
+                        g.gaps,
+                        rerun(&dir, &corpus_root, named || removes_registries, &gap_sel),
+                        g.input.prefix()
+                    ),
+                    false,
+                );
+                continue;
+            }
             // The command that strips the case: its test's sections,
             // under its perturbation for a perturbation's variant's case.
             // No flag limits strip to one archive or to a hand-written

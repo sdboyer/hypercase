@@ -201,6 +201,9 @@ pub(super) struct InputAt {
     pub(super) path: String,
     pub(super) description: Vec<u8>,
     pub(super) flaws: Vec<Stated>,
+    /// The text of the gap that marks the input itself, a perturbation's
+    /// variant, or empty where none does.
+    pub(super) gap: Vec<u8>,
 }
 
 /// A flaw an input states. `how` is empty for one its own section states,
@@ -895,6 +898,7 @@ impl Snapshot {
             path: st.path.clone(),
             description: Vec::new(),
             flaws: Vec::new(),
+            gap: Vec::new(),
         })
     }
 
@@ -959,6 +963,7 @@ impl Snapshot {
                 path: p.to_owned(),
                 description: trim_space(&a.comment).to_vec(),
                 flaws: Vec::new(),
+                gap: Vec::new(),
             },
         );
         let mut st = ArchiveState {
@@ -1101,6 +1106,30 @@ impl Snapshot {
                         continue;
                     }
                     let r#where = format!("{p}, {}, line {}", sec.name, g.line);
+                    if g.marks_variant() {
+                        // The line marks the perturbation's variant itself,
+                        // which is shown even where it has no sections.
+                        let vk = InputKey {
+                            corpus: corpus.to_owned(),
+                            archive: name.to_owned(),
+                            input: g.perturbation.clone(),
+                        };
+                        self.input_of(&mut st, &vk).gap = g.text;
+                        if !self
+                            .perturbations
+                            .get(corpus)
+                            .is_some_and(|t| t.contains_key(&g.perturbation))
+                        {
+                            let msg = format!(
+                                "the line names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
+                                vk.input,
+                                g.perturbation.lang(),
+                                g.perturbation.name()
+                            );
+                            self.problem(&r#where, msg);
+                        }
+                        continue;
+                    }
                     let mut ck = CaseKey {
                         c: k.clone(),
                         test: g.test.clone(),

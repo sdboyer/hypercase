@@ -28,14 +28,23 @@ fn case(input: InputId, test: &str) -> Case {
     }
 }
 
+/// A perturbation's variant itself, as a case with no test.
+fn variant(input: InputId) -> Case {
+    Case {
+        input,
+        test: TestId::ZERO,
+    }
+}
+
 /// The member a section's name gives, of a name the grammar takes.
 fn member(section: &str) -> Member {
     parse_member(section).unwrap_or_else(|err| panic!("{section}: {err}"))
 }
 
 /// A test's out/ or via/ section gives its case, in the base, a
-/// hand-written variant and a perturbation's variant, and no other section
-/// gives one. Go: TestOf.
+/// hand-written variant and a perturbation's variant; a perturbation's
+/// variant's in/, delete or declined gives the variant itself, with no
+/// test; and no other section gives one. Go: TestOf.
 #[test]
 fn test_of() {
     for (section, want) in [
@@ -51,7 +60,20 @@ fn test_of() {
         ),
         ("in/sheet/A1", None),
         ("gaps", None),
-        ("perturbation/looped/go/in/sheet/A1", None),
+        (
+            "perturbation/looped/go/in/sheet/A1",
+            Some(variant(InputId::perturbation("looped", LANG.go))),
+        ),
+        (
+            "perturbation/looped/go/delete",
+            Some(variant(InputId::perturbation("looped", LANG.go))),
+        ),
+        (
+            "perturbation/looped/go/declined",
+            Some(variant(InputId::perturbation("looped", LANG.go))),
+        ),
+        ("variant/cycle/in/sheet/A1", None),
+        ("variant/cycle/delete", None),
         ("variant/cycle/about", None),
     ] {
         assert_eq!(of(&member(section)), want, "of({section:?})");
@@ -82,7 +104,8 @@ fn test_part() {
 }
 
 /// The base's gaps mark the base's cases, and by a line that names a
-/// perturbation, its variant's; a hand-written variant's gaps mark its own.
+/// perturbation, its variant's, or, by one that names no test, the variant
+/// itself; a hand-written variant's gaps mark its own.
 /// Each mark names its input, its section, its line and its text. Go:
 /// TestMarks, of the archive checked, as marks takes it.
 #[test]
@@ -94,6 +117,7 @@ fn test_marks() {
 -- gaps --
 evaluate/go Evaluates A1 to 6. Waits on sheets#4.
 perturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.
+perturbation/renamed/rust Renames the sheet as Go's renamed does. Waits on sheets#7.
 -- variant/cycle/about --
 B1 refers back to A1.
 -- variant/cycle/gaps --
@@ -129,6 +153,15 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
                 "variant/cycle/gaps",
                 1,
                 "Says which cell to break the cycle at. Waits on sheets#6.",
+            ),
+        ),
+        (
+            variant(InputId::perturbation("renamed", LANG.rust)),
+            mark(
+                InputId::perturbation("renamed", LANG.rust),
+                "gaps",
+                3,
+                "Renames the sheet as Go's renamed does. Waits on sheets#7.",
             ),
         ),
     ]);

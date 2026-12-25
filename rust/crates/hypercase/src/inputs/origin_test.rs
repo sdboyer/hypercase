@@ -12,7 +12,9 @@ use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
 use crate::FileConverter;
-use crate::archive::{Archive, InputId, Name, OUTCOME_FILE, Outcome, Section, VariantInput, View};
+use crate::archive::{
+    Archive, Gap, InputId, Name, OUTCOME_FILE, Outcome, Section, VariantInput, View,
+};
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
@@ -425,6 +427,8 @@ fn made_variant(
         gaps: Vec::new(),
         committed: None,
         tr: None,
+        gap: Gap::default(),
+        marked: false,
         declined: String::new(),
         problem: String::new(),
         fix: String::new(),

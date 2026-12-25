@@ -45,12 +45,14 @@ pub struct Found {
 }
 
 /// A gap, by the case it marks: a known gap, where the run runs the case
-/// and judges it failed, or any other case a gap marks. Go: FoundGap.
+/// and judges it failed, or any other case a gap marks; or by the
+/// perturbation's variant it marks, a known gap too. Go: FoundGap.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FoundGap {
     /// The case's address, `input` its row's input and `test` its test's
-    /// name.
+    /// name; or, for a gap that marks a variant, the variant's address, its
+    /// row's input, and "".
     pub address: String,
     pub input: String,
     pub test: String,
@@ -67,6 +69,10 @@ pub struct FoundGap {
     /// The line is the base's `variant/*` line.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub shared: bool,
+    /// The line marks a perturbation's variant itself, which has no
+    /// outcome.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub variant: bool,
     /// As [`Case`]'s fields: the case is a known gap; the run fails it as
     /// it is committed; its test passed, a closed gap; or it ran nothing, a
     /// misplaced gap, which the run refuses. A gap on a case with no
@@ -122,7 +128,11 @@ impl Model {
     /// their letters. A gap is found where the case it marks matches q's
     /// tests and codes, its text names one of q's issues, and each of q's
     /// words is in the case's address or outcome, the gap's text, or one of
-    /// its input's texts. An input is found where one of its cases matches
+    /// its input's texts. A gap that marks a perturbation's variant, which
+    /// has no case, is found where q asks for no test and no code, its text
+    /// names one of q's issues, and each of q's words is in the variant's
+    /// address, the gap's text, or one of the variant's texts. An input is
+    /// found where one of its cases matches
     /// q's tests and codes, its description names one of q's issues, and
     /// each of q's words is in one of its texts: its name, its description
     /// and the names of the flaws it states. A text names an issue where
@@ -178,6 +188,23 @@ impl Model {
                 let desc_text = plain_text(&desc.0);
                 let mut texts = vec![r.input.as_str(), desc_text.as_str()];
                 texts.extend(r.flaws.iter().map(|st| st.name.as_str()));
+                if !r.gap.is_empty() && !asks_cases && names_issue(&r.gap) {
+                    let (address, gap) = (r.id.to_string(), plain_text(&r.gap.0));
+                    let mut gap_texts = vec![address.as_str(), gap.as_str()];
+                    gap_texts.extend(&texts);
+                    if has_words(&gap_texts) {
+                        f.gaps.push(FoundGap {
+                            address: address.clone(),
+                            input: r.input.clone(),
+                            archive: r.archive.clone(),
+                            gap,
+                            issues: links(&r.gap),
+                            variant: true,
+                            known_gap: true,
+                            ..FoundGap::default()
+                        });
+                    }
+                }
                 for c in &r.cases {
                     let gap = plain_text(&c.gap.0);
                     let mut gap_texts = vec![c.address.as_str(), c.outcome.as_str(), gap.as_str()];
@@ -197,6 +224,7 @@ impl Model {
                             gap,
                             issues: links(&c.gap),
                             shared: c.shared,
+                            variant: false,
                             known_gap: c.known_gap,
                             fails: c.fails,
                             closed: c.closed,

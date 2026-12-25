@@ -403,7 +403,10 @@ type Row struct {
 	Name        string   `json:"name,omitempty"`
 	Description Text     `json:"description"`
 	Flaws       []Stated `json:"flaws"`
-	Cases       []Case   `json:"cases"` // in the corpus's order of tests
+	// Gap is the text of the gap that marks a perturbation's variant
+	// itself, a known gap, and nil for an input no gap marks.
+	Gap   Text   `json:"gap,omitempty"`
+	Cases []Case `json:"cases"` // in the corpus's order of tests
 	// Stages are the stages of its cases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }

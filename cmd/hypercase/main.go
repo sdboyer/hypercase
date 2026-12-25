@@ -19,28 +19,28 @@
 // name, --help among them, a usage error. With no command, hypercase
 // writes its usage on stderr and exits 2.
 //
-// find answers whether a corpus root already knows about a failure. It
-// reads the working tree as view does without --rev, through the same
-// loader, runs no test, and lists two kinds of item that match what it is
-// asked. A gap is listed by the case it marks: a known gap, where the run
-// runs the case and judges it failed; a closed gap, where its test
-// passed, which the run fails until the gap is removed; a misplaced gap,
-// where the case ran nothing, which the run refuses; a gap the run fails,
-// where the case was skipped under a test with no probe, which the run
-// runs; or a gap on a case with no outcome. find gives the case's address
-// and outcome, the gap's text, named the base's variant/* line where that
-// line marks the case, and each issue the text links to through the
-// project's issue link patterns, by the link's text and URL. An input is
-// an archive's base or one of its variants. find gives its name, the
-// first sentence of its description, each issue the description links
-// to, the flaws it states, and, where --test or --code is given, each of
-// its cases that matches them, with its outcome. A perturbation's
-// variant's description is its perturbation's, where a registry lists the
-// perturbation. The gaps come first, then the inputs, each in the order of
-// view's matrix: by corpus, then by input, then by test. The problems
-// view shows come last, whatever find is asked, since a gap the loader
-// can't place, such as one that names a test no package claims, is among
-// them.
+// find answers whether a corpus root already knows about a failure. It reads
+// the working tree as view does without --rev, through the same loader, runs no
+// test, and lists two kinds of item that match what it is asked. A gap is
+// listed by the case it marks: a known gap, where the run runs the case and
+// judges it failed; a closed gap, where its test passed, which the run fails
+// until the gap is removed; a misplaced gap, where the case ran nothing, which
+// the run refuses; a gap the run fails, where the case was skipped under a test
+// with no probe, which the run runs; or a gap on a case with no outcome. find
+// gives the case's address and outcome, the gap's text, named the base's
+// variant/* line where that line marks the case, and each issue the text links
+// to through the project's issue link patterns, by the link's text and URL. A
+// gap that marks a perturbation's variant itself, a known gap, is listed by the
+// variant, with its address, and no outcome. An input is an archive's base or
+// one of its variants. find gives its name, the first sentence of its
+// description, each issue the description links to, the flaws it states, and,
+// where --test or --code is given, each of its cases that matches them, with
+// its outcome. A perturbation's variant's description is its perturbation's,
+// where a registry lists the perturbation. The gaps come first, then the
+// inputs, each in the order of view's matrix: by corpus, then by input, then by
+// test. The problems view shows come last, whatever find is asked, since a gap
+// the loader can't place, such as one that names a test no package claims, is
+// among them.
 //
 // A case matches --test where its test is one of those given, each written
 // <name>/<lang>, and --code where its outcome records one of the codes
@@ -48,7 +48,10 @@
 // the flaws it states. A gap matches where its case matches --test and
 // --code, its text names one of the issues --issue gives, and every word
 // is in the case's address or outcome, the gap's text, or one of its
-// input's texts. An input matches where one of its cases matches --test
+// input's texts. A gap that marks a variant matches where neither --test
+// nor --code is given, its text names one of the --issue issues, and every
+// word is in the variant's address, the gap's text, or one of the
+// variant's texts. An input matches where one of its cases matches --test
 // and --code, its description names one of the --issue issues, and every
 // word is in one of its texts. A text names an issue where one of its
 // links has the issue as its text or its URL, or where the text holds the
@@ -65,21 +68,21 @@
 // the first word, as in hypercase find -- -3.
 //
 // find writes plain text: the heading gaps, then the heading inputs, each
-// followed by its items, or by none, indented, where it has none, then,
-// where there are any, the heading problems, followed by its problems. A
-// gap is a line of its case's address and outcome, or no outcome, which
-// says where it is a closed or a misplaced gap or one the run fails, then
-// a line of its text and a line for each issue. An input is a line of its
-// name and the first sentence of its description, then a line for each
-// issue, a line of its flaws, where it states any, and a line for each
-// case it matched. The first sentence is the description up to the first
-// full stop, question mark or exclamation mark, with the closing quotes
-// and brackets that follow it, that ends the description or that white
-// space follows, an abbreviation's among them, on one line. A problem is a
-// line of where it is and what it is. With --json, find writes the same
-// items and problems as JSON, for a tool to read, with each item's
-// archive, each case's codes, each gap's state, and an input's kind and
-// whole description.
+// followed by its items, or by none, indented, where it has none, then, where
+// there are any, the heading problems, followed by its problems. A gap is a
+// line of its case's address and outcome, or no outcome, which says where it is
+// a closed or a misplaced gap or one the run fails, or, for a gap that marks a
+// variant, of the variant's address and the words the variant; then a line of
+// its text and a line for each issue. An input is a line of its name and the
+// first sentence of its description, then a line for each issue, a line of its
+// flaws, where it states any, and a line for each case it matched. The first
+// sentence is the description up to the first full stop, question mark or
+// exclamation mark, with the closing quotes and brackets that follow it, that
+// ends the description or that white space follows, an abbreviation's among
+// them, on one line. A problem is a line of where it is and what it is. With
+// --json, find writes the same items and problems as JSON, for a tool to read,
+// with each item's archive, each case's codes, each gap's state, and an input's
+// kind and whole description.
 //
 // find exits 0 when it writes what it found, whether or not anything
 // matched, and whether or not view shows problems. It exits 2 for a usage
@@ -238,38 +241,41 @@
 // registry that records a language's root-package check while it keeps
 // another registry of the language, so that strip run again finds the
 // check.
-// --test limits it to a test's sections, at every level, and --perturbation
-// to those under a perturbation's variant, perturbation/<name>/<lang>/;
-// given together, they limit it to the test's sections under that variant.
-// Either leaves the registries and findings files as they are. It leaves
-// the sections of a case a gap marks in place, and lists the case; --gaps
-// strips them too. It prints a line for each archive it changed, each such
-// case it left and each file it left with a problem, then the update to
-// run. The line it prints for each such case gives the command that strips
-// it: --test with its test, --perturbation for a case of a perturbation's
-// variant, and --gaps. No flag limits strip to one archive or to a
-// hand-written variant, so that command strips the test's other marked
-// cases too. A line that says to run strip again gives the command, with
-// --root unless strip, run again from the same directory without it, finds
-// the same corpus root, as it doesn't after a strip with no flags, which
-// removes the registries that name the corpus root. A command quotes the
-// root's path where a shell would read it as other than itself.
+// --test limits it to a test's sections, at every level, and --perturbation to
+// those under a perturbation's variant, perturbation/<name>/<lang>/; given
+// together, they limit it to the test's sections under that variant. Either
+// leaves the registries and findings files as they are. It leaves the sections
+// of a case a gap marks in place, and lists the case, and so the in/, delete
+// and declined sections of a perturbation's variant a gap marks, and lists the
+// variant; --gaps strips them too. It prints a line for each archive it
+// changed, each such case and variant it left and each file it left with a
+// problem, then the update to run. The line it prints for each such case gives
+// the command that strips it: --test with its test, --perturbation for a case
+// of a perturbation's variant, and --gaps; and for each such variant,
+// --perturbation with the variant, and --gaps. No flag limits strip to one
+// archive or to a hand-written variant, so that command strips the test's other
+// marked cases too, and the variant's strips every other section under the
+// variant. A line that says to run strip again gives the command, with --root
+// unless strip, run again from the same directory without it, finds the same
+// corpus root, as it doesn't after a strip with no flags, which removes the
+// registries that name the corpus root. A command quotes the root's path where
+// a shell would read it as other than itself.
 //
-// strip exits 1 having removed nothing when it can't find the corpus root,
-// or the corpus root has no testdata/; when reading the repository's
-// registries fails, or a registry of the repository can't be read, as
-// report refuses one at <b>, or the corpus root's registries disagree, or
-// none of a language's registries records the root-package check, as
-// report says they do; when reading the corpus root's testdata/ fails, or
-// testdata/, or anything strip reaches under it, is a symbolic link; when a
-// corpus's directory has an entry that is no archive, or a temp file a
-// write left; and when no archive that strip strips has a section --test or
-// --perturbation selects, counting the sections of a case a gap marks,
-// which it leaves. It exits 1 too when it left an archive or a file in
-// place for a problem, a failed write or removal included. It exits 2 for a
-// usage error: a flag given twice, an unknown flag, a flag without its
-// value, a value its type refuses, an argument, an empty --root, or an
-// empty or ill-formed --test or --perturbation.
+// strip exits 1 having removed nothing when it can't find the corpus root, or
+// the corpus root has no testdata/; when reading the repository's registries
+// fails, or a registry of the repository can't be read, as report refuses one
+// at <b>, or the corpus root's registries disagree, or none of a language's
+// registries records the root-package check, as report says they do; when
+// reading the corpus root's testdata/ fails, or testdata/, or anything strip
+// reaches under it, is a symbolic link; when a corpus's directory has an entry
+// that is no archive, or a temp file a write left; and when no archive that
+// strip strips has a section --test or --perturbation selects, counting the
+// sections of a case or a variant a gap marks, which it leaves. It exits 1 too
+// when it left an archive or a file in place for a problem, a failed write or
+// removal included. It exits 2 for a usage error: a flag given twice, an
+// unknown flag, a flag without its value, a value its type refuses, an
+// argument, an empty --root, or an empty or ill-formed --test or
+// --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the nearest

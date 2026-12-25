@@ -328,10 +328,7 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 		{"perturbation/looped/ calc/go x.\n", `gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name>/<lang> for a perturbation's name`},
 		{"perturbation/looped calc/go x.\n", `gaps, line 1: the line starts with "perturbation/looped", which is not perturbation/<name>/<lang> for a perturbation's name`},
 		{"perturbation/looped/Go calc/go x.\n", `gaps, line 1: the line starts with "perturbation/looped/Go", which is not perturbation/<name>/<lang> for a perturbation's name`},
-		{"perturbation/looped/go Calc/go x.\n", `gaps, line 1: the line names perturbation/looped/go, then "Calc/go", which is not a test: one is written <name>/<lang>`},
-		{"perturbation/looped/go calc x.\n", `gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>`},
 		{"perturbation/looped/go calc/go\n", "gaps, line 1: the line names perturbation/looped/go calc/go and has no text"},
-		{"perturbation/looped/go\n", `gaps, line 1: the line names perturbation/looped/go, then "", which is not a test: one is written <name>/<lang>`},
 		{"perturbation/looped/rust calc/go x.\n", "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/rust"},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
@@ -342,6 +339,56 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	// The base's cases and a perturbation's are distinct.
 	if _, ps := ParseGaps([]byte("calc/go x.\nperturbation/looped/go calc/go x.\n")); len(ps) > 0 {
 		t.Errorf("a base line and a perturbation line for one test: %v", ps)
+	}
+}
+
+// TestBaseGapsMarkVariants: a line of the base's gaps that names a
+// perturbation's variant, then a word that is no test, marks the variant
+// itself, in the language of the hypercase that made it, and the word
+// starts its text. A line whose next word is a test of the variant's
+// language marks that case on the variant, apart from the variant's own
+// line; one whose next word is a test of another language is a problem.
+// Each line is its Case, one space and its text.
+func TestBaseGapsMarkVariants(t *testing.T) {
+	gaps, ps := ParseGaps([]byte("perturbation/looped/go looped declines the base. Waits on sheets#11.\nperturbation/looped/go calc/go y.\nperturbation/renamed/rust Calc/go is no test. Waits on sheets#12.\nperturbation/upper/go calc z.\n"))
+	if len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	var got []string
+	for _, g := range gaps {
+		got = append(got, fmt.Sprintf("%s %v %s: %s", g.Case(), g.MarksVariant(), g.Lang(), g.Text))
+		if line := g.Case() + " " + g.Text; line != g.Raw {
+			t.Errorf("line %d is %q, and its Case and text are %q", g.Line, g.Raw, line)
+		}
+	}
+	if want := []string{
+		"perturbation/looped/go true go: looped declines the base. Waits on sheets#11.",
+		"perturbation/looped/go calc/go false go: y.",
+		"perturbation/renamed/rust true rust: Calc/go is no test. Waits on sheets#12.",
+		"perturbation/upper/go true go: calc z.",
+	}; !slices.Equal(got, want) {
+		t.Errorf("the lines are %q, want %q", got, want)
+	}
+	if g := gaps[0]; g.Perturbation != PerturbationID("looped", "go") || !g.Test.IsZero() || g.Variants {
+		t.Errorf("the variant's line is %+v, want perturbation/looped/go and no test", g)
+	}
+	for _, tt := range []struct{ data, want string }{
+		{"perturbation/looped/go x.\nperturbation/looped/go y.\n", "gaps, line 2: lines 1 and 2 both mark the variant perturbation/looped/go"},
+		{"perturbation/looped/go\n", "gaps, line 1: the line names perturbation/looped/go and has no text: say what is right, and the issue it waits on"},
+		{"perturbation/looped/go \n", "gaps, line 1: the line names perturbation/looped/go and has no text: say what is right, and the issue it waits on"},
+		{"perturbation/looped/go  x.\n", "gaps, line 1: the variant is followed by more than one space"},
+		{"perturbation/looped/go calc/rust x.\n", "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/go"},
+	} {
+		_, ps := ParseGaps([]byte(tt.data))
+		if len(ps) != 1 || ps[0].String() != tt.want {
+			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
+		}
+	}
+	// A hand-written variant's gaps mark its own cases, and no
+	// perturbation's variant.
+	_, ps = ParseGapsIn("variant/cycle/gaps", []byte("perturbation/looped/go x.\n"))
+	if want := "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
+		t.Errorf("a variant's line for a perturbation's variant: %v, want %q", ps, want)
 	}
 }
 

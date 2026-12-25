@@ -15,20 +15,28 @@ import (
 )
 
 // A Case names a case by its input and its test, in the language of the
-// hypercase that ran it.
+// hypercase that ran it. A Case with the zero Test names a perturbation's
+// variant itself, whose in/, delete and declined sections a gap that names
+// the variant and no test marks.
 type Case struct {
 	Input archive.InputID
 	Test  archive.TestID
 }
 
 // Of returns the case a section gives, by its member: that of a test's
-// out/<test>/<lang>/… or via/<test>/<lang>/… in any input, and whether it
-// gives one.
+// out/<test>/<lang>/… or via/<test>/<lang>/… in any input, or a
+// perturbation's variant itself, with the zero Test, for the variant's
+// in/…, delete or declined; and whether it gives one.
 func Of(m archive.Member) (Case, bool) {
-	if m.Top() != archive.Out && m.Top() != archive.Via {
-		return Case{}, false
+	switch m.Top() {
+	case archive.Out, archive.Via:
+		return Case{Input: m.Input(), Test: m.Test()}, true
+	case archive.In, archive.Delete, archive.Declined:
+		if m.Input().Kind() == archive.Perturbation {
+			return Case{Input: m.Input()}, true
+		}
 	}
-	return Case{Input: m.Input(), Test: m.Test()}, true
+	return Case{}, false
 }
 
 // Part reports whether a section, by its member, one that gives a case, is
@@ -47,9 +55,9 @@ func Part(m archive.Member, fileConverters map[archive.TestID]bool) bool {
 	return file || !known
 }
 
-// A Mark is the gap that marks a case.
+// A Mark is the gap that marks a case, or a perturbation's variant.
 type Mark struct {
-	// Input is the input whose case it marks.
+	// Input is the input whose case it marks, or the variant it marks.
 	Input archive.InputID
 	// Gaps is the section that holds the gap: gaps, for the base's cases,
 	// a perturbation's variant's, and a hand-written variant's that a
@@ -61,16 +69,15 @@ type Mark struct {
 	Text string
 }
 
-// Marks returns the cases the archive's gaps mark, with the gap
-// that marks each: the base's gaps mark the base's cases and, by entries
-// that name a perturbation, its variant's; a hand-written variant's gaps
-// mark its own. A variant/* gap of the base's marks each hand-written
-// variant's case of its test that the variant's own gaps don't mark, and
-// whose committed failure file is the base's case's, byte for byte, as
-// the run judges it where the case's committed files are its run's, but
-// for a case whose committed outcome says panicked. A case with no
-// committed failure file has none to match, and neither has a base
-// without one.
+// Marks returns the cases the archive's gaps mark, with the gap that marks
+// each: the base's gaps mark the base's cases and, by entries that name a
+// perturbation, its variant's, or the variant itself, for an entry that names
+// no test; a hand-written variant's gaps mark its own. A variant/* gap of the
+// base's marks each hand-written variant's case of its test that the variant's
+// own gaps don't mark, and whose committed failure file is the base's case's,
+// byte for byte, as the run judges it where the case's committed files are its
+// run's, but for a case whose committed outcome says panicked. A case with no
+// committed failure file has none to match, and neither has a base without one.
 func Marks(a *archive.Archive) map[Case]Mark {
 	m := map[Case]Mark{}
 	var shared []archive.Gap

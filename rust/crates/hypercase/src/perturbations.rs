@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use jenny::fs::Fs;
+use jenny::quote::quote_bytes;
 
 use crate::archive::{
     self, Archive, CheckedArchive, DECLINED, DELETE, GAPS, Gap, IN, InputId, InputKind, Section,
@@ -210,6 +211,13 @@ pub(crate) struct PlannedVariant {
 
     /// A perturbation's variant's perturbation.
     pub(crate) tr: Option<Rc<Perturbation>>,
+    /// The line of the base's gaps that marks the variant itself, where
+    /// `marked` records that one does and that the archive commits sections
+    /// that record the variant: they record today's behavior, and no update
+    /// rewrites them. A variant a gap marks that the archive records
+    /// nothing of is one the update writes, as it writes one no gap marks.
+    pub(crate) gap: Gap,
+    pub(crate) marked: bool,
     /// Why the perturbation declines the base.
     pub(crate) declined: String,
     /// What went wrong making the variant, and what to do about it.
@@ -242,6 +250,13 @@ pub(crate) enum VariantRun {
     /// The cases run on what the perturbation makes: in an update, and where
     /// the archive holds none of the variant's inputs.
     Made { owner: bool },
+    /// A gap marks the variant, whose committed inputs record today's
+    /// behavior: every run's cases read them, but none where they are
+    /// invalid.
+    Marked {
+        owner: bool,
+        invalid: Vec<archive::Problem>,
+    },
     /// The archive's inputs for the variant are invalid, and no case runs
     /// on them.
     Invalid(Vec<archive::Problem>),
@@ -250,9 +265,20 @@ pub(crate) enum VariantRun {
 }
 
 impl PlannedVariant {
-    /// Whether the variant's cases run.
+    /// Whether the variant's cases run. A marked variant's cases run as its
+    /// committed sections record it: on its committed inputs, and not where
+    /// they record that the perturbation declines the base.
     pub(crate) fn runs(&self) -> bool {
-        self.tr.is_none() || self.declined.is_empty() && self.problem.is_empty()
+        if self.tr.is_none() {
+            return true;
+        }
+        if !self.problem.is_empty() {
+            return false;
+        }
+        if self.marked {
+            return self.committed_inputs();
+        }
+        self.declined.is_empty()
     }
 
     /// Whether the archive holds any of the variant's inputs.
@@ -302,6 +328,8 @@ impl Runner {
                 gaps: own_gaps(v.gaps.clone()),
                 committed: Some(v),
                 tr: None,
+                gap: Gap::default(),
+                marked: false,
                 declined: String::new(),
                 problem: String::new(),
                 fix: String::new(),
@@ -319,7 +347,7 @@ impl Runner {
             let mut v = PlannedVariant {
                 gaps: gaps
                     .iter()
-                    .filter(|g| g.perturbation == id)
+                    .filter(|g| g.perturbation == id && !g.marks_variant())
                     .cloned()
                     .collect(),
                 id,
@@ -328,6 +356,8 @@ impl Runner {
                 flaws: Vec::new(),
                 committed: committed.remove(&tr.name),
                 tr: Some(tr.clone()),
+                gap: Gap::default(),
+                marked: false,
                 declined: String::new(),
                 problem: String::new(),
                 fix: String::new(),
@@ -335,6 +365,13 @@ impl Runner {
                 sections: Vec::new(),
                 run: VariantRun::HandWritten,
             };
+            if let Some(g) = gaps
+                .iter()
+                .find(|g| g.perturbation == v.id && g.marks_variant())
+            {
+                v.gap = g.clone();
+                v.marked = !v.recorded(a.archive()).is_empty();
+            }
             let (flaws, neither) =
                 registry::variant_flaws(&flaw_names(&tr.gives), &flaw_names(&tr.keeps), &stated);
             v.flaws = flaws;
@@ -363,6 +400,16 @@ impl Runner {
         }
         if !v.problem.is_empty() {
             return VariantRun::Problem;
+        }
+        if v.marked && !v.committed_inputs() {
+            // A gap marks the variant, and the archive records that the
+            // perturbation declines the base.
+            return VariantRun::Declined { owner };
+        }
+        if v.marked {
+            let committed = v.committed.as_ref().expect("the committed inputs");
+            let (_, invalid) = base.input_view(committed);
+            return VariantRun::Marked { owner, invalid };
         }
         if !v.declined.is_empty() {
             return VariantRun::Declined { owner };
@@ -529,32 +576,60 @@ impl PlannedVariant {
             .collect()
     }
 
+    /// The committed sections that record a perturbation's variant: its in/
+    /// and delete, then its declined. Go: plannedVariant.recorded.
+    fn recorded<'a>(&self, a: &'a Archive) -> Vec<&'a Section> {
+        let mut ss = self.inputs(a);
+        let declined = self.declined_section();
+        ss.extend(a.sections.iter().filter(|s| s.name == declined));
+        ss
+    }
+
+    /// The sections that record what a perturbation makes of the base: its
+    /// variant's in/ and delete, or its declined section. Go:
+    /// plannedVariant.makes.
+    fn makes(&self) -> Vec<Section> {
+        if !self.declined.is_empty() {
+            return vec![Section {
+                name: self.declined_section(),
+                data: self.declined_data(),
+            }];
+        }
+        self.sections.clone()
+    }
+
     /// How the committed inputs of a perturbation's variant differ from those
     /// it made, one difference to a line, or "" when they don't.
     fn input_diffs(&self, a: &Archive) -> String {
-        let mut committed: BTreeMap<&str, &[u8]> = self
-            .inputs(a)
-            .into_iter()
-            .map(|s| (s.name.as_str(), s.data.as_slice()))
-            .collect();
-        let mut lines = Vec::new();
-        for s in &self.sections {
-            match committed.get(s.name.as_str()) {
-                None => lines.push(format!("{} is new", s.name)),
-                Some(g) if *g != s.data.as_slice() => lines.push(format!(
-                    "{} differs (-committed +made):\n{}",
-                    s.name,
-                    trim_newline(&diff::lines(g, &s.data))
-                )),
-                Some(_) => {}
-            }
-            committed.remove(s.name.as_str());
-        }
-        for name in committed.keys() {
-            lines.push(format!("{name} is no longer made"));
-        }
-        lines.join("\n")
+        section_diffs(&self.inputs(a), &self.sections)
     }
+}
+
+/// How the committed sections that record a perturbation's variant differ
+/// from those made, one difference to a line, or "" when they don't. Go:
+/// sectionDiffs.
+fn section_diffs(recorded: &[&Section], made: &[Section]) -> String {
+    let mut committed: BTreeMap<&str, &[u8]> = recorded
+        .iter()
+        .map(|s| (s.name.as_str(), s.data.as_slice()))
+        .collect();
+    let mut lines = Vec::new();
+    for s in made {
+        match committed.get(s.name.as_str()) {
+            None => lines.push(format!("{} is new", s.name)),
+            Some(g) if *g != s.data.as_slice() => lines.push(format!(
+                "{} differs (-committed +made):\n{}",
+                s.name,
+                trim_newline(&diff::lines(g, &s.data))
+            )),
+            Some(_) => {}
+        }
+        committed.remove(s.name.as_str());
+    }
+    for name in committed.keys() {
+        lines.push(format!("{name} is no longer made"));
+    }
+    lines.join("\n")
 }
 
 /// A diff less its last newline. Go: strings.TrimSuffix(diff.Lines(...),
@@ -593,6 +668,30 @@ impl Runner {
             owner_rewrites_inputs: tr.name.clone(),
             ..Claims::default()
         }
+    }
+
+    /// Compares what a perturbation makes of the base with the committed
+    /// sections of its variant, which a gap marks, in the package that owns
+    /// it, in normal runs and updates alike, and returns the note of a
+    /// change. Go: runner.markedNotes.
+    fn marked_notes(&self, c: &AnInput, pc: &PlannedArchive, v: &PlannedVariant) -> Notes {
+        let mut ns = Notes::default();
+        let d = section_diffs(&v.recorded(pc.a.archive()), &v.makes());
+        if !d.is_empty() {
+            ns.add(
+                NoteKind::Inputs,
+                format!(
+                    "{} marks the variant: {}\nIts committed sections record today's behavior, and {} now gives different ones:\n{d}",
+                    c.gap_at(&v.gap),
+                    quote_bytes(&v.gap.raw),
+                    v.id.name()
+                ),
+                Closing::advice(
+                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.",
+                ),
+            );
+        }
+        ns
     }
 
     /// Compares a perturbation's committed inputs with those it made, as
@@ -668,7 +767,11 @@ impl Runner {
     /// perturbation/<name>/<lang>/out/ is each test's orphan. A file
     /// converter has no product on the variant, so its owner's update
     /// removes the committed one, which other cases read, unless a gap marks
-    /// its case.
+    /// its case. A variant a gap marks, whose committed declined section
+    /// records that the perturbation declines the base, is declined for the
+    /// reason that section gives, and its owner judges what the
+    /// perturbation makes against its committed sections, which no update
+    /// rewrites.
     #[allow(clippy::too_many_arguments)]
     fn declined(
         &self,
@@ -682,7 +785,14 @@ impl Runner {
     ) {
         let a = pc.a.archive();
         let mut ns = Notes::default();
-        if owner && self.update {
+        let mut why = v.declined.clone();
+        if v.marked {
+            let data = a.section(&v.declined_section()).unwrap_or_default();
+            why = String::from_utf8_lossy(data.strip_suffix(b"\n").unwrap_or(data)).into_owned();
+            if owner {
+                ns = self.marked_notes(c, pc, v);
+            }
+        } else if owner && self.update {
             w.borrow_mut().replace_inputs(
                 &v.id,
                 &[Section {
@@ -701,7 +811,7 @@ impl Runner {
                         and_list(&names),
                         is_are(names.len()),
                         v.id.name(),
-                        v.declined
+                        why
                     ),
                     Closing::claims(Claims {
                         removes_inputs: v.id.name().to_owned(),
@@ -716,7 +826,7 @@ impl Runner {
                         "{} has no golden, and {} declines the base: {}",
                         v.declined_section(),
                         v.id.name(),
-                        v.declined
+                        why
                     ),
                     Closing::claims(Claims {
                         writes: v.declined_section(),
@@ -748,7 +858,7 @@ impl Runner {
                         c.gap_at(g),
                         g.case(),
                         v.id.name(),
-                        v.declined
+                        why
                     ),
                     Closing::advice("Remove the line, or fix the perturbation."),
                 );
@@ -760,7 +870,7 @@ impl Runner {
                     out.clone(),
                     format!(
                         "{out} is recorded, and {} declines the base: {}",
-                        v.id.name(), v.declined
+                        v.id.name(), why
                     ),
                     Closing::new(
                         "If the perturbation should make the variant, fix it. If not, delete the section by hand;",
@@ -790,7 +900,7 @@ impl Runner {
                     format!(
                         "{at} is recorded, and {} declines the base: {}",
                         v.id.name(),
-                        v.declined
+                        why
                     ),
                     Closing::claims(Claims {
                         removes: at,
@@ -807,7 +917,7 @@ impl Runner {
             "{}: {} declines the base: {}",
             c.name,
             v.id.name(),
-            v.declined
+            why
         ));
     }
 }
@@ -910,6 +1020,47 @@ pub(crate) fn emit_variant(
                 });
             }
             emit_cases(plan, &c, &p.tests, &w);
+        }
+        VariantRun::Marked { owner, invalid } => {
+            // A gap marks the variant, whose committed inputs record today's
+            // behavior. No update rewrites them, so every run reads them,
+            // and the package that owns the perturbation judges what it
+            // makes against them.
+            let runs = invalid.is_empty();
+            {
+                let (c, p, pc) = (c.clone(), p.clone(), pc.clone());
+                plan.work(move |r, t| {
+                    let v = &pc.variants[vi];
+                    let mut ns = Notes::default();
+                    if owner {
+                        ns = r.marked_notes(&c, &pc, v);
+                    }
+                    if !invalid.is_empty() {
+                        ns.add(
+                            NoteKind::Inputs,
+                            format!(
+                                "The archive's inputs for {}'s variant are invalid, and no case runs on them:\n{}",
+                                v.id.name(),
+                                problem_list(&invalid)
+                            ),
+                            Closing::advice("A gap marks the variant: fix them by hand."),
+                        );
+                    }
+                    if !ns.is_empty() {
+                        t.fail(report(&c.header(), ns, &mut r.variant_staging(&c)));
+                    }
+                    if !invalid.is_empty() {
+                        return;
+                    }
+                    let committed = v.committed.as_ref().expect("the committed inputs");
+                    let (view, _) = pc.base.input_view(committed);
+                    let view = view.expect("inputs the plan found valid");
+                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
+                });
+            }
+            if runs {
+                emit_cases(plan, &c, &p.tests, &w);
+            }
         }
         VariantRun::Invalid(invalid) => plan.work(move |r, t| {
             let v = &pc.variants[vi];

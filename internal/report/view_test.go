@@ -583,6 +583,60 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	}
 }
 
+// TestViewVariantGap: a gap that names a perturbation's variant, and no
+// test, marks the variant's row with its text, a known gap, as its JSON
+// writes it, and no other row; a row no gap marks writes no gap. The row
+// is there where the archive has no section of the variant, and a line
+// that names a perturbation no registry lists is a problem.
+func TestViewVariantGap(t *testing.T) {
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
+			{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
+			{Name: "renamed", Description: "Renames A1.", Gives: []string{}, Keeps: []string{}, Owned: true},
+		}}},
+	}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
+	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
+		"-- gaps --\nperturbation/looped/go looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go spill is no perturbation. Waits on sheets#13.\n" +
+		"-- perturbation/looped/go/declined --\nthe sheet has one formula\n"
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, s.linker())
+	var rows []string
+	for _, r := range m.Corpora[0].Rows {
+		data, err := json.Marshal(r.Gap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows = append(rows, fmt.Sprintf("%s %s", r.Input, data))
+	}
+	if want := []string{
+		"sheet/x null",
+		`sheet/x/perturbation/looped/go [{"text":"looped declines a sheet of one formula. Waits on sheets#11."}]`,
+		`sheet/x/perturbation/renamed/go [{"text":"renamed keeps A1. Waits on sheets#12."}]`,
+		`sheet/x/perturbation/spill/go [{"text":"spill is no perturbation. Waits on sheets#13."}]`,
+	}; !slices.Equal(rows, want) {
+		t.Errorf("the rows' gaps are\n%s\nwant\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
+	}
+	data, err := json.Marshal(m.Corpora[0].Rows[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"gap"`) {
+		t.Errorf("the base's row writes a gap: %s", data)
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	if want := []string{"testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."}; !slices.Equal(problems, want) {
+		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // TestViewTypesByLanguage: the model has one type node for each set of
 // types that names the project gives relate, here the directory sheet and
 // the converter parse, which list each language's type as the language

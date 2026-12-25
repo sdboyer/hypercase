@@ -2611,6 +2611,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "{rel}: {} and {} are different variants. {} A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
                 "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check",
             ),
+            (
+                "error",
+                "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed. Remove the line.",
+                "a gap that marks a perturbation's variant that the variants of every other language that runs the perturbation match, a closed gap, in the root-package check",
+            ),
         ],
     ),
     (

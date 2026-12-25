@@ -435,7 +435,7 @@ impl Runner {
                         g.perturbation.lang(),
                         g.perturbation.name()
                     ));
-                } else if !cx.tests.contains(&g.test) {
+                } else if !g.marks_variant() && !cx.tests.contains(&g.test) {
                     t.error(format_args!(
                         "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}.\nRegister the test, or remove the line.",
                         g.line,
@@ -596,10 +596,13 @@ impl Runner {
     /// section one of them commits and the other doesn't, so a variant one
     /// language makes and another declines differs. A variant that commits no
     /// section isn't compared, as one whose language's update hasn't written it
-    /// yet, which that language's normal run reports. No gap marks a variant,
-    /// so it compares every other variant. It runs in normal runs only, as the
-    /// root-package check does, so an update, which writes only its own
-    /// language's files, never fails on it. Go: compareLangs.
+    /// yet, which that language's normal run reports. Nor is a variant a gap
+    /// marks, nor the cases on it, since the gap says that language's variant
+    /// is wrong; but where every other language's variant that commits
+    /// sections, of one at least, is the same as the marked one, section by
+    /// section, the gap is closed, and it fails. It runs in normal runs only,
+    /// as the root-package check does, so an update, which writes only its
+    /// own language's files, never fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
@@ -718,7 +721,13 @@ impl Runner {
             if ps.len() < 2 {
                 continue;
             }
-            let each: Vec<Side<'_>> = ps
+            let marks_variant = |id: &InputId| {
+                marks.contains_key(&cases::Case {
+                    input: id.clone(),
+                    test: TestId::ZERO,
+                })
+            };
+            let (marked, each): (Vec<Side<'_>>, Vec<Side<'_>>) = ps
                 .iter()
                 .filter(|q| !committed_under(a.archive(), &q.id.prefix()).is_empty())
                 .map(|q| {
@@ -739,7 +748,7 @@ impl Runner {
                         files,
                     }
                 })
-                .collect();
+                .partition(|x| marks_variant(&x.input));
             for o in each.iter().skip(1) {
                 let x = &each[0];
                 let lines = differ(x, o);
@@ -757,10 +766,35 @@ impl Runner {
                     o.reg.registry.update
                 ));
             }
+            for x in &marked {
+                let mut others = Vec::new();
+                let mut same = true;
+                for o in each.iter().chain(&marked) {
+                    if o.input == x.input {
+                        continue;
+                    }
+                    others.push(addr(o).to_string());
+                    same = same && differ(x, o).is_empty();
+                }
+                if !x.files.is_empty() && !others.is_empty() && same {
+                    let m = &marks[&cases::Case {
+                        input: x.input.clone(),
+                        test: TestId::ZERO,
+                    }];
+                    t.error(format_args!(
+                        "{rel}: {}, line {}, marks {}, which is the same variant as {}: the gap is closed.\nRemove the line.",
+                        m.gaps,
+                        m.line,
+                        addr(x),
+                        and_list(&others)
+                    ));
+                }
+            }
             compare_cases(t, &|lang| {
                 ps.iter()
                     .find(|q| q.id.lang() == lang)
                     .map(|q| q.id.clone())
+                    .filter(|id| !marks_variant(id))
             });
         }
     }

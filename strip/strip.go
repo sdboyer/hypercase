@@ -5,11 +5,12 @@
 // run it as hypercase.Test runs them.
 //
 // It tells the sections apart by name alone, as [archive.HandWritten] does:
-// it reads no registry and runs no Go. The sections of a case a gap marks
-// are left in place unless the selection says to strip them too. Whether a
-// via/<test>/<lang>/… section is part of a case turns on whether the test
-// is a file converter, which no name tells, so the caller says what it
-// knows in [Selection.FileConverters].
+// it reads no registry and runs no Go. The sections of a case a gap marks,
+// and the in/, delete and declined sections of a perturbation's variant a
+// gap marks, are left in place unless the selection says to strip them
+// too. Whether a via/<test>/<lang>/… section is part of a case turns on
+// whether the test is a file converter, which no name tells, so the caller
+// says what it knows in [Selection.FileConverters].
 //
 // The package doesn't import testing.
 package strip
@@ -25,7 +26,8 @@ import (
 )
 
 // A Selection says which update-written sections [Archive] removes. The
-// zero Selection is every one, but those of cases a gap marks.
+// zero Selection is every one, but those of cases and variants a gap
+// marks.
 type Selection struct {
 	// Test limits it to the test's sections, in its language, at every
 	// level: out/<test>/<lang>/… and via/<test>/<lang>/…, and the same
@@ -38,7 +40,7 @@ type Selection struct {
 	// the test's sections under that variant. The base, the zero InputID,
 	// is no limit by perturbation.
 	Perturbation archive.InputID
-	// Gaps strips the sections of cases a gap marks too.
+	// Gaps strips the sections of cases and variants a gap marks too.
 	Gaps bool
 	// FileConverters says, of the tests over the archive's corpus that the
 	// caller knows, in each language, which are file converters: true for
@@ -74,36 +76,38 @@ func (sel Selection) check() error {
 }
 
 // A Result is what [Archive] did to one archive: the sections it removed,
-// and the cases a gap marks that it left.
+// and the cases and variants a gap marks that it left.
 type Result struct {
 	// Removed are the sections removed, in archive order.
 	Removed []string
-	// Gaps are the cases a gap marks that it left in place, in the
-	// order of their first sections.
+	// Gaps are the cases and variants a gap marks that it left in place,
+	// in the order of their first sections.
 	Gaps []Gap
 }
 
-// A Gap is a case a gap marks, left in place: one whose sections
-// the selection would otherwise remove.
+// A Gap is a case a gap marks, or a perturbation's variant a gap marks,
+// left in place: one whose sections the selection would otherwise remove.
 type Gap struct {
-	// Input is the input whose case it is.
+	// Input is the input whose case it is, or the variant, and Test the
+	// case's test, or the zero TestID for a variant.
 	Input archive.InputID
 	Test  archive.TestID
 	// Gaps is the section of the gap that marks the case: gaps, for the
-	// base's cases, a perturbation's variant's, and a hand-written
-	// variant's that a variant/* gap marks, or variant/<name>/gaps, for
-	// a hand-written variant's that its own gap marks. Line is the gap's
-	// line number in it.
+	// base's cases, a perturbation's variant's and the variant itself, and
+	// a hand-written variant's that a variant/* gap marks, or
+	// variant/<name>/gaps, for a hand-written variant's that its own gap
+	// marks. Line is the gap's line number in it.
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its
 	// out/<test>/<lang>/…, and its via/<test>/<lang>/… unless the
-	// selection's FileConverters says the test is no file converter.
+	// selection's FileConverters says the test is no file converter; or a
+	// variant's in/…, delete and declined.
 	Sections []string
 }
 
-// Plan returns what [Archive] removes from a, and the cases a gap
-// marks that it leaves, and writes nothing. It is meant for an archive
+// Plan returns what [Archive] removes from a, and the cases and variants a
+// gap marks that it leaves, and writes nothing. It is meant for an archive
 // [archive.Archive.Check] passes, the one kind Archive strips.
 func Plan(a *archive.Archive, sel Selection) Result {
 	marked := cases.Marks(a)
@@ -150,8 +154,8 @@ func selected(m archive.Member, sel Selection) bool {
 
 // Archive removes from the archive at path every update-written section
 // sel selects, under the corpus root's lock, and returns what it removed
-// and the cases a gap marks that it left. It takes the lock, reads
-// the archive, writes what is left to a temp file in the archive's
+// and the cases and variants a gap marks that it left. It takes the lock,
+// reads the archive, writes what is left to a temp file in the archive's
 // directory, through the archive package's read-back check, renames it over
 // the archive, and only then releases the lock. The sections left keep
 // their bytes and their order. An archive with nothing to remove isn't

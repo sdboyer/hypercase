@@ -871,6 +871,9 @@ fn view_row(
             how: st.how.to_owned(),
         });
     }
+    if !ca.gap.is_empty() {
+        row.gap = text(&ca.gap);
+    }
     for test in tests {
         let ck = CaseKey {
             c: k.clone(),

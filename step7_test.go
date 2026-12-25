@@ -694,6 +694,124 @@ func TestPerturbationGaps(t *testing.T) {
 	s.done()
 }
 
+// TestPerturbationVariantGap: a line of the base's gaps that names a
+// perturbation's variant, and then no test, marks the variant itself, whose
+// committed sections record today's behavior. No update rewrites them, and
+// every run's cases read them. The owner's runs, normal and update alike,
+// fail where what the perturbation makes of the base differs from them, as
+// a run fails where a known gap's case changes: here upper's jenny doubles
+// what it uppercases, and looped declines a base whose variant the archive
+// commits, then makes the variant of a base the archive records it
+// declining. A marked variant whose sections are gone is one the update
+// writes, as it writes one no gap marks.
+func TestPerturbationVariantGap(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	s.passes(s.update("perturbations"))
+	s.edit(twice, "mark upper's variant", insert("gaps", "perturbation/upper/go upper keeps the case of each letter. Waits on sheets#11.\n", "out/"))
+	marked := s.read(twice)
+	s.passes(s.normal("perturbations"))
+	s.passes(s.update("perturbations"))
+	s.same(twice, marked)
+
+	// upper's jenny now doubles what it uppercases. The update fails on the
+	// change, and writes nothing to the variant; the normal run fails on it
+	// too, and its case reads the committed inputs.
+	changed := "script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n" +
+		"gaps, line 1, marks the variant: \"perturbation/upper/go upper keeps the case of each letter. Waits on sheets#11.\"\n" +
+		"Its committed sections record today's behavior, and upper now gives different ones:\n" +
+		"perturbation/upper/go/in/do/out/values.txt differs (-committed +made):\n" +
+		"  A1 SIX\n+ A1 SIX\n" +
+		"If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections."
+	s.fails(s.update("tr-jenny"), changed)
+	s.same(twice, marked)
+	r := s.normal("tr-jenny")
+	s.fails(r, changed)
+	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/go/echo")
+
+	// A person deletes the variant's inputs, and the update writes them as
+	// upper makes them now.
+	s.edit(twice, "delete upper's variant's inputs", drop("perturbation/upper/go/in/"))
+	s.passes(s.update("tr-jenny"))
+	s.hasSections(twice, map[string]string{
+		"perturbation/upper/go/in/do/out/values.txt":   "A1 SIX\nA1 SIX\n",
+		"perturbation/upper/go/out/echo/go/values.txt": "A1 SIX\nA1 SIX\n",
+	})
+	s.passes(s.normal("tr-jenny"))
+
+	// A person gives the marked variant inputs that make no input view.
+	// Every run fails on them, and no case runs on them; the update leaves
+	// them, for a person to fix.
+	s.edit(twice, "give upper an empty delete", insert("perturbation/upper/go/delete", "", "perturbation/upper/go/out/"))
+	invalid := s.read(twice)
+	broken := "The archive's inputs for upper's variant are invalid, and no case runs on them:\n" +
+		"perturbation/upper/go/delete: the section is empty; a variant that removes nothing has no delete section\n" +
+		"A gap marks the variant: fix them by hand."
+	s.fails(s.update("tr-jenny"), broken)
+	s.same(twice, invalid)
+	r = s.normal("tr-jenny")
+	s.fails(r, broken)
+	s.lacks(r, "TestCorpus/script/twice/perturbation/upper/go/echo")
+	s.edit(twice, "remove upper's empty delete", drop("perturbation/upper/go/delete"))
+	s.passes(s.normal("tr-jenny"))
+
+	// looped's variant, marked, and a base that errs, which looped
+	// declines. The update fails on the change and leaves the variant's
+	// inputs, which its cases read, in place of a declined section.
+	s.write(twice, marked, "upper's variant as upper made it")
+	s.edit(twice, "mark looped's variant, and make the base err, so looped declines it", func(a *archive.Archive) {
+		set("gaps", "perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
+		insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a)
+		insert("flaws", "circular\n", "out/")(a)
+	})
+	declines := "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n" +
+		"gaps, line 1, marks the variant: \"perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
+		"Its committed sections record today's behavior, and looped now gives different ones:\n" +
+		"perturbation/looped/go/declined is new\n" +
+		"perturbation/looped/go/in/do/error is no longer made\n" +
+		"perturbation/looped/go/in/resolve/error is no longer made\n"
+	s.fails(s.update("perturbations"), declines)
+	s.hasSections(twice, map[string]string{"perturbation/looped/go/in/do/error": "A1 -> A1: cycle\n"}, "perturbation/looped/go/declined")
+	r = s.normal("perturbations")
+	s.fails(r, declines)
+	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/looped/go/echo")
+
+	// Without the variant's sections, the update records that looped
+	// declines the base, and leaves that in place after.
+	s.edit(twice, "delete looped's variant's sections", drop("perturbation/looped/go/"))
+	s.passes(s.update("perturbations"))
+	s.hasSections(twice, map[string]string{"perturbation/looped/go/declined": "the base's do/ tree already errs\n"}, "perturbation/looped/go/in/")
+	s.passes(s.normal("perturbations"))
+	recorded := s.read(twice)
+	s.passes(s.update("perturbations"))
+	s.same(twice, recorded)
+
+	// The archive records that looped declines a base that doesn't err,
+	// and a gap marks the variant: looped makes it. The update fails on the
+	// change, and leaves the declined section in place; once the line is
+	// gone, it writes the variant.
+	s.write(twice, marked, "upper's variant as upper made it, and a base that doesn't err")
+	s.edit(twice, "mark looped's variant, and record that looped declines the base, in place of the variant", func(a *archive.Archive) {
+		set("gaps", "perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
+		drop("perturbation/looped/go/")(a)
+		insert("perturbation/looped/go/declined", "the base's do/ tree already errs\n", "perturbation/upper/go/")(a)
+	})
+	makes := "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n" +
+		"gaps, line 1, marks the variant: \"perturbation/looped/go looped makes a variant of a base that errs. Waits on sheets#12.\"\n" +
+		"Its committed sections record today's behavior, and looped now gives different ones:\n" +
+		"perturbation/looped/go/in/do/error is new\n" +
+		"perturbation/looped/go/in/resolve/error is new\n" +
+		"perturbation/looped/go/declined is no longer made\n"
+	s.fails(s.update("perturbations"), makes)
+	s.hasSections(twice, map[string]string{"perturbation/looped/go/declined": "the base's do/ tree already errs\n"}, "perturbation/looped/go/in/")
+	s.fails(s.normal("perturbations"), makes)
+	s.edit(twice, "remove the line", drop("gaps"))
+	s.passes(s.update("perturbations"))
+	s.hasSections(twice, map[string]string{"perturbation/looped/go/in/do/error": "A1 -> A1: cycle\n"}, "perturbation/looped/go/declined")
+	s.passes(s.normal("perturbations"))
+	s.done()
+}
+
 // TestPerturbationConverters: a converter is a test on every variant too:
 // resolve errs on each of looped's variants, which give circular, and
 // converting stops at parse, on a variant it errs on, before the cases past

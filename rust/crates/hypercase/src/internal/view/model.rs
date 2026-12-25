@@ -481,6 +481,10 @@ pub struct Row {
     pub name: String,
     pub description: Text,
     pub flaws: Vec<Stated>,
+    /// The text of the gap that marks a perturbation's variant itself, a
+    /// known gap, and empty for an input no gap marks.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gap: Text,
     /// In the corpus's order of tests.
     pub cases: Vec<Case>,
     /// The stages of its cases' paths, as [`Model::add_stages`] makes them.

@@ -273,6 +273,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, produ
 			switch {
 			case !g.Perturbation.IsBase() && !variants[g.Perturbation]:
 				t.Errorf("%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus, g.Perturbation.Lang(), g.Perturbation.Name())
+			case g.MarksVariant():
 			case !tests[g.Test]:
 				t.Errorf("%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s.\nRegister the test, or remove the line.", rel, section, g.Line, g.Test, g.Test.Lang(), g.Test.Name(), corpus)
 			}
@@ -396,9 +397,12 @@ func (r *runner) checkArchive(t *testing.T, p, corpus, name string, tests, produ
 // one of them commits and the other doesn't, so a variant one language makes
 // and another declines differs. A variant that commits no section isn't
 // compared, as one whose language's update hasn't written it yet, which that
-// language's normal run reports. No gap marks a variant, so it compares every
-// other variant. It runs in normal runs only, as the root-package check does,
-// so an update, which writes only its own language's files, never fails on it.
+// language's normal run reports. Nor is a variant a gap marks, nor the cases
+// on it, since the gap says that language's variant is wrong; but where
+// every other language's variant that commits sections, of one at least, is
+// the same as the marked one, section by section, the gap is closed, and it
+// fails. It runs in normal runs only, as the root-package check does, so an
+// update, which writes only its own language's files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corpus, name string, langs map[string][]*registry.Test, perturbations map[string][]registry.CorpusPerturbation, products map[archive.TestID]bool, marks map[cases.Case]cases.Mark) {
 	t.Helper()
 	// A file is a case's out/<test>/<lang>/<path>, or its
@@ -508,7 +512,7 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 		if len(ps) < 2 {
 			continue
 		}
-		var each []side
+		var each, marked []side
 		for _, q := range ps {
 			if len(committedUnder(a, q.ID.Prefix())) == 0 {
 				continue
@@ -522,7 +526,12 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 					files[file{top, ""}] = data
 				}
 			}
-			each = append(each, side{q.ID, archive.TestID{}, q.ID.Lang(), q.Owner, files})
+			x := side{q.ID, archive.TestID{}, q.ID.Lang(), q.Owner, files}
+			if _, ok := marks[cases.Case{Input: q.ID}]; ok {
+				marked = append(marked, x)
+				continue
+			}
+			each = append(each, x)
 		}
 		for i := 1; i < len(each); i++ {
 			if lines := differ(each[0], each[i]); len(lines) > 0 {
@@ -530,9 +539,27 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, corp
 					rel, addr(each[0]), addr(each[i]), strings.Join(lines, "\n"), each[0].lang, each[0].reg.Registry.Update, each[i].lang, each[i].reg.Registry.Update)
 			}
 		}
+		for _, x := range marked {
+			var others []string
+			same := true
+			for _, o := range append(slices.Clone(each), marked...) {
+				if o.in == x.in {
+					continue
+				}
+				others = append(others, addr(o).String())
+				same = same && len(differ(x, o)) == 0
+			}
+			if len(x.files) > 0 && len(others) > 0 && same {
+				m := marks[cases.Case{Input: x.in}]
+				t.Errorf("%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed.\nRemove the line.", rel, m.Gaps, m.Line, addr(x), andList(others))
+			}
+		}
 		compareCases(func(lang string) (archive.InputID, bool) {
 			i := slices.IndexFunc(ps, func(q registry.CorpusPerturbation) bool { return q.ID.Lang() == lang })
 			if i < 0 {
+				return archive.InputID{}, false
+			}
+			if _, ok := marks[cases.Case{Input: ps[i].ID}]; ok {
 				return archive.InputID{}, false
 			}
 			return ps[i].ID, true

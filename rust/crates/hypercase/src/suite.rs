@@ -161,13 +161,12 @@ pub(crate) fn test_id(name: &str) -> TestId {
     TestId::new(name, LANG.rust)
 }
 
-/// The lines of `gaps` that mark cases of this hypercase's tests: those
-/// whose test is in its language. A line whose test is in another language
-/// marks a case that language's hypercase runs. Go: ownGaps.
+/// The lines of `gaps` that mark cases of this hypercase's tests, and the
+/// variants its perturbations make: those in its language, as
+/// [`Gap::lang`] gives it. A line in another language marks a case that
+/// language's hypercase runs, or a variant it makes. Go: ownGaps.
 pub(crate) fn own_gaps(gaps: Vec<Gap>) -> Vec<Gap> {
-    gaps.into_iter()
-        .filter(|g| g.test.lang() == LANG.rust)
-        .collect()
+    gaps.into_iter().filter(|g| g.lang() == LANG.rust).collect()
 }
 
 /// An erased probe, of a suite's test: Go's `func(in any) (string,

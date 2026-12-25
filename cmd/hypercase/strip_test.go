@@ -722,6 +722,45 @@ A1,6
 	}
 }
 
+// TestStripVariantGap: strip leaves the in/ and delete of a perturbation's
+// variant a gap marks, and lists the variant, with the command that strips
+// it: --perturbation with the variant, and --gaps. The cases on the
+// variant, which no gap marks, go. That command strips the variant's
+// sections, and --gaps with no other flag strips them too.
+func TestStripVariantGap(t *testing.T) {
+	t.Parallel()
+	const gaps = "perturbation/renamed/go renamed keeps the names A1 and B1. Waits on sheets#8.\n"
+	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\n"+gaps+"-- out/evaluate/go/outcome --", 1)
+	files := with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice})
+	top := writeTree(t, files)
+	r := stripIn(t, top, "")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("strip exited %d:\n%s", r.code, r.stderr)
+	}
+	const left = "testdata/sheet/twice.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, and every other section under perturbation/renamed/go/\n"
+	if !strings.Contains(r.stdout, "testdata/sheet/twice.txtar: removed 13 sections\n"+left) {
+		t.Errorf("strip doesn't list the variant it left:\n%s", r.stdout)
+	}
+	kept := filtered(twice, `^(out/|variant/cycle/out/|perturbation/looped/go/|perturbation/renamed/go/out/)`)
+	if got := tree(t, top)["testdata/sheet/twice.txtar"]; got != kept {
+		t.Errorf("twice (-want +got):\n%s", diff.Lines([]byte(kept), []byte(got)))
+	}
+	stripped := tree(t, top)
+
+	// The command strip printed strips the variant.
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 3 sections\n"+noRegistryLine("."), "--root", ".", "--perturbation", goPerturbation("renamed"), "--gaps")
+	if got, want := tree(t, top)["testdata/sheet/twice.txtar"], filtered(kept, `^perturbation/renamed/go/`); got != want {
+		t.Errorf("twice (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
+	}
+
+	// So does --gaps alone.
+	top = writeTree(t, stripped)
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 3 sections\n"+noRegistryLine("."), "--root", ".", "--gaps")
+	if got, want := tree(t, top)["testdata/sheet/twice.txtar"], filtered(kept, `^perturbation/renamed/go/`); got != want {
+		t.Errorf("twice (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
+	}
+}
+
 // TestStripGapCommand: the command strip prints for a marked case strips
 // that case and the test's other marked cases, and no other. Each, run as
 // its line says after a strip with no flags, leaves the marked cases of

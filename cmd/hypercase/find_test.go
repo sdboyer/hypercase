@@ -211,7 +211,8 @@ func TestFirstSentence(t *testing.T) {
 
 // TestWriteFound: each part of the text find writes. A closed and a
 // misplaced gap say so, as does a gap the run fails, and a case with no
-// outcome. The problems come last, each with its place where it has one.
+// outcome. A gap that marks a perturbation's variant says it marks the
+// variant. The problems come last, each with its place where it has one.
 // A link whose text is its URL shows once. An input's issues come before
 // its flaws, a flaw a perturbation gives or keeps says so, and an input
 // with no description shows its name alone.
@@ -227,6 +228,7 @@ func TestWriteFound(t *testing.T) {
 			{Address: "sheet/wide#calc/go", Gap: "calc fails on wide.", Issues: []view.Segment{}},
 			{Address: "sheet/blank#evaluate/go", Outcome: "skipped no formulas", Gap: "evaluate runs on every sheet.", Issues: []view.Segment{}, Fails: true},
 			{Address: "sheet/negative/variant/doubled#parse/go", Outcome: "failed; codes S101", Gap: "Waits on sheets#3, or https://example.com/sheets/issues/4.", Issues: []view.Segment{issue, bare}, Shared: true},
+			{Address: "sheet/twice/perturbation/looped/go", Gap: "looped declines a sheet of one formula. Waits on sheets#3.", Issues: []view.Segment{issue}, Variant: true, KnownGap: true},
 		},
 		Inputs: []view.FoundInput{
 			{Input: "sheet/twice/variant/cycle", Description: "B1 refers back to A1,\nso the sheet has a cycle; see sheets#3. It has two cells.", Issues: []view.Segment{issue}, Flaws: []view.Stated{{Name: "circular"}, {Name: "dangling"}}},
@@ -259,6 +261,9 @@ func TestWriteFound(t *testing.T) {
     the base's variant/* line: Waits on sheets#3, or https://example.com/sheets/issues/4.
     issue sheets#3: https://example.com/sheets/issues/3
     issue https://example.com/sheets/issues/4
+  sheet/twice/perturbation/looped/go: the variant
+    looped declines a sheet of one formula. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
 inputs
   sheet/twice/variant/cycle: B1 refers back to A1, so the sheet has a cycle; see sheets#3.
     issue sheets#3: https://example.com/sheets/issues/3

@@ -1205,6 +1205,100 @@ A1,6
     }
 }
 
+/// Go: TestStripVariantGap. Strip leaves the in/ and delete of a
+/// perturbation's variant a gap marks, and lists the variant, with the
+/// command that strips it: `--perturbation` with the variant, and `--gaps`.
+/// The cases on the variant, which no gap marks, go. That command strips
+/// the variant's sections, and `--gaps` with no other flag strips them too.
+#[test]
+fn test_strip_variant_gap() {
+    let gaps = "perturbation/renamed/go renamed keeps the names A1 and B1. Waits on sheets#8.\n";
+    let twice = TWICE_FULL.replacen(
+        "-- out/evaluate/go/outcome --",
+        &format!("-- gaps --\n{gaps}-- out/evaluate/go/outcome --"),
+        1,
+    );
+    let files = with(&strip_module(), &[("testdata/sheet/twice.txtar", &twice)]);
+    let top = write_tree(&files);
+    let r = strip_in(&top.path, "", &[]);
+    assert!(
+        r.code == 0 && r.stderr.is_empty(),
+        "strip exited {}:\n{}",
+        r.code,
+        r.stderr
+    );
+    let left = "testdata/sheet/twice.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, and every other section under perturbation/renamed/go/\n";
+    assert!(
+        r.stdout.contains(&format!(
+            "testdata/sheet/twice.txtar: removed 13 sections\n{left}"
+        )),
+        "strip doesn't list the variant it left:\n{}",
+        r.stdout
+    );
+    let kept = filtered(
+        &twice,
+        "^(out/|variant/cycle/out/|perturbation/looped/go/|perturbation/renamed/go/out/)",
+    );
+    let got = tree(&top.path);
+    assert!(
+        at(&got, "testdata/sheet/twice.txtar") == kept,
+        "twice (-want +got):\n{}",
+        diff::lines(
+            kept.as_bytes(),
+            at(&got, "testdata/sheet/twice.txtar").as_bytes()
+        )
+    );
+    let stripped = got;
+    let want = filtered(&kept, "^perturbation/renamed/go/");
+
+    // The command strip printed strips the variant.
+    strip_ok(
+        &top.path,
+        "",
+        &format!(
+            "testdata/sheet/twice.txtar: removed 3 sections\n{}",
+            no_registry_line(".")
+        ),
+        &[
+            "--root",
+            ".",
+            "--perturbation",
+            &go_perturbation("renamed"),
+            "--gaps",
+        ],
+    );
+    let got = tree(&top.path);
+    assert!(
+        at(&got, "testdata/sheet/twice.txtar") == want,
+        "twice (-want +got):\n{}",
+        diff::lines(
+            want.as_bytes(),
+            at(&got, "testdata/sheet/twice.txtar").as_bytes()
+        )
+    );
+
+    // So does --gaps alone.
+    let top = write_tree(&stripped);
+    strip_ok(
+        &top.path,
+        "",
+        &format!(
+            "testdata/sheet/twice.txtar: removed 3 sections\n{}",
+            no_registry_line(".")
+        ),
+        &["--root", ".", "--gaps"],
+    );
+    let got = tree(&top.path);
+    assert!(
+        at(&got, "testdata/sheet/twice.txtar") == want,
+        "twice (-want +got):\n{}",
+        diff::lines(
+            want.as_bytes(),
+            at(&got, "testdata/sheet/twice.txtar").as_bytes()
+        )
+    );
+}
+
 /// Go: TestStripGapCommand. The command strip prints for a marked case
 /// strips that case and the test's other marked cases, and no other. Each,
 /// run as its line says after a strip with no flags, leaves the marked cases

@@ -1687,6 +1687,32 @@ func TestSharedGapSince(t *testing.T) {
 	}
 }
 
+// TestVariantGapWord: a gap that marks a perturbation's variant itself
+// shows on the variant's row header as the words known gap, whose title
+// gives the gap's text, and on no other row's header.
+func TestVariantGapWord(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gap = "looped puts A1 on a cycle of its own. Waits on sheets#3."
+	if !strings.Contains(string(data), "\n-- gaps --\n") {
+		t.Fatalf("%s has no gaps section, which the test adds a line to", archive)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), "\n-- gaps --\n", "\n-- gaps --\nperturbation/looped/go "+gap+"\n", 1)})
+	page, m := serve(t, g, "")
+	ctx := tab(t)
+	k, _ := json.Marshal(rowOf(t, m, "sheet/negative").Archive)
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	got := eval[[][]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .fw.gap')].map(e => [e.closest('th').querySelector('.vname').textContent, e.innerText, e.title])`)
+	if want := [][]string{{"perturbation looped/go", "KNOWN GAP", "a gap marks the variant: " + gap}}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("the row headers that give a known gap are %q, want %q", got, want)
+	}
+}
+
 // legendGroup is a group of the legend, as the page shows it: its title,
 // and each entry's term, where it has one, and words.
 type legendGroup struct {

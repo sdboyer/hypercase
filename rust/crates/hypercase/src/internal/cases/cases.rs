@@ -4,12 +4,14 @@
 use std::collections::BTreeMap;
 
 use crate::archive::{
-    Archive, CheckedArchive, FAILURE_FILE, GAPS, Gap, InputId, InputKind, Member, OUT,
-    OUTCOME_FILE, Outcome, TestId, VIA, parse_gaps, parse_outcome, variants,
+    Archive, CheckedArchive, DECLINED, DELETE, FAILURE_FILE, GAPS, Gap, IN, InputId, InputKind,
+    Member, OUT, OUTCOME_FILE, Outcome, TestId, VIA, parse_gaps, parse_outcome, variants,
 };
 
 /// A case, named by its input and its test, in the language of the
-/// hypercase that ran it.
+/// hypercase that ran it. A case with [`TestId::ZERO`] for its test names
+/// a perturbation's variant itself, whose in/, delete and declined
+/// sections a gap that names the variant and no test marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Case {
     pub input: InputId,
@@ -17,16 +19,27 @@ pub struct Case {
 }
 
 /// The case a section gives, by its member: that of a test's
-/// `out/<test>/<lang>/…` or `via/<test>/<lang>/…` in any input, or `None`
-/// when it gives none. Go: Of, returning `(Case, bool)`.
+/// `out/<test>/<lang>/…` or `via/<test>/<lang>/…` in any input, or a
+/// perturbation's variant itself, with [`TestId::ZERO`] for its test, for
+/// the variant's `in/…`, `delete` or `declined`; or `None` when it gives
+/// none. Go: Of, returning `(Case, bool)`.
 pub fn of(m: &Member) -> Option<Case> {
-    if m.top() != OUT && m.top() != VIA {
-        return None;
+    let top = m.top();
+    if top == OUT || top == VIA {
+        return Some(Case {
+            input: m.input().clone(),
+            test: m.test().clone(),
+        });
     }
-    Some(Case {
-        input: m.input().clone(),
-        test: m.test().clone(),
-    })
+    if (top == IN || top == DELETE || top == DECLINED)
+        && m.input().kind() == Some(InputKind::Perturbation)
+    {
+        return Some(Case {
+            input: m.input().clone(),
+            test: TestId::ZERO,
+        });
+    }
+    None
 }
 
 /// Whether a section, by its member, one that gives a case, is part of
@@ -44,10 +57,10 @@ pub fn part(m: &Member, file_converters: &BTreeMap<TestId, bool>) -> bool {
     file_converters.get(m.test()).copied().unwrap_or(true)
 }
 
-/// The gap that marks a case.
+/// The gap that marks a case, or a perturbation's variant.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Mark {
-    /// The input whose case it marks.
+    /// The input whose case it marks, or the variant it marks.
     pub input: InputId,
     /// The section that holds the gap: `gaps`, for the base's cases, a
     /// perturbation's variant's, and a hand-written variant's that a
@@ -63,7 +76,8 @@ pub struct Mark {
 
 /// The cases the archive's gaps mark, with the gap that marks each: the
 /// base's gaps mark the base's cases and, by entries that name a
-/// perturbation, its variant's; a hand-written variant's gaps mark its own.
+/// perturbation, its variant's, or the variant itself, for an entry that
+/// names no test; a hand-written variant's gaps mark its own.
 /// A `variant/*` gap of the base's marks each hand-written variant's case
 /// of its test that the variant's own gaps don't mark, and whose committed
 /// failure file is the base's case's, byte for byte, as the run judges it

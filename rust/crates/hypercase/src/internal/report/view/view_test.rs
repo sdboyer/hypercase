@@ -881,6 +881,79 @@ fn test_view_perturbations_by_language() {
     );
 }
 
+/// Go: TestViewVariantGap. A gap that names a perturbation's variant, and
+/// no test, marks the variant's row with its text, a known gap, as its JSON
+/// writes it, and no other row; a row no gap marks writes no gap. The row
+/// is there where the archive has no section of the variant, and a line
+/// that names a perturbation no registry lists is a problem.
+#[test]
+fn test_view_variant_gap() {
+    let perturbation = |name: &str, description: &str| registry::Perturbation {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        owned: true,
+        ..registry::Perturbation::default()
+    };
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            perturbations: vec![
+                perturbation("looped", "Puts A1 on a cycle."),
+                perturbation("renamed", "Renames A1."),
+            ],
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![reg_at(LANG.go, ".", reg)]);
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/looped/go looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go spill is no perturbation. Waits on sheets#13.\n-- perturbation/looped/go/declined --\nthe sheet has one formula\n";
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", x)]);
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let rows: Vec<String> = m.corpora[0]
+        .rows
+        .iter()
+        .map(|r| {
+            let data = if r.gap.is_empty() {
+                "null".to_owned()
+            } else {
+                String::from_utf8_lossy(&json::marshal(&r.gap).expect("the gap's JSON"))
+                    .into_owned()
+            };
+            format!("{} {data}", r.input)
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "sheet/x null",
+            r#"sheet/x/perturbation/looped/go [{"text":"looped declines a sheet of one formula. Waits on sheets#11."}]"#,
+            r#"sheet/x/perturbation/renamed/go [{"text":"renamed keeps A1. Waits on sheets#12."}]"#,
+            r#"sheet/x/perturbation/spill/go [{"text":"spill is no perturbation. Waits on sheets#13."}]"#,
+        ],
+        "the rows' gaps"
+    );
+    let data = json::marshal(&m.corpora[0].rows[0]).expect("the base's row's JSON");
+    assert!(
+        !String::from_utf8_lossy(&data).contains(r#""gap""#),
+        "the base's row writes a gap: {}",
+        String::from_utf8_lossy(&data)
+    );
+    let problems: Vec<String> = m
+        .problems
+        .iter()
+        .map(|p| format!("{}: {}", p.r#where, p.msg))
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            "testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."
+        ],
+        "the problems"
+    );
+}
+
 /// Go: TestViewTypesByLanguage. The model has one type node for each set of
 /// types that names the project gives relate, here the directory sheet and
 /// the converter parse, which list each language's type as the language

@@ -169,6 +169,9 @@ type inputAt struct {
 	path        string // the archive, from the top of the repository
 	description string
 	flaws       []stated
+	// gap is the text of the gap that marks the input itself, a
+	// perturbation's variant, or "" where none does.
+	gap string
 }
 
 // stated is a flaw an input states. how is "" for one its own section
@@ -721,6 +724,16 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				}
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := caseKey{c: k, test: g.Test}
+				if g.MarksVariant() {
+					// The line marks the perturbation's variant itself,
+					// which is shown even where it has no sections.
+					vk := inputKey{corpus: corpus, archive: name, in: g.Perturbation}
+					inputOf(vk).gap = g.Text
+					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
+						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.", vk.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
+					}
+					continue
+				}
 				if !g.Perturbation.IsBase() {
 					// The line is the base's, and marks a case of the
 					// perturbation's variant, which is shown even where the

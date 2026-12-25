@@ -13,7 +13,7 @@ use crate::internal::cases::{self, Case};
 use crate::internal::{root, walk};
 
 /// Which update-written sections [`archive`] removes. The default Selection
-/// is every one, but those of cases a gap marks.
+/// is every one, but those of cases and variants a gap marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
     /// Limits it to the test's sections, in its language, at every level:
@@ -27,7 +27,7 @@ pub struct Selection {
     /// test's sections under that variant. The base, [`InputId::BASE`], is
     /// no limit by perturbation.
     pub perturbation: InputId,
-    /// Strips the sections of cases a gap marks too.
+    /// Strips the sections of cases and variants a gap marks too.
     pub gaps: bool,
     /// Of the tests over the archive's corpus that the caller knows, in
     /// each language, which are file converters: true for a file converter,
@@ -74,38 +74,41 @@ impl Selection {
 }
 
 /// What [`archive`] did to one archive: the sections it removed, and the
-/// cases a gap marks that it left. Go: Result.
+/// cases and variants a gap marks that it left. Go: Result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StripResult {
     /// The sections removed, in archive order.
     pub removed: Vec<String>,
-    /// The cases a gap marks that it left in place, in the order of
-    /// their first sections.
+    /// The cases and variants a gap marks that it left in place, in the
+    /// order of their first sections.
     pub gaps: Vec<Gap>,
 }
 
-/// A case a gap marks, left in place: one whose sections the
-/// selection would otherwise remove.
+/// A case a gap marks, or a perturbation's variant a gap marks, left in
+/// place: one whose sections the selection would otherwise remove.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gap {
-    /// The input whose case it is.
+    /// The input whose case it is, or the variant, and `test` the case's
+    /// test, or [`TestId::ZERO`] for a variant.
     pub input: InputId,
     pub test: TestId,
     /// The section of the gap that marks the case: gaps, for the base's
-    /// cases, a perturbation's variant's, and a hand-written variant's that
-    /// a variant/* gap marks, or `variant/<name>/gaps`, for a hand-written
-    /// variant's that its own gap marks.
+    /// cases, a perturbation's variant's and the variant itself, and a
+    /// hand-written variant's that a variant/* gap marks, or
+    /// `variant/<name>/gaps`, for a hand-written variant's that its own gap
+    /// marks.
     pub gaps: String,
     /// The gap's line number in `gaps`.
     pub line: usize,
     /// The case's sections left, in archive order: its
     /// `out/<test>/<lang>/…`, and its `via/<test>/<lang>/…` unless the
-    /// selection's file_converters says the test is no file converter.
+    /// selection's file_converters says the test is no file converter; or a
+    /// variant's `in/…`, `delete` and `declined`.
     pub sections: Vec<String>,
 }
 
-/// What [`archive`] removes from `a`, and the cases a gap marks that
-/// it leaves. It writes nothing. It takes an archive whose form passed the
+/// What [`archive`] removes from `a`, and the cases and variants a gap
+/// marks that it leaves. It writes nothing. It takes an archive whose form passed the
 /// check, the one kind `archive` strips.
 pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
     let marked = cases::marks(a);
@@ -166,7 +169,7 @@ fn selected(m: &Member, sel: &Selection) -> bool {
 
 /// Removes from the archive at `path` every update-written section `sel`
 /// selects, under the corpus root's lock, and returns what it removed and the
-/// cases a gap marks that it left. It takes the lock, reads the archive, writes
+/// cases and variants a gap marks that it left. It takes the lock, reads the archive, writes
 /// what is left to a temp file in the archive's directory, through the archive
 /// module's read-back check, renames it over the archive, and only then
 /// releases the lock. The sections left keep their bytes and their order. An

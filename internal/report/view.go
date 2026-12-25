@@ -683,6 +683,9 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 	for _, st := range ca.flaws {
 		row.Flaws = append(row.Flaws, view.Stated{Name: st.name, How: st.how})
 	}
+	if ca.gap != "" {
+		row.Gap = text(ca.gap)
+	}
 	for _, test := range tests {
 		ck := caseKey{c: k, test: test}
 		c := s.cases[ck]
