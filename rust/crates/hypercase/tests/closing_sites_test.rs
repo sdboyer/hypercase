@@ -2600,11 +2600,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     ),
     (
         "Runner::compare_langs",
-        &[(
-            "error",
-            "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
-            "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check",
-        )],
+        &[
+            (
+                "error",
+                "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check",
+            ),
+            (
+                "error",
+                "{rel}: {} and {} are different variants. {} A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check",
+            ),
+        ],
     ),
     (
         "Runner::declined",

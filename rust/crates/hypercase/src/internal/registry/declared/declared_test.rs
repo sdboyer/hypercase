@@ -681,6 +681,7 @@ fn test_declare_relates() {
     tr.dot.converters.push(converter("reparse", go_sheet(), b));
     let mut parse = converter("parse", rust_grid(), type_name("m::Parsed", "m::Parsed"));
     parse.description = own("Parses.");
+    parse.outputs = tr.dot.converters[0].outputs.clone();
     tr.r.converters.push(parse);
     let d = tr.declared().unwrap_or_else(|f| panic!("{f:?}"));
     for (test, want) in [
@@ -730,7 +731,7 @@ fn test_declare_raw_inputs() {
             corpora: strs(corpora),
             paths: corpora.iter().flat_map(|c| from(c)).collect(),
             probe: Some(false),
-            outputs: Vec::new(),
+            outputs: tr.z.suites[0].outputs.clone(),
             classifier: None,
         });
         let d = tr
@@ -768,7 +769,7 @@ fn test_declare_one_harness() {
         corpora: strs(&["loose"]),
         paths: from("loose"),
         probe: Some(false),
-        outputs: Vec::new(),
+        outputs: tr.z.suites[0].outputs.clone(),
         classifier: None,
     };
     tr.dot.suites.push(Suite {
@@ -833,6 +834,11 @@ const GO_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's to
 /// The updates of the tree's Go and Rust registries, as a fix names them.
 /// Go: bothRun.
 const BOTH_RUN: &str = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
+
+/// The end of the disagreement of a test that two languages declare
+/// otherwise, before the updates it names. Go: declaredAlike, in
+/// TestDeclareDisagreements.
+const DECLARED_ALIKE: &str = "A test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.\nDeclare the test alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: ";
 
 /// TestUnchecked: a language whose registries over the corpus root record
 /// no root-package check is unchecked, whatever other languages' record,
@@ -1064,6 +1070,7 @@ fn test_declare_disagreements() {
                     type_name("m::Grid", "m::Grid"),
                 );
                 parse.description = own("Parses.");
+                parse.outputs = tr.dot.converters[0].outputs.clone();
                 tr.r.converters = vec![parse];
             },
             want: vec![own(
@@ -1147,7 +1154,7 @@ fn test_declare_disagreements() {
                 tr.r.suites = Vec::new();
                 tr.r.converters = vec![Converter {
                     name: own("calc"),
-                    description: own("Runs calc."),
+                    description: own("Calculates."),
                     input: type_name("m::Grid", "m::Grid"),
                     product: type_name("m::Sum", "m::Sum"),
                     owned: true,
@@ -1164,7 +1171,51 @@ fn test_declare_disagreements() {
             name: "a suite's descriptions in two languages",
             edit: |tr| tr.r.suites[0].description = own("Runs Rust's calc."),
             want: vec![format!(
-                "the test calc has different descriptions in different languages:\n  . in go: \"Runs calc.\"\n  ./r in rust: \"Runs Rust's calc.\"\nA test of one name is one test, which each language runs, so it has one description.\nDescribe the test alike in every language. If the code describes it alike already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
+                "the test calc is declared otherwise in different languages, in description:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's outputs in two languages",
+            edit: |tr| {
+                tr.r.suites[0].outputs = vec![Output {
+                    pattern: own("stdout.txt"),
+                    description: own("What Rust's calc prints."),
+                    inputs: own(INPUTS_ALL),
+                }]
+            },
+            want: vec![format!(
+                "the test calc is declared otherwise in different languages, in outputs:\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: stdout.txt \"What Rust's calc prints.\" (inputs: all)\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's description and outputs in two languages",
+            edit: |tr| {
+                tr.r.suites[0].description = own("Runs Rust's calc.");
+                tr.r.suites[0].outputs = Vec::new();
+            },
+            want: vec![format!(
+                "the test calc is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a perturbation's description and flaws in two languages",
+            edit: |tr| {
+                tr.r.types.push(Type {
+                    dir: own("sheet"),
+                    description: own("A sheet."),
+                    r#type: type_name("m::Grid", "m::Grid"),
+                    perturbations: vec![Perturbation {
+                        name: own("upper"),
+                        description: own("Uppercases in Rust."),
+                        gives: Vec::new(),
+                        keeps: Vec::new(),
+                        probe: true,
+                        owned: true,
+                    }],
+                })
+            },
+            want: vec![format!(
+                "the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in description and keeps:\n  description:\n    . in go: \"Uppercases.\"\n    ./r in rust: \"Uppercases in Rust.\"\n  keeps:\n    . in go: circular\n    ./r in rust: none\nA perturbation of one name is one perturbation, which each language runs, so every language declares it alike: its description, and the flaws it gives and keeps.\nDeclare the perturbation alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {

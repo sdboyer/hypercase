@@ -9,7 +9,9 @@ mod common;
 use std::any::type_name;
 
 use common::*;
-use hypercase::archive::{self, Archive, InputId, OUTCOME_FILE, TestId};
+use hypercase::archive::{
+    self, Archive, DECLINED, DELETE, IN, InputId, OUTCOME_FILE, Section, TestId, parse_member,
+};
 use hypercase::internal::registry;
 use hypercase::internal::root::parse_package;
 use hypercase::toolchain::{LANG, ROOT_POSSESSIVE, TEST_FILES, UPDATE_ORDER};
@@ -1133,11 +1135,12 @@ fn other_hypothesis_harness(
 
 /// A hypothesis is evaluated on the cases of its own language's tests, and
 /// only those. The other language's harness r lists looped over
-/// testdata/cells/ too, and runs list over it, so twice has the other
-/// language's looped variant and its cases, which this language's run
-/// never runs. circular, whose predicate classifies the inputs of its own
-/// language's cases, is evaluated still, and its findings are as they
-/// were. Go: TestHypothesisOtherLanguageVariants.
+/// testdata/cells/ too, and runs list over it, so each archive has the
+/// other language's looped variant, the same as this language's, and twice
+/// has list's cases, which this language's run never runs. circular, whose
+/// predicate classifies the inputs of its own language's cases, is
+/// evaluated still, and its findings are as they were. Go:
+/// TestHypothesisOtherLanguageVariants.
 #[test]
 fn test_hypothesis_other_language_variants() {
     run("TestHypothesisOtherLanguageVariants", || {
@@ -1170,12 +1173,47 @@ fn test_hypothesis_other_language_variants() {
             TestId::new("list", LANG.go),
             InputId::perturbation("looped", LANG.go),
         );
+        let mut names: Vec<String> = std::fs::read_dir(s.path("testdata/cells"))
+            .unwrap_or_else(|err| panic!("{err}"))
+            .map(|e| {
+                e.unwrap_or_else(|err| panic!("{err}"))
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        let own = InputId::perturbation("looped", LANG.rust);
+        for name in names {
+            s.edit(
+                &format!("testdata/cells/{name}"),
+                "the other language's looped variant, as this language's looped makes it",
+                |a| {
+                    let mut copies = Vec::new();
+                    for sec in &a.sections {
+                        let m = parse_member(&sec.name).unwrap_or_else(|err| panic!("{err}"));
+                        if *m.input() != own {
+                            continue;
+                        }
+                        let name = match m.top() {
+                            IN => looped.r#in(m.path()),
+                            top @ (DELETE | DECLINED) => looped.section(top),
+                            _ => continue,
+                        };
+                        copies.push(Section {
+                            name: name.to_string(),
+                            data: sec.data.clone(),
+                        });
+                    }
+                    a.sections.extend(copies);
+                    *a = a.place();
+                },
+            );
+        }
         s.edit(
             TWICE_SHEET,
-            "sections the other language's hypercase writes: its looped variant, and list's outcomes on the base and on the variant",
+            "list's outcomes on the base and on the other language's looped variant",
             |a| {
-                set(&looped.r#in("c/A1").to_string(), "3\n")(a);
-                set(&looped.r#in("c/B1").to_string(), "=B1\n")(a);
                 set(&InputId::BASE.out(&list, OUTCOME_FILE).to_string(), "passed\n")(a);
                 set(&looped.out(&list, OUTCOME_FILE).to_string(), "passed\n")(a);
                 *a = a.place();

@@ -548,8 +548,12 @@ pub fn read_declared(
 ///   - that each type of a language, by its path, has one spelling;
 ///   - that a test of one name in more than one language is a suite in
 ///     each or a converter in each;
-///   - that a test of one name in more than one language has one
-///     description in every language;
+///   - that a test of one name in more than one language, a suite in each
+///     or a converter in each, is declared alike in every language: its
+///     description and its output declarations;
+///   - that a perturbation of one name over one corpus directory in more
+///     than one language is declared alike in every language: its
+///     description and the flaws it gives and keeps;
 ///   - that the names the project gives relate at most one type of each
 ///     language, as [`Declared::relate_types`] relates them.
 ///
@@ -592,7 +596,8 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
     es.extend(d.converter_entries());
     es.extend(d.declare_spellings());
     es.extend(d.test_kinds());
-    es.extend(d.test_descriptions());
+    es.extend(d.test_declarations());
+    es.extend(d.perturbation_declarations());
     es.extend(d.relate_types());
     if !es.is_empty() {
         return Err(Disagreements(es));
@@ -1295,6 +1300,74 @@ fn outputs_entry(outs: &[Output]) -> String {
         .join(", ")
 }
 
+/// One field of a test's registry entry that [`TEST_FIELDS`] compares: its
+/// key in the registry, and its value as a disagreement shows it.
+struct TestField {
+    name: &'static str,
+    value: fn(&Test) -> String,
+}
+
+/// The fields of a test's registry entry that every language declares alike
+/// for a test of one name, each by its key in the registry and as a
+/// disagreement shows it: its description, and its output declarations, a
+/// file converter's product files among them. Go: testFields.
+const TEST_FIELDS: &[TestField] = &[
+    TestField {
+        name: "description",
+        value: |t| quote(t.description()),
+    },
+    TestField {
+        name: "outputs",
+        value: |t| match &t.entry {
+            TestEntry::Suite(s) => outputs_entry(&s.outputs),
+            TestEntry::Converter(l) => outputs_entry(&l.outputs),
+        },
+    },
+    TestField {
+        name: "productFiles",
+        value: |t| match &t.entry {
+            TestEntry::Suite(_) => outputs_entry(&[]),
+            TestEntry::Converter(l) => outputs_entry(&l.product_files),
+        },
+    },
+];
+
+/// One field of a perturbation's registry entry that
+/// [`PERTURBATION_FIELDS`] compares: its key in the registry, and its value
+/// as a disagreement shows it.
+struct PerturbationField {
+    name: &'static str,
+    value: fn(&Perturbation) -> String,
+}
+
+/// The fields of a perturbation's registry entry that every language lists
+/// alike for a perturbation of one name over one corpus directory, each by
+/// its key in the registry and as a disagreement shows it: its description,
+/// and the flaws it gives and keeps. Go: perturbationFields.
+const PERTURBATION_FIELDS: &[PerturbationField] = &[
+    PerturbationField {
+        name: "description",
+        value: |p| quote(&p.description),
+    },
+    PerturbationField {
+        name: "gives",
+        value: |p| flaws_entry(&p.gives),
+    },
+    PerturbationField {
+        name: "keeps",
+        value: |p| flaws_entry(&p.keeps),
+    },
+];
+
+/// Shows the flaws a perturbation gives or keeps, in their order. Go:
+/// flawsEntry.
+fn flaws_entry(flaws: &[String]) -> String {
+    if flaws.is_empty() {
+        return "none".to_owned();
+    }
+    flaws.join(", ")
+}
+
 impl Declared {
     /// Refuses each type of a language, by its path, that the language's
     /// registries spell more than one way: a language spells each of its
@@ -1420,31 +1493,45 @@ impl Declared {
         es
     }
 
-    /// Refuses each test of one name in more than one language whose
-    /// descriptions differ: a test of one name is one test, which each
-    /// language runs, so it has one description, as a corpus type does. A
-    /// disagreement lists the languages in the order of the registries of
-    /// the tests' owners, or of their first users. Go: testDescriptions.
-    fn test_descriptions(&self) -> Vec<Disagreement> {
+    /// Refuses each test of one name in more than one language that the
+    /// languages declare otherwise, in one of [`TEST_FIELDS`]: a test of one
+    /// name is one test, which each language runs, so it has one
+    /// description, as a corpus type does, and one declaration of each
+    /// output, as a converter has in every package that owns or uses it. A
+    /// test that is a suite in some languages and a converter in others,
+    /// which [`Declared::test_kinds`] refuses, isn't compared. A disagreement
+    /// lists the languages in the order of the registries of the tests'
+    /// owners, or of their first users. Go: testDeclarations.
+    fn test_declarations(&self) -> Vec<Disagreement> {
         let mut es = Vec::new();
         for (name, ts) in self.by_name() {
-            if ts.iter().all(|t| t.description() == ts[0].description()) {
+            if ts.iter().any(|t| t.kind() != ts[0].kind()) {
                 continue;
             }
-            let lines: Vec<String> = ts
-                .iter()
-                .map(|t| {
+            let mut differ = Vec::new();
+            let mut blocks = Vec::new();
+            for f in TEST_FIELDS {
+                if ts.iter().all(|t| (f.value)(t) == (f.value)(ts[0])) {
+                    continue;
+                }
+                differ.push(f.name.to_owned());
+                blocks.push(format!("  {}:", f.name));
+                for t in &ts {
                     let regs: Vec<Reg> = t.regs().into_iter().cloned().collect();
-                    format!("  {}: {}", reg_names(&regs), quote(t.description()))
-                })
-                .collect();
+                    blocks.push(format!("    {}: {}", reg_names(&regs), (f.value)(t)));
+                }
+            }
+            if differ.is_empty() {
+                continue;
+            }
             es.push(Disagreement {
                 fact: format!(
-                    "the test {name} has different descriptions in different languages:\n{}\nA test of one name is one test, which each language runs, so it has one description.",
-                    lines.join("\n")
+                    "the test {name} is declared otherwise in different languages, in {}:\n{}\nA test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.",
+                    and_list(&differ),
+                    blocks.join("\n")
                 ),
                 fix: format!(
-                    "Describe the test alike in every language. If the code describes it alike already, a registry is stale. {}",
+                    "Declare the test alike in every language. If the code declares it alike already, a registry is stale. {}",
                     rewrite(
                         &ts.iter()
                             .flat_map(|t| t.regs().into_iter().cloned())
@@ -1452,6 +1539,82 @@ impl Declared {
                     )
                 ),
             });
+        }
+        es
+    }
+
+    /// The corpus type's perturbations of `c` by name, each in its
+    /// language, in the order of their owners' registries: a perturbation of
+    /// one name over one corpus directory is one perturbation, which each
+    /// language runs. Go: Declared.PerturbationLangs.
+    pub fn perturbation_langs<'a>(
+        &self,
+        c: &'a Corpus,
+    ) -> BTreeMap<&'a str, Vec<&'a CorpusPerturbation>> {
+        // each registry's place in the registries' order
+        let order = |g: &Reg| {
+            self.regs
+                .iter()
+                .position(|r| same_package(r, g))
+                .unwrap_or(usize::MAX)
+        };
+        let mut out: BTreeMap<&str, Vec<&CorpusPerturbation>> = BTreeMap::new();
+        for p in &c.perturbations {
+            out.entry(p.id.name()).or_default().push(p);
+        }
+        for ps in out.values_mut() {
+            ps.sort_by_key(|p| order(&p.owner));
+        }
+        out
+    }
+
+    /// Refuses each perturbation of one name over a corpus directory that
+    /// two languages list otherwise, in one of [`PERTURBATION_FIELDS`]: a
+    /// perturbation of one name is one perturbation, which each language
+    /// runs, so it makes the same variants in every language, as the
+    /// root-package check compares them, and every language declares it
+    /// alike. A disagreement lists the languages in the order of the
+    /// registries of the perturbation's owners. Go:
+    /// perturbationDeclarations.
+    fn perturbation_declarations(&self) -> Vec<Disagreement> {
+        let mut es = Vec::new();
+        for c in &self.corpora {
+            for (name, ps) in self.perturbation_langs(c) {
+                let mut differ = Vec::new();
+                let mut blocks = Vec::new();
+                for f in PERTURBATION_FIELDS {
+                    if ps
+                        .iter()
+                        .all(|p| (f.value)(&p.entry) == (f.value)(&ps[0].entry))
+                    {
+                        continue;
+                    }
+                    differ.push(f.name.to_owned());
+                    blocks.push(format!("  {}:", f.name));
+                    for p in &ps {
+                        blocks.push(format!(
+                            "    {}: {}",
+                            reg_names(std::slice::from_ref(&p.owner)),
+                            (f.value)(&p.entry)
+                        ));
+                    }
+                }
+                if differ.is_empty() {
+                    continue;
+                }
+                es.push(Disagreement {
+                    fact: format!(
+                        "the perturbation {name}, of testdata/{}/, is declared otherwise in different languages, in {}:\n{}\nA perturbation of one name is one perturbation, which each language runs, so every language declares it alike: its description, and the flaws it gives and keeps.",
+                        c.dir,
+                        and_list(&differ),
+                        blocks.join("\n")
+                    ),
+                    fix: format!(
+                        "Declare the perturbation alike in every language. If the code declares it alike already, a registry is stale. {}",
+                        rewrite(&ps.iter().map(|p| p.owner.clone()).collect::<Vec<_>>())
+                    ),
+                });
+            }
         }
         es
     }

@@ -15,7 +15,9 @@ import (
 // A CrossCheck says that two or more tests give the same result for every
 // input. The cases of the cross-check's tests that share an input have
 // addresses that differ only in the test, and the cross-check says that
-// those cases commit the same files.
+// those cases commit the same files. A test of one name in two languages
+// needs none: it is one test, whose cases the root-package check compares
+// across the languages (see [RootPackage]).
 //
 // It gives its tests by name, or by pattern, where it pairs many tests at
 // once. A pattern is a test's name in which one word is *, which stands

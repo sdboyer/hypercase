@@ -196,10 +196,22 @@ func Root(dir string) Option {
 // Root("."). While none of a language's registries over the corpus root
 // records the check, a normal run of any language over it fails, and the
 // report and the view refuse the registries. [Test] runs the check on the
-// test itself, before the package's cases. It reads every package's
-// registry and every archive under the root, and reports what no test
-// owns, and each case of a test that two languages run whose files differ
-// between them.
+// test itself, before the package's cases, in normal runs only. It reads
+// every package's registry and every archive under the root, and reports
+// what no test owns.
+//
+// It also compares the files of the languages whose tests run over the
+// corpus root. A test of one name is one test, which each language runs,
+// so each of its cases commits the same files in every language: its case
+// on the base, and on each hand-written variant, and on the variants of a
+// perturbation of one name, each language's case on the variant its own
+// perturbation makes. A perturbation of one name is one perturbation, so
+// each language's variant of an input has the same in/ tree and delete
+// section, or the same declined section. A case that commits no file, as
+// one whose language's update hasn't written it yet, isn't compared, nor is
+// a case a gap marks in any language. No gap marks a variant, so every
+// variant is compared, and a variant that one language makes and another
+// lacks differs.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootPackage {

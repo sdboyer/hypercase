@@ -600,9 +600,15 @@ fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
 /// differs from this one's fails the normal run, which names both cases,
 /// each file, and each language's update; an update passes, since the
 /// other language's update writes its files. A case a gap marks, in either
-/// language, isn't compared, nor is a perturbation's variant, which each
-/// language makes for itself. A file that one language's case commits and
-/// the other's doesn't fails the normal run. Go: TestLangsCompared.
+/// language, isn't compared. A perturbation of one name in two languages
+/// is one perturbation: a file of the other language's case on the variant
+/// its upper makes that differs from this one's on the variant this
+/// language's upper makes fails the normal run, until a gap marks it. A
+/// file that one language's case commits and the other's doesn't fails the
+/// normal run. So does a variant of the other language's upper whose in/
+/// tree differs from this one's, and a variant this language's looped makes
+/// that the other language's looped lacks, or declines. Go:
+/// TestLangsCompared.
 #[test]
 fn test_langs_compared() {
     run("TestLangsCompared", || {
@@ -641,7 +647,7 @@ fn test_langs_compared() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["the registries of the workspace-root corpus disagree: the test echo has different descriptions in different languages:"],
+            &["the registries of the workspace-root corpus disagree: the test echo is declared otherwise in different languages, in description:"],
         );
         s.write(
             &reg,
@@ -700,12 +706,26 @@ fn test_langs_compared() {
             set("perturbation/upper/go/out/echo/go/values.txt", "A1 SEVEN\n"),
         );
         let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!("testdata/script/twice.txtar: script/twice/perturbation/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit different files.\nperturbation/upper/rust/out/echo/rust/values.txt and perturbation/upper/go/out/echo/go/values.txt differ (-rust +go):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {updates}")],
+        );
+        s.edit(
+            TWICE,
+            "a gap marks the other language's case of its upper's variant",
+            set(
+                "gaps",
+                "echo/go The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/go echo/go The other language's echo prints A1 SIX. Waits on sheets#9.\n",
+            ),
+        );
+        let r = s.normal("perturbations", &[]);
         s.passes(&r);
         s.edit(
             TWICE,
-            "the gap of the base is gone, and the other language's case of the base commits no values.txt",
+            "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt",
             |a| {
                 drop_sections("gaps")(a);
+                set("perturbation/upper/go/out/echo/go/values.txt", "A1 SIX\n")(a);
                 drop_sections("out/echo/go/values.txt")(a);
             },
         );
@@ -714,6 +734,71 @@ fn test_langs_compared() {
             &r,
             &["testdata/script/twice.txtar: script/twice#echo/rust and script/twice#echo/go commit different files.\nout/echo/rust/values.txt is committed, and out/echo/go/values.txt isn't.\nA test of one name is one test"],
         );
+        s.edit(
+            TWICE,
+            "the other language's case of the base commits values.txt again",
+            |a| {
+                set("out/echo/go/values.txt", "a1 six\n")(a);
+                *a = a.place();
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+
+        let variants = format!(
+            "A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: {updates}"
+        );
+        s.edit(
+            TWICE,
+            "the other language's upper makes another do/out/values.txt",
+            set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!("testdata/script/twice.txtar: script/twice/perturbation/upper/rust and script/twice/perturbation/upper/go are different variants.\nperturbation/upper/rust/in/do/out/values.txt and perturbation/upper/go/in/do/out/values.txt differ (-rust +go):\n- A1 SIX\n+ A1 SEVEN\n{variants}")],
+        );
+        s.edit(
+            TWICE,
+            "the other language's upper makes this one's do/out/values.txt again",
+            set("perturbation/upper/go/in/do/out/values.txt", "A1 SIX\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        let made = s.read(TWICE);
+        s.edit(
+            TWICE,
+            "the other language's looped makes no variant",
+            drop_sections("perturbation/looped/go/"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[&format!("testdata/script/twice.txtar: script/twice/perturbation/looped/rust and script/twice/perturbation/looped/go are different variants.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\nperturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.\n{variants}")],
+        );
+        s.edit(
+            TWICE,
+            "the other language's looped declines the base",
+            |a| {
+                set(
+                    "perturbation/looped/go/declined",
+                    "the base's do/ tree already errs\n",
+                )(a);
+                *a = a.place();
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: script/twice/perturbation/looped/rust and script/twice/perturbation/looped/go are different variants.\nperturbation/looped/go/declined is committed, and perturbation/looped/rust/declined isn't.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\n"],
+        );
+        s.write(
+            TWICE,
+            &made,
+            "the other language's looped makes this one's variant again",
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
         s.done();
     });
 }

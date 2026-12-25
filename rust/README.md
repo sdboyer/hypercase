@@ -2,10 +2,10 @@
 
 A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and being caught up with the Go implementation in this
-repository. A part of catching up, below, says what Go does that Rust
-doesn't do yet. Rust's registries are format 21, as Go's are. Where the
-two read the same corpus, they are meant to write the same bytes: the same
-registries, records, archives, transcripts and reports.
+repository. Where Go is ahead, a part of catching up (below) names what
+Rust doesn't do yet. Rust's registries are format 21, as Go's are. Where
+the two read the same corpus, they are meant to write the same bytes: the
+same registries, records, archives, transcripts and reports.
 
 ## Layout
 
@@ -59,10 +59,10 @@ modules and packages.
 A test of one name is one test in both languages, so `names` and `listing`
 describe themselves, their outputs and their corpus types as Go's do, and
 each of their cases commits the same files in both. The root-package check
-of each language's normal run fails where they differ. Rust's update writes
-Rust's files, its cases' `out/names/rust/` and `out/listing/rust/`
-sections and its registry,
-`testdata/hypercase/rust/rust~crates~hypercase-selftest.json`:
+of each language's normal run fails where they differ, but for a case a
+gap marks in either language. Rust's update writes Rust's files, its
+cases' `out/names/rust/` and `out/listing/rust/` sections and its
+registry, `testdata/hypercase/rust/rust~crates~hypercase-selftest.json`:
 
 ```
 HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace
@@ -138,17 +138,16 @@ HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test --workspace
 HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test -p hypercase-selftest --test replayed -- --ignored
 ```
 
-Where Go is ahead of the port, some tests wait on the part of catching up
-that makes them pass, and some transcripts on the part that ports their
-tests. A line of `pending.txt` or `unreplayed.txt` gives that part as its
-reason, and a test outside the self-tests is ignored with the reason
+Where Go is ahead of the port, a test waits on the part of catching up
+that makes it pass, and a transcript on the part that ports its test. A
+line of `pending.txt` or `unreplayed.txt` gives that part as its reason,
+and a test outside the self-tests is ignored with the reason
 `catch-up: <part>`. A test that waits on more than one part gives one of
 them, and once that part is ported, the next. A golden of Go's sheets toy
-that the Rust toy doesn't match yet is listed in `WAITING`, in the
+that the Rust toy doesn't match is listed in `WAITING`, in the
 `walkthrough_goldens` test of `hypercase-selftest`, with the part it waits
 on, and that test fails on a listed golden that the toy matches or that
-Go's toy no longer has, so that its line is removed. No test, transcript
-or golden waits on a part now.
+Go's toy no longer has, so that its line is removed.
 
 ## Matching Go's output
 

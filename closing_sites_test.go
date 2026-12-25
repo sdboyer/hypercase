@@ -663,6 +663,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.compareLangs": {
 		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
+		{"Errorf", "%s: %s and %s are different variants. %s A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: %s's is %s, and %s's is %s.", "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check"},
 	},
 	"runner.checkTestDescriptions": {
 		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a test with no description"},

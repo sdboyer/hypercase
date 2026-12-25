@@ -382,7 +382,7 @@ func TestDeclareRelates(t *testing.T) {
 	tr.dot.Converters[0].Product, tr.a.Converters[0].Product = a, a
 	tr.dot.Converters = append(tr.dot.Converters, converter("reparse", goSheet, b))
 	parse := converter("parse", rustGrid, TypeName{"m::Parsed", "m::Parsed"})
-	parse.Description = "Parses."
+	parse.Description, parse.Outputs = "Parses.", tr.dot.Converters[0].Outputs
 	tr.r.Converters = append(tr.r.Converters, parse)
 	d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 	if err != nil {
@@ -415,7 +415,7 @@ func TestDeclareRawInputs(t *testing.T) {
 	} {
 		t.Run(strings.Join(tt.corpora, "_"), func(t *testing.T) {
 			tr := newDeclaredTree()
-			tally := Suite{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: tt.corpora, Paths: []Path{}, Probe: new(false), Outputs: []Output{}}
+			tally := Suite{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: tt.corpora, Paths: []Path{}, Probe: new(false), Outputs: tr.z.Suites[0].Outputs}
 			for _, c := range tt.corpora {
 				tally.Paths = append(tally.Paths, Path{Corpus: c, Converters: []string{}})
 			}
@@ -447,7 +447,7 @@ func TestDeclareOneHarness(t *testing.T) {
 	tr.dotRust = &Registry{CorpusRoot: root.TopDir(), TestFiles: []string{"x_test.go"}, Update: rustUpdate, Checks: []Check{}, RootPackage: true,
 		Flaws: tr.dot.Flaws, Properties: tr.dot.Properties,
 		Suites: []Suite{{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: []string{"loose"},
-			Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: []Output{}}}}
+			Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: tr.z.Suites[0].Outputs}}}
 	d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -534,6 +534,9 @@ func TestDeclareDisagreements(t *testing.T) {
 		bothRun   = "run M_UPDATE_GOLDEN=1 go test ./... at the repository's top and M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."
 		goStale   = stale + goRun
 		bothStale = stale + bothRun
+		// declaredAlike ends the disagreement of a test that two languages
+		// declare otherwise.
+		declaredAlike = "A test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.\nDeclare the test alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: " + bothRun
 	)
 	for _, tt := range []struct {
 		name string
@@ -612,7 +615,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		// relates to Rust's m::Text.
 		{"a chain through a converter's product", func(tr *declaredTree) {
 			tr.r.Converters = []Converter{{Name: "parse", Description: "Parses.", Input: TypeName{"m::Text", "m::Text"}, Product: TypeName{"m::Grid", "m::Grid"}, Owned: true,
-				Corpora: []string{}, Paths: []Path{}, Outputs: []Output{}, ProductFiles: []Output{}}}
+				Corpora: []string{}, Paths: []Path{}, Outputs: tr.dot.Converters[0].Outputs, ProductFiles: []Output{}}}
 		}, []string{
 			"names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the converter parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the converter parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
 		}},
@@ -656,7 +659,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		}},
 		{"a suite in Go and a converter in Rust", func(tr *declaredTree) {
 			tr.r.Suites = nil
-			tr.r.Converters = []Converter{{Name: "calc", Description: "Runs calc.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Sum", "m::Sum"}, Owned: true,
+			tr.r.Converters = []Converter{{Name: "calc", Description: "Calculates.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Sum", "m::Sum"}, Owned: true,
 				Corpora: []string{"grid"}, Paths: []Path{{Corpus: "grid", Converters: []string{}}}, Outputs: []Output{}, ProductFiles: []Output{}}}
 		}, []string{
 			"the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: " + bothRun,
@@ -664,7 +667,24 @@ func TestDeclareDisagreements(t *testing.T) {
 		{"a suite's descriptions in two languages", func(tr *declaredTree) {
 			tr.r.Suites[0].Description = "Runs Rust's calc."
 		}, []string{
-			"the test calc has different descriptions in different languages:\n  . in go: \"Runs calc.\"\n  ./r in rust: \"Runs Rust's calc.\"\nA test of one name is one test, which each language runs, so it has one description.\nDescribe the test alike in every language. If the code describes it alike already, a registry is stale. Each registry's update rewrites it: " + bothRun,
+			"the test calc is declared otherwise in different languages, in description:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n" + declaredAlike,
+		}},
+		{"a suite's outputs in two languages", func(tr *declaredTree) {
+			tr.r.Suites[0].Outputs = []Output{{Pattern: "stdout.txt", Description: "What Rust's calc prints.", Inputs: InputsAll}}
+		}, []string{
+			"the test calc is declared otherwise in different languages, in outputs:\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: stdout.txt \"What Rust's calc prints.\" (inputs: all)\n" + declaredAlike,
+		}},
+		{"a suite's description and outputs in two languages", func(tr *declaredTree) {
+			tr.r.Suites[0].Description = "Runs Rust's calc."
+			tr.r.Suites[0].Outputs = []Output{}
+		}, []string{
+			"the test calc is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Runs calc.\"\n    ./r in rust: \"Runs Rust's calc.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n" + declaredAlike,
+		}},
+		{"a perturbation's description and flaws in two languages", func(tr *declaredTree) {
+			tr.r.Types = append(tr.r.Types, Type{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m::Grid", "m::Grid"},
+				Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases in Rust.", Gives: []string{}, Keeps: []string{}, Probe: true, Owned: true}}})
+		}, []string{
+			"the perturbation upper, of testdata/sheet/, is declared otherwise in different languages, in description and keeps:\n  description:\n    . in go: \"Uppercases.\"\n    ./r in rust: \"Uppercases in Rust.\"\n  keeps:\n    . in go: circular\n    ./r in rust: none\nA perturbation of one name is one perturbation, which each language runs, so every language declares it alike: its description, and the flaws it gives and keeps.\nDeclare the perturbation alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: " + bothRun,
 		}},
 		{"a perturbation no package owns", func(tr *declaredTree) {
 			tr.r.Types[0].Perturbations[0].Owned = false

@@ -364,9 +364,14 @@ func (s *sandbox) mirror(dir, corpus string) {
 // differs from this one's fails the normal run, which names both cases,
 // each file, and each language's update; an update passes, since the
 // other language's update writes its files. A case a gap marks, in either
-// language, isn't compared, nor is a perturbation's variant, which each
-// language makes for itself. A file that one language's case commits and
-// the other's doesn't fails the normal run.
+// language, isn't compared. A perturbation of one name in two languages
+// is one perturbation: a file of the other language's case on the variant
+// its upper makes that differs from this one's on the variant this
+// language's upper makes fails the normal run, until a gap marks it. A
+// file that one language's case commits and the other's doesn't fails the
+// normal run. So does a variant of the other language's upper whose in/
+// tree differs from this one's, and a variant this language's looped makes
+// that the other language's looped lacks, or declines.
 func TestLangsCompared(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -386,7 +391,7 @@ func TestLangsCompared(t *testing.T) {
 	described.Suites = slices.Clone(g.Suites)
 	described.Suites[0].Description = "Does what the input's do/ tree says, in the other language."
 	s.write(reg, described.Marshal(), "the other language's echo, described otherwise")
-	s.fails(s.normal("perturbations"), "the registries of the module-root corpus disagree: the test echo has different descriptions in different languages:")
+	s.fails(s.normal("perturbations"), "the registries of the module-root corpus disagree: the test echo is declared otherwise in different languages, in description:")
 	s.write(reg, g.Marshal(), "the other language's echo, described alike")
 
 	s.edit(twice, "the other language's echo prints other values", func(a *archive.Archive) {
@@ -407,13 +412,41 @@ func TestLangsCompared(t *testing.T) {
 	s.passes(s.update("perturbations"))
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's upper's variant prints another value", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	s.edit(twice, "a gap marks the other language's case of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
 	s.passes(s.normal("perturbations"))
-	s.edit(twice, "the gap of the base is gone, and the other language's case of the base commits no values.txt", func(a *archive.Archive) {
+	s.edit(twice, "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt", func(a *archive.Archive) {
 		drop("gaps")(a)
+		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
 		drop("out/echo/rust/values.txt")(a)
 	})
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt is committed, and out/echo/rust/values.txt isn't.\nA test of one name is one test")
+	s.edit(twice, "the other language's case of the base commits values.txt again", func(a *archive.Archive) {
+		set("out/echo/rust/values.txt", "a1 six\n")(a)
+		*a = *a.Place()
+	})
+	s.passes(s.normal("perturbations"))
+
+	variants := "A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: " + updates
+	s.edit(twice, "the other language's upper makes another do/out/values.txt", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/rust are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/rust/in/do/out/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\n"+variants)
+	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
+	s.passes(s.normal("perturbations"))
+	made := archive.Parse(s.read(twice))
+	s.edit(twice, "the other language's looped makes no variant", drop("perturbation/looped/rust/"))
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\nperturbation/looped/go/in/resolve/error is committed, and perturbation/looped/rust/in/resolve/error isn't.\n"+variants)
+	s.edit(twice, "the other language's looped declines the base", func(a *archive.Archive) {
+		set("perturbation/looped/rust/declined", "the base's do/ tree already errs\n")(a)
+		*a = *a.Place()
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.\nperturbation/looped/go/in/do/error is committed, and perturbation/looped/rust/in/do/error isn't.\n")
+	s.write(twice, made.Format(), "the other language's looped makes this one's variant again")
+	s.passes(s.normal("perturbations"))
 	s.done()
 }
 
