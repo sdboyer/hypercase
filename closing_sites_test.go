@@ -661,6 +661,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, in the root-package check"},
 	},
+	"runner.compareLangs": {
+		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
+	},
 	"runner.checkTestDescriptions": {
 		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a test with no description"},
 		{"Errorf", "the %s %s declares the output %s with no description. Add one: it says what the files hold, in prose.", "a test's output declared with no description"},

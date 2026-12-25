@@ -263,8 +263,8 @@ fn test_find_usage() {
         (
             vec!["--test", "calc", "negative"],
             format!(
-                "hypercase find: --test \"calc\" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{}.{USAGE}",
-                LANG.rust
+                "hypercase find: --test \"calc\" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{} or evaluate/{}.{USAGE}",
+                LANG.go, LANG.rust
             ),
         ),
         (

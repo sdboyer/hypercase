@@ -614,8 +614,9 @@ impl fmt::Display for TestId {
 pub fn parse_test_id(s: &str) -> Result<TestId, NameError> {
     let Some((name, lang)) = s.split_once('/') else {
         return Err(grammar(format!(
-            "{} names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{}",
+            "{} names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{} or evaluate/{}",
             quote(s),
+            LANG.go,
             LANG.rust
         )));
     };

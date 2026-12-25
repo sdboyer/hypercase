@@ -12,8 +12,9 @@ workspace = true
 
 [dependencies]
 hypercase = { workspace = true, features = ["testkit"] }
-# The jennies of the fixtures' bytes converters and perturbations, and the file
-# system trait of a suite's input view, which the fixtures' suites read.
+# The jennies of the fixtures' bytes converters and perturbations, the file
+# system trait of a suite's input view, which the fixtures' suites read, and
+# Go's quoting, in which the names suite reads and writes its names.
 jenny.workspace = true
 # The regular expressions the closings' self-test reads the root-package
 # check's failures with.
@@ -26,6 +27,13 @@ serde_json.workspace = true
 # The digest of a view that the recording of a project's positions writes,
 # as Go's crypto/sha256 gives it.
 sha2.workspace = true
+
+# hypercase's own corpus, the workspace-root corpus: the suites of it that
+# Rust runs. Its main is hypercase's, in place of the test harness.
+[[test]]
+name = "corpus"
+path = "tests/corpus/main.rs"
+harness = false
 
 # The self-tests' child: a corpus test target over a fixture.
 [[bin]]

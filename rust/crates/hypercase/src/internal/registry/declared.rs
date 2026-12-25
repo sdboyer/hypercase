@@ -255,6 +255,15 @@ impl Test {
         }
     }
 
+    /// The test's description: its suite's, or its converter's. Go:
+    /// Test.Description.
+    pub fn description(&self) -> &str {
+        match &self.entry {
+            TestEntry::Suite(s) => &s.description,
+            TestEntry::Converter(l) => &l.description,
+        }
+    }
+
     /// The suite's entry, or `None` for a converter.
     pub fn suite(&self) -> Option<&Suite> {
         match &self.entry {
@@ -539,6 +548,8 @@ pub fn read_declared(
 ///   - that each type of a language, by its path, has one spelling;
 ///   - that a test of one name in more than one language is a suite in
 ///     each or a converter in each;
+///   - that a test of one name in more than one language has one
+///     description in every language;
 ///   - that the names the project gives relate at most one type of each
 ///     language, as [`Declared::relate_types`] relates them.
 ///
@@ -581,6 +592,7 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
     es.extend(d.converter_entries());
     es.extend(d.declare_spellings());
     es.extend(d.test_kinds());
+    es.extend(d.test_descriptions());
     es.extend(d.relate_types());
     if !es.is_empty() {
         return Err(Disagreements(es));
@@ -1397,6 +1409,42 @@ impl Declared {
                 ),
                 fix: format!(
                     "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. {}",
+                    rewrite(
+                        &ts.iter()
+                            .flat_map(|t| t.regs().into_iter().cloned())
+                            .collect::<Vec<_>>()
+                    )
+                ),
+            });
+        }
+        es
+    }
+
+    /// Refuses each test of one name in more than one language whose
+    /// descriptions differ: a test of one name is one test, which each
+    /// language runs, so it has one description, as a corpus type does. A
+    /// disagreement lists the languages in the order of the registries of
+    /// the tests' owners, or of their first users. Go: testDescriptions.
+    fn test_descriptions(&self) -> Vec<Disagreement> {
+        let mut es = Vec::new();
+        for (name, ts) in self.by_name() {
+            if ts.iter().all(|t| t.description() == ts[0].description()) {
+                continue;
+            }
+            let lines: Vec<String> = ts
+                .iter()
+                .map(|t| {
+                    let regs: Vec<Reg> = t.regs().into_iter().cloned().collect();
+                    format!("  {}: {}", reg_names(&regs), quote(t.description()))
+                })
+                .collect();
+            es.push(Disagreement {
+                fact: format!(
+                    "the test {name} has different descriptions in different languages:\n{}\nA test of one name is one test, which each language runs, so it has one description.",
+                    lines.join("\n")
+                ),
+                fix: format!(
+                    "Describe the test alike in every language. If the code describes it alike already, a registry is stale. {}",
                     rewrite(
                         &ts.iter()
                             .flat_map(|t| t.regs().into_iter().cloned())

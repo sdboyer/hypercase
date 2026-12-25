@@ -1,5 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/walk/walk_test.go (14b8f25f),
-// and the corpus testdata/listings, which hypercase's own corpus runs in Go.
+// Ported from github.com/sdboyer/hypercase/internal/walk/walk_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,9 +9,8 @@ use super::{
     Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, links,
     others, testdata,
 };
-use crate::archive::View;
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{gitfs, gittest, osfs, root, txtar};
+use crate::internal::{gitfs, gittest, osfs, root};
 
 /// `p` relative to `td`, with slashes, which on Unix it has already.
 fn rel(td: &str, p: &str) -> String {
@@ -340,7 +338,7 @@ fn test_is_file() {
 }
 
 /// A tree of files of the given modes, as Go's fstest.MapFS is with each
-/// file's Mode, which [`View`] has none of: a file's directories are
+/// file's Mode, which [`View`](crate::archive::View) has none of: a file's directories are
 /// directories.
 struct Modes(BTreeMap<&'static str, FileMode>);
 
@@ -512,93 +510,4 @@ fn test_inputs_submodule() {
         );
     }
     repo.close().unwrap_or_else(|err| panic!("{err}"));
-}
-
-/// Go's `testdata/listings/<name>.txtar`, read from the repository: the
-/// files of its in/ tree, by their paths there, and the listing.txt its Go
-/// case commits.
-fn listing(name: &str) -> (Vec<(String, Vec<u8>)>, String) {
-    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../testdata/listings")
-        .join(format!("{name}.txtar"));
-    let data = std::fs::read(&p).unwrap_or_else(|err| panic!("reading {}: {err}", p.display()));
-    let (mut files, mut want) = (Vec::new(), None);
-    for f in txtar::parse(&data).files {
-        if let Some(rest) = f.name.strip_prefix("in/") {
-            files.push((rest.to_owned(), f.data));
-        } else if f.name == "out/listing/go/listing.txt" {
-            want = Some(String::from_utf8(f.data).expect("a listing is UTF-8"));
-        }
-    }
-    let want = want.unwrap_or_else(|| panic!("{name}: no out/listing/go/listing.txt"));
-    (files, want)
-}
-
-/// Lists dir/ of the in/ tree of Go's `testdata/listings/<what>.txtar` as
-/// a normal run lists it and as an update does, and compares the record
-/// with the one the archive commits. Go: listingSuite's Run.
-fn check_listing(what: &str) {
-    let (files, want) = listing(what);
-    let view = View::new(files.into_iter().collect());
-    let mut b = String::new();
-    for (when, in_flight) in [("outside an update", false), ("during an update", true)] {
-        b += &format!("{when}:\n");
-        match inputs(&view, "dir", in_flight) {
-            Err(err) => {
-                let e = err
-                    .find::<EntryError>()
-                    .unwrap_or_else(|| panic!("{what}: listing dir/: {err}"));
-                b += &format!("  refused: {}\n", e.message(&e.path).replace('\n', "\n  "));
-            }
-            Ok(listed) if listed.is_empty() => b += "  no input\n",
-            Ok(listed) => {
-                for i in listed {
-                    b += &format!("  {}, at {}\n", i.name, i.path);
-                }
-            }
-        }
-    }
-    assert_eq!(b, want, "{what}");
-}
-
-/// Go: the listing suite over testdata/listings/archives.txtar.
-#[test]
-fn test_listing_archives() {
-    check_listing("archives");
-}
-
-/// Go: the listing suite over testdata/listings/bad-name.txtar.
-#[test]
-fn test_listing_bad_name() {
-    check_listing("bad-name");
-}
-
-/// Go: the listing suite over testdata/listings/directory.txtar.
-#[test]
-fn test_listing_directory() {
-    check_listing("directory");
-}
-
-/// Go: the listing suite over testdata/listings/first-refused.txtar.
-#[test]
-fn test_listing_first_refused() {
-    check_listing("first-refused");
-}
-
-/// Go: the listing suite over testdata/listings/no-directory.txtar.
-#[test]
-fn test_listing_no_directory() {
-    check_listing("no-directory");
-}
-
-/// Go: the listing suite over testdata/listings/other-file.txtar.
-#[test]
-fn test_listing_other_file() {
-    check_listing("other-file");
-}
-
-/// Go: the listing suite over testdata/listings/temp.txtar.
-#[test]
-fn test_listing_temp() {
-    check_listing("temp");
 }

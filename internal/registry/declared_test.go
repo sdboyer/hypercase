@@ -381,7 +381,9 @@ func TestDeclareRelates(t *testing.T) {
 	a, b := TypeName{"sheet.Parsed", "example.com/a/sheet.Parsed"}, TypeName{"sheet.Parsed", "example.com/b/sheet.Parsed"}
 	tr.dot.Converters[0].Product, tr.a.Converters[0].Product = a, a
 	tr.dot.Converters = append(tr.dot.Converters, converter("reparse", goSheet, b))
-	tr.r.Converters = append(tr.r.Converters, converter("parse", rustGrid, TypeName{"m::Parsed", "m::Parsed"}))
+	parse := converter("parse", rustGrid, TypeName{"m::Parsed", "m::Parsed"})
+	parse.Description = "Parses."
+	tr.r.Converters = append(tr.r.Converters, parse)
 	d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -619,7 +621,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		// tally consumes, to Rust's m::Grid.
 		{"a suite over the raw input view in one language and a type in another", func(tr *declaredTree) {
 			tally := tr.r.Suites[0]
-			tally.Name = "tally"
+			tally.Name, tally.Description = "tally", "Tallies."
 			tr.r.Suites = append(tr.r.Suites, tally)
 		}, []string{
 			"names the project gives relate more than one type of one language: in go, the raw input view of testdata/loose/ and m.Sheet (example.com/m.Sheet); in rust, the raw input view of testdata/loose/ and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of testdata/loose/ in go, m::Grid (m::Grid) in rust\n",
@@ -630,7 +632,7 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.z.Suites[0].Corpora = []string{"loose", "more"}
 			tr.z.Suites[0].Paths = append(tr.z.Suites[0].Paths, Path{Corpus: "more", Converters: []string{}})
 			tally := tr.r.Suites[0]
-			tally.Name = "tally"
+			tally.Name, tally.Description = "tally", "Tallies."
 			tr.r.Suites = append(tr.r.Suites, tally)
 		}, []string{
 			"names the project gives relate more than one type of one language: in go, the raw input view of other than one corpus and m.Sheet (example.com/m.Sheet); in rust, the raw input view of other than one corpus and m::Grid (m::Grid).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the suite tally's input: the raw input view of other than one corpus in go, m::Grid (m::Grid) in rust\n",
@@ -654,10 +656,15 @@ func TestDeclareDisagreements(t *testing.T) {
 		}},
 		{"a suite in Go and a converter in Rust", func(tr *declaredTree) {
 			tr.r.Suites = nil
-			tr.r.Converters = []Converter{{Name: "calc", Description: "Calculates.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Sum", "m::Sum"}, Owned: true,
+			tr.r.Converters = []Converter{{Name: "calc", Description: "Runs calc.", Input: TypeName{"m::Grid", "m::Grid"}, Product: TypeName{"m::Sum", "m::Sum"}, Owned: true,
 				Corpora: []string{"grid"}, Paths: []Path{{Corpus: "grid", Converters: []string{}}}, Outputs: []Output{}, ProductFiles: []Output{}}}
 		}, []string{
 			"the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: " + bothRun,
+		}},
+		{"a suite's descriptions in two languages", func(tr *declaredTree) {
+			tr.r.Suites[0].Description = "Runs Rust's calc."
+		}, []string{
+			"the test calc has different descriptions in different languages:\n  . in go: \"Runs calc.\"\n  ./r in rust: \"Runs Rust's calc.\"\nA test of one name is one test, which each language runs, so it has one description.\nDescribe the test alike in every language. If the code describes it alike already, a registry is stale. Each registry's update rewrites it: " + bothRun,
 		}},
 		{"a perturbation no package owns", func(tr *declaredTree) {
 			tr.r.Types[0].Perturbations[0].Owned = false

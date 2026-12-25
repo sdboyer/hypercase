@@ -679,11 +679,9 @@ fn test_declare_relates() {
     tr.dot.converters[0].product = a.clone();
     tr.a.converters[0].product = a;
     tr.dot.converters.push(converter("reparse", go_sheet(), b));
-    tr.r.converters.push(converter(
-        "parse",
-        rust_grid(),
-        type_name("m::Parsed", "m::Parsed"),
-    ));
+    let mut parse = converter("parse", rust_grid(), type_name("m::Parsed", "m::Parsed"));
+    parse.description = own("Parses.");
+    tr.r.converters.push(parse);
     let d = tr.declared().unwrap_or_else(|f| panic!("{f:?}"));
     for (test, want) in [
         (
@@ -1060,11 +1058,13 @@ fn test_declare_disagreements() {
         DisagreementCase {
             name: "a chain through a converter's product",
             edit: |tr| {
-                tr.r.converters = vec![converter(
+                let mut parse = converter(
                     "parse",
                     type_name("m::Text", "m::Text"),
                     type_name("m::Grid", "m::Grid"),
-                )];
+                );
+                parse.description = own("Parses.");
+                tr.r.converters = vec![parse];
             },
             want: vec![own(
                 "names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the converter parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the converter parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
@@ -1078,6 +1078,7 @@ fn test_declare_disagreements() {
             edit: |tr| {
                 let mut tally = tr.r.suites[0].clone();
                 tally.name = own("tally");
+                tally.description = own("Tallies.");
                 tr.r.suites.push(tally);
             },
             want: vec![own(
@@ -1093,6 +1094,7 @@ fn test_declare_disagreements() {
                 tr.z.suites[0].paths.extend(from("more"));
                 let mut tally = tr.r.suites[0].clone();
                 tally.name = own("tally");
+                tally.description = own("Tallies.");
                 tr.r.suites.push(tally);
             },
             want: vec![own(
@@ -1145,7 +1147,7 @@ fn test_declare_disagreements() {
                 tr.r.suites = Vec::new();
                 tr.r.converters = vec![Converter {
                     name: own("calc"),
-                    description: own("Calculates."),
+                    description: own("Runs calc."),
                     input: type_name("m::Grid", "m::Grid"),
                     product: type_name("m::Sum", "m::Sum"),
                     owned: true,
@@ -1156,6 +1158,13 @@ fn test_declare_disagreements() {
             },
             want: vec![format!(
                 "the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
+            )],
+        },
+        DisagreementCase {
+            name: "a suite's descriptions in two languages",
+            edit: |tr| tr.r.suites[0].description = own("Runs Rust's calc."),
+            want: vec![format!(
+                "the test calc has different descriptions in different languages:\n  . in go: \"Runs calc.\"\n  ./r in rust: \"Runs Rust's calc.\"\nA test of one name is one test, which each language runs, so it has one description.\nDescribe the test alike in every language. If the code describes it alike already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {

@@ -347,6 +347,78 @@ pub fn unquote_char(s: &[u8], quote: u8) -> Result<(u32, bool, &[u8]), Syntax> {
     Ok((value, multibyte, rest))
 }
 
+/// s unquoted, as Go's `strconv.Unquote` unquotes it: a string in double
+/// quotes, whose escapes [`unquote_char`] decodes, with no newline; one in
+/// backquotes, raw, less its carriage returns; or one character, or one
+/// escape, in single quotes. Its value may be any bytes, as a Go string's
+/// may: `\xNN` and an octal escape give one byte, and an invalid UTF-8
+/// byte within an escaped string gives U+FFFD. What is no such literal, or
+/// has anything after it, is [`Syntax`]. Go: strconv.Unquote.
+pub fn unquote(s: &[u8]) -> Result<Vec<u8>, Syntax> {
+    if s.len() < 2 {
+        return Err(Syntax);
+    }
+    let q = s[0];
+    // The position after the terminating quote, which may be wrong if
+    // escape sequences are present.
+    let end = s[1..].iter().position(|&c| c == q).ok_or(Syntax)? + 2;
+    let whole = |out: Vec<u8>| if end == s.len() { Ok(out) } else { Err(Syntax) };
+    match q {
+        b'`' => whole(
+            s[1..end - 1]
+                .iter()
+                .copied()
+                .filter(|&c| c != b'\r')
+                .collect(),
+        ),
+        b'"' | b'\'' => {
+            // A string with no escape sequences.
+            let body = &s[1..end - 1];
+            if !body.contains(&b'\\') && !body.contains(&b'\n') {
+                let valid = if q == b'"' {
+                    std::str::from_utf8(body).is_ok()
+                } else {
+                    match body.utf8_chunks().next() {
+                        Some(c) => c.valid().chars().next().map(char::len_utf8) == Some(body.len()),
+                        None => true,
+                    }
+                };
+                if valid {
+                    return whole(body.to_vec());
+                }
+            }
+            // A string with escape sequences.
+            let mut buf = Vec::new();
+            let mut rest = &s[1..];
+            while let Some(&c) = rest.first() {
+                if c == q {
+                    break;
+                }
+                if c == b'\n' {
+                    return Err(Syntax);
+                }
+                let (r, multibyte, rem) = unquote_char(rest, q)?;
+                rest = rem;
+                if r < 0x80 || !multibyte {
+                    buf.push(r as u8);
+                } else {
+                    let c = char::from_u32(r).ok_or(Syntax)?;
+                    buf.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+                }
+                // A single-quoted string is one character.
+                if q == b'\'' {
+                    break;
+                }
+            }
+            match rest.split_first() {
+                Some((&c, after)) if c == q && after.is_empty() => Ok(buf),
+                _ => Err(Syntax),
+            }
+        }
+        _ => Err(Syntax),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -457,6 +529,116 @@ mod tests {
             ("a\u{0}b", r#""a\x00b""#),
         ] {
             assert_eq!(quote(s), want, "quote({s:?})");
+        }
+    }
+    /// What Go's strconv tests unquote, and what they refuse: its
+    /// unquotetests, misquoted and TestUnquoteInvalidUTF8 tables.
+    #[test]
+    fn unquote_like_go() {
+        let ok: &[(&[u8], &[u8])] = &[
+            (br#""""#, b""),
+            (br#""a""#, b"a"),
+            (br#""abc""#, b"abc"),
+            ("\"\u{263a}\"".as_bytes(), "\u{263a}".as_bytes()),
+            (br#""hello world""#, b"hello world"),
+            (br#""\xFF""#, b"\xff"),
+            (br#""\377""#, b"\xff"),
+            (br#""\u1234""#, "\u{1234}".as_bytes()),
+            (br#""\U00010111""#, "\u{10111}".as_bytes()),
+            (br#""\U0001011111""#, "\u{10111}11".as_bytes()),
+            (br#""\a\b\f\n\r\t\v\\\"""#, b"\x07\x08\x0c\n\r\t\x0b\\\""),
+            (br#""'""#, b"'"),
+            (b"'a'", b"a"),
+            ("'\u{2639}'".as_bytes(), "\u{2639}".as_bytes()),
+            (br"'\a'", b"\x07"),
+            (br"'\x10'", b"\x10"),
+            (br"'\377'", b"\xff"),
+            (br"'\u1234'", "\u{1234}".as_bytes()),
+            (br"'\U00010111'", "\u{10111}".as_bytes()),
+            (br"'\t'", b"\t"),
+            (b"' '", b" "),
+            (br"'\''", b"'"),
+            (b"'\"'", b"\""),
+            (b"``", b""),
+            (b"`a`", b"a"),
+            (b"`abc`", b"abc"),
+            ("`\u{263a}`".as_bytes(), "\u{263a}".as_bytes()),
+            (b"`hello world`", b"hello world"),
+            (br"`\xFF`", br"\xFF"),
+            (br"`\377`", br"\377"),
+            (br"`\`", br"\"),
+            (b"`\n`", b"\n"),
+            (b"`\t`", b"\t"),
+            (b"` `", b" "),
+            (b"`a\rb`", b"ab"),
+            (b"\"\xc0\"", b"\xef\xbf\xbd"),
+            (b"\"a\xc0\"", b"a\xef\xbf\xbd"),
+            (b"\"\\t\xc0\"", b"\t\xef\xbf\xbd"),
+        ];
+        for (s, want) in ok {
+            assert_eq!(unquote(s).as_deref(), Ok(*want), "unquote({s:?})");
+        }
+        let bad: &[&[u8]] = &[
+            b"",
+            b"\"",
+            b"\"a",
+            b"\"'",
+            b"b\"",
+            br#""\""#,
+            br#""\9""#,
+            br#""\19""#,
+            br#""\129""#,
+            br"'\'",
+            br"'\9'",
+            br"'\19'",
+            br"'\129'",
+            b"'ab'",
+            br#""\x1!""#,
+            br#""\U12345678""#,
+            br#""\z""#,
+            b"`",
+            b"`xxx",
+            b"``x\r",
+            b"`\"",
+            br#""\'""#,
+            br#"'\"'"#,
+            b"\"\n\"",
+            b"\"\\n\n\"",
+            b"'\n'",
+            br#""\udead""#,
+            br#""\ud83d\ude4f""#,
+            b"\"foo",
+        ];
+        for s in bad {
+            assert_eq!(unquote(s), Err(Syntax), "unquote({s:?})");
+        }
+    }
+
+    /// What [`quote_bytes`] writes, [`unquote`] reads back to the same
+    /// bytes, as Go's TestUnquote reads back what its quotetests quote.
+    #[test]
+    fn unquote_reads_back_quote() {
+        let mut inputs: Vec<Vec<u8>> = vec![
+            b"".to_vec(),
+            b"plain".to_vec(),
+            b"\"quoted\" \\ back".to_vec(),
+            b"\x07\x08\x0c\n\r\t\x0b".to_vec(),
+            b"\x00\x01\x1f\x7f".to_vec(),
+            "caf\u{e9} \u{2318} \u{1f600}".as_bytes().to_vec(),
+            "\u{a0}\u{ad}\u{2028}\u{feff}\u{e0001}\u{10ffff}"
+                .as_bytes()
+                .to_vec(),
+            b"a\xe2\x82b\xff\xc0\xaf".to_vec(),
+            b"\xed\xa0\x80".to_vec(),
+        ];
+        // Every byte, alone and between two letters.
+        for b in 0..=255u8 {
+            inputs.push(vec![b]);
+            inputs.push(vec![b'a', b, b'z']);
+        }
+        for b in inputs {
+            let q = quote_bytes(&b);
+            assert_eq!(unquote(q.as_bytes()), Ok(b.clone()), "unquote({q:?})");
         }
     }
 }

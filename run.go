@@ -288,7 +288,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	project, flaws, properties, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.properties), slices.Clone(reg.tests)
 	types, converters := slices.Clone(reg.types), slices.Clone(reg.converters)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
-	corpusRoot, rootPackage := reg.root, reg.rootPackage
+	corpusRoot, rootSet, rootPackage := reg.root, reg.rootSet, reg.rootPackage
 	reg.mu.Unlock()
 	if project == nil {
 		t.Errorf("the package registered no decl.Project.\nRegister the project, with its UpdateVar, from an init function.")
@@ -379,7 +379,9 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("every reader would refuse the package's registry: %v. The run writes nothing.\nRun hypercase.Test from a test file those patterns cover.", &registry.StaleError{Patterns: testFiles})
 		return nil, false
 	}
-	if rootPackage && r.root == introot.ModuleRoot() && r.pkg.Dir() != "." {
+	// A package elsewhere registers the check for the module-root corpus
+	// where it names that corpus root explicitly, with hypercase.Root(".").
+	if rootPackage && r.root == introot.ModuleRoot() && !rootSet && r.pkg.Dir() != "." {
 		t.Errorf("the package registers the root-package check for the module-root corpus, and is not the module's root package, %s.\nRegister hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", r.moduleRoot)
 		return nil, false
 	}

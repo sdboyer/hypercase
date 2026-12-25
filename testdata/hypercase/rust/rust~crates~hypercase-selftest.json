@@ -1,0 +1,110 @@
+{
+  "format": 21,
+  "corpusRoot": ".",
+  "testFiles": [
+    "tests/[^.]*.rs",
+    "tests/[^.]*/main.rs",
+    "tests/corpus/main.rs"
+  ],
+  "update": {
+    "dir": ".",
+    "command": "HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace"
+  },
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [
+    {
+      "dir": "listings",
+      "description": "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",
+      "type": {
+        "spelling": "listings::CorpusDir",
+        "path": "corpus::listings::CorpusDir"
+      },
+      "perturbations": []
+    },
+    {
+      "dir": "names",
+      "description": "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a case names, each a test's name and a language; and addresses, the addresses of cases.",
+      "type": {
+        "spelling": "names::NameLists",
+        "path": "corpus::names::NameLists"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [],
+  "suites": [
+    {
+      "name": "listing",
+      "description": "Lists the inputs of the corpus's directory with walk.Inputs, the one listing every reader of a corpus shares, as a normal run lists them and as an update does, while other packages' writes may be in flight.",
+      "consumes": {
+        "spelling": "listings::CorpusDir",
+        "path": "corpus::listings::CorpusDir"
+      },
+      "corpora": [
+        "listings"
+      ],
+      "paths": [
+        {
+          "corpus": "listings",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "listing.txt",
+          "description": "The inputs listed, by name and path, outside an update and during one; or the refusal of the first entry that is no input, with its fix.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "names",
+      "description": "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
+      "consumes": {
+        "spelling": "names::NameLists",
+        "path": "corpus::names::NameLists"
+      },
+      "corpora": [
+        "names"
+      ],
+      "paths": [
+        {
+          "corpus": "names",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "addresses.txt",
+          "description": "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no case's address.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "inputs.txt",
+          "description": "Each name of the inputs list, with the input it names and the prefix of that input's sections; or why it names none.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "sections.txt",
+          "description": "Each name of the sections list, with its input, its top-level name, its test or converter and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "tests.txt",
+          "description": "Each test of the tests list, with its name and its language; or why it names no test.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

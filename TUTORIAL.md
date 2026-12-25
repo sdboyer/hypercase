@@ -805,7 +805,10 @@ of its own, `evaluate-iterative`.
 
 The two evaluators should give the same outputs. A **cross-check**
 (`hypercase.CrossCheck`) lets you say so: hypercase checks that the tests it
-pairs commit the same files for every input.
+pairs commit the same files for every input. A port to another language needs
+none where it names its tests as the original does: a test of one name is one
+test in every language, so hypercase checks that each of its cases commits the
+same files in both.
 
 A cross-check gives its tests by name, or by pattern, so that one cross-check
 covers every pair of tests named the same way. In a pattern, `*` stands for

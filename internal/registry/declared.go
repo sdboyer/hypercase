@@ -214,6 +214,15 @@ func (t *Test) Kind() string {
 	return "converter"
 }
 
+// Description is the test's description: its suite's, or its
+// converter's.
+func (t *Test) Description() string {
+	if t.Suite != nil {
+		return t.Suite.Description
+	}
+	return t.Converter.Description
+}
+
 // Corpora returns the corpora the test runs over: its owner's entry's, or,
 // for a converter that packages only use, every user's, sorted, each once.
 func (t *Test) Corpora() []string {
@@ -431,6 +440,8 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that each type of a language, by its path, has one spelling;
 //   - that a test of one name in more than one language is a suite in
 //     each or a converter in each;
+//   - that a test of one name in more than one language has one
+//     description in every language;
 //   - that the names the project gives relate at most one type of each
 //     language, as relateTypes relates them.
 func Declare(s *Set) (*Declared, error) {
@@ -453,6 +464,7 @@ func Declare(s *Set) (*Declared, error) {
 	es = append(es, d.converterEntries()...)
 	es = append(es, d.declareSpellings()...)
 	es = append(es, d.testKinds()...)
+	es = append(es, d.testDescriptions()...)
 	es = append(es, d.relateTypes()...)
 	if len(es) > 0 {
 		return nil, es
@@ -1082,6 +1094,33 @@ func (d *Declared) testKinds() Disagreements {
 		es = append(es, &Disagreement{
 			Fact: fmt.Sprintf("the test %s is a suite in some languages and a converter in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.", name, strings.Join(lines, "\n")),
 			Fix:  "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. " + Rewrite(regs),
+		})
+	}
+	return es
+}
+
+// testDescriptions refuses each test of one name in more than one
+// language whose descriptions differ: a test of one name is one test, which
+// each language runs, so it has one description, as a corpus type does. A
+// disagreement lists the languages in the order of the registries of the
+// tests' owners, or of their first users.
+func (d *Declared) testDescriptions() Disagreements {
+	byName := d.byName()
+	var es Disagreements
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		ts := byName[name]
+		if !slices.ContainsFunc(ts, func(t *Test) bool { return t.Description() != ts[0].Description() }) {
+			continue
+		}
+		var lines []string
+		var regs []Reg
+		for _, t := range ts {
+			lines = append(lines, fmt.Sprintf("  %s: %q", regNames(t.Regs()), t.Description()))
+			regs = append(regs, t.Regs()...)
+		}
+		es = append(es, &Disagreement{
+			Fact: fmt.Sprintf("the test %s has different descriptions in different languages:\n%s\nA test of one name is one test, which each language runs, so it has one description.", name, strings.Join(lines, "\n")),
+			Fix:  "Describe the test alike in every language. If the code describes it alike already, a registry is stale. " + Rewrite(regs),
 		})
 	}
 	return es

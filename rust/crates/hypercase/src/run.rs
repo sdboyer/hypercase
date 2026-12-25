@@ -478,6 +478,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         owned_perturbations,
         checks,
         root,
+        root_set,
         root_package,
         ..
     } = reg;
@@ -654,7 +655,9 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         }
         Ok(true) => {}
     }
-    if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
+    // A package elsewhere registers the check for the workspace-root corpus
+    // where it names that corpus root explicitly, with hypercase::root(".").
+    if r.root_package && r.root == CorpusRoot::workspace_root() && !root_set && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
             ROOT_MODIFIER.rust, ROOT_POSSESSIVE.rust, r.workspace_root, ROOT_POSSESSIVE.rust

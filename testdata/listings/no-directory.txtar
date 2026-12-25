@@ -12,3 +12,13 @@ during an update:
   no input
 -- out/listing/go/outcome --
 passed
+-- out/listing/rust/inputs --
+listing.txt
+  all inputs
+-- out/listing/rust/listing.txt --
+outside an update:
+  no input
+during an update:
+  no input
+-- out/listing/rust/outcome --
+passed

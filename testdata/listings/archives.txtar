@@ -26,3 +26,15 @@ during an update:
   b-2, at dir/b-2.txtar
 -- out/listing/go/outcome --
 passed
+-- out/listing/rust/inputs --
+listing.txt
+  all inputs
+-- out/listing/rust/listing.txt --
+outside an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+during an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+-- out/listing/rust/outcome --
+passed

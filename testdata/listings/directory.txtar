@@ -16,3 +16,15 @@ during an update:
   Move it out of the corpus's directory, or delete it.
 -- out/listing/go/outcome --
 passed
+-- out/listing/rust/inputs --
+listing.txt
+  all inputs
+-- out/listing/rust/listing.txt --
+outside an update:
+  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+  Move it out of the corpus's directory, or delete it.
+during an update:
+  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+  Move it out of the corpus's directory, or delete it.
+-- out/listing/rust/outcome --
+passed

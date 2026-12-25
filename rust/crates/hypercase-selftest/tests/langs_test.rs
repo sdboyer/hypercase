@@ -15,13 +15,17 @@
 mod common;
 
 use common::*;
-use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
+use hypercase::archive::{
+    IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, Section, TestId, VIA, parse_member,
+};
 use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
 use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
 use hypercase_selftest::fixtures::FIXTURE_UPDATE;
 use hypercase_selftest::fixtures::raw::raw_shout;
-use hypercase_selftest::sandbox::{PACKAGE_TEST_FILE, PACKAGE_TEST_PATH, rust_registry, set};
+use hypercase_selftest::sandbox::{
+    PACKAGE_TEST_FILE, PACKAGE_TEST_PATH, drop_sections, insert, rust_registry, set,
+};
 
 /// The language of the other port's hypercase, whose registries the
 /// readers of a Rust run take beside Rust's. Go: otherLang.
@@ -506,6 +510,239 @@ fn test_langs_apart() {
                 other_update(),
                 TEST_COMMAND.rust
             )],
+        );
+        s.done();
+    });
+}
+
+/// The name of the other language's copy of a section, `m`, that the root
+/// package's update writes, where `m` is one: a section of a test of the
+/// root package's language, or of a variant its perturbation makes, in the
+/// other language. Go: inOther.
+fn in_other(m: &Member) -> Option<String> {
+    let mut input = m.input().clone();
+    let made = input.kind() == Some(InputKind::Perturbation) && input.lang() == LANG.rust;
+    if made {
+        input = InputId::perturbation(input.name(), OTHER_LANG);
+    }
+    let test = TestId::new(m.test().name(), OTHER_LANG);
+    if m.top() == OUT && m.test().lang() == LANG.rust {
+        Some(input.out(&test, m.path()).to_string())
+    } else if m.top() == VIA && m.test().lang() == LANG.rust {
+        Some(input.via(&test, m.path()).to_string())
+    } else if made && m.top() == IN {
+        Some(input.r#in(m.path()).to_string())
+    } else if made {
+        Some(input.section(m.top()).to_string())
+    } else {
+        None
+    }
+}
+
+/// Gives `dir` the other language's harness, its test file and its
+/// registry, which registers what the root package does, and gives each
+/// archive of the corpus in `corpus`, a slash path from the workspace root,
+/// the other language's sections: a copy, in the other language, of each
+/// section the root package's update wrote. Go: mirror.
+fn mirror(s: &mut Sandbox, dir: &str, corpus: &str) {
+    let mut g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
+    g.test_files = patterns(TEST_FILES.go);
+    g.update.command = other_update();
+    s.write(
+        &format!("{dir}/{OTHER_TEST_FILE}"),
+        b"// The other language's harness.\n",
+        "the test file of the other language's harness",
+    );
+    s.write(
+        &registry_of(OTHER_LANG, dir),
+        &g.marshal(),
+        "the registry the other language's update writes for its harness",
+    );
+    let mut names: Vec<String> = std::fs::read_dir(s.path(corpus))
+        .unwrap_or_else(|err| panic!("{err}"))
+        .map(|e| {
+            e.unwrap_or_else(|err| panic!("{err}"))
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    for name in names {
+        s.edit(
+            &format!("{corpus}/{name}"),
+            "the other language's sections, a copy of the root package's language's",
+            |a| {
+                let mut copies = Vec::new();
+                for sec in &a.sections {
+                    let m = parse_member(&sec.name).unwrap_or_else(|err| panic!("{err}"));
+                    if let Some(name) = in_other(&m) {
+                        copies.push(Section {
+                            name,
+                            data: sec.data.clone(),
+                        });
+                    }
+                }
+                a.sections.extend(copies);
+                *a = a.place();
+            },
+        );
+    }
+}
+
+/// A test of one name in two languages is one test, so each of its cases
+/// commits the same files in both, as the root-package check of each
+/// language compares them. With the other language's harness registering
+/// what the root package does, and each archive committing the other
+/// language's sections as a copy of this one's, a normal run passes. The
+/// other language's echo described otherwise is refused. A file of the
+/// other language's case of a base, or of a hand-written variant, that
+/// differs from this one's fails the normal run, which names both cases,
+/// each file, and each language's update; an update passes, since the
+/// other language's update writes its files. A case a gap marks, in either
+/// language, isn't compared, nor is a perturbation's variant, which each
+/// language makes for itself. A file that one language's case commits and
+/// the other's doesn't fails the normal run. Go: TestLangsCompared.
+#[test]
+fn test_langs_compared() {
+    run("TestLangsCompared", || {
+        let mut s = sandbox("TestLangsCompared", "perturbations");
+        const TWICE: &str = "testdata/script/twice.txtar";
+        s.edit(
+            TWICE,
+            "a hand-written variant, doubled",
+            insert(
+                "variant/doubled/about",
+                "A1 is twice B1, which is doubled.\n",
+                "variant/doubled/in/",
+            ),
+        );
+        s.edit(
+            TWICE,
+            "doubled's value",
+            set("variant/doubled/in/do/out/values.txt", "a1 twelve\n"),
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        mirror(&mut s, "r", "testdata/script");
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+
+        let reg = registry_of(OTHER_LANG, "r");
+        let g = registry::parse(&s.read(&reg)).unwrap_or_else(|err| panic!("{err}"));
+        let mut described = g.clone();
+        described.suites[0].description =
+            "Does what the input's do/ tree says, in the other language.".to_owned();
+        s.write(
+            &reg,
+            &described.marshal(),
+            "the other language's echo, described otherwise",
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["the registries of the workspace-root corpus disagree: the test echo has different descriptions in different languages:"],
+        );
+        s.write(
+            &reg,
+            &g.marshal(),
+            "the other language's echo, described alike",
+        );
+
+        s.edit(
+            TWICE,
+            "the other language's echo prints other values",
+            |a| {
+                set("out/echo/go/values.txt", "a1 seven\n")(a);
+                set("variant/doubled/out/echo/go/values.txt", "a1 thirteen\n")(a);
+            },
+        );
+        let updates = format!(
+            "rust's is {FIXTURE_UPDATE}=1 {} at the repository's top, and go's is {} at the repository's top.",
+            TEST_COMMAND.rust,
+            other_update()
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &[
+                &format!("testdata/script/twice.txtar: script/twice#echo/rust and script/twice#echo/go commit different files.\nout/echo/rust/values.txt and out/echo/go/values.txt differ (-rust +go):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {updates}"),
+                "testdata/script/twice.txtar: script/twice/variant/doubled#echo/rust and script/twice/variant/doubled#echo/go commit different files.\nvariant/doubled/out/echo/rust/values.txt and variant/doubled/out/echo/go/values.txt differ (-rust +go):\n- a1 twelve\n+ a1 thirteen\n",
+            ],
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go",
+            |a| {
+                insert(
+                    "gaps",
+                    "echo/go The other language's echo prints a1 six. Waits on sheets#9.\n",
+                    "out/",
+                )(a);
+                insert(
+                    "variant/doubled/gaps",
+                    "echo/rust echo errs on no input. Waits on sheets#9.\n",
+                    "variant/doubled/in/",
+                )(a);
+                set("variant/doubled/in/do/error", "A1: doubled\n")(a);
+                drop_sections("variant/doubled/out/echo/rust/")(a);
+            },
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "the other language's upper's variant prints another value",
+            set("perturbation/upper/go/out/echo/go/values.txt", "A1 SEVEN\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.edit(
+            TWICE,
+            "the gap of the base is gone, and the other language's case of the base commits no values.txt",
+            |a| {
+                drop_sections("gaps")(a);
+                drop_sections("out/echo/go/values.txt")(a);
+            },
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: script/twice#echo/rust and script/twice#echo/go commit different files.\nout/echo/rust/values.txt is committed, and out/echo/go/values.txt isn't.\nA test of one name is one test"],
+        );
+        s.done();
+    });
+}
+
+/// A file converter's product is a file of each of its cases, so the
+/// root-package check compares it as it compares the case's outputs. With
+/// the other language's harness registering what the root package does,
+/// and each archive committing the other language's sections as a copy of
+/// this one's, a normal run passes. A file of the product of the other
+/// language's import that differs from this one's fails it. Go:
+/// TestLangsComparedProducts.
+#[test]
+fn test_langs_compared_products() {
+    run("TestLangsComparedProducts", || {
+        let mut s = sandbox("TestLangsComparedProducts", "chain");
+        let r = s.update("chain", &[]);
+        s.passes(&r);
+        mirror(&mut s, "r", "testdata/export");
+        let r = s.normal("chain", &[]);
+        s.passes(&r);
+        s.edit(
+            "testdata/export/prices.txtar",
+            "the other language's import quotes B1 otherwise",
+            set("via/import/go/quote/B1", "=A1*3\n"),
+        );
+        let r = s.normal("chain", &[]);
+        s.fails(
+            &r,
+            &["testdata/export/prices.txtar: export/prices#import/rust and export/prices#import/go commit different files.\nvia/import/rust/quote/B1 and via/import/go/quote/B1 differ (-rust +go):\n- =A1*2\n+ =A1*3\nA test of one name is one test"],
         );
         s.done();
     });

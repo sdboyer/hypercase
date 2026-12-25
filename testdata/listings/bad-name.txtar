@@ -16,3 +16,15 @@ during an update:
   Rename the archive.
 -- out/listing/go/outcome --
 passed
+-- out/listing/rust/inputs --
+listing.txt
+  all inputs
+-- out/listing/rust/listing.txt --
+outside an update:
+  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+  Rename the archive.
+during an update:
+  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+  Rename the archive.
+-- out/listing/rust/outcome --
+passed

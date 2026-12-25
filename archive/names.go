@@ -389,7 +389,7 @@ func ParseTestID(s string) (TestID, error) {
 	name, lang, ok := strings.Cut(s, "/")
 	switch {
 	case !ok:
-		return TestID{}, fmt.Errorf("%q names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go", s)
+		return TestID{}, fmt.Errorf("%q names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go or evaluate/rust", s)
 	case !ValidTestName(name):
 		return TestID{}, fmt.Errorf("%q names no test: a test's name is %s, other than %s and %s", s, NameRule, Variant, Perturbation)
 	case !ValidName(lang):
