@@ -24,7 +24,7 @@ use crate::internal::registry::{Corpus, CorpusPerturbation, Declared, Reg, Test}
 /// converter's product; or a variant's `in/<path>`, or its delete or
 /// declined section, whose path is "". Files order by their tops, then
 /// their paths: the fields' order, which the derived Ord compares in. Go:
-/// File, and File.compare.
+/// File, and File.Compare.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct File {
     pub top: &'static str,

@@ -949,6 +949,7 @@ fn test_new_matrix_reads_ids() {
             name: "Sheet".to_owned(),
             r#type: "Sheet".to_owned(),
             perturbations: vec![perturbation("looped", &[], &[], false, "sheets")],
+            variant_pairs: vec![],
             tests: go_names(&["calc"]),
             description: Text::default(),
             rows: vec![

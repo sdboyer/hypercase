@@ -406,22 +406,31 @@
 //! the tests' cases commit the same files, ≠ where some file differs, and ?
 //! where only some of the tests have a case; an entry over several cases, as
 //! one merged across tests, carries each sign its cases have. The built-in
-//! cross-check compares no case of an input whose case a gap marks in some
-//! language, an input it calls exempt, and gives it no sign. It compares each
-//! language's case of its own perturbation's variant with the other languages'
-//! cases of theirs, so each variant's row carries the sign of its language's
-//! case. Pointing at an entry outlines the entries of the cases a cross-check
-//! compares it with, wherever they show, each cross-check's in a line style of
-//! its own, and pointing at a cross-check's line outlines its entries.
-//! Selecting a cross-check's name shows its description and its owner, or, for
-//! the built-in one, that hypercase has it, then its tests, the files it
-//! compares and how many inputs have each standing, then the inputs that
-//! differ, with their files and their cases, those that are unpaired, with the
-//! tests that have no case, and those a gap exempts, with the tests whose gap
-//! marks a case. A case's modal has a line for each cross-check that compares
-//! it, which says that its files are the same as the other tests' cases, which
-//! files differ from them, which tests have no case, or which tests' gaps
-//! exempt it, each other case a link to it.
+//! cross-check compares the cases a language's update has written: an input
+//! whose cases differ differs, though some test has no case, and is unpaired
+//! where they agree and some test has none. It compares no case of an input
+//! whose case a gap marks in some language, an input it calls exempt, and gives
+//! it no sign. It compares each language's case of its own perturbation's
+//! variant with the other languages' cases of theirs, so each variant's row
+//! carries the sign of its language's case. Pointing at an entry outlines the
+//! entries of the cases a cross-check compares it with, wherever they show,
+//! each cross-check's in a line style of its own, and pointing at a
+//! cross-check's line outlines its entries. Selecting a cross-check's name
+//! shows its description and its owner, or, for the built-in one, that
+//! hypercase has it, then its tests, the files it compares and how many inputs
+//! have each standing, then the inputs that differ, with their files, the tests
+//! that have no case and their cases, those that are unpaired, with the tests
+//! that have no case, and those a gap exempts, with the tests whose gap marks a
+//! case. A case's modal has a line for each cross-check that compares it, which
+//! says that its files are the same as the other tests' cases, which files
+//! differ from them, which tests have no case, or which tests' gaps exempt it,
+//! each other case a link to it. The header of the row of a variant that a
+//! perturbation of one name makes in more than one language carries the sign of
+//! the variants themselves, as the root-package check compares them too: =
+//! where each language's is alike, in its in/ tree and its delete and declined
+//! sections, ≠ where some section differs among those written, and ? where some
+//! language's isn't written and those written are alike. Its title names the
+//! other languages' variants, the sections that differ and those not written.
 //!
 //! With `--base`, the page starts from what changed. A hypercase changed where
 //! one of its variants did, and each variant's change has kinds and a mark. Its

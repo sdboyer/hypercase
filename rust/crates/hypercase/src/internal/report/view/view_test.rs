@@ -15,8 +15,8 @@ use super::{
     view_tests,
 };
 use crate::archive::{
-    Detail, FAILED, InputId, OUTCOME_FILE, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED,
-    TestId, View, split_input,
+    DECLINED, Detail, FAILED, InputId, OUTCOME_FILE, Outcome, PANICKED, PASSED, SKIPPED, STATES,
+    STOPPED, TestId, View, split_input,
 };
 use crate::internal::gittest;
 use crate::internal::registry::{
@@ -27,7 +27,7 @@ use crate::internal::root::top_dir;
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
-    UNPREDICTED,
+    UNPREDICTED, VariantPair,
 };
 use crate::internal::{json, osfs};
 use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
@@ -566,6 +566,7 @@ fn test_view_cross_checks() {
         standing: standing.to_owned(),
         detail: strs(detail),
         product: vec![],
+        unwritten: vec![],
     };
     let evaluators = vec![
         input("sheet/a", "agrees", &[]),
@@ -746,6 +747,7 @@ fn test_view_cross_checks_by_language() {
             standing: standing.to_owned(),
             detail: strs(detail),
             product: vec![],
+            unwritten: vec![],
         }],
     };
     let text = |s: &str| {
@@ -788,6 +790,7 @@ fn test_view_cross_checks_by_language() {
                     standing: standing.to_owned(),
                     detail: strs(detail),
                     product: vec![],
+                    unwritten: vec![],
                 }],
             }],
             ..view::CrossCheck::default()
@@ -847,6 +850,11 @@ fn test_view_cross_checks_by_language() {
 /// though the cases differ. import, a file converter, commits products that
 /// differ in sheet/A1, which the input names as a product's file, apart
 /// from the case's files under out/. Only Go runs format, so it has none.
+/// The sheet corpus has a variant pair for each archive whose variants of
+/// looped some language's update wrote: a's agree; Go's looped made a
+/// variant of b, where Rust's declined b, so b's differ in their declined
+/// sections and their in/ trees; and only Go's of d is written, so d's are
+/// unpaired, with Rust's variant, which isn't.
 #[test]
 fn test_view_lang_checks() {
     let reg = |spell: &dyn Fn(&str) -> TypeName, suites: &[&str]| {
@@ -947,13 +955,22 @@ fn test_view_lang_checks() {
         + &kase(&looped_go, LANG.go, "evaluate", "A1 cycle")
         + &format!("-- {} --\n=A1\n", looped_rust.r#in("sheet/A1"))
         + &kase(&looped_rust, LANG.rust, "evaluate", "A1 loop");
-    let b =
-        "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned() + &kase(&base, LANG.go, "evaluate", "A1 1");
+    let b = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase(&base, LANG.go, "evaluate", "A1 1")
+        + &format!(
+            "-- {} --\n=A1\n-- {} --\nA1 is no number.\n",
+            looped_go.r#in("sheet/A1"),
+            looped_rust.section(DECLINED)
+        );
     let c =
         "A sheet.\n-- gaps --\nevaluate/rust A1 is 1. Waits on sheets#1.\n-- in/sheet/A1 --\n1\n"
             .to_owned()
             + &kase(&base, LANG.go, "evaluate", "A1 1")
             + &kase(&base, LANG.rust, "evaluate", "A1 9");
+    let d_archive = format!(
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- {} --\n=A1\n",
+        looped_go.r#in("sheet/A1")
+    );
     let p = format!(
         "A CSV.\n-- in/csv/data --\na\n-- {} --\npassed\n-- {} --\na\n-- {} --\npassed\n-- {} --\nb\n",
         base.out(&import_go, OUTCOME_FILE),
@@ -969,6 +986,7 @@ fn test_view_lang_checks() {
             ("testdata/sheet/a.txtar", &a),
             ("testdata/sheet/b.txtar", &b),
             ("testdata/sheet/c.txtar", &c),
+            ("testdata/sheet/d.txtar", &d_archive),
             ("testdata/csv/p.txtar", &p),
         ],
     );
@@ -993,6 +1011,7 @@ fn test_view_lang_checks() {
             standing: standing.to_owned(),
             detail: strs(detail),
             product: strs(product),
+            unwritten: vec![],
         };
     let want = vec![
         built_in(
@@ -1024,6 +1043,37 @@ fn test_view_lang_checks() {
         ),
     ];
     assert_eq!(m.cross_checks, want, "the model's cross-checks");
+    let looped = |archive: &str| {
+        strs(&[
+            &format!("sheet/{archive}/perturbation/looped/go"),
+            &format!("sheet/{archive}/perturbation/looped/rust"),
+        ])
+    };
+    let pair = |archive: &str, standing: &str, detail: Vec<String>| VariantPair {
+        inputs: looped(archive),
+        standing: standing.to_owned(),
+        detail,
+        unwritten: vec![],
+    };
+    let want_pairs: BTreeMap<&str, Vec<VariantPair>> = BTreeMap::from([
+        ("csv", vec![]),
+        (
+            "sheet",
+            vec![
+                pair("a", "agrees", vec![]),
+                pair("b", "differs", strs(&["declined", "in/sheet/A1"])),
+                pair("d", "unpaired", strs(&["sheet/d/perturbation/looped/rust"])),
+            ],
+        ),
+    ]);
+    for c in &m.corpora {
+        assert_eq!(
+            c.variant_pairs,
+            want_pairs[c.name.as_str()],
+            "the corpus {}'s variant pairs",
+            c.name
+        );
+    }
     // Each input a built-in cross-check names is a row of the model, by the
     // same name.
     let rows: BTreeSet<&str> = m
@@ -1047,6 +1097,142 @@ fn test_view_lang_checks() {
     for c in &m.tests {
         assert_eq!(c.lang, c.id.lang(), "the test {}'s language", c.name);
     }
+}
+
+/// Go: TestViewLangChecksUnwritten. Where a third language registers a test
+/// of the name two others run, and a perturbation of the name they list, as
+/// a language's directory of registries can, and its update hasn't written
+/// its cases or its variants, the built-in cross-check still compares the
+/// other two, as the root-package check does. Where their cases differ, as
+/// on a, the input differs, with the third language's test, which has no
+/// case; where they agree, as on b, the input is unpaired. Where the
+/// variants of looped the two others made differ, as of a, the pair
+/// differs, with the third language's variant, which isn't written; where
+/// they agree, as of b, the pair is unpaired.
+#[test]
+fn test_view_lang_checks_unwritten() {
+    const ZIG: &str = "zig";
+    let reg = |l: &str| {
+        let sheet = named(&format!("{l}.Sheet"));
+        Registry {
+            format: registry::FORMAT,
+            types: vec![Type {
+                r#type: sheet.clone(),
+                perturbations: vec![registry::Perturbation {
+                    name: "looped".to_owned(),
+                    description: "Puts A1 on a cycle.".to_owned(),
+                    owned: true,
+                    ..registry::Perturbation::default()
+                }],
+                ..sheet_type()
+            }],
+            suites: vec![Suite {
+                name: "evaluate".to_owned(),
+                description: "Runs.".to_owned(),
+                consumes: sheet,
+                corpora: strs(&["sheet"]),
+                paths: vec![Path {
+                    corpus: "sheet".to_owned(),
+                    ..Path::default()
+                }],
+                probe: Some(false),
+                ..Suite::default()
+            }],
+            ..Registry::default()
+        }
+    };
+    let d = declare_regs(vec![
+        reg_at(LANG.go, ".", reg(LANG.go)),
+        reg_at(LANG.rust, "sheets", reg(LANG.rust)),
+        reg_at(ZIG, "zig", reg(ZIG)),
+    ]);
+    let kase = |l: &str, values: &str| {
+        let id = TestId::new("evaluate", l);
+        format!(
+            "-- {} --\npassed\n-- {} --\n{values}\n",
+            InputId::BASE.out(&id, OUTCOME_FILE),
+            InputId::BASE.out(&id, "values.txt")
+        )
+    };
+    let variant = |l: &str, formula: &str| {
+        format!(
+            "-- {} --\n{formula}\n",
+            InputId::perturbation("looped", l).r#in("sheet/A1")
+        )
+    };
+    let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase(LANG.go, "A1 1")
+        + &kase(LANG.rust, "A1 2")
+        + &variant(LANG.go, "=A1")
+        + &variant(LANG.rust, "=B1");
+    let b = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase(LANG.go, "A1 1")
+        + &kase(LANG.rust, "A1 1")
+        + &variant(LANG.go, "=A1")
+        + &variant(LANG.rust, "=A1");
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &d,
+        &[
+            ("testdata/sheet/a.txtar", &a),
+            ("testdata/sheet/b.txtar", &b),
+        ],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let tests = strs(&["evaluate/go", "evaluate/rust", "evaluate/zig"]);
+    let want = vec![view::CrossCheck {
+        name: "evaluate".to_owned(),
+        built_in: true,
+        tests: tests.clone(),
+        groups: vec![CrossCheckGroup {
+            tests,
+            inputs: vec![
+                CrossCheckInput {
+                    inputs: strs(&["sheet/a", "sheet/a", "sheet/a"]),
+                    standing: "differs".to_owned(),
+                    detail: strs(&["values.txt"]),
+                    product: vec![],
+                    unwritten: strs(&["evaluate/zig"]),
+                },
+                CrossCheckInput {
+                    inputs: strs(&["sheet/b", "sheet/b", "sheet/b"]),
+                    standing: "unpaired".to_owned(),
+                    detail: strs(&["evaluate/zig"]),
+                    product: vec![],
+                    unwritten: vec![],
+                },
+            ],
+        }],
+        ..view::CrossCheck::default()
+    }];
+    assert_eq!(m.cross_checks, want, "the model's cross-checks");
+    let looped = |archive: &str| -> Vec<String> {
+        [LANG.go, LANG.rust, ZIG]
+            .iter()
+            .map(|l| format!("sheet/{archive}/perturbation/looped/{l}"))
+            .collect()
+    };
+    let want_pairs = vec![
+        VariantPair {
+            inputs: looped("a"),
+            standing: "differs".to_owned(),
+            detail: strs(&["in/sheet/A1"]),
+            unwritten: strs(&["sheet/a/perturbation/looped/zig"]),
+        },
+        VariantPair {
+            inputs: looped("b"),
+            standing: "unpaired".to_owned(),
+            detail: strs(&["sheet/b/perturbation/looped/zig"]),
+            unwritten: vec![],
+        },
+    ];
+    assert_eq!(m.corpora.len(), 1, "the model's corpora");
+    assert_eq!(
+        m.corpora[0].variant_pairs, want_pairs,
+        "the corpus sheet's variant pairs"
+    );
 }
 
 /// Go: TestViewPerturbationsByLanguage. Where the registries of two
