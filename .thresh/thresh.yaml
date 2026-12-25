@@ -48,3 +48,14 @@ seams:
     consult:
       - "the other language's registration of the suite, which must describe it, its outputs and its corpus type alike"
       - "the archives of testdata/names/ and testdata/listings/, whose committed files each language's update writes"
+
+  langs-comparison:
+    kind: shared-kernel
+    purpose: "How a test's cases, and a perturbation's variants, compare across languages: which sides pair, which files each side commits, which side a gap exempts, and which an update hasn't written. Each language's root-package check fails a normal run on what it finds, and each language's view shows the same comparisons: those of a test's cases as the cross-check hypercase has built in, and those of a perturbation's variants as the signs of the variants' rows, so the two languages, and the check and the view, say the same of one archive."
+    paths:
+      - "internal/crosscheck/langs/*.go"
+      - rust/crates/hypercase/src/internal/crosscheck/langs.rs
+    consult:
+      - "the other language's comparison, which must pair, exempt and skip the same sides"
+      - "rootcheck.go and rust/crates/hypercase/src/rootcheck.rs, which word each difference as a failure"
+      - "internal/report/view.go and rust/crates/hypercase/src/internal/report/view.rs, which turn each comparison into an input of the built-in cross-check or a variant pair, and page.js, which shows them"

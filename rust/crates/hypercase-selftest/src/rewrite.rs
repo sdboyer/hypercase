@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1851,
+        1856,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        721,
+        723,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6636,
+        fires: 6661,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2422,
+        fires: 2467,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1786,
+        fires: 1807,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 345,
+        fires: 363,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1933,7 +1933,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 12,
+        fires: 13,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
@@ -2024,7 +2024,7 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_R.rust,
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
-        fires: 10,
+        fires: 11,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -2139,32 +2139,32 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
-        scope: "testdata/transcripts/TestLangsCompared.txt",
+        scope: LANGS,
         from: "/upper/go#echo/rust and script/twice/perturbation/upper/rust#echo/rust commit",
         to: "/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit",
         why: COMPARED_WHY,
-        fires: 1,
+        fires: 2,
     },
     Rule {
-        scope: "testdata/transcripts/TestLangsCompared.txt",
+        scope: LANGS,
         from: "#echo/rust commit different files.",
         to: "#echo/go commit different files.",
         why: COMPARED_WHY,
-        fires: 3,
+        fires: 5,
     },
     Rule {
-        scope: "testdata/transcripts/TestLangsCompared.txt",
+        scope: LANGS,
         from: " and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):",
         to: " and perturbation/upper/go/out/echo/go/values.txt differ (-rust +go):",
         why: COMPARED_WHY,
-        fires: 1,
+        fires: 2,
     },
     Rule {
-        scope: "testdata/transcripts/TestLangsCompared.txt",
+        scope: LANGS,
         from: "out/echo/rust/values.txt differ (-go +rust):",
         to: "out/echo/go/values.txt differ (-rust +go):",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 4,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2216,11 +2216,39 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
-        scope: "testdata/transcripts/TestLangsCompared",
+        scope: LANGS,
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 7,
+        fires: 10,
+    },
+    Rule {
+        scope: VIEWED,
+        from: "/rust agrees",
+        to: "/go agrees",
+        why: COMPARED_WHY,
+        fires: 13,
+    },
+    Rule {
+        scope: VIEWED,
+        from: "/rust differs values.txt",
+        to: "/go differs values.txt",
+        why: COMPARED_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: VIEWED,
+        from: "/rust unpaired echo/rust",
+        to: "/go unpaired echo/go",
+        why: COMPARED_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: VIEWED,
+        from: "script/twice script/twice exempt echo/rust",
+        to: "script/twice script/twice exempt echo/go",
+        why: LANGS_WHY,
+        fires: 3,
     },
     // The TestHypothesisOtherLanguage tests: the harness of the other
     // language, which Go's tests give as Rust's and Rust's as Go's, its
@@ -2483,10 +2511,14 @@ const OTHER_HYPOTHESES: &str = "testdata/transcripts/TestHypothesisOtherLanguage
 /// language's harness as Go's.
 const OTHER_HYPOTHESES_WHY: &str = "the TestHypothesisOtherLanguage tests give the corpus root a harness of the language other than the one that runs them, Rust's in Go's tests and Go's in Rust's, with its test file and its registry";
 
-/// Why a rule of the TestLangsCompared tests names each language's case or
-/// variant, its files and its update in the order of the registries of
-/// their packages.
-const COMPARED_WHY: &str = "the root-package check names the cases of a test, and the variants of a perturbation, that two languages run in the order of their registries, by their packages, and in the TestLangsCompared tests the root package, ., is the language's that runs the test, and r the other language's, Rust's in Go's test and Go's in Rust's, so where Go's text names Go's case or variant, its files and its update first and Rust's after, Rust's names Rust's first and Go's after";
+/// The transcript of TestLangsViewed, which notes the inputs of the
+/// cross-check hypercase view shows built in.
+const VIEWED: &str = "testdata/transcripts/TestLangsViewed.txt";
+
+/// Why a rule of the TestLangsCompared tests, or of TestLangsViewed, names
+/// each language's case or variant, its files and its update in the order
+/// of the registries of their packages.
+const COMPARED_WHY: &str = "the root-package check names the cases of a test, and the variants of a perturbation, that two languages run in the order of their registries, by their packages, as hypercase view's built-in cross-check lists them, and in the TestLangsCompared tests and TestLangsViewed the root package, ., is the language's that runs the test, and r the other language's, Rust's in Go's test and Go's in Rust's, so where Go's text names Go's case or variant, its files and its update first and Rust's after, Rust's names Rust's first and Go's after";
 
 /// Why a rule names the other language's harness as Go's.
 const LANGS_WHY: &str = "the TestLangs tests give the corpus root a harness of the language other than the one that runs them, Rust's in Go's tests and Go's in Rust's, with its test files, its registry and its sections";

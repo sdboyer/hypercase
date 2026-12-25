@@ -209,6 +209,7 @@
   "tests": [
     {
       "name": "calc/go",
+      "lang": "go",
       "kind": "suite",
       "description": [
         {
@@ -328,6 +329,7 @@
     },
     {
       "name": "evaluate/go",
+      "lang": "go",
       "kind": "suite",
       "description": [
         {
@@ -421,6 +423,7 @@
     },
     {
       "name": "format/go",
+      "lang": "go",
       "kind": "suite",
       "description": [
         {
@@ -504,6 +507,7 @@
     },
     {
       "name": "import/go",
+      "lang": "go",
       "kind": "converter",
       "description": [
         {
@@ -599,6 +603,7 @@
     },
     {
       "name": "parse/go",
+      "lang": "go",
       "kind": "converter",
       "description": [
         {
@@ -696,6 +701,7 @@
     },
     {
       "name": "resolve/go",
+      "lang": "go",
       "kind": "converter",
       "description": [
         {
@@ -809,6 +815,7 @@
         }
       ],
       "perturbations": [],
+      "variantPairs": [],
       "tests": [
         "import/go",
         "parse/go",
@@ -3425,6 +3432,7 @@
           "owner": "step11"
         }
       ],
+      "variantPairs": [],
       "tests": [
         "parse/go",
         "resolve/go",

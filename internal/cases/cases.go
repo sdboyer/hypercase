@@ -1,15 +1,16 @@
 // Package cases reads an archive's cases from its sections' names, as
 // hypercase strip reads them: the case a section's name gives, whether the
-// section is part of that case, and the cases the archive's gaps
-// mark, which for a variant/* gap it reads from the failure files the
-// archive commits. The root-package check reads them the same way, to say
-// which gaps keep strip from removing a section, and so do the
-// corpus checks and the report, to say which gap marks a case. It
-// doesn't import testing.
+// section is part of that case, the sections a case or a variant commits,
+// and the cases the archive's gaps mark, which for a variant/* gap it reads
+// from the failure files the archive commits. The root-package check reads
+// them the same way, to say which gaps keep strip from removing a section,
+// and so do the corpus checks and the report, to say which gap marks a
+// case. It doesn't import testing.
 package cases
 
 import (
 	"bytes"
+	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 )
@@ -45,6 +46,23 @@ func Part(m archive.Member, fileConverters map[archive.TestID]bool) bool {
 	}
 	file, known := fileConverters[m.Test()]
 	return file || !known
+}
+
+// Committed returns the sections an archive commits under dir, by their
+// paths below it: one test's out/<test>/<lang>/ or one file converter's
+// via/<converter>/<lang>/ in an input, as [archive.InputID.OutDir] and
+// [archive.InputID.ViaDir] write it, or a perturbation's variant's
+// sections, under its prefix or its in/. It runs for each case, often more
+// than once, over every section of the archive, so it matches each name by
+// the directory, and takes none apart.
+func Committed(a *archive.Archive, dir string) map[string][]byte {
+	files := map[string][]byte{}
+	for _, s := range a.Sections {
+		if p, ok := strings.CutPrefix(s.Name, dir); ok {
+			files[p] = s.Data
+		}
+	}
+	return files
 }
 
 // A Mark is the gap that marks a case.

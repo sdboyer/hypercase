@@ -991,7 +991,7 @@ func (c *anInput) via(l *converter, p string) string { return c.id.Via(testID(l.
 
 // goldens returns a test's committed files, by path under its directory.
 func (c *anInput) goldens(test string) map[string][]byte {
-	return committedUnder(c.a, c.id.OutDir(testID(test)))
+	return casemarks.Committed(c.a, c.id.OutDir(testID(test)))
 }
 
 func (c *anInput) header() string {
@@ -1736,23 +1736,7 @@ func (cf caseFiles) markedWithFiles(marked bool) bool {
 // product returns a file converter's committed product in the input, by
 // path in it.
 func (c *anInput) product(l *converter) map[string][]byte {
-	return committedUnder(c.a, c.id.ViaDir(testID(l.name)))
-}
-
-// committedUnder returns the sections an archive the check passes commits
-// under dir, one test's out/<test>/<lang>/ or one file converter's
-// via/<converter>/<lang>/ in an input, as [archive.InputID.OutDir] and
-// [archive.InputID.ViaDir] write it, by their paths below it. It runs for
-// each case, often more than once, over every section of the archive, so
-// it matches each name by the directory, and takes none apart.
-func committedUnder(a *archive.Archive, dir string) map[string][]byte {
-	files := map[string][]byte{}
-	for _, s := range a.Sections {
-		if p, ok := strings.CutPrefix(s.Name, dir); ok {
-			files[p] = s.Data
-		}
-	}
-	return files
+	return casemarks.Committed(c.a, c.id.ViaDir(testID(l.name)))
 }
 
 // judge judges a case by its outcome, the test's verdict: a case whose

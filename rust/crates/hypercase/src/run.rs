@@ -1708,7 +1708,7 @@ impl AnInput {
 
     /// A test's committed files, by path under its directory.
     pub(crate) fn goldens(&self, test: &str) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &self.out_dir(test))
+        cases::committed(self.a.archive(), &self.out_dir(test))
     }
 
     /// The input's name and description, which head each of its cases'
@@ -1732,7 +1732,7 @@ impl AnInput {
 
     /// A file converter's committed product in the input, by path in it.
     pub(crate) fn product(&self, l: &RegisteredConverter) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
+        cases::committed(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
     }
 }
 
@@ -2742,23 +2742,6 @@ impl CaseFiles {
     pub(crate) fn marked_with_files(&self, marked: bool) -> bool {
         marked && (!self.goldens.is_empty() || !self.product.is_empty())
     }
-}
-
-/// The sections an archive the check passes commits under `dir`, one
-/// test's `out/<test>/<lang>/` or one file converter's
-/// `via/<converter>/<lang>/` in an input, as [`InputId::out_dir`] and
-/// [`InputId::via_dir`] write it, by their paths below it. It runs for each
-/// case, often more than once, over every section of the archive, so it
-/// matches each name by the directory, and takes none apart. Go:
-/// committedUnder.
-pub(crate) fn committed_under(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = BTreeMap::new();
-    for s in &a.sections {
-        if let Some(p) = s.name.strip_prefix(dir) {
-            files.insert(p.to_owned(), s.data.clone());
-        }
-    }
-    files
 }
 
 /// The state of the outcome among a case's files, or none where they have

@@ -10,5 +10,6 @@
 
 #[allow(clippy::module_inception)]
 mod crosscheck;
+pub mod langs;
 
 pub use crosscheck::*;
