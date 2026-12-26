@@ -174,14 +174,16 @@
   // each cross-check that names a lane's test of a display test the entry is
   // under, the test itself and not a variant of it, the cross-check's standing
   // over the rows whose cases the entry stands for, of the cases of those of
-  // its tests the entry is under. rel is those relations, each a cross-check,
-  // its standing and its partners. A built-in cross-check's sign shows only
-  // where it doesn't agree: an entry drawn once says its languages' cases are
-  // alike. Another cross-check's shows, in an entry drawn once, once for each
-  // name and standing, and in a split one on the line of the lane whose test it
-  // names, which lines gives, by test.
+  // its tests the entry is under, but those of a language whose line in a split
+  // entry stands for no case. rel is those relations, each a cross-check, its
+  // standing and its partners. A built-in cross-check's sign shows only where
+  // it doesn't agree: an entry drawn once says its languages' cases are alike.
+  // Another cross-check's shows, in an entry drawn once, once for each name and
+  // standing, and in a split one on the line of a language whose test it names
+  // under any of the entry's display tests, which lines gives, by language.
   function crossCheckMarks(sp, en) {
-    const ds = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => d.lanes.filter(l => !l.gone).map(l => l.test)))];
+    const none = new Set(en.sides && !en.once ? en.sides.filter(x => noCase(x.c)).map(x => x.lane.lang) : []);
+    const ds = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => d.lanes.filter(l => !l.gone && !none.has(l.lang)).map(l => l.test)))];
     const cis = [...new Set(ds.flatMap(t => crossChecksOf.get(t) || []))].sort((a, b) => a - b);
     const rs = relRows(sp.rows, en.sides ? en.sides.map(x => x.c) : [en]);
     const marks = cis.map(ci => ({ ci, st: crossCheckStanding(rs, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st);
@@ -193,9 +195,10 @@
         if (x.st.standing !== 'agrees') shown.push([x]);
         continue;
       }
-      const s = en && en.sides && !en.once ? en.sides.find(y => CROSS[x.ci].tests.includes(y.ld.test)) : null;
+      const ls = ds.filter(t => CROSS[x.ci].tests.includes(t)).map(t => laneOf.get(t).lang);
+      const s = en.sides && !en.once ? en.sides.find(y => ls.includes(y.lane.lang)) : null;
       if (s) {
-        lines.set(s.ld.test, (lines.get(s.ld.test) || '') + sign([x]));
+        lines.set(s.lane.lang, (lines.get(s.lane.lang) || '') + sign([x]));
         continue;
       }
       const k = CROSS[x.ci].name + '\u0000' + x.st.standing;
@@ -781,10 +784,13 @@
   // relRow is the row whose cases a row's entry stands for, as a
   // cross-check relates them: a path's row's input's or variant's.
   const relRow = r => r.kind !== 'path' ? r : { ...r, kind: r.v === null ? 'input' : 'variant' };
+  // noCase reports whether an entry stands for no case of its test: one of a
+  // path its hypercase doesn't take, or one whose hypercase's total and paths
+  // are above it.
+  const noCase = c => c.kind === 'nottaken' || c.kind === 'away';
   // relRows are the rows whose cases the entries cs of rows rs stand for, each
-  // row's relRow: none where each entry is of a path its hypercase doesn't
-  // take, which stands for no case.
-  const relRows = (rs, cs) => cs.some(c => c.kind !== 'nottaken') ? rs.map(relRow) : [];
+  // row's relRow: none where each entry stands for no case.
+  const relRows = (rs, cs) => cs.some(c => !noCase(c)) ? rs.map(relRow) : [];
   // langRel is what the built-in cross-checks of the lanes' tests find of
   // their cases in rows rs: apart, where one of their relations differs or
   // is unpaired, or a gap leaves out a lane's case; gapped, the lanes'
@@ -968,10 +974,10 @@
     return { mark, html: `${nodot ? '' : '<span class="dot"></span>'}${fw(kase.state, 's-' + kase.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
   }
   // entryTitle names what an entry spans: its inputs, their variants, and its
-  // tests, each with the languages whose lines its entry in the span's first
-  // row shows, which span.langs gives, by display test, and, of one input
-  // and one test, the paths its lane's hypercase, ld's, takes, each
-  // converter by its name.
+  // tests, each with the languages whose lines its entry shows in any row it
+  // spans, which span.langs gives, by display test, and, of one input and one
+  // test, the paths of its row group's reach that its lane's hypercase, ld's,
+  // takes, each converter by its name, where the reach records any.
   function entryTitle(span, c, ld) {
     const list = (xs, one) => xs.length === 1 ? xs[0] : `${plural(xs.length, one)} (${xs.join(', ')})`;
     const ins = [...new Map(span.rows.map(r => [r.input.archive, inputLabel(r.input)])).values()];
@@ -981,7 +987,7 @@
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
     if (ins.length === 1 && ts.length === 1 && ld && c.h && c.h.paths && c.h.paths.length) {
       const ps = (reached(span.row.g, ld.g).paths || []).filter(q => c.h.paths.some(p => sameConverters(p.converters, q.map(x => testIn(x, ld.lang)))));
-      t += ` (${ps.map(pathPlain).join('; ')})`;
+      if (ps.length) t += ` (${ps.map(pathPlain).join('; ')})`;
     }
     return t;
   }
@@ -998,11 +1004,14 @@
       case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span, ld)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
       case 'nolang': return quiet({ cls: 'abs st-nolang', body: fw(`no ${c.lang} test`), title: title + `: only tests in ${c.lang} run on a variant a perturbation in ${c.lang} makes, and this test has none in ${c.lang}` });
       case 'away': return { cls: 'away', body: '', title: title + ': its total and its paths are above' };
-      case 'nottaken': return quiet(c.lang
-        ? { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('another language’s')}`, title: title + ': the test takes this path from the input in another language' }
-        : c.other
-        ? { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
-        : { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
+      case 'nottaken': {
+        // Who takes the path: another test of the group, the test in
+        // another language, or both.
+        const by = [c.other && ['another test’s', 'another test of the group takes this path from the input'], c.lang && ['another language’s', 'the test takes this path from the input in another language']].filter(Boolean);
+        return quiet(by.length
+          ? { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${by.map(x => fw(x[0])).join(', ')}`, title: `${title}: ${by.map(x => x[1]).join(', and ')}` }
+          : { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
+      }
       case 'blank': return { cls: 'blank', body: '', title: title + ': no change' };
       case 'lost': {
         const m = c.change;
@@ -1066,7 +1075,7 @@
     const langs = en.sides.map(x => x.lane.lang);
     if (en.once) {
       const x = en.sides[0], e = entryHTML(r, x.ld, x.c, sp);
-      return langs.length > 1 ? { ...e, title: `${e.title} · the same in each` } : e;
+      return sp.langs.some(ls => ls.length > 1) ? { ...e, title: `${e.title} · the same in each` } : e;
     }
     const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, en.sides);
     const lines = en.sides.map(x => {
@@ -1074,7 +1083,7 @@
       const cs = laneCase(r, x.c);
       const lang = cs !== null ? `<button class="fwact" ${data('open', [r.input.archive, cs, x.ld.test])} title="its case in ${esc(x.lane.lang)}">${esc(x.lane.lang)}</button>` : fw(x.lane.lang, 'lang');
       const out = rel.marked.has(x.ld.test) ? ' ' + fw('not compared', '', MARKED) : '';
-      return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.ld.test) || ''}</div>` };
+      return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.lane.lang) || ''}</div>` };
     });
     // Why: what the built-in cross-checks found where the lanes' cases
     // differ or some have none, the lanes whose case a gap leaves out, or
@@ -1197,8 +1206,9 @@
         if (k) while (j + w < dtests.length && !covered[i][j + w] && grid[i][j + w].key === k && run[i][j + w] === hgt) w++;
         for (let a = i; a < i + hgt; a++) for (let b = j; b < j + w; b++) covered[a][b] = true;
         // The languages of each display test's entry are those of its
-        // lines in the first row.
-        const langs = dtests.slice(j, j + w).map((_, b) => (grid[i][j + b].sides || []).map(x => x.lane.lang));
+        // lines in any row it spans, in the order of the test's languages.
+        const langs = dtests.slice(j, j + w).map((d, b) => [...new Set((d.lanes || []).map(l => l.lang))]
+          .filter(l => grid.slice(i, i + hgt).some(row => (row[j + b].sides || []).some(x => x.lane.lang === l))));
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w), langs };
       }
     }

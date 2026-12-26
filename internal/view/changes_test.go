@@ -783,6 +783,72 @@ func TestCompareLanguagesReach(t *testing.T) {
 	}
 }
 
+// TestCompareLanguagesRegrouped: given a base, a language's test only the
+// base has is a language of the head's test of its name, in whichever
+// group the head has it, and counts as one test with it. Here the base has
+// lint/rust, which no registry lists, so no language's registry gives lint
+// a type and it is in the group with no type, and the head has no
+// lint/rust, but lint/go, which Go's registry lists as a suite of Sheet,
+// as calc is. Each copies calc's cases on the sheet corpus's inputs.
+func TestCompareLanguagesRegrouped(t *testing.T) {
+	base, head := sheets(), sheets()
+	lint := func(m *Model, id archive.TestID, listed bool) {
+		c := m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("calc") })]
+		c.ID, c.Name = id, id.String()
+		if !listed {
+			c.Kind, c.Consumes, c.From, c.To, c.Paths = "", "", "", "", nil
+		}
+		m.Tests = append(m.Tests, c)
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		cp.Tests = append(cp.Tests, c.Name)
+		for ri := range cp.Rows {
+			r := &cp.Rows[ri]
+			if r.Kind == PerturbationVariant && id.Lang() == "rust" {
+				continue
+			}
+			k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID("calc") })]
+			k.Test, k.TestID = c.Name, c.ID
+			r.Cases = append(r.Cases, k)
+		}
+	}
+	lint(base, archive.NewTestID("lint", "rust"), false)
+	lint(head, goID("lint"), true)
+	ch := Compare(base, head, nil)
+	type at struct {
+		typ string
+		to  TestOrder
+	}
+	var lints []at
+	for _, g := range ch.TestGroups {
+		for _, to := range g.Tests {
+			if to.Name == "lint" {
+				lints = append(lints, at{g.Type, to})
+			}
+		}
+	}
+	if len(lints) == 0 {
+		t.Fatalf("the layout has no test named lint")
+	}
+	want := []at{{"Sheet", TestOrder{Name: "lint", Langs: []TestLangOrder{
+		{TestLang: TestLang{Lang: "go", Test: "lint/go"}, New: true},
+		{TestLang: TestLang{Lang: "rust", Test: "lint/rust"}, Gone: true},
+	}, Mark: lints[0].to.Mark, Kind: lints[0].to.Kind}}}
+	if !reflect.DeepEqual(lints, want) {
+		t.Errorf("the layout's tests named lint are\n%+v\nwant\n%+v", lints, want)
+	}
+	archives := map[string]bool{}
+	for _, hc := range ch.Hypercases {
+		archives[hc.Archive] = true
+	}
+	n := 0
+	for _, m := range ch.Marks {
+		n += m.N
+	}
+	if n != len(archives) || n == 0 {
+		t.Errorf("the marks count %d hypercases, want one for each of the %d inputs whose lint changed", n, len(archives))
+	}
+}
+
 // TestCompareLanguages: given a base, a test of one name is one test of
 // the layout, with its test in each language either revision has; a
 // language the head alone has is new, and one the base alone has gone,

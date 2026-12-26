@@ -859,14 +859,25 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));
-    // Each language's test of either matrix, and its test of the matrix,
-    // the head's where it has one.
+    // Each language's test of either matrix, and its test of the matrix:
+    // the head's test of its name, where the head has one, in whichever
+    // group, and otherwise the base's.
+    let mut named: BTreeMap<&str, MatrixTestAt> = BTreeMap::new();
+    for g in &hm.test_groups {
+        for mt in &g.tests {
+            named.insert(&mt.name, (g.r#type.clone(), mt.name.clone()));
+        }
+    }
     let mut of: BTreeMap<String, MatrixTestAt> = BTreeMap::new();
     for mx in [&bm, &hm] {
         for g in &mx.test_groups {
             for mt in &g.tests {
+                let at = named
+                    .get(mt.name.as_str())
+                    .cloned()
+                    .unwrap_or_else(|| (g.r#type.clone(), mt.name.clone()));
                 for l in &mt.langs {
-                    of.insert(l.test.clone(), (g.r#type.clone(), mt.name.clone()));
+                    of.insert(l.test.clone(), at.clone());
                 }
             }
         }
@@ -1205,15 +1216,16 @@ impl Changes {
             }
             test_groups.push(tg);
         }
-        // A test only the base has is a language of the test of its name in
-        // the group of its type, where there is one.
+        // A test only the base has is a language of its test of the matrix, in
+        // that test's group, the head's where it has one.
         for gt in &self.tests {
-            let at = match cgroup.get(gt.r#type.as_str()) {
+            let (typ, _) = &of[&gt.name];
+            let at = match cgroup.get(typ.as_str()) {
                 Some(&at) => at,
                 None => {
-                    cgroup.insert(&gt.r#type, test_groups.len());
+                    cgroup.insert(typ, test_groups.len());
                     test_groups.push(TestGroupOrder {
-                        r#type: gt.r#type.clone(),
+                        r#type: typ.clone(),
                         group: -1,
                         ..TestGroupOrder::default()
                     });

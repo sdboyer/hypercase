@@ -632,14 +632,24 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
-	// Each language's test of either matrix, and its test of the matrix,
-	// the head's where it has one.
-	of := map[string]matrixTest{}
+	// Each language's test of either matrix, and its test of the matrix:
+	// the head's test of its name, where the head has one, in whichever
+	// group, and otherwise the base's.
+	of, named := map[string]matrixTest{}, map[string]matrixTest{}
+	for _, g := range hm.TestGroups {
+		for _, mt := range g.Tests {
+			named[mt.Name] = matrixTest{g.Type, mt.Name}
+		}
+	}
 	for _, mx := range []*Matrix{bm, hm} {
 		for _, g := range mx.TestGroups {
 			for _, mt := range g.Tests {
+				at, ok := named[mt.Name]
+				if !ok {
+					at = matrixTest{g.Type, mt.Name}
+				}
 				for _, l := range mt.Langs {
-					of[l.Test] = matrixTest{g.Type, mt.Name}
+					of[l.Test] = at
 				}
 			}
 		}
@@ -950,14 +960,15 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 		}
 		ch.TestGroups = append(ch.TestGroups, tg)
 	}
-	// A test only the base has is a language of the test of its name in
-	// the group of its type, where there is one.
+	// A test only the base has is a language of its test of the matrix, in
+	// that test's group, the head's where it has one.
 	for _, gt := range ch.Tests {
-		at, ok := cgroup[gt.Type]
+		mt := of[gt.Name]
+		at, ok := cgroup[mt.typ]
 		if !ok {
 			at = len(ch.TestGroups)
-			cgroup[gt.Type] = at
-			ch.TestGroups = append(ch.TestGroups, TestGroupOrder{Type: gt.Type, Group: -1, Tests: []TestOrder{}})
+			cgroup[mt.typ] = at
+			ch.TestGroups = append(ch.TestGroups, TestGroupOrder{Type: mt.typ, Group: -1, Tests: []TestOrder{}})
 		}
 		tg, id := &ch.TestGroups[at], ch.tests[gt.Name]
 		i := slices.IndexFunc(tg.Tests, func(to TestOrder) bool { return to.Name == id.Name() })

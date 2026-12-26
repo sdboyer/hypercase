@@ -1288,6 +1288,107 @@ fn test_compare_languages_reach() {
     assert_eq!(ch.unreached.inputs, grid, "unreached inputs, grid's");
 }
 
+/// Go: TestCompareLanguagesRegrouped. Given a base, a language's test only
+/// the base has is a language of the head's test of its name, in whichever
+/// group the head has it, and counts as one test with it. Here the base has
+/// lint/rust, which no registry lists, so no language's registry gives lint
+/// a type and it is in the group with no type, and the head has no
+/// lint/rust, but lint/go, which Go's registry lists as a suite of Sheet, as
+/// calc is. Each copies calc's cases on the sheet corpus's inputs.
+#[test]
+fn test_compare_languages_regrouped() {
+    let (mut base, mut head) = (sheets(), sheets());
+    let lint = |m: &mut Model, id: TestId, listed: bool| {
+        let mut c = m
+            .tests
+            .iter()
+            .find(|c| c.id == go_id("calc"))
+            .expect("a test calc")
+            .clone();
+        c.id = id.clone();
+        c.name = id.to_string();
+        if !listed {
+            c.kind.clear();
+            c.consumes.clear();
+            c.from.clear();
+            c.to.clear();
+            c.paths = None;
+        }
+        let cp = m
+            .corpora
+            .iter_mut()
+            .find(|c| c.name == "sheet")
+            .expect("a corpus sheet");
+        cp.tests.push(c.name.clone());
+        for r in &mut cp.rows {
+            if r.kind == PERTURBATION_VARIANT && id.lang() == LANG.rust {
+                continue;
+            }
+            let mut k = r
+                .cases
+                .iter()
+                .find(|k| k.test_id == go_id("calc"))
+                .expect("a case of calc")
+                .clone();
+            k.test = c.name.clone();
+            k.test_id = c.id.clone();
+            r.cases.push(k);
+        }
+        m.tests.push(c);
+    };
+    lint(&mut base, TestId::new("lint", LANG.rust), false);
+    lint(&mut head, go_id("lint"), true);
+    let ch = compare(&base, &head, &[]);
+    let lints: Vec<(&str, &TestOrder)> = ch
+        .test_groups
+        .iter()
+        .flat_map(|g| {
+            g.tests
+                .iter()
+                .filter(|to| to.name == "lint")
+                .map(|to| (g.r#type.as_str(), to))
+        })
+        .collect();
+    assert!(!lints.is_empty(), "the layout has no test named lint");
+    let want = TestOrder {
+        name: "lint".to_owned(),
+        langs: vec![
+            TestLangOrder {
+                test_lang: TestLang {
+                    lang: "go".to_owned(),
+                    test: "lint/go".to_owned(),
+                },
+                new: true,
+                ..TestLangOrder::default()
+            },
+            TestLangOrder {
+                test_lang: TestLang {
+                    lang: "rust".to_owned(),
+                    test: "lint/rust".to_owned(),
+                },
+                gone: true,
+                ..TestLangOrder::default()
+            },
+        ],
+        mark: lints[0].1.mark.clone(),
+        kind: lints[0].1.kind.clone(),
+        ..TestOrder::default()
+    };
+    assert_eq!(
+        lints,
+        vec![("Sheet", &want)],
+        "the layout's tests named lint"
+    );
+    let archives: std::collections::BTreeSet<&str> =
+        ch.hypercases.iter().map(|h| h.archive.as_str()).collect();
+    let n: usize = ch.marks.iter().map(|m| m.n).sum();
+    assert!(
+        n == archives.len() && n > 0,
+        "the marks count {n} hypercases, want one for each of the {} inputs whose lint changed",
+        archives.len()
+    );
+}
+
 /// Go: TestCompareLanguages. Given a base, a test of one name is one test
 /// of the layout, with its test in each language either revision has; a
 /// language the head alone has is new, and one the base alone has gone, and

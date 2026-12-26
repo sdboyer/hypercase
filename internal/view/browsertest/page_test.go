@@ -3564,7 +3564,7 @@ func TestTestLanguages(t *testing.T) {
 		what, js, want string
 	}{
 		{"the entry of negative's base under the evaluating tests", x.entryJS(langsNegative, 1, "audit"),
-			"negative · base × 3 tests (audit in go, evaluate in go and rust, evaluate-iterative in go and rust)"},
+			"negative · base × 3 tests (audit in go, evaluate in go and rust, evaluate-iterative in go and rust) · the same in each"},
 		{"evaluate's entry of prices", x.entryJS(langsPrices, 0, "evaluate"),
 			"prices × evaluate in go and rust (via parse): 2 cases · the same in each"},
 		{"parse's entry of prices", x.entryJS(langsPrices, 0, "parse"),
@@ -3840,6 +3840,172 @@ func TestTestLanguagesDrillLinks(t *testing.T) {
 		if got := eval[[]string](t, ctx, `document.getElementById('pop').matches(':popover-open') ? [...document.querySelectorAll('#pop h3')].map(x => x.textContent) : []`); !slices.Equal(got, tt.want) {
 			t.Errorf("the link to prices's hypercases under %s opens a popover headed %q, want %q", tt.test, got, tt.want)
 		}
+	}
+}
+
+// TestTestLanguagesAway: an entry whose hypercase shows its total and its
+// paths in the rows above stands for no case, so it is drawn once, with no
+// sign, whatever the built-in cross-check finds of its input. Here the
+// base has langsToy's perturbations and the head has none, and adds audit
+// in each language, whose Rust case of prices differs from Go's. So
+// prices's variants only the base has open the variants of the tests that
+// changed on them, but not audit's, which runs on none of them, and audit
+// in each language has a second path from the sheet corpus, direct, in the
+// model the test serves, so its paths open.
+func TestTestLanguagesAway(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("with perturbations")
+	h := langsToy(t)
+	withoutPerturbations(t, h, lang.Go, rust)
+	withAudit(t, h, lang.Go)
+	withAudit(t, h, rust)
+	rewrite(t, h, langsPrices, map[string]string{archive.InputID{}.Out(archive.NewTestID("audit", rust), "table.txt").String(): "A1 9\n"})
+	becomes(t, g, h)
+	_, m := serveAt(t, g, langsAt, "HEAD")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID.Name() == "audit" {
+			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(servePage(t, m), map[string]any{"vo": []string{langsPrices}, "po": []string{langsPrices}}))
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsPrices, 3)+`).querySelector('th').textContent.trim()`), "perturbation looped/go"; got != want {
+		t.Fatalf("the fourth row under prices's is %q, want %q", got, want)
+	}
+	if got, want := x.signs(langsPrices, 0), "parse:[go: rust:]≠ evaluate:= evaluate-iterative:= audit:[go: rust:]≠"; got != want {
+		t.Errorf("prices's row has the signs %q, want %q", got, want)
+	}
+	if got, want := x.signs(langsPrices, 3), "parse: evaluate: evaluate-iterative: audit:"; got != want {
+		t.Errorf("the row of looped/go's variant has the signs %q, want %q", got, want)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 3, "audit")+`).title`),
+		"prices · 3 variants (perturbation looped/go, perturbation looped/rust, base) × audit in go and rust (direct; via parse): its total and its paths are above · the same in each"; got != want {
+		t.Errorf("audit's entry of the variants is titled\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestTestLanguagesDeclined: an entry over rows of different languages
+// names, under each test, every language whose line it shows in any of
+// them. Here each language's looped declines prices, for one reason, so
+// the rows of the two variants, each of its own language's tests, show as
+// one entry under the three tests.
+func TestTestLanguagesDeclined(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p != langsPrices {
+			return
+		}
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Input().Kind() == archive.Perturbation
+		})
+		for _, l := range []string{lang.Go, rust} {
+			a.Sections = append(a.Sections, archive.Section{Name: archive.PerturbationID("looped", l).Section(archive.Declined).String(), Data: []byte("the sheet has no formula to loop\n")})
+		}
+	}, func(line string) bool { return !strings.HasPrefix(line, "sheet/prices/perturbation/") })
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	if got, want := eval[[]any](t, ctx, `((td) => [td.rowSpan, td.colSpan, td.title])(`+x.entryJS(langsPrices, 2, "parse")+`)`),
+		[]any{2.0, 3.0, "prices · 2 variants (perturbation looped/go, perturbation looped/rust) × 3 tests (parse in go and rust, evaluate in go and rust, evaluate-iterative in go and rust) · the same in each"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the entry of the declined variants spans and is titled %v, want %v", got, want)
+	}
+}
+
+// TestTestLanguagesMergedSigns: in a split entry under several tests, a
+// registered cross-check's sign is on the line of the language whose tests
+// it names, under whichever of the entry's tests they are. Here audit runs
+// in both languages, and Rust's audit, evaluate and evaluate-iterative have
+// no case of negative's base, so the three tests' entries there split
+// alike, Go's stopped at parse, Rust's with no outcome, and show as one,
+// under audit first, while Go's evaluators-agree names evaluate and
+// evaluate-iterative.
+func TestTestLanguagesMergedSigns(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withAudit(t, g, lang.Go)
+	withAudit(t, g, rust)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p != langsNegative {
+			return
+		}
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Top() == archive.Out && m.Input() == archive.InputID{} && m.Test().Lang() == rust && m.Test().Name() != "parse"
+		})
+	}, func(line string) bool {
+		l := strings.TrimSpace(line)
+		return !strings.HasPrefix(l, "sheet/negative#") || !strings.HasSuffix(l, "/"+rust)
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	if got, want := x.signs(langsNegative, 1), "parse:[go: rust:] audit+evaluate+evaluate-iterative:[go:= rust:]???"; got != want {
+		t.Errorf("negative's base has the signs %q, want %q", got, want)
+	}
+}
+
+// TestTestLanguagesUnrecordedPaths: where some test of a group records no
+// path from a corpus, the group's paths from it are unknown, and an
+// entry's title names none. Here the model evaluate-iterative serves
+// records no path from the sheet corpus in either language.
+func TestTestLanguagesUnrecordedPaths(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	_, m := serveAt(t, g, langsAt, "")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID.Name() == "evaluate-iterative" {
+			c.Paths = slices.DeleteFunc(c.Paths, func(p view.Path) bool { return p.Corpus == "sheet" })
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(servePage(t, m))
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "evaluate")+`).title`), "prices × evaluate in go and rust: 2 cases · the same in each"; got != want {
+		t.Errorf("evaluate's entry of prices is titled %q, want %q", got, want)
+	}
+}
+
+// TestTestLanguagesNotTakenWords: an entry of a path a test's hypercase
+// doesn't take says who takes it, another test of the group and the test
+// in another language both, where both do. Here, in the model the test
+// serves, Rust's evaluate and Go's evaluate-iterative have a second path
+// from the sheet corpus, direct, which Go's evaluate doesn't take.
+func TestTestLanguagesNotTakenWords(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	_, m := serveAt(t, g, langsAt, "")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID == archive.NewTestID("evaluate", rust) || c.ID == archive.NewTestID("evaluate-iterative", lang.Go) {
+			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(servePage(t, m), map[string]any{"po": []string{langsPrices}}))
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsPrices, 1)+`).querySelector('th').textContent.trim()`), "path 1 of 2"; got != want {
+		t.Fatalf("the row under prices's is %q, want %q", got, want)
+	}
+	if got, want := x.sides(langsPrices, 1, "evaluate")[0], "go direct another test’s, another language’s"; got != want {
+		t.Errorf("evaluate's entry of the direct path's row has Go's line %q, want %q", got, want)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).querySelector(':scope > .side').title`),
+		"go: another test of the group takes this path from the input, and the test takes this path from the input in another language"; got != want {
+		t.Errorf("Go's line of evaluate's entry of the direct path's row is titled %q, want %q", got, want)
 	}
 }
 
