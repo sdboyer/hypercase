@@ -345,8 +345,9 @@
   const made = v => !v.declined && !v.missing && !v.unrecorded;
   // opens reports whether the panel shows a member's case, as the model
   // says: a case's, one the test's probe skipped, or a stopped one's that a
-  // gap marks or that holds files.
-  const opens = m => !!m.opens;
+  // gap marks or that has files. A hypercase has no member, null, of a
+  // variant another language's perturbation makes.
+  const opens = m => !!m && !!m.opens;
   // declared reports whether a registry declares a test.
   const declared = test => { const c = decls.get(test); return !!c && !!c.kind; };
   // inputLabel names an input: by its archive's name, or by its address,
@@ -947,7 +948,7 @@
     return `${new Set(span.dtests.map(dtest => dtest.name)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${span.row.input.corpus}`;
   }
   function firstMember(c) {
-    return c.h.members.find((m, i) => made(c.row.input.variants[i]));
+    return c.h.members.find((m, i) => m && made(c.row.input.variants[i]));
   }
   // noVariantWhy says what a perturbation that made no variant, and whose
   // decline the archive doesn't record, is: missing, or of a decline no
@@ -1052,7 +1053,7 @@
           body = why({ ...c, row }, span, ld); cls = `abs st-${h.standing}`;
         } else {
           const n = {};
-          h.members.forEach((m, i) => { if (made(row.input.variants[i])) n[m.standing] = (n[m.standing] || 0) + 1; });
+          h.members.forEach((m, i) => { if (m && made(row.input.variants[i])) n[m.standing] = (n[m.standing] || 0) + 1; });
           body = Object.entries(n).map(([s, k]) => `${k} ${fw(standText(s))}`).join(' · ');
           cls = 'agg none';
         }
@@ -1067,7 +1068,7 @@
   // its body and its title. An entry drawn once shows its first lane's,
   // its title naming the languages it stands for. A split one shows each
   // lane's on a line of its own, after the lane's language, which opens
-  // the lane's case where the lane shows one, and with the words not
+  // the lane's case where laneCase gives one, and with the words not
   // compared where a gap leaves the lane's case out; its title says why
   // its lanes show apart.
   function faceHTML(r, en, sp, lk) {
@@ -1080,7 +1081,7 @@
     const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, en.sides);
     const lines = en.sides.map(x => {
       const e = entryHTML(r, x.ld, x.c, sp, x.lane.lang);
-      const cs = laneCase(r, x.c);
+      const cs = laneCase(r, x);
       const lang = cs !== null ? `<button class="fwact" ${data('open', [r.input.archive, cs, x.ld.test])} title="its case in ${esc(x.lane.lang)}">${esc(x.lane.lang)}</button>` : fw(x.lane.lang, 'lang');
       const out = rel.marked.has(x.ld.test) ? ' ' + fw('not compared', '', MARKED) : '';
       return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.lane.lang) || ''}</div>` };
@@ -1720,9 +1721,7 @@
   }
   // drillPop lists the members of an input's hypercases under one or more
   // tests, each a language's, those of one merged entry: each case, and
-  // why each other variant is none. A perturbation's variant of another
-  // language than the test's is none of its, as no test runs on another
-  // language's variant.
+  // why each other member is none.
   function drillPop(archive, tests) {
     const f = inputs.get(archive);
     if (!tests.length) return '';
@@ -1739,8 +1738,8 @@
       const mc = c => C ? memberChanges.get(hkey(archive, test) + '\u0000' + c) : null;
       const items = [];
       f.input.variants.forEach((v, i) => {
-        if (v.kind === 'perturbation' && v.lang !== lane.lang) return;
         const m = h.members[i], ch = mc(v.input);
+        if (!m) return;
         const since = ch ? `<div class="since">${changeHTML(ch)}</div>` : '';
         const badge = ch ? `${markDot(ch.mark)}${glyphs(ch.kinds)} ` : '';
         const open = opens(m) || ch ? data('open', [archive, v.input, test]) : '';
@@ -2410,15 +2409,40 @@
     if (c.kind === 'lost' && r.v !== null) return r.input.variants[r.v].input;
     return null;
   }
-  // laneCase returns the case a split entry's line of a lane opens, in row
-  // r, or null where it opens none: the case selectsCase gives, or, of a
-  // total that didn't change, the case of the one member of its hypercase
-  // the panel opens, where only one is, as clickAction's only does.
-  function laneCase(r, c) {
-    const cs = selectsCase(r, c);
-    if (cs !== null || c.kind !== 'total' || c.change) return cs;
-    const is = c.h.members.flatMap((m, i) => opens(m) ? [i] : []);
-    return is.length === 1 ? r.input.variants[is[0]].input : null;
+  // laneCase returns the case a split entry's line of a lane, x, opens, in
+  // row r, or null where it opens none: the case selectsCase gives, or, of a
+  // total, the case oneCase gives of it alone, with the axes its hypercase
+  // expands. So the line opens its lane's case as a click on the entry
+  // would, were the lane the entry's only one.
+  function laneCase(r, x) {
+    const cs = selectsCase(r, x.c);
+    if (cs !== null || x.c.kind !== 'total') return cs;
+    const one = oneCase(r, [x], () => x.c.h.expands);
+    return one && one.input;
+  }
+  // entryAxes are the axes the hypercases of an entry's display tests,
+  // dtests, expand, in row r, each with its display test's key: the
+  // input's variants and paths, and each test's variants.
+  function entryAxes(r, dtests) {
+    const keys = [...new Set(dtests.filter(d => !d.fold).map(d => d.k))];
+    return keys.flatMap(k => [...expands.get(hkey(r.input.archive, k))].map(a => ({ a, k })));
+  }
+  // oneCase returns the case a click on an entry opens, of its lanes'
+  // totals, totals, in row r, with its input and test, or null where it
+  // opens none: none where a total changed; otherwise, where the panel opens
+  // one member of theirs alone, its case, as the click switch allows it.
+  // Under drill, that member is a case, or a variant the probe skipped, and
+  // every other member stopped or made no variant; under expand, axes gives
+  // the entry no axis to expand.
+  function oneCase(r, totals, axes) {
+    if (totals.some(x => x.c.change)) return null;
+    const opening = totals.flatMap(x => x.c.h.members.map((m, i) => opens(m) ? { x, i } : null).filter(Boolean));
+    if (opening.length !== 1) return null;
+    const [o] = opening;
+    const allows = S.click === 'drill'
+      ? ['case', 'na'].includes(o.x.c.h.members[o.i].standing) && totals.every(x => x.c.h.members.every(m => !m || opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)))
+      : !axes().length;
+    return allows ? { input: r.input.variants[o.i].input, test: o.x.ld.test } : null;
   }
   // clickAction returns what a click on an entry does, or null where it
   // does nothing; dtests are the entry's display tests, more than one where
@@ -2442,33 +2466,21 @@
     if (sides.some(x => x.c.kind === 'gtotal' || x.c.kind === 'lost')) return drill;
     const totals = sides.filter(x => x.c.kind === 'total');
     if (!totals.length) return null;
-    // opening are the members whose case the panel shows, of each lane,
-    // and only opens the one there is, where there is one.
-    const opening = totals.flatMap(x => x.c.h.members.map((m, i) => opens(m) ? { x, i } : null).filter(Boolean));
-    const only = opening.length === 1 ? () => openCase([archive, r.input.variants[opening[0].i].input, opening[0].x.ld.test]) : null;
-    const changed = totals.some(x => x.c.change);
-    if (S.click === 'drill') {
-      // A hypercase whose only member to open is its one case, or its one
-      // variant the probe skipped, every other variant stopped or making
-      // none, opens it; one that changed lists its members, to show the
-      // changes.
-      const lone = only && ['case', 'na'].includes(opening[0].x.c.h.members[opening[0].i].standing) &&
-        totals.every(x => x.c.h.members.every(m => opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)));
-      if (lone && !changed) return only;
-      return drill;
-    }
-    // A click opens or closes the axes the entry's hypercases expand,
-    // those with more than one member, as the handles in the headers do:
-    // the input's variants and paths, for every test, and each test's
-    // variants, for every input.
+    // A click opens the one case oneCase gives, where it gives one.
+    const one = oneCase(r, totals, () => entryAxes(r, dtests));
+    if (one) return () => openCase([archive, one.input, one.test]);
+    // Otherwise, under drill, it lists the hypercases' members, as it does
+    // where one changed, to show the changes.
+    if (S.click === 'drill') return drill;
+    const axes = entryAxes(r, dtests);
+    // Under expand, it opens or closes the axes the entry's hypercases
+    // expand, those with more than one member, as the handles in the
+    // headers do: the input's variants and paths, for every test, and each
+    // test's variants, for every input. With no axis to expand, a
+    // hypercase that changed lists its members, as the other switch does.
     const open = (a, k) => a === 't' ? S.to.has(k) : (a === 'v' ? S.vo : S.po).has(archive);
-    const keys = [...new Set(dtests.filter(d => !d.fold).map(d => d.k))];
-    const axes = keys.flatMap(k => [...expands.get(hkey(archive, k))].map(a => ({ a, k })));
-    // With no axis to expand, a hypercase that changed lists its members,
-    // as the other switch does, to show the changes, and one that didn't
-    // opens its one member's case, where the panel shows it.
-    if (!axes.length && changed) return drill;
-    if (!axes.length) return only;
+    if (!axes.length && totals.some(x => x.c.change)) return drill;
+    if (!axes.length) return null;
     return () => {
       // It opens those axes, or, where they are all open, closes them.
       const shut = axes.every(x => open(x.a, x.k));

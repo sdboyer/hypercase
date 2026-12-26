@@ -288,6 +288,9 @@ func TestVariantProblems(t *testing.T) {
 		// A perturbation's variant whose inputs an update removed leaves its
 		// outputs, which are orphans, not a problem of form.
 		{"perturbation leftovers", "-- perturbation/looped/go/out/calc/go/error.txt --\nx\n", nil},
+		// The hypercase that makes a perturbation's variant runs its cases,
+		// so no test of another language has one there.
+		{"perturbation output of another language", "-- perturbation/looped/go/out/calc/rust/error.txt --\nx\n", []string{"perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust"}},
 		// Update-written sections between an input's hand-written ones don't
 		// split it.
 		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/go/x --\n1\n-- variant/cycle/flaws --\ncircular\n", nil},

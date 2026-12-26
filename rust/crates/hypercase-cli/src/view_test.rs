@@ -1896,7 +1896,7 @@ fn test_view_not_run_inputs() {
         }
     }
     for h in hypercases_of(&m, OPEN_QUOTE, &calc) {
-        let mb = &h.members[0];
+        let mb = h.members[0].as_ref().expect("a member of the base");
         assert!(
             mb.opens && mb.standing == view::STAND_STOPPED,
             "open-quote × calc's base {mb:?}, want stopped, and opened"
@@ -2007,7 +2007,9 @@ fn test_view_no_probe_skipped() {
             }
             for h in hypercases_of(&m, archive, &id.to_string()) {
                 assert!(
-                    h.members[0].standing == view::STAND_CASE && h.failed == 1 && h.na == 0,
+                    h.members[0].as_ref().is_some_and(|mb| mb.standing == view::STAND_CASE)
+                        && h.failed == 1
+                        && h.na == 0,
                     "its hypercase {h:?}, want a case the run fails"
                 );
             }

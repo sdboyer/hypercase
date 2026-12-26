@@ -319,8 +319,10 @@ pub struct Hypercase {
     /// and records no path from it.
     pub paths: Option<Vec<Path>>,
     /// Each variant's standing in the hypercase, in the order of the
-    /// input's variants, under the test's one variant.
-    pub members: Vec<Member>,
+    /// input's variants, under the test's one variant: `None` for a variant
+    /// another language's perturbation makes, or would make, which no test
+    /// of the test's language runs on.
+    pub members: Vec<Option<Member>>,
     /// How many members are cases.
     pub cases: usize,
     /// How many members the probe skipped.
@@ -333,18 +335,18 @@ pub struct Hypercase {
     /// How many cases are known gaps.
     pub gaps: usize,
     /// Where the test reaches the input and the hypercase has no case, the
-    /// standing every variant that exists has, when they all have the same
-    /// standing and reason, which a page words the hypercase by; otherwise
-    /// empty.
+    /// standing every member of a variant that exists has, when they all
+    /// have the same standing and reason, which a page words the hypercase
+    /// by; otherwise empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub standing: String,
     /// The reason that goes with `standing`, as `standing` says.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reason: String,
     /// The hypercase's merge key, as [`Member::key`] is a member's: where
-    /// it has no case, the key every variant that exists has, when they all
-    /// have the same one; otherwise empty. So a hypercase whose variants a
-    /// page opens has none, though it may have a standing.
+    /// it has no case, the key every member of a variant that exists has,
+    /// when they all have the same one; otherwise empty. So a hypercase
+    /// whose variants a page opens has none, though it may have a standing.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub key: String,
     /// The hypercase's axes that have more than one member, in the order
@@ -520,11 +522,11 @@ impl Matrix {
         for rg in &mut self.rows {
             for input in &mut rg.inputs {
                 let mut of = BTreeSet::new();
-                let variants = input.variants.len();
                 for (hi, h) in input.hypercases.iter_mut().enumerate() {
                     let (g, t) = tests[hi];
+                    let members = h.members.iter().flatten().count();
                     let extent = |ax: &str| match ax {
-                        AXIS_VARIANTS => variants,
+                        AXIS_VARIANTS => members,
                         AXIS_PATHS => rg.reach[g].paths.as_ref().map_or(0, Vec::len),
                         _ => test_groups[g].tests[t].variants.len(),
                     };
@@ -769,18 +771,19 @@ fn reach(
                 continue;
             }
             // A registry's path names only converters it lists, each a test
-            // of the model, in the path's test's language.
+            // of the model, in the path's test's language: the registry's
+            // check refuses any other.
             let converters: Vec<String> = p
                 .converters
                 .iter()
                 .map(|l| {
-                    decls
-                        .get(l.as_str())
-                        .copied()
-                        .unwrap_or(none)
-                        .id
-                        .name()
-                        .to_owned()
+                    let c = decls.get(l.as_str()).unwrap_or_else(|| {
+                        panic!(
+                            "view: {t}'s path from {} names {l}, which is no test of the model",
+                            p.corpus
+                        )
+                    });
+                    c.id.name().to_owned()
                 })
                 .collect();
             if !paths.contains(&converters) {
@@ -1038,6 +1041,10 @@ fn new_hypercase(
             .collect();
         h.paths = (!paths.is_empty() || !over).then_some(paths);
     }
+    // A perturbation's variant is its language's: no test of another
+    // language runs on it, and the archive's grammar refuses a case or a gap
+    // of one there.
+    let own = |v: &Variant| v.kind != PERTURBATION_VARIANT || v.lang == decl.id.lang();
     // Under a test that doesn't run over the corpus, only an input whose
     // own archive has a case or a gap of it reaches it.
     let mut reached = corpus.tests.iter().any(|t| t == test);
@@ -1051,20 +1058,32 @@ fn new_hypercase(
             h.unreached = BY_TYPE.to_owned();
             h.key = merge_key(&[STAND_UNREACHED, BY_TYPE, &corpus.r#type]);
         }
-        for _ in &input.variants {
-            h.members.push(Member {
+        for v in &input.variants {
+            h.members.push(own(v).then(|| Member {
                 standing: STAND_UNREACHED.to_owned(),
                 key: h.key.clone(),
                 ..Member::default()
-            });
+            }));
         }
         return h;
     }
-    let mut keys: BTreeSet<String> = BTreeSet::new(); // the keys of the variants that exist
+    let mut keys: BTreeSet<String> = BTreeSet::new(); // the keys of the members of variants that exist
     let mut whys: BTreeSet<(String, String)> = BTreeSet::new(); // and their standings and reasons
     let mut exist = 0;
     let archive = input.archive.as_str();
     for (i, v) in input.variants.iter().enumerate() {
+        if !own(v) {
+            if let Some(r) = vrows[i] {
+                // The archive's grammar refuses it.
+                assert!(
+                    case_at(r, test).is_none(),
+                    "view: {} has a case of {test}, a test of another language",
+                    r.input
+                );
+            }
+            h.members.push(None);
+            continue;
+        }
         let Some(r) = vrows[i] else {
             let mb = if let Some(d) = &v.declined {
                 Member {
@@ -1086,7 +1105,7 @@ fn new_hypercase(
                     ..Member::default()
                 }
             };
-            h.members.push(mb);
+            h.members.push(Some(mb));
             continue;
         };
         exist += 1;
@@ -1139,7 +1158,7 @@ fn new_hypercase(
         };
         keys.insert(mb.key.clone());
         whys.insert((mb.standing.clone(), mb.reason.clone()));
-        h.members.push(mb);
+        h.members.push(Some(mb));
     }
     if h.cases == 0 && exist > 0 && keys.len() == 1 {
         h.key = keys.into_iter().next().expect("one key");

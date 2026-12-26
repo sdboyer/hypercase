@@ -1302,30 +1302,36 @@ pub(super) fn no_variant(s: &str) -> bool {
 }
 
 /// A variant's standing in one side's hypercase, and its case there, where
-/// it has one. Go: standingOf.
+/// it has one: [`STAND_NONE`] where the hypercase has no member of it, as of
+/// another language's perturbation's variant. Go: standingOf.
 fn standing_of<'a>(s: Side<'a>, variant: &str, test: &str) -> (&'a str, Option<&'a Case>) {
     let (Some(input), Some(h)) = (s.input, s.h) else {
         return (STAND_NONE, None);
     };
-    let Some(i) = variant_of(input, variant) else {
+    let Some(mb) = variant_of(input, variant).and_then(|i| h.members[i].as_ref()) else {
         return (STAND_NONE, None);
     };
-    let standing = h.members[i].standing.as_str();
+    let standing = mb.standing.as_str();
     match s.rows.get(variant) {
         Some(row) if !no_variant(standing) => (standing, case_at(row, test)),
         _ => (standing, None),
     }
 }
 
-/// The member of a variant in one side's hypercase, which has the variant.
-/// Go: `s.h.Members[variantOf(s.input, variant)]`.
+/// The member of a variant in one side's hypercase, which has the variant
+/// and a member of it. Go: `s.h.Members[variantOf(s.input, variant)]`.
 fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
     let (Some(input), Some(h)) = (s.input, s.h) else {
         panic!("no hypercase has {variant}");
     };
     let i = variant_of(input, variant)
         .unwrap_or_else(|| panic!("{} has no variant {variant}", input.archive));
-    &h.members[i]
+    h.members[i].as_ref().unwrap_or_else(|| {
+        panic!(
+            "{}'s hypercase of {} has no member of {variant}",
+            input.archive, h.test
+        )
+    })
 }
 
 /// What changed of one variant of a hypercase, by its address `id`, or

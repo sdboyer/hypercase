@@ -453,6 +453,108 @@ func TestNewMatrixLanguages(t *testing.T) {
 	}
 }
 
+// TestNewMatrixOwnVariants: a test has no member on a variant another
+// language's perturbation makes, or would make, as its language runs no
+// case of it: Rust's format has none on divide's looped, renamed and spill
+// variants, Go's. So its hypercase's standing, key and axes are of its own
+// members alone: divide's under Rust's format, whose base and broken
+// variant stopped at parse, stopped there, and empty's, of one member,
+// expands nothing. The to-do lists list no Rust test with no outcome on a
+// Go variant, and where Go's looped makes a variant it declined at the
+// base, Rust's tests changed nowhere.
+func TestNewMatrixOwnVariants(t *testing.T) {
+	m := sheets()
+	m.Corpora[2].Rows[0].Cases[3] = goCase(Case{Test: "format", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
+	inRust(m, "format", "parse")
+	mx := NewMatrix(m)
+	path := []Path{{Corpus: "sheet", Converters: []string{"parse/rust"}}}
+	stopped := func(archive string) *Member {
+		return &Member{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", archive)}
+	}
+	for _, tt := range []struct {
+		archive string
+		want    Hypercase
+	}{
+		{divideA, Hypercase{Test: "format/rust", Expands: []string{AxisVariants}, Paths: path,
+			Members:  []*Member{stopped(divideA), stopped(divideA), nil, nil, nil},
+			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}},
+		{emptyA, Hypercase{Test: "format/rust", Expands: []string{}, Paths: path,
+			Members:  []*Member{stopped(emptyA), nil, nil, nil},
+			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
+	} {
+		if got := hypercase(t, mx, tt.archive, "format/rust"); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s × format/rust:\n got %+v\nwant %+v", tt.archive, got, tt.want)
+		}
+	}
+	// The JSON writes no member as null, as Rust's does.
+	data, err := json.Marshal(hypercase(t, mx, emptyA, "format/rust"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","converters":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
+		t.Errorf("empty × format/rust's JSON\n got %s\nwant %s", data, want)
+	}
+	m.Matrix = mx
+	m.AddStages()
+	for _, l := range todoOf(m).Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if l.Kind == TodoNoOutcome && strings.HasSuffix(c.Test, "/rust") {
+					t.Errorf("the to-do lists list %s × %s with no outcome", c.Input, c.Test)
+				}
+			}
+		}
+	}
+	base, head := sheets(), sheets()
+	inRust(base, "format", "parse")
+	inRust(head, "format", "parse")
+	base.Corpora[2].Rows = slices.Delete(base.Corpora[2].Rows, 2, 3)
+	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "A1 already refers to itself\n"})
+	ch := Compare(base, head, ranked(KindAppeared, "sheet/divide/perturbation/looped/go", "parse", "resolve", "calc", "format", "evaluate"))
+	var changed []string
+	for _, h := range ch.Hypercases {
+		changed = append(changed, h.Test)
+	}
+	slices.Sort(changed)
+	if want := goNames("calc", "evaluate", "format", "parse", "resolve"); !slices.Equal(changed, want) {
+		t.Errorf("where Go's looped makes divide's variant, the hypercases that changed are %q, want %q", changed, want)
+	}
+}
+
+// TestNewMatrixRefuses: NewMatrix panics on a model the loader never
+// builds, rather than show it otherwise: one with a case of a Rust test on
+// Go's looped's variant, whose sections and gap line the archive's grammar
+// refuses (archive's TestVariantProblems and TestBaseGapsWithPerturbations),
+// and one whose test's path names a converter that is no test of the model,
+// which a registry's check refuses (registry's TestParse).
+func TestNewMatrixRefuses(t *testing.T) {
+	for _, tt := range []struct {
+		what string
+		edit func(m *Model)
+		want string
+	}{
+		{"a Rust test's case on Go's variant", func(m *Model) {
+			inRust(m, "format", "parse")
+			looped := &m.Corpora[2].Rows[2]
+			looped.Cases = append(looped.Cases, Case{Test: "format/rust", TestID: archive.NewTestID("format", "rust"), Present: true, Outcome: "passed", State: "passed"})
+		}, "view: sheet/divide/perturbation/looped/go has a case of format/rust, a test of another language"},
+		{"a path through no test", func(m *Model) {
+			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Converters = []string{"reparse/go"}
+		}, "view: format/go's path from sheet names reparse/go, which is no test of the model"},
+	} {
+		func() {
+			defer func() {
+				if got := recover(); got != tt.want {
+					t.Errorf("%s: NewMatrix panics with %v, want %q", tt.what, got, tt.want)
+				}
+			}()
+			m := sheets()
+			tt.edit(m)
+			NewMatrix(m)
+		}()
+	}
+}
+
 // TestNewMatrixTwoPaths: the path axis's extent is what the tests record,
 // not one by assumption: two corpora of one type whose paths to a test
 // differ give the pair two paths.
@@ -689,16 +791,16 @@ func TestNewMatrixVariants(t *testing.T) {
 func TestNewMatrixHypercases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed = "A1048576 is on the last row, so it can't move down"
-	declinedAt := func(archive string) []Member {
-		return []Member{
+	declinedAt := func(archive string) []*Member {
+		return []*Member{
 			{Standing: StandDeclined, Reason: renamed, Key: mergeKey(StandDeclined, renamed, archive)},
 			{Standing: StandMissing, Key: mergeKey(StandMissing, archive)},
 		}
 	}
-	unreached := func(why, about string, n int) []Member {
-		var ms []Member
+	unreached := func(why, about string, n int) []*Member {
+		var ms []*Member
 		for range n {
-			ms = append(ms, Member{Standing: StandUnreached, Key: mergeKey(StandUnreached, why, about)})
+			ms = append(ms, &Member{Standing: StandUnreached, Key: mergeKey(StandUnreached, why, about)})
 		}
 		return ms
 	}
@@ -711,29 +813,29 @@ func TestNewMatrixHypercases(t *testing.T) {
 		want          Hypercase
 	}{
 		{divideA, "format/go", Hypercase{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
-			Members: append([]Member{
+			Members: append([]*Member{
 				{Standing: StandNA, Reason: "no formulas", Opens: true},
 				{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)},
 				{Standing: StandCase, Opens: true},
 			}, declinedAt(divideA)...),
 			Cases: 1, NA: 1, Mark: MarkPassed}},
 		{divideA, "resolve/go", Hypercase{Test: "resolve/go", Expands: vs, Paths: sheetPath("parse/go"), Cases: 2, Mark: MarkGap, Gaps: 1,
-			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
+			Members: append([]*Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
 		{divideA, "import/go", Hypercase{Test: "import/go", Expands: vs, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
 		{loopA, "calc/go", Hypercase{Test: "calc/go", Expands: vs, Paths: sheetPath(),
-			Members: []Member{{Standing: StandCase, Opens: true},
+			Members: []*Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkFailed, Failed: 1}},
 		{loopA, "format/go", Hypercase{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
-			Members: []Member{{Standing: StandCase, Opens: true},
+			Members: []*Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkFailed, Failed: 1}},
 		{emptyA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: vs, Paths: sheetPath("resolve/go", "parse/go"),
-			Members: []Member{{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)},
+			Members: []*Member{{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
@@ -741,7 +843,7 @@ func TestNewMatrixHypercases(t *testing.T) {
 		{pricesA, "format/go", Hypercase{Test: "format/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count/go", Hypercase{Test: "count/go", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
 		{wideA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Converters: []string{"gridparse/go"}}},
-			Members:  []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
+			Members:  []*Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
 			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 	} {
@@ -901,7 +1003,7 @@ func TestNewMatrixUntypedTest(t *testing.T) {
 	model.Tests = append(model.Tests, goTest(Test{Name: "orphan", Corpora: []string{"sheet"}}))
 	model.Corpora[2].Tests = append(model.Corpora[2].Tests, goName("orphan"))
 	m := NewMatrix(model)
-	want := Hypercase{Test: "orphan/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
+	want := Hypercase{Test: "orphan/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		Key: mergeKey(StandUnreached, NotRun, "csv")}
 	if got := hypercase(t, m, pricesA, "orphan/go"); !reflect.DeepEqual(got, want) {
 		t.Errorf("prices × orphan:\n got %+v\nwant %+v", got, want)
@@ -979,7 +1081,7 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 			t.Errorf("%s doesn't reach %s by type", g.Type, registry.RawInput)
 		}
 	}
-	want := Hypercase{Test: "lint/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
+	want := Hypercase{Test: "lint/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
 		Key: mergeKey(StandUnreached, NotRun, "grid")}
 	if got := hypercase(t, m, wideA, "lint/go"); !reflect.DeepEqual(got, want) {
 		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)

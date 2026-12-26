@@ -1042,7 +1042,11 @@ impl Model {
                 let c = input.variants[v].input.as_str();
                 let &kase = cases.get(&(c, t))?;
                 let ch = changed.contains(&(input.archive.as_str(), t, c));
-                (input.hypercases[test_at[t]].members[v].opens || ch).then_some((kase, ch))
+                let opens = input.hypercases[test_at[t]].members[v]
+                    .as_ref()
+                    .expect("a member of a variant with a case")
+                    .opens;
+                (opens || ch).then_some((kase, ch))
             };
             let mut opened = vec![vec![None; tests.len()]; rows.len()];
             let mut reached = vec![vec![String::new(); tests.len()]; rows.len()];

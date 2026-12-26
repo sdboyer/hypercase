@@ -3603,16 +3603,15 @@ func TestTestLanguages(t *testing.T) {
 	}
 }
 
-// TestTestLanguagesOneCase: an entry drawn once acts as its first
-// language's does, so where each language's hypercase of an input is its
-// one case, a click on the entry opens that language's case, as a click on
-// a hypercase of one language's one case does. In a split entry, each
-// line's language opens that language's one case. Here langsToy has no
-// perturbation, so each hypercase is the input's one case. In a second
-// repository only Go's perturbation is taken out, so Go's hypercase of
-// prices under parse has two members, its case and Rust's variant, on
-// which Go's parse has no outcome, and Go's line still opens its one case,
-// while Rust's, of two cases, opens none.
+// TestTestLanguagesOneCase: an entry drawn once acts as its first language's
+// does, so where each language's hypercase of an input is its one case, a click
+// on the entry opens that language's case, as a click on a hypercase of one
+// language's one case does. In a split entry, each line's language opens that
+// language's one case. Here langsToy has no perturbation, so each hypercase is
+// the input's one case. In a second repository only Go's perturbation is taken
+// out, so Go's hypercase of prices under parse has one member, its case, as
+// Go's parse runs on none of Rust's variants, and Go's line opens it, while
+// Rust's, of two cases, opens none.
 func TestTestLanguagesOneCase(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -4070,11 +4069,120 @@ func TestTestLanguagesSince(t *testing.T) {
 	withoutLang(t, g, rust)
 	page, _ = serveAt(t, g, langsAt, "HEAD")
 	x.load(page)
-	if got, want := x.sides(langsPrices, 0, "evaluate")[1], "rust −2~"; got != want {
+	if got, want := x.sides(langsPrices, 0, "evaluate")[1], "rust −2"; got != want {
 		t.Errorf("where rust leaves, evaluate's entry of prices has the line %q, want %q", got, want)
 	}
 	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend li')].filter(li => li.querySelector('.key .fw.lang')).map(li => li.textContent)`),
 		[]string{"go a line of each of a test’s languages, as go and rust, where their cases of the input differ or a gap marks one; where they agree, the entry shows once"}; !slices.Equal(got, want) {
 		t.Errorf("where rust leaves, the legend says of the languages' lines %q, want %q", got, want)
+	}
+}
+
+// TestTestLanguagesOtherVariants: a test has no member on a variant
+// another language's perturbation makes, as no test runs on another
+// language's variant, so the variant's change is none of the test's, and
+// the to-do lists list no case of it. Here zig, whose update hasn't
+// written its sections, joins langsToy's tests at the head, so its
+// looped's variant of prices is missing: Go's and Rust's evaluate changed
+// nowhere, and their lines of prices show no change, while zig's line
+// shows zig's own: prices's base, on which zig's evaluate has no outcome.
+func TestTestLanguagesOtherVariants(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("go and rust")
+	withUnwritten(t, g)
+	page, m := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(page)
+	if got, want := x.sides(langsPrices, 0, "evaluate"), []string{"go 2=", "rust 2=", "zig ~"}; !slices.Equal(got, want) {
+		t.Errorf("evaluate's entry of prices has the lines %q, want %q", got, want)
+	}
+	langOf := map[string]string{} // each perturbation's variant's language, by its input
+	for _, rg := range m.Matrix.Rows {
+		for _, in := range rg.Inputs {
+			for _, v := range in.Variants {
+				if v.Kind == view.PerturbationVariant {
+					langOf[v.Input] = v.Lang
+				}
+			}
+		}
+	}
+	for _, l := range m.Todo.Lists {
+		for _, tg := range l.Groups {
+			for _, c := range tg.Cases {
+				if vl, ok := langOf[c.Input]; ok && c.Test != "" && !strings.HasSuffix(c.Test, "/"+vl) {
+					t.Errorf("the to-do list %s lists %s × %s", l.Kind, c.Input, c.Test)
+				}
+			}
+		}
+	}
+}
+
+// TestTestLanguagesLineSwitch: a split entry's line's language opens its
+// language's case as a click on the entry would, by the click switch, were that
+// language the entry's only one. Here Go's looped declines prices, so Go's
+// parse has prices's one case and a variant that declined: under drill its
+// line's language opens that case, as a click on a hypercase of one case among
+// variants that made none does, and under expand, where the hypercase expands
+// its variants, it opens none. In a second repository Go's parse has no outcome
+// on its looped's variant of prices, so under drill too its line's language
+// opens none, as a click lists the members.
+func TestTestLanguagesLineSwitch(t *testing.T) {
+	t.Parallel()
+	ofGoLooped := func(name string) bool {
+		m, err := archive.ParseMember(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Input() == archive.PerturbationID("looped", lang.Go)
+	}
+	ctx := tab(t)
+	x := grid{t, ctx}
+	// labels are the tags of the languages of parse's entry of prices,
+	// each with the case it opens, if it opens one.
+	labels := func() []string {
+		return eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : ''))`)
+	}
+
+	g := langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p != langsPrices {
+			return
+		}
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool { return ofGoLooped(sec.Name) })
+		a.Sections = append(a.Sections, archive.Section{Name: archive.PerturbationID("looped", lang.Go).Section(archive.Declined).String(), Data: []byte("the sheet has no formula to loop\n")})
+	}, func(line string) bool { return !strings.HasPrefix(line, "sheet/prices/perturbation/looped/go") })
+	page, _ := serveAt(t, g, langsAt, "")
+	for _, tt := range []struct {
+		click string
+		want  []string
+	}{
+		{"drill", []string{"BUTTON " + goTest("parse"), "SPAN"}},
+		{"expand", []string{"SPAN", "SPAN"}},
+	} {
+		x.load(withMatrix(page, map[string]any{"click": tt.click}))
+		if got := labels(); !slices.Equal(got, tt.want) {
+			t.Errorf("with Go's looped declined, under %s, the languages of parse's entry of prices are %q, want %q", tt.click, got, tt.want)
+		}
+	}
+
+	g = langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p != langsPrices {
+			return
+		}
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ofGoLooped(sec.Name) && m.Test() == archive.NewTestID("parse", lang.Go)
+		})
+	}, func(string) bool { return true })
+	page, _ = serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"click": "drill"}))
+	if got, want := labels(), []string{"SPAN", "SPAN"}; !slices.Equal(got, want) {
+		t.Errorf("with no outcome of Go's parse on Go's looped variant, under drill, the languages of parse's entry of prices are %q, want %q", got, want)
 	}
 }

@@ -12,7 +12,8 @@ use super::super::{
     MARK_GAP, MARK_PASSED, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
     Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
     STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
-    Segment, Stated, Test, TestLang, Text, Type, Variant, compare, new_matrix, plain_text,
+    Segment, Stated, TODO_NO_OUTCOME, Test, TestLang, Text, Type, Variant, compare, new_matrix,
+    plain_text,
 };
 use super::merge_key;
 use crate::archive::{CaseId, InputId, TestId, parse_case_id};
@@ -940,7 +941,7 @@ fn test_new_matrix_languages() {
     );
     let h = hypercase(&mx, DIVIDE_A, "format/rust");
     assert!(
-        h.unreached.is_empty() && h.na == 1 && h.members[1].standing == STAND_STOPPED,
+        h.unreached.is_empty() && h.na == 1 && nth_member(&h, 1).standing == STAND_STOPPED,
         "divide × format/rust: {h:?}, want reached, the base skipped and the hand-written variant stopped, as Go's"
     );
     let g = mx
@@ -962,6 +963,148 @@ fn test_new_matrix_languages() {
         ],
         "Sheet's paths to each test group"
     );
+}
+
+/// Go: TestNewMatrixOwnVariants. A test has no member on a variant another
+/// language's perturbation makes, or would make, as its language runs no
+/// case of it: Rust's format has none on divide's looped, renamed and spill
+/// variants, Go's. So its hypercase's standing, key and axes are of its own
+/// members alone: divide's under Rust's format, whose base and broken
+/// variant stopped at parse, stopped there, and empty's, of one member,
+/// expands nothing. The to-do lists list no Rust test with no outcome on a
+/// Go variant, and where Go's looped makes a variant it declined at the
+/// base, Rust's tests changed nowhere.
+#[test]
+fn test_new_matrix_own_variants() {
+    let mut m = sheets();
+    m.corpora[2].rows[0].cases[3] = kase("format", "stopped", "parse");
+    in_rust(&mut m, &["format", "parse"]);
+    let mx = new_matrix(&m);
+    let stopped = |archive: &str| {
+        member(
+            STAND_STOPPED,
+            "parse",
+            merge_key(&[STAND_STOPPED, "parse", archive]),
+        )
+    };
+    let want = |archive: &str, expands: &[&str], members: Vec<Option<Member>>| Hypercase {
+        test: "format/rust".to_owned(),
+        expands: strs(expands),
+        paths: Some(vec![path("sheet", &["parse/rust"])]),
+        members,
+        standing: STAND_STOPPED.to_owned(),
+        reason: "parse".to_owned(),
+        key: merge_key(&[STAND_STOPPED, "parse", archive]),
+        ..Hypercase::default()
+    };
+    for (archive, want) in [
+        (
+            DIVIDE_A,
+            want(
+                DIVIDE_A,
+                &[AXIS_VARIANTS],
+                vec![stopped(DIVIDE_A), stopped(DIVIDE_A), None, None, None],
+            ),
+        ),
+        (
+            EMPTY_A,
+            want(EMPTY_A, &[], vec![stopped(EMPTY_A), None, None, None]),
+        ),
+    ] {
+        assert_eq!(
+            hypercase(&mx, archive, "format/rust"),
+            want,
+            "{archive} × format/rust"
+        );
+    }
+    // The JSON writes no member as null, as Go's does.
+    let data = json::marshal(&hypercase(&mx, EMPTY_A, "format/rust")).expect("a hypercase encodes");
+    assert_eq!(
+        String::from_utf8(data).expect("JSON is UTF-8"),
+        r#"{"test":"format/rust","paths":[{"corpus":"sheet","converters":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
+        "empty × format/rust's JSON"
+    );
+    m.matrix = Some(mx);
+    m.add_stages();
+    m.navigate();
+    m.add_todo();
+    for l in &m
+        .todo
+        .expect("add_todo gives the model its to-do lists")
+        .lists
+    {
+        for c in l.groups.iter().flat_map(|g| &g.cases) {
+            assert!(
+                l.kind != TODO_NO_OUTCOME || !c.test.ends_with("/rust"),
+                "the to-do lists list {} × {} with no outcome",
+                c.input,
+                c.test
+            );
+        }
+    }
+    let (mut base, mut head) = (sheets(), sheets());
+    in_rust(&mut base, &["format", "parse"]);
+    in_rust(&mut head, &["format", "parse"]);
+    base.corpora[2].rows.remove(2);
+    base.archives[0].sections.push(section(
+        "perturbation/looped/go/declined",
+        "A1 already refers to itself\n",
+    ));
+    let ch = compare(
+        &base,
+        &head,
+        &ranked(
+            KIND_APPEARED,
+            "sheet/divide/perturbation/looped/go",
+            &["parse", "resolve", "calc", "format", "evaluate"],
+        ),
+    );
+    let mut changed: Vec<&str> = ch.hypercases.iter().map(|h| h.test.as_str()).collect();
+    changed.sort();
+    assert_eq!(
+        changed,
+        [
+            "calc/go",
+            "evaluate/go",
+            "format/go",
+            "parse/go",
+            "resolve/go"
+        ],
+        "where Go's looped makes divide's variant, the hypercases that changed"
+    );
+}
+
+/// Go: TestNewMatrixRefuses, of a model with a case of a Rust test on Go's
+/// looped's variant, whose sections and gap line the archive's grammar
+/// refuses (archive's test_variant_problems and
+/// test_base_gaps_with_perturbations).
+#[test]
+#[should_panic(
+    expected = "view: sheet/divide/perturbation/looped/go has a case of format/rust, a test of another language"
+)]
+fn test_new_matrix_refuses_case_of_another_language() {
+    let mut m = sheets();
+    in_rust(&mut m, &["format", "parse"]);
+    m.corpora[2].rows[2].cases.push(Case {
+        test: "format/rust".to_owned(),
+        test_id: TestId::new("format", "rust"),
+        ..kase("format", "passed", "")
+    });
+    new_matrix(&m);
+}
+
+/// Go: TestNewMatrixRefuses, of a model whose test's path names a converter
+/// that is no test of the model, which a registry's check refuses
+/// (registry's test_parse).
+#[test]
+#[should_panic(
+    expected = "view: format/go's path from sheet names reparse/go, which is no test of the model"
+)]
+fn test_new_matrix_refuses_path_through_no_test() {
+    let mut m = sheets();
+    test_of(&mut m, "format").paths.as_mut().expect("its paths")[0].converters =
+        strs(&["reparse/go"]);
+    new_matrix(&m);
 }
 
 /// sheets, with a second corpus of Sheet, sheet2, whose path to format
@@ -1378,23 +1521,28 @@ fn test_new_matrix_variants() {
 
 /// A member of a standing, its reason and its key, which a page doesn't
 /// open.
-fn member(standing: &str, reason: &str, key: String) -> Member {
-    Member {
+fn member(standing: &str, reason: &str, key: String) -> Option<Member> {
+    Some(Member {
         standing: standing.to_owned(),
         reason: reason.to_owned(),
         key,
         opens: false,
-    }
+    })
 }
 
 /// A member a page opens, of a standing and its reason.
-fn opens(standing: &str, reason: &str) -> Member {
-    Member {
+fn opens(standing: &str, reason: &str) -> Option<Member> {
+    Some(Member {
         standing: standing.to_owned(),
         reason: reason.to_owned(),
         key: String::new(),
         opens: true,
-    }
+    })
+}
+
+/// A hypercase's member of its input's ith variant, which it has.
+fn nth_member(h: &Hypercase, i: usize) -> &Member {
+    h.members[i].as_ref().expect("a member of the variant")
 }
 
 /// Go: TestNewMatrixHypercases. Each hypercase has a member for each
@@ -2606,7 +2754,7 @@ fn test_new_matrix_no_probe_skipped() {
     let c = case_of(&mut model.corpora[2].rows[0], "parse");
     (c.state, c.detail, c.fails) = ("skipped".to_owned(), "no formulas".to_owned(), true);
     let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
-    let m = &h.members[0];
+    let m = nth_member(&h, 0);
     assert!(
         m.standing == STAND_CASE && m.opens && h.na == 0 && h.failed == 1 && h.mark == MARK_FAILED,
         "divide × parse, its base skipped under a converter: {h:?}, want a case the run fails"
@@ -2616,7 +2764,7 @@ fn test_new_matrix_no_probe_skipped() {
     (c.state, c.detail) = ("skipped".to_owned(), "no formulas".to_owned());
     let h = hypercase(&new_matrix(&model), DIVIDE_A, "calc/go");
     assert!(
-        h.members[0].standing == STAND_NA && h.na == 1,
+        nth_member(&h, 0).standing == STAND_NA && h.na == 1,
         "divide × calc, its base skipped under a suite whose registry records no probe: {h:?}, want n/a"
     );
 }
@@ -2673,8 +2821,8 @@ fn test_new_matrix_stray_gap() {
     let h = hypercase(&mx, DIVIDE_A, "import/go");
     assert!(
         h.unreached.is_empty()
-            && h.members[0].standing == STAND_NO_OUTCOME
-            && h.members[0].reason == "import should read a sheet too (#7)",
+            && nth_member(&h, 0).standing == STAND_NO_OUTCOME
+            && nth_member(&h, 0).reason == "import should read a sheet too (#7)",
         "divide × import: {h:?}, want reached, its base with no outcome and the known gap"
     );
     for a in [LOOP_A, EMPTY_A] {
@@ -2703,7 +2851,7 @@ fn test_new_matrix_stray_gap() {
     let h = hypercase(&mx, DIVIDE_A, "evalute/go");
     assert!(
         h.unreached.is_empty()
-            && h.members[0].standing == STAND_NO_OUTCOME
+            && nth_member(&h, 0).standing == STAND_NO_OUTCOME
             && h.paths == Some(vec![]),
         "divide × evalute: {h:?}, want reached, its base with no outcome, and no path"
     );
@@ -2758,13 +2906,15 @@ fn test_new_matrix_opens() {
         ("resolve/go", 1, true),
         ("calc/go", 0, true),
     ] {
-        let m = &hypercase(&mx, DIVIDE_A, test).members[i];
+        let h = hypercase(&mx, DIVIDE_A, test);
+        let m = nth_member(&h, i);
         assert!(
             m.opens == want && (m.opens == m.key.is_empty()),
             "divide × {test}, variant {i}: {m:?}, want opens {want}, with a key only where it doesn't"
         );
     }
-    let m = &hypercase(&mx, LOOP_A, "evaluate/go").members[0];
+    let h = hypercase(&mx, LOOP_A, "evaluate/go");
+    let m = nth_member(&h, 0);
     assert!(
         m.standing == STAND_STOPPED && !m.opens && !m.key.is_empty(),
         "loop × evaluate's base: {m:?}, want stopped, with a key"
@@ -2773,7 +2923,7 @@ fn test_new_matrix_opens() {
     // standing they share, if they share one.
     let h = hypercase(&mx, EMPTY_A, "evaluate/go");
     assert!(
-        h.members[0].opens
+        nth_member(&h, 0).opens
             && h.key.is_empty()
             && h.standing == STAND_STOPPED
             && h.reason == "parse",
@@ -2807,7 +2957,7 @@ fn test_new_matrix_unrecorded_key() {
     model.corpora[2].perturbations[1].owner = String::new();
     model.corpora[2].perturbations[2].owner = String::new();
     let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
-    let (renamed, spill) = (&h.members[3], &h.members[4]);
+    let (renamed, spill) = (nth_member(&h, 3), nth_member(&h, 4));
     assert!(
         renamed.standing == STAND_UNRECORDED
             && spill.standing == STAND_UNRECORDED
@@ -2824,7 +2974,7 @@ fn test_new_matrix_partial_paths() {
     let mut model = sheets();
     let resolve = test_of(&mut model, "resolve");
     resolve.corpora = strs(&["csv", "sheet"]);
-    resolve.paths = Some(vec![path("csv", &["parse", "import"])]);
+    resolve.paths = Some(vec![path("csv", &["parse/go", "import/go"])]);
     model.corpora[0].tests.push(go_name("resolve"));
     let mx = new_matrix(&model);
     let parsed = mx

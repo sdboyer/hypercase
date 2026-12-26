@@ -279,7 +279,9 @@ impl Model {
                             }
                         }
                         for (ti, test) in mx.tests.iter().enumerate() {
-                            let mb = &input.hypercases[ti].members[vi];
+                            let Some(mb) = &input.hypercases[ti].members[vi] else {
+                                continue;
+                            };
                             let row = t.rows.get(v.input.as_str()).copied();
                             let kase = row.and_then(|r| case_at(r, test));
                             let mut tc = t.new_case(input, vi, test, mb);

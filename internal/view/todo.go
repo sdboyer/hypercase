@@ -206,9 +206,12 @@ func (m *Model) AddTodo() {
 				}
 				for ti, test := range m.Matrix.Tests {
 					mb := in.Hypercases[ti].Members[vi]
+					if mb == nil {
+						continue
+					}
 					row, hasRow := t.rows[v.Input]
 					kase, hasCase := caseAt(row, test)
-					tc := t.newCase(&in, vi, test, mb)
+					tc := t.newCase(&in, vi, test, *mb)
 					switch {
 					case mb.Standing == StandUnreached:
 					case mb.Standing == StandNoOutcome:

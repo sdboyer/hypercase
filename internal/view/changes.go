@@ -1031,13 +1031,14 @@ func variantOf(in *Input, c string) int {
 }
 
 // standingOf is a variant's standing in one side's hypercase, and its case
-// there, where it has one.
+// there, where it has one: StandNone where the hypercase has no member of
+// it, as of another language's perturbation's variant.
 func standingOf(s side, variant, test string) (string, *Case) {
 	if s.h == nil {
 		return StandNone, nil
 	}
 	i := variantOf(s.input, variant)
-	if i < 0 {
+	if i < 0 || s.h.Members[i] == nil {
 		return StandNone, nil
 	}
 	standing := s.h.Members[i].Standing

@@ -284,8 +284,10 @@ type Hypercase struct {
 	// it does and records no path from it.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
-	// the input's Variants, under the test's one variant.
-	Members []Member `json:"members"`
+	// the input's Variants, under the test's one variant: nil for a variant
+	// another language's perturbation makes, or would make, which no test of
+	// the test's language runs on.
+	Members []*Member `json:"members"`
 	// Cases and NA count the members that are cases and those the probe
 	// skipped. Mark is MarkFailed, MarkGap or MarkPassed, from the cases,
 	// or "" when there is none. Failed counts the cases the run fails,
@@ -296,15 +298,15 @@ type Hypercase struct {
 	Failed int    `json:"failed"`
 	Gaps   int    `json:"gaps"`
 	// Standing and Reason are, where the test reaches the input and the
-	// hypercase holds no case, the standing and the reason every variant
-	// that exists has, when they all have the same ones, which a page
-	// words the hypercase by; otherwise "".
+	// hypercase has no case, the standing and the reason every member of a
+	// variant that exists has, when they all have the same ones, which a
+	// page words the hypercase by; otherwise "".
 	Standing string `json:"standing,omitempty"`
 	Reason   string `json:"reason,omitempty"`
 	// Key is the hypercase's merge key, as Member.Key is a member's: where
-	// it holds no case, the key every variant that exists has, when they
-	// all have the same one; otherwise "". So a hypercase whose variants
-	// a page opens has none, though it may have a Standing.
+	// it has no case, the key every member of a variant that exists has,
+	// when they all have the same one; otherwise "". So a hypercase whose
+	// variants a page opens has none, though it may have a Standing.
 	Key string `json:"key,omitempty"`
 	// Expands are the hypercase's axes that have more than one member, in
 	// the order AxisVariants, AxisPaths, AxisTestVariants: those a page
@@ -458,8 +460,14 @@ func (mx *Matrix) expand() {
 			of := map[string]bool{}
 			for hi := range in.Hypercases {
 				h, a := &in.Hypercases[hi], tests[hi]
+				members := 0
+				for _, mb := range h.Members {
+					if mb != nil {
+						members++
+					}
+				}
 				extent := map[string]int{
-					AxisVariants:     len(in.Variants),
+					AxisVariants:     members,
 					AxisPaths:        len(rg.Reach[a.g].Paths),
 					AxisTestVariants: len(mx.TestGroups[a.g].Tests[a.t].Variants),
 				}
@@ -666,10 +674,15 @@ func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach
 				continue
 			}
 			// A registry's path names only converters it lists, each a test
-			// of the model, in the path's test's language.
+			// of the model, in the path's test's language: the registry's
+			// check refuses any other.
 			converters := []string{}
 			for _, l := range p.Converters {
-				converters = append(converters, decls[l].ID.Name())
+				c, ok := decls[l]
+				if !ok {
+					panic("view: " + t + "'s path from " + p.Corpus + " names " + l + ", which is no test of the model")
+				}
+				converters = append(converters, c.ID.Name())
 			}
 			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, converters) }) {
 				r.Paths = append(r.Paths, converters)
@@ -820,7 +833,7 @@ func caseAddress(in archive.CaseID, test archive.TestID) string {
 func mergeKey(parts ...string) string { return strings.Join(parts, "\x00") }
 
 func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, decl Test) Hypercase {
-	h := Hypercase{Test: test, Members: []Member{}}
+	h := Hypercase{Test: test, Members: []*Member{}}
 	// A test runs over the corpora its declaration lists. A test no
 	// registry lists runs over none: its corpora are those its cases and
 	// gaps name.
@@ -836,6 +849,10 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 			h.Paths = nil
 		}
 	}
+	// A perturbation's variant is its language's: no test of another
+	// language runs on it, and the archive's grammar refuses a case or a gap
+	// of one there.
+	own := func(v Variant) bool { return v.Kind != PerturbationVariant || v.Lang == decl.ID.Lang() }
 	// Under a test that doesn't run over the corpus, only an input whose
 	// own archive has a case or a gap of it reaches it.
 	reached := slices.Contains(corpus.Tests, test)
@@ -853,24 +870,37 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		if g.consumes[test] != "" && !g.byType(corpus, test) {
 			h.Unreached, h.Key = ByType, mergeKey(StandUnreached, ByType, corpus.Type)
 		}
-		for range in.Variants {
-			h.Members = append(h.Members, Member{Standing: StandUnreached, Key: h.Key})
+		for _, v := range in.Variants {
+			var mb *Member
+			if own(v) {
+				mb = &Member{Standing: StandUnreached, Key: h.Key}
+			}
+			h.Members = append(h.Members, mb)
 		}
 		return h
 	}
-	keys := map[string]bool{}    // the keys of the variants that exist
+	keys := map[string]bool{}    // the keys of the members of variants that exist
 	whys := map[[2]string]bool{} // and their standings and reasons
 	exist := 0
 	for i, v := range in.Variants {
 		r := vrows[i]
-		if r == nil {
+		switch {
+		case !own(v):
+			if r != nil {
+				if _, ok := caseAt(*r, test); ok {
+					panic("view: " + r.Input + " has a case of " + test + ", a test of another language") // the archive's grammar refuses it
+				}
+			}
+			h.Members = append(h.Members, nil)
+			continue
+		case r == nil:
 			switch {
 			case v.Declined != nil:
-				h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
+				h.Members = append(h.Members, &Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
 			case v.Missing:
-				h.Members = append(h.Members, Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
+				h.Members = append(h.Members, &Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
 			default:
-				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, in.Archive)})
+				h.Members = append(h.Members, &Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, in.Archive)})
 			}
 			continue
 		}
@@ -901,7 +931,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		}
 		keys[mb.Key] = true
 		whys[[2]string{mb.Standing, mb.Reason}] = true
-		h.Members = append(h.Members, mb)
+		h.Members = append(h.Members, &mb)
 	}
 	if h.Cases == 0 && exist > 0 && len(keys) == 1 {
 		for k := range keys {
