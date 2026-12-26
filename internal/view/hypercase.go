@@ -14,18 +14,21 @@ import (
 // Down its side are inputs, archives' bases, grouped by their corpus's
 // type, in row groups; across its top are tests, every suite and converter,
 // grouped by the type each consumes, in test groups. Both kinds of group
-// are in converter order, so each chain of converters stays together.
+// are in converter order, so each chain of converters stays together. A
+// test of one name is one test, which each language that has it runs, so a
+// test group's tests of one name are one test of the matrix.
 //
 // Where an input meets a test is a hypercase: the cases the test ran on the
-// input's variants. A hypercase holds only its own cases. Each of its axes
-// is in the matrix with every member: the input's variants, the base
-// included, with the perturbations that declined the base, down the side;
-// the test's variants across the top; and the paths from the input's type
-// to the test's, for each pair of a row group and a test group. A member
-// that is no case of the hypercase stands in it with a reason: stopped,
-// where converting stopped at a converter on the path, skipped by the
-// test's probe, declined, missing, with no variant and no recorded decline,
-// or with no outcome.
+// input's variants, in each language that runs it. A hypercase holds only
+// its own cases. Each of its axes is in the matrix with every member: the
+// input's variants, the base included, with the perturbations that declined
+// the base, down the side; the test's variants across the top; and the
+// paths from the input's type to the test's, for each pair of a row group
+// and a test group. A member that is no case of the hypercase stands in it
+// with a reason: stopped, where converting stopped at a converter on the
+// path, skipped by the test's probe, declined, missing, with no variant and
+// no recorded decline, or with no outcome. Each language's part of a
+// hypercase is a Hypercase of its own, of that language's test.
 type Matrix struct {
 	// Order is every type node in converter order: a topological order of
 	// the converter graph, depth first from each type no converter reaches,
@@ -37,10 +40,12 @@ type Matrix struct {
 	Order []string `json:"order"`
 	// TestGroups are the test groups: one for each type some test consumes,
 	// in converter order, then one whose Type is "" for the tests whose
-	// type the model doesn't know: a test no registry lists.
+	// type the model doesn't know: a test no registry lists, of a name no
+	// registry lists in any language.
 	TestGroups []TestGroup `json:"testGroups"`
-	// Tests are the groups' tests, in their order: every test some corpus
-	// reaches, each once.
+	// Tests are the groups' tests in each of their languages, by Name, in
+	// the order of the groups' tests, then of each one's languages: every
+	// test some corpus reaches, each once.
 	Tests []string `json:"tests"`
 	// Rows are the row groups: one for each corpus type, in converter
 	// order, then one whose Type is "" for the corpora with no type.
@@ -64,23 +69,40 @@ const (
 
 // A TestGroup is the tests that consume one type: its suites, by name, then
 // the converters from it, by where the type each makes is in converter
-// order, then by name.
+// order, then by name. A test's name relates the type it consumes in each
+// of its languages, and registries that can't be related so are refused,
+// so every language's test of a name is in one group, whichever package
+// owns it. A test no registry lists, whose type the model doesn't know, is
+// in the group of the tests of its name that registries list, where they
+// list one, and otherwise in the last group.
 type TestGroup struct {
 	Type  string       `json:"type"`
 	Tests []MatrixTest `json:"tests"`
 }
 
-// A MatrixTest is one test of the matrix, with its variant axis.
+// A MatrixTest is one test of the matrix, a test group's tests of one name,
+// with its variant axis.
 type MatrixTest struct {
+	// Name is the test's name, which its test in each language has, as
+	// evaluate.
 	Name string `json:"name"`
+	// Langs are its test in each language that runs it, by language.
+	Langs []TestLang `json:"langs"`
 	// Variants are the test's variants, by name. No registry or archive
 	// records a mutant, so each test has one: its base, the test itself,
-	// named as the test is.
+	// in each of its languages, named as the test is.
 	Variants []string `json:"variants"`
 	// Expands is AxisTestVariants where some hypercase of the test expands
 	// its variants, and empty otherwise, as for every test while each has
 	// one variant.
 	Expands []string `json:"expands"`
+}
+
+// A TestLang is a test of the matrix in one language: the language, and
+// the test there, by its Name, as evaluate/go.
+type TestLang struct {
+	Lang string `json:"lang"`
+	Test string `json:"test"`
 }
 
 // A RowGroup is the inputs of the corpora of one type.
@@ -104,9 +126,13 @@ type Reach struct {
 	ByType bool `json:"byType"`
 	// Paths are the distinct paths of converters that the test group's
 	// tests record from the row group's corpora, each nearest the tests
-	// first, sorted: none where no test of the group runs over any of the
-	// corpora, and nil where one that does records no path from one it runs
-	// over. A path from a test's own type has no converters.
+	// first, each converter by its name, which it has in every language,
+	// sorted: none where no test of the group runs over any of the corpora,
+	// and nil where one that does records no path from one it runs over. A
+	// path from a test's own type has no converters. A test's path in each
+	// language goes through that language's converters, so the paths of a
+	// test's languages that go through converters of the same names are
+	// one path.
 	Paths [][]string `json:"paths"`
 }
 
@@ -328,10 +354,26 @@ func NewMatrix(m *Model) *Matrix {
 	for i, id := range g.order {
 		at[id] = i
 	}
+	// A test no registry lists, whose type the model doesn't know, stands
+	// as a test of its name some registry lists does, where one does: in
+	// its group, ranked as it is.
+	listed := map[string]Test{}
+	for _, c := range m.Tests {
+		if c.Kind != "" {
+			listed[c.ID.Name()] = c
+		}
+	}
+	as := func(c Test) Test {
+		if l, ok := listed[c.ID.Name()]; ok && c.Kind == "" {
+			return l
+		}
+		return c
+	}
 	byType := map[string][]Test{}
 	for _, c := range m.Tests {
 		if reached[c.Name] {
-			byType[g.consumes[c.Name]] = append(byType[g.consumes[c.Name]], c)
+			id := g.consumes[as(c).Name]
+			byType[id] = append(byType[id], c)
 		}
 	}
 	for _, id := range append(slices.Clone(g.order), "") {
@@ -340,14 +382,20 @@ func NewMatrix(m *Model) *Matrix {
 			continue
 		}
 		slices.SortStableFunc(cs, func(a, b Test) int {
-			if ka, kb := testRank(a, at), testRank(b, at); ka != kb {
+			if ka, kb := testRank(as(a), at), testRank(as(b), at); ka != kb {
 				return ka - kb
 			}
 			return a.ID.Compare(b.ID)
 		})
+		// The tests of one name rank alike, and are by name, then language,
+		// so each name's are next to each other.
 		cg := TestGroup{Type: id, Tests: []MatrixTest{}}
 		for _, c := range cs {
-			cg.Tests = append(cg.Tests, MatrixTest{Name: c.Name, Variants: []string{c.Name}})
+			if n := len(cg.Tests); n == 0 || cg.Tests[n-1].Name != c.ID.Name() {
+				cg.Tests = append(cg.Tests, MatrixTest{Name: c.ID.Name(), Langs: []TestLang{}, Variants: []string{c.ID.Name()}})
+			}
+			mt := &cg.Tests[len(cg.Tests)-1]
+			mt.Langs = append(mt.Langs, TestLang{Lang: c.ID.Lang(), Test: c.Name})
 			mx.Tests = append(mx.Tests, c.Name)
 		}
 		mx.TestGroups = append(mx.TestGroups, cg)
@@ -390,15 +438,17 @@ var axes = []string{AxisVariants, AxisPaths, AxisTestVariants}
 // member, and from them those each input, each test and the matrix expand.
 func (mx *Matrix) expand() {
 	type at struct{ g, t int } // a test's test group, and its place in it
-	var tests []at
+	var tests []at             // a hypercase's test, by its place in Tests
 	for gi, cg := range mx.TestGroups {
-		for ti := range cg.Tests {
-			tests = append(tests, at{gi, ti})
+		for ti, mt := range cg.Tests {
+			for range mt.Langs {
+				tests = append(tests, at{gi, ti})
+			}
 		}
 	}
-	ofTest := make([]map[string]bool, len(tests))
-	for i := range ofTest {
-		ofTest[i] = map[string]bool{}
+	ofTest := map[at]map[string]bool{}
+	for _, a := range tests {
+		ofTest[a] = map[string]bool{}
 	}
 	all := map[string]bool{}
 	for ri := range mx.Rows {
@@ -417,15 +467,15 @@ func (mx *Matrix) expand() {
 				for _, ax := range axes {
 					if extent[ax] > 1 {
 						h.Expands = append(h.Expands, ax)
-						of[ax], ofTest[hi][ax], all[ax] = true, true, true
+						of[ax], ofTest[a][ax], all[ax] = true, true, true
 					}
 				}
 			}
 			in.Expands = inOrder(of, AxisVariants, AxisPaths)
 		}
 	}
-	for i, a := range tests {
-		mx.TestGroups[a.g].Tests[a.t].Expands = inOrder(ofTest[i], AxisTestVariants)
+	for a, set := range ofTest {
+		mx.TestGroups[a.g].Tests[a.t].Expands = inOrder(set, AxisTestVariants)
 	}
 	mx.Expands = inOrder(all, axes...)
 }
@@ -581,19 +631,25 @@ func (g graph) byType(c Corpus, test string) bool {
 
 // reach returns what the corpora of one type reach of a test group.
 func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach {
+	var tests []string // the group's tests in each of their languages
+	for _, mt := range cg.Tests {
+		for _, l := range mt.Langs {
+			tests = append(tests, l.Test)
+		}
+	}
 	r := Reach{}
 	for _, c := range corpora {
-		for _, t := range cg.Tests {
-			r.ByType = r.ByType || g.byType(c, t.Name)
+		for _, t := range tests {
+			r.ByType = r.ByType || g.byType(c, t)
 		}
 	}
 	of := func(name string) bool {
 		return slices.ContainsFunc(corpora, func(c Corpus) bool { return c.Name == name })
 	}
 	r.Paths = [][]string{}
-	for _, t := range cg.Tests {
+	for _, t := range tests {
 		// A test no registry lists runs over no corpus.
-		decl := decls[t.Name]
+		decl := decls[t]
 		if decl.Kind == "" || !slices.ContainsFunc(decl.Corpora, of) {
 			continue
 		}
@@ -609,7 +665,12 @@ func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach
 			if !of(p.Corpus) {
 				continue
 			}
-			converters := append([]string{}, p.Converters...)
+			// A registry's path names only converters it lists, each a test
+			// of the model, in the path's test's language.
+			converters := []string{}
+			for _, l := range p.Converters {
+				converters = append(converters, decls[l].ID.Name())
+			}
 			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, converters) }) {
 				r.Paths = append(r.Paths, converters)
 			}

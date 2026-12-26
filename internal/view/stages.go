@@ -762,8 +762,10 @@ func (m *Model) Navigate() {
 		}
 		for _, tg := range ch.TestGroups {
 			for _, to := range tg.Tests {
-				if _, ok := testAt[to.Name]; ok && !to.Gone {
-					tests = append(tests, to.Name)
+				for _, l := range to.Langs {
+					if _, ok := testAt[l.Test]; ok && !l.Gone {
+						tests = append(tests, l.Test)
+					}
 				}
 			}
 		}

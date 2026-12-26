@@ -229,10 +229,13 @@ func TestNewMatrixOrder(t *testing.T) {
 			if !reflect.DeepEqual(tt.Variants, []string{tt.Name}) {
 				t.Errorf("%s's variants %v, want only itself", tt.Name, tt.Variants)
 			}
+			if want := []TestLang{{Lang: "go", Test: goName(tt.Name)}}; !reflect.DeepEqual(tt.Langs, want) {
+				t.Errorf("%s's languages %v, want %v", tt.Name, tt.Langs, want)
+			}
 		}
 		groups = append(groups, g)
 	}
-	want := [][]string{{"CSV", "import/go"}, {"Sheet", "calc/go", "parse/go"}, {"Parsed", "format/go", "resolve/go"}, {"raw:grid", "count/go"}, {"Grid", "gridparse/go"}, {"Graph", "evaluate/go"}}
+	want := [][]string{{"CSV", "import"}, {"Sheet", "calc", "parse"}, {"Parsed", "format", "resolve"}, {"raw:grid", "count"}, {"Grid", "gridparse"}, {"Graph", "evaluate"}}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("test groups %v, want %v", groups, want)
 	}
@@ -280,13 +283,173 @@ func TestNewMatrixReach(t *testing.T) {
 	}
 	none := [][]string{}
 	want := map[string][]Reach{
-		"CSV": {{true, [][]string{{}}}, {true, [][]string{{"import/go"}}}, {true, none}, {false, none}, {false, none}, {true, none}},
-		"Sheet": {{false, none}, {true, [][]string{{}}}, {true, [][]string{{"parse/go"}}}, {false, none}, {false, none},
-			{true, [][]string{{"resolve/go", "parse/go"}}}},
-		"Grid": {{false, none}, {false, none}, {false, none}, {true, [][]string{{}}}, {true, [][]string{{}}}, {true, [][]string{{"gridparse/go"}}}},
+		"CSV": {{true, [][]string{{}}}, {true, [][]string{{"import"}}}, {true, none}, {false, none}, {false, none}, {true, none}},
+		"Sheet": {{false, none}, {true, [][]string{{}}}, {true, [][]string{{"parse"}}}, {false, none}, {false, none},
+			{true, [][]string{{"resolve", "parse"}}}},
+		"Grid": {{false, none}, {false, none}, {false, none}, {true, [][]string{{}}}, {true, [][]string{{}}}, {true, [][]string{{"gridparse"}}}},
 	}
 	if !reflect.DeepEqual(reaches, want) {
 		t.Errorf("reaches\n got %v\nwant %v", reaches, want)
+	}
+}
+
+// inRust gives a model a Rust test of each name, as the loader builds it
+// from the Rust registries: Go's test of the name, over the corpus sheet
+// alone, its path from there through the Rust converters of the names Go's
+// goes through, with a case of each of the corpus's inputs, Go's case of
+// it, but those of the variants a Go perturbation makes, as a Rust test
+// runs none.
+func inRust(m *Model, names ...string) {
+	rustID := func(id archive.TestID) archive.TestID { return archive.NewTestID(id.Name(), "rust") }
+	byName := map[string]archive.TestID{}
+	for _, c := range m.Tests {
+		byName[c.Name] = c.ID
+	}
+	sheet := slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })
+	for _, name := range names {
+		i := slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID(name) })
+		c := m.Tests[i]
+		c.ID = rustID(c.ID)
+		c.Name, c.Corpora, c.Paths = c.ID.String(), []string{"sheet"}, []Path{}
+		for _, p := range m.Tests[i].Paths {
+			if p.Corpus != "sheet" {
+				continue
+			}
+			converters := []string{}
+			for _, l := range p.Converters {
+				converters = append(converters, rustID(byName[l]).String())
+			}
+			c.Paths = append(c.Paths, Path{Corpus: "sheet", Converters: converters})
+		}
+		m.Tests = append(m.Tests, c)
+		cp := &m.Corpora[sheet]
+		cp.Tests = append(cp.Tests, c.Name)
+		for ri := range cp.Rows {
+			r := &cp.Rows[ri]
+			if r.Kind == PerturbationVariant {
+				continue
+			}
+			k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID(name) })]
+			k.Test, k.TestID = c.Name, c.ID
+			r.Cases = append(r.Cases, k)
+		}
+	}
+}
+
+// TestNewMatrixUnlisted: a test no registry lists, whose type the model
+// doesn't know, is the language of the test of its name a registry lists
+// in another language, in that test's group, as Rust's format, which only
+// archives have, is Go's format's in Rust. One whose name no registry
+// lists in any language is in the last group, whose type is "", as lint is.
+func TestNewMatrixUnlisted(t *testing.T) {
+	m := sheets()
+	inRust(m, "format", "resolve")
+	lint := archive.NewTestID("lint", "rust")
+	rename := func(name *string, id *archive.TestID) {
+		if *id == archive.NewTestID("resolve", "rust") {
+			*name, *id = lint.String(), lint
+		}
+	}
+	for i := range m.Tests {
+		c := &m.Tests[i]
+		if c.ID.Lang() != "rust" {
+			continue
+		}
+		c.Kind, c.Consumes, c.From, c.To, c.Paths = "", "", "", "", nil
+		rename(&c.Name, &c.ID)
+	}
+	for ci := range m.Corpora {
+		cp := &m.Corpora[ci]
+		for i, name := range cp.Tests {
+			if name == "resolve/rust" {
+				cp.Tests[i] = lint.String()
+			}
+		}
+		for ri := range cp.Rows {
+			for ki := range cp.Rows[ri].Cases {
+				k := &cp.Rows[ri].Cases[ki]
+				rename(&k.Test, &k.TestID)
+			}
+		}
+	}
+	mx := NewMatrix(m)
+	var groups [][]string
+	for _, g := range mx.TestGroups {
+		group := []string{g.Type}
+		for _, mt := range g.Tests {
+			langs := []string{}
+			for _, l := range mt.Langs {
+				langs = append(langs, l.Lang+" "+l.Test)
+			}
+			group = append(group, mt.Name+": "+strings.Join(langs, ", "))
+		}
+		groups = append(groups, group)
+	}
+	want := [][]string{
+		{"CSV", "import: go import/go"},
+		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
+		{"Parsed", "format: go format/go, rust format/rust", "resolve: go resolve/go"},
+		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
+		{"", "lint: rust lint/rust"},
+	}
+	if !reflect.DeepEqual(groups, want) {
+		t.Errorf("test groups\n got %q\nwant %q", groups, want)
+	}
+	if want := []string{"import/go", "calc/go", "parse/go", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go", "lint/rust"}; !slices.Equal(mx.Tests, want) {
+		t.Errorf("tests %q, want %q", mx.Tests, want)
+	}
+}
+
+// TestNewMatrixLanguages: a test group's tests of one name, one in each
+// language, are one test of the matrix, which names its test in each, by
+// language; the matrix's Tests are each language's, those of one test of
+// the matrix next to each other, and each input has a hypercase of each.
+// The paths of a test's languages through converters of the same names are
+// one path, each converter by its name, as Rust's format goes from sheet
+// through parse/rust and Go's through parse/go.
+func TestNewMatrixLanguages(t *testing.T) {
+	m := sheets()
+	inRust(m, "format", "parse")
+	mx := NewMatrix(m)
+	var groups [][]string
+	for _, g := range mx.TestGroups {
+		group := []string{g.Type}
+		for _, mt := range g.Tests {
+			langs := []string{}
+			for _, l := range mt.Langs {
+				langs = append(langs, l.Lang+" "+l.Test)
+			}
+			group = append(group, mt.Name+": "+strings.Join(langs, ", "))
+		}
+		groups = append(groups, group)
+	}
+	want := [][]string{
+		{"CSV", "import: go import/go"},
+		{"Sheet", "calc: go calc/go", "parse: go parse/go, rust parse/rust"},
+		{"Parsed", "format: go format/go, rust format/rust", "resolve: go resolve/go"},
+		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
+	}
+	if !reflect.DeepEqual(groups, want) {
+		t.Errorf("test groups\n got %q\nwant %q", groups, want)
+	}
+	if want := []string{"import/go", "calc/go", "parse/go", "parse/rust", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !slices.Equal(mx.Tests, want) {
+		t.Errorf("tests %q, want %q", mx.Tests, want)
+	}
+	if h := hypercase(t, mx, divideA, "format/rust"); h.Unreached != "" || h.NA != 1 || h.Members[1].Standing != StandStopped {
+		t.Errorf("divide × format/rust: %+v, want reached, the base skipped and the hand-written variant stopped, as Go's", h)
+	}
+	for _, g := range mx.Rows {
+		if g.Type != "Sheet" {
+			continue
+		}
+		var paths [][][]string
+		for _, r := range g.Reach {
+			paths = append(paths, r.Paths)
+		}
+		none := [][]string{}
+		if want := [][][]string{none, {{}}, {{"parse"}}, none, none, {{"resolve", "parse"}}}; !reflect.DeepEqual(paths, want) {
+			t.Errorf("Sheet's paths to each test group %q, want %q", paths, want)
+		}
 	}
 }
 
@@ -296,6 +459,7 @@ func TestNewMatrixReach(t *testing.T) {
 func TestNewMatrixTwoPaths(t *testing.T) {
 	model := sheets()
 	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
+	model.Tests = append(model.Tests, goTest(Test{Name: "reparse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Converters: []string{}}}}))
 	for i := range model.Tests {
 		if c := &model.Tests[i]; c.ID == goID("format") {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: goNames("reparse")})
@@ -309,7 +473,7 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 		if want := []string{"sheet", "sheet2"}; !reflect.DeepEqual(g.Corpora, want) {
 			t.Errorf("Sheet's corpora %v, want %v", g.Corpora, want)
 		}
-		if want := [][]string{{"parse/go"}, {"reparse/go"}}; !reflect.DeepEqual(g.Reach[2].Paths, want) {
+		if want := [][]string{{"parse"}, {"reparse"}}; !reflect.DeepEqual(g.Reach[2].Paths, want) {
 			t.Errorf("Sheet's paths to Parsed %v, want %v", g.Reach[2].Paths, want)
 		}
 	}
@@ -347,6 +511,7 @@ func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
 	two := sheets()
 	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
+	two.Tests = append(two.Tests, goTest(Test{Name: "reparse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Converters: []string{}}}}))
 	for i := range two.Tests {
 		if c := &two.Tests[i]; c.ID == goID("format") {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: goNames("reparse")})
@@ -357,8 +522,8 @@ func TestNewMatrixExpands(t *testing.T) {
 	mutant := NewMatrix(sheets())
 	for gi := range mutant.TestGroups {
 		for ti := range mutant.TestGroups[gi].Tests {
-			if tt := &mutant.TestGroups[gi].Tests[ti]; tt.Name == goName("calc") {
-				tt.Variants = append(tt.Variants, goName("calc-mutant"))
+			if tt := &mutant.TestGroups[gi].Tests[ti]; tt.Name == "calc" {
+				tt.Variants = append(tt.Variants, "calc-mutant")
 			}
 		}
 	}
@@ -369,13 +534,13 @@ func TestNewMatrixExpands(t *testing.T) {
 		want map[string][]string // the axes of these, by expandsOf's names
 	}{
 		{"one path to each group", NewMatrix(sheets()), map[string][]string{
-			"": v, "calc/go": none, "format/go": none,
+			"": v, "calc": none, "format": none,
 			"prices": none, "prices × calc/go": none, "prices × import/go": none, "wide": none, "wide × count/go": none,
 			"divide": v, "divide × calc/go": v, "divide × format/go": v, "divide × import/go": v,
 			"loop": v, "loop × format/go": v,
 		}},
 		{"two paths from Sheet to Parsed", NewMatrix(two), map[string][]string{
-			"": vp, "format/go": none,
+			"": vp, "format": none,
 			"prices": none, "prices × format/go": none, "prices × calc/go": none,
 			"divide": vp, "divide × calc/go": v, "divide × format/go": vp, "divide × resolve/go": vp, "divide × evaluate/go": v,
 		}},
@@ -383,7 +548,7 @@ func TestNewMatrixExpands(t *testing.T) {
 			"": none, "prices": none, "prices × calc/go": none, "wide": none, "wide × evaluate/go": none,
 		}},
 		{"a test of two variants", mutant, map[string][]string{
-			"": {AxisVariants, AxisTestVariants}, "calc/go": {AxisTestVariants}, "format/go": none,
+			"": {AxisVariants, AxisTestVariants}, "calc": {AxisTestVariants}, "format": none,
 			"prices": none, "prices × calc/go": {AxisTestVariants}, "prices × parse/go": none,
 			"divide": v, "divide × calc/go": {AxisVariants, AxisTestVariants}, "divide × format/go": v,
 		}},
@@ -412,7 +577,7 @@ func TestNewMatrixNoPaths(t *testing.T) {
 			for _, cp := range model.Corpora {
 				if cp.Name == corpus {
 					for _, cg := range m.TestGroups {
-						if slices.ContainsFunc(cg.Tests, func(t MatrixTest) bool { return t.Name == c.Name }) {
+						if slices.ContainsFunc(cg.Tests, func(t MatrixTest) bool { return t.Name == c.ID.Name() }) {
 							over[[2]string{cp.Type, cg.Type}] = true
 						}
 					}
@@ -1210,7 +1375,7 @@ func TestNewMatrixStrayGap(t *testing.T) {
 		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome, and no path", h)
 	}
 	gi := slices.IndexFunc(mx.TestGroups, func(g TestGroup) bool {
-		return slices.ContainsFunc(g.Tests, func(t MatrixTest) bool { return t.Name == "evalute/go" })
+		return slices.ContainsFunc(g.Tests, func(t MatrixTest) bool { return t.Name == "evalute" })
 	})
 	ri := slices.IndexFunc(mx.Rows, func(g RowGroup) bool { return g.Type == "Sheet" })
 	if r := mx.Rows[ri].Reach[gi]; r.Paths == nil || len(r.Paths) != 0 {

@@ -12,7 +12,7 @@ use super::super::{
     MARK_GAP, MARK_PASSED, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
     Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
     STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
-    Segment, Stated, Test, Text, Type, Variant, compare, new_matrix, plain_text,
+    Segment, Stated, Test, TestLang, Text, Type, Variant, compare, new_matrix, plain_text,
 };
 use super::merge_key;
 use crate::archive::{CaseId, InputId, TestId, parse_case_id};
@@ -574,16 +574,25 @@ fn test_new_matrix_order() {
                 "{}'s variants, want only itself",
                 tt.name
             );
+            assert_eq!(
+                tt.langs,
+                vec![TestLang {
+                    lang: LANG.go.to_owned(),
+                    test: go_name(&tt.name),
+                }],
+                "{}'s languages",
+                tt.name
+            );
         }
         groups.push(g);
     }
     let want = vec![
-        strs(&["CSV", "import/go"]),
-        strs(&["Sheet", "calc/go", "parse/go"]),
-        strs(&["Parsed", "format/go", "resolve/go"]),
-        strs(&["raw:grid", "count/go"]),
-        strs(&["Grid", "gridparse/go"]),
-        strs(&["Graph", "evaluate/go"]),
+        strs(&["CSV", "import"]),
+        strs(&["Sheet", "calc", "parse"]),
+        strs(&["Parsed", "format", "resolve"]),
+        strs(&["raw:grid", "count"]),
+        strs(&["Grid", "gridparse"]),
+        strs(&["Graph", "evaluate"]),
     ];
     assert_eq!(groups, want, "test groups");
     assert_eq!(
@@ -682,7 +691,7 @@ fn test_new_matrix_reach() {
             "CSV".to_owned(),
             vec![
                 r(true, &[&[]]),
-                r(true, &[&["import/go"]]),
+                r(true, &[&["import"]]),
                 r(true, none),
                 r(false, none),
                 r(false, none),
@@ -694,10 +703,10 @@ fn test_new_matrix_reach() {
             vec![
                 r(false, none),
                 r(true, &[&[]]),
-                r(true, &[&["parse/go"]]),
+                r(true, &[&["parse"]]),
                 r(false, none),
                 r(false, none),
-                r(true, &[&["resolve/go", "parse/go"]]),
+                r(true, &[&["resolve", "parse"]]),
             ],
         ),
         (
@@ -708,20 +717,267 @@ fn test_new_matrix_reach() {
                 r(false, none),
                 r(true, &[&[]]),
                 r(true, &[&[]]),
-                r(true, &[&["gridparse/go"]]),
+                r(true, &[&["gridparse"]]),
             ],
         ),
     ]);
     assert_eq!(reaches, want, "reaches");
 }
 
+/// Gives a model a Rust test of each name, as the loader builds it from the
+/// Rust registries: Go's test of the name, over the corpus sheet alone, its
+/// path from there through the Rust converters of the names Go's goes
+/// through, with a case of each of the corpus's inputs, Go's case of it,
+/// but those of the variants a Go perturbation makes, as a Rust test runs
+/// none. Go: inRust.
+pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
+    let rust_id = |id: &TestId| TestId::new(id.name(), LANG.rust);
+    let by_name: BTreeMap<String, TestId> = m
+        .tests
+        .iter()
+        .map(|c| (c.name.clone(), c.id.clone()))
+        .collect();
+    let sheet = m
+        .corpora
+        .iter()
+        .position(|c| c.name == "sheet")
+        .expect("a corpus sheet");
+    for name in names {
+        let go = m
+            .tests
+            .iter()
+            .find(|c| c.id == go_id(name))
+            .unwrap_or_else(|| panic!("no test {name}"));
+        let mut c = go.clone();
+        c.id = rust_id(&go.id);
+        c.name = c.id.to_string();
+        c.corpora = strs(&["sheet"]);
+        c.paths = Some(
+            go.paths
+                .iter()
+                .flatten()
+                .filter(|p| p.corpus == "sheet")
+                .map(|p| Path {
+                    corpus: "sheet".to_owned(),
+                    converters: p
+                        .converters
+                        .iter()
+                        .map(|l| rust_id(&by_name[l]).to_string())
+                        .collect(),
+                })
+                .collect(),
+        );
+        let cp = &mut m.corpora[sheet];
+        cp.tests.push(c.name.clone());
+        for r in &mut cp.rows {
+            if r.kind == PERTURBATION_VARIANT {
+                continue;
+            }
+            let mut k = r
+                .cases
+                .iter()
+                .find(|k| k.test_id == go_id(name))
+                .unwrap_or_else(|| panic!("no case of {name} in {}", r.input))
+                .clone();
+            k.test = c.name.clone();
+            k.test_id = c.id.clone();
+            r.cases.push(k);
+        }
+        m.tests.push(c);
+    }
+}
+
+/// Go: TestNewMatrixLanguages. A test group's tests of one name, one in
+/// each language, are one test of the matrix, which names its test in each,
+/// by language; the matrix's tests are each language's, those of one test
+/// of the matrix next to each other, and each input has a hypercase of
+/// each. The paths of a test's languages through converters of the same
+/// names are one path, each converter by its name, as Rust's format goes
+/// from sheet through parse/rust and Go's through parse/go.
+/// A test no registry lists, whose type the model doesn't know, is the
+/// language of the test of its name a registry lists in another language,
+/// in that test's group, as Rust's format, which only archives have, is Go's
+/// format's in Rust. One whose name no registry lists in any language is in
+/// the last group, whose type is empty, as lint is. Go:
+/// TestNewMatrixUnlisted.
+#[test]
+fn test_new_matrix_unlisted() {
+    let mut m = sheets();
+    in_rust(&mut m, &["format", "resolve"]);
+    let resolve = TestId::new("resolve", LANG.rust);
+    let lint = TestId::new("lint", LANG.rust);
+    let rename = |name: &mut String, id: &mut TestId| {
+        if *id == resolve {
+            *name = lint.to_string();
+            *id = lint.clone();
+        }
+    };
+    for c in &mut m.tests {
+        if c.id.lang() != LANG.rust {
+            continue;
+        }
+        c.kind.clear();
+        c.consumes.clear();
+        c.from.clear();
+        c.to.clear();
+        c.paths = None;
+        rename(&mut c.name, &mut c.id);
+    }
+    for cp in &mut m.corpora {
+        for name in &mut cp.tests {
+            if name == "resolve/rust" {
+                *name = lint.to_string();
+            }
+        }
+        for r in &mut cp.rows {
+            for k in &mut r.cases {
+                rename(&mut k.test, &mut k.test_id);
+            }
+        }
+    }
+    let mx = new_matrix(&m);
+    let groups: Vec<Vec<String>> = mx
+        .test_groups
+        .iter()
+        .map(|g| {
+            let mut group = vec![g.r#type.clone()];
+            for mt in &g.tests {
+                let langs: Vec<String> = mt
+                    .langs
+                    .iter()
+                    .map(|l| format!("{} {}", l.lang, l.test))
+                    .collect();
+                group.push(format!("{}: {}", mt.name, langs.join(", ")));
+            }
+            group
+        })
+        .collect();
+    let want = vec![
+        strs(&["CSV", "import: go import/go"]),
+        strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
+        strs(&[
+            "Parsed",
+            "format: go format/go, rust format/rust",
+            "resolve: go resolve/go",
+        ]),
+        strs(&["raw:grid", "count: go count/go"]),
+        strs(&["Grid", "gridparse: go gridparse/go"]),
+        strs(&["Graph", "evaluate: go evaluate/go"]),
+        strs(&["", "lint: rust lint/rust"]),
+    ];
+    assert_eq!(groups, want, "test groups");
+    assert_eq!(
+        mx.tests,
+        strs(&[
+            "import/go",
+            "calc/go",
+            "parse/go",
+            "format/go",
+            "format/rust",
+            "resolve/go",
+            "count/go",
+            "gridparse/go",
+            "evaluate/go",
+            "lint/rust"
+        ]),
+        "tests"
+    );
+}
+
+#[test]
+fn test_new_matrix_languages() {
+    let mut m = sheets();
+    in_rust(&mut m, &["format", "parse"]);
+    let mx = new_matrix(&m);
+    let groups: Vec<Vec<String>> = mx
+        .test_groups
+        .iter()
+        .map(|g| {
+            let mut group = vec![g.r#type.clone()];
+            for mt in &g.tests {
+                let langs: Vec<String> = mt
+                    .langs
+                    .iter()
+                    .map(|l| format!("{} {}", l.lang, l.test))
+                    .collect();
+                group.push(format!("{}: {}", mt.name, langs.join(", ")));
+            }
+            group
+        })
+        .collect();
+    let want = vec![
+        strs(&["CSV", "import: go import/go"]),
+        strs(&[
+            "Sheet",
+            "calc: go calc/go",
+            "parse: go parse/go, rust parse/rust",
+        ]),
+        strs(&[
+            "Parsed",
+            "format: go format/go, rust format/rust",
+            "resolve: go resolve/go",
+        ]),
+        strs(&["raw:grid", "count: go count/go"]),
+        strs(&["Grid", "gridparse: go gridparse/go"]),
+        strs(&["Graph", "evaluate: go evaluate/go"]),
+    ];
+    assert_eq!(groups, want, "test groups");
+    assert_eq!(
+        mx.tests,
+        strs(&[
+            "import/go",
+            "calc/go",
+            "parse/go",
+            "parse/rust",
+            "format/go",
+            "format/rust",
+            "resolve/go",
+            "count/go",
+            "gridparse/go",
+            "evaluate/go"
+        ]),
+        "tests"
+    );
+    let h = hypercase(&mx, DIVIDE_A, "format/rust");
+    assert!(
+        h.unreached.is_empty() && h.na == 1 && h.members[1].standing == STAND_STOPPED,
+        "divide × format/rust: {h:?}, want reached, the base skipped and the hand-written variant stopped, as Go's"
+    );
+    let g = mx
+        .rows
+        .iter()
+        .find(|g| g.r#type == "Sheet")
+        .expect("a Sheet row group");
+    let paths: Vec<Option<Vec<Vec<String>>>> = g.reach.iter().map(|r| r.paths.clone()).collect();
+    let none = Some(vec![]);
+    assert_eq!(
+        paths,
+        vec![
+            none.clone(),
+            Some(vec![vec![]]),
+            Some(vec![strs(&["parse"])]),
+            none.clone(),
+            none,
+            Some(vec![strs(&["resolve", "parse"])]),
+        ],
+        "Sheet's paths to each test group"
+    );
+}
+
 /// sheets, with a second corpus of Sheet, sheet2, whose path to format
-/// goes through reparse.
+/// goes through reparse, a converter from Sheet to Parsed over sheet2.
 fn two_paths() -> Model {
     let mut model = sheets();
     model
         .corpora
         .push(corpus("sheet2", "Sheet", &["format"], vec![]));
+    model.tests.push(converter(
+        "reparse",
+        "Sheet",
+        "Parsed",
+        &["sheet2"],
+        vec![path("sheet2", &[])],
+    ));
     test_of(&mut model, "format")
         .paths
         .as_mut()
@@ -748,7 +1004,7 @@ fn test_new_matrix_two_paths() {
         assert_eq!(g.corpora, strs(&["sheet", "sheet2"]), "Sheet's corpora");
         assert_eq!(
             g.reach[2].paths,
-            Some(vec![strs(&["parse/go"]), strs(&["reparse/go"])]),
+            Some(vec![strs(&["parse"]), strs(&["reparse"])]),
             "Sheet's paths to Parsed"
         );
     }
@@ -796,8 +1052,8 @@ fn test_new_matrix_expands() {
     let mut mutant = new_matrix(&sheets());
     for cg in &mut mutant.test_groups {
         for tt in &mut cg.tests {
-            if tt.name == go_name("calc") {
-                tt.variants.push(go_name("calc-mutant"));
+            if tt.name == "calc" {
+                tt.variants.push("calc-mutant".to_owned());
             }
         }
     }
@@ -808,8 +1064,8 @@ fn test_new_matrix_expands() {
             new_matrix(&sheets()),
             vec![
                 ("", v),
-                ("calc/go", none),
-                ("format/go", none),
+                ("calc", none),
+                ("format", none),
                 ("prices", none),
                 ("prices × calc/go", none),
                 ("prices × import/go", none),
@@ -828,7 +1084,7 @@ fn test_new_matrix_expands() {
             new_matrix(&two_paths()),
             vec![
                 ("", vp),
-                ("format/go", none),
+                ("format", none),
                 ("prices", none),
                 ("prices × format/go", none),
                 ("prices × calc/go", none),
@@ -855,8 +1111,8 @@ fn test_new_matrix_expands() {
             mutant,
             vec![
                 ("", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
-                ("calc/go", &[AXIS_TEST_VARIANTS]),
-                ("format/go", none),
+                ("calc", &[AXIS_TEST_VARIANTS]),
+                ("format", none),
                 ("prices", none),
                 ("prices × calc/go", &[AXIS_TEST_VARIANTS]),
                 ("prices × parse/go", none),
@@ -893,7 +1149,7 @@ fn test_new_matrix_no_paths() {
             for cp in &model.corpora {
                 if cp.name == *corpus {
                     for cg in &m.test_groups {
-                        if cg.tests.iter().any(|t| t.name == c.name) {
+                        if cg.tests.iter().any(|t| t.name == c.id.name()) {
                             over.insert((cp.r#type.clone(), cg.r#type.clone()));
                         }
                     }
@@ -2454,7 +2710,7 @@ fn test_new_matrix_stray_gap() {
     let gi = mx
         .test_groups
         .iter()
-        .position(|g| g.tests.iter().any(|t| t.name == go_name("evalute")))
+        .position(|g| g.tests.iter().any(|t| t.name == "evalute"))
         .expect("a test group of evalute");
     let ri = mx
         .rows

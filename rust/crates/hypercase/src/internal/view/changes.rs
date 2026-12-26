@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Case, Hypercase, Matrix, Member, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NONE,
-    STAND_UNRECORDED, case_address, case_at, new_matrix, test_ids,
+    STAND_UNRECORDED, TestLang, case_address, case_at, new_matrix, test_ids,
 };
 use super::{
     Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment, Type,
@@ -47,13 +47,14 @@ pub struct Changes {
     /// Go: tests.
     #[serde(skip)]
     pub(super) test_ids: BTreeMap<String, TestId>,
-    /// The hypercases with a change, by significance, ties in the head's
-    /// order of row groups, inputs and tests, then those only the base
-    /// has, in its.
+    /// The hypercases with a change, each language's part apart, by
+    /// significance, ties in the head's order of row groups, inputs and
+    /// tests, then those only the base has, in its.
     pub hypercases: Vec<HypercaseChange>,
-    /// How many hypercases have a change of each mark, their most
-    /// significant member's, in [`CHANGE_MARKS`]' order, a mark with none
-    /// left out.
+    /// How many hypercases have a change of each mark, an input's and a
+    /// test's once, whichever of the test's languages changed, by their
+    /// most significant member's mark, in [`CHANGE_MARKS`]' order, a mark
+    /// with none left out.
     pub marks: Vec<MarkCount>,
     /// How many variants have a change of each kind, each once, whichever
     /// hypercases it changed in, in [`KINDS`]' order, a kind with none left
@@ -293,8 +294,9 @@ pub struct TestGroupOrder {
     /// for a group of tests only the base has, of a type no test of the
     /// head consumes.
     pub group: i64,
-    /// The group's tests: those that changed, by significance, then the
-    /// rest, in the head's order.
+    /// The group's tests, each a name's tests in every language, as a
+    /// [`MatrixTest`](super::MatrixTest) is: those that changed, by
+    /// significance, then the rest, in the head's order.
     pub tests: Vec<TestOrder>,
     /// How many of `tests` changed.
     pub changed: usize,
@@ -306,27 +308,53 @@ pub struct TestGroupOrder {
     pub kind: String,
 }
 
-/// A test as a page lays it out.
+/// A test as a page lays it out: a test of one name, in each language
+/// either revision has it in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestOrder {
+    /// The test's name, as [`MatrixTest::name`](super::MatrixTest::name)
+    /// gives it.
     pub name: String,
-    /// A test only the base has, which [`Changes::tests`] names.
+    /// Its test in each language, by language: the head's, as its
+    /// [`MatrixTest`](super::MatrixTest) gives them, and those only the
+    /// base has.
+    pub langs: Vec<TestLangOrder>,
+    /// A test whose every language's test only the base has, which
+    /// [`Changes::tests`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub gone: bool,
-    /// A test only the head has, which [`Changes::new_tests`] names.
+    /// A test whose every language's test only the head has, which
+    /// [`Changes::new_tests`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub new: bool,
-    /// Its most significant change's mark, or empty for a test with none.
+    /// Its most significant change's mark, in any of its languages, or
+    /// empty for a test with none.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub mark: String,
-    /// Its most significant change's kind, or empty for a test with none.
+    /// Its most significant change's kind, in any of its languages, or
+    /// empty for a test with none.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub kind: String,
 }
 
+/// A test of a [`TestOrder`] in one language.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TestLangOrder {
+    #[serde(flatten)]
+    pub test_lang: TestLang,
+    /// Only the base has it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub gone: bool,
+    /// Only the head has it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub new: bool,
+}
+
 /// How many inputs and tests at both revisions have no change and aren't
-/// unreached.
+/// unreached. A test is at both revisions where each of its languages'
+/// tests is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Unchanged {
@@ -336,10 +364,11 @@ pub struct Unchanged {
 
 /// How many inputs and tests at both revisions have no change that the
 /// change doesn't reach. A test reaches an input at a revision where their
-/// hypercase there is reached, its `unreached` empty. Where some hypercase
-/// changed, an input is unreached where no test with a change reaches it at
-/// either revision, and a test where it reaches no input with a change at
-/// either revision; an input's variant with no change, which
+/// hypercase there is reached, its `unreached` empty, in any of the test's
+/// languages. Where some hypercase changed, an input is unreached where no
+/// test with a change reaches it at either revision, and a test where it
+/// reaches no input with a change at either revision; an input's variant
+/// with no change, which
 /// [`InputOrder::unreached`] counts, is unreached where no test with a
 /// change reaches its input at a revision that has the variant. Where no
 /// hypercase changed, nothing is unreached: there is no change for it to be
@@ -796,12 +825,14 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     let htests: BTreeSet<&str> = hm.tests.iter().map(String::as_str).collect();
     let btests: BTreeSet<&str> = bm.tests.iter().map(String::as_str).collect();
     for g in &bm.test_groups {
-        for t in &g.tests {
-            if !htests.contains(t.name.as_str()) {
-                ch.tests.push(GoneTest {
-                    name: t.name.clone(),
-                    r#type: g.r#type.clone(),
-                });
+        for mt in &g.tests {
+            for l in &mt.langs {
+                if !htests.contains(l.test.as_str()) {
+                    ch.tests.push(GoneTest {
+                        name: l.test.clone(),
+                        r#type: g.r#type.clone(),
+                    });
+                }
             }
         }
     }
@@ -827,10 +858,25 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));
-    ch.count();
+    // Each language's test of either matrix, and its test of the matrix,
+    // the head's where it has one.
+    let mut of: BTreeMap<String, MatrixTestAt> = BTreeMap::new();
+    for mx in [&bm, &hm] {
+        for g in &mx.test_groups {
+            for mt in &g.tests {
+                for l in &mt.langs {
+                    of.insert(l.test.clone(), (g.r#type.clone(), mt.name.clone()));
+                }
+            }
+        }
+    }
+    ch.count(&of);
     ch.layout(&hm, &ra);
     ch
 }
+
+/// A test of a matrix, by its group's type and its name. Go: matrixTest.
+type MatrixTestAt = (String, String);
 
 /// Which tests reach which inputs at each revision, the base's then the
 /// head's: the revision's inputs, by archive, and each pair of an archive
@@ -853,14 +899,23 @@ impl ReachedAt<'_> {
 }
 
 impl Changes {
-    /// Counts the hypercases with a change of each mark, and the variants
-    /// with a change of each kind, each once. Go: Changes.count.
-    fn count(&mut self) {
-        let mut marks: BTreeMap<&str, usize> = BTreeMap::new();
+    /// Counts the hypercases with a change of each mark, each input's and
+    /// test's once, by its most significant change in any of the test's
+    /// languages, and the variants with a change of each kind, each once.
+    /// `of` gives each language's test its test of the matrix. Go:
+    /// Changes.count.
+    fn count(&mut self, of: &BTreeMap<String, MatrixTestAt>) {
+        let mut marks: BTreeMap<String, usize> = BTreeMap::new();
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+        let none = MatrixTestAt::default();
+        // each hypercase's most significant change
+        let mut best: BTreeMap<(&str, &MatrixTestAt), Rank> = BTreeMap::new();
         let mut seen = BTreeSet::new(); // a kind, an archive and a variant
         for hc in &self.hypercases {
-            *marks.entry(&hc.mark).or_default() += 1;
+            let r = significance(&hc.mark, &hc.kind);
+            best.entry((&hc.archive, of.get(&hc.test).unwrap_or(&none)))
+                .and_modify(|old| *old = (*old).min(r))
+                .or_insert(r);
             for m in &hc.members {
                 for k in &m.kinds {
                     if seen.insert((k, &hc.archive, &m.input)) {
@@ -868,6 +923,9 @@ impl Changes {
                     }
                 }
             }
+        }
+        for r in best.values() {
+            *marks.entry(r.words().0).or_default() += 1;
         }
         for m in CHANGE_MARKS {
             if let Some(&n) = marks.get(m) {
@@ -975,13 +1033,16 @@ impl Changes {
     /// each its inputs or its tests: those with a change first, each by its
     /// most significant change, ties in the head's order, those only the
     /// base has after the head's; then those with none, in the head's
-    /// order. An input or a test only the base has sits in the head's group
-    /// of its type, where there is one, and otherwise in a group of its
-    /// own, after the head's groups. It also counts the inputs and the tests
-    /// at both revisions with no change, and each input's variants with
-    /// none, each unchanged or unreached, as [`Unreached`] says. `hm` is the
-    /// head's matrix, `ra` which tests reach which inputs, and the
-    /// hypercases are in their order. Go: Changes.layout.
+    /// order. An input only the base has sits in the head's group of its
+    /// type, where there is one, and otherwise in a group of its own, after
+    /// the head's groups; so does a language's test only the base has, as a
+    /// language of the test of its name in the group, where the head has
+    /// one, and otherwise as a test of its own. A test's change is its most
+    /// significant in any of its languages. It also counts the inputs and
+    /// the tests at both revisions with no change, and each input's
+    /// variants with none, each unchanged or unreached, as [`Unreached`]
+    /// says. `hm` is the head's matrix, `ra` which tests reach which inputs,
+    /// and the hypercases are in their order. Go: Changes.layout.
     fn layout(&mut self, hm: &Matrix, ra: &ReachedAt) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
@@ -1116,17 +1177,25 @@ impl Changes {
                 group: gi as i64,
                 ..TestGroupOrder::default()
             };
-            for t in &g.tests {
-                let mut to = TestOrder {
-                    name: t.name.clone(),
-                    new: new_test.contains(t.name.as_str()),
+            for mt in &g.tests {
+                tg.tests.push(TestOrder {
+                    name: mt.name.clone(),
+                    langs: mt
+                        .langs
+                        .iter()
+                        .map(|l| TestLangOrder {
+                            test_lang: l.clone(),
+                            new: new_test.contains(l.test.as_str()),
+                            ..TestLangOrder::default()
+                        })
+                        .collect(),
                     ..TestOrder::default()
-                };
-                (to.mark, to.kind) = rank_of(&test_rank, &t.name).words();
-                tg.tests.push(to);
+                });
             }
             test_groups.push(tg);
         }
+        // A test only the base has is a language of the test of its name in
+        // the group of its type, where there is one.
         for gt in &self.tests {
             let at = match cgroup.get(gt.r#type.as_str()) {
                 Some(&at) => at,
@@ -1140,22 +1209,50 @@ impl Changes {
                     test_groups.len() - 1
                 }
             };
-            let mut to = TestOrder {
-                name: gt.name.clone(),
-                gone: true,
-                ..TestOrder::default()
+            let id = self.test_ids.get(&gt.name).cloned().unwrap_or_default();
+            let tg = &mut test_groups[at];
+            let i = match tg.tests.iter().position(|to| to.name == id.name()) {
+                Some(i) => i,
+                None => {
+                    tg.tests.push(TestOrder {
+                        name: id.name().to_owned(),
+                        ..TestOrder::default()
+                    });
+                    tg.tests.len() - 1
+                }
             };
-            (to.mark, to.kind) = rank_of(&test_rank, &gt.name).words();
-            test_groups[at].tests.push(to);
+            tg.tests[i].langs.push(TestLangOrder {
+                test_lang: TestLang {
+                    lang: id.lang().to_owned(),
+                    test: gt.name.clone(),
+                },
+                gone: true,
+                ..TestLangOrder::default()
+            });
         }
+        // Whether only one revision has some language of a test. Go: alone.
+        let alone = |to: &TestOrder| to.langs.iter().any(|l| l.gone || l.new);
         for tg in &mut test_groups {
+            for to in &mut tg.tests {
+                // Go: slices.SortFunc, by language, which a test has once.
+                to.langs
+                    .sort_by(|a, b| a.test_lang.lang.cmp(&b.test_lang.lang));
+                to.gone = to.langs.iter().all(|l| l.gone);
+                to.new = to.langs.iter().all(|l| l.new);
+                let best = to
+                    .langs
+                    .iter()
+                    .map(|l| rank_of(&test_rank, &l.test_lang.test))
+                    .fold(NO_RANK, Rank::min);
+                (to.mark, to.kind) = best.words();
+            }
             // Go: slices.SortStableFunc, as sort_by_key is stable.
             tg.tests.sort_by_key(|x| significance(&x.mark, &x.kind));
             let mut best = NO_RANK;
             for t in &tg.tests {
                 if t.mark.is_empty() {
-                    if t.gone || t.new {
-                    } else if reaches_changed(&t.name) {
+                    if alone(t) {
+                    } else if t.langs.iter().any(|l| reaches_changed(&l.test_lang.test)) {
                         unchanged.tests += 1;
                     } else {
                         unreached.tests += 1;

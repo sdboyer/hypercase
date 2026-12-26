@@ -166,6 +166,10 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
+/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language. */
+.fw.lang { color: var(--muted); }
+table.hx td .side { display: block; }
+table.hx td .side + .side { margin-top: 3px; }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }
@@ -192,18 +196,19 @@ table.hx td.lk-on-unpaired { outline-color: var(--gap); }
 .m-failed .dot, .dot.m-failed { color: var(--bad); }
 .m-failed .dot::before, .dot.m-failed::before { content: "✕"; font-weight: 700; }
 .m-nocase .dot { display: none; }
-table.hx td.agg .nac { color: var(--muted); margin-left: 4px; font-size: 11px; }
-table.hx td.case .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 12px; }
+table.hx td.agg .nac, table.hx td .side.agg .nac { color: var(--muted); margin-left: 4px; font-size: 11px; }
+table.hx td.case .det, table.hx td .side.case .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 12px; }
 table.hx td .prose { font-size: 12px; }
 /* Unreached is said in muted italics, as its legend entry is. */
-table.hx td.u, #legend .u-key { color: var(--muted); font-style: italic; font-size: 11px; }
+table.hx td.u, table.hx td .side.u, #legend .u-key { color: var(--muted); font-style: italic; font-size: 11px; }
 table.hx td.u { text-align: center; white-space: normal; }
 table.hx td.u .whytext { display: inline-block; max-width: 240px; }
-table.hx td.abs { color: var(--muted); white-space: normal; }
-table.hx td.st-declined { font-style: italic; }
-table.hx td.gone { color: var(--muted); }
+table.hx td.abs, table.hx td .side.abs { color: var(--muted); white-space: normal; }
+table.hx td.st-declined, table.hx td .side.st-declined { font-style: italic; }
+table.hx td.gone, table.hx td .side.gone { color: var(--muted); }
 /* A dimmed entry fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
 table.hx td.dim > .cb { opacity: .4; }
+table.hx td .side.dim > .cb { opacity: .4; }
 /* The selected entry, and the keyboard's focus, are outlined in a hue of their own, apart from the act color. */
 table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }

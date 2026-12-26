@@ -22,18 +22,22 @@ pub(crate) mod hypercase_test;
 /// are inputs, archives' bases, grouped by their corpus's type, in row
 /// groups; across its top are tests, every suite and converter, grouped by
 /// the type each consumes, in test groups. Both kinds of group are in
-/// converter order, so each chain of converters stays together.
+/// converter order, so each chain of converters stays together. A test of
+/// one name is one test, which each language that has it runs, so a test
+/// group's tests of one name are one test of the matrix.
 ///
 /// Where an input meets a test is a hypercase: the cases the test ran on
-/// the input's variants. A hypercase has only its own cases. Each of its
-/// axes is in the matrix with every member: the input's variants, the base
-/// included, with the perturbations that declined the base, down the side;
-/// the test's variants across the top; and the paths from the input's type
-/// to the test's, for each pair of a row group and a test group. A member
-/// that is no case of the hypercase stands in it with a reason: stopped,
-/// where converting stopped at a converter on the path, skipped by the
-/// test's probe, declined, missing, with no variant and no recorded
-/// decline, or with no outcome.
+/// the input's variants, in each language that runs it. A hypercase has
+/// only its own cases. Each of its axes is in the matrix with every member:
+/// the input's variants, the base included, with the perturbations that
+/// declined the base, down the side; the test's variants across the top;
+/// and the paths from the input's type to the test's, for each pair of a
+/// row group and a test group. A member that is no case of the hypercase
+/// stands in it with a reason: stopped, where converting stopped at a
+/// converter on the path, skipped by the test's probe, declined, missing,
+/// with no variant and no recorded decline, or with no outcome. Each
+/// language's part of a hypercase is a [`Hypercase`] of its own, of that
+/// language's test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Matrix {
@@ -47,10 +51,12 @@ pub struct Matrix {
     pub order: Vec<String>,
     /// The test groups: one for each type some test consumes, in converter
     /// order, then one whose type is empty for the tests whose type the
-    /// model doesn't know: a test no registry lists.
+    /// model doesn't know: a test no registry lists, of a name no registry
+    /// lists in any language.
     pub test_groups: Vec<TestGroup>,
-    /// The groups' tests, in their order: every test some corpus reaches,
-    /// each once.
+    /// The groups' tests in each of their languages, by name, in the order
+    /// of the groups' tests, then of each one's languages: every test some
+    /// corpus reaches, each once.
     pub tests: Vec<String>,
     /// The row groups: one for each corpus type, in converter order, then
     /// one whose type is empty for the corpora with no type.
@@ -72,7 +78,12 @@ pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
 /// The tests that consume one type: its suites, by name, then the
 /// converters from it, by where the type each makes is in converter order,
-/// then by name.
+/// then by name. A test's name relates the type it consumes in each of its
+/// languages, and registries that can't be related so are refused, so
+/// every language's test of a name is in one group, whichever package owns
+/// it. A test no registry lists, whose type the model doesn't know, is in
+/// the group of the tests of its name that registries list, where they
+/// list one, and otherwise in the last group.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestGroup {
@@ -80,19 +91,33 @@ pub struct TestGroup {
     pub tests: Vec<MatrixTest>,
 }
 
-/// One test of the matrix, with its variant axis.
+/// One test of the matrix, a test group's tests of one name, with its
+/// variant axis.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MatrixTest {
+    /// The test's name, which its test in each language has, as
+    /// `evaluate`.
     pub name: String,
+    /// Its test in each language that runs it, by language.
+    pub langs: Vec<TestLang>,
     /// The test's variants, by name. No registry or archive records a
-    /// mutant, so each test has one: its base, the test itself, named as
-    /// the test is.
+    /// mutant, so each test has one: its base, the test itself, in each of
+    /// its languages, named as the test is.
     pub variants: Vec<String>,
     /// [`AXIS_TEST_VARIANTS`] where some hypercase of the test expands its
     /// variants, and empty otherwise, as for every test while each has one
     /// variant.
     pub expands: Vec<String>,
+}
+
+/// A test of the matrix in one language: the language, and the test
+/// there, by its name, as `evaluate/rust`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TestLang {
+    pub lang: String,
+    pub test: String,
 }
 
 /// The inputs of the corpora of one type.
@@ -119,10 +144,14 @@ pub struct Reach {
     /// view of one of the row group's corpora.
     pub by_type: bool,
     /// The distinct paths of converters that the test group's tests record
-    /// from the row group's corpora, each nearest the tests first, sorted:
-    /// none where no test of the group runs over any of the corpora, and
-    /// `None` where one that does records no path from one it runs over. A
-    /// path from a test's own type has no converters.
+    /// from the row group's corpora, each nearest the tests first, each
+    /// converter by its name, which it has in every language, sorted: none
+    /// where no test of the group runs over any of the corpora, and `None`
+    /// where one that does records no path from one it runs over. A path
+    /// from a test's own type has no converters. A test's path in each
+    /// language goes through that language's converters, so the paths of a
+    /// test's languages that go through converters of the same names are
+    /// one path.
     pub paths: Option<Vec<Vec<String>>>,
 }
 
@@ -376,10 +405,28 @@ pub fn new_matrix(m: &Model) -> Matrix {
         .enumerate()
         .map(|(i, id)| (id.as_str(), i))
         .collect();
+    // A test no registry lists, whose type the model doesn't know, stands
+    // as a test of its name some registry lists does, where one does: in
+    // its group, ranked as it is.
+    let listed: BTreeMap<&str, &Test> = m
+        .tests
+        .iter()
+        .filter(|c| !c.kind.is_empty())
+        .map(|c| (c.id.name(), c))
+        .collect();
+    fn as_listed<'a>(listed: &BTreeMap<&str, &'a Test>, c: &'a Test) -> &'a Test {
+        match listed.get(c.id.name()) {
+            Some(l) if c.kind.is_empty() => l,
+            _ => c,
+        }
+    }
     let mut by_type: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
     for c in &m.tests {
         if reached.contains(c.name.as_str()) {
-            by_type.entry(g.consumes_of(&c.name)).or_default().push(c);
+            by_type
+                .entry(g.consumes_of(&as_listed(&listed, c).name))
+                .or_default()
+                .push(c);
         }
     }
     let ids: Vec<&str> = g.order.iter().map(String::as_str).chain([""]).collect();
@@ -389,19 +436,29 @@ pub fn new_matrix(m: &Model) -> Matrix {
         };
         // Go: slices.SortStableFunc.
         cs.sort_by(|a, b| {
-            test_rank(a, &at)
-                .cmp(&test_rank(b, &at))
+            test_rank(as_listed(&listed, a), &at)
+                .cmp(&test_rank(as_listed(&listed, b), &at))
                 .then_with(|| a.id.cmp(&b.id))
         });
+        // The tests of one name rank alike, and are by name, then
+        // language, so each name's are next to each other.
         let mut cg = TestGroup {
             r#type: id.to_owned(),
             tests: Vec::new(),
         };
         for c in cs.iter() {
-            cg.tests.push(MatrixTest {
-                name: c.name.clone(),
-                variants: vec![c.name.clone()],
-                expands: Vec::new(),
+            if cg.tests.last().is_none_or(|mt| mt.name != c.id.name()) {
+                cg.tests.push(MatrixTest {
+                    name: c.id.name().to_owned(),
+                    langs: Vec::new(),
+                    variants: vec![c.id.name().to_owned()],
+                    expands: Vec::new(),
+                });
+            }
+            let mt = cg.tests.last_mut().expect("a test of the name");
+            mt.langs.push(TestLang {
+                lang: c.id.lang().to_owned(),
+                test: c.name.clone(),
             });
             mx.tests.push(c.name.clone());
         }
@@ -446,14 +503,18 @@ impl Matrix {
     /// member, and from them those each input, each test and the matrix
     /// expand. Go: Matrix.expand.
     fn expand(&mut self) {
-        // Each test's test group, and its place in it.
+        // A hypercase's test, by its place in the matrix's tests: its test
+        // group, and its place in it.
         let mut tests = Vec::new();
         for (gi, cg) in self.test_groups.iter().enumerate() {
-            for ti in 0..cg.tests.len() {
-                tests.push((gi, ti));
+            for (ti, mt) in cg.tests.iter().enumerate() {
+                for _ in &mt.langs {
+                    tests.push((gi, ti));
+                }
             }
         }
-        let mut of_test: Vec<BTreeSet<&str>> = vec![BTreeSet::new(); tests.len()];
+        let mut of_test: BTreeMap<(usize, usize), BTreeSet<&str>> =
+            tests.iter().map(|&at| (at, BTreeSet::new())).collect();
         let mut all = BTreeSet::new();
         let test_groups = &self.test_groups;
         for rg in &mut self.rows {
@@ -472,7 +533,7 @@ impl Matrix {
                         if extent(ax) > 1 {
                             h.expands.push(ax.to_owned());
                             of.insert(ax);
-                            of_test[hi].insert(ax);
+                            of_test.get_mut(&(g, t)).expect("its test").insert(ax);
                             all.insert(ax);
                         }
                     }
@@ -480,8 +541,8 @@ impl Matrix {
                 input.expands = in_order(&of, &[AXIS_VARIANTS, AXIS_PATHS]);
             }
         }
-        for (i, &(g, t)) in tests.iter().enumerate() {
-            self.test_groups[g].tests[t].expands = in_order(&of_test[i], &[AXIS_TEST_VARIANTS]);
+        for (&(g, t), set) in &of_test {
+            self.test_groups[g].tests[t].expands = in_order(set, &[AXIS_TEST_VARIANTS]);
         }
         self.expands = in_order(&all, &AXES);
     }
@@ -674,17 +735,23 @@ fn reach(
     decls: &BTreeMap<&str, &Test>,
     none: &Test,
 ) -> Reach {
+    // The group's tests in each of their languages.
+    let tests: Vec<&str> = cg
+        .tests
+        .iter()
+        .flat_map(|mt| mt.langs.iter().map(|l| l.test.as_str()))
+        .collect();
     let mut r = Reach::default();
     for c in corpora {
-        for t in &cg.tests {
-            r.by_type = r.by_type || g.by_type(c, &t.name);
+        for t in &tests {
+            r.by_type = r.by_type || g.by_type(c, t);
         }
     }
     let of = |name: &str| corpora.iter().any(|c| c.name == name);
     let mut paths: Vec<Vec<String>> = Vec::new();
-    for t in &cg.tests {
+    for t in &tests {
         // A test no registry lists runs over no corpus.
-        let decl = decls.get(t.name.as_str()).copied().unwrap_or(none);
+        let decl = decls.get(t).copied().unwrap_or(none);
         let decl_corpora = &decl.corpora;
         let decl_paths = decl.paths.as_deref().unwrap_or_default();
         if decl.kind.is_empty() || !decl_corpora.iter().any(|c| of(c)) {
@@ -701,8 +768,23 @@ fn reach(
             if !of(&p.corpus) {
                 continue;
             }
-            if !paths.contains(&p.converters) {
-                paths.push(p.converters.clone());
+            // A registry's path names only converters it lists, each a test
+            // of the model, in the path's test's language.
+            let converters: Vec<String> = p
+                .converters
+                .iter()
+                .map(|l| {
+                    decls
+                        .get(l.as_str())
+                        .copied()
+                        .unwrap_or(none)
+                        .id
+                        .name()
+                        .to_owned()
+                })
+                .collect();
+            if !paths.contains(&converters) {
+                paths.push(converters);
             }
         }
     }
