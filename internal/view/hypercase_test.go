@@ -400,6 +400,81 @@ func TestNewMatrixUnlisted(t *testing.T) {
 	}
 }
 
+// rawViews gives the sheets model m a test of count's name in each of
+// languages, with a case on each base and hand-written variant of the corpora
+// it runs over, a suite over the raw input view of the grid and sheet corpora,
+// so of more than one corpus, where Go's count is over the raw input view of
+// the grid corpus alone.
+func rawViews(m *Model, languages ...string) {
+	m.Types = append(m.Types, Type{ID: registry.RawInput})
+	for _, l := range languages {
+		id := archive.NewTestID("count", l)
+		m.Tests = append(m.Tests, Test{Name: id.String(), ID: id, Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"grid", "sheet"},
+			Paths: []Path{{Corpus: "grid", Converters: []string{}}, {Corpus: "sheet", Converters: []string{}}}})
+		for ci := range m.Corpora {
+			cp := &m.Corpora[ci]
+			if cp.Name != "grid" && cp.Name != "sheet" {
+				continue
+			}
+			cp.Tests = append(cp.Tests, id.String())
+			for ri := range cp.Rows {
+				if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
+					r.Cases = append(r.Cases, Case{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
+				}
+			}
+		}
+	}
+}
+
+// unlisted makes m's test of a name in a language one no registry lists, whose
+// type the model doesn't know.
+func unlisted(m *Model, name, l string) {
+	i := slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == archive.NewTestID(name, l) })
+	c := &m.Tests[i]
+	c.Kind, c.Consumes, c.From, c.To, c.Paths = "", "", "", "", nil
+}
+
+// groupsOf is each test group of a matrix, its type, then each of its tests,
+// with its test in each language.
+func groupsOf(mx *Matrix) [][]string {
+	var groups [][]string
+	for _, g := range mx.TestGroups {
+		group := []string{g.Type}
+		for _, mt := range g.Tests {
+			langs := []string{}
+			for _, l := range mt.Langs {
+				langs = append(langs, l.Lang+" "+l.Test)
+			}
+			group = append(group, mt.Name+": "+strings.Join(langs, ", "))
+		}
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+// TestNewMatrixRawViews: a test's name relates no raw input views, so where
+// Go's count is over the raw input view of the grid corpus, and Rust's over
+// that of the grid and sheet corpora, each is a test of the matrix in a group
+// of its own. A test of the name no registry lists, as zig's, stands as one
+// whose name no registry lists does, in the last group, rather than beside one
+// of them.
+func TestNewMatrixRawViews(t *testing.T) {
+	m := sheets()
+	rawViews(m, "rust", "zig")
+	unlisted(m, "count", "zig")
+	want := [][]string{
+		{"CSV", "import: go import/go"},
+		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
+		{"Parsed", "format: go format/go", "resolve: go resolve/go"},
+		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
+		{registry.RawInput, "count: rust count/rust"},
+		{"", "count: zig count/zig"},
+	}
+	if got := groupsOf(NewMatrix(m)); !reflect.DeepEqual(got, want) {
+		t.Errorf("test groups\n got %q\nwant %q", got, want)
+	}
+}
+
 // TestNewMatrixLanguages: a test group's tests of one name, one in each
 // language, are one test of the matrix, which names its test in each, by
 // language; the matrix's Tests are each language's, those of one test of

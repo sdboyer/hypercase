@@ -1660,7 +1660,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const x = en.sides[0], e = entryHTML(r, x.ld, x.c, sp);
       return sp.langs.some(ls => ls.length > 1) ? { ...e, title: `${e.title} · the same in each` } : e;
     }
-    const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, en.sides);
+    // What the built-in cross-checks find is of the lanes whose lines
+    // stand for cases, as an entry's signs are.
+    const cased = en.sides.filter(x => !noCase(x.c));
+    const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, cased);
     const lines = en.sides.map(x => {
       const e = entryHTML(r, x.ld, x.c, sp, x.lane.lang);
       const cs = laneCase(r, x);
@@ -1672,10 +1675,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     // differ or some have none, the lanes whose case a gap leaves out, or
     // else that the lanes show otherwise, as a change in one language
     // alone does.
-    const ts = en.sides.map(x => x.ld.test);
+    const ts = cased.map(x => x.ld.test);
     const found = [...new Set(ts.flatMap(t => crossChecksOf.get(t) || []))].filter(ci => CROSS[ci].builtIn)
       .map(ci => crossCheckStanding(rs, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
-    const out = en.sides.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
+    const out = cased.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
     if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its case' : 'each one’s case'}, or its variant`);
     if (!found.length) found.push(`${andList(langs)} differ here`);
     const x0 = en.sides[0];

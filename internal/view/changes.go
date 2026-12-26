@@ -632,23 +632,30 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
-	// Each language's test of either matrix, and its test of the matrix:
-	// the head's test of its name, where the head has one, in whichever
-	// group, and otherwise the base's.
-	of, named := map[string]matrixTest{}, map[string]matrixTest{}
+	// Each language's test of either matrix, and its test of the matrix: a
+	// language's test the head has, the head's test it is a language of.
+	// One only the base has, the head's test of its name in the group the
+	// base has it in, where the head has one; else the head's test of its
+	// name, where the head has one in one group alone, as where the test's
+	// type changed; and otherwise the base's.
+	of, heads := map[string]matrixTest{}, map[string][]matrixTest{}
 	for _, g := range hm.TestGroups {
 		for _, mt := range g.Tests {
-			named[mt.Name] = matrixTest{g.Type, mt.Name}
+			at := matrixTest{g.Type, mt.Name}
+			heads[mt.Name] = append(heads[mt.Name], at)
+			for _, l := range mt.Langs {
+				of[l.Test] = at
+			}
 		}
 	}
-	for _, mx := range []*Matrix{bm, hm} {
-		for _, g := range mx.TestGroups {
-			for _, mt := range g.Tests {
-				at, ok := named[mt.Name]
-				if !ok {
-					at = matrixTest{g.Type, mt.Name}
-				}
-				for _, l := range mt.Langs {
+	for _, g := range bm.TestGroups {
+		for _, mt := range g.Tests {
+			at, hs := matrixTest{g.Type, mt.Name}, heads[mt.Name]
+			if !slices.Contains(hs, at) && len(hs) == 1 {
+				at = hs[0]
+			}
+			for _, l := range mt.Langs {
+				if _, ok := of[l.Test]; !ok {
 					of[l.Test] = at
 				}
 			}
@@ -791,18 +798,17 @@ func (hc *HypercaseChange) summarize() {
 }
 
 // layout orders the row groups and the groups of tests a page shows, and in
-// each its inputs or its tests: those with a change first, each by its
-// most significant change, ties in the head's order, those only the base
-// has after the head's; then those with none, in the head's order. An
-// input only the base has sits in the head's group of its type, where
-// there is one, and otherwise in a group of its own, after the head's
-// groups; so does a language's test only the base has, as a language of
-// the test of its name in the group, where the head has one, and
-// otherwise as a test of its own. A test's change is its most significant
-// in any of its languages. It also counts the inputs and the tests at both
-// revisions with no change, and each input's variants with none, each
-// unchanged or unreached, as Unreached says. hm is the head's matrix, ra
-// which tests reach which inputs, and the hypercases are in their order.
+// each its inputs or its tests: those with a change first, each by its most
+// significant change, ties in the head's order, those only the base has after
+// the head's; then those with none, in the head's order. An input only the base
+// has sits in the head's group of its type, where there is one, and otherwise
+// in a group of its own, after the head's groups; so does a language's test
+// only the base has, in the group of its test of the matrix, which of gives, as
+// a language of that test. A test's change is its most significant in any of
+// its languages. It also counts the inputs and the tests at both revisions with
+// no change, and each input's variants with none, each unchanged or unreached,
+// as Unreached says. hm is the head's matrix, ra which tests reach which
+// inputs, and the hypercases are in their order.
 func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -851,13 +857,20 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 		}
 	}
 	// reachedBy reports whether a test with a change reaches an archive's
-	// input in any of its languages, at a revision that has the variant
-	// where variant isn't "", or whether no hypercase changed.
-	reachedBy := func(archive, variant string) bool {
+	// input in any of its languages, or whether no hypercase changed. Where
+	// v isn't nil, the test reaches it at a revision that has the variant
+	// v, and runs on it: a perturbation's variant, only in the
+	// perturbation's language.
+	reachedBy := func(archive string, v *GoneVariant) bool {
 		if len(ch.Hypercases) == 0 {
 			return true
 		}
-		return slices.ContainsFunc(withChange, func(t string) bool { return ra.reaches(archive, t, variant) })
+		return slices.ContainsFunc(withChange, func(t string) bool {
+			if v == nil {
+				return ra.reaches(archive, t, "")
+			}
+			return (v.Kind != PerturbationVariant || v.Lang == ch.tests[t].Lang()) && ra.reaches(archive, t, v.Input)
+		})
 	}
 	// reachesChanged reports whether a test reaches an input with a change,
 	// or whether no hypercase changed.
@@ -881,7 +894,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 			for _, v := range vs {
 				if _, ok := changed[archive][v.Input]; ok {
 					io.Variants = append(io.Variants, v.Input)
-				} else if reachedBy(archive, v.Input) {
+				} else if reachedBy(archive, &v) {
 					io.Unchanged++
 				} else {
 					io.Unreached++
@@ -933,7 +946,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 			if io.Mark == "" {
 				switch {
 				case io.Gone || io.New:
-				case reachedBy(io.Archive, ""):
+				case reachedBy(io.Archive, nil):
 					ch.Unchanged.Inputs++
 				default:
 					ch.Unreached.Inputs++

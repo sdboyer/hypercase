@@ -788,6 +788,105 @@ pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
     }
 }
 
+/// Gives the sheets model `m` a test of count's name in each of `languages`,
+/// with a case on each base and hand-written variant of the corpora it runs
+/// over, a suite over the raw input view of the grid and sheet corpora, so of
+/// more than one corpus, where Go's count is over the raw input view of the
+/// grid corpus alone. Go: rawViews.
+pub(crate) fn raw_views(m: &mut Model, languages: &[&str]) {
+    m.types.push(type_node(RAW_INPUT, "", false));
+    for l in languages {
+        let id = TestId::new("count", l);
+        m.tests.push(Test {
+            name: id.to_string(),
+            id: id.clone(),
+            kind: SUITE.to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["grid", "sheet"]),
+            paths: Some(vec![path("grid", &[]), path("sheet", &[])]),
+            ..Test::default()
+        });
+        for cp in &mut m.corpora {
+            if cp.name != "grid" && cp.name != "sheet" {
+                continue;
+            }
+            cp.tests.push(id.to_string());
+            for r in &mut cp.rows {
+                if r.kind != PERTURBATION_VARIANT {
+                    r.cases.push(Case {
+                        test: id.to_string(),
+                        test_id: id.clone(),
+                        present: true,
+                        outcome: "passed".to_owned(),
+                        state: "passed".to_owned(),
+                        ..Case::default()
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// Makes `m`'s test of a name in a language one no registry lists, whose type
+/// the model doesn't know. Go: unlisted.
+pub(crate) fn unlisted(m: &mut Model, name: &str, l: &str) {
+    let id = TestId::new(name, l);
+    let c = m
+        .tests
+        .iter_mut()
+        .find(|c| c.id == id)
+        .unwrap_or_else(|| panic!("no test {id}"));
+    c.kind.clear();
+    c.consumes.clear();
+    c.from.clear();
+    c.to.clear();
+    c.paths = None;
+}
+
+/// Each test group of a matrix, its type, then each of its tests, with its test
+/// in each language. Go: groupsOf.
+fn groups_of(mx: &Matrix) -> Vec<Vec<String>> {
+    mx.test_groups
+        .iter()
+        .map(|g| {
+            let mut group = vec![g.r#type.clone()];
+            for mt in &g.tests {
+                let langs: Vec<String> = mt
+                    .langs
+                    .iter()
+                    .map(|l| format!("{} {}", l.lang, l.test))
+                    .collect();
+                group.push(format!("{}: {}", mt.name, langs.join(", ")));
+            }
+            group
+        })
+        .collect()
+}
+
+/// Go: TestNewMatrixRawViews. A test's name relates no raw input views, so
+/// where Go's count is over the raw input view of the grid corpus, and Rust's
+/// over that of the grid and sheet corpora, each is a test of the matrix in a
+/// group of its own. A test of the name no registry lists, as zig's, stands as
+/// one whose name no registry lists does, in the last group, rather than beside
+/// one of them.
+#[test]
+fn test_new_matrix_raw_views() {
+    let mut m = sheets();
+    raw_views(&mut m, &["rust", "zig"]);
+    unlisted(&mut m, "count", "zig");
+    let want = vec![
+        strs(&["CSV", "import: go import/go"]),
+        strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
+        strs(&["Parsed", "format: go format/go", "resolve: go resolve/go"]),
+        strs(&["raw:grid", "count: go count/go"]),
+        strs(&["Grid", "gridparse: go gridparse/go"]),
+        strs(&["Graph", "evaluate: go evaluate/go"]),
+        strs(&[RAW_INPUT, "count: rust count/rust"]),
+        strs(&["", "count: zig count/zig"]),
+    ];
+    assert_eq!(groups_of(&new_matrix(&m)), want, "test groups");
+}
+
 /// Go: TestNewMatrixLanguages. A test group's tests of one name, one in
 /// each language, are one test of the matrix, which names its test in each,
 /// by language; the matrix's tests are each language's, those of one test

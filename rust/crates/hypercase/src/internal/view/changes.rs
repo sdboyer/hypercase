@@ -17,7 +17,8 @@ use super::{
     STAND_UNRECORDED, TestLang, case_address, case_at, new_matrix, test_ids,
 };
 use super::{
-    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment, Type,
+    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, PERTURBATION_VARIANT, Problem, Rev, Row,
+    Section, Segment, Type,
 };
 use crate::archive::{CaseId, DECLINED, TestId};
 use crate::internal::json;
@@ -859,26 +860,33 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));
-    // Each language's test of either matrix, and its test of the matrix:
-    // the head's test of its name, where the head has one, in whichever
-    // group, and otherwise the base's.
-    let mut named: BTreeMap<&str, MatrixTestAt> = BTreeMap::new();
+    // Each language's test of either matrix, and its test of the matrix: a
+    // language's test the head has, the head's test it is a language of. One
+    // only the base has, the head's test of its name in the group the base has
+    // it in, where the head has one; else the head's test of its name, where
+    // the head has one in one group alone, as where the test's type changed;
+    // and otherwise the base's.
+    let mut of: BTreeMap<String, MatrixTestAt> = BTreeMap::new();
+    let mut heads: BTreeMap<&str, Vec<MatrixTestAt>> = BTreeMap::new();
     for g in &hm.test_groups {
         for mt in &g.tests {
-            named.insert(&mt.name, (g.r#type.clone(), mt.name.clone()));
+            let at = (g.r#type.clone(), mt.name.clone());
+            heads.entry(&mt.name).or_default().push(at.clone());
+            for l in &mt.langs {
+                of.insert(l.test.clone(), at.clone());
+            }
         }
     }
-    let mut of: BTreeMap<String, MatrixTestAt> = BTreeMap::new();
-    for mx in [&bm, &hm] {
-        for g in &mx.test_groups {
-            for mt in &g.tests {
-                let at = named
-                    .get(mt.name.as_str())
-                    .cloned()
-                    .unwrap_or_else(|| (g.r#type.clone(), mt.name.clone()));
-                for l in &mt.langs {
-                    of.insert(l.test.clone(), at.clone());
-                }
+    for g in &bm.test_groups {
+        for mt in &g.tests {
+            let mut at = (g.r#type.clone(), mt.name.clone());
+            if let Some([h]) = heads.get(mt.name.as_str()).map(Vec::as_slice)
+                && *h != at
+            {
+                at = h.clone();
+            }
+            for l in &mt.langs {
+                of.entry(l.test.clone()).or_insert_with(|| at.clone());
             }
         }
     }
@@ -1041,21 +1049,20 @@ impl HypercaseChange {
 }
 
 impl Changes {
-    /// Orders the row groups and the groups of tests a page shows, and in
-    /// each its inputs or its tests: those with a change first, each by its
-    /// most significant change, ties in the head's order, those only the
-    /// base has after the head's; then those with none, in the head's
-    /// order. An input only the base has sits in the head's group of its
-    /// type, where there is one, and otherwise in a group of its own, after
-    /// the head's groups; so does a language's test only the base has, as a
-    /// language of the test of its name in the group, where the head has
-    /// one, and otherwise as a test of its own. A test's change is its most
-    /// significant in any of its languages. It also counts the inputs and
-    /// the tests at both revisions with no change, and each input's
-    /// variants with none, each unchanged or unreached, as [`Unreached`]
-    /// says. `hm` is the head's matrix, `ra` which tests reach which inputs,
-    /// `of` each language's test's test of the matrix, and the hypercases
-    /// are in their order. Go: Changes.layout.
+    /// Orders the row groups and the groups of tests a page shows, and in each
+    /// its inputs or its tests: those with a change first, each by its most
+    /// significant change, ties in the head's order, those only the base has
+    /// after the head's; then those with none, in the head's order. An input
+    /// only the base has sits in the head's group of its type, where there is
+    /// one, and otherwise in a group of its own, after the head's groups; so
+    /// does a language's test only the base has, in the group of its test of
+    /// the matrix, which `of` gives, as a language of that test. A test's
+    /// change is its most significant in any of its languages. It also counts
+    /// the inputs and the tests at both revisions with no change, and each
+    /// input's variants with none, each unchanged or unreached, as
+    /// [`Unreached`] says. `hm` is the head's matrix, `ra` which tests reach
+    /// which inputs, `of` each language's test's test of the matrix, and the
+    /// hypercases are in their order. Go: Changes.layout.
     fn layout(&mut self, hm: &Matrix, ra: &ReachedAt, of: &BTreeMap<String, MatrixTestAt>) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
@@ -1082,9 +1089,15 @@ impl Changes {
         }
         let rank_of =
             |ranks: &BTreeMap<&str, Rank>, k: &str| ranks.get(k).copied().unwrap_or(NO_RANK);
-        let mut gone_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        // Each variant as the layout counts it: its input, its kind and its
+        // language.
+        type VariantAt<'v> = (&'v str, &'v str, &'v str);
+        let mut gone_of: BTreeMap<&str, Vec<VariantAt>> = BTreeMap::new();
         for v in &self.gone {
-            gone_of.entry(&v.archive).or_default().push(&v.input);
+            gone_of
+                .entry(&v.archive)
+                .or_default()
+                .push((&v.input, &v.kind, &v.lang));
         }
         let none_changed = self.hypercases.is_empty();
         // The languages' tests of each test of the matrix with a change in
@@ -1096,11 +1109,20 @@ impl Changes {
             .filter(|(_, mt)| changed_tests.contains(mt))
             .map(|(t, _)| t.as_str())
             .collect();
-        // Whether a test with a change reaches an archive's input in any of
-        // its languages, at a revision that has the variant where variant
-        // isn't empty, or whether no hypercase changed.
-        let reached_by = |archive: &str, variant: &str| {
-            none_changed || with_change.iter().any(|t| ra.reaches(archive, t, variant))
+        // Whether a test with a change reaches an archive's input in any of its
+        // languages, or whether no hypercase changed. Where `v` isn't None, the
+        // test reaches it at a revision that has the variant `v`, and runs on
+        // it: a perturbation's variant, only in the perturbation's language.
+        let reached_by = |archive: &str, v: Option<VariantAt>| {
+            none_changed
+                || with_change.iter().any(|t| match v {
+                    None => ra.reaches(archive, t, ""),
+                    Some((input, kind, lang)) => {
+                        (kind != PERTURBATION_VARIANT
+                            || self.test_ids.get(*t).is_some_and(|id| id.lang() == lang))
+                            && ra.reaches(archive, t, input)
+                    }
+                })
         };
         // Whether a test reaches an input with a change, or whether no
         // hypercase changed.
@@ -1109,7 +1131,7 @@ impl Changes {
         // An input laid out, of its variants, then those of them only the
         // base has.
         let no_variants = BTreeMap::new();
-        let input_order = |archive: &str, gone: bool, variants: &[&str]| {
+        let input_order = |archive: &str, gone: bool, variants: &[VariantAt]| {
             let mut io = InputOrder {
                 archive: archive.to_owned(),
                 gone,
@@ -1117,10 +1139,10 @@ impl Changes {
             };
             (io.mark, io.kind) = rank_of(&input_rank, archive).words();
             let vs = changed.get(archive).unwrap_or(&no_variants);
-            for v in variants {
-                if vs.contains_key(v) {
-                    io.variants.push((*v).to_owned());
-                } else if reached_by(archive, v) {
+            for &v in variants {
+                if vs.contains_key(v.0) {
+                    io.variants.push(v.0.to_owned());
+                } else if reached_by(archive, Some(v)) {
                     io.unchanged += 1;
                 } else {
                     io.unreached += 1;
@@ -1145,7 +1167,11 @@ impl Changes {
                 ..RowOrder::default()
             };
             for input in &g.inputs {
-                let mut vs: Vec<&str> = input.variants.iter().map(|v| v.input.as_str()).collect();
+                let mut vs: Vec<VariantAt> = input
+                    .variants
+                    .iter()
+                    .map(|v| (v.input.as_str(), v.kind.as_str(), v.lang.as_str()))
+                    .collect();
                 vs.extend(gone_of.get(input.archive.as_str()).into_iter().flatten());
                 let mut io = input_order(&input.archive, false, &vs);
                 io.new = new_input.contains(input.archive.as_str());
@@ -1166,7 +1192,11 @@ impl Changes {
                     rows.len() - 1
                 }
             };
-            let vs: Vec<&str> = gi.variants.iter().map(|v| v.input.as_str()).collect();
+            let vs: Vec<VariantAt> = gi
+                .variants
+                .iter()
+                .map(|v| (v.input.as_str(), v.kind.as_str(), v.lang.as_str()))
+                .collect();
             rows[at].inputs.push(input_order(&gi.archive, true, &vs));
         }
         for ro in &mut rows {
@@ -1176,7 +1206,7 @@ impl Changes {
             for io in &ro.inputs {
                 if io.mark.is_empty() {
                     if io.gone || io.new {
-                    } else if reached_by(&io.archive, "") {
+                    } else if reached_by(&io.archive, None) {
                         unchanged.inputs += 1;
                     } else {
                         unreached.inputs += 1;

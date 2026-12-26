@@ -4287,3 +4287,49 @@ func TestTestLanguagesOpensApart(t *testing.T) {
 		}
 	}
 }
+
+// TestTestLanguagesNotTakenGap: a line of an entry of a path that a language's
+// hypercase doesn't take stands for no case, so what the built-in cross-check
+// finds leaves it out, as the entry's signs do: a gap that marks that
+// language's case of the input doesn't make the line say not compared, nor the
+// title say the cross-check leaves the language out. Here langsToy has no
+// perturbation, a gap marks Go's evaluate's case of prices, and, in the model
+// the test serves, Rust's evaluate and Go's evaluate-iterative have a second
+// path from the sheet corpus, direct, which Go's evaluate doesn't take. In
+// prices's own row, which stands for Go's case, Go's line says not compared.
+func TestTestLanguagesNotTakenGap(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withoutPerturbations(t, g, lang.Go, rust)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p == langsPrices {
+			a.Sections = append(a.Sections, archive.Section{Name: archive.Gaps, Data: []byte(goTest("evaluate") + " Go's evaluate is wrong on prices. Waits on sheets#3.\n")})
+		}
+	}, func(string) bool { return true })
+	_, m := serveAt(t, g, langsAt, "")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID == archive.NewTestID("evaluate", rust) || c.ID == archive.NewTestID("evaluate-iterative", lang.Go) {
+			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(servePage(t, m), map[string]any{"po": []string{langsPrices}}))
+	for _, tt := range []struct {
+		what  string
+		row   int
+		lines []string
+		title string
+	}{
+		{"the direct path's row", 1, []string{"go direct another test’s, another language’s", "rust 1="}, "prices × evaluate in go and rust (via parse) · go and rust differ here"},
+		{"prices's row", 0, []string{"go 1 not compared=", "rust 1="}, "prices × evaluate in go and rust (via parse) · the built-in cross-check leaves out go, as a gap marks its case, or its variant"},
+	} {
+		if got := x.sides(langsPrices, tt.row, "evaluate"); !slices.Equal(got, tt.lines) {
+			t.Errorf("evaluate's entry of %s has the lines %q, want %q", tt.what, got, tt.lines)
+		}
+		if got := eval[string](t, ctx, `(`+x.entryJS(langsPrices, tt.row, "evaluate")+`).title.split('\n')[0]`); got != tt.title {
+			t.Errorf("evaluate's entry of %s is titled\n%q\nwant\n%q", tt.what, got, tt.title)
+		}
+	}
+}

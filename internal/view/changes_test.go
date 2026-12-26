@@ -894,3 +894,127 @@ func TestCompareLanguages(t *testing.T) {
 		t.Errorf("marks %+v, want %+v", ch.Marks, want)
 	}
 }
+
+// countsOf is each test of a layout named count, by its group's type, with its
+// languages, each marked gone or new where it is, and whether it has a change.
+func countsOf(ch *Changes) []string {
+	var out []string
+	for _, g := range ch.TestGroups {
+		for _, to := range g.Tests {
+			if to.Name != "count" {
+				continue
+			}
+			s := g.Type + ":"
+			for _, l := range to.Langs {
+				s += " " + l.Lang
+				if l.Gone {
+					s += " gone"
+				}
+				if l.New {
+					s += " new"
+				}
+			}
+			if to.Mark != "" {
+				s += " changed"
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// TestCompareRawViews: given a base, a test of the layout is a test of the
+// head's matrix, by its group and its name, as the page's is, though another
+// group has a test of its name. Here Go's count is over the raw input view of
+// the grid corpus and Rust's over that of the grid and sheet corpora, in two
+// groups, as TestNewMatrixRawViews shows. Where both changed on wide, each is a
+// hypercase of its own, and each test of count has its change. Where only Go's
+// changed, the sheet corpus's inputs, which of the two only Rust's reaches, are
+// unreached. A language's test only the base has is a language of the head's
+// test of its name in the base's group of it, where the head has one there, as
+// zig's count over the raw input view of the grid corpus is Go's count's; one
+// whose group the head has no test of its name in, while it has one in two
+// groups, is a test of its own, in the base's group, as zig's count no registry
+// lists, in the last group, is.
+func TestCompareRawViews(t *testing.T) {
+	model := func(languages ...string) *Model {
+		m := sheets()
+		rawViews(m, languages...)
+		return m
+	}
+	rustCount := CaseChange{Input: "grid/wide", Test: archive.NewTestID("count", "rust").String(), Rank: KindBytes, Files: []FileChange{}}
+	ch := Compare(model("rust"), model("rust"), append(ranked(KindBytes, "grid/wide", "count"), rustCount))
+	if got, want := countsOf(ch), []string{"raw:grid: go changed", "raw: rust changed"}; !slices.Equal(got, want) {
+		t.Errorf("where Go's and Rust's count changed on wide, the layout's tests named count are %q, want %q", got, want)
+	}
+	n := 0
+	for _, m := range ch.Marks {
+		n += m.N
+	}
+	if n != 2 {
+		t.Errorf("where Go's and Rust's count changed on wide, the marks count %d hypercases, want 2", n)
+	}
+
+	ch = Compare(model("rust"), model("rust"), ranked(KindBytes, "grid/wide", "count"))
+	if ch.Unchanged.Inputs != 0 || ch.Unreached.Inputs != 4 {
+		t.Errorf("where Go's count alone changed on wide, %d inputs are unchanged and %d unreached, want none unchanged and the other 4 unreached", ch.Unchanged.Inputs, ch.Unreached.Inputs)
+	}
+
+	listedZig := model("rust")
+	zig := listedZig.Tests[slices.IndexFunc(listedZig.Tests, func(c Test) bool { return c.ID == goID("count") })]
+	zig.ID = archive.NewTestID("count", "zig")
+	zig.Name = zig.ID.String()
+	listedZig.Tests = append(listedZig.Tests, zig)
+	grid := &listedZig.Corpora[slices.IndexFunc(listedZig.Corpora, func(c Corpus) bool { return c.Name == "grid" })]
+	grid.Tests = append(grid.Tests, zig.Name)
+	grid.Rows[0].Cases = append(grid.Rows[0].Cases, Case{Test: zig.Name, TestID: zig.ID, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
+	unlistedZig := model("rust", "zig")
+	unlisted(unlistedZig, "count", "zig")
+	for _, tt := range []struct {
+		what string
+		base *Model
+		want []string
+	}{
+		{"zig's count over the raw input view of the grid corpus", listedZig, []string{"raw:grid: go zig gone changed", "raw: rust"}},
+		{"zig's count no registry lists", unlistedZig, []string{": zig gone changed", "raw:grid: go", "raw: rust"}},
+	} {
+		if got := countsOf(Compare(tt.base, model("rust"), nil)); !slices.Equal(got, tt.want) {
+			t.Errorf("where the base alone has %s, the layout's tests named count are %q, want %q", tt.what, got, tt.want)
+		}
+	}
+}
+
+// TestCompareOtherLanguagesVariants: given a base, an input's variant counts
+// unchanged only where a test with a change runs on it, and a test runs on a
+// perturbation's variant only in the perturbation's language. Here only Rust
+// runs audit, which changed on divide alone, and divide has Go's perturbations'
+// variants: its hand-written variant is unchanged, and the variants Go's
+// looped, renamed and spill make or would make unreached.
+func TestCompareOtherLanguagesVariants(t *testing.T) {
+	model := func() *Model {
+		m := sheets()
+		calc := m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("calc") })]
+		audit := calc
+		audit.ID = archive.NewTestID("audit", "rust")
+		audit.Name, audit.Corpora, audit.Paths = audit.ID.String(), []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
+		m.Tests = append(m.Tests, audit)
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		cp.Tests = append(cp.Tests, audit.Name)
+		for ri := range cp.Rows {
+			if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
+				k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID("calc") })]
+				k.Test, k.TestID = audit.Name, audit.ID
+				r.Cases = append(r.Cases, k)
+			}
+		}
+		return m
+	}
+	ch := Compare(model(), model(), []CaseChange{{Input: "sheet/divide", Test: archive.NewTestID("audit", "rust").String(), Rank: KindBytes, Files: []FileChange{}}})
+	io, _ := laidOut(ch, divideA, "audit")
+	if io == nil {
+		t.Fatalf("the layout has no input of %s", divideA)
+	}
+	if !slices.Equal(io.Variants, []string{"sheet/divide"}) || io.Unchanged != 1 || io.Unreached != 3 {
+		t.Errorf("divide's variants that changed are %q, with %d unchanged and %d unreached, want sheet/divide, with 1 unchanged and 3 unreached", io.Variants, io.Unchanged, io.Unreached)
+	}
+}

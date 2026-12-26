@@ -76,14 +76,17 @@ pub const AXIS_PATHS: &str = "paths";
 /// AxisTestVariants.
 pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
-/// The tests that consume one type: its suites, by name, then the
-/// converters from it, by where the type each makes is in converter order,
-/// then by name. A test's name relates the type it consumes in each of its
-/// languages, and registries that can't be related so are refused, so
-/// every language's test of a name is in one group, whichever package owns
-/// it. A test no registry lists, whose type the model doesn't know, is in
-/// the group of the tests of its name that registries list, where they
-/// list one, and otherwise in the last group.
+/// The tests that consume one type: its suites, by name, then the converters
+/// from it, by where the type each makes is in converter order, then by name. A
+/// test's name relates the type it consumes in each of its languages, and
+/// registries that can't be related so are refused, so every language's test of
+/// a name is in one group, whichever package owns it, but for a raw input view.
+/// That is one type in every language, by its directory, or by none for more
+/// than one, and a name relates no raw input views, so suites of one name over
+/// the raw input views of different corpora are in two groups. A test no
+/// registry lists, whose type the model doesn't know, is in the group of the
+/// tests of its name that registries list, where they list one and those are in
+/// one group, and otherwise in the last group.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestGroup {
@@ -407,18 +410,24 @@ pub fn new_matrix(m: &Model) -> Matrix {
         .enumerate()
         .map(|(i, id)| (id.as_str(), i))
         .collect();
-    // A test no registry lists, whose type the model doesn't know, stands
-    // as a test of its name some registry lists does, where one does: in
-    // its group, ranked as it is.
-    let listed: BTreeMap<&str, &Test> = m
-        .tests
-        .iter()
-        .filter(|c| !c.kind.is_empty())
-        .map(|c| (c.id.name(), c))
-        .collect();
-    fn as_listed<'a>(listed: &BTreeMap<&str, &'a Test>, c: &'a Test) -> &'a Test {
-        match listed.get(c.id.name()) {
-            Some(l) if c.kind.is_empty() => l,
+    // A test no registry lists, whose type the model doesn't know, stands as
+    // the tests of its name registries list do, where they consume one type: in
+    // their group, ranked as they are. Where they consume two, it stands as a
+    // test whose name no registry lists does.
+    let mut listed: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
+    for c in m.tests.iter().filter(|c| !c.kind.is_empty()) {
+        listed.entry(c.id.name()).or_default().push(c);
+    }
+    fn as_listed<'a>(g: &Graph, listed: &BTreeMap<&str, Vec<&'a Test>>, c: &'a Test) -> &'a Test {
+        match listed.get(c.id.name()).map(Vec::as_slice) {
+            Some([l, ls @ ..])
+                if c.kind.is_empty()
+                    && ls
+                        .iter()
+                        .all(|x| g.consumes_of(&x.name) == g.consumes_of(&l.name)) =>
+            {
+                l
+            }
             _ => c,
         }
     }
@@ -426,7 +435,7 @@ pub fn new_matrix(m: &Model) -> Matrix {
     for c in &m.tests {
         if reached.contains(c.name.as_str()) {
             by_type
-                .entry(g.consumes_of(&as_listed(&listed, c).name))
+                .entry(g.consumes_of(&as_listed(&g, &listed, c).name))
                 .or_default()
                 .push(c);
         }
@@ -438,8 +447,8 @@ pub fn new_matrix(m: &Model) -> Matrix {
         };
         // Go: slices.SortStableFunc.
         cs.sort_by(|a, b| {
-            test_rank(as_listed(&listed, a), &at)
-                .cmp(&test_rank(as_listed(&listed, b), &at))
+            test_rank(as_listed(&g, &listed, a), &at)
+                .cmp(&test_rank(as_listed(&g, &listed, b), &at))
                 .then_with(|| a.id.cmp(&b.id))
         });
         // The tests of one name rank alike, and are by name, then

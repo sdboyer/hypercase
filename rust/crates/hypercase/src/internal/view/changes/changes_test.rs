@@ -3,11 +3,11 @@
 
 use super::super::hypercase::hypercase_test::{
     DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, go_case, go_id, go_name, go_names,
-    go_test, hypercase, in_rust, input, kase, path, ranked, row, section, sheets, strs, text,
-    type_node,
+    go_test, hypercase, in_rust, input, kase, path, ranked, raw_views, row, section, sheets, strs,
+    text, type_node, unlisted,
 };
 use super::super::{
-    Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
+    Archive, BASE, Case, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
     STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Test, TestGroupOrder, TestLang, TestLangOrder,
@@ -1510,5 +1510,189 @@ fn test_compare_languages() {
             },
         ],
         "marks"
+    );
+}
+
+/// Each test of a layout named count, by its group's type, with its languages,
+/// each marked gone or new where it is, and whether it has a change. Go:
+/// countsOf.
+fn counts_of(ch: &Changes) -> Vec<String> {
+    let mut out = Vec::new();
+    for g in &ch.test_groups {
+        for to in g.tests.iter().filter(|to| to.name == "count") {
+            let mut s = format!("{}:", g.r#type);
+            for l in &to.langs {
+                s += &format!(" {}", l.test_lang.lang);
+                if l.gone {
+                    s += " gone";
+                }
+                if l.new {
+                    s += " new";
+                }
+            }
+            if !to.mark.is_empty() {
+                s += " changed";
+            }
+            out.push(s);
+        }
+    }
+    out
+}
+
+/// Go: TestCompareRawViews. Given a base, a test of the layout is a test of the
+/// head's matrix, by its group and its name, as the page's is, though another
+/// group has a test of its name. Here Go's count is over the raw input view of
+/// the grid corpus and Rust's over that of the grid and sheet corpora, in two
+/// groups, as test_new_matrix_raw_views shows. Where both changed on wide, each
+/// is a hypercase of its own, and each test of count has its change. Where only
+/// Go's changed, the sheet corpus's inputs, which of the two only Rust's
+/// reaches, are unreached. A language's test only the base has is a language of
+/// the head's test of its name in the base's group of it, where the head has
+/// one there, as zig's count over the raw input view of the grid corpus is Go's
+/// count's; one whose group the head has no test of its name in, while it has
+/// one in two groups, is a test of its own, in the base's group, as zig's count
+/// no registry lists, in the last group, is.
+#[test]
+fn test_compare_raw_views() {
+    let model = |languages: &[&str]| {
+        let mut m = sheets();
+        raw_views(&mut m, languages);
+        m
+    };
+    let rust_count = CaseChange {
+        input: "grid/wide".to_owned(),
+        test: TestId::new("count", LANG.rust).to_string(),
+        rank: KIND_BYTES.to_owned(),
+        ..CaseChange::default()
+    };
+    let mut changes = ranked(KIND_BYTES, "grid/wide", &["count"]);
+    changes.push(rust_count);
+    let ch = compare(&model(&["rust"]), &model(&["rust"]), &changes);
+    assert_eq!(
+        counts_of(&ch),
+        strs(&["raw:grid: go changed", "raw: rust changed"]),
+        "where Go's and Rust's count changed on wide, the layout's tests named count"
+    );
+    let n: usize = ch.marks.iter().map(|m| m.n).sum();
+    assert_eq!(
+        n, 2,
+        "where Go's and Rust's count changed on wide, the hypercases the marks count"
+    );
+
+    let ch = compare(
+        &model(&["rust"]),
+        &model(&["rust"]),
+        &ranked(KIND_BYTES, "grid/wide", &["count"]),
+    );
+    assert_eq!(
+        (ch.unchanged.inputs, ch.unreached.inputs),
+        (0, 4),
+        "where Go's count alone changed on wide, the inputs unchanged and unreached"
+    );
+
+    let mut listed_zig = model(&["rust"]);
+    let mut zig = listed_zig
+        .tests
+        .iter()
+        .find(|c| c.id == go_id("count"))
+        .expect("Go's count")
+        .clone();
+    zig.id = TestId::new("count", "zig");
+    zig.name = zig.id.to_string();
+    let grid = listed_zig
+        .corpora
+        .iter_mut()
+        .find(|c| c.name == "grid")
+        .expect("a corpus grid");
+    grid.tests.push(zig.name.clone());
+    grid.rows[0].cases.push(Case {
+        test: zig.name.clone(),
+        test_id: zig.id.clone(),
+        present: true,
+        outcome: "passed".to_owned(),
+        state: "passed".to_owned(),
+        ..Case::default()
+    });
+    listed_zig.tests.push(zig);
+    let mut unlisted_zig = model(&["rust", "zig"]);
+    unlisted(&mut unlisted_zig, "count", "zig");
+    for (what, base, want) in [
+        (
+            "zig's count over the raw input view of the grid corpus",
+            listed_zig,
+            strs(&["raw:grid: go zig gone changed", "raw: rust"]),
+        ),
+        (
+            "zig's count no registry lists",
+            unlisted_zig,
+            strs(&[": zig gone changed", "raw:grid: go", "raw: rust"]),
+        ),
+    ] {
+        assert_eq!(
+            counts_of(&compare(&base, &model(&["rust"]), &[])),
+            want,
+            "where the base alone has {what}, the layout's tests named count"
+        );
+    }
+}
+
+/// Go: TestCompareOtherLanguagesVariants. Given a base, an input's variant
+/// counts unchanged only where a test with a change runs on it, and a test runs
+/// on a perturbation's variant only in the perturbation's language. Here only
+/// Rust runs audit, which changed on divide alone, and divide has Go's
+/// perturbations' variants: its hand-written variant is unchanged, and the
+/// variants Go's looped, renamed and spill make or would make unreached.
+#[test]
+fn test_compare_other_languages_variants() {
+    let model = || {
+        let mut m = sheets();
+        let mut audit = m
+            .tests
+            .iter()
+            .find(|c| c.id == go_id("calc"))
+            .expect("Go's calc")
+            .clone();
+        audit.id = TestId::new("audit", LANG.rust);
+        audit.name = audit.id.to_string();
+        audit.corpora = strs(&["sheet"]);
+        audit.paths = Some(vec![path("sheet", &[])]);
+        let cp = m
+            .corpora
+            .iter_mut()
+            .find(|c| c.name == "sheet")
+            .expect("a corpus sheet");
+        cp.tests.push(audit.name.clone());
+        for r in cp
+            .rows
+            .iter_mut()
+            .filter(|r| r.kind != PERTURBATION_VARIANT)
+        {
+            let mut k = r
+                .cases
+                .iter()
+                .find(|k| k.test_id == go_id("calc"))
+                .expect("calc's case")
+                .clone();
+            k.test = audit.name.clone();
+            k.test_id = audit.id.clone();
+            r.cases.push(k);
+        }
+        m.tests.push(audit);
+        m
+    };
+    let changes = vec![CaseChange {
+        input: "sheet/divide".to_owned(),
+        test: TestId::new("audit", LANG.rust).to_string(),
+        rank: KIND_BYTES.to_owned(),
+        ..CaseChange::default()
+    }];
+    let ch = compare(&model(), &model(), &changes);
+    let io = laid_out(&ch, DIVIDE_A, "audit")
+        .0
+        .unwrap_or_else(|| panic!("the layout has no input of {DIVIDE_A}"));
+    assert_eq!(
+        (io.variants.clone(), io.unchanged, io.unreached),
+        (strs(&["sheet/divide"]), 1, 3),
+        "divide's variants that changed, and how many are unchanged and unreached"
     );
 }
