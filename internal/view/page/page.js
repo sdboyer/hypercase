@@ -816,15 +816,16 @@
     return { apart: apart || gapped.size > 0, gapped, marked: new Set([...gapped].filter(t => out.get(t) === n.get(t))) };
   }
   // combine makes one entry of a row's lanes' entries, sides: once, as the
-  // first lane's, where every lane's draws alike and the built-in cross-checks
-  // find their cases alike in the rows that r, the row the entries fold into,
-  // stands for; and each lane's apart, split, where they don't. Its key is
-  // theirs where they share one, and theirs together, each with its lane's
-  // language, where they don't; none where a lane's entry has none.
+  // first lane's, where every lane's draws alike, a click on each opens a case
+  // alike, and the built-in cross-checks find their cases alike in the rows
+  // that r, the row the entries fold into, stands for; and each lane's apart,
+  // split, where they don't. Its key is theirs where they share one, and theirs
+  // together, each with its lane's language, where they don't; none where a
+  // lane's entry has none.
   function combine(row, dtest, r, sides) {
     if (sides.length === 1) return { ...sides[0].c, sides, once: true };
     const span = { row, rows: [row], dtests: [dtest], langs: [sides.map(x => x.lane.lang)] };
-    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body; });
+    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body + '\u0000' + (selectsCase(row, x.c) !== null); });
     const once = faces.every(f => f === faces[0]) && !langRel(relRows([r], sides.map(x => x.c)), sides).apart;
     const keys = sides.map(x => x.c.key);
     const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...sides.map(x => x.lane.lang + '\u0002' + x.c.key)].join('\u0001');
@@ -2469,10 +2470,31 @@
     // A click opens the one case oneCase gives, where it gives one.
     const one = oneCase(r, totals, () => entryAxes(r, dtests));
     if (one) return () => openCase([archive, one.input, one.test]);
-    // Otherwise, under drill, it lists the hypercases' members, as it does
-    // where one changed, to show the changes.
+    return manyAction(archive, totals, entryAxes(r, dtests), drill);
+  }
+  // laneAction returns what a link's click on a hypercase does, or null where
+  // it does nothing, where the hypercase's lane's entry, x, is one of those of
+  // row r's entry under display test dtest: what a click on the entry does,
+  // were the lane its only one. It opens the case laneCase gives, which the
+  // lane's line opens where the entry is split; otherwise a total lists its
+  // hypercase's members alone, or opens or closes the axes the test's
+  // hypercases expand, as a click on the entry does.
+  function laneAction(r, dtest, x) {
+    const archive = r.input.archive;
+    const drill = () => openPop(['drill', archive, x.ld.test], entryElement(r, dtest));
+    const cs = laneCase(r, x);
+    if (cs !== null) return () => openCase([archive, cs, x.ld.test]);
+    if (x.c.kind === 'gtotal' || x.c.kind === 'lost') return drill;
+    return x.c.kind === 'total' ? manyAction(archive, [x], entryAxes(r, [dtest]), drill) : null;
+  }
+  // manyAction returns what a click on an entry of the input archive does where
+  // it opens no one case of the entry's lanes' totals, totals, or null where it
+  // does nothing; axes are the axes the entry's hypercases expand, and drill
+  // lists their members.
+  function manyAction(archive, totals, axes, drill) {
+    // Under drill, it lists the hypercases' members, as it does where one
+    // changed, to show the changes.
     if (S.click === 'drill') return drill;
-    const axes = entryAxes(r, dtests);
     // Under expand, it opens or closes the axes the entry's hypercases
     // expand, those with more than one member, as the handles in the
     // headers do: the input's variants and paths, for every test, and each
@@ -2750,8 +2772,8 @@
   // the matrix shows them.
   const inputRow = archive => layout.drows.find(x => (x.kind === 'input' || x.kind === 'goneinput') && x.input.archive === archive);
   const displayTest = test => layout.dtests.find(x => x.tv === null && !x.fold && x.lanes.some(l => l.test === test));
-  // A link's click is on a hypercase's entry in its input's row, which
-  // align mode doesn't show, so there it clicks nothing.
+  // A link's click is on a hypercase's language's part of its entry in its
+  // input's row, which align mode doesn't show, so there it clicks nothing.
   if (act && S.mode !== 'align' && S.view === 'matrix') {
     const [archive, test] = act.hypercase;
     // Given a base, a link's click on a hypercase of an input or a test
@@ -2761,8 +2783,10 @@
     if (ut) S.ut = true;
     if (ui || ut) render();
     const r = inputRow(archive), dtest = displayTest(test);
-    const td = r && dtest ? entryElement(r, dtest) : null;
-    if (td) td.click();
+    const en = r && dtest ? layout.grid[layout.drows.indexOf(r)][layout.dtests.indexOf(dtest)] : null;
+    const x = en && en.sides && en.sides.find(y => y.ld.test === test);
+    const f = x && laneAction(r, dtest, x);
+    if (f) f();
   }
   if (S.pop) {
     const key = JSON.stringify(S.pop);

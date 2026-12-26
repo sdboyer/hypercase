@@ -4186,3 +4186,104 @@ func TestTestLanguagesLineSwitch(t *testing.T) {
 		t.Errorf("with no outcome of Go's parse on Go's looped variant, under drill, the languages of parse's entry of prices are %q, want %q", got, want)
 	}
 }
+
+// TestTestLanguagesLink: a link whose matrix state asks for a click on a
+// hypercase of a test several languages run clicks that language's part of the
+// test's entry, as a click on the entry would, were that language the entry's
+// only one. Here langsToy has no perturbation, so each hypercase is the input's
+// one case: evaluate's entry of prices is drawn once, as Go's, and the link to
+// Rust's hypercase opens Rust's case; parse's entry of negative is split, and
+// the link to Rust's opens Rust's case. In a second repository, langsToy with
+// its perturbations, under drill, Rust's parse has two cases of prices, so the
+// link to it lists Rust's members alone, and under expand opens prices's
+// variants.
+func TestTestLanguagesLink(t *testing.T) {
+	t.Parallel()
+	act := func(page, archive, test, click string) string {
+		return withMatrix(page, map[string]any{"click": click, "act": map[string]any{"hypercase": []string{archive, test}}})
+	}
+	g := langsToy(t)
+	withoutPerturbations(t, g, lang.Go, rust)
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	for _, tt := range []struct {
+		what, archive, test string
+		lines               int
+	}{
+		{"evaluate's entry of prices, drawn once", langsPrices, "evaluate", 0},
+		{"parse's entry of negative, split", langsNegative, "parse", 2},
+	} {
+		x.load(page)
+		if got := len(x.sides(tt.archive, 0, tt.test)); got != tt.lines {
+			t.Fatalf("%s has %d lines, want %d", tt.what, got, tt.lines)
+		}
+		x.load(act(page, tt.archive, rustTest(tt.test), "expand"))
+		in := strings.TrimSuffix(strings.TrimPrefix(tt.archive, langsAt+"/testdata/"), ".txtar")
+		if got, want := shown(t, ctx).Address, in+"#"+rustTest(tt.test); got != want {
+			t.Errorf("a link asking for a click on Rust's hypercase in %s opens %q, want %q", tt.what, got, want)
+		}
+	}
+
+	g = langsToy(t)
+	page, _ = serveAt(t, g, langsAt, "")
+	x.load(act(page, langsPrices, rustTest("parse"), "drill"))
+	if got, want := eval[[]string](t, ctx, `document.getElementById('pop').matches(':popover-open') ? [...document.querySelectorAll('#pop h3')].map(x => x.textContent) : []`), []string{"prices × parse rust"}; !slices.Equal(got, want) {
+		t.Errorf("under drill, a link asking for a click on prices's hypercase of parse in Rust opens a popover headed %q, want %q", got, want)
+	}
+	x.load(act(page, langsPrices, rustTest("parse"), "expand"))
+	k, _ := json.Marshal(langsPrices)
+	if !eval[bool](t, ctx, `document.querySelector(`+jsString(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)+`).classList.contains('open')`) {
+		t.Errorf("under expand, a link asking for a click on prices's hypercase of parse in Rust leaves prices's variants closed, want them open")
+	}
+}
+
+// TestTestLanguagesOpensApart: an entry is drawn once only where a click on
+// each language's part opens a case alike. Here Rust's evaluate, stopped at
+// parse on negative's base, has a file an earlier run left, so its case opens,
+// while Go's, stopped there too, with no file, doesn't. The built-in
+// cross-check of evaluate finds the two cases differ, so it splits the entry.
+// In a second repository Go's registry doesn't list evaluate, whose Go sections
+// stay, so no built-in cross-check compares the two cases, and the entry is
+// split all the same, Rust's line opening Rust's case.
+func TestTestLanguagesOpensApart(t *testing.T) {
+	t.Parallel()
+	ctx := tab(t)
+	x := grid{t, ctx}
+	for _, tt := range []struct {
+		what   string
+		listed bool
+		title  string
+	}{
+		{"with evaluate listed in each language", true, "negative · base × evaluate in go and rust (via parse) · built-in cross-check evaluate: evaluate/go and evaluate/rust differ for sheet/negative: stdout.txt"},
+		{"with evaluate unlisted in Go", false, "negative · base × evaluate in go and rust · go and rust differ here"},
+	} {
+		g := langsToy(t)
+		rewriteToy(t, g, func(l string, r *registry.Registry) {
+			if l == lang.Go && !tt.listed {
+				r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+			}
+		}, func(p string, a *archive.Archive) {
+			if p == langsNegative {
+				a.Sections = append(a.Sections, archive.Section{Name: "out/" + rustTest("evaluate") + "/stdout.txt", Data: []byte("left by an earlier run\n")})
+			}
+		}, func(string) bool { return true })
+		page, _ := serveAt(t, g, langsAt, "")
+		x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+		entry := x.entryJS(langsNegative, 1, "evaluate")
+		if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != tt.title {
+			t.Errorf("%s, evaluate's entry of negative's base is titled\n%q\nwant\n%q", tt.what, got, tt.title)
+		}
+		// Each line's language, with the case it opens, if it opens
+		// one, and its words, less its signs.
+		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
+		if want := []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(lines, want) {
+			t.Errorf("%s, evaluate's entry of negative's base has the lines %q, want %q", tt.what, lines, want)
+			continue
+		}
+		eval[bool](t, ctx, `((`+entry+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+		if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
+			t.Errorf("%s, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", tt.what, got, want)
+		}
+	}
+}
