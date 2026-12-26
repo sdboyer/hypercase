@@ -336,6 +336,70 @@ func inRust(m *Model, names ...string) {
 	}
 }
 
+// TestNewMatrixUnlisted: a test no registry lists, whose type the model
+// doesn't know, is the language of the test of its name a registry lists
+// in another language, in that test's group, as Rust's format, which only
+// archives have, is Go's format's in Rust. One whose name no registry
+// lists in any language is in the last group, whose type is "", as lint is.
+func TestNewMatrixUnlisted(t *testing.T) {
+	m := sheets()
+	inRust(m, "format", "resolve")
+	lint := archive.NewTestID("lint", "rust")
+	rename := func(name *string, id *archive.TestID) {
+		if *id == archive.NewTestID("resolve", "rust") {
+			*name, *id = lint.String(), lint
+		}
+	}
+	for i := range m.Tests {
+		c := &m.Tests[i]
+		if c.ID.Lang() != "rust" {
+			continue
+		}
+		c.Kind, c.Consumes, c.From, c.To, c.Paths = "", "", "", "", nil
+		rename(&c.Name, &c.ID)
+	}
+	for ci := range m.Corpora {
+		cp := &m.Corpora[ci]
+		for i, name := range cp.Tests {
+			if name == "resolve/rust" {
+				cp.Tests[i] = lint.String()
+			}
+		}
+		for ri := range cp.Rows {
+			for ki := range cp.Rows[ri].Cases {
+				k := &cp.Rows[ri].Cases[ki]
+				rename(&k.Test, &k.TestID)
+			}
+		}
+	}
+	mx := NewMatrix(m)
+	var groups [][]string
+	for _, g := range mx.TestGroups {
+		group := []string{g.Type}
+		for _, mt := range g.Tests {
+			langs := []string{}
+			for _, l := range mt.Langs {
+				langs = append(langs, l.Lang+" "+l.Test)
+			}
+			group = append(group, mt.Name+": "+strings.Join(langs, ", "))
+		}
+		groups = append(groups, group)
+	}
+	want := [][]string{
+		{"CSV", "import: go import/go"},
+		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
+		{"Parsed", "format: go format/go, rust format/rust", "resolve: go resolve/go"},
+		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
+		{"", "lint: rust lint/rust"},
+	}
+	if !reflect.DeepEqual(groups, want) {
+		t.Errorf("test groups\n got %q\nwant %q", groups, want)
+	}
+	if want := []string{"import/go", "calc/go", "parse/go", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go", "lint/rust"}; !slices.Equal(mx.Tests, want) {
+		t.Errorf("tests %q, want %q", mx.Tests, want)
+	}
+}
+
 // TestNewMatrixLanguages: a test group's tests of one name, one in each
 // language, are one test of the matrix, which names its test in each, by
 // language; the matrix's Tests are each language's, those of one test of

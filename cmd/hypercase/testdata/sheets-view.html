@@ -1333,11 +1333,11 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     }
     const k = (dtest.total || dtest.tv !== null) && !ax.t ? { ...dtest, tv: null, total: false } : dtest;
     // A lane only the base has shows its change, where the head has the
-    // test in another language.
+    // test in another language, in the row it folds into, as the test's
+    // other lanes do.
     const laneEntry = ld => {
-      if (ld.gone) return goneEntry(row, ld);
-      const c = entryAt(r, ld);
-      if (away) {
+      const c = ld.gone ? goneEntry(r, ld) : entryAt(r, ld);
+      if (away && !ld.gone) {
         const np = pathExtent(row.g);
         const down = Array.from({ length: np }, (_, p) => entryAt({ kind: 'path', g: row.g, input, v: null, p, np }, ld).key);
         if (!c.key || down.some(x => x !== c.key)) return { kind: 'away', h: c.h, key: ['away', input.archive, dtest.k, k.tv, !!k.total].join('\u0000') };
@@ -1392,7 +1392,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // where they don't; none where a lane's entry has none.
   function combine(row, dtest, r, sides) {
     if (sides.length === 1) return { ...sides[0].c, sides, once: true };
-    const span = { row, rows: [row], dtests: [dtest] };
+    const span = { row, rows: [row], dtests: [dtest], langs: [sides.map(x => x.lane.lang)] };
     const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body; });
     const once = faces.every(f => f === faces[0]) && !langRel([relRow(r)], sides).apart;
     const keys = sides.map(x => x.c.key);
@@ -1544,15 +1544,16 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     return { mark, html: `${nodot ? '' : '<span class="dot"></span>'}${fw(kase.state, 's-' + kase.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
   }
   // entryTitle names what an entry spans: its inputs, their variants, and its
-  // tests, each with the languages it has a lane in in the entry's first
-  // row, and, of one input and one test, the paths its lane's hypercase,
-  // ld's, takes, each converter by its name.
+  // tests, each with the languages whose lines its entry in the span's first
+  // row shows, which span.langs gives, by display test, and, of one input
+  // and one test, the paths its lane's hypercase, ld's, takes, each
+  // converter by its name.
   function entryTitle(span, c, ld) {
     const list = (xs, one) => xs.length === 1 ? xs[0] : `${plural(xs.length, one)} (${xs.join(', ')})`;
     const ins = [...new Map(span.rows.map(r => [r.input.archive, inputLabel(r.input)])).values()];
     const vs = [...new Set(span.rows.map(r => r.kind === 'gone' ? variantLabel(r.gone) : r.v !== null ? variantLabel(r.input.variants[r.v]) : null).filter(x => x !== null))];
-    const ranIn = dtest => { const ls = lanesAt(span.row, dtest).map(l => l.lang); return ls.length ? ` in ${andList(ls)}` : ''; };
-    const ts = [...new Set(span.dtests.map(dtest => dtest.name + ranIn(dtest)))];
+    const ranIn = b => span.langs[b].length ? ` in ${andList(span.langs[b])}` : '';
+    const ts = [...new Set(span.dtests.map((dtest, b) => dtest.name + ranIn(b)))];
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
     if (ins.length === 1 && ts.length === 1 && ld && c.h && c.h.paths && c.h.paths.length) {
       const ps = (reached(span.row.g, ld.g).paths || []).filter(q => c.h.paths.some(p => sameConverters(p.converters, q.map(x => testIn(x, ld.lang)))));
@@ -1771,7 +1772,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         let w = 1;
         if (k) while (j + w < dtests.length && !covered[i][j + w] && grid[i][j + w].key === k && run[i][j + w] === hgt) w++;
         for (let a = i; a < i + hgt; a++) for (let b = j; b < j + w; b++) covered[a][b] = true;
-        span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w) };
+        // The languages of each display test's entry are those of its
+        // lines in the first row.
+        const langs = dtests.slice(j, j + w).map((_, b) => (grid[i][j + b].sides || []).map(x => x.lane.lang));
+        span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w), langs };
       }
     }
     // rel is the relations each entry is in, by the entry's row and
@@ -2034,8 +2038,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       item('<span class="kg dl-chg">Δ3</span>', '', 'in 3 variants'),
     ])] : [];
     // An entry shows a test's languages apart where some test has more
-    // than one.
-    const langs = [...new Set(tests.flatMap(x => x.t.langs.length > 1 ? x.t.langs.map(l => l.lang) : []))];
+    // than one, at either revision.
+    const langsOf = new Map();
+    for (const l of laneOf.values()) langsOf.set(l.k, new Set([...(langsOf.get(l.k) || []), l.lang]));
+    const langs = [...new Set([...langsOf.values()].flatMap(ls => ls.size > 1 ? [...ls] : []))];
     const shows = group('what the matrix shows', [
       item('<b>n</b>', 'cases', 'the number of cases'),
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
@@ -2971,13 +2977,13 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   }
   // laneCase returns the case a split entry's line of a lane opens, in row
   // r, or null where it opens none: the case selectsCase gives, or, of a
-  // total that didn't change, its hypercase's one member's case, where
-  // that member is a case the panel opens, as a click on the lane's entry
-  // of one language would open it.
+  // total that didn't change, the case of the one member of its hypercase
+  // the panel opens, where only one is, as clickAction's only does.
   function laneCase(r, c) {
     const cs = selectsCase(r, c);
-    if (cs !== null || c.kind !== 'total' || c.change || c.h.members.length !== 1 || !opens(c.h.members[0])) return cs;
-    return r.input.variants[0].input;
+    if (cs !== null || c.kind !== 'total' || c.change) return cs;
+    const is = c.h.members.flatMap((m, i) => opens(m) ? [i] : []);
+    return is.length === 1 ? r.input.variants[is[0]].input : null;
   }
   // clickAction returns what a click on an entry does, or null where it
   // does nothing; dtests are the entry's display tests, more than one where

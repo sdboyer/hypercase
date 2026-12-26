@@ -3511,7 +3511,7 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 // TestTestLanguages: a test of one name is one test of the matrix, which
 // names the languages that run it under its name, and an entry shows once
 // where its languages' cases agree, and each language's line where they
-// don't. Here withGoOnly gives langsToy audit, a test only Go runs, beside
+// don't. Here withAudit gives langsToy audit, a test only Go runs, beside
 // parse, evaluate and evaluate-iterative, which Go and Rust both run:
 // audit's header names go alone, and its entry of the variant Rust's
 // looped makes, which only Rust's tests run on, says it has no Rust test.
@@ -3527,7 +3527,7 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 func TestTestLanguages(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
-	withGoOnly(t, g)
+	withAudit(t, g, lang.Go)
 	page, _ := serveAt(t, g, langsAt, "")
 	ctx := tab(t)
 	x := grid{t, ctx}
@@ -3607,11 +3607,15 @@ func TestTestLanguages(t *testing.T) {
 // one case, a click on the entry opens that language's case, as a click on
 // a hypercase of one language's one case does. In a split entry, each
 // line's language opens that language's one case. Here langsToy has no
-// perturbation, so each hypercase is the input's one case.
+// perturbation, so each hypercase is the input's one case. In a second
+// repository only Go's perturbation is taken out, so Go's hypercase of
+// prices under parse has two members, its case and Rust's variant, on
+// which Go's parse has no outcome, and Go's line still opens its one case,
+// while Rust's, of two cases, opens none.
 func TestTestLanguagesOneCase(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
-	withoutPerturbations(t, g)
+	withoutPerturbations(t, g, lang.Go, rust)
 	page, _ := serveAt(t, g, langsAt, "")
 	ctx := tab(t)
 	x := grid{t, ctx}
@@ -3631,6 +3635,59 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("parse"); got != want {
 		t.Errorf("after a click on rust in parse's entry of negative, the modal shows %s, want %s", got, want)
 	}
+
+	g = langsToy(t)
+	withoutPerturbations(t, g, lang.Go)
+	page, _ = serveAt(t, g, langsAt, "")
+	x.load(page)
+	if got, want := x.sides(langsPrices, 0, "parse"), []string{"go 1", "rust 2"}; !slices.Equal(got, want) {
+		t.Fatalf("with Rust's perturbation alone, parse's entry of prices has the lines %q, want %q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName)`), []string{"BUTTON", "SPAN"}; !slices.Equal(got, want) {
+		t.Errorf("with Rust's perturbation alone, the languages of parse's entry of prices are %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "parse")+`).querySelector(':scope > .side button.fwact').click(), true)`)
+	if got, want := shown(t, ctx).Address, "sheet/prices#"+goTest("parse"); got != want {
+		t.Errorf("after a click on go in parse's entry of prices, the modal shows %s, want %s", got, want)
+	}
+}
+
+// TestTestLanguagesGoneFold: given a base, a test's language only the base
+// has folds as the test's other languages do. Here the base has audit in
+// Rust alone, and the head in Go alone, with no perturbation in either
+// language, so prices's hypercase under audit at the head has one member
+// and opens no variants, while the rows of the variants only the base has
+// show for the other tests. Audit's entry of prices stands for those rows
+// too, once, with Rust's change over them all.
+func TestTestLanguagesGoneFold(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withAudit(t, g, rust)
+	g.Commit("audit in rust")
+	h := langsToy(t)
+	withoutPerturbations(t, h, lang.Go, rust)
+	withAudit(t, h, lang.Go)
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	if got, want := x.tests(), []string{"parse", "audit", "evaluate", "evaluate-iterative"}; !slices.Equal(got, want) {
+		t.Fatalf("the matrix's tests are %q, want %q", got, want)
+	}
+	rows := func(n int) string {
+		return eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`)
+	}
+	if got, want := []string{rows(1), rows(2), rows(3)}, []string{"base", "perturbation looped/go", "perturbation looped/rust"}; !slices.Equal(got, want) {
+		t.Fatalf("the rows under prices's are %q, want %q", got, want)
+	}
+	if got, want := eval[int](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).rowSpan`), 4; got != want {
+		t.Errorf("audit's entry of prices spans %d rows, want %d", got, want)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).title.split('\n')[0]`),
+		"prices · 3 variants (base, perturbation looped/go, perturbation looped/rust) × audit in go and rust (via parse) · go and rust differ here"; got != want {
+		t.Errorf("audit's entry of prices is titled %q, want %q", got, want)
+	}
 }
 
 // TestTestLanguagesSince: given a base, a test's header names each of its
@@ -3638,7 +3695,10 @@ func TestTestLanguagesOneCase(t *testing.T) {
 // of a test a language joined or left show that language's line apart,
 // with its change. Here zig, whose update hasn't written its sections,
 // joins langsToy's tests at the head, and in a second repository leaves
-// them.
+// them, as the input costs joins the sheet corpus: zig has no hypercase of
+// costs at either revision, so the entries of costs and their titles have
+// Go and Rust alone. In a third, Rust leaves every test, and the legend
+// still says what a line of each language is.
 func TestTestLanguagesSince(t *testing.T) {
 	t.Parallel()
 	ctx := tab(t)
@@ -3668,6 +3728,12 @@ func TestTestLanguagesSince(t *testing.T) {
 	zigFiles := withUnwritten(t, g)
 	g.Commit("go, rust and zig")
 	g.Remove(zigFiles...)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	costs := langsAt + "/testdata/sheet/costs.txtar"
+	g.Write(map[string]string{costs: string(data)})
 	page, _ = serveAt(t, g, langsAt, "HEAD")
 	x.load(page)
 	if got, want := chips(), []string{"go", "rust", "zig removed: only HEAD"}; !slices.Equal(got, want) {
@@ -3675,5 +3741,21 @@ func TestTestLanguagesSince(t *testing.T) {
 	}
 	if got := lane(langsPrices, "evaluate", zig); !strings.HasPrefix(got, "zig: only before has this test") {
 		t.Errorf("where zig leaves, evaluate's entry of prices has zig's line titled %q, want it to say only before has the test", got)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(costs, 0, "evaluate")+`).title.split(' (')[0]`), "costs × evaluate in go and rust"; got != want {
+		t.Errorf("where zig leaves as costs joins, evaluate's entry of costs is titled %q, want %q", got, want)
+	}
+
+	g = langsToy(t)
+	g.Commit("go and rust")
+	withoutLang(t, g, rust)
+	page, _ = serveAt(t, g, langsAt, "HEAD")
+	x.load(page)
+	if got, want := x.sides(langsPrices, 0, "evaluate")[1], "rust −2~"; got != want {
+		t.Errorf("where rust leaves, evaluate's entry of prices has the line %q, want %q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend li')].filter(li => li.querySelector('.key .fw.lang')).map(li => li.textContent)`),
+		[]string{"go a line of each of a test’s languages, as go and rust, where their cases of the input differ or a gap marks one; where they agree, the entry shows once"}; !slices.Equal(got, want) {
+		t.Errorf("where rust leaves, the legend says of the languages' lines %q, want %q", got, want)
 	}
 }

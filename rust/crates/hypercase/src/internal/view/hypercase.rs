@@ -51,7 +51,8 @@ pub struct Matrix {
     pub order: Vec<String>,
     /// The test groups: one for each type some test consumes, in converter
     /// order, then one whose type is empty for the tests whose type the
-    /// model doesn't know: a test no registry lists.
+    /// model doesn't know: a test no registry lists, of a name no registry
+    /// lists in any language.
     pub test_groups: Vec<TestGroup>,
     /// The groups' tests in each of their languages, by name, in the order
     /// of the groups' tests, then of each one's languages: every test some
@@ -80,8 +81,9 @@ pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 /// then by name. A test's name relates the type it consumes in each of its
 /// languages, and registries that can't be related so are refused, so
 /// every language's test of a name is in one group, whichever package owns
-/// it; but for a test no registry lists, whose type the model doesn't
-/// know, which is in the last group.
+/// it. A test no registry lists, whose type the model doesn't know, is in
+/// the group of the tests of its name that registries list, where they
+/// list one, and otherwise in the last group.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestGroup {
@@ -403,10 +405,28 @@ pub fn new_matrix(m: &Model) -> Matrix {
         .enumerate()
         .map(|(i, id)| (id.as_str(), i))
         .collect();
+    // A test no registry lists, whose type the model doesn't know, stands
+    // as a test of its name some registry lists does, where one does: in
+    // its group, ranked as it is.
+    let listed: BTreeMap<&str, &Test> = m
+        .tests
+        .iter()
+        .filter(|c| !c.kind.is_empty())
+        .map(|c| (c.id.name(), c))
+        .collect();
+    fn as_listed<'a>(listed: &BTreeMap<&str, &'a Test>, c: &'a Test) -> &'a Test {
+        match listed.get(c.id.name()) {
+            Some(l) if c.kind.is_empty() => l,
+            _ => c,
+        }
+    }
     let mut by_type: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
     for c in &m.tests {
         if reached.contains(c.name.as_str()) {
-            by_type.entry(g.consumes_of(&c.name)).or_default().push(c);
+            by_type
+                .entry(g.consumes_of(&as_listed(&listed, c).name))
+                .or_default()
+                .push(c);
         }
     }
     let ids: Vec<&str> = g.order.iter().map(String::as_str).chain([""]).collect();
@@ -416,8 +436,8 @@ pub fn new_matrix(m: &Model) -> Matrix {
         };
         // Go: slices.SortStableFunc.
         cs.sort_by(|a, b| {
-            test_rank(a, &at)
-                .cmp(&test_rank(b, &at))
+            test_rank(as_listed(&listed, a), &at)
+                .cmp(&test_rank(as_listed(&listed, b), &at))
                 .then_with(|| a.id.cmp(&b.id))
         });
         // The tests of one name rank alike, and are by name, then

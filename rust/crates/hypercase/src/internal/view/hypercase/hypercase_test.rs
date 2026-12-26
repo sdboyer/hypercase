@@ -794,6 +794,96 @@ pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
 /// each. The paths of a test's languages through converters of the same
 /// names are one path, each converter by its name, as Rust's format goes
 /// from sheet through parse/rust and Go's through parse/go.
+/// A test no registry lists, whose type the model doesn't know, is the
+/// language of the test of its name a registry lists in another language,
+/// in that test's group, as Rust's format, which only archives have, is Go's
+/// format's in Rust. One whose name no registry lists in any language is in
+/// the last group, whose type is empty, as lint is. Go:
+/// TestNewMatrixUnlisted.
+#[test]
+fn test_new_matrix_unlisted() {
+    let mut m = sheets();
+    in_rust(&mut m, &["format", "resolve"]);
+    let resolve = TestId::new("resolve", LANG.rust);
+    let lint = TestId::new("lint", LANG.rust);
+    let rename = |name: &mut String, id: &mut TestId| {
+        if *id == resolve {
+            *name = lint.to_string();
+            *id = lint.clone();
+        }
+    };
+    for c in &mut m.tests {
+        if c.id.lang() != LANG.rust {
+            continue;
+        }
+        c.kind.clear();
+        c.consumes.clear();
+        c.from.clear();
+        c.to.clear();
+        c.paths = None;
+        rename(&mut c.name, &mut c.id);
+    }
+    for cp in &mut m.corpora {
+        for name in &mut cp.tests {
+            if name == "resolve/rust" {
+                *name = lint.to_string();
+            }
+        }
+        for r in &mut cp.rows {
+            for k in &mut r.cases {
+                rename(&mut k.test, &mut k.test_id);
+            }
+        }
+    }
+    let mx = new_matrix(&m);
+    let groups: Vec<Vec<String>> = mx
+        .test_groups
+        .iter()
+        .map(|g| {
+            let mut group = vec![g.r#type.clone()];
+            for mt in &g.tests {
+                let langs: Vec<String> = mt
+                    .langs
+                    .iter()
+                    .map(|l| format!("{} {}", l.lang, l.test))
+                    .collect();
+                group.push(format!("{}: {}", mt.name, langs.join(", ")));
+            }
+            group
+        })
+        .collect();
+    let want = vec![
+        strs(&["CSV", "import: go import/go"]),
+        strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
+        strs(&[
+            "Parsed",
+            "format: go format/go, rust format/rust",
+            "resolve: go resolve/go",
+        ]),
+        strs(&["raw:grid", "count: go count/go"]),
+        strs(&["Grid", "gridparse: go gridparse/go"]),
+        strs(&["Graph", "evaluate: go evaluate/go"]),
+        strs(&["", "lint: rust lint/rust"]),
+    ];
+    assert_eq!(groups, want, "test groups");
+    assert_eq!(
+        mx.tests,
+        strs(&[
+            "import/go",
+            "calc/go",
+            "parse/go",
+            "format/go",
+            "format/rust",
+            "resolve/go",
+            "count/go",
+            "gridparse/go",
+            "evaluate/go",
+            "lint/rust"
+        ]),
+        "tests"
+    );
+}
+
 #[test]
 fn test_new_matrix_languages() {
     let mut m = sheets();

@@ -40,7 +40,8 @@ type Matrix struct {
 	Order []string `json:"order"`
 	// TestGroups are the test groups: one for each type some test consumes,
 	// in converter order, then one whose Type is "" for the tests whose
-	// type the model doesn't know: a test no registry lists.
+	// type the model doesn't know: a test no registry lists, of a name no
+	// registry lists in any language.
 	TestGroups []TestGroup `json:"testGroups"`
 	// Tests are the groups' tests in each of their languages, by Name, in
 	// the order of the groups' tests, then of each one's languages: every
@@ -71,8 +72,9 @@ const (
 // order, then by name. A test's name relates the type it consumes in each
 // of its languages, and registries that can't be related so are refused,
 // so every language's test of a name is in one group, whichever package
-// owns it; but for a test no registry lists, whose type the model doesn't
-// know, which is in the last group.
+// owns it. A test no registry lists, whose type the model doesn't know, is
+// in the group of the tests of its name that registries list, where they
+// list one, and otherwise in the last group.
 type TestGroup struct {
 	Type  string       `json:"type"`
 	Tests []MatrixTest `json:"tests"`
@@ -352,10 +354,26 @@ func NewMatrix(m *Model) *Matrix {
 	for i, id := range g.order {
 		at[id] = i
 	}
+	// A test no registry lists, whose type the model doesn't know, stands
+	// as a test of its name some registry lists does, where one does: in
+	// its group, ranked as it is.
+	listed := map[string]Test{}
+	for _, c := range m.Tests {
+		if c.Kind != "" {
+			listed[c.ID.Name()] = c
+		}
+	}
+	as := func(c Test) Test {
+		if l, ok := listed[c.ID.Name()]; ok && c.Kind == "" {
+			return l
+		}
+		return c
+	}
 	byType := map[string][]Test{}
 	for _, c := range m.Tests {
 		if reached[c.Name] {
-			byType[g.consumes[c.Name]] = append(byType[g.consumes[c.Name]], c)
+			id := g.consumes[as(c).Name]
+			byType[id] = append(byType[id], c)
 		}
 	}
 	for _, id := range append(slices.Clone(g.order), "") {
@@ -364,7 +382,7 @@ func NewMatrix(m *Model) *Matrix {
 			continue
 		}
 		slices.SortStableFunc(cs, func(a, b Test) int {
-			if ka, kb := testRank(a, at), testRank(b, at); ka != kb {
+			if ka, kb := testRank(as(a), at), testRank(as(b), at); ka != kb {
 				return ka - kb
 			}
 			return a.ID.Compare(b.ID)
