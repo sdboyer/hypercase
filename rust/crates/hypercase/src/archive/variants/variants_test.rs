@@ -570,6 +570,15 @@ fn test_variant_problems() {
             "-- perturbation/looped/go/out/calc/go/error.txt --\nx\n",
             &[],
         ),
+        // The hypercase that makes a perturbation's variant runs its cases,
+        // so no test of another language has one there.
+        (
+            "perturbation output of another language",
+            "-- perturbation/looped/go/out/calc/rust/error.txt --\nx\n",
+            &[
+                "perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust",
+            ],
+        ),
         // Update-written sections between an input's hand-written ones don't
         // split it.
         (

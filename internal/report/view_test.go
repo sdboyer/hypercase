@@ -459,6 +459,60 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 }
 
+// TestViewCrossCheckTestsInMatrix: each test of a group of a cross-check is
+// a test of the matrix, as the view's page finds each by the matrix: a
+// group pairs the tests that have cases, a case is in an archive of a
+// corpus a registry declares, and each test with a case in a corpus is the
+// corpus's, which the matrix has. Here the cross-check twins pairs
+// format-iterative, which no registry lists and whose cases only an archive
+// has, with format, and evaluate-iterative, which the registry lists over
+// no corpus, with evaluate.
+func TestViewCrossCheckTestsInMatrix(t *testing.T) {
+	suite := func(name string, corpora ...string) registry.Suite {
+		ps := []registry.Path{}
+		for _, c := range corpora {
+			ps = append(ps, registry.Path{Corpus: c})
+		}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: append([]string{}, corpora...), Paths: ps, Probe: new(false)}
+	}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites: []registry.Suite{suite("evaluate", "sheet"), suite("evaluate-iterative"), suite("format", "sheet")},
+		Checks: []registry.Check{
+			{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
+		},
+	}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
+	kase := func(test string) string {
+		return fmt.Sprintf("-- %s --\npassed\n", archive.InputID{}.Out(archive.NewTestID(test, lang.Go), archive.OutcomeFile))
+	}
+	files := fstest.MapFS{
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("evaluate") + kase("evaluate-iterative") + kase("format") + kase("format-iterative"))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, s.linker())
+	var groups [][]string
+	for _, cl := range m.CrossChecks {
+		for _, g := range cl.Groups {
+			groups = append(groups, g.Tests)
+		}
+	}
+	if want := [][]string{{"evaluate-iterative/go", "evaluate/go"}, {"format-iterative/go", "format/go"}}; !reflect.DeepEqual(groups, want) {
+		t.Fatalf("the cross-check's groups are %q, want %q", groups, want)
+	}
+	for _, g := range groups {
+		for _, test := range g {
+			if !slices.Contains(m.Matrix.Tests, test) {
+				t.Errorf("the cross-check's test %s is no test of the matrix, whose tests are %q", test, m.Matrix.Tests)
+			}
+		}
+	}
+}
+
 // TestViewCrossChecksByLanguage: a cross-check compares the cases of the
 // tests in the language of its registry. Where the registries of two
 // languages list the same cross-checks over tests of the same names, each

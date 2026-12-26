@@ -663,6 +663,85 @@ fn test_view_cross_checks() {
     );
 }
 
+/// Go: TestViewCrossCheckTestsInMatrix. Each test of a group of a
+/// cross-check is a test of the matrix, as the view's page finds each by
+/// the matrix: a group pairs the tests that have cases, a case is in an
+/// archive of a corpus a registry declares, and each test with a case in a
+/// corpus is the corpus's, which the matrix has. Here the cross-check twins
+/// pairs format-iterative, which no registry lists and whose cases only an
+/// archive has, with format, and evaluate-iterative, which the registry
+/// lists over no corpus, with evaluate.
+#[test]
+fn test_view_cross_check_tests_in_matrix() {
+    let over_none = Suite {
+        corpora: vec![],
+        paths: vec![],
+        ..runs("evaluate-iterative", "a.Sheet", &[], Some(false))
+    };
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            ..sheet_type()
+        }],
+        suites: vec![
+            runs("evaluate", "a.Sheet", &[], Some(false)),
+            over_none,
+            runs("format", "a.Sheet", &[], Some(false)),
+        ],
+        checks: Some(vec![Check {
+            name: "twins".to_owned(),
+            description: "Each iterative test commits its twin's files.".to_owned(),
+            cross_check: Some(CrossCheck {
+                tests: strs(&["*-iterative", "*"]),
+                files: vec![],
+            }),
+            ..Check::default()
+        }]),
+        ..Registry::default()
+    };
+    let regs = declare(vec![(".", reg)]);
+    let kase = |test: &str| {
+        format!(
+            "-- {} --\npassed\n",
+            InputId::default().out(&TestId::new(test, LANG.go), OUTCOME_FILE)
+        )
+    };
+    let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase("evaluate")
+        + &kase("evaluate-iterative")
+        + &kase("format")
+        + &kase("format-iterative");
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[("testdata/sheet/a.txtar", &a)],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &links);
+    let groups: Vec<Vec<String>> = m
+        .cross_checks
+        .iter()
+        .flat_map(|cl| cl.groups.iter().map(|g| g.tests.clone()))
+        .collect();
+    assert_eq!(
+        groups,
+        vec![
+            strs(&["evaluate-iterative/go", "evaluate/go"]),
+            strs(&["format-iterative/go", "format/go"])
+        ],
+        "the cross-check's groups"
+    );
+    let tests = &m.matrix.as_ref().expect("the model has a matrix").tests;
+    for test in groups.iter().flatten() {
+        assert!(
+            tests.contains(test),
+            "the cross-check's test {test} is no test of the matrix, whose tests are {tests:?}"
+        );
+    }
+}
+
 /// Go: TestViewCrossChecksByLanguage. A cross-check compares the cases of
 /// the tests in the language of its registry. Where the registries of two
 /// languages list the same cross-checks over tests of the same names, each

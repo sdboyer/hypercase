@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // memberOf returns a hypercase's change of one variant, or nil.
@@ -264,9 +266,9 @@ func TestCompareLayout(t *testing.T) {
 		t.Errorf("rows\n got %v\nwant %v", rows, want)
 	}
 	if want := [][]string{
-		{"Sheet", MarkFailed, "calc/go " + MarkFailed, "parse/go " + MarkPassed},
-		{"Parsed", MarkGap, "resolve/go " + MarkGap, "format/go "},
-		{"CSV", "", "import/go "}, {"raw:grid", "", "count/go "}, {"Grid", "", "gridparse/go "}, {"Graph", "", "evaluate/go "},
+		{"Sheet", MarkFailed, "calc " + MarkFailed, "parse " + MarkPassed},
+		{"Parsed", MarkGap, "resolve " + MarkGap, "format "},
+		{"CSV", "", "import "}, {"raw:grid", "", "count "}, {"Grid", "", "gridparse "}, {"Graph", "", "evaluate "},
 	}; !reflect.DeepEqual(tests, want) {
 		t.Errorf("groups of tests\n got %v\nwant %v", tests, want)
 	}
@@ -437,7 +439,7 @@ func TestCompareLayoutGone(t *testing.T) {
 			count = &ch.TestGroups[i]
 		}
 	}
-	if count == nil || count.Group != -1 || len(count.Tests) != 1 || count.Tests[0] != (TestOrder{Name: "count/go", Gone: true, Mark: MarkPassed, Kind: KindDisappeared}) {
+	if count == nil || count.Group != -1 || len(count.Tests) != 1 || !reflect.DeepEqual(count.Tests[0], TestOrder{Name: "count", Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: "count/go"}, Gone: true}}, Gone: true, Mark: MarkPassed, Kind: KindDisappeared}) {
 		t.Errorf("the raw:grid group of tests %+v, want one of its own, of count, gone", count)
 	}
 	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
@@ -473,7 +475,7 @@ func quiet() *Model {
 const todoA = "testdata/notes/todo.txtar"
 
 // laidOut returns the input and the test a Changes lays out by archive
-// and by name, or nil.
+// and by the test's name, as evaluate, or nil.
 func laidOut(ch *Changes, archive, test string) (*InputOrder, *TestOrder) {
 	var io *InputOrder
 	var to *TestOrder
@@ -506,7 +508,7 @@ func TestCompareGoneQuiet(t *testing.T) {
 	if want := Compare(sheets(), sheets(), nil).Unchanged; ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v, the head's alone", ch.Unchanged, want)
 	}
-	todo, lint := laidOut(ch, todoA, "lint/go")
+	todo, lint := laidOut(ch, todoA, "lint")
 	if todo == nil || !todo.Gone || todo.New || todo.Mark != "" {
 		t.Errorf("todo %+v, want it laid out, gone, with no change", todo)
 	}
@@ -530,7 +532,7 @@ func TestCompareNewQuiet(t *testing.T) {
 	if !reflect.DeepEqual(ch.NewInputs, []string{todoA}) || !reflect.DeepEqual(ch.NewTests, []string{"lint/go"}) {
 		t.Errorf("new inputs %v and tests %v, want [%s] and [lint/go]", ch.NewInputs, ch.NewTests, todoA)
 	}
-	todo, lint := laidOut(ch, todoA, "lint/go")
+	todo, lint := laidOut(ch, todoA, "lint")
 	if todo == nil || !todo.New || todo.Gone || todo.Mark != "" {
 		t.Errorf("todo %+v, want it laid out, new, with no change", todo)
 	}
@@ -547,7 +549,7 @@ func TestCompareNewQuiet(t *testing.T) {
 	}
 	for _, g := range ch.TestGroups {
 		for _, to := range g.Tests {
-			if to.New != (to.Name == "lint/go") {
+			if to.New != (to.Name == "lint") {
 				t.Errorf("test %s new %v", to.Name, to.New)
 			}
 		}
@@ -744,5 +746,275 @@ func TestCompareNoVariantUnreached(t *testing.T) {
 		if m := memberOf(ch, loopA, "evaluate/go", "sheet/loop"); m == nil || !slices.Equal(m.Kinds, []string{rank}) {
 			t.Errorf("loop's base: %+v, want %s", m, rank)
 		}
+	}
+}
+
+// TestCompareLanguagesReach: an input a test reaches in one of its
+// languages is reached by a test with a change wherever the test changed
+// in any language, so it folds as unchanged, not unreached. Here calc runs
+// over csv and sheet in Go, and over sheet alone in Rust, and only Rust's
+// calc changed, on divide: csv's inputs are unchanged, as calc reaches
+// them in Go, and grid's, which no language of calc reaches, unreached.
+func TestCompareLanguagesReach(t *testing.T) {
+	base, head := sheets(), sheets()
+	inRust(base, "calc")
+	inRust(head, "calc")
+	ch := Compare(base, head, []CaseChange{{Input: "sheet/divide", Test: archive.NewTestID("calc", "rust").String(), Rank: KindBytes, Files: []FileChange{}}})
+	csv, grid := 0, 0
+	for _, c := range head.Corpora {
+		switch c.Name {
+		case "csv":
+			csv = len(slices.DeleteFunc(slices.Clone(c.Rows), func(r Row) bool { return r.Kind != Base }))
+		case "grid":
+			grid = len(slices.DeleteFunc(slices.Clone(c.Rows), func(r Row) bool { return r.Kind != Base }))
+		}
+	}
+	if csv == 0 || grid == 0 {
+		t.Fatalf("csv has %d inputs and grid %d, want some of each", csv, grid)
+	}
+	// sheet's inputs but divide are unchanged too: calc reaches them in
+	// both languages.
+	sheet := len(slices.DeleteFunc(slices.Clone(head.Corpora[slices.IndexFunc(head.Corpora, func(c Corpus) bool { return c.Name == "sheet" })].Rows), func(r Row) bool { return r.Kind != Base })) - 1
+	if got, want := ch.Unchanged.Inputs, csv+sheet; got != want {
+		t.Errorf("unchanged inputs %d, want %d: csv's %d and sheet's %d but divide", got, want, csv, sheet)
+	}
+	if got, want := ch.Unreached.Inputs, grid; got != want {
+		t.Errorf("unreached inputs %d, want grid's %d", got, want)
+	}
+}
+
+// TestCompareLanguagesRegrouped: given a base, a language's test only the
+// base has is a language of the head's test of its name, in whichever
+// group the head has it, and counts as one test with it. Here the base has
+// lint/rust, which no registry lists, so no language's registry gives lint
+// a type and it is in the group with no type, and the head has no
+// lint/rust, but lint/go, which Go's registry lists as a suite of Sheet,
+// as calc is. Each copies calc's cases on the sheet corpus's inputs.
+func TestCompareLanguagesRegrouped(t *testing.T) {
+	base, head := sheets(), sheets()
+	lint := func(m *Model, id archive.TestID, listed bool) {
+		c := m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("calc") })]
+		c.ID, c.Name = id, id.String()
+		if !listed {
+			c.Kind, c.Consumes, c.From, c.To, c.Paths = "", "", "", "", nil
+		}
+		m.Tests = append(m.Tests, c)
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		cp.Tests = append(cp.Tests, c.Name)
+		for ri := range cp.Rows {
+			r := &cp.Rows[ri]
+			if r.Kind == PerturbationVariant && id.Lang() == "rust" {
+				continue
+			}
+			k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID("calc") })]
+			k.Test, k.TestID = c.Name, c.ID
+			r.Cases = append(r.Cases, k)
+		}
+	}
+	lint(base, archive.NewTestID("lint", "rust"), false)
+	lint(head, goID("lint"), true)
+	ch := Compare(base, head, nil)
+	type at struct {
+		typ string
+		to  TestOrder
+	}
+	var lints []at
+	for _, g := range ch.TestGroups {
+		for _, to := range g.Tests {
+			if to.Name == "lint" {
+				lints = append(lints, at{g.Type, to})
+			}
+		}
+	}
+	if len(lints) == 0 {
+		t.Fatalf("the layout has no test named lint")
+	}
+	want := []at{{"Sheet", TestOrder{Name: "lint", Langs: []TestLangOrder{
+		{TestLang: TestLang{Lang: "go", Test: "lint/go"}, New: true},
+		{TestLang: TestLang{Lang: "rust", Test: "lint/rust"}, Gone: true},
+	}, Mark: lints[0].to.Mark, Kind: lints[0].to.Kind}}}
+	if !reflect.DeepEqual(lints, want) {
+		t.Errorf("the layout's tests named lint are\n%+v\nwant\n%+v", lints, want)
+	}
+	archives := map[string]bool{}
+	for _, hc := range ch.Hypercases {
+		archives[hc.Archive] = true
+	}
+	n := 0
+	for _, m := range ch.Marks {
+		n += m.N
+	}
+	if n != len(archives) || n == 0 {
+		t.Errorf("the marks count %d hypercases, want one for each of the %d inputs whose lint changed", n, len(archives))
+	}
+}
+
+// TestCompareLanguages: given a base, a test of one name is one test of
+// the layout, with its test in each language either revision has; a
+// language the head alone has is new, and one the base alone has gone,
+// and the test itself is neither while another language is at both. Its
+// change is its most significant in any language, and the marks count an
+// input's hypercase of it once, whichever of its languages changed: here
+// divide × parse changed in Go and in Rust, and counts once.
+func TestCompareLanguages(t *testing.T) {
+	base, head := sheets(), sheets()
+	inRust(base, "format", "parse", "resolve")
+	inRust(head, "calc", "format", "parse")
+	rustRanked := func(rank, c, test string) CaseChange {
+		return CaseChange{Input: c, Test: archive.NewTestID(test, "rust").String(), Rank: rank, Files: []FileChange{}}
+	}
+	ch := Compare(base, head, slices.Concat(
+		ranked(KindBytes, "sheet/divide", "parse"),
+		[]CaseChange{rustRanked(KindBytes, "sheet/divide", "parse"), rustRanked(KindBytes, "sheet/loop", "format")},
+	))
+	lane := func(l, test string, gone, new bool) TestLangOrder {
+		return TestLangOrder{TestLang: TestLang{Lang: l, Test: test}, Gone: gone, New: new}
+	}
+	want := map[string][]TestOrder{
+		"Parsed": {
+			{Name: "format", Langs: []TestLangOrder{lane("go", "format/go", false, false), lane("rust", "format/rust", false, false)}, Mark: MarkFailed, Kind: KindBytes},
+			{Name: "resolve", Langs: []TestLangOrder{lane("go", "resolve/go", false, false), lane("rust", "resolve/rust", true, false)}, Mark: MarkPassed, Kind: KindStanding},
+		},
+		"Sheet": {
+			{Name: "calc", Langs: []TestLangOrder{lane("go", "calc/go", false, false), lane("rust", "calc/rust", false, true)}, Mark: MarkFailed, Kind: KindStanding},
+			{Name: "parse", Langs: []TestLangOrder{lane("go", "parse/go", false, false), lane("rust", "parse/rust", false, false)}, Mark: MarkPassed, Kind: KindBytes},
+		},
+	}
+	for _, g := range ch.TestGroups {
+		if w, ok := want[g.Type]; ok && !reflect.DeepEqual(g.Tests, w) {
+			t.Errorf("the %s group's tests\n got %+v\nwant %+v", g.Type, g.Tests, w)
+		}
+	}
+	if !reflect.DeepEqual(ch.Tests, []GoneTest{{Name: "resolve/rust", Type: "Parsed"}}) || !reflect.DeepEqual(ch.NewTests, []string{"calc/rust"}) {
+		t.Errorf("gone tests %+v and new tests %v, want resolve/rust gone and calc/rust new", ch.Tests, ch.NewTests)
+	}
+	// loop × format and loop × calc failed; divide × parse, divide × calc,
+	// empty × calc, and resolve's three hypercases passed.
+	if want := []MarkCount{{MarkFailed, 2}, {MarkPassed, 6}}; !reflect.DeepEqual(ch.Marks, want) {
+		t.Errorf("marks %+v, want %+v", ch.Marks, want)
+	}
+}
+
+// countsOf is each test of a layout named count, by its group's type, with its
+// languages, each marked gone or new where it is, and whether it has a change.
+func countsOf(ch *Changes) []string {
+	var out []string
+	for _, g := range ch.TestGroups {
+		for _, to := range g.Tests {
+			if to.Name != "count" {
+				continue
+			}
+			s := g.Type + ":"
+			for _, l := range to.Langs {
+				s += " " + l.Lang
+				if l.Gone {
+					s += " gone"
+				}
+				if l.New {
+					s += " new"
+				}
+			}
+			if to.Mark != "" {
+				s += " changed"
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// TestCompareRawViews: given a base, a test of the layout is a test of the
+// head's matrix, by its group and its name, as the page's is, though another
+// group has a test of its name. Here Go's count is over the raw input view of
+// the grid corpus and Rust's over that of the grid and sheet corpora, in two
+// groups, as TestNewMatrixRawViews shows. Where both changed on wide, each is a
+// hypercase of its own, and each test of count has its change. Where only Go's
+// changed, the sheet corpus's inputs, which of the two only Rust's reaches, are
+// unreached. A language's test only the base has is a language of the head's
+// test of its name in the base's group of it, where the head has one there, as
+// zig's count over the raw input view of the grid corpus is Go's count's; one
+// whose group the head has no test of its name in, while it has one in two
+// groups, is a test of its own, in the base's group, as zig's count no registry
+// lists, in the last group, is.
+func TestCompareRawViews(t *testing.T) {
+	model := func(languages ...string) *Model {
+		m := sheets()
+		rawViews(m, languages...)
+		return m
+	}
+	rustCount := CaseChange{Input: "grid/wide", Test: archive.NewTestID("count", "rust").String(), Rank: KindBytes, Files: []FileChange{}}
+	ch := Compare(model("rust"), model("rust"), append(ranked(KindBytes, "grid/wide", "count"), rustCount))
+	if got, want := countsOf(ch), []string{"raw:grid: go changed", "raw: rust changed"}; !slices.Equal(got, want) {
+		t.Errorf("where Go's and Rust's count changed on wide, the layout's tests named count are %q, want %q", got, want)
+	}
+	n := 0
+	for _, m := range ch.Marks {
+		n += m.N
+	}
+	if n != 2 {
+		t.Errorf("where Go's and Rust's count changed on wide, the marks count %d hypercases, want 2", n)
+	}
+
+	ch = Compare(model("rust"), model("rust"), ranked(KindBytes, "grid/wide", "count"))
+	if ch.Unchanged.Inputs != 0 || ch.Unreached.Inputs != 4 {
+		t.Errorf("where Go's count alone changed on wide, %d inputs are unchanged and %d unreached, want none unchanged and the other 4 unreached", ch.Unchanged.Inputs, ch.Unreached.Inputs)
+	}
+
+	listedZig := model("rust")
+	zig := listedZig.Tests[slices.IndexFunc(listedZig.Tests, func(c Test) bool { return c.ID == goID("count") })]
+	zig.ID = archive.NewTestID("count", "zig")
+	zig.Name = zig.ID.String()
+	listedZig.Tests = append(listedZig.Tests, zig)
+	grid := &listedZig.Corpora[slices.IndexFunc(listedZig.Corpora, func(c Corpus) bool { return c.Name == "grid" })]
+	grid.Tests = append(grid.Tests, zig.Name)
+	grid.Rows[0].Cases = append(grid.Rows[0].Cases, Case{Test: zig.Name, TestID: zig.ID, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
+	unlistedZig := model("rust", "zig")
+	unlisted(unlistedZig, "count", "zig")
+	for _, tt := range []struct {
+		what string
+		base *Model
+		want []string
+	}{
+		{"zig's count over the raw input view of the grid corpus", listedZig, []string{"raw:grid: go zig gone changed", "raw: rust"}},
+		{"zig's count no registry lists", unlistedZig, []string{": zig gone changed", "raw:grid: go", "raw: rust"}},
+	} {
+		if got := countsOf(Compare(tt.base, model("rust"), nil)); !slices.Equal(got, tt.want) {
+			t.Errorf("where the base alone has %s, the layout's tests named count are %q, want %q", tt.what, got, tt.want)
+		}
+	}
+}
+
+// TestCompareOtherLanguagesVariants: given a base, an input's variant counts
+// unchanged only where a test with a change runs on it, and a test runs on a
+// perturbation's variant only in the perturbation's language. Here only Rust
+// runs audit, which changed on divide alone, and divide has Go's perturbations'
+// variants: its hand-written variant is unchanged, and the variants Go's
+// looped, renamed and spill make or would make unreached.
+func TestCompareOtherLanguagesVariants(t *testing.T) {
+	model := func() *Model {
+		m := sheets()
+		calc := m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("calc") })]
+		audit := calc
+		audit.ID = archive.NewTestID("audit", "rust")
+		audit.Name, audit.Corpora, audit.Paths = audit.ID.String(), []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
+		m.Tests = append(m.Tests, audit)
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		cp.Tests = append(cp.Tests, audit.Name)
+		for ri := range cp.Rows {
+			if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
+				k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID("calc") })]
+				k.Test, k.TestID = audit.Name, audit.ID
+				r.Cases = append(r.Cases, k)
+			}
+		}
+		return m
+	}
+	ch := Compare(model(), model(), []CaseChange{{Input: "sheet/divide", Test: archive.NewTestID("audit", "rust").String(), Rank: KindBytes, Files: []FileChange{}}})
+	io, _ := laidOut(ch, divideA, "audit")
+	if io == nil {
+		t.Fatalf("the layout has no input of %s", divideA)
+	}
+	if !slices.Equal(io.Variants, []string{"sheet/divide"}) || io.Unchanged != 1 || io.Unreached != 3 {
+		t.Errorf("divide's variants that changed are %q, with %d unchanged and %d unreached, want sheet/divide, with 1 unchanged and 3 unreached", io.Variants, io.Unchanged, io.Unreached)
 	}
 }

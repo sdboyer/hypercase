@@ -17586,9 +17586,15 @@
         "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
         "tests": [
           {
-            "name": "import/go",
+            "name": "import",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "import/go"
+              }
+            ],
             "variants": [
-              "import/go"
+              "import"
             ],
             "expands": []
           }
@@ -17598,16 +17604,28 @@
         "type": "go:github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
         "tests": [
           {
-            "name": "calc/go",
+            "name": "calc",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "calc/go"
+              }
+            ],
             "variants": [
-              "calc/go"
+              "calc"
             ],
             "expands": []
           },
           {
-            "name": "parse/go",
+            "name": "parse",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "parse/go"
+              }
+            ],
             "variants": [
-              "parse/go"
+              "parse"
             ],
             "expands": []
           }
@@ -17617,16 +17635,28 @@
         "type": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         "tests": [
           {
-            "name": "format/go",
+            "name": "format",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "format/go"
+              }
+            ],
             "variants": [
-              "format/go"
+              "format"
             ],
             "expands": []
           },
           {
-            "name": "resolve/go",
+            "name": "resolve",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "resolve/go"
+              }
+            ],
             "variants": [
-              "resolve/go"
+              "resolve"
             ],
             "expands": []
           }
@@ -17636,9 +17666,15 @@
         "type": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
         "tests": [
           {
-            "name": "evaluate/go",
+            "name": "evaluate",
+            "langs": [
+              {
+                "lang": "go",
+                "test": "evaluate/go"
+              }
+            ],
             "variants": [
-              "evaluate/go"
+              "evaluate"
             ],
             "expands": []
           }
@@ -17670,7 +17706,7 @@
             "byType": true,
             "paths": [
               [
-                "import/go"
+                "import"
               ]
             ]
           },
@@ -17678,8 +17714,8 @@
             "byType": true,
             "paths": [
               [
-                "parse/go",
-                "import/go"
+                "parse",
+                "import"
               ]
             ]
           },
@@ -17687,9 +17723,9 @@
             "byType": true,
             "paths": [
               [
-                "resolve/go",
-                "parse/go",
-                "import/go"
+                "resolve",
+                "parse",
+                "import"
               ]
             ]
           }
@@ -18765,7 +18801,7 @@
             "byType": true,
             "paths": [
               [
-                "parse/go"
+                "parse"
               ]
             ]
           },
@@ -18773,8 +18809,8 @@
             "byType": true,
             "paths": [
               [
-                "resolve/go",
-                "parse/go"
+                "resolve",
+                "parse"
               ]
             ]
           }

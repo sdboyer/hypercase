@@ -381,8 +381,9 @@ const zig = "zig"
 // withUnwritten gives langsToy's repository g a third language, zig, whose
 // package in tutorial/step11/zig, with the Rust package's test files,
 // registers what the Rust package does, as a language's directory of
-// registries can, and whose update hasn't written any of its sections.
-func withUnwritten(t *testing.T, g *gittest.Repo) {
+// registries can, and whose update hasn't written any of its sections. It
+// returns the paths of the files it writes.
+func withUnwritten(t *testing.T, g *gittest.Repo) []string {
 	t.Helper()
 	files := map[string]string{}
 	err := fs.WalkDir(os.DirFS(rustToyDir), langsAt+"/tests", func(p string, d fs.DirEntry, err error) error {
@@ -404,6 +405,201 @@ func withUnwritten(t *testing.T, g *gittest.Repo) {
 		files[registry.PathOf(zig, pkg)] = data
 	}
 	g.Write(files)
+	return slices.Sorted(maps.Keys(files))
+}
+
+// withAudit gives langsToy's repository g a test only the language l
+// runs: audit, a suite l's registry of tutorial/step11 lists as it does
+// evaluate, whose sections in each archive of the toy's sheet corpus are
+// l's evaluate's, as l's update would write them.
+func withAudit(t *testing.T, g *gittest.Repo, l string) {
+	t.Helper()
+	pkg, err := introot.ParsePackage(map[string]string{lang.Go: langsAt, rust: langsRust}[l])
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := registry.PathOf(l, pkg)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := registry.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(reg.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+	if i < 0 {
+		t.Fatalf("%s lists no suite evaluate", p)
+	}
+	audit := reg.Suites[i]
+	audit.Name, audit.Description = "audit", "audit evaluates a sheet, as evaluate does, in one language alone."
+	reg.Suites = append(reg.Suites, audit)
+	files := map[string]string{p: string(reg.Marshal())}
+	evaluate, of := archive.NewTestID("evaluate", l), archive.NewTestID("audit", l)
+	matches, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(langsAt), "testdata", "sheet", "*.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range matches {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := archive.Parse(data)
+		for _, sec := range slices.Clone(a.Sections) {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Top() == archive.Out && m.Test() == evaluate {
+				a.Sections = append(a.Sections, archive.Section{Name: m.Input().Out(of, m.Path()).String(), Data: sec.Data})
+			}
+		}
+		rel, err := filepath.Rel(g.Dir, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[filepath.ToSlash(rel)] = string(a.Place().Format())
+	}
+	g.Write(files)
+}
+
+// treeOf returns the files of g's working tree, by slash path from its
+// top, and nothing of its .git.
+func treeOf(t *testing.T, g *gittest.Repo) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := fs.WalkDir(os.DirFS(g.Dir), ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && p == ".git":
+			return fs.SkipDir
+		case d.IsDir():
+			return nil
+		}
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+		files[p] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// becomes makes g's working tree h's: it writes each of h's files in g,
+// and removes each of g's that h hasn't.
+func becomes(t *testing.T, g, h *gittest.Repo) {
+	t.Helper()
+	files := treeOf(t, h)
+	for p := range treeOf(t, g) {
+		if _, ok := files[p]; !ok {
+			g.Remove(p)
+		}
+	}
+	g.Write(files)
+}
+
+// rewriteToy rewrites the files of langsToy's repository g by kind: each
+// registry by reg, given the language it is of, each archive by arc, and
+// each line of each cross-check's findings that keep rejects.
+func rewriteToy(t *testing.T, g *gittest.Repo, reg func(l string, r *registry.Registry), arc func(p string, a *archive.Archive), keep func(line string) bool) {
+	t.Helper()
+	files := map[string]string{}
+	for p, data := range treeOf(t, g) {
+		switch {
+		case strings.HasPrefix(p, "testdata/hypercase/") && strings.HasSuffix(p, ".json"):
+			r, err := registry.Parse([]byte(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			reg(strings.Split(p, "/")[2], r)
+			files[p] = string(r.Marshal())
+		case strings.HasSuffix(p, ".txtar"):
+			a := archive.Parse([]byte(data))
+			arc(p, a)
+			files[p] = string(a.Place().Format())
+		case strings.HasSuffix(p, ".txt") && path.Base(path.Dir(p)) == "checks":
+			var kept []string
+			for _, l := range strings.SplitAfter(data, "\n") {
+				if keep(l) {
+					kept = append(kept, l)
+				}
+			}
+			files[p] = strings.Join(kept, "")
+		}
+	}
+	g.Write(files)
+}
+
+// withoutPerturbations takes the perturbation looped of each language of
+// langs out of langsToy's repository g: out of the language's registries,
+// out of each archive, with its variants' sections, and out of each
+// cross-check's findings, as the updates would write them. Taken out of
+// both languages, it leaves each test's hypercase of an input that has no
+// hand-written variant one member, the input itself.
+func withoutPerturbations(t *testing.T, g *gittest.Repo, langs ...string) {
+	t.Helper()
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if slices.Contains(langs, l) {
+			for i := range r.Types {
+				r.Types[i].Perturbations = nil
+			}
+		}
+	}, func(p string, a *archive.Archive) {
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatalf("%s: %v", p, err)
+			}
+			return m.Input().Kind() == archive.Perturbation && slices.Contains(langs, m.Input().Lang())
+		})
+	}, func(line string) bool {
+		c, _, _ := strings.Cut(line, "#")
+		return !slices.ContainsFunc(langs, func(l string) bool { return strings.Contains(c, "/perturbation/") && strings.HasSuffix(c, "/"+l) })
+	})
+}
+
+// withoutLang takes the language l out of langsToy's repository g: its
+// registries, its sections in each archive, those of its tests and of its
+// perturbation's variants, its lines in each archive's gaps, and its cases
+// in each cross-check's findings, as removing its package would leave them.
+func withoutLang(t *testing.T, g *gittest.Repo, l string) {
+	t.Helper()
+	ofLang := func(field string) bool { return strings.HasSuffix(field, "/"+l) }
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		var kept []archive.Section
+		for _, sec := range a.Sections {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatalf("%s: %v", p, err)
+			}
+			switch {
+			case (m.Top() == archive.Out || m.Top() == archive.Via) && m.Test().Lang() == l,
+				m.Input().Kind() == archive.Perturbation && m.Input().Lang() == l:
+			case m.Top() == archive.Gaps:
+				var lines []string
+				for _, line := range strings.SplitAfter(string(sec.Data), "\n") {
+					if field, _, _ := strings.Cut(line, " "); !ofLang(field) {
+						lines = append(lines, line)
+					}
+				}
+				sec.Data = []byte(strings.Join(lines, ""))
+				kept = append(kept, sec)
+			default:
+				kept = append(kept, sec)
+			}
+		}
+		a.Sections = kept
+	}, func(line string) bool { return !ofLang(strings.TrimSpace(line)) })
+	var regs []string
+	for p := range treeOf(t, g) {
+		if strings.HasPrefix(p, "testdata/hypercase/"+l+"/") {
+			regs = append(regs, p)
+		}
+	}
+	g.Remove(regs...)
 }
 
 // mergeArchives returns the archive at p in both languages, from the Go
