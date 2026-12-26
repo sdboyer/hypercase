@@ -749,6 +749,40 @@ func TestCompareNoVariantUnreached(t *testing.T) {
 	}
 }
 
+// TestCompareLanguagesReach: an input a test reaches in one of its
+// languages is reached by a test with a change wherever the test changed
+// in any language, so it folds as unchanged, not unreached. Here calc runs
+// over csv and sheet in Go, and over sheet alone in Rust, and only Rust's
+// calc changed, on divide: csv's inputs are unchanged, as calc reaches
+// them in Go, and grid's, which no language of calc reaches, unreached.
+func TestCompareLanguagesReach(t *testing.T) {
+	base, head := sheets(), sheets()
+	inRust(base, "calc")
+	inRust(head, "calc")
+	ch := Compare(base, head, []CaseChange{{Input: "sheet/divide", Test: archive.NewTestID("calc", "rust").String(), Rank: KindBytes, Files: []FileChange{}}})
+	csv, grid := 0, 0
+	for _, c := range head.Corpora {
+		switch c.Name {
+		case "csv":
+			csv = len(slices.DeleteFunc(slices.Clone(c.Rows), func(r Row) bool { return r.Kind != Base }))
+		case "grid":
+			grid = len(slices.DeleteFunc(slices.Clone(c.Rows), func(r Row) bool { return r.Kind != Base }))
+		}
+	}
+	if csv == 0 || grid == 0 {
+		t.Fatalf("csv has %d inputs and grid %d, want some of each", csv, grid)
+	}
+	// sheet's inputs but divide are unchanged too: calc reaches them in
+	// both languages.
+	sheet := len(slices.DeleteFunc(slices.Clone(head.Corpora[slices.IndexFunc(head.Corpora, func(c Corpus) bool { return c.Name == "sheet" })].Rows), func(r Row) bool { return r.Kind != Base })) - 1
+	if got, want := ch.Unchanged.Inputs, csv+sheet; got != want {
+		t.Errorf("unchanged inputs %d, want %d: csv's %d and sheet's %d but divide", got, want, csv, sheet)
+	}
+	if got, want := ch.Unreached.Inputs, grid; got != want {
+		t.Errorf("unreached inputs %d, want grid's %d", got, want)
+	}
+}
+
 // TestCompareLanguages: given a base, a test of one name is one test of
 // the layout, with its test in each language either revision has; a
 // language the head alone has is new, and one the base alone has gone,

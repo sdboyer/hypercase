@@ -1248,6 +1248,46 @@ fn test_compare_no_variant_unreached() {
     }
 }
 
+/// Go: TestCompareLanguagesReach. An input a test reaches in one of its
+/// languages is reached by a test with a change wherever the test changed
+/// in any language, so it folds as unchanged, not unreached. Here calc runs
+/// over csv and sheet in Go, and over sheet alone in Rust, and only Rust's
+/// calc changed, on divide: csv's inputs are unchanged, as calc reaches
+/// them in Go, and grid's, which no language of calc reaches, unreached.
+#[test]
+fn test_compare_languages_reach() {
+    let (mut base, mut head) = (sheets(), sheets());
+    in_rust(&mut base, &["calc"]);
+    in_rust(&mut head, &["calc"]);
+    let changes = vec![CaseChange {
+        input: "sheet/divide".to_owned(),
+        test: TestId::new("calc", LANG.rust).to_string(),
+        rank: KIND_BYTES.to_owned(),
+        ..CaseChange::default()
+    }];
+    let ch = compare(&base, &head, &changes);
+    let inputs = |name: &str| {
+        head.corpora
+            .iter()
+            .find(|c| c.name == name)
+            .map_or(0, |c| c.rows.iter().filter(|r| r.kind == BASE).count())
+    };
+    let (csv, grid) = (inputs("csv"), inputs("grid"));
+    assert!(
+        csv > 0 && grid > 0,
+        "csv has {csv} inputs and grid {grid}, want some of each"
+    );
+    // sheet's inputs but divide are unchanged too: calc reaches them in
+    // both languages.
+    let sheet = inputs("sheet") - 1;
+    assert_eq!(
+        ch.unchanged.inputs,
+        csv + sheet,
+        "unchanged inputs: csv's {csv} and sheet's {sheet} but divide"
+    );
+    assert_eq!(ch.unreached.inputs, grid, "unreached inputs, grid's");
+}
+
 /// Go: TestCompareLanguages. Given a base, a test of one name is one test
 /// of the layout, with its test in each language either revision has; a
 /// language the head alone has is new, and one the base alone has gone, and

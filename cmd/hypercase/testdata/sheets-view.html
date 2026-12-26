@@ -751,20 +751,21 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const partners = [...new Set(got.flatMap(x => x.inputs.filter((_, k) => !x.marked.includes(cl.tests[k]))))].filter(i => !ins.has(i));
     return { standing, partners, title: `${crossName(cl)}: ${title}` };
   }
-  // crossCheckMarks is the relations an entry is in, and their signs: for each
-  // cross-check that names a lane's test of a display test the entry is
-  // under, the test itself and not a variant of it, the cross-check's
-  // standing over the entry's rows, of the cases of those of its tests the
-  // entry is under. rel is those relations, each a cross-check, its
-  // standing and its partners. A built-in cross-check's sign shows only
-  // where it doesn't agree: an entry drawn once says its languages' cases
-  // are alike. Another cross-check's shows, in an entry drawn once, once
-  // for each name and standing, and in a split one, en, on the line of
-  // the lane whose test it names, which lines gives, by test.
+  // crossCheckMarks is the relations an entry, en, is in, and their signs: for
+  // each cross-check that names a lane's test of a display test the entry is
+  // under, the test itself and not a variant of it, the cross-check's standing
+  // over the rows whose cases the entry stands for, of the cases of those of
+  // its tests the entry is under. rel is those relations, each a cross-check,
+  // its standing and its partners. A built-in cross-check's sign shows only
+  // where it doesn't agree: an entry drawn once says its languages' cases are
+  // alike. Another cross-check's shows, in an entry drawn once, once for each
+  // name and standing, and in a split one on the line of the lane whose test it
+  // names, which lines gives, by test.
   function crossCheckMarks(sp, en) {
     const ds = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => d.lanes.filter(l => !l.gone).map(l => l.test)))];
     const cis = [...new Set(ds.flatMap(t => crossChecksOf.get(t) || []))].sort((a, b) => a - b);
-    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(sp.rows, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st);
+    const rs = relRows(sp.rows, en.sides ? en.sides.map(x => x.c) : [en]);
+    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(rs, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st);
     const sign = xs => linkMark(xs[0].st.standing, xs.map(x => x.st.title).join('\n'), xs.map(x => x.ci).join(' '));
     // The signs, each of its cross-checks, in the cross-checks' order.
     const shown = [], lines = new Map(), by = new Map();
@@ -1361,6 +1362,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // relRow is the row whose cases a row's entry stands for, as a
   // cross-check relates them: a path's row's input's or variant's.
   const relRow = r => r.kind !== 'path' ? r : { ...r, kind: r.v === null ? 'input' : 'variant' };
+  // relRows are the rows whose cases the entries cs of rows rs stand for, each
+  // row's relRow: none where each entry is of a path its hypercase doesn't
+  // take, which stands for no case.
+  const relRows = (rs, cs) => cs.some(c => c.kind !== 'nottaken') ? rs.map(relRow) : [];
   // langRel is what the built-in cross-checks of the lanes' tests find of
   // their cases in rows rs: apart, where one of their relations differs or
   // is unpaired, or a gap leaves out a lane's case; gapped, the lanes'
@@ -1385,18 +1390,18 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     return { apart: apart || gapped.size > 0, gapped, marked: new Set([...gapped].filter(t => out.get(t) === n.get(t))) };
   }
   // combine makes one entry of a row's lanes' entries, sides: once, as the
-  // first lane's, where every lane's draws alike and the built-in
-  // cross-checks find their cases alike in the rows that r, the row the
-  // entries fold into, stands for; and each lane's apart, split, where they
-  // don't. Its key is theirs where they share one, and theirs together
-  // where they don't; none where a lane's entry has none.
+  // first lane's, where every lane's draws alike and the built-in cross-checks
+  // find their cases alike in the rows that r, the row the entries fold into,
+  // stands for; and each lane's apart, split, where they don't. Its key is
+  // theirs where they share one, and theirs together, each with its lane's
+  // language, where they don't; none where a lane's entry has none.
   function combine(row, dtest, r, sides) {
     if (sides.length === 1) return { ...sides[0].c, sides, once: true };
     const span = { row, rows: [row], dtests: [dtest], langs: [sides.map(x => x.lane.lang)] };
     const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body; });
-    const once = faces.every(f => f === faces[0]) && !langRel([relRow(r)], sides).apart;
+    const once = faces.every(f => f === faces[0]) && !langRel(relRows([r], sides.map(x => x.c)), sides).apart;
     const keys = sides.map(x => x.c.key);
-    const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...keys].join('\u0001');
+    const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...sides.map(x => x.lane.lang + '\u0002' + x.c.key)].join('\u0001');
     return once ? { ...sides[0].c, sides, once, key } : { kind: 'split', sides, once, key };
   }
   // subtotal reports whether a hypercase's entry is a subtotal: the entry,
@@ -1644,7 +1649,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const x = en.sides[0], e = entryHTML(r, x.ld, x.c, sp);
       return langs.length > 1 ? { ...e, title: `${e.title} · the same in each` } : e;
     }
-    const rel = langRel(sp.rows.map(relRow), en.sides);
+    const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, en.sides);
     const lines = en.sides.map(x => {
       const e = entryHTML(r, x.ld, x.c, sp, x.lane.lang);
       const cs = laneCase(r, x.c);
@@ -1658,7 +1663,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     // alone does.
     const ts = en.sides.map(x => x.ld.test);
     const found = [...new Set(ts.flatMap(t => crossChecksOf.get(t) || []))].filter(ci => CROSS[ci].builtIn)
-      .map(ci => crossCheckStanding(sp.rows, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
+      .map(ci => crossCheckStanding(rs, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
     const out = en.sides.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
     if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its case' : 'each one’s case'}, or its variant`);
     if (!found.length) found.push(`${andList(langs)} differ here`);
@@ -1814,7 +1819,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         continue;
       }
       const t = dtest.mt, head = dtest.lanes.filter(l => !l.gone);
-      const c = decls.get(head[0].test) || {};
+      // The test's kind is that of its first language a registry lists it in.
+      const c = head.map(l => decls.get(l.test)).find(x => x && x.kind) || {};
       const open = S.to.has(dtest.k), shown = open;
       const tag = c.kind === 'converter' ? ' ' + fw('converter') : '';
       // A test's variants have a handle where they have more than one
@@ -2245,7 +2251,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const m = tests.find(x => x.k === k);
     if (!m) return '';
     const cs = m.t.langs.map(l => decls.get(l.test));
-    const c = cs[0];
+    const c = cs.find(x => x.kind) || cs[0];
     return `<h3>${nm(m.t.name)} ${c.kind === 'converter' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
       (cs.length === 1 ? testDecl(c) : dl([['languages', cs.map(x => fw(x.lang, 'lang')).join(' ')]]) + cs.map(x => `<h4>${fw(x.lang, 'lang')}</h4>${testDecl(x)}`).join(''));
   }

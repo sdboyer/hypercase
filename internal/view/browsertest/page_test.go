@@ -21,6 +21,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
@@ -3687,6 +3688,158 @@ func TestTestLanguagesGoneFold(t *testing.T) {
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).title.split('\n')[0]`),
 		"prices · 3 variants (base, perturbation looped/go, perturbation looped/rust) × audit in go and rust (via parse) · go and rust differ here"; got != want {
 		t.Errorf("audit's entry of prices is titled %q, want %q", got, want)
+	}
+}
+
+// TestTestLanguagesSplitApart: entries side by side that each show their
+// languages' cases apart are drawn as one only where they show the same
+// languages. Here zig, whose update hasn't written its sections, joins
+// langsToy's tests, but runs evaluate-iterative alone of the evaluating
+// tests, and Rust evaluate alone, with its sections of evaluate taken out.
+// So on negative's base, evaluate and evaluate-iterative each have Go's
+// case, stopped at parse, and the other language's hypercase with no
+// outcome: alike but for that language.
+func TestTestLanguagesSplitApart(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withUnwritten(t, g)
+	dropped := map[string]string{zig: "evaluate", rust: "evaluate-iterative"}
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == dropped[l] })
+	}, func(p string, a *archive.Archive) {
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Top() == archive.Out && m.Test().Lang() == rust && (m.Test().Name() == "evaluate" || m.Test().Name() == "evaluate-iterative")
+		})
+	}, func(line string) bool {
+		l := strings.TrimSpace(line)
+		return !strings.HasSuffix(l, "#"+rustTest("evaluate")) && !strings.HasSuffix(l, "#"+rustTest("evaluate-iterative"))
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	if got, want := x.signs(langsNegative, 1), "parse:[go: rust: zig:] evaluate:[go:= rust:]? evaluate-iterative:[go:= zig:]?"; got != want {
+		t.Errorf("negative's base has the signs %q, want %q", got, want)
+	}
+	for _, tt := range []struct {
+		test  string
+		lines []string
+	}{
+		{"evaluate", []string{"go stopped at parse=", "rust no outcome"}},
+		{"evaluate-iterative", []string{"go stopped at parse=", "zig no outcome"}},
+	} {
+		if got := x.sides(langsNegative, 1, tt.test); !slices.Equal(got, tt.lines) {
+			t.Errorf("%s's entry of negative's base has the lines %q, want %q", tt.test, got, tt.lines)
+		}
+	}
+}
+
+// TestTestLanguagesUnlistedKind: a test's header and its popover say what
+// kind of test it is by the first of its languages a registry lists it in.
+// Here Go's registry lists none of langsToy's tests, whose Go sections
+// stay, so each is a test no registry lists in Go, beside Rust's of its
+// name, and parse is still Rust's converter.
+func TestTestLanguagesUnlistedKind(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if l == lang.Go {
+			r.Converters, r.Suites, r.Checks = nil, nil, nil
+		}
+	}, func(string, *archive.Archive) {}, func(string) bool { return true })
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(page)
+	if got, want := eval[string](t, ctx, `(`+headerJS("parse")+`).textContent.trim().replace(/\s+/g, ' ')`), "parse converter go rust"; got != want {
+		t.Errorf("parse's header reads %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `(`+headerJS("parse")+`.querySelector('button.name').click(), true)`)
+	if got, want := eval[string](t, ctx, `document.querySelector('#pop h3').textContent`), "parse converter"; got != want {
+		t.Errorf("parse's popover is headed %q, want %q", got, want)
+	}
+}
+
+// TestTestLanguagesPathRows: in a path's row, an entry of a test's cases
+// shows its languages' cases apart where the built-in cross-check finds
+// them otherwise, with its finding and its sign, as in the input's row; an
+// entry of a path the test's hypercase doesn't take stands for no case,
+// and is drawn once, with no sign. Here Rust words the cycle on prices's
+// looped variant otherwise, so the built-in cross-checks of evaluate and
+// evaluate-iterative differ on it, and the model gives evaluate, in each
+// language, a second path from the sheet corpus, direct, so prices has two
+// paths to the evaluating tests, and evaluate-iterative takes the second
+// alone.
+func TestTestLanguagesPathRows(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rustLoopWorded(t, g)
+	_, m := serveAt(t, g, langsAt, "")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID.Name() == "evaluate" {
+			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(servePage(t, m), map[string]any{"po": []string{langsPrices}}))
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsPrices, 1)+`).querySelector('th').textContent.trim()`), "path 1 of 2"; got != want {
+		t.Fatalf("the row under prices's is %q, want %q", got, want)
+	}
+	for _, tt := range []struct {
+		what  string
+		row   int
+		signs string
+	}{
+		{"the direct path's row", 1, "evaluate:[go:= rust:=]≠ evaluate-iterative:"},
+		{"the row of the path via parse", 2, "evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]≠"},
+	} {
+		if got := x.signs(langsPrices, tt.row); got != tt.signs {
+			t.Errorf("%s has the signs %q, want %q", tt.what, got, tt.signs)
+		}
+	}
+	for _, tt := range []struct {
+		test, title string
+	}{
+		{"evaluate", "prices × evaluate in go and rust (direct; via parse) · built-in cross-check evaluate: of 2 variants: 1 agree, 1 differ"},
+		{"evaluate-iterative", "prices × evaluate-iterative in go and rust (via parse): another test of the group takes this path from the input · the same in each"},
+	} {
+		if got := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, tt.test)+`).title.split('\n')[0]`); got != tt.title {
+			t.Errorf("%s's entry of the direct path's row is titled\n%q\nwant\n%q", tt.test, got, tt.title)
+		}
+	}
+}
+
+// TestTestLanguagesDrillLinks: a link to the popover of an input's
+// hypercases under a test opens it as the page's own does, for a test only
+// the base has, which it names by the test's name and language, and opens
+// none for a test neither revision has. Here the base has audit in Rust
+// alone, and the head has no audit.
+func TestTestLanguagesDrillLinks(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withAudit(t, g, rust)
+	g.Commit("audit in rust")
+	becomes(t, g, langsToy(t))
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	for _, tt := range []struct {
+		test string
+		want []string
+	}{
+		{rustTest("audit"), []string{"prices × audit rust"}},
+		{"nosuch/go", []string{}},
+	} {
+		x.load(withMatrix(page, map[string]any{"pop": []string{"drill", langsPrices, tt.test}}))
+		if got := eval[[]string](t, ctx, `document.getElementById('pop').matches(':popover-open') ? [...document.querySelectorAll('#pop h3')].map(x => x.textContent) : []`); !slices.Equal(got, tt.want) {
+			t.Errorf("the link to prices's hypercases under %s opens a popover headed %q, want %q", tt.test, got, tt.want)
+		}
 	}
 }
 

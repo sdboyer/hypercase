@@ -266,16 +266,16 @@ type Unchanged struct {
 	Tests  int `json:"tests"`
 }
 
-// Unreached counts the inputs and the tests at both revisions with no
-// change that the change doesn't reach. A test reaches an input at a
-// revision where their hypercase there is reached, its Unreached empty,
-// in any of the test's languages. Where some hypercase changed, an input is
-// unreached where no test with a change reaches it at either revision, and
-// a test where it reaches no input with a change at either revision; an
-// input's variant with no change, which InputOrder.Unreached counts, is
-// unreached where no test with a change reaches its input at a revision
-// that has the variant. Where no hypercase changed, nothing is unreached:
-// there is no change for it to be outside of.
+// Unreached counts the inputs and the tests at both revisions with no change
+// that the change doesn't reach. A test reaches an input at a revision where
+// their hypercase there is reached, its Unreached empty, in any of the test's
+// languages, and a test with a change is one with a change in any of its
+// languages. Where some hypercase changed, an input is unreached where no test
+// with a change reaches it at either revision, and a test where it reaches no
+// input with a change at either revision; an input's variant with no change,
+// which InputOrder.Unreached counts, is unreached where no test with a change
+// reaches its input at a revision that has the variant. Where no hypercase
+// changed, nothing is unreached: there is no change for it to be outside of.
 type Unreached struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
@@ -645,7 +645,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		}
 	}
 	ch.count(of)
-	ch.layout(hm, ra)
+	ch.layout(hm, ra, of)
 	return ch
 }
 
@@ -793,7 +793,7 @@ func (hc *HypercaseChange) summarize() {
 // revisions with no change, and each input's variants with none, each
 // unchanged or unreached, as Unreached says. hm is the head's matrix, ra
 // which tests reach which inputs, and the hypercases are in their order.
-func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
+func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
 	for _, hc := range ch.Hypercases {
@@ -828,19 +828,26 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 	for _, v := range ch.Gone {
 		goneOf[v.Archive] = append(goneOf[v.Archive], v)
 	}
+	// withChange are the languages' tests of each test of the matrix with
+	// a change in any of its languages.
+	changedTests := map[matrixTest]bool{}
+	for t := range testRank {
+		changedTests[of[t]] = true
+	}
+	var withChange []string
+	for t, mt := range of {
+		if changedTests[mt] {
+			withChange = append(withChange, t)
+		}
+	}
 	// reachedBy reports whether a test with a change reaches an archive's
-	// input, at a revision that has the variant where variant isn't "", or
-	// whether no hypercase changed.
+	// input in any of its languages, at a revision that has the variant
+	// where variant isn't "", or whether no hypercase changed.
 	reachedBy := func(archive, variant string) bool {
 		if len(ch.Hypercases) == 0 {
 			return true
 		}
-		for t := range testRank {
-			if ra.reaches(archive, t, variant) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(withChange, func(t string) bool { return ra.reaches(archive, t, variant) })
 	}
 	// reachesChanged reports whether a test reaches an input with a change,
 	// or whether no hypercase changed.

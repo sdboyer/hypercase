@@ -365,6 +365,7 @@ pub struct Unchanged {
 /// How many inputs and tests at both revisions have no change that the
 /// change doesn't reach. A test reaches an input at a revision where their
 /// hypercase there is reached, its `unreached` empty, in any of the test's
+/// languages, and a test with a change is one with a change in any of its
 /// languages. Where some hypercase changed, an input is unreached where no
 /// test with a change reaches it at either revision, and a test where it
 /// reaches no input with a change at either revision; an input's variant
@@ -871,7 +872,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         }
     }
     ch.count(&of);
-    ch.layout(&hm, &ra);
+    ch.layout(&hm, &ra, &of);
     ch
 }
 
@@ -1042,8 +1043,9 @@ impl Changes {
     /// the tests at both revisions with no change, and each input's
     /// variants with none, each unchanged or unreached, as [`Unreached`]
     /// says. `hm` is the head's matrix, `ra` which tests reach which inputs,
-    /// and the hypercases are in their order. Go: Changes.layout.
-    fn layout(&mut self, hm: &Matrix, ra: &ReachedAt) {
+    /// `of` each language's test's test of the matrix, and the hypercases
+    /// are in their order. Go: Changes.layout.
+    fn layout(&mut self, hm: &Matrix, ra: &ReachedAt, of: &BTreeMap<String, MatrixTestAt>) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         // an archive → its variants that changed, each with its most
@@ -1074,11 +1076,20 @@ impl Changes {
             gone_of.entry(&v.archive).or_default().push(&v.input);
         }
         let none_changed = self.hypercases.is_empty();
-        // Whether a test with a change reaches an archive's input, at a
-        // revision that has the variant where variant isn't empty, or
-        // whether no hypercase changed.
+        // The languages' tests of each test of the matrix with a change in
+        // any of its languages.
+        let changed_tests: BTreeSet<&MatrixTestAt> =
+            test_rank.keys().filter_map(|t| of.get(*t)).collect();
+        let with_change: Vec<&str> = of
+            .iter()
+            .filter(|(_, mt)| changed_tests.contains(mt))
+            .map(|(t, _)| t.as_str())
+            .collect();
+        // Whether a test with a change reaches an archive's input in any of
+        // its languages, at a revision that has the variant where variant
+        // isn't empty, or whether no hypercase changed.
         let reached_by = |archive: &str, variant: &str| {
-            none_changed || test_rank.keys().any(|t| ra.reaches(archive, t, variant))
+            none_changed || with_change.iter().any(|t| ra.reaches(archive, t, variant))
         };
         // Whether a test reaches an input with a change, or whether no
         // hypercase changed.
