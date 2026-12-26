@@ -318,18 +318,19 @@
 // names its languages. Where a test's languages' cases of an input agree, the
 // input's entry shows them once, and a click on it opens the first language's
 // case; where they don't, as where some file differs, some language has no
-// case, or a gap leaves one out of the built-in cross-check, below, the entry
-// shows each language's case on a line of its own, led by the language, which
-// opens that language's case. Only the tests of a perturbation's language run
-// on its variant, so under a test that language doesn't run, the variant's
-// entry says the test has none in it. A type shows as its language spells it,
-// or, where names the project gives relate types of more than one language as
-// one, as each language's spelling with the language, and pointing at it shows
-// each language's full path of it. Where an input meets a test its corpus
-// reaches is a hypercase: the cases the test ran on the input's variants, its
-// base, its hand-written variants and its perturbations' variants. Each shows
-// how many cases it has, marked failed where the run fails one: its test failed
-// or panicked on it, and no gap marks it; its outcome says a probe skipped it
+// case, a gap leaves one out of the built-in cross-check, below, or the
+// cross-checks each language registers mark them otherwise, the entry shows
+// each language's case on a line of its own, led by the language, which opens
+// that language's case. Only the tests of a perturbation's language run on its
+// variant, so under a test that language doesn't run, the variant's entry says
+// the test has none in it. A type shows as its language spells it, or, where
+// names the project gives relate types of more than one language as one, as
+// each language's spelling with the language, and pointing at it shows each
+// language's full path of it. Where an input meets a test its corpus reaches is
+// a hypercase: the cases the test ran on the input's variants, its base, its
+// hand-written variants and its perturbations' variants. Each shows how many
+// cases it has, marked failed where the run fails one: its test failed or
+// panicked on it, and no gap marks it; its outcome says a probe skipped it
 // under a test with none, as a converter, whether or not a gap marks it; or a
 // gap marks it and its test passed, a gap that is closed; else gap where one is
 // a known gap, else passed; variants the test's probe skipped are counted
@@ -405,28 +406,29 @@
 // language runs, the one hypercase has built in, which compares the test's
 // cases in each language as a normal run's root-package check does. The line
 // counts the cross-check's inputs that agree, differ and are unpaired. Each
-// case a cross-check compares carries a sign in its entry, a glyph: = where the
-// tests' cases commit the same files, ≠ where some file differs, and ? where
-// only some of the tests have a case; an entry over several cases, as one
-// merged across tests, carries a sign for each cross-check name and standing
-// its cases have, and an entry that shows each language's case on a line of its
-// own carries the sign of a cross-check that names one language's test on that
-// language's line. The built-in cross-check's sign shows only where the cases
-// don't agree, as an entry that shows its languages' cases once says they do.
-// The built-in cross-check compares the cases a language's update has written:
-// an input whose cases differ differs, though some test has no case, and is
-// unpaired where they agree and some test has none. It leaves out each case a
-// gap marks, or that is on a perturbation's variant a gap marks, which says its
-// files are wrong, and gives its entry no sign, and the case's line, in an
-// entry that shows each language's case apart, the words not compared, and
-// compares the other languages' cases of the input with each other; an input
-// where gaps leave fewer than two cases to compare it calls exempt, and gives
-// no sign. It compares each language's case of its own perturbation's variant
-// with the other languages' cases of theirs, so each variant's row carries the
-// sign of its language's case. Pointing at an entry outlines the entries of the
-// cases a cross-check compares it with, wherever they show, each cross-check's
-// in a line style of its own, and pointing at a cross-check's line outlines its
-// entries. Selecting a cross-check's name shows its description and its owner,
+// case a cross-check compares carries a sign in its entry, a glyph: a
+// cross-check a project registers gives = where the tests' cases commit the
+// same files, ≠ where some file differs, and ? where only some of the tests
+// have a case, and the built-in one gives only ≠ and ?, as an entry that shows
+// its languages' cases once says they agree; an entry over several cases, as
+// one merged across tests, carries a sign for each cross-check name and
+// standing its cases have, and an entry that shows each language's case on a
+// line of its own carries the sign of a cross-check that names one language's
+// test on that language's line. The built-in cross-check compares the cases a
+// language's update has written: an input whose cases differ differs, though
+// some test has no case, and is unpaired where they agree and some test has
+// none. It leaves out each case a gap marks, or that is on a perturbation's
+// variant a gap marks, which says its files are wrong, and gives its entry no
+// sign, and the case's line, in an entry that shows each language's case apart,
+// the words not compared, and compares the other languages' cases of the input
+// with each other; an input where gaps leave fewer than two cases to compare it
+// calls exempt, and gives no sign. It compares each language's case of its own
+// perturbation's variant with the other languages' cases of theirs, so each
+// variant's row carries the sign of its language's case. Pointing at an entry
+// outlines the entries of the cases each cross-check whose sign it carries
+// compares it with, wherever they show, each cross-check's in a line style of
+// its own, and pointing at a cross-check's line outlines the entries that carry
+// its sign. Selecting a cross-check's name shows its description and its owner,
 // or, for the built-in one, that hypercase has it, then its tests, the files it
 // compares and how many inputs have each standing, then the inputs that differ,
 // with their files, the tests that have no case and their cases, those that are

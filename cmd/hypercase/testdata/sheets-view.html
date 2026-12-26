@@ -756,24 +756,25 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // under, the test itself and not a variant of it, the cross-check's standing
   // over the rows whose cases the entry stands for, of the cases of those of
   // its tests the entry is under, but those of a language whose line in a split
-  // entry stands for no case. rel is those relations, each a cross-check, its
-  // standing and its partners. A built-in cross-check's sign shows only where
-  // it doesn't agree: an entry drawn once says its languages' cases are alike.
-  // Another cross-check's shows, in an entry drawn once, once for each name and
-  // standing, and in a split one on the line of a language whose test it names
-  // under any of the entry's display tests, which lines gives, by language.
+  // entry stands for no case. A built-in cross-check's relation shows only
+  // where it doesn't agree: an entry drawn once says its languages' cases are
+  // alike. rel is the relations that show, each a cross-check, its standing and
+  // its partners. Each has a sign: a built-in cross-check's in html, and
+  // another's, in an entry drawn once, in html once for each name and standing,
+  // and in a split one on the line of a language whose test it names under any
+  // of the entry's display tests, which lines gives, by language.
   function crossCheckMarks(sp, en) {
     const none = new Set(en.sides && !en.once ? en.sides.filter(x => noCase(x.c)).map(x => x.lane.lang) : []);
     const ds = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => d.lanes.filter(l => !l.gone && !none.has(l.lang)).map(l => l.test)))];
     const cis = [...new Set(ds.flatMap(t => crossChecksOf.get(t) || []))].sort((a, b) => a - b);
     const rs = relRows(sp.rows, en.sides ? en.sides.map(x => x.c) : [en]);
-    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(rs, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st);
+    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(rs, ci, ds.filter(t => CROSS[ci].tests.includes(t))) })).filter(x => x.st && !(CROSS[x.ci].builtIn && x.st.standing === 'agrees'));
     const sign = xs => linkMark(xs[0].st.standing, xs.map(x => x.st.title).join('\n'), xs.map(x => x.ci).join(' '));
     // The signs, each of its cross-checks, in the cross-checks' order.
     const shown = [], lines = new Map(), by = new Map();
     for (const x of marks) {
       if (CROSS[x.ci].builtIn) {
-        if (x.st.standing !== 'agrees') shown.push([x]);
+        shown.push([x]);
         continue;
       }
       const ls = ds.filter(t => CROSS[x.ci].tests.includes(t)).map(t => laneOf.get(t).lang);
@@ -1396,18 +1397,26 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const gapped = new Set(out.keys());
     return { apart: apart || gapped.size > 0, gapped, marked: new Set([...gapped].filter(t => out.get(t) === n.get(t))) };
   }
+  // ownSigns is the signs the cross-checks a lane's language registers give the
+  // lane's entry, x, in rows rs: each one's name and standing, as an entry
+  // drawn once shows them.
+  const ownSigns = (rs, x) => [...new Set((crossChecksOf.get(x.lane.test) || []).filter(ci => !CROSS[ci].builtIn).flatMap(ci => {
+    const st = crossCheckStanding(rs, ci, [x.lane.test]);
+    return st ? [CROSS[ci].name + '\u0000' + st.standing] : [];
+  }))].sort().join('\u0001');
   // combine makes one entry of a row's lanes' entries, sides: once, as the
-  // first lane's, where every lane's draws alike, a click on each opens a case
-  // alike, and the built-in cross-checks find their cases alike in the rows
-  // that r, the row the entries fold into, stands for; and each lane's apart,
-  // split, where they don't. Its key is theirs where they share one, and theirs
-  // together, each with its lane's language, where they don't; none where a
-  // lane's entry has none.
+  // first lane's, where every lane's draws alike, has the same ownSigns, and a
+  // click on each opens a case alike, and the built-in cross-checks find their
+  // cases alike in the rows that r, the row the entries fold into, stands for;
+  // and each lane's apart, split, where they don't. Its key is theirs where
+  // they share one, and theirs together, each with its lane's language, where
+  // they don't; none where a lane's entry has none.
   function combine(row, dtest, r, sides) {
     if (sides.length === 1) return { ...sides[0].c, sides, once: true };
     const span = { row, rows: [row], dtests: [dtest], langs: [sides.map(x => x.lane.lang)] };
-    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body + '\u0000' + (selectsCase(row, x.c) !== null); });
-    const once = faces.every(f => f === faces[0]) && !langRel(relRows([r], sides.map(x => x.c)), sides).apart;
+    const rs = relRows([r], sides.map(x => x.c));
+    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body + '\u0000' + (selectsCase(row, x.c) !== null) + '\u0000' + ownSigns(rs, x); });
+    const once = faces.every(f => f === faces[0]) && !langRel(rs, sides).apart;
     const keys = sides.map(x => x.c.key);
     const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...sides.map(x => x.lane.lang + '\u0002' + x.c.key)].join('\u0001');
     return once ? { ...sides[0].c, sides, once, key } : { kind: 'split', sides, once, key };
@@ -1671,15 +1680,16 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const out = rel.marked.has(x.ld.test) ? ' ' + fw('not compared', '', MARKED) : '';
       return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.lane.lang) || ''}</div>` };
     });
-    // Why: what the built-in cross-checks found where the lanes' cases
-    // differ or some have none, the lanes whose case a gap leaves out, or
-    // else that the lanes show otherwise, as a change in one language
-    // alone does.
+    // Why: what the built-in cross-checks found where the lanes' cases differ
+    // or some have none, the lanes whose case a gap leaves out, that the
+    // cross-checks each language registers mark its case otherwise, or else
+    // that the lanes show otherwise, as a change in one language alone does.
     const ts = cased.map(x => x.ld.test);
     const found = [...new Set(ts.flatMap(t => crossChecksOf.get(t) || []))].filter(ci => CROSS[ci].builtIn)
       .map(ci => crossCheckStanding(rs, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
     const out = cased.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
     if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its case' : 'each one’s case'}, or its variant`);
+    if (new Set(cased.map(x => ownSigns(rs, x))).size > 1) found.push('the cross-checks each language registers mark its case otherwise');
     if (!found.length) found.push(`${andList(langs)} differ here`);
     const x0 = en.sides[0];
     const changed = lines.some(l => /\bchanged\b/.test(l.e.cls));
@@ -2070,7 +2080,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
       ...(langs.length ? [
-        item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ or a gap marks one; where they agree, the entry shows once`),
+        item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),
         item(fw('not compared'), '', 'a gap marks the language’s case, or its variant, so the built-in cross-check leaves it out'),
       ] : []),
     ]);
@@ -3308,18 +3318,18 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   };
   document.addEventListener('mouseover', e => point(e.target));
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
-  // relate outlines the relations of the matrix's entry or test under
-  // the pointer, or with the keyboard's focus. From an entry, that is the
-  // entries of its cross-checks' tests in the entry's rows, and in the rows
-  // of its relations' partners, the variants a built-in cross-check relates
-  // across rows, and those tests' headers; from a test's header, the
-  // cross-check's tests and every entry in a relation of the cross-check. A
-  // sign, or a cross-check's line in a header, gives its own cross-check
-  // alone, and anything else in the entry or header every cross-check of it.
-  // An entry is outlined in the color of its relation's standing, as its
-  // sign is. The line tells the cross-checks of the entry or header apart:
-  // solid for the first, dashed for the second, dotted for the third, and
-  // so on around.
+  // relate outlines the relations of the matrix's entry or test under the
+  // pointer, or with the keyboard's focus. From an entry, that is the entries
+  // of its cross-checks' tests in the entry's rows, and in the rows of its
+  // relations' partners, the variants a built-in cross-check relates across
+  // rows, and those tests' headers; from a test's header, the cross-check's
+  // tests and every entry in a relation of the cross-check. A sign, or a
+  // cross-check's line in a header, gives its own cross-check alone, and
+  // anything else in the entry or header every cross-check of it. An entry is
+  // outlined only for a relation whose sign it shows, in the color of the
+  // relation's standing, as the sign is. The line tells the cross-checks of the
+  // entry or header apart: solid for the first, dashed for the second, dotted
+  // for the third, and so on around.
   const RELATED = ['lk-on', 'lk-on-agrees', 'lk-on-differs', 'lk-on-unpaired', 'lk-n1', 'lk-n2'];
   let relAt = null, relOne = null;
   const relate = el => {
