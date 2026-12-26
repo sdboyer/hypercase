@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // The archive of the layouts model.
@@ -499,6 +501,10 @@ func TestNavigate(t *testing.T) {
 	// then x's base; and the tests c, a, b. Only y's c and b and v's b
 	// changed, so the neighbours are only those, the nearest that changed;
 	// a case that didn't change has them too.
+	// order is the layout of a test of Go alone, by its name.
+	order := func(name string, gone bool) TestOrder {
+		return TestOrder{Name: name, Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: goName(name)}, Gone: gone}}, Gone: gone}
+	}
 	m := grid()
 	m.Changes = &Changes{
 		Hypercases: []HypercaseChange{
@@ -511,7 +517,7 @@ func TestNavigate(t *testing.T) {
 			{Archive: "testdata/sheet/x.txtar", Variants: []string{"sheet/x/variant/v"}},
 			{Archive: "testdata/sheet/gone.txtar", Gone: true},
 		}}},
-		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: goName("c")}, {Name: goName("a")}, {Name: goName("gone"), Gone: true}, {Name: goName("b")}}}},
+		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{order("c", false), order("a", false), order("gone", true), order("b", false)}}},
 	}
 	want = map[string][]string{
 		"sheet/y#c/go":           {"", "", "", "sheet/y#b/go"},
@@ -524,9 +530,40 @@ func TestNavigate(t *testing.T) {
 	if got := neighbours(m); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
 	}
+	// Given changes, each language's test of one name is next to the
+	// others, in the order of their languages: Rust's b is between Go's b
+	// and c.
+	m = grid()
+	rb := archive.NewTestID("b", "rust")
+	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}})
+	m.Corpora[0].Tests = append(m.Corpora[0].Tests, rb.String())
+	y := &m.Corpora[0].Rows[2]
+	y.Cases = append(y.Cases, Case{Test: rb.String(), TestID: rb, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	m.Changes = &Changes{
+		Hypercases: []HypercaseChange{
+			{Archive: "testdata/sheet/y.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/y.txtar", Test: rb.String(), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/y.txtar", Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+		},
+		Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/y.txtar"}, {Archive: "testdata/sheet/x.txtar"}}}},
+		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{
+			{Name: "b", Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: goName("b")}}, {TestLang: TestLang{Lang: "rust", Test: rb.String()}}}},
+			order("c", false), order("a", false),
+		}}},
+	}
+	got := neighbours(m)
+	for address, want := range map[string][]string{
+		"sheet/y#b/go":   {"", "", "", "sheet/y#b/rust"},
+		"sheet/y#b/rust": {"", "", "sheet/y#b/go", "sheet/y#c/go"},
+		"sheet/y#c/go":   {"", "", "sheet/y#b/rust", ""},
+	} {
+		if !slices.Equal(got[address], want) {
+			t.Errorf("given changes of a test in two languages, %s has the neighbours %q, want %q", address, got[address], want)
+		}
+	}
 	// Given changes where no hypercase changed, no case has a neighbour.
 	m = grid()
-	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: goName("a")}, {Name: goName("b")}, {Name: goName("c")}}}}}
+	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{order("a", false), order("b", false), order("c", false)}}}}
 	for address, n := range neighbours(m) {
 		if !slices.Equal(n, []string{"", "", "", ""}) {
 			t.Errorf("given changes where nothing changed, %s has the neighbours %q, want none", address, n)

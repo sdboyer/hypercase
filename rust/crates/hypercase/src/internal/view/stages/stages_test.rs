@@ -10,9 +10,11 @@ use super::super::{
     Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
     Model, Output, Package, Path, Range, Removed, Row, RowOrder, SUITE, Section, Segment, Source,
-    Stage, StageDiff, Test, TestGroupOrder, TestOrder, Text, Type, compare, new_line_diff,
-    new_matrix, plain_text,
+    Stage, StageDiff, Test, TestGroupOrder, TestLang, TestLangOrder, TestOrder, Text, Type,
+    compare, new_line_diff, new_matrix, plain_text,
 };
+use crate::archive::TestId;
+use crate::toolchain::LANG;
 
 /// The archive of the layouts model. Go: layoutA.
 const LAYOUT_A: &str = "testdata/sheet/divide.txtar";
@@ -1072,10 +1074,18 @@ fn input_order(archive: &str, variants: &[&str], gone: bool) -> InputOrder {
     }
 }
 
-/// A test of the Go registries' name as a page lays it out.
+/// A test of the Go registries' name, in Go alone, as a page lays it out.
 fn test_order(name: &str, gone: bool) -> TestOrder {
     TestOrder {
-        name: go_name(name),
+        name: name.to_owned(),
+        langs: vec![TestLangOrder {
+            test_lang: TestLang {
+                lang: LANG.go.to_owned(),
+                test: go_name(name),
+            },
+            gone,
+            ..TestLangOrder::default()
+        }],
         gone,
         ..TestOrder::default()
     }
@@ -1154,6 +1164,80 @@ fn test_navigate() {
         ("sheet/x#a/go", ["", "", "", ""]),
     ]);
     assert_eq!(neighbours(m), want, "the neighbours given changes");
+    // Given changes, each language's test of one name is next to the
+    // others, in the order of their languages: Rust's b is between Go's b
+    // and c.
+    let mut m = grid();
+    let rb = TestId::new("b", LANG.rust);
+    m.tests.push(Test {
+        name: rb.to_string(),
+        id: rb.clone(),
+        ..m.tests[1].clone()
+    });
+    m.corpora[0].tests.push(rb.to_string());
+    m.corpora[0].rows[2].cases.push(Case {
+        test: rb.to_string(),
+        test_id: rb.clone(),
+        ..grid_case("b")
+    });
+    let mut rust_b = bytes_changed("testdata/sheet/y.txtar", "b", "sheet/y");
+    rust_b.test = rb.to_string();
+    m.changes = Some(Changes {
+        hypercases: vec![
+            bytes_changed("testdata/sheet/y.txtar", "b", "sheet/y"),
+            rust_b,
+            bytes_changed("testdata/sheet/y.txtar", "c", "sheet/y"),
+        ],
+        rows: vec![RowOrder {
+            group: 0,
+            inputs: vec![
+                input_order("testdata/sheet/y.txtar", &[], false),
+                input_order("testdata/sheet/x.txtar", &[], false),
+            ],
+            ..RowOrder::default()
+        }],
+        test_groups: vec![TestGroupOrder {
+            group: 0,
+            tests: vec![
+                TestOrder {
+                    name: "b".to_owned(),
+                    langs: vec![
+                        TestLangOrder {
+                            test_lang: TestLang {
+                                lang: LANG.go.to_owned(),
+                                test: go_name("b"),
+                            },
+                            ..TestLangOrder::default()
+                        },
+                        TestLangOrder {
+                            test_lang: TestLang {
+                                lang: LANG.rust.to_owned(),
+                                test: rb.to_string(),
+                            },
+                            ..TestLangOrder::default()
+                        },
+                    ],
+                    ..TestOrder::default()
+                },
+                test_order("c", false),
+                test_order("a", false),
+            ],
+            ..TestGroupOrder::default()
+        }],
+        ..Changes::default()
+    });
+    let got = neighbours(m);
+    for (address, want) in [
+        ("sheet/y#b/go", ["", "", "", "sheet/y#b/rust"]),
+        ("sheet/y#b/rust", ["", "", "sheet/y#b/go", "sheet/y#c/go"]),
+        ("sheet/y#c/go", ["", "", "sheet/y#b/rust", ""]),
+    ] {
+        assert_eq!(
+            got.get(address),
+            Some(&Some(strs(&want))),
+            "given changes of a test in two languages, {address}'s neighbours"
+        );
+    }
     // Given changes where no hypercase changed, no case has a neighbour.
     let mut m = grid();
     m.changes = Some(Changes {

@@ -26,15 +26,16 @@ type Changes struct {
 	// tests are the tests of both revisions, by name, as testIDs gives
 	// them.
 	tests map[string]archive.TestID
-	// Hypercases are the hypercases with a change, by significance, ties
-	// in the head's order of row groups, inputs and tests, then those only
-	// the base has, in its.
+	// Hypercases are the hypercases with a change, each language's part
+	// apart, by significance, ties in the head's order of row groups,
+	// inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
-	// Marks count the hypercases with a change of each mark, their most
-	// significant member's, in ChangeMarks' order; Kinds count the
-	// variants with a change of each kind, each once, whichever hypercases
-	// it changed in, in Kinds' order. Each leaves out a mark or a kind with
-	// none.
+	// Marks count the hypercases with a change of each mark, an input's
+	// and a test's once, whichever of the test's languages changed, by
+	// their most significant member's mark, in ChangeMarks' order; Kinds
+	// count the variants with a change of each kind, each once, whichever
+	// hypercases it changed in, in Kinds' order. Each leaves out a mark or
+	// a kind with none.
 	Marks []MarkCount `json:"marks"`
 	Kinds []KindCount `json:"kinds"`
 	// Gone are the variants of the head's inputs that only the base has,
@@ -219,8 +220,9 @@ type TestGroupOrder struct {
 	// has, of a type no test of the head consumes.
 	Type  string `json:"type"`
 	Group int    `json:"group"`
-	// Tests are the group's tests: those that changed, by significance,
-	// then the rest, in the head's order. Changed counts the first.
+	// Tests are the group's tests, each a name's tests in every language,
+	// as a MatrixTest is: those that changed, by significance, then the
+	// rest, in the head's order. Changed counts the first.
 	Tests   []TestOrder `json:"tests"`
 	Changed int         `json:"changed"`
 	// Mark and Kind are its most significant change's, or "" for a group
@@ -229,21 +231,36 @@ type TestGroupOrder struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// A TestOrder is a test as a page lays it out.
+// A TestOrder is a test as a page lays it out: a test of one name, in each
+// language either revision has it in.
 type TestOrder struct {
+	// Name is the test's name, as MatrixTest.Name gives it.
 	Name string `json:"name"`
-	// Gone records a test only the base has, which Changes.Tests names,
-	// and New one only the head has, which Changes.NewTests names.
+	// Langs are its test in each language, by language: the head's, as
+	// its MatrixTest gives them, and those only the base has.
+	Langs []TestLangOrder `json:"langs"`
+	// Gone records a test whose every language's test only the base has,
+	// which Changes.Tests names, and New one whose every language's test
+	// only the head has, which Changes.NewTests names.
 	Gone bool `json:"gone,omitempty"`
 	New  bool `json:"new,omitempty"`
-	// Mark and Kind are its most significant change's, or "" for a test
-	// with none.
+	// Mark and Kind are its most significant change's, in any of its
+	// languages, or "" for a test with none.
 	Mark string `json:"mark,omitempty"`
 	Kind string `json:"kind,omitempty"`
 }
 
+// A TestLangOrder is a test of a TestOrder in one language. Gone records
+// that only the base has it, and New that only the head has it.
+type TestLangOrder struct {
+	TestLang
+	Gone bool `json:"gone,omitempty"`
+	New  bool `json:"new,omitempty"`
+}
+
 // Unchanged counts the inputs and the tests at both revisions with no
-// change that aren't unreached.
+// change that aren't unreached. A test is at both revisions where each of
+// its languages' tests is.
 type Unchanged struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
@@ -251,14 +268,14 @@ type Unchanged struct {
 
 // Unreached counts the inputs and the tests at both revisions with no
 // change that the change doesn't reach. A test reaches an input at a
-// revision where their hypercase there is reached, its Unreached empty.
-// Where some hypercase changed, an input is unreached where no test with a
-// change reaches it at either revision, and a test where it reaches no
-// input with a change at either revision; an input's variant with no
-// change, which InputOrder.Unreached counts, is unreached where no test
-// with a change reaches its input at a revision that has the variant.
-// Where no hypercase changed, nothing is unreached: there is no change for
-// it to be outside of.
+// revision where their hypercase there is reached, its Unreached empty,
+// in any of the test's languages. Where some hypercase changed, an input is
+// unreached where no test with a change reaches it at either revision, and
+// a test where it reaches no input with a change at either revision; an
+// input's variant with no change, which InputOrder.Unreached counts, is
+// unreached where no test with a change reaches its input at a revision
+// that has the variant. Where no hypercase changed, nothing is unreached:
+// there is no change for it to be outside of.
 type Unreached struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
@@ -585,9 +602,11 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		btests[t] = true
 	}
 	for _, g := range bm.TestGroups {
-		for _, t := range g.Tests {
-			if !htests[t.Name] {
-				ch.Tests = append(ch.Tests, GoneTest{Name: t.Name, Type: g.Type})
+		for _, mt := range g.Tests {
+			for _, l := range mt.Langs {
+				if !htests[l.Test] {
+					ch.Tests = append(ch.Tests, GoneTest{Name: l.Test, Type: g.Type})
+				}
 			}
 		}
 	}
@@ -613,10 +632,25 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
-	ch.count()
+	// Each language's test of either matrix, and its test of the matrix,
+	// the head's where it has one.
+	of := map[string]matrixTest{}
+	for _, mx := range []*Matrix{bm, hm} {
+		for _, g := range mx.TestGroups {
+			for _, mt := range g.Tests {
+				for _, l := range mt.Langs {
+					of[l.Test] = matrixTest{g.Type, mt.Name}
+				}
+			}
+		}
+	}
+	ch.count(of)
 	ch.layout(hm, ra)
 	return ch
 }
+
+// A matrixTest is a test of a matrix, by its group's type and its name.
+type matrixTest struct{ typ, name string }
 
 // reachedAt is which tests reach which inputs at each revision, the base's
 // then the head's: the revision's inputs, by archive, and each pair of an
@@ -637,13 +671,25 @@ func (r reachedAt) reaches(archive, test, variant string) bool {
 	return false
 }
 
-// count counts the hypercases with a change of each mark, and the
-// variants with a change of each kind, each once.
-func (ch *Changes) count() {
+// count counts the hypercases with a change of each mark, each input's and
+// test's once, by its most significant change in any of the test's
+// languages, and the variants with a change of each kind, each once. of
+// gives each language's test its test of the matrix.
+func (ch *Changes) count(of map[string]matrixTest) {
 	marks, kinds := map[string]int{}, map[string]int{}
+	type hypercase struct {
+		archive string
+		test    matrixTest
+	}
+	best := map[hypercase]rank{} // each hypercase's most significant change
 	seen := map[[3]string]bool{} // a kind, an archive and a variant
 	for _, hc := range ch.Hypercases {
-		marks[hc.Mark]++
+		k := hypercase{hc.Archive, of[hc.Test]}
+		r := significance(hc.Mark, hc.Kind)
+		if old, ok := best[k]; ok {
+			r = least(old, r)
+		}
+		best[k] = r
 		for _, m := range hc.Members {
 			for _, k := range m.Kinds {
 				if v := [3]string{k, hc.Archive, m.Input}; !seen[v] {
@@ -652,6 +698,10 @@ func (ch *Changes) count() {
 				}
 			}
 		}
+	}
+	for _, r := range best {
+		mark, _ := r.words()
+		marks[mark]++
 	}
 	for _, m := range ChangeMarks {
 		if marks[m] > 0 {
@@ -734,12 +784,15 @@ func (hc *HypercaseChange) summarize() {
 // each its inputs or its tests: those with a change first, each by its
 // most significant change, ties in the head's order, those only the base
 // has after the head's; then those with none, in the head's order. An
-// input or a test only the base has sits in the head's group of its type,
-// where there is one, and otherwise in a group of its own, after the
-// head's groups. It also counts the inputs and the tests at both revisions
-// with no change, and each input's variants with none, each unchanged or
-// unreached, as Unreached says. hm is the head's matrix, ra which tests
-// reach which inputs, and the hypercases are in their order.
+// input only the base has sits in the head's group of its type, where
+// there is one, and otherwise in a group of its own, after the head's
+// groups; so does a language's test only the base has, as a language of
+// the test of its name in the group, where the head has one, and
+// otherwise as a test of its own. A test's change is its most significant
+// in any of its languages. It also counts the inputs and the tests at both
+// revisions with no change, and each input's variants with none, each
+// unchanged or unreached, as Unreached says. hm is the head's matrix, ra
+// which tests reach which inputs, and the hypercases are in their order.
 func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -881,13 +934,17 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 	for gi, g := range hm.TestGroups {
 		cgroup[g.Type] = len(ch.TestGroups)
 		tg := TestGroupOrder{Type: g.Type, Group: gi, Tests: []TestOrder{}}
-		for _, t := range g.Tests {
-			to := TestOrder{Name: t.Name, New: newTest[t.Name]}
-			to.Mark, to.Kind = rankOf(testRank, t.Name).words()
+		for _, mt := range g.Tests {
+			to := TestOrder{Name: mt.Name, Langs: []TestLangOrder{}}
+			for _, l := range mt.Langs {
+				to.Langs = append(to.Langs, TestLangOrder{TestLang: l, New: newTest[l.Test]})
+			}
 			tg.Tests = append(tg.Tests, to)
 		}
 		ch.TestGroups = append(ch.TestGroups, tg)
 	}
+	// A test only the base has is a language of the test of its name in
+	// the group of its type, where there is one.
 	for _, gt := range ch.Tests {
 		at, ok := cgroup[gt.Type]
 		if !ok {
@@ -895,19 +952,39 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 			cgroup[gt.Type] = at
 			ch.TestGroups = append(ch.TestGroups, TestGroupOrder{Type: gt.Type, Group: -1, Tests: []TestOrder{}})
 		}
-		to := TestOrder{Name: gt.Name, Gone: true}
-		to.Mark, to.Kind = rankOf(testRank, gt.Name).words()
-		ch.TestGroups[at].Tests = append(ch.TestGroups[at].Tests, to)
+		tg, id := &ch.TestGroups[at], ch.tests[gt.Name]
+		i := slices.IndexFunc(tg.Tests, func(to TestOrder) bool { return to.Name == id.Name() })
+		if i < 0 {
+			i = len(tg.Tests)
+			tg.Tests = append(tg.Tests, TestOrder{Name: id.Name(), Langs: []TestLangOrder{}})
+		}
+		tg.Tests[i].Langs = append(tg.Tests[i].Langs, TestLangOrder{TestLang: TestLang{Lang: id.Lang(), Test: gt.Name}, Gone: true})
+	}
+	// alone reports whether only one revision has some language of a
+	// test.
+	alone := func(to TestOrder) bool {
+		return slices.ContainsFunc(to.Langs, func(l TestLangOrder) bool { return l.Gone || l.New })
 	}
 	for i := range ch.TestGroups {
 		tg := &ch.TestGroups[i]
+		for j := range tg.Tests {
+			to := &tg.Tests[j]
+			slices.SortFunc(to.Langs, func(a, b TestLangOrder) int { return cmp.Compare(a.Lang, b.Lang) })
+			to.Gone = !slices.ContainsFunc(to.Langs, func(l TestLangOrder) bool { return !l.Gone })
+			to.New = !slices.ContainsFunc(to.Langs, func(l TestLangOrder) bool { return !l.New })
+			best := noRank
+			for _, l := range to.Langs {
+				best = least(best, rankOf(testRank, l.Test))
+			}
+			to.Mark, to.Kind = best.words()
+		}
 		slices.SortStableFunc(tg.Tests, testRanked)
 		best := noRank
 		for _, t := range tg.Tests {
 			if t.Mark == "" {
 				switch {
-				case t.Gone || t.New:
-				case reachesChanged(t.Name):
+				case alone(t):
+				case slices.ContainsFunc(t.Langs, func(l TestLangOrder) bool { return reachesChanged(l.Test) }):
 					ch.Unchanged.Tests++
 				default:
 					ch.Unreached.Tests++

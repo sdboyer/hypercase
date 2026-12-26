@@ -3,16 +3,19 @@
 
 use super::super::hypercase::hypercase_test::{
     DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, go_case, go_id, go_name, go_names,
-    go_test, hypercase, input, kase, path, ranked, row, section, sheets, strs, text, type_node,
+    go_test, hypercase, in_rust, input, kase, path, ranked, row, section, sheets, strs, text,
+    type_node,
 };
 use super::super::{
     Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
-    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Test, TestGroupOrder, TestOrder, Text, Unchanged,
-    Unreached, compare, new_matrix, plain_text,
+    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Test, TestGroupOrder, TestLang, TestLangOrder,
+    TestOrder, Text, Unchanged, Unreached, compare, new_matrix, plain_text,
 };
+use crate::archive::TestId;
 use crate::internal::json;
+use crate::toolchain::LANG;
 
 /// A hypercase's change of one variant, or `None`. Go: memberOf.
 pub(crate) fn member_of<'a>(
@@ -529,17 +532,17 @@ fn test_compare_layout() {
     ]);
     assert_eq!(rows, want, "rows");
     let (calc, parse, resolve) = (
-        format!("calc/go {MARK_FAILED}"),
-        format!("parse/go {MARK_PASSED}"),
-        format!("resolve/go {MARK_GAP}"),
+        format!("calc {MARK_FAILED}"),
+        format!("parse {MARK_PASSED}"),
+        format!("resolve {MARK_GAP}"),
     );
     let want = lists(&[
         &["Sheet", MARK_FAILED, &calc, &parse],
-        &["Parsed", MARK_GAP, &resolve, "format/go "],
-        &["CSV", "", "import/go "],
-        &["raw:grid", "", "count/go "],
-        &["Grid", "", "gridparse/go "],
-        &["Graph", "", "evaluate/go "],
+        &["Parsed", MARK_GAP, &resolve, "format "],
+        &["CSV", "", "import "],
+        &["raw:grid", "", "count "],
+        &["Grid", "", "gridparse "],
+        &["Graph", "", "evaluate "],
     ]);
     assert_eq!(tests, want, "groups of tests");
     assert_eq!(
@@ -791,7 +794,15 @@ fn test_compare_layout_gone() {
     }
     let count: Option<&TestGroupOrder> = ch.test_groups.iter().rfind(|g| g.r#type == "raw:grid");
     let want = TestOrder {
-        name: "count/go".to_owned(),
+        name: "count".to_owned(),
+        langs: vec![TestLangOrder {
+            test_lang: TestLang {
+                lang: LANG.go.to_owned(),
+                test: go_name("count"),
+            },
+            gone: true,
+            ..TestLangOrder::default()
+        }],
         gone: true,
         mark: MARK_PASSED.to_owned(),
         kind: KIND_DISAPPEARED.to_owned(),
@@ -858,8 +869,9 @@ fn quiet() -> Model {
     m
 }
 
-/// The input and the test a layout lays out by archive and by name, or
-/// `None`, the last of each where it has more. Go: laidOut.
+/// The input and the test a layout lays out by archive and by the test's
+/// name, as `evaluate`, or `None`, the last of each where it has more. Go:
+/// laidOut.
 pub(crate) fn laid_out<'a>(
     ch: &'a Changes,
     archive: &str,
@@ -892,7 +904,7 @@ fn test_compare_gone_quiet() {
     );
     let want = compare(&sheets(), &sheets(), &[]).unchanged;
     assert_eq!(ch.unchanged, want, "unchanged, want the head's alone");
-    let (todo, lint) = laid_out(&ch, TODO_A, "lint/go");
+    let (todo, lint) = laid_out(&ch, TODO_A, "lint");
     assert!(
         todo.is_some_and(|i| i.gone && !i.new && i.mark.is_empty()),
         "todo {todo:?}, want it laid out, gone, with no change"
@@ -923,7 +935,7 @@ fn test_compare_new_quiet() {
         ch.new_inputs,
         ch.new_tests
     );
-    let (todo, lint) = laid_out(&ch, TODO_A, "lint/go");
+    let (todo, lint) = laid_out(&ch, TODO_A, "lint");
     assert!(
         todo.is_some_and(|i| i.new && !i.gone && i.mark.is_empty()),
         "todo {todo:?}, want it laid out, new, with no change"
@@ -937,7 +949,7 @@ fn test_compare_new_quiet() {
         assert_eq!(io.new, io.archive == TODO_A, "input {} new", io.archive);
     }
     for to in ch.test_groups.iter().flat_map(|g| &g.tests) {
-        assert_eq!(to.new, to.name == "lint/go", "test {} new", to.name);
+        assert_eq!(to.new, to.name == "lint", "test {} new", to.name);
     }
 }
 
@@ -1234,4 +1246,128 @@ fn test_compare_no_variant_unreached() {
             "loop's base: {m:?}, want {rank}"
         );
     }
+}
+
+/// Go: TestCompareLanguages. Given a base, a test of one name is one test
+/// of the layout, with its test in each language either revision has; a
+/// language the head alone has is new, and one the base alone has gone, and
+/// the test itself is neither while another language is at both. Its
+/// change is its most significant in any language, and the marks count an
+/// input's hypercase of it once, whichever of its languages changed: here
+/// divide × parse changed in Go and in Rust, and counts once.
+#[test]
+fn test_compare_languages() {
+    let (mut base, mut head) = (sheets(), sheets());
+    in_rust(&mut base, &["format", "parse", "resolve"]);
+    in_rust(&mut head, &["calc", "format", "parse"]);
+    let rust_ranked = |rank: &str, c: &str, test: &str| CaseChange {
+        input: c.to_owned(),
+        test: TestId::new(test, LANG.rust).to_string(),
+        rank: rank.to_owned(),
+        ..CaseChange::default()
+    };
+    let mut changes = ranked(KIND_BYTES, "sheet/divide", &["parse"]);
+    changes.push(rust_ranked(KIND_BYTES, "sheet/divide", "parse"));
+    changes.push(rust_ranked(KIND_BYTES, "sheet/loop", "format"));
+    let ch = compare(&base, &head, &changes);
+    let lane = |l: &str, test: &str, gone: bool, new: bool| TestLangOrder {
+        test_lang: TestLang {
+            lang: l.to_owned(),
+            test: test.to_owned(),
+        },
+        gone,
+        new,
+    };
+    let order = |name: &str, langs: Vec<TestLangOrder>, mark: &str, kind: &str| TestOrder {
+        name: name.to_owned(),
+        langs,
+        mark: mark.to_owned(),
+        kind: kind.to_owned(),
+        ..TestOrder::default()
+    };
+    let want = [
+        (
+            "Parsed",
+            vec![
+                order(
+                    "format",
+                    vec![
+                        lane("go", "format/go", false, false),
+                        lane("rust", "format/rust", false, false),
+                    ],
+                    MARK_FAILED,
+                    KIND_BYTES,
+                ),
+                order(
+                    "resolve",
+                    vec![
+                        lane("go", "resolve/go", false, false),
+                        lane("rust", "resolve/rust", true, false),
+                    ],
+                    MARK_PASSED,
+                    KIND_STANDING,
+                ),
+            ],
+        ),
+        (
+            "Sheet",
+            vec![
+                order(
+                    "calc",
+                    vec![
+                        lane("go", "calc/go", false, false),
+                        lane("rust", "calc/rust", false, true),
+                    ],
+                    MARK_FAILED,
+                    KIND_STANDING,
+                ),
+                order(
+                    "parse",
+                    vec![
+                        lane("go", "parse/go", false, false),
+                        lane("rust", "parse/rust", false, false),
+                    ],
+                    MARK_PASSED,
+                    KIND_BYTES,
+                ),
+            ],
+        ),
+    ];
+    for (typ, w) in want {
+        let g = ch
+            .test_groups
+            .iter()
+            .find(|g| g.r#type == typ)
+            .unwrap_or_else(|| panic!("no group of {typ}"));
+        assert_eq!(g.tests, w, "the {typ} group's tests");
+    }
+    let gone: Vec<(String, String)> = ch
+        .tests
+        .iter()
+        .map(|g| (g.name.clone(), g.r#type.clone()))
+        .collect();
+    assert_eq!(
+        (gone, ch.new_tests.clone()),
+        (
+            vec![("resolve/rust".to_owned(), "Parsed".to_owned())],
+            strs(&["calc/rust"])
+        ),
+        "gone tests and new tests, want resolve/rust gone and calc/rust new"
+    );
+    // loop × format and loop × calc failed; divide × parse, divide × calc,
+    // empty × calc, and resolve's three hypercases passed.
+    assert_eq!(
+        ch.marks,
+        vec![
+            MarkCount {
+                mark: MARK_FAILED.to_owned(),
+                n: 2
+            },
+            MarkCount {
+                mark: MARK_PASSED.to_owned(),
+                n: 6
+            },
+        ],
+        "marks"
+    );
 }

@@ -381,8 +381,9 @@ const zig = "zig"
 // withUnwritten gives langsToy's repository g a third language, zig, whose
 // package in tutorial/step11/zig, with the Rust package's test files,
 // registers what the Rust package does, as a language's directory of
-// registries can, and whose update hasn't written any of its sections.
-func withUnwritten(t *testing.T, g *gittest.Repo) {
+// registries can, and whose update hasn't written any of its sections. It
+// returns the paths of the files it writes.
+func withUnwritten(t *testing.T, g *gittest.Repo) []string {
 	t.Helper()
 	files := map[string]string{}
 	err := fs.WalkDir(os.DirFS(rustToyDir), langsAt+"/tests", func(p string, d fs.DirEntry, err error) error {
@@ -402,6 +403,119 @@ func withUnwritten(t *testing.T, g *gittest.Repo) {
 			t.Fatalf("%s is no registry's file", p)
 		}
 		files[registry.PathOf(zig, pkg)] = data
+	}
+	g.Write(files)
+	return slices.Sorted(maps.Keys(files))
+}
+
+// withGoOnly gives langsToy's repository g a test only Go runs: audit, a
+// suite Go's registry of tutorial/step11 lists as it does evaluate, whose
+// sections in each archive of the toy's sheet corpus are Go's evaluate's,
+// as Go's update would write them.
+func withGoOnly(t *testing.T, g *gittest.Repo) {
+	t.Helper()
+	pkg, err := introot.ParsePackage(langsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := registry.PathOf(lang.Go, pkg)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := registry.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(reg.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+	if i < 0 {
+		t.Fatalf("%s lists no suite evaluate", p)
+	}
+	audit := reg.Suites[i]
+	audit.Name, audit.Description = "audit", "audit evaluates a sheet, as evaluate does, in Go alone."
+	reg.Suites = append(reg.Suites, audit)
+	files := map[string]string{p: string(reg.Marshal())}
+	evaluate, of := archive.NewTestID("evaluate", lang.Go), archive.NewTestID("audit", lang.Go)
+	matches, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(langsAt), "testdata", "sheet", "*.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range matches {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := archive.Parse(data)
+		for _, sec := range slices.Clone(a.Sections) {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Top() == archive.Out && m.Test() == evaluate {
+				a.Sections = append(a.Sections, archive.Section{Name: m.Input().Out(of, m.Path()).String(), Data: sec.Data})
+			}
+		}
+		rel, err := filepath.Rel(g.Dir, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[filepath.ToSlash(rel)] = string(a.Place().Format())
+	}
+	g.Write(files)
+}
+
+// withoutPerturbations takes the perturbation looped out of langsToy's
+// repository g, in both languages: out of each registry, out of each
+// archive, with its variants' sections, and out of each cross-check's
+// findings, so that each test's hypercase of an input has one member, the
+// input itself, as the updates would write them.
+func withoutPerturbations(t *testing.T, g *gittest.Repo) {
+	t.Helper()
+	files := map[string]string{}
+	read := func(p string) []byte {
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	err := fs.WalkDir(os.DirFS(g.Dir), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		switch {
+		case strings.HasPrefix(p, "testdata/hypercase/") && strings.HasSuffix(p, ".json"):
+			reg, err := registry.Parse(read(p))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range reg.Types {
+				reg.Types[i].Perturbations = nil
+			}
+			files[p] = string(reg.Marshal())
+		case strings.HasSuffix(p, ".txtar"):
+			a := archive.Parse(read(p))
+			a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+				m, err := archive.ParseMember(sec.Name)
+				if err != nil {
+					t.Fatalf("%s: %v", p, err)
+				}
+				return m.Input().Kind() == archive.Perturbation
+			})
+			files[p] = string(a.Place().Format())
+		case strings.HasSuffix(p, ".txt") && path.Base(path.Dir(p)) == "checks":
+			var keep []string
+			for _, l := range strings.SplitAfter(string(read(p)), "\n") {
+				if !strings.Contains(l, "/perturbation/") {
+					keep = append(keep, l)
+				}
+			}
+			files[p] = strings.Join(keep, "")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	g.Write(files)
 }

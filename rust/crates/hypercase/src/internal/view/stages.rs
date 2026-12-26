@@ -1010,8 +1010,10 @@ impl Model {
                 }
                 for tg in &ch.test_groups {
                     for to in &tg.tests {
-                        if test_at.contains_key(to.name.as_str()) && !to.gone {
-                            tests.push(&to.name);
+                        for l in &to.langs {
+                            if test_at.contains_key(l.test_lang.test.as_str()) && !l.gone {
+                                tests.push(&l.test_lang.test);
+                            }
                         }
                     }
                 }

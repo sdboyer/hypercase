@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // memberOf returns a hypercase's change of one variant, or nil.
@@ -264,9 +266,9 @@ func TestCompareLayout(t *testing.T) {
 		t.Errorf("rows\n got %v\nwant %v", rows, want)
 	}
 	if want := [][]string{
-		{"Sheet", MarkFailed, "calc/go " + MarkFailed, "parse/go " + MarkPassed},
-		{"Parsed", MarkGap, "resolve/go " + MarkGap, "format/go "},
-		{"CSV", "", "import/go "}, {"raw:grid", "", "count/go "}, {"Grid", "", "gridparse/go "}, {"Graph", "", "evaluate/go "},
+		{"Sheet", MarkFailed, "calc " + MarkFailed, "parse " + MarkPassed},
+		{"Parsed", MarkGap, "resolve " + MarkGap, "format "},
+		{"CSV", "", "import "}, {"raw:grid", "", "count "}, {"Grid", "", "gridparse "}, {"Graph", "", "evaluate "},
 	}; !reflect.DeepEqual(tests, want) {
 		t.Errorf("groups of tests\n got %v\nwant %v", tests, want)
 	}
@@ -437,7 +439,7 @@ func TestCompareLayoutGone(t *testing.T) {
 			count = &ch.TestGroups[i]
 		}
 	}
-	if count == nil || count.Group != -1 || len(count.Tests) != 1 || count.Tests[0] != (TestOrder{Name: "count/go", Gone: true, Mark: MarkPassed, Kind: KindDisappeared}) {
+	if count == nil || count.Group != -1 || len(count.Tests) != 1 || !reflect.DeepEqual(count.Tests[0], TestOrder{Name: "count", Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: "count/go"}, Gone: true}}, Gone: true, Mark: MarkPassed, Kind: KindDisappeared}) {
 		t.Errorf("the raw:grid group of tests %+v, want one of its own, of count, gone", count)
 	}
 	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
@@ -473,7 +475,7 @@ func quiet() *Model {
 const todoA = "testdata/notes/todo.txtar"
 
 // laidOut returns the input and the test a Changes lays out by archive
-// and by name, or nil.
+// and by the test's name, as evaluate, or nil.
 func laidOut(ch *Changes, archive, test string) (*InputOrder, *TestOrder) {
 	var io *InputOrder
 	var to *TestOrder
@@ -506,7 +508,7 @@ func TestCompareGoneQuiet(t *testing.T) {
 	if want := Compare(sheets(), sheets(), nil).Unchanged; ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v, the head's alone", ch.Unchanged, want)
 	}
-	todo, lint := laidOut(ch, todoA, "lint/go")
+	todo, lint := laidOut(ch, todoA, "lint")
 	if todo == nil || !todo.Gone || todo.New || todo.Mark != "" {
 		t.Errorf("todo %+v, want it laid out, gone, with no change", todo)
 	}
@@ -530,7 +532,7 @@ func TestCompareNewQuiet(t *testing.T) {
 	if !reflect.DeepEqual(ch.NewInputs, []string{todoA}) || !reflect.DeepEqual(ch.NewTests, []string{"lint/go"}) {
 		t.Errorf("new inputs %v and tests %v, want [%s] and [lint/go]", ch.NewInputs, ch.NewTests, todoA)
 	}
-	todo, lint := laidOut(ch, todoA, "lint/go")
+	todo, lint := laidOut(ch, todoA, "lint")
 	if todo == nil || !todo.New || todo.Gone || todo.Mark != "" {
 		t.Errorf("todo %+v, want it laid out, new, with no change", todo)
 	}
@@ -547,7 +549,7 @@ func TestCompareNewQuiet(t *testing.T) {
 	}
 	for _, g := range ch.TestGroups {
 		for _, to := range g.Tests {
-			if to.New != (to.Name == "lint/go") {
+			if to.New != (to.Name == "lint") {
 				t.Errorf("test %s new %v", to.Name, to.New)
 			}
 		}
@@ -744,5 +746,51 @@ func TestCompareNoVariantUnreached(t *testing.T) {
 		if m := memberOf(ch, loopA, "evaluate/go", "sheet/loop"); m == nil || !slices.Equal(m.Kinds, []string{rank}) {
 			t.Errorf("loop's base: %+v, want %s", m, rank)
 		}
+	}
+}
+
+// TestCompareLanguages: given a base, a test of one name is one test of
+// the layout, with its test in each language either revision has; a
+// language the head alone has is new, and one the base alone has gone,
+// and the test itself is neither while another language is at both. Its
+// change is its most significant in any language, and the marks count an
+// input's hypercase of it once, whichever of its languages changed: here
+// divide × parse changed in Go and in Rust, and counts once.
+func TestCompareLanguages(t *testing.T) {
+	base, head := sheets(), sheets()
+	inRust(base, "format", "parse", "resolve")
+	inRust(head, "calc", "format", "parse")
+	rustRanked := func(rank, c, test string) CaseChange {
+		return CaseChange{Input: c, Test: archive.NewTestID(test, "rust").String(), Rank: rank, Files: []FileChange{}}
+	}
+	ch := Compare(base, head, slices.Concat(
+		ranked(KindBytes, "sheet/divide", "parse"),
+		[]CaseChange{rustRanked(KindBytes, "sheet/divide", "parse"), rustRanked(KindBytes, "sheet/loop", "format")},
+	))
+	lane := func(l, test string, gone, new bool) TestLangOrder {
+		return TestLangOrder{TestLang: TestLang{Lang: l, Test: test}, Gone: gone, New: new}
+	}
+	want := map[string][]TestOrder{
+		"Parsed": {
+			{Name: "format", Langs: []TestLangOrder{lane("go", "format/go", false, false), lane("rust", "format/rust", false, false)}, Mark: MarkFailed, Kind: KindBytes},
+			{Name: "resolve", Langs: []TestLangOrder{lane("go", "resolve/go", false, false), lane("rust", "resolve/rust", true, false)}, Mark: MarkPassed, Kind: KindStanding},
+		},
+		"Sheet": {
+			{Name: "calc", Langs: []TestLangOrder{lane("go", "calc/go", false, false), lane("rust", "calc/rust", false, true)}, Mark: MarkFailed, Kind: KindStanding},
+			{Name: "parse", Langs: []TestLangOrder{lane("go", "parse/go", false, false), lane("rust", "parse/rust", false, false)}, Mark: MarkPassed, Kind: KindBytes},
+		},
+	}
+	for _, g := range ch.TestGroups {
+		if w, ok := want[g.Type]; ok && !reflect.DeepEqual(g.Tests, w) {
+			t.Errorf("the %s group's tests\n got %+v\nwant %+v", g.Type, g.Tests, w)
+		}
+	}
+	if !reflect.DeepEqual(ch.Tests, []GoneTest{{Name: "resolve/rust", Type: "Parsed"}}) || !reflect.DeepEqual(ch.NewTests, []string{"calc/rust"}) {
+		t.Errorf("gone tests %+v and new tests %v, want resolve/rust gone and calc/rust new", ch.Tests, ch.NewTests)
+	}
+	// loop × format and loop × calc failed; divide × parse, divide × calc,
+	// empty × calc, and resolve's three hypercases passed.
+	if want := []MarkCount{{MarkFailed, 2}, {MarkPassed, 6}}; !reflect.DeepEqual(ch.Marks, want) {
+		t.Errorf("marks %+v, want %+v", ch.Marks, want)
 	}
 }
