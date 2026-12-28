@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step05/format/tests/corpus_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output};
@@ -25,7 +25,7 @@ fn format() -> RawSuite {
     Suite {
         name: Name::new("format"),
         description: "Prints each formula back in canonical form.".to_owned(),
-        probe: Some(Rc::new(|input: &View| {
+        probe: Some(Arc::new(|input: &View| {
             if !sheet::has_formula(input) {
                 return Err("no formulas".to_owned());
             }
@@ -43,7 +43,7 @@ fn format() -> RawSuite {
                 inputs: Some(Inputs::FromPositions),
             },
         ],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let p = match sheet::parse(input) {
                 Ok(p) => p,
                 Err(err) => {

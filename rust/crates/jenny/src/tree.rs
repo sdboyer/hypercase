@@ -3,7 +3,7 @@
 
 use std::any::{Any, TypeId, type_name};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::file::{File, Meta};
@@ -11,7 +11,7 @@ use crate::fs::{FileMapper, jennystack};
 use crate::jenny::NamedJenny;
 
 /// A func that renders a T to bytes.
-type RenderFn<T> = Rc<dyn Fn(&T) -> Result<Vec<u8>, Error>>;
+type RenderFn<T> = Arc<dyn Fn(&T) -> Result<Vec<u8>, Error> + Send + Sync>;
 
 /// Tree is a File whose content is a value of type T, such as a syntax
 /// tree, which a render func turns into bytes.
@@ -35,7 +35,7 @@ type RenderFn<T> = Rc<dyn Fn(&T) -> Result<Vec<u8>, Error>>;
 pub struct Tree<T> {
     pub(crate) meta: Meta,
 
-    value: Rc<T>,
+    value: Arc<T>,
     render: RenderFn<T>,
 }
 
@@ -54,19 +54,19 @@ impl<T> Clone for Tree<T> {
 ///
 /// Go's render func may be nil, which [`Tree::validate`] reports; a Rust
 /// Tree always has one.
-pub fn new_tree<T: 'static>(
+pub fn new_tree<T: Send + Sync + 'static>(
     path: impl Into<String>,
     value: T,
-    render: impl Fn(&T) -> Result<Vec<u8>, Error> + 'static,
-    from: &[Rc<dyn NamedJenny>],
+    render: impl Fn(&T) -> Result<Vec<u8>, Error> + Send + Sync + 'static,
+    from: &[Arc<dyn NamedJenny>],
 ) -> Tree<T> {
     Tree {
         meta: Meta {
             path: path.into(),
             from: from.to_vec(),
         },
-        value: Rc::new(value),
-        render: Rc::new(render),
+        value: Arc::new(value),
+        render: Arc::new(render),
     }
 }
 
@@ -95,7 +95,7 @@ impl<T> Tree<T> {
 
     /// From implements [`File::from`].
     #[allow(clippy::wrong_self_convention)] // Go: From
-    pub fn from(&self) -> &[Rc<dyn NamedJenny>] {
+    pub fn from(&self) -> &[Arc<dyn NamedJenny>] {
         &self.meta.from
     }
 
@@ -109,7 +109,7 @@ impl<T> Tree<T> {
     fn with_value(&self, value: T) -> Tree<T> {
         Tree {
             meta: self.meta.clone(),
-            value: Rc::new(value),
+            value: Arc::new(value),
             render: self.render.clone(),
         }
     }
@@ -157,22 +157,22 @@ impl fmt::Display for TreeType {
 }
 
 /// A [`Tree`] of any T, as a [`File`] holds one.
-pub(crate) trait ErasedTree {
+pub(crate) trait ErasedTree: Send + Sync {
     fn meta(&self) -> &Meta;
-    fn with_meta(&self, meta: Meta) -> Rc<dyn ErasedTree>;
+    fn with_meta(&self, meta: Meta) -> Arc<dyn ErasedTree>;
     fn render(&self) -> Result<Vec<u8>, Error>;
     fn validate(&self) -> Result<(), Error>;
     fn tree_type(&self) -> TreeType;
     fn as_any(&self) -> &dyn Any;
 }
 
-impl<T: 'static> ErasedTree for Tree<T> {
+impl<T: Send + Sync + 'static> ErasedTree for Tree<T> {
     fn meta(&self) -> &Meta {
         &self.meta
     }
 
-    fn with_meta(&self, meta: Meta) -> Rc<dyn ErasedTree> {
-        Rc::new(Tree {
+    fn with_meta(&self, meta: Meta) -> Arc<dyn ErasedTree> {
+        Arc::new(Tree {
             meta,
             value: self.value.clone(),
             render: self.render.clone(),
@@ -211,8 +211,8 @@ impl<T: 'static> ErasedTree for Tree<T> {
 /// with interior mutability, a change through it also changes every other
 /// File holding that value, such as one a generator func cached, or the
 /// input to an earlier Map.
-pub fn tree_mapper<'a, T: 'static>(
-    r#fn: impl Fn(&File, &T) -> Result<T, Error> + 'a,
+pub fn tree_mapper<'a, T: Send + Sync + 'static>(
+    r#fn: impl Fn(&File, &T) -> Result<T, Error> + Send + Sync + 'a,
 ) -> FileMapper<'a> {
     FileMapper::new(move |f: File| {
         let Some(t) = f.as_tree::<T>() else {

@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step06/sheetcorpus/types.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
@@ -43,7 +43,7 @@ pub fn parse() -> Converter<Sheet, sheet::Parsed> {
             description: "The cell that is neither a number nor a formula.".to_owned(),
             inputs: Some(Inputs::FromPositions),
         }],
-        run: Rc::new(|t: &T, input: &Sheet| {
+        run: Arc::new(|t: &T, input: &Sheet| {
             let p = sheet::parse(input.view());
             match &p {
                 Err(err) if !t.has(&[malformed()]) => {
@@ -66,7 +66,7 @@ pub fn resolve() -> Converter<sheet::Parsed, sheet::Graph> {
             description: "The cycle, or the reference to a missing cell.".to_owned(),
             inputs: Some(Inputs::FromPositions),
         }],
-        run: Rc::new(|t: &T, p: &sheet::Parsed| {
+        run: Arc::new(|t: &T, p: &sheet::Parsed| {
             let g = sheet::resolve(p);
             match &g {
                 Err(err) if !t.has(&[circular(), dangling()]) => {

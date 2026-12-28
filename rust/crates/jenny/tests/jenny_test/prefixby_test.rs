@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/jenny/prefixby_test.go (6ed1519).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jenny::{Error, File, Jenny, bytes_mapper, new_file, pipeline};
 
@@ -288,7 +288,7 @@ fn test_prefix_by_errors() {
 /// Go: TestPrefixByCollisions.
 #[test]
 fn test_prefix_by_collisions() {
-    type Dir = Box<dyn Fn(&Type) -> String>;
+    type Dir = Box<dyn Fn(&Type) -> String + Send + Sync>;
     let tests: Vec<(&str, Dir)> = vec![
         ("same dir", Box::new(|_: &Type| "same".to_owned())),
         (
@@ -329,19 +329,22 @@ fn test_prefix_by_collisions() {
 /// Go: TestPrefixByNoInputsNoCall.
 #[test]
 fn test_prefix_by_no_inputs_no_call() {
-    let called = Cell::new(false);
+    let called = AtomicBool::new(false);
     let j = ty().prefix_by(
         |_: &Type| {
-            called.set(true);
+            called.store(true, Ordering::Relaxed);
             "d".to_owned()
         },
         [
             ty().new("M2O", |_: &[Type]| -> Result<Option<File>, Error> {
-                called.set(true);
+                called.store(true, Ordering::Relaxed);
                 Ok(None)
             }),
         ],
     );
     must_gen(&j, &[]);
-    assert!(!called.get(), "PrefixBy ran with zero inputs");
+    assert!(
+        !called.load(Ordering::Relaxed),
+        "PrefixBy ran with zero inputs"
+    );
 }

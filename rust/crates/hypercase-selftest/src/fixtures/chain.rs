@@ -53,7 +53,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
@@ -154,7 +154,7 @@ impl From<CodedError> for jenny::Error {
 /// errors have no join: [`jenny::Error::find`] is Go's errors.As over it.
 pub fn project_codes_as() -> Project {
     Project {
-        codes: Some(Rc::new(|err| {
+        codes: Some(Arc::new(|err| {
             if let Some(g) = err.downcast_ref::<jenny::Error>()
                 && let Some(c) = g.find::<CodedError>()
             {
@@ -162,7 +162,7 @@ pub fn project_codes_as() -> Project {
             }
             Vec::new()
         })),
-        positions: Some(Rc::new(steered_positions)),
+        positions: Some(Arc::new(steered_positions)),
         ..project()
     }
 }
@@ -321,7 +321,7 @@ pub fn import_product(name: &'static str) -> Vec<Output> {
 /// `<name>/ranges/<path>`, it maps `<path>` as [`steered_ranges`] reads
 /// that file instead. Go: importedFrom.
 pub fn imported_from(name: &'static str) -> InputsFn {
-    Rc::new(move |input: &View, p: &str| {
+    Arc::new(move |input: &View, p: &str| {
         if let Some(rs) = steered_ranges(input, &format!("{name}/ranges/{p}")) {
             return rs;
         }
@@ -340,7 +340,7 @@ pub fn imported_from(name: &'static str) -> InputsFn {
 /// Maps a file to every file of the input view, whole: what list lists.
 /// Go: wholeView.
 pub fn whole_view() -> InputsFn {
-    Rc::new(|input: &View, _: &str| {
+    Arc::new(|input: &View, _: &str| {
         Ok(archive::paths(input)?
             .into_iter()
             .map(|p| Range {
@@ -384,7 +384,7 @@ pub fn import_converter() -> FileConverter<Export, Script> {
         description: "Imports the export as a script, as its import/ tree says.".to_owned(),
         outputs: import_outputs(),
         product: import_product("import"),
-        run: Rc::new(move |t, input: &Export| {
+        run: Arc::new(move |t, input: &Export| {
             let made = j.generate_with(|c| t.calls(c), std::slice::from_ref(input));
             judge_err(
                 t,
@@ -409,7 +409,7 @@ pub fn unpack() -> Converter<Export, Unpacked> {
         name: Name::new("unpack"),
         description: "Unpacks the export, as its unpack/ tree says.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, input: &Export| {
+        run: Arc::new(|t, input: &Export| {
             let err = steer_converter(t, "unpack", input.view());
             judge_result(t, &err, &[unterminated()]);
             err?;
@@ -433,7 +433,7 @@ pub fn repack() -> FileConverter<Unpacked, Script> {
             .to_owned(),
         outputs: import_outputs(),
         product: import_product("repack"),
-        run: Rc::new(move |t, input: &Unpacked| {
+        run: Arc::new(move |t, input: &Unpacked| {
             Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
         }),
         product_type: PhantomData,
@@ -447,7 +447,7 @@ pub fn import_parsed() -> Converter<Export, Parsed> {
         name: Name::new("import-parse"),
         description: "Parses the export without importing it.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|_, input: &Export| {
+        run: Arc::new(|_, input: &Export| {
             Ok(Parsed {
                 view: input.view().clone(),
                 trail: RefCell::new(vec!["import-parse".to_owned()]),
@@ -487,7 +487,7 @@ pub fn export_grid() -> FileConverter<Grid, Export> {
             ),
             product("import/fail-on", "What import's Run fails on."),
         ],
-        run: Rc::new(move |t, input: &Grid| {
+        run: Arc::new(move |t, input: &Grid| {
             let made = j.generate_with(|c| t.calls(c), std::slice::from_ref(input));
             judge_err(
                 t,
@@ -514,7 +514,7 @@ pub fn list() -> Suite<Script> {
                 .to_owned(),
             inputs: Some(Inputs::Func(whole_view())),
         }],
-        run: Rc::new(|t, input: &Script| list_files(t, input.view())),
+        run: Arc::new(|t, input: &Script| list_files(t, input.view())),
         classifier: None,
     }
 }
@@ -550,7 +550,7 @@ pub fn louder() -> Perturbation<Export> {
         description: "Uppercases every file under import/out/evaluate/out/.".to_owned(),
         gives: Vec::new(),
         keeps: vec![unterminated()],
-        probe: Some(Rc::new(|input: &Export| {
+        probe: Some(Arc::new(|input: &Export| {
             if glob(input.view(), "import/out/evaluate/out", "*").is_empty() {
                 return Err("the export makes no output of evaluate".to_owned());
             }
@@ -635,7 +635,7 @@ pub fn export_check() -> Check {
     Check {
         name: Name::new("products"),
         description: "Lists each file of import's committed product.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             let mut findings = Vec::new();
             for c in cases {
                 let Some(product) = &c.product else {
@@ -771,7 +771,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("chain-uncalled", || {
         let j = import_jenny();
         let l = FileConverter {
-            run: Rc::new(move |_, input: &Export| Ok(j.generate(std::slice::from_ref(input))?)),
+            run: Arc::new(move |_, input: &Export| Ok(j.generate(std::slice::from_ref(input))?)),
             ..import_converter()
         };
         chain(
@@ -786,7 +786,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // no call of its pipeline.
     ("chain-uncalled-empty", || {
         let l = FileConverter {
-            run: Rc::new(|_, _: &Export| Ok(Files::default())),
+            run: Arc::new(|_, _: &Export| Ok(Files::default())),
             ..import_converter()
         };
         chain(
@@ -800,7 +800,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("chain-unjudged", || {
         let j = import_jenny();
         let l = FileConverter {
-            run: Rc::new(move |t, input: &Export| {
+            run: Arc::new(move |t, input: &Export| {
                 Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
             }),
             ..import_converter()
@@ -1051,7 +1051,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 name: Name::new("import"),
                 description: "Imports the export.".to_owned(),
                 outputs: Vec::new(),
-                run: Rc::new(|_, _: &Export| -> Result<Script, Error> {
+                run: Arc::new(|_, _: &Export| -> Result<Script, Error> {
                     unreachable!("the registration refuses the converter")
                 }),
             }]

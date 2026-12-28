@@ -40,7 +40,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.
     script/parallel: A test that misuses T: parallel.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
         Fix the test. An update writes nothing for this case.
     script/subtest-marked: A test that misuses T: subtest-marked.
         echo: Does what the input's do/ tree says.
@@ -106,7 +106,7 @@ $ go test  # echo
         Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.
     script/parallel: A test that misuses T: parallel.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
         Fix the test. An update writes nothing for this case.
     script/subtest-marked: A test that misuses T: subtest-marked.
         echo: Does what the input's do/ tree says.

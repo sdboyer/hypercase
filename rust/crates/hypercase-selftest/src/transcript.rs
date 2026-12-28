@@ -32,16 +32,23 @@
 //! - or, for a run that panicked, `panic: <value>` and `[stack]`, in place
 //!   of the stack.
 //!
+//! The output of a run whose tests ran at once is by test, as
+//! harness_test.go's byTest gives it: each test's messages follow the line
+//! `=== NAME  <name>`, the tests in the order of their names, and the tree
+//! gives each test's subtests in that order too.
+//!
 //! [`parse`] reads a transcript into its steps, and a child's output into
 //! its [`RunRecords`], which the self-tests compare with the record
 //! stream of the Rust run ([`crate::records`]). Go's output doesn't say
-//! which test gave a message, so neither does a run's records.
+//! which test gave a message, unless it is by test, so neither does a
+//! run's records.
 
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use hypercase::records::Status;
 
-use crate::records::{NodeResult, RunRecords};
+use crate::records::{Messages, NodeResult, RunRecords};
 use crate::rewrite::{self, Rule};
 
 /// A transcript's steps, in order.
@@ -234,6 +241,10 @@ fn exit_line<'a>(at: usize, body: &'a [&'a str]) -> Result<(&'a [&'a str], i32),
     Ok((body, 0))
 }
 
+/// What starts the line that names the test whose messages follow, in the
+/// output of a run by test.
+const NAME_LINE: &str = "=== NAME  ";
+
 /// Parses a run of the test child, whose command line, less `$ `, is
 /// `line`, at line `at`, and whose output is `body`.
 fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
@@ -264,11 +275,39 @@ fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
     let line_at = |i: usize| at + 1 + i;
     let mut records = RunRecords::default();
     // The messages, each a line indented by four spaces, and the rest of
-    // its lines by eight.
-    while i < body.len() && body[i].starts_with(' ') {
+    // its lines by eight; in a run by test, each test's after its name's
+    // line, which names a test of the tree.
+    let mut in_order: Vec<String> = Vec::new();
+    // Each test's line, by its index in the body, its name and its
+    // messages.
+    let mut by_test: Vec<(usize, String, Vec<String>)> = Vec::new();
+    while i < body.len() && (body[i].starts_with(' ') || body[i].starts_with(NAME_LINE)) {
         let l = body[i];
+        if let Some(name) = l.strip_prefix(NAME_LINE) {
+            if !in_order.is_empty() {
+                return error(
+                    line_at(i),
+                    format!("{l:?} names a test after messages of none"),
+                );
+            }
+            if let Some((_, _, ms)) = by_test.last()
+                && ms.is_empty()
+            {
+                return error(line_at(i), format!("{l:?} follows a test with no messages"));
+            }
+            if by_test.iter().any(|(_, n, _)| n == name) {
+                return error(line_at(i), format!("{l:?} names a test a second time"));
+            }
+            by_test.push((i, name.to_string(), Vec::new()));
+            i += 1;
+            continue;
+        }
+        let messages = match by_test.last_mut() {
+            Some((_, _, ms)) => ms,
+            None => &mut in_order,
+        };
         if let Some(rest) = l.strip_prefix("        ") {
-            let Some(m) = records.messages.last_mut() else {
+            let Some(m) = messages.last_mut() else {
                 return error(
                     line_at(i),
                     format!("{l:?} goes on a message, and none comes before it"),
@@ -277,7 +316,7 @@ fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
             m.push('\n');
             m.push_str(rest);
         } else if let Some(rest) = l.strip_prefix("    ") {
-            records.messages.push(rest.to_string());
+            messages.push(rest.to_string());
         } else {
             return error(
                 line_at(i),
@@ -286,7 +325,16 @@ fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
         }
         i += 1;
     }
-    // The tree: each test's name, by its depth.
+    if let Some((n, _, ms)) = by_test.last()
+        && ms.is_empty()
+    {
+        return error(
+            line_at(*n),
+            format!("{:?} names a test with no messages", body[*n]),
+        );
+    }
+    // The tree: each test's name, by its depth, and the path of each.
+    let mut paths: HashMap<String, Vec<String>> = HashMap::new();
     let mut root = None;
     let mut open: Vec<(String, Vec<String>)> = Vec::new();
     while let Some((depth, status, name)) = body.get(i).and_then(|l| result_line(l)) {
@@ -296,6 +344,7 @@ fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
                 return error(line_at(i), format!("{l:?} is a second test at the top"));
             }
             root = Some(name.to_string());
+            paths.insert(name.to_string(), Vec::new());
             open.push((name.to_string(), Vec::new()));
             records.results.push(NodeResult {
                 path: Vec::new(),
@@ -318,9 +367,23 @@ fn run(at: usize, line: &str, body: &[&str]) -> Result<GoRun, ParseError> {
         };
         let mut path = ppath.clone();
         path.push(seg.to_string());
+        paths.insert(name.to_string(), path.clone());
         open.push((name.to_string(), path.clone()));
         records.results.push(NodeResult { path, status });
         i += 1;
+    }
+    if by_test.is_empty() {
+        records.messages = Messages::InOrder(in_order);
+    } else {
+        let mut tests = BTreeMap::new();
+        for (n, name, ms) in by_test {
+            let Some(path) = paths.get(&name) else {
+                return error(line_at(n), format!("{name} is no test of the run's tree"));
+            };
+            tests.insert(path.clone(), ms);
+        }
+        records.messages = Messages::ByTest(tests);
+        records.results.sort_by(|a, b| a.path.cmp(&b.path));
     }
     let mut trailer = None;
     match body.get(i).copied() {
@@ -443,10 +506,10 @@ mod tests {
         assert_eq!(
             r.records,
             RunRecords {
-                messages: vec![
+                messages: Messages::InOrder(vec![
                     "script/a: echo's probe says the input isn't for it: no formulas".to_string(),
                     "the suite echo applies to no input: its probe says no to every input of script.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.".to_string(),
-                ],
+                ]),
                 results: vec![
                     res(&[], Status::Fail),
                     res(&["script"], Status::Pass),
@@ -531,7 +594,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            run_of(&t, 0).records.messages,
+            run_of(&t, 0).records.messages.all(),
             [
                 "script/twice/variant/cycle: The do/ tree errs, as on a cycle.\necho returned an error, but the input states no flaw echo rejects:\n  A1 -> B1 -> A1: cycle\n\nFix the code.",
                 "script/blank: ",
@@ -539,6 +602,67 @@ mod tests {
                 "stack of the panic: [stack]",
             ]
         );
+    }
+
+    /// TestConcurrentInputsMeet.txt's form: in a run by test, each test's
+    /// messages are under its name's line, the names are the tree's, a
+    /// variant's among them, and the results are in the order of their
+    /// paths.
+    #[test]
+    fn messages_by_test() {
+        let t = parse(concat!(
+            "$ go test -parallel=2  # concurrent\n",
+            "=== NAME  TestCorpus\n",
+            "    planned\n",
+            "=== NAME  TestCorpus/script/a/echo\n",
+            "    script/a: a fails.\n",
+            "        echo failed:\n",
+            "    a's second\n",
+            "=== NAME  TestCorpus/script/b/variant/cycle/echo\n",
+            "    script/b/variant/cycle: b's variant.\n",
+            "--- FAIL: TestCorpus\n",
+            "    --- FAIL: TestCorpus/script\n",
+            "        --- FAIL: TestCorpus/script/a\n",
+            "            --- FAIL: TestCorpus/script/a/echo\n",
+            "        --- PASS: TestCorpus/script/b\n",
+            "            --- PASS: TestCorpus/script/b/echo\n",
+            "            --- PASS: TestCorpus/script/b/variant/cycle\n",
+            "                --- PASS: TestCorpus/script/b/variant/cycle/echo\n",
+            "FAIL\n",
+            "[exit 1]\n",
+        ))
+        .unwrap();
+        let r = run_of(&t, 0);
+        let p = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            r.records.messages,
+            Messages::ByTest(BTreeMap::from([
+                (p(&[]), p(&["planned"])),
+                (
+                    p(&["script", "a", "echo"]),
+                    p(&["script/a: a fails.\necho failed:", "a's second"])
+                ),
+                (
+                    p(&["script", "b", "variant/cycle", "echo"]),
+                    p(&["script/b/variant/cycle: b's variant."])
+                ),
+            ]))
+        );
+        use Status::*;
+        assert_eq!(
+            r.records.results,
+            [
+                res(&[], Fail),
+                res(&["script"], Fail),
+                res(&["script", "a"], Fail),
+                res(&["script", "a", "echo"], Fail),
+                res(&["script", "b"], Pass),
+                res(&["script", "b", "echo"], Pass),
+                res(&["script", "b", "variant/cycle"], Pass),
+                res(&["script", "b", "variant/cycle", "echo"], Pass),
+            ]
+        );
+        assert_eq!(r.args, ["-parallel=2"]);
     }
 
     /// A refusal at registration panics before any test runs; one once a
@@ -562,7 +686,7 @@ mod tests {
         assert_eq!(
             r.records,
             RunRecords {
-                messages: vec![],
+                messages: Messages::InOrder(vec![]),
                 results: vec![],
                 refusal: Some("hypercase: two tests are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Test names are unique; rename one.".to_string()),
             }
@@ -725,6 +849,30 @@ mod tests {
             (
                 "$ go test  # r\nPASS\n[exit 0]\n",
                 "line 3: \"[exit 0]\" is no exit code",
+            ),
+            (
+                "$ go test  # r\n    a\n=== NAME  T\n    b\n--- PASS: T\nPASS\n",
+                "line 3: \"=== NAME  T\" names a test after messages of none",
+            ),
+            (
+                "$ go test  # r\n=== NAME  T\n=== NAME  T/a\n    b\n--- PASS: T\n    --- PASS: T/a\nPASS\n",
+                "line 3: \"=== NAME  T/a\" follows a test with no messages",
+            ),
+            (
+                "$ go test  # r\n=== NAME  T\n--- PASS: T\nPASS\n",
+                "line 2: \"=== NAME  T\" names a test with no messages",
+            ),
+            (
+                "$ go test  # r\n=== NAME  T\n    a\n=== NAME  T\n    b\n--- PASS: T\nPASS\n",
+                "line 4: \"=== NAME  T\" names a test a second time",
+            ),
+            (
+                "$ go test  # r\n=== NAME  T/b\n    a\n--- PASS: T\n    --- PASS: T/a\nPASS\n",
+                "line 2: T/b is no test of the run's tree",
+            ),
+            (
+                "$ go test  # r\n=== NAME  T\n        a\n--- PASS: T\nPASS\n",
+                "line 3: \"        a\" goes on a message, and none comes before it",
             ),
         ];
         for (text, want) in cases {

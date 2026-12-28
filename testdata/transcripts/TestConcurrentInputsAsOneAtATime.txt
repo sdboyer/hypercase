@@ -1,0 +1,482 @@
+$ go test  # concurrent
+=== NAME  TestCorpus
+    testdata/script/calm.txtar: no registry claims out/gone/go/values.txt: no go test named gone runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test gone/go at the module root. It removes gone/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+=== NAME  TestCorpus/checks/cases
+    testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+          script/gap/perturbation/looped/go shout/go: no outcome; the suite shout of .; states [circular]; files []
+          script/gap/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+          script/gap/perturbation/upper/go shout/go: no outcome; the suite shout of .; states []; files []
+        - script/new echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+        - script/new shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+        - script/new/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+        - script/new/perturbation/looped/go shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+        - script/new/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+        - script/new/perturbation/upper/go shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+        + script/new echo/go: no outcome; the suite echo of .; states []; files []
+        + script/new shout/go: no outcome; the suite shout of .; states []; files []
+          script/twice echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+          script/twice shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+          script/twice/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+=== NAME  TestCorpus/script/cycle/perturbation/looped/go
+    script/cycle/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+=== NAME  TestCorpus/script/cycle/perturbation/upper/go
+    script/cycle/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
+=== NAME  TestCorpus/script/fails/echo
+    script/fails: echo fails on purpose, after it prints a1 fails, and shout prints A1 FAILS.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/looped/go/echo
+    script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/upper/go/echo
+    script/fails/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/looped/go/shout
+    script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/upper/go/shout
+    script/gap/perturbation/upper/go: Uppercases every file under do/out/.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/new/echo
+    script/new: echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
+        echo: Does what the input's do/ tree says.
+        out/echo/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+=== NAME  TestCorpus/script/new/perturbation/looped/go
+    script/new/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        looped's variant of the base isn't written: the archive holds none of its inputs.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
+=== NAME  TestCorpus/script/new/perturbation/looped/go/echo
+    script/new/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        perturbation/looped/go/out/echo/go/error.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/looped/go/out/echo/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/looped/go/out/echo/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/looped/go/out/echo/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+=== NAME  TestCorpus/script/new/perturbation/looped/go/shout
+    script/new/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        shout: Does what the input's shout/ tree says.
+        perturbation/looped/go/out/shout/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/looped/go/out/shout/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/looped/go/out/shout/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+=== NAME  TestCorpus/script/new/perturbation/upper/go
+    script/new/perturbation/upper/go: Uppercases every file under do/out/.
+        upper's variant of the base isn't written: the archive holds none of its inputs.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
+=== NAME  TestCorpus/script/new/perturbation/upper/go/echo
+    script/new/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        perturbation/upper/go/out/echo/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/upper/go/out/echo/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/upper/go/out/echo/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+=== NAME  TestCorpus/script/new/perturbation/upper/go/shout
+    script/new/perturbation/upper/go: Uppercases every file under do/out/.
+        shout: Does what the input's shout/ tree says.
+        perturbation/upper/go/out/shout/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/upper/go/out/shout/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/upper/go/out/shout/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+=== NAME  TestCorpus/script/new/shout
+    script/new: echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
+        shout: Does what the input's shout/ tree says.
+        out/shout/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/shout/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/shout/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/cases
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+            --- PASS: TestCorpus/script/calm/perturbation/looped/go
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/calm/perturbation/upper/go
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/calm/shout
+        --- PASS: TestCorpus/script/cycle
+            --- PASS: TestCorpus/script/cycle/echo
+            --- SKIP: TestCorpus/script/cycle/perturbation/looped/go
+            --- SKIP: TestCorpus/script/cycle/perturbation/upper/go
+            --- PASS: TestCorpus/script/cycle/shout
+        --- FAIL: TestCorpus/script/fails
+            --- FAIL: TestCorpus/script/fails/echo
+            --- FAIL: TestCorpus/script/fails/perturbation/looped/go
+                --- FAIL: TestCorpus/script/fails/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/fails/perturbation/upper/go
+                --- FAIL: TestCorpus/script/fails/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/fails/shout
+        --- FAIL: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/perturbation/looped/go
+                --- PASS: TestCorpus/script/gap/perturbation/looped/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/gap/perturbation/upper/go
+                --- PASS: TestCorpus/script/gap/perturbation/upper/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/gap/shout
+        --- FAIL: TestCorpus/script/new
+            --- FAIL: TestCorpus/script/new/echo
+            --- FAIL: TestCorpus/script/new/perturbation/looped/go
+                --- FAIL: TestCorpus/script/new/perturbation/looped/go/echo
+                --- FAIL: TestCorpus/script/new/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/new/perturbation/upper/go
+                --- FAIL: TestCorpus/script/new/perturbation/upper/go/echo
+                --- FAIL: TestCorpus/script/new/perturbation/upper/go/shout
+            --- FAIL: TestCorpus/script/new/shout
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/twice/shout
+            --- PASS: TestCorpus/script/twice/variant/cycle
+                --- PASS: TestCorpus/script/twice/variant/cycle/echo
+                --- PASS: TestCorpus/script/twice/variant/cycle/shout
+            --- PASS: TestCorpus/script/twice/variant/more
+                --- PASS: TestCorpus/script/twice/variant/more/echo
+                --- PASS: TestCorpus/script/twice/variant/more/shout
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # concurrent
+=== NAME  TestCorpus
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+=== NAME  TestCorpus/script/cycle/perturbation/looped/go
+    script/cycle/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+=== NAME  TestCorpus/script/cycle/perturbation/upper/go
+    script/cycle/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
+=== NAME  TestCorpus/script/fails/echo
+    script/fails: echo fails on purpose, after it prints a1 fails, and shout prints A1 FAILS.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/looped/go/echo
+    script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/upper/go/echo
+    script/fails/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/looped/go/shout
+    script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/upper/go/shout
+    script/gap/perturbation/upper/go: Uppercases every file under do/out/.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+            --- PASS: TestCorpus/script/calm/perturbation/looped/go
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/calm/perturbation/upper/go
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/calm/shout
+        --- PASS: TestCorpus/script/cycle
+            --- PASS: TestCorpus/script/cycle/echo
+            --- SKIP: TestCorpus/script/cycle/perturbation/looped/go
+            --- SKIP: TestCorpus/script/cycle/perturbation/upper/go
+            --- PASS: TestCorpus/script/cycle/shout
+        --- FAIL: TestCorpus/script/fails
+            --- FAIL: TestCorpus/script/fails/echo
+            --- FAIL: TestCorpus/script/fails/perturbation/looped/go
+                --- FAIL: TestCorpus/script/fails/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/fails/perturbation/upper/go
+                --- FAIL: TestCorpus/script/fails/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/fails/shout
+        --- FAIL: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/perturbation/looped/go
+                --- PASS: TestCorpus/script/gap/perturbation/looped/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/gap/perturbation/upper/go
+                --- PASS: TestCorpus/script/gap/perturbation/upper/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/gap/shout
+        --- PASS: TestCorpus/script/new
+            --- PASS: TestCorpus/script/new/echo
+            --- PASS: TestCorpus/script/new/perturbation/looped/go
+                --- PASS: TestCorpus/script/new/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/new/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/new/perturbation/upper/go
+                --- PASS: TestCorpus/script/new/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/new/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/new/shout
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/twice/shout
+            --- PASS: TestCorpus/script/twice/variant/cycle
+                --- PASS: TestCorpus/script/twice/variant/cycle/echo
+                --- PASS: TestCorpus/script/twice/variant/cycle/shout
+            --- PASS: TestCorpus/script/twice/variant/more
+                --- PASS: TestCorpus/script/twice/variant/more/echo
+                --- PASS: TestCorpus/script/twice/variant/more/shout
+FAIL
+[exit 1]
+$ cat testdata/script/new.txtar
+echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
+-- in/do/out/values.txt --
+a1 new
+-- in/shout/out/values.txt --
+A1 NEW
+-- out/echo/go/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/go/outcome --
+passed
+-- out/echo/go/values.txt --
+a1 new
+-- out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/go/outcome --
+passed
+-- out/shout/go/values.txt --
+A1 NEW
+-- perturbation/looped/go/in/do/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/in/resolve/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/out/echo/go/error.txt --
+A1 -> A1: cycle
+-- perturbation/looped/go/out/echo/go/inputs --
+error.txt
+values.txt
+  in/do/out/values.txt
+-- perturbation/looped/go/out/echo/go/outcome --
+passed
+reads circular
+-- perturbation/looped/go/out/echo/go/values.txt --
+a1 new
+-- perturbation/looped/go/out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- perturbation/looped/go/out/shout/go/outcome --
+passed
+-- perturbation/looped/go/out/shout/go/values.txt --
+A1 NEW
+-- perturbation/upper/go/in/do/out/values.txt --
+A1 NEW
+-- perturbation/upper/go/out/echo/go/inputs --
+values.txt
+  perturbation/upper/go/in/do/out/values.txt
+-- perturbation/upper/go/out/echo/go/outcome --
+passed
+-- perturbation/upper/go/out/echo/go/values.txt --
+A1 NEW
+-- perturbation/upper/go/out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- perturbation/upper/go/out/shout/go/outcome --
+passed
+-- perturbation/upper/go/out/shout/go/values.txt --
+A1 NEW
+$ cat testdata/checks/cases.txt
+script/calm echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/calm shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/calm/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/calm/perturbation/looped/go shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/calm/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/calm/perturbation/upper/go shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/cycle echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome]
+script/cycle shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/fails echo/go: no outcome; the suite echo of .; states []; files []
+script/fails shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/fails/perturbation/looped/go echo/go: no outcome; the suite echo of .; states [circular]; files []
+script/fails/perturbation/looped/go shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/fails/perturbation/upper/go echo/go: no outcome; the suite echo of .; states []; files []
+script/fails/perturbation/upper/go shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/gap echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/gap shout/go: failed; the suite shout of .; states []; files [failure inputs outcome values.txt]
+script/gap/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/gap/perturbation/looped/go shout/go: no outcome; the suite shout of .; states [circular]; files []
+script/gap/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/gap/perturbation/upper/go shout/go: no outcome; the suite shout of .; states []; files []
+script/new echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/new shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/new/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/new/perturbation/looped/go shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/new/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/new/perturbation/upper/go shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/twice echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/twice shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/twice/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/twice/perturbation/looped/go shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/twice/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/twice/perturbation/upper/go shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+script/twice/variant/cycle echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/twice/variant/cycle shout/go: passed; the suite shout of .; states [circular]; files [inputs outcome values.txt]
+script/twice/variant/more echo/go: passed; the suite echo of .; states []; files [b.txt inputs outcome values.txt]
+script/twice/variant/more shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
+$ go test  # concurrent
+=== NAME  TestCorpus
+    testdata/script/calm.txtar: no registry claims out/gone/go/values.txt: no go test named gone runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test gone/go at the module root. It removes gone/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+=== NAME  TestCorpus/script/cycle/perturbation/looped/go
+    script/cycle/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+=== NAME  TestCorpus/script/cycle/perturbation/upper/go
+    script/cycle/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
+=== NAME  TestCorpus/script/fails/echo
+    script/fails: echo fails on purpose, after it prints a1 fails, and shout prints A1 FAILS.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/looped/go/echo
+    script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/fails/perturbation/upper/go/echo
+    script/fails/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          echo fails on purpose
+        The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/looped/go/shout
+    script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/gap/perturbation/upper/go/shout
+    script/gap/perturbation/upper/go: Uppercases every file under do/out/.
+        shout: Does what the input's shout/ tree says.
+        shout failed:
+          shout fails here
+        Fix the code or the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+            --- PASS: TestCorpus/script/calm/perturbation/looped/go
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/calm/perturbation/upper/go
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/calm/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/calm/shout
+        --- PASS: TestCorpus/script/cycle
+            --- PASS: TestCorpus/script/cycle/echo
+            --- SKIP: TestCorpus/script/cycle/perturbation/looped/go
+            --- SKIP: TestCorpus/script/cycle/perturbation/upper/go
+            --- PASS: TestCorpus/script/cycle/shout
+        --- FAIL: TestCorpus/script/fails
+            --- FAIL: TestCorpus/script/fails/echo
+            --- FAIL: TestCorpus/script/fails/perturbation/looped/go
+                --- FAIL: TestCorpus/script/fails/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/fails/perturbation/upper/go
+                --- FAIL: TestCorpus/script/fails/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/fails/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/fails/shout
+        --- FAIL: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/perturbation/looped/go
+                --- PASS: TestCorpus/script/gap/perturbation/looped/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/looped/go/shout
+            --- FAIL: TestCorpus/script/gap/perturbation/upper/go
+                --- PASS: TestCorpus/script/gap/perturbation/upper/go/echo
+                --- FAIL: TestCorpus/script/gap/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/gap/shout
+        --- PASS: TestCorpus/script/new
+            --- PASS: TestCorpus/script/new/echo
+            --- PASS: TestCorpus/script/new/perturbation/looped/go
+                --- PASS: TestCorpus/script/new/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/new/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/new/perturbation/upper/go
+                --- PASS: TestCorpus/script/new/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/new/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/new/shout
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/shout
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/shout
+            --- PASS: TestCorpus/script/twice/shout
+            --- PASS: TestCorpus/script/twice/variant/cycle
+                --- PASS: TestCorpus/script/twice/variant/cycle/echo
+                --- PASS: TestCorpus/script/twice/variant/cycle/shout
+            --- PASS: TestCorpus/script/twice/variant/more
+                --- PASS: TestCorpus/script/twice/variant/more/echo
+                --- PASS: TestCorpus/script/twice/variant/more/shout
+FAIL
+[exit 1]
+# The registration one-at-a-time, which runs the inputs one at a time, gives each run the same output, by test, and each update writes the same files.

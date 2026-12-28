@@ -5,7 +5,7 @@
 
 mod parse_test;
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::{CorpusType, Flaw, Inputs, Output};
@@ -54,7 +54,7 @@ fn evaluate() -> Suite<Cells> {
                 inputs: Some(Inputs::All),
             },
         ],
-        run: Rc::new(|t: &T, input: &Cells| {
+        run: Arc::new(|t: &T, input: &Cells| {
             let out = match sheet::eval_cells_fs(input.view()) {
                 Ok(out) => out,
                 Err(err) => {

@@ -303,10 +303,12 @@ func (r *runner) classify(c *anInput) {
 				got.polarity = pol
 			}
 		}
+		r.mu.Lock()
 		if r.classified[h.name] == nil {
 			r.classified[h.name] = map[string]classification{}
 		}
 		r.classified[h.name][c.name] = got
+		r.mu.Unlock()
 	}
 }
 

@@ -1,0 +1,7 @@
+b meets a, then writes its values and its stderr.
+-- in/do/meet --
+a-b 2
+-- in/do/out/values.txt --
+B1 b
+-- in/do/stderr --
+written by b

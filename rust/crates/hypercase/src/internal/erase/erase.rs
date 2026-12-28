@@ -7,6 +7,7 @@
 
 use std::any::{Any, TypeId};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::archive::{Name, View};
 use crate::decl::Flaw;
@@ -20,7 +21,7 @@ pub(crate) struct Type {
     pub(crate) type_id: TypeId,
     pub(crate) type_name: &'static str,
     /// Makes a value of the type from its input view.
-    pub(crate) new: Rc<dyn Fn(View) -> Rc<dyn Any>>,
+    pub(crate) new: Arc<dyn Fn(View) -> Rc<dyn Any> + Send + Sync>,
     pub(crate) perturbations: Vec<Perturbation>,
 }
 
@@ -43,10 +44,10 @@ pub(crate) struct Perturbation {
 }
 
 /// An erased perturbation's probe.
-pub(crate) type ProbeFn = Rc<dyn Fn(&View) -> Result<(), String>>;
+pub(crate) type ProbeFn = Arc<dyn Fn(&View) -> Result<(), String> + Send + Sync>;
 
 /// An erased perturbation's jenny.
-pub(crate) type GenerateFn = Rc<dyn Fn(&View) -> Result<jenny::FS, jenny::Error>>;
+pub(crate) type GenerateFn = Arc<dyn Fn(&View) -> Result<jenny::FS, jenny::Error> + Send + Sync>;
 
 // Go's Flaw mirrors decl's, since erase can't import decl; here the
 // erased forms hold decl's own.

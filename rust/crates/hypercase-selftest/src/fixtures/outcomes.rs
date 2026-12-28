@@ -4,7 +4,7 @@
 //! Step 8's declarations: outcomes, Codes, classifiers and corpus checks.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, Outcome, TestId};
 use hypercase::decl::{CorpusType, Project};
@@ -39,8 +39,8 @@ pub fn steered_codes(err: &(dyn std::error::Error + 'static)) -> Vec<String> {
 /// The fixtures' project, supplying Codes. Go: projectCodes.
 pub fn project_codes() -> Project {
     Project {
-        codes: Some(Rc::new(steered_codes)),
-        positions: Some(Rc::new(steered_positions)),
+        codes: Some(Arc::new(steered_codes)),
+        positions: Some(Arc::new(steered_positions)),
         ..project()
     }
 }
@@ -61,7 +61,7 @@ pub fn steered_classifier() -> Classifier<Script> {
     Classifier {
         name: Name::new("steered"),
         description: "Gives the detail the input's cl/ tree says.".to_owned(),
-        classify: Rc::new(|input: &Script, got| {
+        classify: Arc::new(|input: &Script, got| {
             let read = |p: &str| {
                 input.view().read_file(&format!("cl/{p}")).ok().map(|data| {
                     String::from_utf8_lossy(data.strip_suffix(b"\n").unwrap_or(&data)).into_owned()
@@ -135,7 +135,7 @@ pub fn cases_check() -> Check {
         description:
             "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
                 .to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             let mut out = Vec::new();
             for c in cases {
                 let outcome = match &c.outcome {
@@ -173,7 +173,7 @@ pub fn steered_check(
     Check {
         name: Name::new(name),
         description: "Gives the findings it was declared with.".to_owned(),
-        run: Rc::new(move |_| match err {
+        run: Arc::new(move |_| match err {
             Some(err) => Err(err.into()),
             None => Ok(findings.clone()),
         }),
@@ -197,7 +197,7 @@ pub fn mutating_check() -> Check {
     Check {
         name: Name::new("alters"),
         description: "Changes the cases it reads, and finds nothing.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             let mut cases = cases.to_vec();
             for c in &mut cases {
                 c.test = TestId::new("changed", LANG.rust);
@@ -229,7 +229,7 @@ pub fn located_check() -> Check {
         name: Name::new("located"),
         description:
             "Every case's error starts with the cell it is about, but a known gap's.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             let (mut findings, mut unlocated) = (Vec::new(), Vec::new());
             for c in cases {
                 let name = format!("{} {}", input_of(c), c.test);
@@ -258,7 +258,7 @@ pub fn located_check() -> Check {
 pub fn located_echo() -> Suite<Script> {
     let mut s = echo_judged();
     let run = s.run;
-    s.run = Rc::new(move |t, input: &Script| {
+    s.run = Arc::new(move |t, input: &Script| {
         run(t, input);
         if let Some(err) = steered_err()
             && !ref_lead(err.as_bytes())
@@ -279,7 +279,7 @@ pub fn paths_check() -> Check {
     Check {
         name: Name::new("paths"),
         description: "Lists the converters each test's cases are built through, from each corpus, each converter on a case's path with no case of the input, and each nearest converter whose case is built otherwise.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             // "<input> <test>" → its case's path.
             let mut paths: HashMap<String, &[TestId]> = HashMap::new();
             for c in cases {
@@ -335,7 +335,7 @@ pub fn path_mutating_check() -> Check {
     Check {
         name: Name::new("alters-paths"),
         description: "Changes the paths of the cases it reads, and finds nothing.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             let mut cases = cases.to_vec();
             for c in &mut cases {
                 for l in &mut c.path {
@@ -356,7 +356,7 @@ pub fn page_check() -> Check {
     Check {
         name: Name::new("page"),
         description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             // A case, by its input and its test.
             let mut gapped = HashSet::new();
             for c in cases {
@@ -526,7 +526,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             Check {
                 name: Name::new("boom"),
                 description: "Panics.".to_owned(),
-                run: Rc::new(|_| panic!("check boom")),
+                run: Arc::new(|_| panic!("check boom")),
             }
         ]
         .into()])

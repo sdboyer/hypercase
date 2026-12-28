@@ -4,7 +4,7 @@
 // walkthrough/sheets/tutorial/step09/tests/parse_test.rs
 
 use std::marker::PhantomData;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
@@ -70,7 +70,7 @@ pub fn parse() -> FileConverter<Sheet, Cells> {
             description: "One file per non-empty cell.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(move |t: &T, input: &Sheet| {
+        run: Arc::new(move |t: &T, input: &Sheet| {
             let files = parser.generate_with(|c| t.calls(c), std::slice::from_ref(input));
             if let Err(err) = &files {
                 t.error(format!("can't parse the sheet: {err}"));

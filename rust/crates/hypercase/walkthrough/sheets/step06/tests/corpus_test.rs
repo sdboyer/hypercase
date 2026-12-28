@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step06/tests/corpus_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::Output;
@@ -40,7 +40,7 @@ fn evaluate() -> Suite<sheet::Graph> {
             description: "Each cell's value, one per line, in cell order.".to_owned(),
             inputs: Some(step06::cells()),
         }],
-        run: Rc::new(|t: &T, g: &sheet::Graph| {
+        run: Arc::new(|t: &T, g: &sheet::Graph| {
             t.write_file("values.txt", g.evaluate().format());
         }),
         classifier: None,
