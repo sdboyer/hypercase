@@ -4425,3 +4425,91 @@ func TestTestLanguagesOwnCrossChecksApart(t *testing.T) {
 		t.Errorf("evaluate's entry of prices's base is titled\n%q\nwant\n%q", got, want)
 	}
 }
+
+// TestSplitEntryGutter: in an entry that shows its languages' cases
+// apart, each line's language is a chip as wide as the widest language's,
+// and no narrower than 40px, its name centered, with a rule right of the
+// chips that runs down the entry's lines unbroken, and a line that wraps
+// wraps right of the rule. A language's chip in a test's header keeps the
+// width of its name. Here zig, whose update hasn't written its sections,
+// joins langsToy's tests, so parse's entry of negative's base shows go,
+// rust and zig apart; and then a language of a longer name does.
+func TestSplitEntryGutter(t *testing.T) {
+	t.Parallel()
+	type line struct {
+		Lang   string  `json:"lang"`
+		Width  float64 `json:"width"`
+		Align  string  `json:"align"`
+		Rule   string  `json:"rule"`
+		Before float64 `json:"before"` // from the chip's right to the rule
+		After  float64 `json:"after"`  // from the rule's right to the line's words
+		Top    float64 `json:"top"`
+		Bottom float64 `json:"bottom"`
+		RuleY  string  `json:"ruleY"`
+	}
+	lines := func(ctx context.Context, x grid) []line {
+		t.Helper()
+		return eval[[]line](t, ctx, `[...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].map(s => {
+			const chip = s.firstElementChild, c = chip.getBoundingClientRect(), r = s.getBoundingClientRect(), b = getComputedStyle(s, '::before');
+			const rule = r.left + parseFloat(b.left), words = chip.nextElementSibling.getBoundingClientRect();
+			return { lang: chip.textContent, width: c.width, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
+				before: rule - c.right, after: words.left - rule - parseFloat(b.borderLeftWidth), top: r.top, bottom: r.bottom, ruleY: b.top + ' ' + b.bottom };
+		})`)
+	}
+	header := func(ctx context.Context) map[string]float64 {
+		t.Helper()
+		return eval[map[string]float64](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => [x.textContent, x.getBoundingClientRect().width]))`)
+	}
+	check := func(what string, got []line, langs []string, width float64) {
+		t.Helper()
+		var names []string
+		for i, l := range got {
+			names = append(names, l.Lang)
+			if l.Width != width || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
+				t.Errorf("%s: %s's line is %+v, want its chip %gpx wide, centered, and a 2px solid rule from its top to its bottom, apart from the chip and the words", what, l.Lang, l, width)
+			}
+			if i > 0 && got[i-1].Bottom != l.Top {
+				t.Errorf("%s: %s's line starts at %g, and the line above ends at %g, so the rule breaks between them", what, l.Lang, l.Top, got[i-1].Bottom)
+			}
+		}
+		if !slices.Equal(names, langs) {
+			t.Errorf("%s: the lines are %q, want %q", what, names, langs)
+		}
+	}
+
+	g := langsToy(t)
+	withUnwritten(t, g)
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	check("go, rust and zig", lines(ctx, x), []string{"go", "rust", "zig"}, 40)
+	if h := header(ctx); h["go"] >= 40 || h["go"] == h["rust"] {
+		t.Errorf("parse's header has its languages' chips %v wide, want each its name's width, under 40px", h)
+	}
+	// zig's line, narrowed, wraps its words right of the rule.
+	wrap := eval[[]float64](t, ctx, `(() => {
+		const s = [...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === 'zig');
+		s.style.width = (s.firstElementChild.getBoundingClientRect().width + 40) + 'px';
+		const b = getComputedStyle(s, '::before'), rule = s.getBoundingClientRect().left + parseFloat(b.left) + parseFloat(b.borderLeftWidth);
+		const range = document.createRange();
+		range.setStartAfter(s.firstElementChild);
+		range.setEndAfter(s.lastChild);
+		const boxes = [...range.getClientRects()].filter(r => r.width > 0);
+		return [new Set(boxes.map(r => Math.round(r.top))).size, Math.min(...boxes.map(r => r.left)) - rule];
+	})()`)
+	if wrap[0] < 2 || wrap[1] <= 0 {
+		t.Errorf("zig's line, narrowed, has words on %g lines, the leftmost %gpx right of the rule; want two lines or more, each right of the rule", wrap[0], wrap[1])
+	}
+
+	g = langsToy(t)
+	const long = "typescript"
+	withUnwrittenAs(t, g, long)
+	page, _ = serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	h := header(ctx)
+	if h[long] <= 40 {
+		t.Fatalf("parse's header has %s's chip %gpx wide, and the test needs one wider than 40px", long, h[long])
+	}
+	check("go, rust and "+long, lines(ctx, x), []string{"go", "rust", long}, math.Ceil(h[long]))
+}

@@ -385,24 +385,31 @@ const zig = "zig"
 // returns the paths of the files it writes.
 func withUnwritten(t *testing.T, g *gittest.Repo) []string {
 	t.Helper()
+	return withUnwrittenAs(t, g, zig)
+}
+
+// withUnwrittenAs is withUnwritten with the third language named l, its
+// package in tutorial/step11/<l>.
+func withUnwrittenAs(t *testing.T, g *gittest.Repo, l string) []string {
+	t.Helper()
 	files := map[string]string{}
 	err := fs.WalkDir(os.DirFS(rustToyDir), langsAt+"/tests", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		data, err := os.ReadFile(filepath.Join(rustToyDir, filepath.FromSlash(p)))
-		files[langsAt+"/zig/"+strings.TrimPrefix(p, langsAt+"/")] = string(data)
+		files[langsAt+"/"+l+"/"+strings.TrimPrefix(p, langsAt+"/")] = string(data)
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for p, data := range registriesOf(t, rust, rustToyAt, langsAt, func(pkg string) string { return langsAt + "/zig" + strings.TrimPrefix(pkg, langsAt) }) {
+	for p, data := range registriesOf(t, rust, rustToyAt, langsAt, func(pkg string) string { return langsAt + "/" + l + strings.TrimPrefix(pkg, langsAt) }) {
 		pkg, ok := introot.PackageOfFile(path.Base(p))
 		if !ok {
 			t.Fatalf("%s is no registry's file", p)
 		}
-		files[registry.PathOf(zig, pkg)] = data
+		files[registry.PathOf(l, pkg)] = data
 	}
 	g.Write(files)
 	return slices.Sorted(maps.Keys(files))

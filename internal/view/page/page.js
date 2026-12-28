@@ -2780,6 +2780,17 @@
   document.addEventListener('mouseover', e => relate(e.target));
   document.addEventListener('focusin', e => relate(e.target));
 
+  // The chips in a split entry's gutter are as wide as the widest of the
+  // languages' chips, and no narrower than 40px.
+  {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: absolute; visibility: hidden';
+    probe.innerHTML = [...new Set([...laneOf.values()].map(l => l.lang))].map(l => fw(l, 'lang')).join('');
+    document.body.append(probe);
+    const w = Math.max(40, ...[...probe.children].map(e => Math.ceil(e.getBoundingClientRect().width)));
+    probe.remove();
+    document.documentElement.style.setProperty('--lang-w', w + 'px');
+  }
   render();
   // inputRow and displayTest are an input's row and the display test of a
   // language's test, an input or a test only the base has included, where

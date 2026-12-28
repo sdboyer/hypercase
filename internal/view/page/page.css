@@ -166,10 +166,13 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
-/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language. */
+/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's chip is as wide as the widest, --lang-w, its name centered, and a rule right of the chips runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
 .fw.lang { color: var(--muted); }
-table.hx td .side { display: block; }
-table.hx td .side + .side { margin-top: 3px; }
+:root { --lang-w: 40px; }
+table.hx td .side { display: block; position: relative; padding-left: calc(var(--lang-w) + 16px); }
+table.hx td .side + .side { padding-top: 3px; }
+table.hx td .side > :first-child { width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
+table.hx td .side::before { content: ""; position: absolute; left: calc(var(--lang-w) + 6px); top: 0; bottom: 0; border-left: 2px solid var(--fw-line); }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }
