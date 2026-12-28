@@ -1,5 +1,5 @@
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step08",
   "testFiles": [
     "tests/[^.]*.rs",

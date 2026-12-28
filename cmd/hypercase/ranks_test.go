@@ -207,9 +207,12 @@ func productRegistry() registry.Registry {
 // files of the converter's case, each shown as via/<converter>/<lang>/<path>,
 // after the case's own files. A change to the product alone ranks the
 // converter's case bytes changed, and each case past the converter ranks on
-// its own files. problemsText is the problems section --format text writes,
-// where text[i] is the problem at c[i], if any. The report lists b's
-// problems before a's.
+// its own files. An inputs file names a product's file without the
+// language, and the report shows each such name, of a file or of a range's
+// section, as the archive names the section, in the case's language, in a
+// change and in a problem alike. problemsText is the problems section
+// --format text writes, where text[i] is the problem at c[i], if any. The
+// report lists b's problems before a's.
 func problemsText(c []string, text [2]string) string {
 	var s string
 	for _, i := range []int{1, 0} {
@@ -305,7 +308,22 @@ func TestProducts(t *testing.T) {
 			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n",
 			b:    passed("4") + "-- out/import/go/inputs --\n",
 			want: "ranges changed\n  csv/x import/go: passed\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it."},
+			text: [2]string{"", "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/go/sheet/A1, a file of the case, so the report shows no ranges for it."},
+		},
+		{
+			// A range into a product is shown as the archive names its
+			// section, in the case's language.
+			name: "a range into a product",
+			a:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
+			b:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1:1-1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
+			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/A1:1-1\n",
+		},
+		{
+			name: "a range into a product's file the archive doesn't hold",
+			a:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
+			b:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/B1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
+			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/B1\n",
+			text: [2]string{"", "testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/B1, and the archive holds no section via/import/go/sheet/B1, so the report shows no lines of the range."},
 		},
 		{
 			// A case exists where its outcome file does, its product's

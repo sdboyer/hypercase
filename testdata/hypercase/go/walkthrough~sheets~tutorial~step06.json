@@ -1,5 +1,5 @@
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": "walkthrough/sheets/tutorial/step06",
   "testFiles": [
     "[^._]*_test.go"

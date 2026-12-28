@@ -16,13 +16,18 @@
 // starts nor ends with a space, doesn't start with a hyphen, which a
 // section's marker line starts with, and isn't "all inputs".
 //
-// The file names a file of a file converter's product without the
-// language of the converter's case, as Product writes it: via/parse/cells/A1
-// for the section via/parse/go/cells/A1 in Go's inputs file, and for
-// via/parse/rust/cells/A1 in Rust's. A case reads its own language's
-// product, so a reader resolves the name in the case's language, as
-// File.Resolve does, and two languages' cases that read the same lines
-// write the same inputs file.
+// The file names a section without the language of the hypercase that
+// wrote it, as Written writes it: a file of a file converter's product
+// without the language of the converter's case, via/parse/cells/A1 for the
+// section via/parse/go/cells/A1 in Go's inputs file, and for
+// via/parse/rust/cells/A1 in Rust's; and a section of a perturbation's
+// variant without the variant's language, perturbation/looped/in/sheet/A1
+// for perturbation/looped/go/in/sheet/A1 in Go's, and for
+// perturbation/looped/rust/in/sheet/A1 in Rust's. A case reads its own
+// language's product, and the hypercase that makes a perturbation's
+// variant runs its cases, so a reader resolves each name in the case's
+// language, as File.Resolve does, and two languages' cases that read the
+// same lines write the same inputs file.
 package revmap
 
 import (
@@ -101,24 +106,49 @@ const allLine = "all inputs"
 
 // Product returns how an inputs file names the file at p, a path in the
 // product of the file converter named converter, in the input in:
-// via/<converter>/<p>, after the input's prefix. It is the name of the
-// section that commits the file, via/<converter>/<lang>/<p>, less the
-// language, which is the language of the case that reads it.
+// via/<converter>/<p>, after the input's prefix as Written writes it. It
+// is the name of the section that commits the file, less the languages
+// Written leaves out.
 func Product(in archive.InputID, converter, p string) string {
-	return in.Prefix() + archive.Via + "/" + converter + "/" + p
+	return prefix(in) + archive.Via + "/" + converter + "/" + p
+}
+
+// Written returns how an inputs file names the section m: m's name, less
+// the language of a file converter's case, via/<converter>/<p> for
+// via/<converter>/<lang>/<p>, and less the language of a perturbation's
+// variant, perturbation/<name>/ for the prefix perturbation/<name>/<lang>/.
+// Each is the language of a case that reads the section.
+func Written(m archive.Member) string {
+	if m.Top() == archive.Via {
+		return Product(m.Input(), m.Test().Name(), m.Path())
+	}
+	_, rest := archive.SplitInput(m.String())
+	return prefix(m.Input()) + rest
+}
+
+// prefix returns how an inputs file writes the prefix of the input in's
+// sections: in's prefix, less the language of a perturbation's variant.
+func prefix(in archive.InputID) string {
+	if in.Kind() == archive.Perturbation {
+		return archive.Perturbation + "/" + in.Name() + "/"
+	}
+	return in.Prefix()
 }
 
 // Resolve returns the reverse map, of a file of a case of test, with each
-// name of a file of a product resolved to the name of the section that
-// commits it, in test's language: its path where it is a file of test's
-// own product, via/<test>/<p>, and each range's section that is
-// via/<converter>/<p> after an input's prefix, as Product writes them. Any
-// other name is left as it is, and so is one that isn't UTF-8, as no
-// section's name is. A name of a product the archive doesn't commit in
-// that language resolves to a section the archive doesn't have.
-func (f File) Resolve(test archive.TestID) File {
+// name the inputs file writes as Written does resolved to the name of the
+// section it names, in test's language: its path, where product reports
+// that test is a file converter and the path is a file of its product,
+// via/<test>/<p>; and each range's section, the language of a
+// perturbation's variant after perturbation/<name>/, and that of a file
+// converter's case after via/<converter>/ in an input. Any other name is
+// left as it is, and so is one that isn't UTF-8, as no section's name is.
+// A name of a section the archive doesn't commit in that language resolves
+// to a section the archive doesn't have, and so does a name an inputs file
+// wrote with the languages in it.
+func (f File) Resolve(test archive.TestID, product bool) File {
 	out := File{Path: f.Path, All: f.All}
-	if p, ok := strings.CutPrefix(f.Path, Product(archive.InputID{}, test.Name(), "")); ok && p != "" && utf8.ValidString(p) {
+	if p, ok := strings.CutPrefix(f.Path, Product(archive.InputID{}, test.Name(), "")); product && ok && p != "" && utf8.ValidString(p) {
 		out.Path = archive.InputID{}.Via(test, p).String()
 	}
 	for _, r := range f.Ranges {
@@ -129,18 +159,31 @@ func (f File) Resolve(test archive.TestID) File {
 }
 
 // section returns the name of the section that a range's section, as an
-// inputs file of a case of the language lang writes it, names: for a file
-// of a product, via/<converter>/<p> after an input's prefix, the section
-// via/<converter>/<lang>/<p> after it, and for any other name, the section
-// of that name.
+// inputs file of a case of the language lang writes it, names: lang after
+// perturbation/<name>/, and, after the input's prefix, lang after
+// via/<converter>/ where a path follows. Any other name is the section of
+// that name.
 func section(name, lang string) string {
-	in, rest := archive.SplitInput(name)
-	below, ok := strings.CutPrefix(rest, archive.Via+"/")
-	converter, p, _ := strings.Cut(below, "/")
-	if !ok || converter == "" || p == "" || !utf8.ValidString(name) {
+	if !utf8.ValidString(name) {
 		return name
 	}
-	return in.Via(archive.NewTestID(converter, lang), p).String()
+	pre, rest := "", name
+	switch top, r, _ := strings.Cut(name, "/"); top {
+	case archive.Variant:
+		if n, below, ok := strings.Cut(r, "/"); ok {
+			pre, rest = top+"/"+n+"/", below
+		}
+	case archive.Perturbation:
+		if n, below, ok := strings.Cut(r, "/"); ok && n != "" {
+			pre, rest = top+"/"+n+"/"+lang+"/", below
+		}
+	}
+	below, ok := strings.CutPrefix(rest, archive.Via+"/")
+	converter, p, _ := strings.Cut(below, "/")
+	if ok && converter != "" && p != "" {
+		rest = archive.Via + "/" + converter + "/" + lang + "/" + p
+	}
+	return pre + rest
 }
 
 // Canonical returns the reverse maps as Format writes them: the files by

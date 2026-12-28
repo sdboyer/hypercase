@@ -59,7 +59,7 @@ $ go test  # perturbations
         perturbation/upper/go/out/echo/go/inputs differs (-golden +got):
         + error.txt
           values.txt
-            perturbation/upper/go/in/do/out/values.txt
+            perturbation/upper/in/do/out/values.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         perturbation/upper/go/out/echo/go/outcome differs (-golden +got):
           passed

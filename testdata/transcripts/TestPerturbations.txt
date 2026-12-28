@@ -51,7 +51,7 @@ a1 six
 A1 SIX
 -- perturbation/upper/go/out/echo/go/inputs --
 values.txt
-  perturbation/upper/go/in/do/out/values.txt
+  perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/go/out/echo/go/outcome --
 passed
 -- perturbation/upper/go/out/echo/go/values.txt --
@@ -84,7 +84,7 @@ A1 -> A1: cycle
 -- perturbation/upper/go/out/echo/go/inputs --
 error.txt
 values.txt
-  perturbation/upper/go/in/do/out/values.txt
+  perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/go/out/echo/go/outcome --
 passed
 reads circular
@@ -109,7 +109,7 @@ the base states malformed, which looped neither gives nor keeps
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase/go/..json
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

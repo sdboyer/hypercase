@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 21,
+  "format": 22,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "testdata/hypercase/go/step11.json",
-      "format": 21,
+      "format": 22,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "testdata/hypercase/go/step11~cli.json",
-      "format": 21,
+      "format": 22,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "testdata/hypercase/go/step11~format.json",
-      "format": 21,
+      "format": 22,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -15959,7 +15959,7 @@
         },
         {
           "name": "perturbation/looped/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/calc/go/outcome",
@@ -15975,7 +15975,7 @@
         },
         {
           "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/format/go/outcome",
@@ -15983,7 +15983,7 @@
         },
         {
           "name": "perturbation/looped/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/parse/go/outcome",
@@ -15999,7 +15999,7 @@
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/outcome",
@@ -16039,7 +16039,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/inputs",
-          "data": "values.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/outcome",
@@ -16055,7 +16055,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/go/in/sheet/A2\n"
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
           "name": "perturbation/renamed/go/out/format/go/outcome",
@@ -16063,7 +16063,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -16075,7 +16075,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
-          "data": "order.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "order.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/order.txt",
@@ -16316,7 +16316,7 @@
         },
         {
           "name": "perturbation/looped/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/calc/go/outcome",
@@ -16332,7 +16332,7 @@
         },
         {
           "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/B1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "formulas.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/format/go/outcome",
@@ -16340,7 +16340,7 @@
         },
         {
           "name": "perturbation/looped/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/parse/go/outcome",
@@ -16356,7 +16356,7 @@
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/outcome",
@@ -16380,7 +16380,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n  perturbation/renamed/go/in/sheet/B2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n  perturbation/renamed/in/sheet/B2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/outcome",
@@ -16396,7 +16396,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n"
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
           "name": "perturbation/renamed/go/out/format/go/outcome",
@@ -16404,7 +16404,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n"
+          "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -16420,7 +16420,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n  perturbation/renamed/go/in/sheet/B2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n  perturbation/renamed/in/sheet/B2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/outcome",
@@ -16511,7 +16511,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/outcome",
@@ -16527,7 +16527,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/go/in/sheet/A2\n"
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
           "name": "perturbation/renamed/go/out/format/go/outcome",
@@ -16535,7 +16535,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/renamed/go/in/sheet/A2\n"
+          "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -16551,7 +16551,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/outcome",
@@ -16734,7 +16734,7 @@
         },
         {
           "name": "perturbation/looped/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/calc/go/outcome",
@@ -16750,7 +16750,7 @@
         },
         {
           "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/format/go/outcome",
@@ -16758,7 +16758,7 @@
         },
         {
           "name": "perturbation/looped/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "parsed.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/parse/go/outcome",
@@ -16774,7 +16774,7 @@
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/outcome",
@@ -16798,7 +16798,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/calc/go/outcome",
@@ -16822,7 +16822,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "error.txt\n  perturbation/renamed/go/in/sheet/A2:1-1\n"
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -17047,7 +17047,7 @@
         },
         {
           "name": "perturbation/looped/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/calc/go/outcome",
@@ -17063,7 +17063,7 @@
         },
         {
           "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/C1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "formulas.txt\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/format/go/outcome",
@@ -17071,7 +17071,7 @@
         },
         {
           "name": "perturbation/looped/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/parse/go/outcome",
@@ -17087,7 +17087,7 @@
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/outcome",
@@ -17123,7 +17123,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/inputs",
-          "data": "values.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/outcome",
@@ -17139,7 +17139,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/format/go/outcome",
@@ -17147,7 +17147,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -17159,7 +17159,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
-          "data": "order.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n  perturbation/renamed/go/in/sheet/C2\n"
+          "data": "order.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/order.txt",
@@ -17453,7 +17453,7 @@
         },
         {
           "name": "perturbation/looped/go/out/calc/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/calc/go/outcome",
@@ -17469,7 +17469,7 @@
         },
         {
           "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/format/go/outcome",
@@ -17477,7 +17477,7 @@
         },
         {
           "name": "perturbation/looped/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/go/in/sheet/A1\n"
+          "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
           "name": "perturbation/looped/go/out/parse/go/outcome",
@@ -17493,7 +17493,7 @@
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/inputs",
-          "data": "error.txt\n  perturbation/looped/go/in/sheet/A1:1-1\n"
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/outcome",
@@ -17525,7 +17525,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/inputs",
-          "data": "values.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n"
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
           "name": "perturbation/renamed/go/out/evaluate/go/outcome",
@@ -17541,7 +17541,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/go/in/sheet/A2\n"
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
           "name": "perturbation/renamed/go/out/format/go/outcome",
@@ -17549,7 +17549,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
-          "data": "parsed.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n"
+          "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
@@ -17561,7 +17561,7 @@
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
-          "data": "order.txt\n  perturbation/renamed/go/in/sheet/A2\n  perturbation/renamed/go/in/sheet/B2\n"
+          "data": "order.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/order.txt",

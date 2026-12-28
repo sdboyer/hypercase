@@ -1454,7 +1454,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
         None => vec![format!("{}in/", ur.prefix), "in/".to_owned()],
     };
     for f in &files {
-        let f = f.resolve(&rust_test(&ur.test));
+        let f = f.resolve(&rust_test(&ur.test), false); // only its ranges are read
         let path = String::from_utf8_lossy(&f.path).into_owned();
         for r in &f.ranges {
             let sec = String::from_utf8_lossy(&r.section).into_owned();

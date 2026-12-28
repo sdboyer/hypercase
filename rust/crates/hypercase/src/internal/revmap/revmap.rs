@@ -6,7 +6,7 @@ use std::fmt;
 
 use jenny::quote::{quote_bytes, unquote_char};
 
-use crate::archive::{InputId, TestId, VIA, split_input};
+use crate::archive::{InputId, InputKind, Member, PERTURBATION, TestId, VARIANT, VIA, split_input};
 use crate::internal::utf8;
 
 /// The inputs file's name in its case's test's directory, as in
@@ -79,24 +79,28 @@ impl File {
         self.ranges.iter().map(Range::to_string).collect()
     }
 
-    /// The reverse map, of a file of a case of `test`, with each name of a
-    /// file of a product resolved to the name of the section that commits
-    /// it, in `test`'s language: its path where it is a file of `test`'s
-    /// own product, `via/<test>/<p>`, and each range's section that is
-    /// `via/<converter>/<p>` after an input's prefix, as [`product`] writes
-    /// them. Any other name is left as it is, and so is one that isn't
-    /// UTF-8, as no section's name is. A name of a product the archive
-    /// doesn't commit in that language resolves to a section the archive
-    /// doesn't have. Go: File.Resolve.
-    pub fn resolve(&self, test: &TestId) -> File {
+    /// The reverse map, of a file of a case of `test`, with each name the
+    /// inputs file writes as [`written`] does resolved to the name of the
+    /// section it names, in `test`'s language: its path, where `product`
+    /// says that `test` is a file converter and the path is a file of its
+    /// product, `via/<test>/<p>`; and each range's section, the language of
+    /// a perturbation's variant after `perturbation/<name>/`, and that of a
+    /// file converter's case after `via/<converter>/` in an input. Any
+    /// other name is left as it is, and so is one that isn't UTF-8, as no
+    /// section's name is. A name of a section the archive doesn't commit in
+    /// that language resolves to a section the archive doesn't have, and so
+    /// does a name an inputs file wrote with the languages in it. Go:
+    /// File.Resolve.
+    pub fn resolve(&self, test: &TestId, product: bool) -> File {
         let mut out = File {
             path: self.path.clone(),
             all: self.all,
             ranges: Vec::new(),
         };
-        let own = product(&InputId::BASE, test.name(), "");
+        let own = self::product(&InputId::BASE, test.name(), "");
         if let Some(p) = std::str::from_utf8(&self.path)
             .ok()
+            .filter(|_| product)
             .and_then(|s| s.strip_prefix(own.as_str()))
             .filter(|p| !p.is_empty())
         {
@@ -114,35 +118,68 @@ impl File {
 
 /// How an inputs file names the file at `p`, a path in the product of the
 /// file converter named `converter`, in the input `input`:
-/// `via/<converter>/<p>`, after the input's prefix. It is the name of the
-/// section that commits the file, `via/<converter>/<lang>/<p>`, less the
-/// language, which is the language of the case that reads it. Go: Product.
+/// `via/<converter>/<p>`, after the input's prefix as [`written`] writes
+/// it. It is the name of the section that commits the file, less the
+/// languages [`written`] leaves out. Go: Product.
 pub fn product(input: &InputId, converter: &str, p: &str) -> String {
-    format!("{}{VIA}/{converter}/{p}", input.prefix())
+    format!("{}{VIA}/{converter}/{p}", prefix(input))
+}
+
+/// How an inputs file names the section `m`: `m`'s name, less the language
+/// of a file converter's case, `via/<converter>/<p>` for
+/// `via/<converter>/<lang>/<p>`, and less the language of a perturbation's
+/// variant, `perturbation/<name>/` for the prefix
+/// `perturbation/<name>/<lang>/`. Each is the language of a case that reads
+/// the section. Go: Written.
+pub fn written(m: &Member) -> String {
+    if m.top() == VIA {
+        return product(m.input(), m.test().name(), m.path());
+    }
+    let name = m.to_string();
+    let (_, rest) = split_input(&name);
+    format!("{}{rest}", prefix(m.input()))
+}
+
+/// How an inputs file writes the prefix of the input `input`'s sections:
+/// its prefix, less the language of a perturbation's variant. Go: prefix.
+fn prefix(input: &InputId) -> String {
+    if input.kind() == Some(InputKind::Perturbation) {
+        return format!("{PERTURBATION}/{}/", input.name());
+    }
+    input.prefix()
 }
 
 /// The name of the section that a range's section, as an inputs file of a
-/// case of the language `lang` writes it, names: for a file of a product,
-/// `via/<converter>/<p>` after an input's prefix, the section
-/// `via/<converter>/<lang>/<p>` after it, and for any other name, the
-/// section of that name. Go: section.
+/// case of the language `lang` writes it, names: `lang` after
+/// `perturbation/<name>/`, and, after the input's prefix, `lang` after
+/// `via/<converter>/` where a path follows. Any other name is the section
+/// of that name. Go: section.
 fn section(name: &[u8], lang: &str) -> Vec<u8> {
     let Ok(s) = std::str::from_utf8(name) else {
         return name.to_vec();
     };
-    let (input, rest) = split_input(s);
-    let Some((converter, p)) = rest
+    let (mut pre, mut rest) = (String::new(), s);
+    if let Some((top, r)) = s.split_once('/') {
+        if top == VARIANT {
+            if let Some((n, below)) = r.split_once('/') {
+                (pre, rest) = (format!("{top}/{n}/"), below);
+            }
+        } else if top == PERTURBATION {
+            if let Some((n, below)) = r.split_once('/').filter(|(n, _)| !n.is_empty()) {
+                (pre, rest) = (format!("{top}/{n}/{lang}/"), below);
+            }
+        }
+    }
+    let rest = match rest
         .strip_prefix(VIA)
         .and_then(|r| r.strip_prefix('/'))
         .and_then(|below| below.split_once('/'))
         .filter(|(converter, p)| !converter.is_empty() && !p.is_empty())
-    else {
-        return name.to_vec();
+    {
+        Some((converter, p)) => format!("{VIA}/{converter}/{lang}/{p}"),
+        None => rest.to_owned(),
     };
-    input
-        .via(&TestId::new(converter, lang), p)
-        .to_string()
-        .into_bytes()
+    format!("{pre}{rest}").into_bytes()
 }
 
 /// The reverse maps as [`format`](fn@format) writes them: the files by path,

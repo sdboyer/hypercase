@@ -27,9 +27,9 @@ import (
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// Format is the version of what a registry holds. It changes on any change
-// to that.
-const Format = 21
+// Format is the version of what a registry holds and of what an update
+// writes in an archive. It changes on any change to either.
+const Format = 22
 
 // PathOf returns the path of the registry of the package in pkg, of the
 // language lang, a slash path from the repository's top:

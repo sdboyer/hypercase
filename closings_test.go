@@ -2140,7 +2140,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 		dirs = []string{inputAt(ur.Prefix).ViaDir(goTest(ur.Path[0]))}
 	}
 	for _, f := range files {
-		f = f.Resolve(goTest(ur.Test))
+		f = f.Resolve(goTest(ur.Test), false) // only its ranges are read
 		for _, r := range f.Ranges {
 			var p string
 			ok := false

@@ -302,6 +302,10 @@ fn test_suite_refusals() {
             "bad-pattern-path",
             r#"hypercase: the suite echo declares an output with the pattern "../values.txt", which is not a pattern"#,
         ),
+        (
+            "via-pattern",
+            r#"hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file converter's product. Declare the output outside via/."#,
+        ),
         ("bad-dir", "hypercase: the name breaks the naming rule"),
         (
             "two-roots",

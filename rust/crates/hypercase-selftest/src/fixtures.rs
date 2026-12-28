@@ -1018,6 +1018,16 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             )],
         ]
     }),
+    ("via-pattern", || {
+        register![
+            project(),
+            script_type(),
+            own![with_outputs(
+                echo(),
+                vec![do_output("via/echo/values.txt", "The values.")]
+            )],
+        ]
+    }),
     ("bad-dir", || {
         register![
             project(),

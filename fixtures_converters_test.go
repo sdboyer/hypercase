@@ -440,6 +440,13 @@ var converterRegistrations = map[string]func(){
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "stdout.txt", Description: "What it prints.", Inputs: decl.AllInputs})
 		hypercase.Register(project, scriptType, own(l))
 	},
+	// converter-via declares an output under via/import/, where an inputs
+	// file names import's product files.
+	"converter-via": func() {
+		l := importConverter
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "via/import/parse/*", Description: "What parse does, again.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, exportType, own(l))
+	},
 	"converter-txt": func() {
 		l := parse
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*.txt", Description: "Its renderings.", Inputs: decl.AllInputs})

@@ -179,7 +179,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
         + via/import/evaluate/probe
         +   in/import/out/evaluate/probe
           via/import/quote/A1
@@ -471,7 +471,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
         + via/import/evaluate/probe-panic
         +   in/import/out/evaluate/probe-panic
           via/import/quote/A1
@@ -766,7 +766,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
         + via/import/evaluate/probe
         +   in/import/out/evaluate/probe
           via/import/quote/A1
@@ -1052,7 +1052,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
         + via/import/evaluate/probe
         +   in/import/out/evaluate/probe
           via/import/quote/A1
@@ -1771,7 +1771,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
         + via/import/evaluate/probe
         +   in/import/out/evaluate/probe
           via/import/quote/A1

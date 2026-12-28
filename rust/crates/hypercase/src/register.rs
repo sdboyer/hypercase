@@ -6,7 +6,7 @@ use std::rc::Rc;
 use jenny::fs::valid_path;
 use jenny::quote::quote;
 
-use crate::archive::{PARAMS_TREE, reserved_for, valid_corpus_dir, valid_test_name};
+use crate::archive::{PARAMS_TREE, VIA, reserved_for, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
@@ -687,6 +687,15 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
         {
             refuse(&format!(
                 "the {kind} {name} declares an output with the pattern {}, which is not a pattern of slash paths under out/{name}/ in the syntax of path.Match. Fix the pattern.",
+                quote(&o.pattern)
+            ));
+        }
+        if o.pattern
+            .strip_prefix(VIA)
+            .is_some_and(|rest| rest.starts_with('/'))
+        {
+            refuse(&format!(
+                "the {kind} {name} declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
                 quote(&o.pattern)
             ));
         }

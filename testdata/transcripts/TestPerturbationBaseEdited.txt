@@ -34,7 +34,7 @@ $ go test  # trim
         echo: Does what the input's do/ tree says.
         perturbation/trim/go/out/echo/go/inputs differs (-golden +got):
           k.txt
-            perturbation/trim/go/in/do/out/k.txt
+            perturbation/trim/in/do/out/k.txt
         + v.txt
         +   in/do/out/v.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -152,7 +152,7 @@ $ go test  # perturbations
         perturbation/upper/go/out/echo/go/inputs differs (-golden +got):
         + error.txt
           v.txt
-            perturbation/upper/go/in/do/out/v.txt
+            perturbation/upper/in/do/out/v.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         perturbation/upper/go/out/echo/go/outcome differs (-golden +got):
           passed

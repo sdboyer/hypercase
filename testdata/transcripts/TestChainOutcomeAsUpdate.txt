@@ -679,7 +679,7 @@ $ go test  # chain
         + via/import/evaluate/fatal
         +   in/import/out/evaluate/fatal
           via/import/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
           via/import/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         perturbation/louder/go/via/import/go/evaluate/fatal has no golden.

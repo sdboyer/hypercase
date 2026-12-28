@@ -20,8 +20,8 @@ disappeared
 bytes changed
   csv/wrapped calc/rust: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/sheet/B1:2-2
-      + via/import/sheet/A1:2-2
+      - via/import/rust/sheet/B1:2-2
+      + via/import/rust/sheet/A1:2-2
   csv/wrapped import/rust: passed
     via/import/rust/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
@@ -31,8 +31,8 @@ bytes changed
       + in/csv/wrapped.csv:2-3
   csv/wrapped parse/rust: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/sheet/B1:2-2
-      + via/import/sheet/A1:2-2
+      - via/import/rust/sheet/B1:2-2
+      + via/import/rust/sheet/A1:2-2
   sheet/notes calc/rust: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes parse/rust: passed; codes S101; reads malformed

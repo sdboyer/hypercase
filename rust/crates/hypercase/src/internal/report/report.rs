@@ -634,8 +634,11 @@ pub(super) fn changes(
         let left_out = a.left_out.contains(k) || b.left_out.contains(k);
         ch.files = file_changes([a, b], k, !left_out);
         once_diffs(&mut ch.files);
+        // An inputs file maps a product's files by revmap::product's
+        // names, which resolve as products only at a revision that
+        // declares the converter a file converter.
         let product = if left_out {
-            InputId::BASE.via_dir(&k.test)
+            revmap::product(&InputId::BASE, k.test.name(), "")
         } else {
             String::new()
         };
@@ -744,8 +747,8 @@ fn changed_files(
         };
         if da.is_some() && db.is_some() {
             fc.ranges = range_changes(
-                super::load::case_written_of(ca, &fc.path),
-                super::load::case_written_of(cb, &fc.path),
+                super::load::case_map_of(ca, &fc.path),
+                super::load::case_map_of(cb, &fc.path),
             );
         }
         fc.how = match (da, db) {

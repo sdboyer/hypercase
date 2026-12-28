@@ -46,7 +46,7 @@ A2: B2 doesn't exist
   sheet/A2:1: =B2+1
 -- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/calc/go/outcome --
 passed
 codes S202
@@ -57,7 +57,7 @@ stopped resolve
 A2 =B2 + 1
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --
@@ -68,7 +68,7 @@ A2: B2 doesn't exist
   sheet/A2:1: =B2+1
 -- perturbation/renamed/go/out/resolve/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 codes S202

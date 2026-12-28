@@ -508,9 +508,12 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		leftOut := a.leftOut[k] || b.leftOut[k]
 		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
 		onceDiffs(ch.Files)
+		// An inputs file maps a product's files by revmap.Product's
+		// names, which resolve as products only at a revision that
+		// declares the converter a file converter.
 		var product string
 		if leftOut {
-			product = archive.InputID{}.ViaDir(k.test)
+			product = revmap.Product(archive.InputID{}, k.test.Name(), "")
 		}
 		var ia, ib *inputsFile
 		if ca != nil {
@@ -600,7 +603,7 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 		db, inB := fb[p]
 		fc := FileChange{Path: prefix + p, Product: prefix != ""}
 		if inA && inB {
-			fc.Ranges = rangeChanges(ca.writtenOf(fc.Path), cb.writtenOf(fc.Path))
+			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
 		}
 		switch {
 		case !inA:

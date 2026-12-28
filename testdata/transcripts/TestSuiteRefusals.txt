@@ -6,6 +6,10 @@ $ go test  # bad-pattern-path
 panic: hypercase: the suite echo declares an output with the pattern "../values.txt", which is not a pattern of slash paths under out/echo/ in the syntax of path.Match. Fix the pattern.
 [stack]
 [exit 2]
+$ go test  # via-pattern
+panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file converter's product. Declare the output outside via/.
+[stack]
+[exit 2]
 $ go test  # corpus-set
 panic: hypercase: the suite echo consumes hypercase_test.Script and names the Corpus "script". Only a suite over the raw input view, fs.FS, names a Corpus: the type a suite consumes says which archives it runs over. Remove Corpus.
 [stack]

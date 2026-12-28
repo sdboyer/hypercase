@@ -742,6 +742,10 @@ fn test_converter_refusals() {
                 "hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
             ),
             (
+                "converter-via",
+                r#"hypercase: the converter import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/."#,
+            ),
+            (
                 "converter-bad-name",
                 "hypercase: the name breaks the naming rule",
             ),

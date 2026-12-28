@@ -3,8 +3,10 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use super::{File, Range, canonical, format, parse, plain, product};
-use crate::archive::{InputId, TestId, holds, holds_name};
+use std::collections::BTreeMap;
+
+use super::{File, Range, canonical, format, parse, plain, product, written};
+use crate::archive::{DELETE, InputId, InputKind, Member, TestId, holds, holds_name};
 
 fn file(path: &str) -> File {
     File {
@@ -464,32 +466,37 @@ fn test_plain_names() {
 }
 
 /// An inputs file names a file of a file converter's product as
-/// [`product`] writes it, without the language, so a case of every
-/// language writes the same name, and [`File::resolve`] gives back, in the
-/// case's language, the section that commits the file: its path for a file
-/// of the case's own product, and each range's section for a file of any
-/// converter's product, in any input. Generated over the base, a
-/// hand-written variant and two languages' variants of a perturbation, two
-/// converters and the case's test, nested paths and a path with a space, in
-/// two languages, and checked against archive's names of the sections. Go:
-/// TestProductResolve.
+/// [`product`] writes it, without the language of the converter's case or
+/// of a perturbation's variant, so a case of every language writes the same
+/// name, and [`File::resolve`] gives back, in the case's language, the
+/// section that commits the file: its path for a file of the case's own
+/// product, where the case's test is a file converter, and each range's
+/// section for a file of any converter's product, in any input. Generated
+/// over the base, a hand-written variant and a perturbation's variant, made
+/// by the case's language, as every perturbation's variant a case reads is,
+/// two converters and the case's test, nested paths and a path with a
+/// space, in two languages, and checked against archive's names of the
+/// sections. Go: TestProductResolve.
 #[test]
 fn test_product_resolve() {
-    let inputs = [
-        InputId::BASE,
-        InputId::variant("cycle"),
-        InputId::perturbation("looped", "go"),
-        InputId::perturbation("looped", "rust"),
-    ];
     let mut n = 0;
     for lang in ["go", "rust"] {
         let test = TestId::new("parse", lang);
-        for input in &inputs {
+        for input in &[
+            InputId::BASE,
+            InputId::variant("cycle"),
+            InputId::perturbation("looped", lang),
+        ] {
             for converter in ["parse", "import", "import-csv"] {
                 for p in ["cells/A1", "sheet/sub/B1", "tables/a b.csv"] {
                     n += 1;
                     let name = product(input, converter, p);
-                    let want = format!("{}via/{converter}/{p}", input.prefix());
+                    let pre = match input.kind() {
+                        None => "",
+                        Some(InputKind::Variant) => "variant/cycle/",
+                        Some(InputKind::Perturbation) => "perturbation/looped/",
+                    };
+                    let want = format!("{pre}via/{converter}/{p}");
                     assert_eq!(name, want, "product({input}, {converter:?}, {p:?})");
                     assert!(
                         plain(name.as_bytes()),
@@ -498,13 +505,15 @@ fn test_product_resolve() {
                     let section = input.via(&TestId::new(converter, lang), p).to_string();
                     let f = ranges("parsed.txt", &[lines(&name, 1, 2), whole(&name)]);
                     let want = ranges("parsed.txt", &[lines(&section, 1, 2), whole(&section)]);
-                    assert_eq!(
-                        f.resolve(&test),
-                        want,
-                        "{name:?}, in a case of {}/{}",
-                        test.name(),
-                        test.lang()
-                    );
+                    for product in [true, false] {
+                        assert_eq!(
+                            f.resolve(&test, product),
+                            want,
+                            "{name:?}, in a case of {}/{}",
+                            test.name(),
+                            test.lang()
+                        );
+                    }
                 }
             }
         }
@@ -512,7 +521,7 @@ fn test_product_resolve() {
             let f = all(&product(&InputId::BASE, test.name(), p));
             let want = all(&InputId::BASE.via(&test, p).to_string());
             assert_eq!(
-                f.resolve(&test),
+                f.resolve(&test, true),
                 want,
                 "a file of {}/{}'s product",
                 test.name(),
@@ -520,15 +529,97 @@ fn test_product_resolve() {
             );
         }
     }
-    assert_eq!(n, 2 * 4 * 3 * 3, "the grid's names");
+    assert_eq!(n, 2 * 3 * 3 * 3, "the grid's names");
+}
+
+/// [`written`] names each section of a case's input view, and of a
+/// product, as an inputs file writes it: without the language of a file
+/// converter's case or of a perturbation's variant. [`File::resolve`], in a
+/// case of the language those name, gives back the section's name, and an
+/// origin's name, as [`written`] writes it, of a range is the same in every
+/// language. Generated over the base, a hand-written variant and a
+/// perturbation's variant, an in/ file, a file of two converters' products
+/// and the variant's other sections, in two languages. Go: TestWritten.
+#[test]
+fn test_written() {
+    let mut n = 0;
+    // section, its language replaced by L → its name as written writes it
+    let mut names: BTreeMap<String, String> = BTreeMap::new();
+    for lang in ["go", "rust"] {
+        let test = TestId::new("parse", lang);
+        for input in [
+            InputId::BASE,
+            InputId::variant("cycle"),
+            InputId::perturbation("looped", lang),
+        ] {
+            let mut members = vec![
+                input.r#in("sheet/A1"),
+                input.r#in("sheet/sub/a b"),
+                input.via(&TestId::new("parse", lang), "cells/A1"),
+                input.via(&TestId::new("import", lang), "sheet/A1"),
+            ];
+            if !input.is_base() {
+                members.push(input.section(DELETE));
+            }
+            for m in &members {
+                n += 1;
+                let name = written(m);
+                assert!(
+                    !name.contains(&format!("/{lang}/")),
+                    "written({m}) = {name:?}, which names the language"
+                );
+                let f = ranges("parsed.txt", &[lines(&name, 1, 1)]);
+                assert_eq!(
+                    f.resolve(&test, false).ranges[0].section,
+                    m.to_string().as_bytes(),
+                    "written({m}) = {name:?}, which resolve, in a case of {}/{}, takes elsewhere",
+                    test.name(),
+                    test.lang()
+                );
+                let key = m.to_string().replace(&format!("/{lang}/"), "/L/");
+                if let Some(w) = names.get(&key) {
+                    assert_eq!(
+                        &name, w,
+                        "written({m}), where the other language's is {w:?}"
+                    );
+                }
+                names.insert(key, name);
+            }
+        }
+    }
+    assert_eq!(n, 2 * (4 + 5 + 5), "the grid's members");
+    let cases: [(Member, &str); 5] = [
+        (InputId::BASE.r#in("sheet/A1"), "in/sheet/A1"),
+        (
+            InputId::perturbation("looped", "go").r#in("sheet/A1"),
+            "perturbation/looped/in/sheet/A1",
+        ),
+        (
+            InputId::perturbation("looped", "rust").via(&TestId::new("parse", "rust"), "cells/A1"),
+            "perturbation/looped/via/parse/cells/A1",
+        ),
+        (
+            InputId::variant("cycle").via(&TestId::new("import", "go"), "sheet/A1"),
+            "variant/cycle/via/import/sheet/A1",
+        ),
+        (
+            InputId::perturbation("looped", "go").section(DELETE),
+            "perturbation/looped/delete",
+        ),
+    ];
+    for (m, want) in cases {
+        assert_eq!(written(&m), want, "written({m})");
+    }
 }
 
 /// [`File::resolve`] leaves every other name as it is: a path that is an
 /// output's, or a file of another converter's product, which no case maps,
-/// or a converter's with no path below it; and a range's section that is
-/// an input's, in any input, or a via/ name with no converter or no path
-/// below it, which names no section. A name that isn't UTF-8, as no
-/// section's name is, stays as it is too. Go: TestResolveLeaves.
+/// or a converter's with no path below it, and every path where the case's
+/// test is no file converter, whose outputs aren't its product; and a
+/// range's section that is an input's, in the base or a hand-written
+/// variant, or a via/ name with no converter or no path below it, which
+/// names no section. A name that isn't UTF-8, as no section's name is,
+/// stays as it is too. Go: TestResolveLeaves.
 #[test]
 fn test_resolve_leaves() {
     let test = TestId::new("parse", "go");
@@ -547,24 +638,33 @@ fn test_resolve_leaves() {
             ..File::default()
         };
         assert_eq!(
-            f.resolve(&test).path,
+            f.resolve(&test, true).path,
             p,
             "resolve takes the path {:?}, want it as it is",
             String::from_utf8_lossy(p)
         );
     }
+    for p in ["via/parse/cells/A1", "via/parse/x", "values.txt"] {
+        assert_eq!(
+            file(p).resolve(&test, false).path,
+            p.as_bytes(),
+            "resolve, in a case of no file converter, takes the path {p:?}, want it as it is"
+        );
+    }
     for s in [
         &b"in/sheet/A1"[..],
         b"variant/cycle/in/sheet/A1",
-        b"perturbation/looped/go/in/sheet/A1",
         b"via",
         b"via/parse",
         b"via/parse/",
         b"via//cells/A1",
         b"variant/cycle/via/parse",
-        b"perturbation/looped/go/via",
+        b"variant/cycle",
+        b"perturbation/looped",
+        b"perturbation//in/sheet/A1",
         b"in/via/parse/cells/A1",
         b"via/parse/cells/\xff",
+        b"perturbation/looped/in/\xff",
     ] {
         let f = File {
             path: b"v".to_vec(),
@@ -575,10 +675,51 @@ fn test_resolve_leaves() {
             ..File::default()
         };
         assert_eq!(
-            f.resolve(&test).ranges[0].section,
+            f.resolve(&test, true).ranges[0].section,
             s,
             "resolve takes the section {:?}, want it as it is",
             String::from_utf8_lossy(s)
         );
     }
+}
+
+/// A name an inputs file wrote with a language in it, as one did before
+/// registry format 22, resolves to a name no section has, its language
+/// given twice, so a reader finds no such section. Go:
+/// TestResolveWithLanguage.
+#[test]
+fn test_resolve_with_language() {
+    let test = TestId::new("parse", "go");
+    for (written, want) in [
+        ("via/import/go/sheet/A1", "via/import/go/go/sheet/A1"),
+        (
+            "variant/cycle/via/import/go/sheet/A1",
+            "variant/cycle/via/import/go/go/sheet/A1",
+        ),
+        (
+            "perturbation/looped/go/in/sheet/A1",
+            "perturbation/looped/go/go/in/sheet/A1",
+        ),
+        (
+            "perturbation/looped/go/via/import/go/sheet/A1",
+            "perturbation/looped/go/go/via/import/go/sheet/A1",
+        ),
+        (
+            "perturbation/looped/via/import/go/sheet/A1",
+            "perturbation/looped/go/via/import/go/go/sheet/A1",
+        ),
+    ] {
+        let f = ranges("v", &[whole(written)]);
+        assert_eq!(
+            f.resolve(&test, true).ranges[0].section,
+            want.as_bytes(),
+            "resolve takes the section {written:?}"
+        );
+    }
+    let f = file("via/parse/go/cells/A1");
+    assert_eq!(
+        f.resolve(&test, true).path,
+        b"via/parse/go/go/cells/A1",
+        "resolve takes the path via/parse/go/cells/A1"
+    );
 }

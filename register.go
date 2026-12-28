@@ -401,6 +401,9 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 		if _, err := path.Match(o.Pattern, ""); err != nil || !fs.ValidPath(o.Pattern) || o.Pattern == "." {
 			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, which is not a pattern of slash paths under out/%s/ in the syntax of path.Match. Fix the pattern.", kind, name, o.Pattern, name))
 		}
+		if strings.HasPrefix(o.Pattern, archive.Via+"/") {
+			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, under via/, where an inputs file names a file converter's product. Declare the output outside via/.", kind, name, o.Pattern))
+		}
 	}
 }
 

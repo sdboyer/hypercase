@@ -2996,6 +2996,35 @@ func TestBuiltInCrossCheck(t *testing.T) {
 	}
 }
 
+// TestBuiltInCrossCheckPerturbationRanges: over the toy's step 11 in both
+// languages, as one corpus, whose tests past parse map ranges, the
+// built-in cross-check of every test agrees on every input. A case of a
+// perturbation's variant runs on its own language's variant, and maps its
+// ranges into the variant's own inputs, as
+// perturbation/looped/go/in/sheet/A1 in Go's and
+// perturbation/looped/rust/in/sheet/A1 in Rust's; each language's inputs
+// file names the section without the variant's language,
+// perturbation/looped/in/sheet/A1, so the two write the same file.
+func TestBuiltInCrossCheckPerturbationRanges(t *testing.T) {
+	t.Parallel()
+	g := langsToyAt(t, "step11", "step11/rust")
+	page, _ := serveAt(t, g, "step11", "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(page)
+	want := map[string][]string{
+		"import":   {"cross-check import built in = 6"},
+		"parse":    {"cross-check parse built in = 30"},
+		"calc":     {"cross-check calc built in = 30"},
+		"resolve":  {"cross-check resolve built in = 34"},
+		"format":   {"cross-check format built in = 34"},
+		"evaluate": {"cross-check evaluate built in = 34"},
+	}
+	if got := x.lines(); !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("the cross-checks under each test's name are\n%q\nwant\n%q", got, want)
+	}
+}
+
 // TestBuiltInCrossCheckVariants: a built-in cross-check relates each
 // language's test's case of the variant its own language's perturbation of
 // one name makes, which is in a row of its own: with prices's variants

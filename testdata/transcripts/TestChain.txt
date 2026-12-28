@@ -227,7 +227,7 @@ B1 6
 =A1*2
 -- perturbation/louder/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/louder/go/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
 -- perturbation/louder/go/out/evaluate/go/outcome --
 passed
 -- perturbation/louder/go/out/evaluate/go/values.txt --
@@ -235,7 +235,7 @@ A1 3
 B1 6
 -- perturbation/louder/go/out/import/go/inputs --
 via/import/evaluate/out/values.txt
-  perturbation/louder/go/in/import/out/evaluate/out/values.txt
+  perturbation/louder/in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
@@ -249,9 +249,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- perturbation/louder/go/out/list/go/inputs --
 files.txt
-  perturbation/louder/go/via/import/evaluate/out/values.txt
-  perturbation/louder/go/via/import/quote/A1
-  perturbation/louder/go/via/import/quote/B1
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
 -- perturbation/louder/go/out/list/go/outcome --
 passed
 -- perturbation/louder/go/out/parse/go/inputs --
@@ -332,7 +332,7 @@ passed
 the export makes no output of evaluate
 $ cat testdata/hypercase/go/..json
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

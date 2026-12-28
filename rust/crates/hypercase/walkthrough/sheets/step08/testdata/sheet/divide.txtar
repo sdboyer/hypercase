@@ -47,7 +47,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/calc/rust/outcome --
 passed
 codes S201
@@ -58,7 +58,7 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/format/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/inputs --
@@ -69,7 +69,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/resolve/rust/outcome --
 passed
 codes S201
@@ -98,9 +98,9 @@ A2: divides by zero
 #DIV/0!,1,0
 -- perturbation/renamed/rust/out/evaluate/rust/inputs --
 values.txt
-  perturbation/renamed/rust/in/sheet/A2
-  perturbation/renamed/rust/in/sheet/B2
-  perturbation/renamed/rust/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/rust/out/evaluate/rust/outcome --
 passed div-zero
 -- perturbation/renamed/rust/out/evaluate/rust/values.txt --
@@ -111,7 +111,7 @@ C2 0
 A2 =B2 / C2
 -- perturbation/renamed/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/renamed/rust/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/rust/out/format/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/inputs --

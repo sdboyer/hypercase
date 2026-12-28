@@ -253,6 +253,22 @@ fn suites() {
             },
         );
     }
+    refused(
+        "the suite s declares an output with the pattern \"via/s/x\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        || {
+            let mut s = suite::<Sheet>("s");
+            s.outputs = vec![output("via/s/x", Some(Inputs::All))];
+            vec![s.into()]
+        },
+    );
+    refused(
+        "the converter layout declares an output with the pattern \"via/layout/grid/*\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        || {
+            let mut l = file_converter("layout");
+            l.outputs = vec![output("via/layout/grid/*", Some(Inputs::All))];
+            vec![own([l.into()]).into()]
+        },
+    );
 }
 
 #[test]

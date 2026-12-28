@@ -172,15 +172,15 @@ pub(crate) struct Origin {
 
 impl Origin {
     /// The section that commits the view's file `p`, as a range of an
-    /// inputs file names it: a file of a product without the language, as
-    /// [`revmap::product`] writes it.
+    /// inputs file names it, as [`revmap::written`] writes it: without the
+    /// language of a perturbation's variant or of a converter's case.
     pub(crate) fn section(&self, p: &str) -> String {
         if self.own.contains(p) {
-            return self.over.r#in(p).to_string();
+            return revmap::written(&self.over.r#in(p));
         }
         match &self.converter {
             Some(l) => revmap::product(&self.files, l, p),
-            None => self.files.r#in(p).to_string(),
+            None => revmap::written(&self.files.r#in(p)),
         }
     }
 }

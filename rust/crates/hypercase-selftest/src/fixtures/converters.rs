@@ -37,6 +37,7 @@ use hypercase::{
 };
 use jenny::fs::Fs;
 
+use super::chain::{export_type, import_converter};
 use super::inputs::maps_nothing;
 use super::outcomes::paths_check;
 use super::{
@@ -792,6 +793,17 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             inputs: Some(Inputs::All),
         });
         register![project(), script_type(), own![l]]
+    }),
+    // converter-via declares an output under via/import/, where an inputs
+    // file names import's product files.
+    ("converter-via", || {
+        let mut l = import_converter();
+        l.outputs.push(Output {
+            pattern: "via/import/parse/*".to_owned(),
+            description: "What parse does, again.".to_owned(),
+            inputs: Some(Inputs::All),
+        });
+        register![project(), script_type(), export_type(), own![l]]
     }),
     ("converter-txt", || {
         let mut l = parse();
