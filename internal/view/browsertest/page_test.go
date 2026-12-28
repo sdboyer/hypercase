@@ -4480,10 +4480,17 @@ func TestSplitEntryGutter(t *testing.T) {
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-	check("go, rust and zig", lines(ctx, x), []string{"go", "rust", "zig"}, 40)
-	if h := header(ctx); h["go"] >= 40 || h["go"] == h["rust"] {
-		t.Errorf("parse's header has its languages' chips %v wide, want each its name's width, under 40px", h)
+	h := header(ctx)
+	if h["go"] >= 40 || h["go"] == h["rust"] {
+		t.Errorf("parse's header has its languages' chips %v wide, want each its name's width, go's under 40px", h)
 	}
+	// How wide a name is depends on the browser's fonts, so the gutter's
+	// width comes from the header's chips, as wide as their names.
+	width := 40.0
+	for _, l := range []string{"go", "rust", "zig"} {
+		width = max(width, math.Ceil(h[l]))
+	}
+	check("go, rust and zig", lines(ctx, x), []string{"go", "rust", "zig"}, width)
 	// zig's line, narrowed, wraps its words right of the rule.
 	wrap := eval[[]float64](t, ctx, `(() => {
 		const s = [...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === 'zig');
@@ -4504,7 +4511,7 @@ func TestSplitEntryGutter(t *testing.T) {
 	withUnwrittenAs(t, g, long)
 	page, _ = serveAt(t, g, langsAt, "")
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-	h := header(ctx)
+	h = header(ctx)
 	if h[long] <= 40 {
 		t.Fatalf("parse's header has %s's chip %gpx wide, and the test needs one wider than 40px", long, h[long])
 	}
