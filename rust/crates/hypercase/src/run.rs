@@ -2290,6 +2290,12 @@ fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
     ran
 }
 
+/// Whether a call of [`catching`] is running on the thread, so that a
+/// panic now prints nothing. Go has none: recover prints nothing anyway.
+pub(crate) fn catching_now() -> bool {
+    IN_CALL.with(Cell::get) > 0
+}
+
 /// Runs `f`, catching a panic, whose value and backtrace it records. Go:
 /// call.
 pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
@@ -2389,7 +2395,7 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
 }
 
 /// A panic's value, as Go's %v gives a recovered value.
-fn panic_text(payload: &(dyn Any + Send)) -> String {
+pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
     if let Some(s) = payload.downcast_ref::<&str>() {
         return (*s).to_owned();
     }

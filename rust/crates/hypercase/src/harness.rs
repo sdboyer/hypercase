@@ -18,10 +18,11 @@
 //! A plan of concurrent inputs runs the archives of each corpus at once
 //! instead, each on a thread of its own: once the run reaches a corpus's
 //! first archive, threads run the corpus's archives, each its archive's work
-//! and cases in order, and record what each step reported. Each test, and
-//! the work around it, then gives the run what its step reported, in the
-//! order a plan of one archive at a time runs them, so the run reports the
-//! same messages and results in the same order.
+//! and cases in order, and record what each step reported, and what a panic
+//! that nothing caught would have printed. Each test, and the work around
+//! it, then gives the run what its step reported, in the order a plan of one
+//! archive at a time runs them, so the run reports the same messages and
+//! results in the same order, and prints each panic where that plan does.
 //!
 //! A node reports through its handle, a [`CaseRun`] for a case and a
 //! [`NodeRun`] for any other: it logs a message, fails, or skips. A case
@@ -32,13 +33,13 @@
 //! test fails.
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::backtrace::Backtrace;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::fmt;
 use std::ops::Range;
-use std::panic::{self, AssertUnwindSafe};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
+use std::sync::{Arc, Once, mpsc};
 
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 
@@ -490,13 +491,15 @@ impl RunState {
     }
 
     /// Gives the run what a thread recorded of a step: its reports, in
-    /// order, and the panic that ended it, if one did.
+    /// order, each panic's text printed among them, and the panic that ended
+    /// it, if one did.
     fn give(&mut self, ran: Ran) -> Option<Box<dyn Any + Send>> {
         for r in ran.reports {
             match r {
                 Report::Message(id, text) => self.message(id, text),
                 Report::Fail(id) => self.fail(id),
                 Report::Skip(id) => self.skip(id),
+                Report::Panic(text) => eprint!("{text}"),
             }
         }
         ran.panic
@@ -508,6 +511,9 @@ enum Report {
     Message(usize, String),
     Fail(usize),
     Skip(usize),
+    /// What the panic hook would have printed of a panic on the thread, as
+    /// it struck, which the run prints to stderr, as it gives the step.
+    Panic(String),
 }
 
 /// What a thread recorded of a step it ran: what the step reported, and the
@@ -539,11 +545,27 @@ impl Local {
     fn node(&mut self, id: usize) -> &mut LocalNode {
         &mut self.nodes[id - self.base]
     }
+
+    /// Adds a report of the step, after the panics the hook deferred on
+    /// the thread before it.
+    fn report(&mut self, r: Report) {
+        self.deferred();
+        self.reports.push(r);
+    }
+
+    /// Adds the panics the hook deferred on the thread, in order, to the
+    /// step's reports.
+    fn deferred(&mut self) {
+        DEFERRED.with(|d| {
+            self.reports
+                .extend(d.borrow_mut().drain(..).map(Report::Panic));
+        });
+    }
 }
 
 impl Sink for Local {
     fn message(&mut self, id: usize, text: String) {
-        self.reports.push(Report::Message(id, text));
+        self.report(Report::Message(id, text));
     }
 
     fn fail(&mut self, id: usize) {
@@ -552,11 +574,11 @@ impl Sink for Local {
             self.node(id).failed = true;
             at = self.node(id).parent;
         }
-        self.reports.push(Report::Fail(id));
+        self.report(Report::Fail(id));
     }
 
     fn skip(&mut self, id: usize) {
-        self.reports.push(Report::Skip(id));
+        self.report(Report::Skip(id));
     }
 
     fn failed(&self, id: usize) -> bool {
@@ -765,6 +787,10 @@ impl<S: Sync + 'static> Session<S> {
             }
         }
         let at_once = concurrent.then(|| {
+            assert!(
+                threads > 0,
+                "a plan of concurrent inputs runs its archives on --test-threads threads, and 0 runs none: give 1 or more"
+            );
             let mut groups: Vec<Group> = Vec::new();
             let mut group = vec![None; entries.len()];
             for (a, seg) in archives.iter().enumerate() {
@@ -856,7 +882,12 @@ impl<S: Sync + 'static> Session<S> {
     }
 
     /// Readies the entry `i`: in a plan of concurrent inputs, an entry of
-    /// an archive whose corpus's archives haven't run yet runs them.
+    /// an archive whose corpus's archives haven't run yet runs them, each
+    /// on a thread of its own, named after it, with a stack of
+    /// [`ARCHIVE_STACK`], no more at once than the plan's threads. Every
+    /// thread's record is kept, so no step runs twice: an archive whose
+    /// thread panicked outside its steps runs none of them, and its first
+    /// test gives the panic, as [`Lost::record`] says.
     fn reach(&mut self, i: usize) {
         let Some(at) = &mut self.at_once else {
             return;
@@ -874,33 +905,52 @@ impl<S: Sync + 'static> Session<S> {
             .iter()
             .filter(|seg| nodes[seg.archive()].selected)
             .collect();
-        let next = AtomicUsize::new(0);
-        let ran: Vec<(usize, Vec<Ran>)> = std::thread::scope(|s| {
-            let threads: Vec<_> = (0..at.threads.min(todo.len()))
-                .map(|_| {
-                    s.spawn(|| {
-                        let mut out = Vec::new();
-                        loop {
-                            let n = next.fetch_add(1, Ordering::Relaxed);
-                            let Some(seg) = todo.get(n) else {
-                                return out;
-                            };
-                            out.push((seg.entries.start, run_archive(state, seg, nodes, shapes)));
-                        }
+        defer_panics();
+        let ran: Vec<(&Segment<S>, Result<Vec<Ran>, Lost>)> = std::thread::scope(|s| {
+            // Each thread says when it ends, which frees its place.
+            let (ended, end) = mpsc::channel();
+            let mut threads = Vec::with_capacity(todo.len());
+            for (n, &seg) in todo.iter().enumerate() {
+                if n >= at.threads {
+                    end.recv().expect("a thread that ends");
+                }
+                let ended = ended.clone();
+                let thread = std::thread::Builder::new()
+                    .name(nodes[seg.archive()].path.join("/"))
+                    .stack_size(ARCHIVE_STACK)
+                    .spawn_scoped(s, move || {
+                        DEFERS.with(|d| d.set(true));
+                        let ran = panic::catch_unwind(AssertUnwindSafe(|| {
+                            run_archive(state, seg, nodes, shapes)
+                        }))
+                        .map_err(|payload| Lost {
+                            payload,
+                            printed: DEFERRED.with(RefCell::take),
+                        });
+                        let _ = ended.send(());
+                        ran
                     })
-                })
-                .collect();
+                    .expect("a thread to run an archive");
+                threads.push((seg, thread));
+            }
             threads
                 .into_iter()
-                .flat_map(|t| {
-                    t.join()
-                        .unwrap_or_else(|payload| panic::resume_unwind(payload))
+                .map(|(seg, t)| {
+                    let ran = t
+                        .join()
+                        .unwrap_or_else(|payload| panic::resume_unwind(payload));
+                    (seg, ran)
                 })
                 .collect()
         });
-        for (first, rans) in ran {
-            for (k, r) in rans.into_iter().enumerate() {
-                at.ran[first + k] = Some(r);
+        for (seg, ran) in ran {
+            match ran {
+                Ok(rans) => {
+                    for (k, r) in rans.into_iter().enumerate() {
+                        at.ran[seg.entries.start + k] = Some(r);
+                    }
+                }
+                Err(lost) => lost.record(seg, nodes, shapes, &mut at.ran),
             }
         }
     }
@@ -908,6 +958,117 @@ impl<S: Sync + 'static> Session<S> {
     /// What a thread recorded of the entry `i`, if one ran it.
     fn recorded(&mut self, i: usize) -> Option<Ran> {
         self.at_once.as_mut()?.ran[i].take()
+    }
+}
+
+/// The stack of each thread that runs an archive: 8 MiB, the main thread's
+/// on Linux and macOS, where a plan of one archive at a time runs its cases.
+const ARCHIVE_STACK: usize = 8 << 20;
+
+thread_local! {
+    /// The thread runs an archive, so the hook defers what a panic on it
+    /// prints: see [`defer_panics`].
+    static DEFERS: Cell<bool> = const { Cell::new(false) };
+    /// What the hook deferred on the thread, in order, until a step's
+    /// reports take it.
+    static DEFERRED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Installs, once, the panic hook that defers what a panic on a thread that
+/// runs an archive prints, as [`hook_text`] words it, to where the run gives
+/// the step it struck in: the run prints it then, as a plan of one archive
+/// at a time prints it as it strikes. A panic hypercase catches as it
+/// catches the package's code prints nothing anyway, and a panic on any
+/// other thread goes to the hook that was in place.
+fn defer_panics() {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let prev = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            if DEFERS.with(Cell::get) && !crate::run::catching_now() {
+                let text = hook_text(info);
+                DEFERRED.with(|d| d.borrow_mut().push(text));
+                return;
+            }
+            prev(info);
+        }));
+    });
+}
+
+/// What the panic hook std installs prints of a panic, but its note on
+/// backtraces, which it prints once a process: the thread, where the panic
+/// struck, and its message, and, where RUST_BACKTRACE asks for one, the
+/// backtrace.
+fn hook_text(info: &PanicHookInfo<'_>) -> String {
+    let thread = std::thread::current();
+    let name = thread.name().unwrap_or("<unnamed>");
+    let at = info.location().expect("where the panic struck");
+    let payload = info.payload();
+    let msg = match (
+        payload.downcast_ref::<&str>(),
+        payload.downcast_ref::<String>(),
+    ) {
+        (Some(s), _) => s,
+        (_, Some(s)) => s.as_str(),
+        _ => "Box<dyn Any>",
+    };
+    let mut text = format!("\nthread '{name}' panicked at {at}:\n{msg}\n");
+    if std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0") {
+        text.push_str(&format!("stack backtrace:\n{}", Backtrace::force_capture()));
+    }
+    text
+}
+
+/// What a thread that ran an archive left where it panicked outside the
+/// archive's steps, as it added them again: the panic, and what the hook
+/// deferred of it.
+struct Lost {
+    payload: Box<dyn Any + Send>,
+    printed: Vec<String>,
+}
+
+impl Lost {
+    /// Records, in `ran`, that none of the archive `seg`'s steps ran: its
+    /// work runs nothing, its first test the harness runs gives the panic,
+    /// printing what the hook deferred of it, and each later test fails
+    /// with the panic's message. An archive with no test the harness runs
+    /// gives the panic as its first work. `nodes` are the run's nodes, and
+    /// `shapes` the plan's entries' shapes.
+    fn record(
+        self,
+        seg: &Segment<impl Sized>,
+        nodes: &[NodeState],
+        shapes: &[(u8, usize)],
+        ran: &mut [Option<Ran>],
+    ) {
+        let message = crate::run::panic_text(&*self.payload);
+        let selected = |e: usize| nodes[shapes[e].1].selected;
+        // A case's shape is 1, and a check's, which no archive has, 2.
+        let test = |e: usize| matches!(shapes[e].0, 1 | 2) && selected(e);
+        let gives = seg
+            .entries
+            .clone()
+            .find(|&e| test(e))
+            .or_else(|| {
+                seg.entries
+                    .clone()
+                    .find(|&e| shapes[e].0 == 0 && selected(e))
+            })
+            .expect("a step of the archive that the harness runs");
+        let mut lost = Some(self);
+        for e in seg.entries.clone() {
+            ran[e] = Some(match lost.take_if(|_| e == gives) {
+                Some(Lost { payload, printed }) => Ran {
+                    reports: printed.into_iter().map(Report::Panic).collect(),
+                    panic: Some(payload),
+                },
+                None if test(e) => Ran {
+                    reports: Vec::new(),
+                    panic: Some(Box::new(message.clone())),
+                },
+                None => Ran::default(),
+            });
+        }
     }
 }
 
@@ -987,6 +1148,7 @@ fn run_archive<S>(
             }
             _ => {}
         }
+        local.deferred();
         ran.reports = std::mem::take(&mut local.reports);
         out.push(ran);
     }
@@ -1897,6 +2059,19 @@ mod tests {
         }
     }
 
+    /// A plan of concurrent inputs refuses `--test-threads 0`, on which no
+    /// archive would run.
+    #[test]
+    #[should_panic(
+        expected = "a plan of concurrent inputs runs its archives on --test-threads threads, and 0 runs none: give 1 or more"
+    )]
+    fn concurrent_inputs_need_a_thread() {
+        execute_with(
+            &["--test-threads", "0"],
+            meeting(1, true, Duration::from_secs(60)),
+        );
+    }
+
     /// The archives of a corpus run one at a time where the harness has
     /// one thread, as they do without concurrent inputs: so the meeting of
     /// two never fills, whatever the time it waits, and the run fails
@@ -1982,6 +2157,231 @@ mod tests {
     #[should_panic(expected = "\"a/b\" can't name a node of the run")]
     fn a_segment_has_no_slash() {
         Plan::new(()).corpus("a/b");
+    }
+
+    /// An archive whose thread panics outside the archive's steps, as it
+    /// adds them again, runs none of them: its first test gives the panic,
+    /// and its other tests fail with its message. Every other archive's
+    /// record is kept, so the run runs none of their steps again, and gives
+    /// their messages as their threads recorded them.
+    #[test]
+    fn an_archive_whose_thread_panics_leaves_the_others_records() {
+        let plan = |_: &mut NodeRun<'_>, _: &Selection| {
+            let calls = AtomicUsize::new(0);
+            let mut p = Plan::new(Order::default());
+            p.concurrent_inputs();
+            p.corpus("script");
+            p.archive("a", move |a| {
+                let test = match calls.fetch_add(1, Ordering::Relaxed) {
+                    0 => "echo",
+                    _ => "shout",
+                };
+                a.case(test, |s: &Order, _| push(s, "a echo"));
+                a.case("again", |s: &Order, _| push(s, "a again"));
+            });
+            p.archive("b", |b| {
+                b.case("echo", |s: &Order, c| {
+                    push(s, "b echo");
+                    c.log(format_args!("b echo ran"));
+                });
+                b.work(|s: &Order, b| {
+                    push(s, "b write");
+                    b.log(format_args!("wrote b"));
+                });
+            });
+            p.end();
+            p.work(|s: &Order, root| root.log(format_args!("ran {:?}", order(s))));
+            p
+        };
+        let ran = execute_with(&["--test-threads", "2"], plan);
+        assert_eq!(ran.code, 101);
+        use Status::*;
+        assert_eq!(
+            ran.records,
+            [
+                res("script a echo", Fail),
+                res("script a again", Fail),
+                res("script a", Fail),
+                msg("script b echo", "b echo ran"),
+                res("script b echo", Pass),
+                msg("script b", "wrote b"),
+                res("script b", Pass),
+                res("script", Fail),
+                msg("", r#"ran ["b echo", "b write"]"#),
+                res("", Fail),
+            ]
+        );
+        let panicked = "test panicked: the steps of an archive add script/a/shout again where its plan has script/a/echo";
+        assert_eq!(ran.output.matches(panicked).count(), 2, "{}", ran.output);
+    }
+
+    /// Each archive's thread has the stack the main thread has on Linux and
+    /// macOS, where a plan of one archive at a time runs its cases: a case
+    /// that needs 4 MiB of it, twice what Rust gives a thread by default,
+    /// passes.
+    #[test]
+    fn an_archives_thread_has_the_main_threads_stack() {
+        /// Uses `kib` KiB of the thread's stack, in frames of 64 KiB.
+        fn deep(kib: usize) -> u8 {
+            let mut frame = [0u8; 64 << 10];
+            std::hint::black_box(&mut frame);
+            if kib <= 64 {
+                frame[0]
+            } else {
+                deep(kib - 64).wrapping_add(frame[1])
+            }
+        }
+        let ran = execute_with(&["--test-threads", "2"], |_, _| {
+            let mut p = Plan::new(());
+            p.concurrent_inputs();
+            p.corpus("script");
+            p.archive("deep", |a| {
+                a.case("echo", |_, _| {
+                    std::hint::black_box(deep(4 << 10));
+                })
+            });
+            p.end();
+            p
+        });
+        assert_eq!(ran.code, 0, "{}", ran.output);
+    }
+
+    /// Each archive's thread is named after the archive.
+    #[test]
+    fn an_archives_thread_is_named_after_it() {
+        let ran = execute_with(&["--test-threads", "2"], |_, _| {
+            let mut p = Plan::new(());
+            p.concurrent_inputs();
+            p.corpus("script");
+            for name in ["a", "b"] {
+                p.archive(name, |a| {
+                    a.case("echo", |_, c| {
+                        let thread = std::thread::current();
+                        c.log(format_args!("on {}", thread.name().unwrap_or("<unnamed>")));
+                    })
+                });
+            }
+            p.end();
+            p
+        });
+        assert_eq!(ran.code, 0, "{}", ran.output);
+        for name in ["a", "b"] {
+            let want = msg(&format!("script {name} echo"), &format!("on script/{name}"));
+            assert!(ran.records.contains(&want), "{:?}", ran.records);
+        }
+    }
+
+    /// The variable that has a process of this test binary run
+    /// [`printing_plan`], one archive at a time where it is `one`, and at
+    /// once where it is `at-once`: see [`the_printing_plan`].
+    const PRINTING: &str = "HYPERCASE_HARNESS_PRINTING";
+
+    /// A plan over one corpus of two archives: a, whose case and work log
+    /// messages, which the harness prints, and whose case catches a panic,
+    /// as hypercase catches the package's code's, which prints nothing; and
+    /// b, whose case panics, as only a bug of hypercase's does, which the
+    /// panic hook prints.
+    fn printing_plan(_: &mut NodeRun<'_>, _: &Selection) -> Plan<()> {
+        let mut p = Plan::new(());
+        p.corpus("script");
+        p.archive("a", |a| {
+            a.case("echo", |_, c| {
+                crate::run::call(|_| panic!("a echo's panic, caught"));
+                c.log(format_args!("a echo ran"))
+            });
+            a.work(|_, a| a.log(format_args!("wrote a")));
+        });
+        p.archive("b", |b| {
+            b.case("echo", |_, _| panic!("b echo panics"));
+            b.work(|_, b| b.log(format_args!("wrote b")));
+        });
+        p.end();
+        p
+    }
+
+    /// Runs [`printing_plan`] in a process [`printed`] runs, as
+    /// [`PRINTING`] asks, printing to the process's stdout and stderr.
+    /// Anywhere else, it does nothing.
+    #[test]
+    fn the_printing_plan() {
+        let Some(how) = std::env::var_os(PRINTING) else {
+            return;
+        };
+        // The hook that catches the package's code's panics is installed
+        // before the run's, as where hypercase calls the package's code
+        // before it runs an archive.
+        crate::run::call(|_| {});
+        let args = ["corpus", "--color", "never", "--test-threads", "2"];
+        execute(Arguments::from_iter(args), Stream::none(), |root, sel| {
+            let mut p = printing_plan(root, sel);
+            if how == "at-once" {
+                p.concurrent_inputs();
+            }
+            p
+        });
+    }
+
+    /// The note on backtraces that std's panic hook gives a process's first
+    /// panic.
+    const NOTE: &str = "note: run with `RUST_BACKTRACE=1`";
+
+    /// What [`the_printing_plan`] printed, run in a process of this test
+    /// binary as `how` asks, its stdout and stderr in the order it wrote
+    /// them, and that text with each line that names the thread a panic
+    /// struck on, or says how long a run took, cut to what the two plans
+    /// share, and less the [`NOTE`].
+    fn printed(how: &str) -> (String, String) {
+        let test = format!(
+            "{}::the_printing_plan",
+            module_path!().split_once("::").expect("a crate's module").1
+        );
+        let (mut out, w) = std::io::pipe().expect("a pipe");
+        let mut cmd = std::process::Command::new(std::env::current_exe().expect("the test binary"));
+        cmd.args([test.as_str(), "--exact", "--test-threads=1", "--nocapture"])
+            .env(PRINTING, how)
+            .env_remove("RUST_BACKTRACE")
+            .stdin(std::process::Stdio::null())
+            .stdout(w.try_clone().expect("the pipe"))
+            .stderr(w);
+        let mut child = cmd.spawn().expect("run the test binary");
+        // The command keeps its copies of the pipe's writing end, and the
+        // read ends only once every copy is closed.
+        drop(cmd);
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut out, &mut text).expect("what the process printed");
+        assert!(child.wait().expect("the process").success(), "{text}");
+        let cut = text
+            .lines()
+            .filter(|l| !l.starts_with(NOTE))
+            .map(
+                |l| match (l.find("; finished in "), l.find("' panicked at ")) {
+                    (Some(i), _) => l[..i].to_owned(),
+                    (_, Some(i)) if l.starts_with("thread '") => format!("thread{}", &l[i + 1..]),
+                    _ => l.to_owned(),
+                },
+            )
+            .collect::<Vec<_>>()
+            .join("\n");
+        (text, cut)
+    }
+
+    /// A panic on an archive's thread that nothing catches prints where the
+    /// harness reports the step it struck in, as it does where the archives
+    /// run one at a time: among the harness's lines, not as it strikes. It
+    /// names the archive's thread, and gives no [`NOTE`], which std's hook
+    /// alone gives. One that hypercase catches prints nothing.
+    #[test]
+    fn a_panic_on_an_archives_thread_prints_where_its_step_reports() {
+        let ((one_text, one), (at_once_text, at_once)) = (printed("one"), printed("at-once"));
+        assert!(one.contains("b echo panics"), "{one}");
+        assert!(!one.contains("caught"), "{one}");
+        assert_eq!(at_once, one);
+        assert!(
+            at_once_text.contains("\nthread 'script/b' panicked at "),
+            "{at_once_text}"
+        );
+        assert!(one_text.contains(NOTE), "{one_text}");
+        assert!(!at_once_text.contains(NOTE), "{at_once_text}");
     }
 
     /// An archive's steps, added again on the thread that runs it, are
