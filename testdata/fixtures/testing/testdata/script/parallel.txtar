@@ -1,0 +1,3 @@
+f calls Parallel, then starts a parallel subtest.
+-- in/real/parallel --
+1

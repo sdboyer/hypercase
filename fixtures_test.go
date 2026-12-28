@@ -793,6 +793,8 @@ var fixturePackages = map[string][]fixturePkg{
 	"cross-checks":        {{".", "cross-checks"}},
 	"cross-checks-shared": {{".", "cross-checks-a"}, {"b", "cross-checks-b"}},
 
+	"testing": {{".", "testing"}},
+
 	"langs":       {{".", "raw-pkg-a"}},
 	"langs-apart": {{"go", "apart-go"}},
 

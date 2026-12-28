@@ -1,0 +1,220 @@
+$ go test  # testing-twice
+panic: hypercase: Register was given hypercase.ChildProcess a second time. Register it once.
+[stack]
+[exit 2]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # testing
+        The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    PASS
+--- PASS: TestCorpus
+PASS
+$ go test  # testing
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    PASS
+--- PASS: TestCorpus
+PASS
+$ go test -run=^TestCorpus$/script/passes  # testing
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    PASS
+--- PASS: TestCorpus
+PASS
+$ go test  # testing-in-process
+    script/parallel: f calls Parallel, then starts a parallel subtest.
+        real: Runs the input's real/ tree's instructions in a *testing.T of its own.
+        The test called T.Testing, and the package runs its cases in the test binary's own process, where a failure of a *testing.T fails the run whatever the case's gaps say.
+        Register hypercase.ChildProcess(), so the package's cases run in a child process, where T.Testing gives a *testing.T of its own. An update writes nothing for this case.
+        out/real/go/values.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/passes: f passes.
+        real: Runs the input's real/ tree's instructions in a *testing.T of its own.
+        The test called T.Testing, and the package runs its cases in the test binary's own process, where a failure of a *testing.T fails the run whatever the case's gaps say.
+        Register hypercase.ChildProcess(), so the package's cases run in a child process, where T.Testing gives a *testing.T of its own. An update writes nothing for this case.
+        out/real/go/values.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/parallel
+            --- FAIL: TestCorpus/script/parallel/real
+        --- FAIL: TestCorpus/script/passes
+            --- FAIL: TestCorpus/script/passes/real
+FAIL
+[exit 1]
+$ edit testdata/script/fails.txtar  # an input whose f fails
+$ go test  # testing
+        the code under test did wrong
+        script/fails: f's test fails.
+            real: Runs the input's real/ tree's instructions in a *testing.T of its own.
+            real failed:
+              The *testing.T that T.Testing gave, TestCorpus/testing/script/fails/real/f, failed. Its messages are in the child process's output.
+            Fix the code or the test. An update writes nothing for this case.
+    --- FAIL: TestCorpus
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- FAIL: TestCorpus/hypercase
+            --- FAIL: TestCorpus/hypercase/script
+                --- FAIL: TestCorpus/hypercase/script/fails
+                    --- FAIL: TestCorpus/hypercase/script/fails/real
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    FAIL
+    The package's cases ran in a child process, and failed. Its output is above.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ edit testdata/script/fails.txtar  # a gap marks the case
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # testing
+        The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+        the code under test did wrong
+    --- FAIL: TestCorpus
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    FAIL
+    The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.
+--- PASS: TestCorpus
+PASS
+$ go test  # testing
+        the code under test did wrong
+    --- FAIL: TestCorpus
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    FAIL
+    The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.
+--- PASS: TestCorpus
+PASS
+$ edit testdata/script/panics.txtar  # an input whose f panics
+$ go test  # testing
+        the code under test did wrong
+        f panicked: the code under test panicked
+        stack of the panic: [stack]
+        script/panics: f panics.
+            real: Runs the input's real/ tree's instructions in a *testing.T of its own.
+            real failed:
+              The *testing.T that T.Testing gave, TestCorpus/testing/script/panics/real/f, failed. Its messages are in the child process's output.
+            Fix the code or the test. An update writes nothing for this case.
+    --- FAIL: TestCorpus
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- FAIL: TestCorpus/testing/script/panics/real
+            --- FAIL: TestCorpus/testing/script/panics/real/f
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- FAIL: TestCorpus/hypercase
+            --- FAIL: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                --- FAIL: TestCorpus/hypercase/script/panics
+                    --- FAIL: TestCorpus/hypercase/script/panics/real
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    FAIL
+    The package's cases ran in a child process, and failed. Its output is above.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ rm testdata/script/panics.txtar  # drop the input whose f panics
+$ edit testdata/script/skips.txtar  # an input whose f skips, which a gap marks
+$ go test  # testing
+        the code under test did wrong
+        not for this input
+        script/skips: f's test skips.
+            real: Runs the input's real/ tree's instructions in a *testing.T of its own.
+            The *testing.T that T.Testing gave, TestCorpus/testing/script/skips/real/f, skipped.
+            A test can't skip a case: a probe decides which inputs are for a suite. An update writes nothing for this case.
+    --- FAIL: TestCorpus
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/parallel/real
+            --- PASS: TestCorpus/testing/script/parallel/real/f
+                --- PASS: TestCorpus/testing/script/parallel/real/f/0
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/testing/script/skips/real
+            --- SKIP: TestCorpus/testing/script/skips/real/f
+        --- FAIL: TestCorpus/hypercase
+            --- FAIL: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/real
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+                --- FAIL: TestCorpus/hypercase/script/skips
+                    --- FAIL: TestCorpus/hypercase/script/skips/real
+    FAIL
+    The package's cases ran in a child process, and failed. Its output is above.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ rm testdata/script/skips.txtar  # drop the input whose f skips
+$ edit testdata/script/exits.txtar  # an input whose f exits
+$ go test  # testing
+    The child process that runs the package's cases ended before its run did: it ended, exit status 3. Its output is above. Code that exits, as os.Exit does, or crashes, or panics in a goroutine or a subtest it starts, ends the child.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]

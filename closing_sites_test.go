@@ -623,8 +623,31 @@ var messageSites = map[string][]messageSite{
 	"Suite.test": {
 		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
 	},
-	"Test": {
+	"run": {
 		{"Logf", "The root-package check for %s runs in normal runs, so it runs after the update: go test ./...", "when the root-package check runs, in an update"},
+	},
+	"runChild": {
+		{"Fatal", "The test has no time left to run the child process that runs the package's cases. Give the test binary a longer -timeout.", "a test whose deadline leaves no time for the child process"},
+		{"Output", "", "the test's output, which the child's is written to: the child's run reports its own cases"},
+		{"Errorf", "The child process that runs the package's cases ended before its run did: %s. Its output is above. Code that exits, as os.Exit does, or crashes, or panics in a goroutine or a subtest it starts, ends the child.", "a child process that ended with no verdict"},
+		{"Error", "The package's cases ran in a child process, and failed. Its output is above.", "a child process whose run failed, whose output gives each case's note"},
+		{"Log", "The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.", "a child whose run passed, where tests T.Testing gave failed"},
+	},
+	"runInChild": {
+		{"assign", "child.root = t", "the child's test, under which T.Testing gives its tests: no message"},
+		{"Fatalf", "hypercase: the child can't write its verdict: %v", "a verdict the child can't write, which its parent reports as no verdict"},
+	},
+	"childRoot": {
+		{"return", "return child.root", "the child's test, for T.Testing: no message"},
+	},
+	"T.Testing": {
+		{"assign", "root := childRoot()", "the child's test, under which Testing gives its test: no message"},
+		{"use", "root == nil", "whether the package runs in a child, where Testing gives a test: no message"},
+		{"assign", "ft = tt", "the test Testing gives f, whose verdict Testing reads once it ends: no message"},
+		{"Errorf", "f panicked: %v", "a panic of f's, which fails the test Testing gave it, and so the case, whose note names the test"},
+		{"Logf", "stack of the panic: %s", "the stack of that panic"},
+		{"pass", "f", "f, given the test Testing gives: the case's failure names that test, whose messages are the child's output"},
+		{"use", "ft == nil", "whether a -run or -skip pattern left out the test Testing gives: no message"},
 	},
 	"checkRegistered": {
 		{"Errorf", "%s %s %s, and the package registers no flaw of that name. Register the flaw, or remove it from %s.", "a flaw a registration names that the package doesn't register"},

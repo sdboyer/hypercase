@@ -90,6 +90,9 @@ func init() {
 		register, ok = concurrentRegistrations[name]
 	}
 	if !ok {
+		register, ok = testingRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {
@@ -443,7 +446,7 @@ func (s *sandbox) update(registration string, args ...string) result {
 }
 
 var (
-	runLine    = regexp.MustCompile(`^=== (RUN|PAUSE|CONT|NAME)`)
+	runLine    = regexp.MustCompile(`^\s*=== (RUN|PAUSE|CONT|NAME)`)
 	timing     = regexp.MustCompile(` \(\d+\.\d+s\)`)
 	location   = regexp.MustCompile(`^(\s*)[\w.-]+\.go:\d+: `)
 	stackStart = "stack of the panic:"

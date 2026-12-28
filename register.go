@@ -73,8 +73,8 @@ func Register(items ...any) {
 
 // An Option is a registration that isn't a declaration: the tests the
 // package owns, the converters it uses, where its corpus root is, that it
-// runs the root-package check, or that it runs its inputs at once.
-// [Register] takes it.
+// runs the root-package check, that it runs its inputs at once, or that it
+// runs its cases in a child process. [Register] takes it.
 type Option struct {
 	apply func(r *registrations)
 }
@@ -274,6 +274,7 @@ type registrations struct {
 	rootSet            bool
 	rootPackage        bool
 	concurrentInputs   bool
+	childProcess       bool
 }
 
 func (r *registrations) addProject(p decl.Project) {

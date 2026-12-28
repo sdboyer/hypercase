@@ -43,6 +43,9 @@ import (
 // compared with its golden, and the package's registry with its own. With
 // it set to 1, Test writes them.
 //
+// In a package that registers [ChildProcess], Test runs all of this in a
+// child process of the test binary, as ChildProcess says.
+//
 // A corpus's inputs are the archives in its directory, testdata/<corpus>/
 // under the corpus root: each regular file <name>.txtar whose name follows
 // the naming rule. Test passes over an entry whose name Go ignores, one
@@ -76,8 +79,24 @@ func Test(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()
 	reg.started = true
+	inChild := reg.childProcess
 	reg.mu.Unlock()
 
+	if inChild {
+		if verdict := os.Getenv(childVerdictEnv); verdict != "" {
+			runInChild(t, verdict)
+		} else {
+			runChild(t)
+		}
+		return
+	}
+	run(t)
+}
+
+// run runs every input through every test the package registered, as
+// subtests of t, as Test says.
+func run(t *testing.T) {
+	t.Helper()
 	r, ok := newRunner(t)
 	if !ok {
 		return

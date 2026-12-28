@@ -1,0 +1,58 @@
+{
+  "format": 22,
+  "corpusRoot": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "update": {
+    "dir": ".",
+    "command": "FIXTURE_UPDATE_GOLDEN=1 go test ./..."
+  },
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [],
+  "suites": [
+    {
+      "name": "real",
+      "description": "Runs the input's real/ tree's instructions in a *testing.T of its own.",
+      "consumes": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "Whether the *testing.T passed, and how many of its subtests had ended when T.Testing returned.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}
