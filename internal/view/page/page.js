@@ -1338,7 +1338,10 @@
         // An entry is indented as its row's header is, and the line under
         // it is the one under the last row it covers.
         const grp = `${depth(r) ? ` child${depth(r)}` : ''}${inner(i + sp.rs - 1) ? ' within' : ''}`;
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
+        // The entry's signs stand at its right, centered against the whole
+        // entry, each line of a split one included.
+        const inside = lk.html ? `<div class="lkw"><div class="lkb">${body}</div>${lk.html}</div>` : body;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${inside}</td>`;
       });
       html += '</tr>';
     });

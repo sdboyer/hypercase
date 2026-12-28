@@ -185,7 +185,10 @@ table.hx td .side::before { content: ""; position: absolute; left: calc(var(--la
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }
 .lk { font: 700 16px/1 var(--mono); font-style: normal; }
-table.hx td .lks { float: right; margin-left: 8px; }
+table.hx td .side > .lks { float: right; margin-left: 8px; }
+table.hx td .lkw { display: flex; align-items: center; }
+table.hx td .lkw > .lkb { flex: 1; min-width: 0; }
+table.hx td .lkw > .lks { flex: none; margin-left: 8px; }
 table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }
@@ -1924,7 +1927,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         // An entry is indented as its row's header is, and the line under
         // it is the one under the last row it covers.
         const grp = `${depth(r) ? ` child${depth(r)}` : ''}${inner(i + sp.rs - 1) ? ' within' : ''}`;
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
+        // The entry's signs stand at its right, centered against the whole
+        // entry, each line of a split one included.
+        const inside = lk.html ? `<div class="lkw"><div class="lkb">${body}</div>${lk.html}</div>` : body;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${inside}</td>`;
       });
       html += '</tr>';
     });

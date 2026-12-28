@@ -177,7 +177,10 @@ table.hx td .side::before { content: ""; position: absolute; left: calc(var(--la
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }
 .lk { font: 700 16px/1 var(--mono); font-style: normal; }
-table.hx td .lks { float: right; margin-left: 8px; }
+table.hx td .side > .lks { float: right; margin-left: 8px; }
+table.hx td .lkw { display: flex; align-items: center; }
+table.hx td .lkw > .lkb { flex: 1; min-width: 0; }
+table.hx td .lkw > .lks { flex: none; margin-left: 8px; }
 table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }

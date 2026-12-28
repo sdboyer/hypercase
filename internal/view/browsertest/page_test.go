@@ -2826,10 +2826,10 @@ func (x grid) signs(archive string, n int) string {
 		const tr = `+x.rowJS(archive, n)+`;
 		if (!tr) return 'no row';
 		const names = `+namesJS+`;
-		const lks = e => [...e.querySelectorAll(':scope > .lks > .lk')].map(x => x.textContent).join('');
+		const lks = e => [...e.querySelectorAll(':scope > .lks > .lk, :scope > .lkw > .lks > .lk')].map(x => x.textContent).join('');
 		return [...tr.querySelectorAll('td.c')].map(td => {
 			const c = Number(td.dataset.rc.split(',')[1]);
-			const sides = [...td.querySelectorAll(':scope > .side')].map(s => s.firstElementChild.textContent + ':' + lks(s));
+			const sides = [...td.querySelectorAll('.side')].map(s => s.firstElementChild.textContent + ':' + lks(s));
 			return (names.slice(c, c + td.colSpan).join('+') || 'fold') + ':' + (sides.length ? '[' + sides.join(' ') + ']' : '') + lks(td);
 		}).join(' ');
 	})()`)
@@ -2838,7 +2838,7 @@ func (x grid) signs(archive string, n int) string {
 // sides are the lines of the entry of a row under a test, where the entry
 // shows each language's case apart, each as its words read.
 func (x grid) sides(archive string, n int, test string) []string {
-	return eval[[]string](x.t, x.ctx, `[...(`+x.entryJS(archive, n, test)+`).querySelectorAll(':scope > .side')].map(s => s.textContent.trim().replace(/\s+/g, ' '))`)
+	return eval[[]string](x.t, x.ctx, `[...(`+x.entryJS(archive, n, test)+`).querySelectorAll('.side')].map(s => s.textContent.trim().replace(/\s+/g, ' '))`)
 }
 
 // outlined is what the page outlines: each test's header, and each entry
@@ -3644,7 +3644,7 @@ func TestTestLanguages(t *testing.T) {
 	testLine := func() string {
 		return eval[string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].find(x => x.querySelector('.lab').textContent === 'test').querySelector('.val').textContent`)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 1, "parse")+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 1, "parse")+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/prices#"+rustTest("parse"); got != want {
 		t.Errorf("after a click on rust in parse's entry of prices's base, the modal shows %s, want %s", got, want)
 	}
@@ -3692,7 +3692,7 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	if got, want := x.sides(langsNegative, 0, "parse"), []string{"go 1 not compared", "rust 1 not compared"}; !slices.Equal(got, want) {
 		t.Fatalf("parse's entry of negative has the lines %q, want %q", got, want)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsNegative, 0, "parse")+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsNegative, 0, "parse")+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("parse"); got != want {
 		t.Errorf("after a click on rust in parse's entry of negative, the modal shows %s, want %s", got, want)
 	}
@@ -3704,10 +3704,10 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	if got, want := x.sides(langsPrices, 0, "parse"), []string{"go 1", "rust 2"}; !slices.Equal(got, want) {
 		t.Fatalf("with Rust's perturbation alone, parse's entry of prices has the lines %q, want %q", got, want)
 	}
-	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName)`), []string{"BUTTON", "SPAN"}; !slices.Equal(got, want) {
+	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName)`), []string{"BUTTON", "SPAN"}; !slices.Equal(got, want) {
 		t.Errorf("with Rust's perturbation alone, the languages of parse's entry of prices are %q, want %q", got, want)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "parse")+`).querySelector(':scope > .side button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "parse")+`).querySelector('.side button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/prices#"+goTest("parse"); got != want {
 		t.Errorf("after a click on go in parse's entry of prices, the modal shows %s, want %s", got, want)
 	}
@@ -4063,7 +4063,7 @@ func TestTestLanguagesNotTakenWords(t *testing.T) {
 	if got, want := x.sides(langsPrices, 1, "evaluate")[0], "go direct another test’s, another language’s"; got != want {
 		t.Errorf("evaluate's entry of the direct path's row has Go's line %q, want %q", got, want)
 	}
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).querySelector(':scope > .side').title`),
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).querySelector('.side').title`),
 		"go: another test of the group takes this path from the input, and the test takes this path from the input in another language"; got != want {
 		t.Errorf("Go's line of evaluate's entry of the direct path's row is titled %q, want %q", got, want)
 	}
@@ -4088,7 +4088,7 @@ func TestTestLanguagesSince(t *testing.T) {
 		return eval[[]string](t, ctx, `[...`+headerJS("evaluate")+`.querySelectorAll(':scope > .fw.lang')].map(x => x.textContent + (x.classList.contains('dl-add') ? ' added' : x.classList.contains('dl-del') ? ' removed' : '') + (x.title ? ': ' + x.title.replace(/ · .*/, '') : ''))`)
 	}
 	lane := func(archive, test, l string) string {
-		return eval[string](t, ctx, `(() => { const s = [...(`+x.entryJS(archive, 0, test)+`).querySelectorAll(':scope > .side')].find(s => s.firstElementChild.textContent === `+jsString(l)+`); return s ? s.title : 'no line'; })()`)
+		return eval[string](t, ctx, `(() => { const s = [...(`+x.entryJS(archive, 0, test)+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === `+jsString(l)+`); return s ? s.title : 'no line'; })()`)
 	}
 
 	g := langsToy(t)
@@ -4203,7 +4203,7 @@ func TestTestLanguagesLineSwitch(t *testing.T) {
 	// labels are the tags of the languages of parse's entry of prices,
 	// each with the case it opens, if it opens one.
 	labels := func() []string {
-		return eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : ''))`)
+		return eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : ''))`)
 	}
 
 	g := langsToy(t)
@@ -4340,12 +4340,12 @@ func TestTestLanguagesOpensApart(t *testing.T) {
 		}
 		// Each line's language, with the case it opens, if it opens
 		// one, and its words, less its signs.
-		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
+		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
 		if want := []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(lines, want) {
 			t.Errorf("%s, evaluate's entry of negative's base has the lines %q, want %q", tt.what, lines, want)
 			continue
 		}
-		eval[bool](t, ctx, `((`+entry+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+		eval[bool](t, ctx, `((`+entry+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 		if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
 			t.Errorf("%s, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", tt.what, got, want)
 		}
@@ -4512,4 +4512,31 @@ func TestSplitEntryGutter(t *testing.T) {
 		t.Fatalf("parse's header has %s's chip %gpx wide, and the test needs one wider than 40px", long, h[long])
 	}
 	check("go, rust and "+long, lines(ctx, x), []string{"go", "rust", long}, math.Ceil(h[long]))
+}
+
+// TestEntrySignsCentered: an entry's signs stand at its right, centered
+// against the whole entry, whether it shows its languages' cases apart or
+// once. In
+// langsToy, parse's entry of prices shows go and rust apart, with the
+// built-in cross-check's ≠, and evaluate's shows them once, with =.
+func TestEntrySignsCentered(t *testing.T) {
+	t.Parallel()
+	page, _ := serveAt(t, langsToy(t), langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(page)
+	if got, want := x.signs(langsPrices, 0), "parse:[go: rust:]≠ evaluate:= evaluate-iterative:="; got != want {
+		t.Fatalf("prices's signs are %q, want %q", got, want)
+	}
+	for _, test := range []string{"parse", "evaluate"} {
+		got := eval[[]float64](t, ctx, `(() => {
+			const td = `+x.entryJS(langsPrices, 0, test)+`, lks = td.querySelector(':scope > .lks, :scope > .lkw > .lks').getBoundingClientRect();
+			const body = [...(td.querySelector(':scope > .lkw > .lkb') || td).children].filter(e => !e.matches('.lks')).map(e => e.getBoundingClientRect());
+			const top = Math.min(...body.map(r => r.top)), bottom = Math.max(...body.map(r => r.bottom));
+			return [(lks.top + lks.bottom) / 2 - (top + bottom) / 2, lks.left - Math.max(...body.map(r => r.right))];
+		})()`)
+		if math.Abs(got[0]) > 1 || got[1] < 0 {
+			t.Errorf("%s's entry of prices has its signs %gpx below its middle and %gpx right of its words; want them at its middle, right of its words", test, got[0], got[1])
+		}
+	}
 }
