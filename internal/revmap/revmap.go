@@ -15,6 +15,14 @@
 // printable ASCII, holds no colon, double quote or backslash, neither
 // starts nor ends with a space, doesn't start with a hyphen, which a
 // section's marker line starts with, and isn't "all inputs".
+//
+// The file names a file of a file converter's product without the
+// language of the converter's case, as Product writes it: via/parse/cells/A1
+// for the section via/parse/go/cells/A1 in Go's inputs file, and for
+// via/parse/rust/cells/A1 in Rust's. A case reads its own language's
+// product, so a reader resolves the name in the case's language, as
+// File.Resolve does, and two languages' cases that read the same lines
+// write the same inputs file.
 package revmap
 
 import (
@@ -25,6 +33,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // Name is the inputs file's name in its case's test's directory, as in
@@ -34,8 +45,8 @@ const Name = "inputs"
 // A File is the reverse map of one output file.
 type File struct {
 	// Path names the output file: its path under its test's directory, or,
-	// for a file converter's product file, its section below the input's
-	// prefix, via/<converter>/<lang>/<path>.
+	// for a file converter's product file, via/<converter>/<path>, as
+	// Product writes it of the base.
 	Path string
 	// All records that the file depends on all of the case's inputs, as
 	// its declaration's AllInputs states. Such a file has no Ranges.
@@ -46,7 +57,9 @@ type File struct {
 
 // A Range is lines of one archive section.
 type Range struct {
-	// Section is the section's whole name, as in/sheet/A1.
+	// Section is the section's whole name, as in/sheet/A1, or, for a file
+	// of a file converter's product, its name as Product writes it, as
+	// via/parse/cells/A1.
 	Section string
 	// Start and End are the first and last lines, counted from 1, End
 	// included. Start and End both 0 is the whole section.
@@ -85,6 +98,50 @@ func (f File) Lines() []string {
 
 // allLine is the range line of a file that depends on all inputs.
 const allLine = "all inputs"
+
+// Product returns how an inputs file names the file at p, a path in the
+// product of the file converter named converter, in the input in:
+// via/<converter>/<p>, after the input's prefix. It is the name of the
+// section that commits the file, via/<converter>/<lang>/<p>, less the
+// language, which is the language of the case that reads it.
+func Product(in archive.InputID, converter, p string) string {
+	return in.Prefix() + archive.Via + "/" + converter + "/" + p
+}
+
+// Resolve returns the reverse map, of a file of a case of test, with each
+// name of a file of a product resolved to the name of the section that
+// commits it, in test's language: its path where it is a file of test's
+// own product, via/<test>/<p>, and each range's section that is
+// via/<converter>/<p> after an input's prefix, as Product writes them. Any
+// other name is left as it is, and so is one that isn't UTF-8, as no
+// section's name is. A name of a product the archive doesn't commit in
+// that language resolves to a section the archive doesn't have.
+func (f File) Resolve(test archive.TestID) File {
+	out := File{Path: f.Path, All: f.All}
+	if p, ok := strings.CutPrefix(f.Path, Product(archive.InputID{}, test.Name(), "")); ok && p != "" && utf8.ValidString(p) {
+		out.Path = archive.InputID{}.Via(test, p).String()
+	}
+	for _, r := range f.Ranges {
+		r.Section = section(r.Section, test.Lang())
+		out.Ranges = append(out.Ranges, r)
+	}
+	return out
+}
+
+// section returns the name of the section that a range's section, as an
+// inputs file of a case of the language lang writes it, names: for a file
+// of a product, via/<converter>/<p> after an input's prefix, the section
+// via/<converter>/<lang>/<p> after it, and for any other name, the section
+// of that name.
+func section(name, lang string) string {
+	in, rest := archive.SplitInput(name)
+	below, ok := strings.CutPrefix(rest, archive.Via+"/")
+	converter, p, _ := strings.Cut(below, "/")
+	if !ok || converter == "" || p == "" || !utf8.ValidString(name) {
+		return name
+	}
+	return in.Via(archive.NewTestID(converter, lang), p).String()
+}
 
 // Canonical returns the reverse maps as Format writes them: the files by
 // path, bytewise, and each file's ranges sorted by section, then by first

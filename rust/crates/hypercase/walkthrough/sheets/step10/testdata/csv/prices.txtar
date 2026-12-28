@@ -16,9 +16,9 @@ passed
 4,6,10
 -- out/evaluate/rust/inputs --
 values.txt
-  via/import/rust/sheet/A1
-  via/import/rust/sheet/B1
-  via/import/rust/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/evaluate/rust/outcome --
 passed
 -- out/evaluate/rust/values.txt --
@@ -29,15 +29,15 @@ C1 10
 C1 =A1 + B1
 -- out/format/rust/inputs --
 formulas.txt
-  via/import/rust/sheet/C1
+  via/import/sheet/C1
 -- out/format/rust/outcome --
 passed
 -- out/import/rust/inputs --
-via/import/rust/sheet/A1
+via/import/sheet/A1
   in/csv/prices.csv
-via/import/rust/sheet/B1
+via/import/sheet/B1
   in/csv/prices.csv
-via/import/rust/sheet/C1
+via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/rust/outcome --
 passed

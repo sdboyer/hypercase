@@ -255,7 +255,8 @@ fn test_input_lines() {
             ],
         ),
     ];
-    // A CSV's case past its import reads the product import makes.
+    // A CSV's case past its import reads the product import makes, which
+    // its inputs file names without the language.
     let csv = |prefix: &str, gap: &str| {
         let via = format!("{prefix}via/import/go/sheet/A1");
         format!(
@@ -265,14 +266,18 @@ fn test_input_lines() {
                 "import",
                 "passed",
                 &[],
-                &[file_map("via/import/go/sheet/A1", vec![])]
+                &[file_map("via/import/sheet/A1", vec![])]
             ),
             case_of(
                 prefix,
                 "calc",
                 "passed",
                 &out("V\n"),
-                &[std(vec![lines(&via, 0, 0)])]
+                &[std(vec![lines(
+                    &format!("{prefix}via/import/sheet/A1"),
+                    0,
+                    0
+                )])]
             )
         )
     };
@@ -328,7 +333,7 @@ fn test_input_lines() {
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("via/import/go/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("via/import/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -341,11 +346,7 @@ fn test_input_lines() {
                     "A CSV.\n{}",
                     csv("", "-- gaps --\nimport/go Waits on sheets#4.\n")
                 ))[1]
-                    .replacen(
-                        "  via/import/go/sheet/A1\n",
-                        "  via/import/go/sheet/A1:1-1\n",
-                        1,
-                    ),
+                    .replacen("  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
             ],
         ),
     ];

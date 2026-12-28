@@ -18,6 +18,14 @@
 //! it is printable ASCII, holds no colon, double quote or backslash,
 //! neither starts nor ends with a space, doesn't start with a hyphen, which
 //! a section's marker line starts with, and isn't `all inputs`.
+//!
+//! The file names a file of a file converter's product without the
+//! language of the converter's case, as [`product`] writes it:
+//! `via/parse/cells/A1` for the section `via/parse/go/cells/A1` in Go's
+//! inputs file, and for `via/parse/rust/cells/A1` in Rust's. A case reads
+//! its own language's product, so a reader resolves the name in the case's
+//! language, as [`File::resolve`] does, and two languages' cases that read
+//! the same lines write the same inputs file.
 
 #[allow(clippy::module_inception)]
 mod revmap;

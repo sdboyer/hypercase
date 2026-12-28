@@ -294,18 +294,18 @@ func TestProducts(t *testing.T) {
 			want: "appeared\n  csv/x import/go: passed\n    via/import/go/sheet/A1 added\n",
 		},
 		{
-			// A product's file is mapped as via/<converter>/<lang>/<path>.
+			// A product's file is mapped as via/<converter>/<path>.
 			name: "a product file's ranges alone",
-			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv\n",
-			b:    passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv:1-1\n",
+			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
+			b:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
 			want: "ranges changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
 		},
 		{
 			name: "a product file the map doesn't name",
-			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n",
+			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n",
 			b:    passed("4") + "-- out/import/go/inputs --\n",
 			want: "ranges changed\n  csv/x import/go: passed\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/go/sheet/A1, a file of the case, so the report shows no ranges for it."},
+			text: [2]string{"", "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it."},
 		},
 		{
 			// A case exists where its outcome file does, its product's

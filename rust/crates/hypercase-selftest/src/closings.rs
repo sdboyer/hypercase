@@ -1432,8 +1432,9 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
 }
 
 /// Says how the inputs file an update wrote for a case doesn't map it into
-/// the case's view, or "". Each range names a section under the directory
-/// that commits the view's files: past a file converter, the last one's
+/// the case's view, or "". Each range names, as [`revmap::File::resolve`]
+/// resolves it in the case's language, a section under the directory that
+/// commits the view's files: past a file converter, the last one's
 /// product's, `<prefix>via/<converter>/<lang>/`; otherwise in/, or the
 /// input's own `<prefix>in/`. The section holds the bytes the view had at
 /// its path, and the range's lines are lines of them, unless the update
@@ -1453,6 +1454,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
         None => vec![format!("{}in/", ur.prefix), "in/".to_owned()],
     };
     for f in &files {
+        let f = f.resolve(&rust_test(&ur.test));
         let path = String::from_utf8_lossy(&f.path).into_owned();
         for r in &f.ranges {
             let sec = String::from_utf8_lossy(&r.section).into_owned();

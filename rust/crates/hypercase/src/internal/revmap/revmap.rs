@@ -6,6 +6,7 @@ use std::fmt;
 
 use jenny::quote::{quote_bytes, unquote_char};
 
+use crate::archive::{InputId, TestId, VIA, split_input};
 use crate::internal::utf8;
 
 /// The inputs file's name in its case's test's directory, as in
@@ -21,8 +22,8 @@ pub(crate) const ALL_LINE: &str = "all inputs";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
     /// The output file: its path under its test's directory, or, for a
-    /// file converter's product file, its section below the input's prefix,
-    /// `via/<converter>/<lang>/<path>`.
+    /// file converter's product file, `via/<converter>/<path>`, as
+    /// [`product`] writes it of the base.
     pub path: Vec<u8>,
     /// The file depends on all of the case's inputs, as its declaration's
     /// AllInputs states. Such a file has no ranges.
@@ -34,7 +35,9 @@ pub struct File {
 /// Lines of one archive section.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
-    /// The section's whole name, as `in/sheet/A1`.
+    /// The section's whole name, as `in/sheet/A1`, or, for a file of a
+    /// file converter's product, its name as [`product`] writes it, as
+    /// `via/parse/cells/A1`.
     pub section: Vec<u8>,
     /// The first line, counted from 1; 0 with `end` 0 is the whole
     /// section.
@@ -75,6 +78,71 @@ impl File {
         }
         self.ranges.iter().map(Range::to_string).collect()
     }
+
+    /// The reverse map, of a file of a case of `test`, with each name of a
+    /// file of a product resolved to the name of the section that commits
+    /// it, in `test`'s language: its path where it is a file of `test`'s
+    /// own product, `via/<test>/<p>`, and each range's section that is
+    /// `via/<converter>/<p>` after an input's prefix, as [`product`] writes
+    /// them. Any other name is left as it is, and so is one that isn't
+    /// UTF-8, as no section's name is. A name of a product the archive
+    /// doesn't commit in that language resolves to a section the archive
+    /// doesn't have. Go: File.Resolve.
+    pub fn resolve(&self, test: &TestId) -> File {
+        let mut out = File {
+            path: self.path.clone(),
+            all: self.all,
+            ranges: Vec::new(),
+        };
+        let own = product(&InputId::BASE, test.name(), "");
+        if let Some(p) = std::str::from_utf8(&self.path)
+            .ok()
+            .and_then(|s| s.strip_prefix(own.as_str()))
+            .filter(|p| !p.is_empty())
+        {
+            out.path = InputId::BASE.via(test, p).to_string().into_bytes();
+        }
+        for r in &self.ranges {
+            out.ranges.push(Range {
+                section: section(&r.section, test.lang()),
+                ..r.clone()
+            });
+        }
+        out
+    }
+}
+
+/// How an inputs file names the file at `p`, a path in the product of the
+/// file converter named `converter`, in the input `input`:
+/// `via/<converter>/<p>`, after the input's prefix. It is the name of the
+/// section that commits the file, `via/<converter>/<lang>/<p>`, less the
+/// language, which is the language of the case that reads it. Go: Product.
+pub fn product(input: &InputId, converter: &str, p: &str) -> String {
+    format!("{}{VIA}/{converter}/{p}", input.prefix())
+}
+
+/// The name of the section that a range's section, as an inputs file of a
+/// case of the language `lang` writes it, names: for a file of a product,
+/// `via/<converter>/<p>` after an input's prefix, the section
+/// `via/<converter>/<lang>/<p>` after it, and for any other name, the
+/// section of that name. Go: section.
+fn section(name: &[u8], lang: &str) -> Vec<u8> {
+    let Ok(s) = std::str::from_utf8(name) else {
+        return name.to_vec();
+    };
+    let (input, rest) = split_input(s);
+    let Some((converter, p)) = rest
+        .strip_prefix(VIA)
+        .and_then(|r| r.strip_prefix('/'))
+        .and_then(|below| below.split_once('/'))
+        .filter(|(converter, p)| !converter.is_empty() && !p.is_empty())
+    else {
+        return name.to_vec();
+    };
+    input
+        .via(&TestId::new(converter, lang), p)
+        .to_string()
+        .into_bytes()
 }
 
 /// The reverse maps as [`format`](fn@format) writes them: the files by path,

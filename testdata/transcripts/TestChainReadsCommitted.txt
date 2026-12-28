@@ -901,10 +901,10 @@ $ go test  # chain
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.
         out/list/go/inputs differs (-golden +got):
           files.txt
-            via/import/go/evaluate/out/values.txt
-        +   via/import/go/parse/error
-            via/import/go/quote/A1
-            via/import/go/quote/B1
+            via/import/evaluate/out/values.txt
+        +   via/import/parse/error
+            via/import/quote/A1
+            via/import/quote/B1
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.

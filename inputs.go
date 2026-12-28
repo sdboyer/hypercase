@@ -152,7 +152,8 @@ func (r *runner) checkStatements(t *testing.T) {
 // the update writes it: a base's files under in/; a variant's own files,
 // those its in/ sections hold, under the variant's in/, and the files it
 // keeps of the base's under in/; and, past a file converter, every file of
-// the product the cases read under the converter's via/.
+// the product the cases read under the converter's via/, which a range
+// names without the language, as revmap.Product writes it.
 type origin struct {
 	view fs.FS
 	// files is the input whose sections commit the view's files but a
@@ -167,13 +168,14 @@ type origin struct {
 	own  map[string]bool
 }
 
-// section names the section that commits a file of the view.
+// section names the section that commits a file of the view, as a range
+// of an inputs file names it: a file of a product without the language.
 func (o *origin) section(p string) string {
 	switch {
 	case o.own[p]:
 		return o.over.In(p).String()
 	case o.converter != "":
-		return o.files.Via(testID(o.converter), p).String()
+		return revmap.Product(o.files, o.converter, p)
 	}
 	return o.files.In(p).String()
 }
@@ -269,9 +271,9 @@ func lineWords(n int) string {
 
 // check checks a range against the view, the view the case ran on, never
 // the archive's bytes, and returns it as the inputs file records it, in
-// the section that holds its file. When the view holds no such lines, it
-// returns the fault, with the number of lines of the range's file, where
-// it has one.
+// the section that commits its file, as section names it. When the view
+// has no such lines, it returns the fault, with the number of lines of
+// the range's file, where it has one.
 func (o *origin) check(r decl.Range) (revmap.Range, rangeFault, int) {
 	switch {
 	case r.Path == "":
@@ -374,7 +376,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = archive.InputID{}.Via(testID(test.converter.name), f.rel).String()
+			m.Path = revmap.Product(archive.InputID{}, test.converter.name, f.rel)
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix

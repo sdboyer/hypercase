@@ -17,7 +17,7 @@ use crate::run::{
     AnInput, Called, ERROR_FILE, FAILURE_FILE, Hooks, OUTCOME_FILE, Runner, and_list, call,
 };
 use crate::stages::{ConverterRun, nothing};
-use crate::suite::{RegisteredConverter, Test, test_id};
+use crate::suite::{RegisteredConverter, Test};
 
 /// What an output declaration's Inputs states. Go: statement, whose
 /// statesOther, a value of decl.Inputs' kind that is none of its
@@ -171,13 +171,15 @@ pub(crate) struct Origin {
 }
 
 impl Origin {
-    /// The section that commits the view's file `p`.
+    /// The section that commits the view's file `p`, as a range of an
+    /// inputs file names it: a file of a product without the language, as
+    /// [`revmap::product`] writes it.
     pub(crate) fn section(&self, p: &str) -> String {
         if self.own.contains(p) {
             return self.over.r#in(p).to_string();
         }
         match &self.converter {
-            Some(l) => self.files.via(&test_id(l), p).to_string(),
+            Some(l) => revmap::product(&self.files, l, p),
             None => self.files.r#in(p).to_string(),
         }
     }
@@ -447,10 +449,7 @@ impl Runner {
             };
             if f.product {
                 let l = test.converter.as_ref().expect("a converter's test");
-                m.path = InputId::BASE
-                    .via(&test_id(&l.name), &f.rel)
-                    .to_string()
-                    .into_bytes();
+                m.path = revmap::product(&InputId::BASE, &l.name, &f.rel).into_bytes();
             }
             let mut ranges = Vec::new();
             let mut says = format!("The Inputs of {}'s output {}", test.name, f.decl.pattern);

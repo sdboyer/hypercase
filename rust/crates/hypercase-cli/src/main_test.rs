@@ -190,8 +190,8 @@ pub(crate) fn marshal(r: &Registry) -> String {
 
 /// An archive with an inputs file for each case that ran and has none, as the
 /// update writes one for a case whose output declarations give no ranges: each
-/// of the case's files, its product's named via/<converter>/<lang>/<path>, by
-/// its path line alone. So a fixture written without inputs files is what an
+/// of the case's files, its product's named as [`revmap::product`] names them,
+/// by its path line alone. So a fixture written without inputs files is what an
 /// update would commit, and the report finds no case that ran without one. Each
 /// inputs file is added after the archive's last section, and an archive that
 /// doesn't end with a newline is returned as it is. A skipped case gets none,
@@ -247,10 +247,7 @@ pub(crate) fn mapped(data: &str) -> String {
         } else if m.top() == VIA {
             let c = case_of(&mut cases, &mut order, &m);
             c.files.push(revmap::File {
-                path: InputId::BASE
-                    .via(m.test(), m.path())
-                    .to_string()
-                    .into_bytes(),
+                path: revmap::product(&InputId::BASE, m.test().name(), m.path()).into_bytes(),
                 ..revmap::File::default()
             });
         }

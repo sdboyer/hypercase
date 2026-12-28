@@ -3649,9 +3649,9 @@ passed
 4,6,10
 -- out/evaluate/go/inputs --
 values.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
-  via/import/go/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/evaluate/go/outcome --
 passed
 -- out/evaluate/go/values.txt --
@@ -3662,15 +3662,15 @@ C1 10
 C1 =A1 + B1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/C1
+  via/import/sheet/C1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/prices.csv
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/prices.csv
-via/import/go/sheet/C1
+via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/go/outcome --
 passed
@@ -3759,8 +3759,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/calc/go/outcome --
 passed
 codes S201
@@ -3772,14 +3772,14 @@ A1 =B1
 B1 =A1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/loop.csv
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/loop.csv
 -- out/import/go/outcome --
 passed
@@ -3792,8 +3792,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/resolve/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/resolve/go/outcome --
 passed
 codes S201
@@ -4231,7 +4231,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/calc/go/outcome --
 passed
 codes S101
@@ -4241,9 +4241,9 @@ stopped parse
 -- out/format/go/outcome --
 stopped parse
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/wrapped.csv:1-1
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/go/outcome --
 passed
@@ -4252,7 +4252,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/parse/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/parse/go/outcome --
 passed
 codes S101
@@ -4322,8 +4322,8 @@ disappeared
 bytes changed
   csv/wrapped calc/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/go/sheet/B1:2-2
-      + via/import/go/sheet/A1:2-2
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
   csv/wrapped import/go: passed
     via/import/go/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
@@ -4333,8 +4333,8 @@ bytes changed
       + in/csv/wrapped.csv:2-3
   csv/wrapped parse/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/go/sheet/B1:2-2
-      + via/import/go/sheet/A1:2-2
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
   sheet/notes calc/go: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes parse/go: passed; codes S101; reads malformed

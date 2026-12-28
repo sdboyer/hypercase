@@ -24,7 +24,7 @@ func TestFormat(t *testing.T) {
 	}{
 		{"no files", nil, ""},
 		{"a file with no ranges", []File{{Path: "error.txt"}}, "error.txt\n"},
-		{"files by path", []File{{Path: "values.txt"}, {Path: "error.txt"}, {Path: "via/import/go/sheet/A1"}}, "error.txt\nvalues.txt\nvia/import/go/sheet/A1\n"},
+		{"files by path", []File{{Path: "values.txt"}, {Path: "error.txt"}, {Path: "via/import/sheet/A1"}}, "error.txt\nvalues.txt\nvia/import/sheet/A1\n"},
 		{"bytewise", []File{{Path: "b"}, {Path: "B"}, {Path: "a"}}, "B\na\nb\n"},
 		{"all inputs", []File{{Path: "stdout.txt", All: true}}, "stdout.txt\n  all inputs\n"},
 		{"all inputs absorbs ranges", []File{{Path: "stdout.txt", All: true, Ranges: []Range{{Section: "in/x"}}}}, "stdout.txt\n  all inputs\n"},
@@ -266,7 +266,7 @@ func holdable(n string) bool {
 // TestPlainNames: the walkthrough's names, and the framework's sections,
 // are written as they are.
 func TestPlainNames(t *testing.T) {
-	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "perturbation/looped/go/in/sheet/A1", "via/import/go/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
+	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "perturbation/looped/go/in/sheet/A1", "via/import/go/sheet/A1", "via/import/sheet/A1", "perturbation/looped/go/via/import/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
 		if !plain(n) {
 			t.Errorf("%q isn't plain", n)
 		}
@@ -274,6 +274,74 @@ func TestPlainNames(t *testing.T) {
 	for _, n := range []string{fmt.Sprintf("%s:%d-%d", "in/x", 1, 1), " x", "x ", "-x", `a"b`, `a\b`, "all inputs", "é", ""} {
 		if plain(n) {
 			t.Errorf("%q is plain", n)
+		}
+	}
+}
+
+// TestProductResolve: an inputs file names a file of a file converter's
+// product as Product writes it, without the language, so a case of every
+// language writes the same name, and Resolve gives back, in the case's
+// language, the section that commits the file: its path for a file of the
+// case's own product, and each range's section for a file of any
+// converter's product, in any input. Generated over the base, a
+// hand-written variant and two languages' variants of a perturbation, two
+// converters and the case's test, nested paths and a path with a space, in
+// two languages, and checked against archive's names of the sections.
+func TestProductResolve(t *testing.T) {
+	inputs := []archive.InputID{{}, archive.VariantID("cycle"), archive.PerturbationID("looped", "go"), archive.PerturbationID("looped", "rust")}
+	n := 0
+	for _, lang := range []string{"go", "rust"} {
+		test := archive.NewTestID("parse", lang)
+		for _, in := range inputs {
+			for _, converter := range []string{"parse", "import", "import-csv"} {
+				for _, p := range []string{"cells/A1", "sheet/sub/B1", "tables/a b.csv"} {
+					n++
+					name := Product(in, converter, p)
+					if want := in.Prefix() + "via/" + converter + "/" + p; name != want {
+						t.Errorf("Product(%q, %q, %q) = %q, want %q", in, converter, p, name, want)
+					}
+					if !plain(name) {
+						t.Errorf("Product(%q, %q, %q) = %q isn't plain", in, converter, p, name)
+					}
+					section := in.Via(archive.NewTestID(converter, lang), p).String()
+					f := File{Path: "parsed.txt", Ranges: []Range{{Section: name, Start: 1, End: 2}, {Section: name}}}
+					want := File{Path: "parsed.txt", Ranges: []Range{{Section: section, Start: 1, End: 2}, {Section: section}}}
+					if got := f.Resolve(test); !reflect.DeepEqual(got, want) {
+						t.Errorf("%q, in a case of %s: Resolve gives %+v, want %+v", name, test, got, want)
+					}
+				}
+			}
+		}
+		for _, p := range []string{"cells/A1", "sheet/sub/B1"} {
+			f := File{Path: Product(archive.InputID{}, test.Name(), p), All: true}
+			want := File{Path: archive.InputID{}.Via(test, p).String(), All: true}
+			if got := f.Resolve(test); !reflect.DeepEqual(got, want) {
+				t.Errorf("a file of %s's product, %q: Resolve gives %+v, want %+v", test, f.Path, got, want)
+			}
+		}
+	}
+	if n != 2*4*3*3 {
+		t.Errorf("the grid has %d names", n)
+	}
+}
+
+// TestResolveLeaves: Resolve leaves every other name as it is: a path that
+// is an output's, or a file of another converter's product, which no case
+// maps, or a converter's with no path below it; and a range's section that
+// is an input's, in any input, or a via/ name with no converter or no path
+// below it, which names no section. A name that isn't UTF-8, as no
+// section's name is, stays as it is too.
+func TestResolveLeaves(t *testing.T) {
+	test := archive.NewTestID("parse", "go")
+	for _, p := range []string{"values.txt", "error.txt", "via/import/cells/A1", "via/parse/", "via/parse", "via", "out/via/parse/cells/A1", "via/parse/cells/\xff"} {
+		if got := (File{Path: p}).Resolve(test); got.Path != p {
+			t.Errorf("Resolve takes the path %q to %q, want it as it is", p, got.Path)
+		}
+	}
+	for _, s := range []string{"in/sheet/A1", "variant/cycle/in/sheet/A1", "perturbation/looped/go/in/sheet/A1", "via", "via/parse", "via/parse/", "via//cells/A1", "variant/cycle/via/parse", "perturbation/looped/go/via", "in/via/parse/cells/A1", "via/parse/cells/\xff"} {
+		f := File{Path: "v", Ranges: []Range{{Section: s}}}
+		if got := f.Resolve(test); got.Ranges[0].Section != s {
+			t.Errorf("Resolve takes the section %q to %q, want it as it is", s, got.Ranges[0].Section)
 		}
 	}
 }

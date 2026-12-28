@@ -63,7 +63,9 @@ var ownSection = map[string]map[string]string{
 // generated over every kind of input, every status of a path against the
 // base, zero, one and two file converters on the path, and both runs, and
 // checked against ownSection: past a file converter, every file is the last
-// one's product's, under <prefix>via/<converter>/<lang>/.
+// one's product's, under <prefix>via/<converter>/<lang>/, which the origin
+// names without the language, <prefix>via/<converter>/<path>, as an inputs
+// file does.
 func TestOrigins(t *testing.T) {
 	tIn, tA, tB := reflect.TypeFor[originIn](), reflect.TypeFor[originA](), reflect.TypeFor[originB]()
 	copies := func(view fs.FS) (jenny.Files, error) {
@@ -150,7 +152,7 @@ func TestOrigins(t *testing.T) {
 						t.Errorf("%s: the view holds %q, want %q", name, paths, want)
 					}
 					for path, st := range statusOf {
-						want := prefix + archive.InputID{}.ViaDir(testID(lastConverter[n])) + path
+						want := prefix + revmap.Product(archive.InputID{}, lastConverter[n], path)
 						if n == 0 {
 							want = ownSection[kind][st] + path
 						}

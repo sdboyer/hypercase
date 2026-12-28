@@ -744,8 +744,8 @@ fn changed_files(
         };
         if da.is_some() && db.is_some() {
             fc.ranges = range_changes(
-                super::load::case_map_of(ca, &fc.path),
-                super::load::case_map_of(cb, &fc.path),
+                super::load::case_written_of(ca, &fc.path),
+                super::load::case_written_of(cb, &fc.path),
             );
         }
         fc.how = match (da, db) {

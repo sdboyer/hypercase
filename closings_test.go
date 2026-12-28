@@ -2121,7 +2121,8 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 }
 
 // inputsHeld says how the inputs file an update wrote for a case doesn't
-// map it into the case's view, or "". Each range names a section under the
+// map it into the case's view, or "". Each range names, as revmap's
+// File.Resolve resolves it in the case's language, a section under the
 // directory that commits the view's files: past a file converter, the last
 // one's product's, <prefix>via/<converter>/<lang>/; otherwise in/, or the input's
 // own <prefix>in/. The section holds the bytes the view had at its path,
@@ -2139,6 +2140,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 		dirs = []string{inputAt(ur.Prefix).ViaDir(goTest(ur.Path[0]))}
 	}
 	for _, f := range files {
+		f = f.Resolve(goTest(ur.Test))
 		for _, r := range f.Ranges {
 			var p string
 			ok := false

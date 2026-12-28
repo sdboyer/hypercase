@@ -13,8 +13,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/calc/rust/inputs --
 error.txt
-  via/import/rust/sheet/A1:1-1
-  via/import/rust/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/calc/rust/outcome --
 passed
 codes S201
@@ -26,21 +26,21 @@ A1 =B1
 B1 =A1
 -- out/format/rust/inputs --
 formulas.txt
-  via/import/rust/sheet/A1
-  via/import/rust/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/format/rust/outcome --
 passed
 -- out/import/rust/inputs --
-via/import/rust/sheet/A1
+via/import/sheet/A1
   in/csv/loop.csv:1-1
-via/import/rust/sheet/B1
+via/import/sheet/B1
   in/csv/loop.csv:1-1
 -- out/import/rust/outcome --
 passed
 -- out/parse/rust/inputs --
 parsed.txt
-  via/import/rust/sheet/A1
-  via/import/rust/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/parse/rust/outcome --
 passed
 -- out/parse/rust/parsed.txt --
@@ -52,8 +52,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/resolve/rust/inputs --
 error.txt
-  via/import/rust/sheet/A1:1-1
-  via/import/rust/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/resolve/rust/outcome --
 passed
 codes S201

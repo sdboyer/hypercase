@@ -3,8 +3,8 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use super::{File, Range, canonical, format, parse, plain};
-use crate::archive::{holds, holds_name};
+use super::{File, Range, canonical, format, parse, plain, product};
+use crate::archive::{InputId, TestId, holds, holds_name};
 
 fn file(path: &str) -> File {
     File {
@@ -65,9 +65,9 @@ fn test_format() {
             vec![
                 file("values.txt"),
                 file("error.txt"),
-                file("via/import/go/sheet/A1"),
+                file("via/import/sheet/A1"),
             ],
-            "error.txt\nvalues.txt\nvia/import/go/sheet/A1\n",
+            "error.txt\nvalues.txt\nvia/import/sheet/A1\n",
         ),
         (
             "bytewise",
@@ -441,6 +441,8 @@ fn test_plain_names() {
         "variant/cycle/in/sheet/B1",
         "perturbation/looped/go/in/sheet/A1",
         "via/import/go/sheet/A1",
+        "via/import/sheet/A1",
+        "perturbation/looped/go/via/import/sheet/A1",
         "in/csv/prices.csv",
         "tables/a b.csv",
     ] {
@@ -458,5 +460,125 @@ fn test_plain_names() {
         "",
     ] {
         assert!(!plain(n.as_bytes()), "{n:?} is plain");
+    }
+}
+
+/// An inputs file names a file of a file converter's product as
+/// [`product`] writes it, without the language, so a case of every
+/// language writes the same name, and [`File::resolve`] gives back, in the
+/// case's language, the section that commits the file: its path for a file
+/// of the case's own product, and each range's section for a file of any
+/// converter's product, in any input. Generated over the base, a
+/// hand-written variant and two languages' variants of a perturbation, two
+/// converters and the case's test, nested paths and a path with a space, in
+/// two languages, and checked against archive's names of the sections. Go:
+/// TestProductResolve.
+#[test]
+fn test_product_resolve() {
+    let inputs = [
+        InputId::BASE,
+        InputId::variant("cycle"),
+        InputId::perturbation("looped", "go"),
+        InputId::perturbation("looped", "rust"),
+    ];
+    let mut n = 0;
+    for lang in ["go", "rust"] {
+        let test = TestId::new("parse", lang);
+        for input in &inputs {
+            for converter in ["parse", "import", "import-csv"] {
+                for p in ["cells/A1", "sheet/sub/B1", "tables/a b.csv"] {
+                    n += 1;
+                    let name = product(input, converter, p);
+                    let want = format!("{}via/{converter}/{p}", input.prefix());
+                    assert_eq!(name, want, "product({input}, {converter:?}, {p:?})");
+                    assert!(
+                        plain(name.as_bytes()),
+                        "product({input}, {converter:?}, {p:?}) = {name:?} isn't plain"
+                    );
+                    let section = input.via(&TestId::new(converter, lang), p).to_string();
+                    let f = ranges("parsed.txt", &[lines(&name, 1, 2), whole(&name)]);
+                    let want = ranges("parsed.txt", &[lines(&section, 1, 2), whole(&section)]);
+                    assert_eq!(
+                        f.resolve(&test),
+                        want,
+                        "{name:?}, in a case of {}/{}",
+                        test.name(),
+                        test.lang()
+                    );
+                }
+            }
+        }
+        for p in ["cells/A1", "sheet/sub/B1"] {
+            let f = all(&product(&InputId::BASE, test.name(), p));
+            let want = all(&InputId::BASE.via(&test, p).to_string());
+            assert_eq!(
+                f.resolve(&test),
+                want,
+                "a file of {}/{}'s product",
+                test.name(),
+                test.lang()
+            );
+        }
+    }
+    assert_eq!(n, 2 * 4 * 3 * 3, "the grid's names");
+}
+
+/// [`File::resolve`] leaves every other name as it is: a path that is an
+/// output's, or a file of another converter's product, which no case maps,
+/// or a converter's with no path below it; and a range's section that is
+/// an input's, in any input, or a via/ name with no converter or no path
+/// below it, which names no section. A name that isn't UTF-8, as no
+/// section's name is, stays as it is too. Go: TestResolveLeaves.
+#[test]
+fn test_resolve_leaves() {
+    let test = TestId::new("parse", "go");
+    for p in [
+        &b"values.txt"[..],
+        b"error.txt",
+        b"via/import/cells/A1",
+        b"via/parse/",
+        b"via/parse",
+        b"via",
+        b"out/via/parse/cells/A1",
+        b"via/parse/cells/\xff",
+    ] {
+        let f = File {
+            path: p.to_vec(),
+            ..File::default()
+        };
+        assert_eq!(
+            f.resolve(&test).path,
+            p,
+            "resolve takes the path {:?}, want it as it is",
+            String::from_utf8_lossy(p)
+        );
+    }
+    for s in [
+        &b"in/sheet/A1"[..],
+        b"variant/cycle/in/sheet/A1",
+        b"perturbation/looped/go/in/sheet/A1",
+        b"via",
+        b"via/parse",
+        b"via/parse/",
+        b"via//cells/A1",
+        b"variant/cycle/via/parse",
+        b"perturbation/looped/go/via",
+        b"in/via/parse/cells/A1",
+        b"via/parse/cells/\xff",
+    ] {
+        let f = File {
+            path: b"v".to_vec(),
+            ranges: vec![Range {
+                section: s.to_vec(),
+                ..Range::default()
+            }],
+            ..File::default()
+        };
+        assert_eq!(
+            f.resolve(&test).ranges[0].section,
+            s,
+            "resolve takes the section {:?}, want it as it is",
+            String::from_utf8_lossy(s)
+        );
     }
 }

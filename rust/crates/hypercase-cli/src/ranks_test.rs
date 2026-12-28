@@ -429,24 +429,24 @@ fn test_products() {
             problem: "",
             text: none(),
         },
-        // A product's file is mapped as via/<converter>/<lang>/<path>.
+        // A product's file is mapped as via/<converter>/<path>.
         Case {
             name: "a product file's ranges alone",
-            a: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv\n",
-            b: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv:1-1\n",
+            a: passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
+            b: passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
             want: "ranges changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
             problem: "",
             text: none(),
         },
         Case {
             name: "a product file the map doesn't name",
-            a: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n",
+            a: passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n",
             b: passed("4") + "-- out/import/go/inputs --\n",
             want: "ranges changed\n  csv/x import/go: passed\n",
             problem: "",
             text: [
                 String::new(),
-                "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/go/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
+                "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
             ],
         },
         // A case exists where its outcome file does, its product's files

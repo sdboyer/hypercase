@@ -101,12 +101,13 @@ func TestInputLines(t *testing.T) {
 			"An input.\n" + w4 + caseOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
 		},
 	}
-	// A CSV's case past its import reads the product import makes.
+	// A CSV's case past its import reads the product import makes, which
+	// its inputs file names without the language.
 	csv := func(prefix, gap string) string {
 		via := prefix + "via/import/go/sheet/A1"
 		return "-- " + prefix + "in/csv/data --\na\n" + gap +
-			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- " + via + " --\n4\n" +
-			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(via, 0, 0)))
+			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
+			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(prefix+"via/import/sheet/A1", 0, 0)))
 	}
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
@@ -119,11 +120,11 @@ func TestInputLines(t *testing.T) {
 		// A gap marks import's case, and the archive holds its
 		// product but no outcome, so no such case.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n" +
-			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/go/sheet/A1", 0, 0)))),
+			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
 		// A gap marks import at B alone, and calc's map changes.
 		"newgap": {
 			both("A CSV.\n" + csv("", ""))[0],
-			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n"))[1], "  via/import/go/sheet/A1\n", "  via/import/go/sheet/A1:1-1\n", 1),
+			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n"))[1], "  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
 		},
 	}
 	var revs [2]map[string]string

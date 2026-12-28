@@ -600,7 +600,7 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 		db, inB := fb[p]
 		fc := FileChange{Path: prefix + p, Product: prefix != ""}
 		if inA && inB {
-			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
+			fc.Ranges = rangeChanges(ca.writtenOf(fc.Path), cb.writtenOf(fc.Path))
 		}
 		switch {
 		case !inA:

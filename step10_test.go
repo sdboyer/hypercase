@@ -78,7 +78,7 @@ func TestChain(t *testing.T) {
 		"via/import/go/evaluate/out/values.txt":    "a1 3\nb1 6\n",
 		"via/import/go/quote/B1":                   "=A1*2\n",
 		"out/import/go/outcome":                    "passed\n",
-		"out/import/go/inputs":                     "via/import/go/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/go/quote/A1\n  in/import/out/quote/A1\nvia/import/go/quote/B1\n  in/import/out/quote/B1\n",
+		"out/import/go/inputs":                     "via/import/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/quote/A1\n  in/import/out/quote/A1\nvia/import/quote/B1\n  in/import/out/quote/B1\n",
 		"out/evaluate/go/values.txt":               "a1 3\nb1 6\n",
 		"variant/unclosed/out/import/go/error.txt": "import: line 1: unclosed quote\n",
 		"variant/unclosed/out/import/go/outcome":   "passed\nreads unterminated\n",
@@ -104,8 +104,8 @@ func TestChain(t *testing.T) {
 		"via/import/go/names/outcome":   "not an outcome\n",
 		"out/list/go/files.txt":         "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
 		// A product tree named inputs is no case's inputs file, which maps it.
-		"out/import/go/inputs": "via/import/go/inputs/x\n  in/import/out/inputs/x\nvia/import/go/names/error.txt\n  in/import/out/names/error.txt\nvia/import/go/names/outcome\n  in/import/out/names/outcome\n",
-		"out/list/go/inputs":   "files.txt\n  via/import/go/inputs/x\n  via/import/go/names/error.txt\n  via/import/go/names/outcome\n",
+		"out/import/go/inputs": "via/import/inputs/x\n  in/import/out/inputs/x\nvia/import/names/error.txt\n  in/import/out/names/error.txt\nvia/import/names/outcome\n  in/import/out/names/outcome\n",
+		"out/list/go/inputs":   "files.txt\n  via/import/inputs/x\n  via/import/names/error.txt\n  via/import/names/outcome\n",
 	})
 	s.hasSections("testdata/export/empty.txtar", map[string]string{
 		"out/import/go/outcome": "passed\n",

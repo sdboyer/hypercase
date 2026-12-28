@@ -75,7 +75,7 @@ fn test_chain() {
                 ("out/import/rust/outcome", "passed\n"),
                 (
                     "out/import/rust/inputs",
-                    "via/import/rust/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/rust/quote/A1\n  in/import/out/quote/A1\nvia/import/rust/quote/B1\n  in/import/out/quote/B1\n",
+                    "via/import/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/quote/A1\n  in/import/out/quote/A1\nvia/import/quote/B1\n  in/import/out/quote/B1\n",
                 ),
                 ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
                 (
@@ -149,11 +149,11 @@ fn test_chain() {
                 // maps it.
                 (
                     "out/import/rust/inputs",
-                    "via/import/rust/inputs/x\n  in/import/out/inputs/x\nvia/import/rust/names/error.txt\n  in/import/out/names/error.txt\nvia/import/rust/names/outcome\n  in/import/out/names/outcome\n",
+                    "via/import/inputs/x\n  in/import/out/inputs/x\nvia/import/names/error.txt\n  in/import/out/names/error.txt\nvia/import/names/outcome\n  in/import/out/names/outcome\n",
                 ),
                 (
                     "out/list/rust/inputs",
-                    "files.txt\n  via/import/rust/inputs/x\n  via/import/rust/names/error.txt\n  via/import/rust/names/outcome\n",
+                    "files.txt\n  via/import/inputs/x\n  via/import/names/error.txt\n  via/import/names/outcome\n",
                 ),
             ],
             &[],

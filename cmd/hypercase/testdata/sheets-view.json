@@ -15383,7 +15383,7 @@
         },
         {
           "name": "out/calc/go/inputs",
-          "data": "error.txt\n  via/import/go/sheet/A1:1-1\n  via/import/go/sheet/B1:1-1\n"
+          "data": "error.txt\n  via/import/sheet/A1:1-1\n  via/import/sheet/B1:1-1\n"
         },
         {
           "name": "out/calc/go/outcome",
@@ -15399,7 +15399,7 @@
         },
         {
           "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  via/import/go/sheet/A1\n  via/import/go/sheet/B1\n"
+          "data": "formulas.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n"
         },
         {
           "name": "out/format/go/outcome",
@@ -15407,7 +15407,7 @@
         },
         {
           "name": "out/import/go/inputs",
-          "data": "via/import/go/sheet/A1\n  in/csv/loop.csv:1-1\nvia/import/go/sheet/B1\n  in/csv/loop.csv:1-1\n"
+          "data": "via/import/sheet/A1\n  in/csv/loop.csv:1-1\nvia/import/sheet/B1\n  in/csv/loop.csv:1-1\n"
         },
         {
           "name": "out/import/go/outcome",
@@ -15415,7 +15415,7 @@
         },
         {
           "name": "out/parse/go/inputs",
-          "data": "parsed.txt\n  via/import/go/sheet/A1\n  via/import/go/sheet/B1\n"
+          "data": "parsed.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n"
         },
         {
           "name": "out/parse/go/outcome",
@@ -15431,7 +15431,7 @@
         },
         {
           "name": "out/resolve/go/inputs",
-          "data": "error.txt\n  via/import/go/sheet/A1:1-1\n  via/import/go/sheet/B1:1-1\n"
+          "data": "error.txt\n  via/import/sheet/A1:1-1\n  via/import/sheet/B1:1-1\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -15568,7 +15568,7 @@
         },
         {
           "name": "out/evaluate/go/inputs",
-          "data": "values.txt\n  via/import/go/sheet/A1\n  via/import/go/sheet/B1\n  via/import/go/sheet/C1\n"
+          "data": "values.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n  via/import/sheet/C1\n"
         },
         {
           "name": "out/evaluate/go/outcome",
@@ -15584,7 +15584,7 @@
         },
         {
           "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  via/import/go/sheet/C1\n"
+          "data": "formulas.txt\n  via/import/sheet/C1\n"
         },
         {
           "name": "out/format/go/outcome",
@@ -15592,7 +15592,7 @@
         },
         {
           "name": "out/import/go/inputs",
-          "data": "via/import/go/sheet/A1\n  in/csv/prices.csv:1-1\nvia/import/go/sheet/B1\n  in/csv/prices.csv:1-1\nvia/import/go/sheet/C1\n  in/csv/prices.csv:1-1\n"
+          "data": "via/import/sheet/A1\n  in/csv/prices.csv:1-1\nvia/import/sheet/B1\n  in/csv/prices.csv:1-1\nvia/import/sheet/C1\n  in/csv/prices.csv:1-1\n"
         },
         {
           "name": "out/import/go/outcome",
@@ -15600,7 +15600,7 @@
         },
         {
           "name": "out/parse/go/inputs",
-          "data": "parsed.txt\n  via/import/go/sheet/A1\n  via/import/go/sheet/B1\n  via/import/go/sheet/C1\n"
+          "data": "parsed.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n  via/import/sheet/C1\n"
         },
         {
           "name": "out/parse/go/outcome",
@@ -15612,7 +15612,7 @@
         },
         {
           "name": "out/resolve/go/inputs",
-          "data": "order.txt\n  via/import/go/sheet/A1\n  via/import/go/sheet/B1\n  via/import/go/sheet/C1\n"
+          "data": "order.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n  via/import/sheet/C1\n"
         },
         {
           "name": "out/resolve/go/order.txt",
@@ -15698,7 +15698,7 @@
         },
         {
           "name": "out/calc/go/inputs",
-          "data": "error.txt\n  via/import/go/sheet/B1:2-2\n"
+          "data": "error.txt\n  via/import/sheet/B1:2-2\n"
         },
         {
           "name": "out/calc/go/outcome",
@@ -15714,7 +15714,7 @@
         },
         {
           "name": "out/import/go/inputs",
-          "data": "via/import/go/sheet/A1\n  in/csv/wrapped.csv:1-1\nvia/import/go/sheet/B1\n  in/csv/wrapped.csv:1-2\n"
+          "data": "via/import/sheet/A1\n  in/csv/wrapped.csv:1-1\nvia/import/sheet/B1\n  in/csv/wrapped.csv:1-2\n"
         },
         {
           "name": "out/import/go/outcome",
@@ -15726,7 +15726,7 @@
         },
         {
           "name": "out/parse/go/inputs",
-          "data": "error.txt\n  via/import/go/sheet/B1:2-2\n"
+          "data": "error.txt\n  via/import/sheet/B1:2-2\n"
         },
         {
           "name": "out/parse/go/outcome",

@@ -146,7 +146,9 @@ fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
 /// generated over every kind of input, every status of a path against the
 /// base, zero, one and two file converters on the path, and both runs, and
 /// checked against own_section: past a file converter, every file is the
-/// last one's product's, under <prefix>via/<converter>/<lang>/.
+/// last one's product's, under <prefix>via/<converter>/<lang>/, which the
+/// origin names without the language, <prefix>via/<converter>/<path>, as an
+/// inputs file does.
 #[test]
 fn test_origins() {
     let (t_in, t_a, t_b) = (
@@ -244,8 +246,8 @@ fn test_origins() {
                     assert_eq!(paths, want, "{name}: the view's paths");
                     for (path, st) in &status_of {
                         let mut want = format!(
-                            "{prefix}{}{path}",
-                            InputId::BASE.via_dir(&test_id(last_converter[n]))
+                            "{prefix}{}",
+                            revmap::product(&InputId::BASE, last_converter[n], path)
                         );
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));
