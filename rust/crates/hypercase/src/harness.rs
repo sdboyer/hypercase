@@ -2284,6 +2284,90 @@ mod tests {
         Plan::new(()).corpus("a/b");
     }
 
+    /// A plan whose work panics, as only a bug of hypercase's makes it, in
+    /// two archives: in a, after a case that panics, and in b, after a case
+    /// that passes, each before another case, then the archive's write,
+    /// which logs the cases of its archive that ran. Each case pushes its
+    /// name onto the state.
+    fn step_panics(concurrent: bool) -> impl Fn(&mut NodeRun<'_>, &Selection) -> Plan<Order> {
+        move |_, _| {
+            let mut p = Plan::new(Order::default());
+            if concurrent {
+                p.concurrent_inputs();
+            }
+            p.corpus("script");
+            for name in ["a", "b"] {
+                p.archive(name, move |a| {
+                    a.case("echo", move |s: &Order, _| {
+                        push(s, &format!("{name} echo"));
+                        if name == "a" {
+                            panic!("a echo panics");
+                        }
+                    });
+                    a.work(move |_, _| panic!("{name}'s step panics"));
+                    a.case("again", move |s: &Order, _| {
+                        push(s, &format!("{name} again"))
+                    });
+                    a.work(move |s: &Order, a| {
+                        let mut ran = order(s);
+                        ran.retain(|step| step.starts_with(name));
+                        a.log(format_args!("writes after {ran:?}"));
+                    });
+                });
+            }
+            p.end();
+            p
+        }
+    }
+
+    /// Where a step of hypercase's own panics, as only a bug of
+    /// hypercase's makes it, a plan of concurrent inputs and one of one
+    /// archive at a time part, and this records how, until
+    /// sdboyer/hypercase#268 decides what both should do. One at a time,
+    /// a step that comes after a case that panicked panics as the next test
+    /// begins, before its case runs, and that case doesn't run: a/again
+    /// fails with a's step's panic, and has no result. At once, the
+    /// archive's thread runs the case anyway, before a's write, though the
+    /// run reports a/again as one at a time does. A step that comes after a
+    /// case that passed panics in that case's test, which fails as it ends,
+    /// though its result says it passed, and the next case runs: there, as
+    /// in b, the two plans agree.
+    #[test]
+    fn a_panic_in_hypercases_own_step_parts_the_two_plans() {
+        use Status::*;
+        let records = |a_ran: &str| {
+            vec![
+                res("script a echo", Fail),
+                msg("script a", a_ran),
+                res("script a", Fail),
+                res("script b echo", Pass),
+                res("script b again", Pass),
+                msg("script b", r#"writes after ["b echo", "b again"]"#),
+                res("script b", Pass),
+                res("script", Fail),
+                res("", Fail),
+            ]
+        };
+        let one = execute_with(&["--test-threads", "2"], step_panics(false));
+        let at_once = execute_with(&["--test-threads", "2"], step_panics(true));
+        assert_eq!((one.code, at_once.code), (101, 101));
+        assert_eq!(one.records, records(r#"writes after ["a echo"]"#));
+        assert_eq!(
+            at_once.records,
+            records(r#"writes after ["a echo", "a again"]"#)
+        );
+        for ran in [&one, &at_once] {
+            for (test, panic) in [
+                ("script/a/echo", "a echo panics"),
+                ("script/a/again", "a's step panics"),
+                ("script/b/echo", "b's step panics"),
+            ] {
+                let failed = format!("---- {test} ----\ntest panicked: {panic}\n");
+                assert!(ran.output.contains(&failed), "{}", ran.output);
+            }
+        }
+    }
+
     /// An archive whose thread panics outside the archive's steps, as it
     /// adds them again, runs none of them: its first test gives the panic,
     /// and its other tests fail with its message. Every other archive's

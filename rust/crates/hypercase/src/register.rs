@@ -434,14 +434,18 @@ pub fn root_package() -> RegisterOption {
 /// that form leaves out. The backtrace's frames aren't those std's hook
 /// prints.
 ///
-/// What the run writes is what a run of one input at a time writes, byte
-/// for byte, and the harness reports each case, with its messages, in the
-/// order such a run does. The package's suites, converters, probes,
-/// predicates and project hooks then run on several threads at once, which
-/// is why each function a package registers is `Send + Sync`; the values of
-/// an archive's inputs, and what its converters make of them, are made and
-/// read on its thread alone. Registering it panics with hypercase's refusal
-/// when the registration already has it. Go: ConcurrentInputs.
+/// What the run writes is what a run of one input at a time writes, byte for
+/// byte, and the harness reports each case, with its messages, in the order
+/// such a run does. A bug in hypercase can make the two runs differ
+/// ([sdboyer/hypercase#268](https://github.com/sdboyer/hypercase/issues/268)):
+/// where one of hypercase's own steps panics right after a case that panicked,
+/// a run one at a time doesn't run the archive's next case, and the archive's
+/// thread runs it, before the archive's write. The package's suites,
+/// converters, probes, predicates and project hooks then run on several threads
+/// at once, which is why each function a package registers is `Send + Sync`;
+/// the values of an archive's inputs, and what its converters make of them, are
+/// made and read on its thread alone. Registering it panics with hypercase's
+/// refusal when the registration already has it. Go: ConcurrentInputs.
 pub fn concurrent_inputs() -> RegisterOption {
     RegisterOption {
         apply: Box::new(|r: &mut Registrations| {
