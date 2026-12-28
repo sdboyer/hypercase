@@ -4,15 +4,18 @@
 //! The declaration sets of the packages that run their inputs at once.
 
 use std::collections::BTreeMap;
-use std::sync::{Condvar, Mutex};
+use std::marker::PhantomData;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Type};
-use hypercase::{T, concurrent_inputs, root_package};
+use hypercase::archive::{self, Name, View};
+use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Type};
+use hypercase::{FileConverter, T, concurrent_inputs, root_package};
 use jenny::fs::Fs;
 use jenny::quote::quote;
+use jenny::{Files, r#for, new_file};
 
+use super::chain::{Export, import_outputs, imported_from, plain_export_type};
 use super::outcomes::cases_check;
 use super::perturbations::{echo_judged, looped, perturbation_type, perturbations, upper};
 use super::{Registered, echo, project, script_type, shout, steered};
@@ -102,13 +105,104 @@ fn view_panics_type() -> Type<ViewPanics> {
     }
 }
 
+/// A file converter from [`Export`] to [`ViewPanics`], which makes each
+/// file import/out/<path> of the export as the product's <path>, as the
+/// chain's import does: so the product's from_view panics where the export
+/// has import/out/view/panics. Go has none: hypercase makes a Go product's
+/// value itself.
+fn import_view_panics() -> FileConverter<Export, ViewPanics> {
+    let j = r#for::<Export>([]).new("import", |input: &Export| -> Result<Files, jenny::Error> {
+        let mut made = Vec::new();
+        for p in archive::paths(input.view())? {
+            if let Some(rest) = p.strip_prefix("import/out/") {
+                made.push(new_file(rest.to_owned(), input.view().read_file(&p)?, &[]).into());
+            }
+        }
+        Ok(Files(made))
+    });
+    let product = |pattern: &str, description: &str| Output {
+        pattern: pattern.to_owned(),
+        description: description.to_owned(),
+        inputs: Some(Inputs::Func(imported_from("import"))),
+    };
+    FileConverter {
+        name: Name::new("import"),
+        description: "Imports the export as trees whose view panics where view/panics says so."
+            .to_owned(),
+        outputs: import_outputs(),
+        product: vec![
+            product(
+                "do/out/*",
+                "An output echo prints, as the product's do/ tree says.",
+            ),
+            product(
+                "view/*",
+                "What the product's view does, as its view/ tree says.",
+            ),
+        ],
+        run: Arc::new(move |t, input: &Export| {
+            Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
+        }),
+        product_type: PhantomData,
+    }
+}
+
+/// A perturbation over [`ViewPanics`] that adds tr/made to the base's input
+/// view, and, where the base has tr/panics, view/panics with its text: so
+/// the variant's from_view panics where its base has tr/panics. Go has
+/// none: hypercase makes a Go corpus type's value itself.
+fn panicky() -> Perturbation<ViewPanics> {
+    Perturbation {
+        name: Name::new("panicky"),
+        description:
+            "Adds tr/made, and view/panics with the text of the base's tr/panics, where it has one."
+                .to_owned(),
+        gives: Vec::new(),
+        keeps: Vec::new(),
+        probe: None,
+        jenny: r#for::<ViewPanics>([]).new(
+            "panicky",
+            |base: &ViewPanics| -> Result<Files, jenny::Error> {
+                let mut files = BTreeMap::new();
+                for p in archive::paths(base.view())? {
+                    let data = base.view().read_file(&p)?;
+                    files.insert(p, data);
+                }
+                files.insert("tr/made".to_owned(), b"made\n".to_vec());
+                if let Some(text) = files.get("tr/panics").cloned() {
+                    files.insert("view/panics".to_owned(), text);
+                }
+                Ok(Files(
+                    files
+                        .into_iter()
+                        .map(|(p, data)| new_file(p, data, &[]).into())
+                        .collect(),
+                ))
+            },
+        ),
+    }
+}
+
+/// [`view_panics_type`], with the perturbation [`panicky`].
+fn panicky_type() -> Type<ViewPanics> {
+    Type {
+        perturbations: vec![panicky()],
+        ..view_panics_type()
+    }
+}
+
 /// The declaration sets of the packages that run their inputs at once,
 /// and of their twins that don't, by name: concurrent-meet's archives
 /// meet, so its cases pass only where its inputs run at once; concurrent
 /// and one-at-a-time are one declaration set, which runs its inputs at
 /// once, and one at a time. Go: concurrentRegistrations, which has no
 /// view-panics and view-panics-at-once: echo over [`ViewPanics`], one
-/// input at a time and at once.
+/// input at a time and at once; and no product-panics and
+/// product-panics-at-once: echo over ViewPanics, which
+/// [`import_view_panics`] makes of each export, and plain over the export,
+/// one input at a time and at once; and no panicky and panicky-at-once:
+/// echo and [`panicky`] over ViewPanics, one input at a time and at
+/// once.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("concurrent-meet", || {
         register![
@@ -150,6 +244,46 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             view_panics_type(),
             concurrent_inputs(),
             own![steered::<ViewPanics>("echo", "do")]
+        ]
+    }),
+    ("product-panics", || {
+        register![
+            project(),
+            view_panics_type(),
+            plain_export_type(),
+            own![
+                import_view_panics(),
+                steered::<ViewPanics>("echo", "do"),
+                steered::<Export>("plain", "do")
+            ]
+        ]
+    }),
+    ("product-panics-at-once", || {
+        register![
+            project(),
+            view_panics_type(),
+            plain_export_type(),
+            concurrent_inputs(),
+            own![
+                import_view_panics(),
+                steered::<ViewPanics>("echo", "do"),
+                steered::<Export>("plain", "do")
+            ]
+        ]
+    }),
+    ("panicky", || {
+        register![
+            project(),
+            panicky_type(),
+            own![steered::<ViewPanics>("echo", "do"), panicky()]
+        ]
+    }),
+    ("panicky-at-once", || {
+        register![
+            project(),
+            panicky_type(),
+            concurrent_inputs(),
+            own![steered::<ViewPanics>("echo", "do"), panicky()]
         ]
     }),
 ];

@@ -246,10 +246,15 @@ impl IssueLink {
 /// Go: a struct type whose one field is an embedded fs.FS,
 /// `T ~struct{ fs.FS }`.
 pub trait CorpusType: 'static {
-    /// The value that wraps the input view hypercase read. Where it panics,
-    /// the input whose view it was given fails, with the panic, and nothing
-    /// after that in the input's archive runs: no later case or variant,
-    /// which skip, and no update's write.
+    /// The value that wraps the input view hypercase read. Where it panics
+    /// on the view of one of an archive's inputs, its base or a variant, as
+    /// the run reads it, the input fails, with the panic, and nothing after
+    /// that in the archive runs: no later case or variant, which skip, and
+    /// no update's write. Where it panics on a file converter's product, or,
+    /// in a normal run, on what a perturbation makes now of a variant whose
+    /// committed inputs differ from it, the case that asked for the value
+    /// fails, as a case that panics does, and the run goes on with the
+    /// input's next case.
     fn from_view(view: CorpusView) -> Self;
 
     /// The input view the value wraps.
