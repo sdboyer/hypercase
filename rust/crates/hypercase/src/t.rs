@@ -64,6 +64,22 @@ use crate::decl::{Error, Flaw};
 /// A package runs its inputs at once with
 /// [`concurrent_inputs`](crate::concurrent_inputs).
 ///
+/// A test sets no environment variable and no working directory for its
+/// case, which Go's T can, through the Setenv and Chdir of the testing.TB
+/// it embeds, and which panic there under ConcurrentInputs:
+///
+/// ```compile_fail,E0599
+/// fn run(t: &hypercase::T) {
+///     t.setenv("HOME", "/");
+/// }
+/// ```
+///
+/// ```compile_fail,E0599
+/// fn run(t: &hypercase::T) {
+///     t.chdir("/");
+/// }
+/// ```
+///
 /// A test writes an error the code under test returned, never no error,
 /// which Go's T refuses at run time, "The test called WriteError with a
 /// nil error":

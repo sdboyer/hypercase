@@ -41,6 +41,11 @@ import (
 // test binary. Code that goes around T to the testing.TB it embeds gets
 // undefined behavior.
 //
+// Setenv and Chdir are the embedded testing.TB's. Under
+// [ConcurrentInputs], each archive's subtest runs in parallel, and Go's
+// testing refuses both in a test below one that does, so each panics with
+// testing's message, which fails the case as any panic does.
+//
 // As with testing.T, a test may call T's methods from goroutines it
 // starts, but FailNow, Fatal, Fatalf and the skips only from the
 // goroutine that runs it: elsewhere, each ends only its own goroutine.

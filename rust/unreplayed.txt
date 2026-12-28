@@ -1,1 +1,2 @@
+TestConcurrentInputsSetenv form hypercase's T has no setenv or chdir, as its compile_fail doctests show, so no test can set the environment or the working directory through it
 TestTRunOffGoroutine form hypercase's T has no run, as its compile_fail doctest shows, so no test can call it from a thread of its own

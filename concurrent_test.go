@@ -116,3 +116,20 @@ func TestConcurrentInputsTwice(t *testing.T) {
 	s.fails(s.normal("concurrent-twice"), "panic: hypercase: Register was given hypercase.ConcurrentInputs a second time. Pass it once.")
 	s.done()
 }
+
+// TestConcurrentInputsSetenv: Go's testing refuses t.Setenv and t.Chdir in
+// a test with a parallel ancestor, and a package that registers
+// ConcurrentInputs runs each archive's subtest in parallel. So there, a
+// suite's t.Setenv or t.Chdir panics with testing's message, which fails
+// the case, as any panic does. The package that runs its inputs one at a
+// time passes.
+func TestConcurrentInputsSetenv(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.passes(s.runByTest("one-at-a-time-env", true))
+	s.passes(s.runByTest("one-at-a-time-env", false))
+	r := s.runByTest("concurrent-env", false)
+	const refused = "testing: test using t.Setenv, t.Chdir, or cryptotest.SetGlobalRandom can not use t.Parallel"
+	s.fails(r, "setenv panicked: "+refused, "chdir panicked: "+refused)
+	s.done()
+}

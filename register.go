@@ -238,7 +238,11 @@ func RootPackage() Option {
 // What the run writes is what a run of one input at a time writes, byte for
 // byte, and each case's messages are its subtest's. The package's suites,
 // converters, probes, predicates and Project hooks then run on several
-// inputs at once, so each must be safe to call so.
+// inputs at once, so each must be safe to call so. Go's testing refuses
+// t.Setenv and t.Chdir in a test below one that runs in parallel, so under
+// the option, a test's call of either, through the testing.TB a [T]
+// embeds, panics with testing's message, which fails the case as any panic
+// does.
 func ConcurrentInputs() Option {
 	return Option{apply: func(r *registrations) {
 		if r.concurrentInputs {
