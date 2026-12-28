@@ -3,7 +3,7 @@
 
 use std::any::Any;
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::archive::Name;
@@ -41,7 +41,8 @@ pub struct Classifier<In: 'static> {
 }
 
 /// A classifier's function: [`Classifier::classify`].
-pub type ClassifyFn<In> = Rc<dyn Fn(&In, &RunResult) -> Result<Option<String>, Error>>;
+pub type ClassifyFn<In> =
+    Arc<dyn Fn(&In, &RunResult) -> Result<Option<String>, Error> + Send + Sync>;
 
 /// What a case's run produced, as a classifier reads it: the case's files,
 /// the framework's among them, the error its test wrote, and whether its
@@ -100,7 +101,7 @@ pub(crate) struct ErasedClassifier {
 
 /// An erased classifier's function.
 pub(crate) type ErasedClassifyFn =
-    Rc<dyn Fn(&dyn Any, &RunResult) -> Result<Option<String>, Error>>;
+    Arc<dyn Fn(&dyn Any, &RunResult) -> Result<Option<String>, Error> + Send + Sync>;
 
 impl<In: 'static> Classifier<In> {
     /// The classifier with its type erased. Go: Classifier.erase, which
@@ -111,7 +112,7 @@ impl<In: 'static> Classifier<In> {
         ErasedClassifier {
             name: self.name.as_str().to_owned(),
             description: self.description,
-            classify: Rc::new(move |input: &dyn Any, got: &RunResult| {
+            classify: Arc::new(move |input: &dyn Any, got: &RunResult| {
                 classify(typed::<In>(input), got)
             }),
         }

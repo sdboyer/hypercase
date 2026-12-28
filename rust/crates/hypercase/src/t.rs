@@ -44,9 +44,10 @@ use crate::decl::{Error, Flaw};
 /// }
 /// ```
 ///
-/// hypercase expands inputs and tests itself, so a case runs no subtests
-/// and doesn't run in parallel, which Go's T refuses at run time, "The test
-/// called T.Run", "The test called T.Parallel":
+/// hypercase expands inputs and tests itself, and decides which cases run
+/// at once, so a case runs no subtests and doesn't run in parallel, which
+/// Go's T refuses at run time, "The test called T.Run", "The test called
+/// T.Parallel":
 ///
 /// ```compile_fail,E0599
 /// fn run(t: &hypercase::T) {
@@ -59,6 +60,9 @@ use crate::decl::{Error, Flaw};
 ///     t.parallel();
 /// }
 /// ```
+///
+/// A package runs its inputs at once with
+/// [`concurrent_inputs`](crate::concurrent_inputs).
 ///
 /// A test writes an error the code under test returned, never no error,
 /// which Go's T refuses at run time, "The test called WriteError with a

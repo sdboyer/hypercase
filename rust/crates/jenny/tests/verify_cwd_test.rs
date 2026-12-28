@@ -3,7 +3,7 @@
 // the process, and so runs in a test binary of its own.
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::{NamedJenny, new_file, new_fs};
 
@@ -19,7 +19,7 @@ impl NamedJenny for Src {
 #[test]
 fn test_verify_empty_prefix_is_working_dir() {
     let mut jfs = new_fs();
-    let src: Rc<dyn NamedJenny> = Rc::new(Src);
+    let src: Arc<dyn NamedJenny> = Arc::new(Src);
     jfs.add(&[new_file("sub/a.txt", "a", &[src]).into()])
         .unwrap();
 

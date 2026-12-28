@@ -4,28 +4,61 @@
 //! did, read from its transcript ([`crate::transcript`]), and what the Rust
 //! run did, read from its record stream ([`hypercase::records`]).
 //!
-//! Go's transcript doesn't say which test gave a message, so a run's
-//! records are its messages in the order the run gave them, its results in
-//! the order of Go's tree of results, each test before those below it, and
-//! its refusal. [`RunRecords::from_stream`] reads a record stream into
-//! them as Go's transcript would show the same run, and [`compare`] says
-//! how two runs' records differ.
+//! Most of Go's transcripts don't say which test gave a message, so a
+//! run's records are its messages in the order the run gave them, its
+//! results in the order of Go's tree of results, each test before those
+//! below it, and its refusal. The transcript of a run whose tests ran at
+//! once gives each test's messages under its name, and its tree in the
+//! order of the tests' names, so the records of such a run are each test's
+//! messages, its results by their paths, and its refusal.
+//! [`RunRecords::from_stream`] and [`RunRecords::from_stream_by_test`] read
+//! a record stream into them as Go's transcript would show the same run,
+//! and [`compare`] says how two runs' records differ.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use hypercase::records::{Record, Status};
 
 /// What one run did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunRecords {
-    /// The run's messages, in order, each as the transcript shows it, less
-    /// its indentation.
-    pub messages: Vec<String>,
-    /// The results of the nodes the run reached, each before those below
-    /// it, and those below it in the order they ran.
+    /// The run's messages.
+    pub messages: Messages,
+    /// The results of the nodes the run reached: for messages in order,
+    /// each before those below it, and those below it in the order they
+    /// ran; for messages by test, in the order of their paths.
     pub results: Vec<NodeResult>,
     /// The value the run panicked with, for a run hypercase refused.
     pub refusal: Option<String>,
+}
+
+/// A run's messages, each as the transcript shows it, less its
+/// indentation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Messages {
+    /// In the order the run gave them, whichever tests gave them.
+    InOrder(Vec<String>),
+    /// Each test's, by the test's path, in the order it gave them: the
+    /// messages of a run whose tests ran at once. A test that gave none
+    /// has no entry.
+    ByTest(BTreeMap<Vec<String>, Vec<String>>),
+}
+
+impl Default for Messages {
+    fn default() -> Messages {
+        Messages::InOrder(Vec::new())
+    }
+}
+
+impl Messages {
+    /// Every message: in order, or test by test, in the order of the tests'
+    /// paths.
+    pub fn all(&self) -> Vec<&str> {
+        match self {
+            Messages::InOrder(ms) => ms.iter().map(String::as_str).collect(),
+            Messages::ByTest(by) => by.values().flatten().map(String::as_str).collect(),
+        }
+    }
 }
 
 /// A node's result: its path, from the run's root, and its status.
@@ -60,6 +93,7 @@ impl RunRecords {
     /// an error.
     pub fn from_stream(records: &[Record]) -> Result<RunRecords, String> {
         let mut out = RunRecords::default();
+        let mut messages = Vec::new();
         let mut skip: Option<usize> = None;
         // The index of the first record about each node or one below it,
         // which orders the tree: a node's records are all between its
@@ -71,7 +105,7 @@ impl RunRecords {
             match r {
                 Record::Message { path, text } => {
                     note_first(&mut first, path, i);
-                    shown(text, &mut skip, &mut out.messages);
+                    shown(text, &mut skip, &mut messages);
                 }
                 Record::Result { path, status } => {
                     note_first(&mut first, path, i);
@@ -89,6 +123,7 @@ impl RunRecords {
             }
         }
         results.sort_by_key(|(path, _)| (first[path], path.len()));
+        out.messages = Messages::InOrder(messages);
         out.results = results
             .into_iter()
             .map(|(path, status)| NodeResult {
@@ -96,6 +131,25 @@ impl RunRecords {
                 status,
             })
             .collect();
+        Ok(out)
+    }
+
+    /// The records of the Rust run whose record stream is `records`, as
+    /// the transcript of a Go run whose tests ran at once would show the
+    /// run: each test's messages, each as [`RunRecords::from_stream`] shows
+    /// it, a stack's lines dropped to the end of the test's messages at
+    /// most, and the results in the order of their paths.
+    pub fn from_stream_by_test(records: &[Record]) -> Result<RunRecords, String> {
+        let mut out = RunRecords::from_stream(records)?;
+        let mut by: BTreeMap<Vec<String>, (Option<usize>, Vec<String>)> = BTreeMap::new();
+        for r in records {
+            if let Record::Message { path, text } = r {
+                let (skip, messages) = by.entry(path.clone()).or_default();
+                shown(text, skip, messages);
+            }
+        }
+        out.messages = Messages::ByTest(by.into_iter().map(|(p, (_, ms))| (p, ms)).collect());
+        out.results.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
 }
@@ -145,14 +199,34 @@ fn shown(text: &str, skip: &mut Option<usize>, messages: &mut Vec<String>) {
 }
 
 /// How the records `got` differ from `want`, each difference a paragraph:
-/// the first message, the first result and the refusal that differ. None
-/// means they are the same.
+/// the first message, of the first test whose messages differ where they
+/// are by test, the first result and the refusal that differ. None means
+/// they are the same.
 pub fn compare(want: &RunRecords, got: &RunRecords) -> Vec<String> {
     let mut diffs = Vec::new();
-    if let Some(d) = first_difference("message", &want.messages, &got.messages, |m| {
-        format!("{m:?}")
-    }) {
-        diffs.push(d);
+    let show = |m: &String| format!("{m:?}");
+    match (&want.messages, &got.messages) {
+        (Messages::InOrder(w), Messages::InOrder(g)) => {
+            diffs.extend(first_difference("message", w, g, show));
+        }
+        (Messages::ByTest(w), Messages::ByTest(g)) => {
+            let none = Vec::new();
+            let tests: BTreeSet<&Vec<String>> = w.keys().chain(g.keys()).collect();
+            diffs.extend(tests.into_iter().find_map(|t| {
+                first_difference(
+                    &format!("the test {t:?}'s message"),
+                    w.get(t).unwrap_or(&none),
+                    g.get(t).unwrap_or(&none),
+                    show,
+                )
+            }));
+        }
+        (Messages::InOrder(_), Messages::ByTest(_)) => {
+            diffs.push("the messages: want them in order, got them by test".to_string());
+        }
+        (Messages::ByTest(_), Messages::InOrder(_)) => {
+            diffs.push("the messages: want them by test, got them in order".to_string());
+        }
     }
     if let Some(d) = first_difference("result", &want.results, &got.results, |r| {
         format!("{} {:?}", r.status.as_str(), r.path)
@@ -262,7 +336,10 @@ mod tests {
                 (path("checks coverage"), Pass),
             ]
         );
-        assert_eq!(got.messages, ["planned", "b's work", "what ran"]);
+        assert_eq!(
+            got.messages,
+            Messages::InOrder(vec!["planned".into(), "b's work".into(), "what ran".into()])
+        );
     }
 
     #[test]
@@ -282,7 +359,7 @@ mod tests {
         assert_eq!(
             RunRecords::from_stream(&[msg("", "x"), refusal("hypercase: a")]).unwrap(),
             RunRecords {
-                messages: vec!["x".to_string()],
+                messages: Messages::InOrder(vec!["x".to_string()]),
                 results: vec![],
                 refusal: Some("hypercase: a".to_string()),
             }
@@ -341,7 +418,7 @@ mod tests {
     #[test]
     fn compare_says_what_differs() {
         let want = RunRecords {
-            messages: vec!["a".into(), "b".into()],
+            messages: Messages::InOrder(vec!["a".into(), "b".into()]),
             results: vec![NodeResult {
                 path: vec![],
                 status: Status::Pass,
@@ -350,7 +427,7 @@ mod tests {
         };
         assert_eq!(compare(&want, &want), Vec::<String>::new());
         let got = RunRecords {
-            messages: vec!["a".into()],
+            messages: Messages::InOrder(vec!["a".into()]),
             results: vec![NodeResult {
                 path: vec![],
                 status: Status::Fail,
@@ -364,6 +441,89 @@ mod tests {
                 "result 1 of 1 wanted, 1 got, differs:\n  want pass []\n  got  fail []",
                 "the refusals differ:\n  want None\n  got  Some(\"hypercase: x\")",
             ]
+        );
+    }
+
+    /// Read by test, each test's messages are its own, in the order it gave
+    /// them, a stack's lines dropped within the test's alone, and the
+    /// results are in the order of their paths.
+    #[test]
+    fn by_test_each_test_has_its_messages() {
+        use Status::*;
+        let got = RunRecords::from_stream_by_test(&[
+            msg("", "planned"),
+            msg("script b echo", "b's first"),
+            msg("script a echo", "stack of the panic:"),
+            msg("script b echo", "      b's second"),
+            msg("script a echo", "  a's frame"),
+            msg("script a echo", "a's own"),
+            res("script b echo", Pass),
+            res("script a echo", Fail),
+            res("script b", Pass),
+            res("script a", Fail),
+            res("script", Fail),
+            msg("", "what ran"),
+            res("", Fail),
+        ])
+        .unwrap();
+        let by = |p: &str, ms: &[&str]| (path(p), ms.iter().map(|m| m.to_string()).collect());
+        assert_eq!(
+            got.messages,
+            Messages::ByTest(BTreeMap::from([
+                by("", &["planned", "what ran"]),
+                by("script a echo", &["stack of the panic: [stack]", "a's own"]),
+                by("script b echo", &["b's first\n  b's second"]),
+            ]))
+        );
+        let order: Vec<Vec<String>> = got.results.into_iter().map(|r| r.path).collect();
+        assert_eq!(
+            order,
+            [
+                path(""),
+                path("script"),
+                path("script a"),
+                path("script a echo"),
+                path("script b"),
+                path("script b echo"),
+            ]
+        );
+    }
+
+    #[test]
+    fn compare_by_test_says_which_test_differs() {
+        let by = |entries: &[(&str, &[&str])]| RunRecords {
+            messages: Messages::ByTest(
+                entries
+                    .iter()
+                    .map(|(p, ms)| (path(p), ms.iter().map(|m| m.to_string()).collect()))
+                    .collect(),
+            ),
+            results: vec![],
+            refusal: None,
+        };
+        let want = by(&[("", &["a"]), ("script a echo", &["b", "c"])]);
+        assert_eq!(compare(&want, &want), Vec::<String>::new());
+        assert_eq!(
+            compare(&want, &by(&[("", &["a"]), ("script a echo", &["b"])])),
+            [
+                "the test [\"script\", \"a\", \"echo\"]'s message 2 of 2 wanted, 1 got, differs:\n  want \"c\"\n  got  none"
+            ]
+        );
+        assert_eq!(
+            compare(&want, &by(&[("script a echo", &["b", "c"])])),
+            ["the test []'s message 1 of 1 wanted, 0 got, differs:\n  want \"a\"\n  got  none"]
+        );
+        let in_order = RunRecords {
+            messages: Messages::InOrder(vec!["a".into()]),
+            ..RunRecords::default()
+        };
+        assert_eq!(
+            compare(&want, &in_order),
+            ["the messages: want them by test, got them in order"]
+        );
+        assert_eq!(
+            compare(&in_order, &want),
+            ["the messages: want them in order, got them by test"]
         );
     }
 

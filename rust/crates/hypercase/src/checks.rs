@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::FileMode;
 use jenny::quote::quote;
@@ -48,7 +49,7 @@ pub struct Check {
 }
 
 /// A corpus check's function: [`Check::run`].
-pub type CheckFn = Rc<dyn Fn(&[Case]) -> Result<Vec<String>, Error>>;
+pub type CheckFn = Arc<dyn Fn(&[Case]) -> Result<Vec<String>, Error> + Send + Sync>;
 
 /// A check the package registered: a corpus check, or a hypothesis or a
 /// cross-check, whose findings the framework computes. Their findings
@@ -69,9 +70,9 @@ pub(crate) enum CheckOf {
     /// A corpus check, and its function.
     Corpus(CheckFn),
     /// A hypothesis, which the framework evaluates.
-    Hypothesis(Rc<RegisteredHypothesis>),
+    Hypothesis(Arc<RegisteredHypothesis>),
     /// A cross-check, which the framework evaluates.
-    CrossCheck(Rc<RegisteredCrossCheck>),
+    CrossCheck(Arc<RegisteredCrossCheck>),
 }
 
 impl RegisteredCheck {
@@ -92,7 +93,7 @@ impl RegisteredCheck {
     }
 
     /// The hypothesis the check evaluates, if it is one.
-    pub(crate) fn hypothesis(&self) -> Option<&Rc<RegisteredHypothesis>> {
+    pub(crate) fn hypothesis(&self) -> Option<&Arc<RegisteredHypothesis>> {
         match &self.of {
             CheckOf::Hypothesis(h) => Some(h),
             CheckOf::Corpus(_) | CheckOf::CrossCheck(_) => None,
@@ -100,7 +101,7 @@ impl RegisteredCheck {
     }
 
     /// The cross-check the check evaluates, if it is one.
-    pub(crate) fn cross_check(&self) -> Option<&Rc<RegisteredCrossCheck>> {
+    pub(crate) fn cross_check(&self) -> Option<&Arc<RegisteredCrossCheck>> {
         match &self.of {
             CheckOf::CrossCheck(cl) => Some(cl),
             CheckOf::Corpus(_) | CheckOf::Hypothesis(_) => None,

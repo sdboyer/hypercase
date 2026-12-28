@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/tutorial/step03/tests/evaluate_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output};
@@ -33,7 +33,7 @@ fn evaluate() -> RawSuite {
             // Which input files this output depends on.
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let out = sheet::eval_table_fs(input).unwrap_or_else(|err| t.fatal(err));
             t.write_file("table.txt", out);
         }),

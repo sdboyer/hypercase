@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::marker::PhantomData;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::Fs;
 use jenny::{Files, r#for};
@@ -19,7 +20,7 @@ use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
-use crate::stages::{CorpusPlan, key};
+use crate::stages::{ConverterKey, CorpusPlan, key};
 use crate::suite::{RegisteredConverter, RegisteredType, Ty, test_id};
 use crate::toolchain::LANG;
 
@@ -108,7 +109,7 @@ fn copies(view: &View) -> Result<Files, jenny::Error> {
 }
 
 /// A file converter from In to Out whose product copies its input view.
-fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<RegisteredConverter> {
+fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<RegisteredConverter> {
     let j = r#for::<In>([]).new(name, |input: &In| copies(input.view()));
     let l: FileConverter<In, Out> = FileConverter {
         name: Name::new(name),
@@ -119,23 +120,23 @@ fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<Reg
             description: "The copy.".to_owned(),
             inputs: None,
         }],
-        run: Rc::new(move |t, input: &In| {
+        run: Arc::new(move |t, input: &In| {
             Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
         }),
         product_type: PhantomData,
     };
     let mut l = l.converter();
     l.owned = true;
-    Rc::new(l)
+    Arc::new(l)
 }
 
 /// A registered corpus type T, of no directory.
-fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
-    Rc::new(RegisteredType {
+fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
+    Arc::new(RegisteredType {
         dir: String::new(),
         description: String::new(),
         go_type: Ty::of::<T>(),
-        new: Rc::new(|v| Rc::new(new_corpus::<T>(v)) as Rc<dyn Any>),
+        new: Arc::new(|v| Rc::new(new_corpus::<T>(v)) as Rc<dyn Any>),
         perturbations: Vec::new(),
     })
 }
@@ -156,7 +157,7 @@ fn test_origins() {
     );
     let la = copy_converter::<OriginIn, OriginA>("a");
     let lb = copy_converter::<OriginA, OriginB>("b");
-    let p = Rc::new(CorpusPlan {
+    let p = Arc::new(CorpusPlan {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
         tests: Vec::new(),
@@ -299,8 +300,8 @@ impl Staged<'_> {
     /// stageOrigin.
     fn origin(
         &self,
-        p: &Rc<CorpusPlan>,
-        products: &HashMap<*const RegisteredConverter, Rc<RegisteredType>>,
+        p: &Arc<CorpusPlan>,
+        products: &HashMap<ConverterKey, Arc<RegisteredType>>,
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);
@@ -387,7 +388,7 @@ impl Staged<'_> {
             id,
             about: Vec::new(),
             gaps_at: String::new(),
-            a: Rc::new(a),
+            a: Arc::new(a),
             flaws: Vec::new(),
             gaps: Vec::new(),
             shared: Default::default(),

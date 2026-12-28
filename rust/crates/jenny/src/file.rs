@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::{Deref, DerefMut};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::fs::jennystack;
@@ -50,7 +50,7 @@ pub struct File(Kind);
 #[derive(Clone)]
 enum Kind {
     Bytes(Bytes),
-    Tree(Rc<dyn ErasedTree>),
+    Tree(Arc<dyn ErasedTree>),
 }
 
 impl File {
@@ -64,7 +64,7 @@ impl File {
     /// File, outermost first. Jennies made with
     /// [`Builder::new`](crate::Builder::new) add themselves to it.
     #[allow(clippy::wrong_self_convention)] // Go: From
-    pub fn from(&self) -> &[Rc<dyn NamedJenny>] {
+    pub fn from(&self) -> &[Arc<dyn NamedJenny>] {
         &self.meta().from
     }
 
@@ -117,7 +117,7 @@ impl File {
     }
 
     /// stamped returns a copy of the File with nj outermost in its From.
-    pub(crate) fn stamped(self, nj: Rc<dyn NamedJenny>) -> File {
+    pub(crate) fn stamped(self, nj: Arc<dyn NamedJenny>) -> File {
         match self.0 {
             Kind::Bytes(mut b) => {
                 b.meta = b.meta.by(nj);
@@ -159,9 +159,9 @@ impl From<Bytes> for File {
     }
 }
 
-impl<T: 'static> From<Tree<T>> for File {
+impl<T: Send + Sync + 'static> From<Tree<T>> for File {
     fn from(t: Tree<T>) -> File {
-        File(Kind::Tree(Rc::new(t)))
+        File(Kind::Tree(Arc::new(t)))
     }
 }
 
@@ -206,7 +206,7 @@ pub fn r#move(f: File, p: &str) -> File {
 #[derive(Clone, Default)]
 pub(crate) struct Meta {
     pub(crate) path: String,
-    pub(crate) from: Vec<Rc<dyn NamedJenny>>,
+    pub(crate) from: Vec<Arc<dyn NamedJenny>>,
 }
 
 impl Meta {
@@ -230,7 +230,7 @@ impl Meta {
         self
     }
 
-    fn by(mut self, nj: Rc<dyn NamedJenny>) -> Meta {
+    fn by(mut self, nj: Arc<dyn NamedJenny>) -> Meta {
         self.from.insert(0, nj);
         self
     }
@@ -245,7 +245,7 @@ pub(crate) fn prefixer(dir: &str) -> impl Fn(&str) -> String + '_ {
 pub fn new_file(
     path: impl Into<String>,
     data: impl Into<Vec<u8>>,
-    from: &[Rc<dyn NamedJenny>],
+    from: &[Arc<dyn NamedJenny>],
 ) -> Bytes {
     Bytes {
         meta: Meta {
@@ -313,7 +313,7 @@ impl Bytes {
 
     /// From implements [`File::from`].
     #[allow(clippy::wrong_self_convention)] // Go: From
-    pub fn from(&self) -> &[Rc<dyn NamedJenny>] {
+    pub fn from(&self) -> &[Arc<dyn NamedJenny>] {
         &self.meta.from
     }
 
@@ -361,7 +361,7 @@ impl Files {
 }
 
 /// The From stacks of the Files at one path.
-type Froms<'f> = Vec<&'f [Rc<dyn NamedJenny>]>;
+type Froms<'f> = Vec<&'f [Arc<dyn NamedJenny>]>;
 
 /// Go: Files.Validate, of a slice of Files.
 pub(crate) fn validate_files(fl: &[File]) -> Result<(), Error> {

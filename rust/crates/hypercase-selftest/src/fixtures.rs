@@ -12,7 +12,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::Write;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Project, Range};
@@ -23,6 +23,7 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 pub mod chain;
+pub mod concurrent;
 pub mod converters;
 pub mod crosschecks;
 pub mod hypotheses;
@@ -68,7 +69,7 @@ pub fn project() -> Project {
         update_var: UpdateVar::new(FIXTURE_UPDATE),
         render_error: None,
         codes: None,
-        positions: Some(Rc::new(steered_positions)),
+        positions: Some(Arc::new(steered_positions)),
         issue_links: Vec::new(),
     };
     match inputs::hooks() {
@@ -174,6 +175,8 @@ pub fn later_type() -> Type<Later> {
 ///                        optionally a line: the run adds the line, or
 ///                        "edited", to it on disk, as a person's edit
 ///                        during the run would
+/// <tree>/meet            names a meeting, then how many cases meet there:
+///                        the run waits until that many have come
 /// <tree>/probe           read by with_probe's probe, and ignored by the run
 /// <tree>/probe-panic     read by with_probe's probe, and ignored by the run
 /// <tree>/ranges/<path>   read by steered_inputs, as steered_ranges reads it,
@@ -200,7 +203,7 @@ pub fn steered<In: CorpusType>(name: &'static str, tree: &'static str) -> Suite<
         description: format!("Does what the input's {tree}/ tree says."),
         probe: None,
         outputs: steered_outputs(tree),
-        run: Rc::new(move |t, input: &In| {
+        run: Arc::new(move |t, input: &In| {
             as_test(name, || run_steered(t, tree, input.view()));
         }),
         classifier: None,
@@ -262,7 +265,7 @@ const STEERED_KINDS: [&str; 6] = ["out", "nonl", "crlf", "extranl", "marker", "t
 /// Where the view holds `<tree>/ranges/<path>`, it maps `<path>` as
 /// [`steered_ranges`] reads that file instead. Go: steeredInputs.
 pub fn steered_inputs(tree: &'static str) -> InputsFn {
-    Rc::new(move |input: &View, p: &str| {
+    Arc::new(move |input: &View, p: &str| {
         if let Some(rs) = steered_ranges(input, &format!("{tree}/ranges/{p}")) {
             return rs;
         }
@@ -383,9 +386,10 @@ pub fn shout() -> Suite<Script> {
 }
 
 thread_local! {
-    /// The text of the error the last steered run wrote, or `None`, which
-    /// [`with_judge`] reads. A child runs one case at a time, on one
-    /// thread. Go: steeredErr.
+    /// The text of the error the last steered run on this thread wrote, or
+    /// `None`, which [`with_judge`] reads. A case runs on one thread, and a
+    /// thread runs one case at a time, in a package that runs its inputs
+    /// at once too. Go: steeredErrs, by the T of each run.
     static STEERED_ERR: RefCell<Option<String>> = const { RefCell::new(None) };
 
     /// The name of the test a steered run runs as, which `fail-on/<test>`
@@ -395,8 +399,8 @@ thread_local! {
     static TEST_NAME: RefCell<Option<&'static str>> = const { RefCell::new(None) };
 }
 
-/// The text of the error the last steered run wrote, if it wrote one. Go:
-/// steeredErr.
+/// The text of the error the last steered run on this thread wrote, if it
+/// wrote one. Go: steeredErrOf.
 pub fn steered_err() -> Option<String> {
     STEERED_ERR.with(|e| e.borrow().clone())
 }
@@ -445,6 +449,7 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
 /// cleanup-panic-parallel, which calls T.Parallel, and
 /// cleanup-tb-failnow-panic, cleanup-tb-failnow, tb-skipnow and tb-errorf,
 /// which call the FailNow, SkipNow or Errorf of the testing.TB T embeds.
+/// meet waits at the meeting its text names, as [`concurrent::meet`] does.
 /// Go: runSteered.
 pub fn run_steered(t: &T, tree: &str, input: &View) {
     STEERED_ERR.with(|e| *e.borrow_mut() = None);
@@ -569,6 +574,7 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
                     t.fatal(err);
                 }
             }
+            "meet" => concurrent::meet(t, &text),
             "probe" | "probe-panic" | "ranges" => {}
             _ => t.fatal(format!("{tree}: no instruction {p}")),
         }
@@ -711,7 +717,7 @@ fn edit_archive(archive_name: &str, instruction: &str) -> Result<(), Error> {
 /// reason it says no, and an empty one says no with no reason;
 /// do/probe-panic holds what it panics with. Go: withProbe.
 pub fn with_probe(mut s: Suite<Script>) -> Suite<Script> {
-    s.probe = Some(Rc::new(|input: &Script| steered_probe(input.view(), "do")));
+    s.probe = Some(Arc::new(|input: &Script| steered_probe(input.view(), "do")));
     s
 }
 
@@ -734,7 +740,7 @@ pub fn steered_probe(input: &View, tree: &str) -> Result<(), String> {
 pub fn with_name<In>(mut s: Suite<In>, name: &'static str) -> Suite<In> {
     s.name = Name::new(name);
     let run = s.run;
-    s.run = Rc::new(move |t, input: &In| as_test(name, || run(t, input)));
+    s.run = Arc::new(move |t, input: &In| as_test(name, || run(t, input)));
     s
 }
 
@@ -748,7 +754,7 @@ pub fn with_description<In>(mut s: Suite<In>, d: &str) -> Suite<In> {
 /// Go: withJudge.
 pub fn with_judge<In>(mut s: Suite<In>, ps: Vec<Flaw>) -> Suite<In> {
     let run = s.run;
-    s.run = Rc::new(move |t, input: &In| {
+    s.run = Arc::new(move |t, input: &In| {
         run(t, input);
         let err = steered_err();
         judge_err(t, err.as_ref().map(|e| e as &dyn std::fmt::Display), &ps);
@@ -1187,6 +1193,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
         hypotheses::REGISTRATIONS,
         crosschecks::REGISTRATIONS,
         layout::REGISTRATIONS,
+        concurrent::REGISTRATIONS,
     ]
     .into_iter()
     .flatten()
@@ -1283,6 +1290,8 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
         &[pkg(".", "cross-checks-a"), pkg("b", "cross-checks-b")],
     ),
     ("langs", &[pkg(".", "raw-pkg-a")]),
+    ("concurrent", &[pkg(".", "concurrent")]),
+    ("concurrent-meet", &[pkg(".", "concurrent-meet")]),
 ];
 
 #[cfg(test)]
@@ -1320,6 +1329,7 @@ mod tests {
             .chain(hypotheses::REGISTRATIONS)
             .chain(crosschecks::REGISTRATIONS)
             .chain(layout::REGISTRATIONS)
+            .chain(concurrent::REGISTRATIONS)
         {
             assert!(seen.insert(*n), "two registrations are named {n}");
         }

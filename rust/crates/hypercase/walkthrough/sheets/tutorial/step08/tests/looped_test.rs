@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/tutorial/step08/tests/looped_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::{CorpusType, Perturbation};
@@ -20,7 +20,7 @@ pub fn looped() -> Perturbation<Sheet> {
         gives: vec![circular()],
         keeps: Vec::new(),
         // Reports whether the perturbation is applicable to this input.
-        probe: Some(Rc::new(
+        probe: Some(Arc::new(
             |base: &Sheet| match sheet::loopable_table(base.view()) {
                 (_, true) => Ok(()),
                 (why, false) => Err(why),

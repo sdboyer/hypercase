@@ -6,7 +6,7 @@
 mod looped_test;
 mod parse_test;
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::{CorpusType, Flaw, Inputs, Output};
@@ -77,7 +77,7 @@ fn evaluate_iterative() -> Suite<Cells> {
 /// Returns the test body that evaluate and evaluate-iterative share. The
 /// body calls the given evaluator on the input.
 fn evaluate_with(eval: fn(&dyn Fs) -> Result<Vec<u8>, sheet::BoxError>) -> RunFn<Cells> {
-    Rc::new(move |t: &T, input: &Cells| {
+    Arc::new(move |t: &T, input: &Cells| {
         let out = match eval(input.view()) {
             Ok(out) => out,
             Err(err) => {

@@ -16,7 +16,7 @@ mod path;
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub use self::fsys::{
     DirEntry, Exist, FileInfo, FileMode, Fs, Invalid, NotExist, PathError, Step, valid_path,
@@ -90,12 +90,12 @@ pub struct FS {
 /// fstest.MapFile, with the From stack in its Sys.
 struct MapFile {
     data: Vec<u8>,
-    sys: Vec<Rc<dyn NamedJenny>>,
+    sys: Vec<Arc<dyn NamedJenny>>,
 }
 
 /// jennystack joins the names of the jennies in js with colons. Go: the
 /// String method of jennystack.
-pub(crate) fn jennystack(js: &[Rc<dyn NamedJenny>]) -> String {
+pub(crate) fn jennystack(js: &[Arc<dyn NamedJenny>]) -> String {
     let strs: Vec<String> = js.iter().map(|j| j.jenny_name()).collect();
     strs.join(":")
 }
@@ -298,7 +298,7 @@ fn render(flist: &[File]) -> Result<Vec<Bytes>, Error> {
 }
 
 /// A func that transforms a File into a new File.
-type MapFn<'a> = Rc<dyn Fn(File) -> Result<File, Error> + 'a>;
+type MapFn<'a> = Arc<dyn Fn(File) -> Result<File, Error> + Send + Sync + 'a>;
 
 /// FileMapper takes a File and transforms it into a new File. Go's
 /// FileMapper can return a nil File, which is an error; this one always
@@ -324,8 +324,8 @@ pub struct FileMapper<'a>(MapFn<'a>);
 
 impl<'a> FileMapper<'a> {
     /// A FileMapper of r#fn. Go: the conversion `FileMapper(fn)`.
-    pub fn new(r#fn: impl Fn(File) -> Result<File, Error> + 'a) -> FileMapper<'a> {
-        FileMapper(Rc::new(r#fn))
+    pub fn new(r#fn: impl Fn(File) -> Result<File, Error> + Send + Sync + 'a) -> FileMapper<'a> {
+        FileMapper(Arc::new(r#fn))
     }
 
     /// Passes f through the FileMapper. Go: a call of the FileMapper.
@@ -336,7 +336,7 @@ impl<'a> FileMapper<'a> {
 
 impl<'a, F> From<F> for FileMapper<'a>
 where
-    F: Fn(File) -> Result<File, Error> + 'a,
+    F: Fn(File) -> Result<File, Error> + Send + Sync + 'a,
 {
     fn from(r#fn: F) -> FileMapper<'a> {
         FileMapper::new(r#fn)
@@ -352,7 +352,7 @@ where
 ///
 /// fn is given the File as it was before rendering, and the bytes to map.
 pub fn bytes_mapper<'a>(
-    r#fn: impl Fn(&File, Vec<u8>) -> Result<Vec<u8>, Error> + 'a,
+    r#fn: impl Fn(&File, Vec<u8>) -> Result<Vec<u8>, Error> + Send + Sync + 'a,
 ) -> FileMapper<'a> {
     FileMapper::new(move |f: File| {
         let mut b = to_bytes(&f)?;

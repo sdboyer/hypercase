@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::Fs;
 use jenny::quote::quote_bytes;
@@ -14,7 +15,7 @@ use crate::archive::{
 };
 use crate::closing::{Claims, Closing, NoteKind, Notes, report};
 use crate::decl::Flaw;
-use crate::harness::{NodeRun, Plan};
+use crate::harness::{NodeRun, Steps};
 use crate::inputs::{made_origin, overlay_origin};
 use crate::internal::{diff, erase, registry};
 use crate::regfile::flaw_names;
@@ -107,7 +108,7 @@ pub(crate) fn check_perturbations(t: &RegisteredType) {
 impl Registrations {
     /// Registers a perturbation the package owns. Whether a corpus type the
     /// package registers lists it waits until the registration is complete.
-    pub(crate) fn own_perturbation(&mut self, tr: Rc<Perturbation>) {
+    pub(crate) fn own_perturbation(&mut self, tr: Arc<Perturbation>) {
         for o in &self.owned_perturbations {
             if o.go_type == tr.go_type && o.name == tr.name {
                 refuse(&format!(
@@ -129,7 +130,7 @@ impl Runner {
     pub(crate) fn check_perturbation_relations(
         &mut self,
         t: &mut NodeRun<'_>,
-        owned: &[Rc<Perturbation>],
+        owned: &[Arc<Perturbation>],
     ) -> bool {
         let mut ok = true;
         self.owned.clear();
@@ -158,7 +159,7 @@ impl Runner {
                     ok = false;
                 }
                 Some(tr) => {
-                    self.owned.insert(Rc::as_ptr(tr));
+                    self.owned.push(tr.clone());
                 }
             }
         }
@@ -190,8 +191,8 @@ impl Runner {
     }
 
     /// Whether the package owns the perturbation.
-    pub(crate) fn owns(&self, tr: &Rc<Perturbation>) -> bool {
-        self.owned.contains(&Rc::as_ptr(tr))
+    pub(crate) fn owns(&self, tr: &Arc<Perturbation>) -> bool {
+        self.owned.iter().any(|o| Arc::ptr_eq(o, tr))
     }
 }
 
@@ -210,7 +211,7 @@ pub(crate) struct PlannedVariant {
     pub(crate) committed: Option<VariantInput>,
 
     /// A perturbation's variant's perturbation.
-    pub(crate) tr: Option<Rc<Perturbation>>,
+    pub(crate) tr: Option<Arc<Perturbation>>,
     /// The line of the base's gaps that marks the variant itself, where
     /// `marked` records that one does and that the archive commits sections
     /// that record the variant: they record today's behavior, and no update
@@ -657,7 +658,7 @@ impl Runner {
     /// from what the perturbation makes: in the package that owns it, its
     /// update rewrites them, and in one that doesn't, the update of the
     /// package that owns it does, if a package does.
-    fn rewrites_inputs(&self, tr: &Rc<Perturbation>) -> Claims {
+    fn rewrites_inputs(&self, tr: &Arc<Perturbation>) -> Claims {
         if self.owns(tr) {
             return Claims {
                 rewrites_inputs: tr.name.clone(),
@@ -936,9 +937,9 @@ fn is_are(n: usize) -> &'static str {
 /// test runs it, and the append to hand of the input it returns.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_variant(
-    plan: &mut Plan<Runner>,
-    p: &Rc<CorpusPlan>,
-    pc: &Rc<PlannedArchive>,
+    plan: &mut Steps<Runner>,
+    p: &Arc<CorpusPlan>,
+    pc: &Arc<PlannedArchive>,
     vi: usize,
     base: &Rc<AnInput>,
     shared: &[Gap],

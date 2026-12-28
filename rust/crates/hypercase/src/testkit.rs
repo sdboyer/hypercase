@@ -12,12 +12,11 @@
 //! with the type checker; here [`NOTE_KINDS`] and [`FATE_VERBS`] are the
 //! tables the package itself words notes and fates with.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use jenny::fs::Fs;
 use serde::{Deserialize, Serialize};
@@ -218,10 +217,10 @@ fn files(view: Option<&View>) -> BTreeMap<String, String> {
 /// is opened once, and each record written whole with one write, so a child
 /// that exits leaves every record it made. Go: observeTo.
 fn observe_to(path: String) {
-    let f: RefCell<Option<File>> = RefCell::new(None);
-    let write = Rc::new(move |o: Observed| {
+    let f: Mutex<Option<File>> = Mutex::new(None);
+    let write = Arc::new(move |o: Observed| {
         let mut data = o.marshal();
-        let mut f = f.borrow_mut();
+        let mut f = f.lock().expect("the records' file");
         if f.is_none() {
             *f = Some(
                 OpenOptions::new()
@@ -239,9 +238,9 @@ fn observe_to(path: String) {
             .unwrap_or_else(|e| panic!("write {path}: {e}"));
     });
     let (case, note, converter) = (write.clone(), write.clone(), write);
-    OBSERVE.with(|ob| {
-        let mut ob = ob.borrow_mut();
-        ob.case = Some(Rc::new(move |r, c, test, res, failed| {
+    {
+        let mut ob = OBSERVE.write().expect("the self-tests' hooks");
+        ob.case = Some(Arc::new(move |r, c, test, res, failed| {
             let marked = c.gap(&test.name).is_some();
             let state = c.state();
             let mut path = Vec::new();
@@ -275,7 +274,7 @@ fn observe_to(path: String) {
                 ..Observed::default()
             });
         }));
-        ob.note = Some(Rc::new(move |st, n, closing, cl| {
+        ob.note = Some(Arc::new(move |st, n, closing, cl| {
             let mut o = Observed {
                 record: "note".to_owned(),
                 update: st.r.update,
@@ -307,7 +306,7 @@ fn observe_to(path: String) {
             .to_owned();
             note(o);
         }));
-        ob.converter = Some(Rc::new(move |r, c, update, l| {
+        ob.converter = Some(Arc::new(move |r, c, update, l| {
             converter(Observed {
                 record: "converter".to_owned(),
                 update: r.update,
@@ -319,7 +318,7 @@ fn observe_to(path: String) {
                 ..Observed::default()
             });
         }));
-    });
+    }
 }
 
 #[cfg(test)]

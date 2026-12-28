@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{Claims, Closing, FATE_BROKEN, FATE_RUNS, FATE_VERBS, Note, NoteKind, Staging};
 use crate::archive::{self, Archive, CaseId, InputId, TestId};
@@ -84,7 +84,7 @@ impl TextStaging {
                 id: InputId::perturbation("tr", LANG.rust),
                 about: Vec::new(),
                 gaps_at: String::new(),
-                a: Rc::new(no_archive()),
+                a: Arc::new(no_archive()),
                 flaws: Vec::new(),
                 gaps: Vec::new(),
                 shared: Default::default(),
@@ -92,7 +92,7 @@ impl TextStaging {
                 seen: Default::default(),
                 state: RefCell::new(None),
                 converter_cleanups: RefCell::new(Vec::new()),
-                tr: Some(Rc::new(Perturbation {
+                tr: Some(Arc::new(Perturbation {
                     name: "tr".to_owned(),
                     description: String::new(),
                     gives: Vec::new(),

@@ -6,7 +6,7 @@
 //! names_test.go.
 
 use std::fmt::Write as _;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{
     InputId, InputKind, Name, NameError, TestId, View, parse_case_id, parse_input, parse_member,
@@ -179,7 +179,7 @@ pub fn names() -> Suite<NameLists> {
                 inputs: Some(Inputs::All),
             },
         ],
-        run: Rc::new(|t: &T, input: &NameLists| {
+        run: Arc::new(|t: &T, input: &NameLists| {
             for l in &NAME_LISTS {
                 let Ok(data) = input.view().read_file(&format!("names/{}", l.file)) else {
                     continue; // the input has no such list

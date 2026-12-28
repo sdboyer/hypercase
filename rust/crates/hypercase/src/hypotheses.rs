@@ -4,7 +4,7 @@
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::quote::{quote, quote_bytes};
 
@@ -108,7 +108,7 @@ pub struct Predicate<In: 'static> {
 }
 
 /// A predicate's function: [`Predicate::classify`].
-pub type PolarityFn<In> = Rc<dyn Fn(&In) -> Result<Polarity, Error>>;
+pub type PolarityFn<In> = Arc<dyn Fn(&In) -> Result<Polarity, Error> + Send + Sync>;
 
 impl<In: 'static> Clone for Predicate<In> {
     fn clone(&self) -> Predicate<In> {
@@ -122,22 +122,22 @@ impl<In: 'static> Clone for Predicate<In> {
 /// A [`Predicate`] of any type, as a [`Hypothesis`] takes it: every
 /// Predicate converts into one.
 #[derive(Clone)]
-pub struct AnyPredicate(Rc<ErasedPredicate>);
+pub struct AnyPredicate(Arc<ErasedPredicate>);
 
 /// A predicate with its type erased. Go: predicate.
 pub(crate) struct ErasedPredicate {
     pub(crate) description: String,
     pub(crate) consumes: Ty,
-    pub(crate) classify: Rc<dyn Fn(&dyn Any) -> Result<Polarity, Error>>,
+    pub(crate) classify: Arc<dyn Fn(&dyn Any) -> Result<Polarity, Error> + Send + Sync>,
 }
 
 impl<In: 'static> From<Predicate<In>> for AnyPredicate {
     fn from(p: Predicate<In>) -> AnyPredicate {
         let classify = p.classify;
-        AnyPredicate(Rc::new(ErasedPredicate {
+        AnyPredicate(Arc::new(ErasedPredicate {
             description: p.description,
             consumes: Ty::of::<In>(),
-            classify: Rc::new(move |input: &dyn Any| classify(typed::<In>(input))),
+            classify: Arc::new(move |input: &dyn Any| classify(typed::<In>(input))),
         }))
     }
 }
@@ -168,7 +168,7 @@ pub struct Prediction {
 pub(crate) struct RegisteredHypothesis {
     pub(crate) name: Name,
     pub(crate) property: Property,
-    pub(crate) predicate: Option<Rc<ErasedPredicate>>,
+    pub(crate) predicate: Option<Arc<ErasedPredicate>>,
     pub(crate) predictions: Vec<RegisteredPrediction>,
 }
 
@@ -316,7 +316,7 @@ impl Registrations {
         self.checks.push(RegisteredCheck {
             name: h.name,
             description: h.description,
-            of: CheckOf::Hypothesis(Rc::new(e)),
+            of: CheckOf::Hypothesis(Arc::new(e)),
         });
     }
 }
@@ -398,7 +398,8 @@ impl Runner {
                 }
             }
             self.classified
-                .borrow_mut()
+                .lock()
+                .expect("what the predicates said")
                 .entry(h.name.as_str().to_owned())
                 .or_default()
                 .insert(c.name.clone(), got);
@@ -408,7 +409,10 @@ impl Runner {
     /// Records that the input's node ran: the harness's filter and its
     /// `--skip` keep the others from running. Go: r.ran[c.name] = true.
     pub(crate) fn mark_ran(&self, c: &AnInput) {
-        self.ran.borrow_mut().insert(c.name.clone());
+        self.ran
+            .lock()
+            .expect("the inputs that ran")
+            .insert(c.name.clone());
     }
 }
 
@@ -497,7 +501,7 @@ impl Runner {
         cases: &[Case],
         uncovered: &dyn Fn(&str) -> Uncovered,
     ) -> Result<Vec<String>, HypothesisError> {
-        let classified = self.classified.borrow();
+        let classified = self.classified.lock().expect("what the predicates said");
         let own_classified = classified.get(h.name.as_str());
         let no_paths = Vec::new();
         let paths = self
@@ -863,7 +867,7 @@ impl Runner {
             .predicate_paths
             .get(h.name.as_str())
             .unwrap_or(&no_paths);
-        let ran = self.ran.borrow();
+        let ran = self.ran.lock().expect("the inputs that ran");
         let mut missing = Vec::new();
         let mut seen = BTreeSet::new();
         for c in cases {

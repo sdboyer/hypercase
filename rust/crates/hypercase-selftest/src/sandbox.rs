@@ -51,7 +51,7 @@ use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
 use hypercase::toolchain;
 
 use crate::fixtures::FIXTURE_UPDATE;
-use crate::records::RunRecords;
+use crate::records::{Messages, RunRecords};
 use crate::rewrite::{self, RULES};
 use crate::transcript::{self, GoRun, Step as GoStep};
 
@@ -235,8 +235,8 @@ impl Run {
     /// no leading spaces: what [`Sandbox::contains`] searches. Go: the
     /// child's output, as flat leaves it.
     pub fn text(&self) -> String {
-        let mut parts = self.records.messages.clone();
-        parts.extend(self.records.refusal.clone());
+        let mut parts = self.records.messages.all();
+        parts.extend(self.records.refusal.as_deref());
         flat(&parts.join("\n"))
     }
 
@@ -906,7 +906,7 @@ impl Sandbox {
             args: args.iter().map(|s| s.to_string()).collect(),
             registration: String::new(),
             records: RunRecords {
-                messages: vec![output.clone()],
+                messages: Messages::InOrder(vec![output.clone()]),
                 ..RunRecords::default()
             },
             stream: Vec::new(),
@@ -984,7 +984,7 @@ impl Sandbox {
     pub fn printed_strip(&mut self, r: &Run, flag: &[&str]) -> Vec<String> {
         let start = "run hypercase strip -";
         let end = format!(" at the {}", toolchain::ROOT.rust);
-        for m in &r.records.messages {
+        for m in r.records.messages.all() {
             for line in m.split('\n') {
                 let mut rest = line;
                 while let Some(i) = rest.find(start) {
@@ -1415,7 +1415,18 @@ fn compare_run(want: &GoRun, got: &Run) -> Vec<String> {
             want.exit, got.code
         ));
     }
-    for p in crate::records::compare(&want.records, &got.records) {
+    // Go's output of a run whose tests ran at once is by test, and so is
+    // what the Rust run's is compared with.
+    let by_test;
+    let records = match want.records.messages {
+        Messages::InOrder(_) => &got.records,
+        Messages::ByTest(_) => {
+            by_test = RunRecords::from_stream_by_test(&got.stream)
+                .unwrap_or_else(|e| panic!("the child's records: {e}"));
+            &by_test
+        }
+    };
+    for p in crate::records::compare(&want.records, records) {
         d.push(format!("  {}", p.replace('\n', "\n  ")));
     }
     d

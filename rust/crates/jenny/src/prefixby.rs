@@ -44,7 +44,7 @@ impl<'a, I: 'static> Builder<'a, I> {
     #[track_caller]
     pub fn prefix_by(
         &self,
-        dir: impl Fn(&I) -> String + 'a,
+        dir: impl Fn(&I) -> String + Send + Sync + 'a,
         js: impl IntoIterator<Item = Jenny<'a, I>>,
     ) -> Jenny<'a, I> {
         let js: Vec<Jenny<'a, I>> = js.into_iter().collect();

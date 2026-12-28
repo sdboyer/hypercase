@@ -26,7 +26,7 @@
 
 use std::collections::BTreeSet;
 use std::marker::PhantomData;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Type};
@@ -989,7 +989,7 @@ fn topology_file_of<In: TopologyValue, Out: CorpusType>(
                     inputs: Some(Inputs::Func(imported_from(name))),
                 })
                 .collect(),
-            run: Rc::new(move |t, input: &In| {
+            run: Arc::new(move |t, input: &In| {
                 let made = j.generate_with(|c| t.calls(c), std::slice::from_ref(input));
                 judge_err(
                     t,
@@ -1013,7 +1013,7 @@ fn topology_stage<In: TopologyValue, Out: From<View> + 'static>(
         name: Name::parse(name).expect("a converter's name"),
         description: format!("Passes its input view on, as its {name}/ tree says."),
         outputs: converter_outputs(),
-        run: Rc::new(move |t, input: &In| {
+        run: Arc::new(move |t, input: &In| {
             let err = steer_converter(t, name, input.topology_view());
             judge_result(t, &err, &[topology_flaw(k)]);
             err?;
@@ -1053,7 +1053,7 @@ pub fn topology_suite<In: TopologyValue>() -> Suite<In> {
                 .to_owned(),
             inputs: Some(Inputs::Func(whole_view())),
         }],
-        run: Rc::new(|t, input: &In| {
+        run: Arc::new(|t, input: &In| {
             let view = input.topology_view();
             let paths = archive::paths(view).unwrap_or_else(|err| t.fatal(err.to_string()));
             let mut b = format!("{} files\n", paths.len());

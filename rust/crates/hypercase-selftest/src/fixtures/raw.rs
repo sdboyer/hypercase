@@ -6,7 +6,7 @@
 //! registration bare. Go's are `Suite[fs.FS]`s that name their Corpus; here
 //! each is a [`RawSuite`].
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::{RawSuite, Suite, root, root_package};
@@ -26,7 +26,7 @@ pub fn raw_suite(name: &'static str, tree: &'static str) -> Suite<View> {
         description: format!("Does what the input's {tree}/ tree says."),
         probe: None,
         outputs: steered_outputs(tree),
-        run: Rc::new(move |t, input: &View| {
+        run: Arc::new(move |t, input: &View| {
             super::as_test(name, || run_steered(t, tree, input));
         }),
         classifier: None,
@@ -50,7 +50,7 @@ pub fn raw_shout() -> RawSuite {
 
 /// with_probe in that form. Go: rawProbe.
 pub fn raw_probe(mut s: RawSuite) -> RawSuite {
-    s.suite.probe = Some(Rc::new(|input: &View| steered_probe(input, "do")));
+    s.suite.probe = Some(Arc::new(|input: &View| steered_probe(input, "do")));
     s
 }
 

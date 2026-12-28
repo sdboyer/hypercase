@@ -5,11 +5,12 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::quote::quote;
 
 use crate::archive::{self, InputId, Outcome, holds, holds_name, parse_outcome};
-use crate::closing::{Claims, Closing, NoteKind, Notes, OBSERVE};
+use crate::closing::{Claims, Closing, NoteKind, Notes, observing};
 use crate::harness::NodeRun;
 use crate::hypotheses::RegisteredHypothesis;
 use crate::inputs::{Origin, via_origin};
@@ -24,12 +25,12 @@ use crate::suite::{
 /// The plan of a corpus: its corpus type, the converter that produces each
 /// type its tests reach, and those tests. Go: plan.
 pub(crate) struct CorpusPlan {
-    pub(crate) root: Rc<RegisteredType>,
-    pub(crate) producer: HashMap<Ty, Rc<RegisteredConverter>>,
+    pub(crate) root: Arc<RegisteredType>,
+    pub(crate) producer: HashMap<Ty, Arc<RegisteredConverter>>,
     /// The tests over the corpus type, by name.
-    pub(crate) tests: Vec<Rc<Test>>,
+    pub(crate) tests: Vec<Arc<Test>>,
     /// The hypotheses whose predicates the corpus type reaches, by name.
-    pub(crate) predicates: Vec<Rc<RegisteredHypothesis>>,
+    pub(crate) predicates: Vec<Arc<RegisteredHypothesis>>,
 }
 
 impl Runner {
@@ -62,7 +63,7 @@ impl Runner {
                 add_consumer(l.input, format!("the converter {}", l.name));
             }
         }
-        let mut hypotheses: Vec<Rc<RegisteredHypothesis>> = Vec::new();
+        let mut hypotheses: Vec<Arc<RegisteredHypothesis>> = Vec::new();
         for c in &self.checks {
             if let Some(h) = c.hypothesis()
                 && let Some(p) = &h.predicate
@@ -169,7 +170,7 @@ impl Runner {
                         .push(path_from(&ct.dir, &paths[&typ][0]));
                 }
             }
-            self.plans.push(Rc::new(p));
+            self.plans.push(Arc::new(p));
         }
         self.plan_raw();
         for typ in &consumed {
@@ -210,11 +211,11 @@ impl Runner {
             }
             let i = *raw.entry(c.corpus.clone()).or_insert_with(|| {
                 plans.push(CorpusPlan {
-                    root: Rc::new(RegisteredType {
+                    root: Arc::new(RegisteredType {
                         dir: c.corpus.clone(),
                         description: String::new(),
                         go_type: fs_type(),
-                        new: Rc::new(|view| Rc::new(view) as Rc<dyn Any>),
+                        new: Arc::new(|view| Rc::new(view) as Rc<dyn Any>),
                         perturbations: Vec::new(),
                     }),
                     producer: HashMap::new(),
@@ -228,14 +229,14 @@ impl Runner {
             self.paths
                 .insert(c.name.clone(), vec![path_from(&c.corpus, &[])]);
         }
-        self.plans.extend(plans.into_iter().map(Rc::new));
+        self.plans.extend(plans.into_iter().map(Arc::new));
         self.plans.sort_by(|a, b| a.root.dir.cmp(&b.root.dir));
     }
 }
 
 /// A path as the registry records it: from the corpus directory, nearest
 /// the test first.
-fn path_from(dir: &str, path: &[Rc<RegisteredConverter>]) -> registry::Path {
+fn path_from(dir: &str, path: &[Arc<RegisteredConverter>]) -> registry::Path {
     registry::Path {
         corpus: dir.to_owned(),
         converters: path.iter().rev().map(|l| l.name.clone()).collect(),
@@ -248,21 +249,21 @@ fn path_from(dir: &str, path: &[Rc<RegisteredConverter>]) -> registry::Path {
 #[allow(clippy::type_complexity)]
 fn walk_paths(
     root: Ty,
-    converters: &[Rc<RegisteredConverter>],
+    converters: &[Arc<RegisteredConverter>],
 ) -> (
-    HashMap<Ty, Vec<Vec<Rc<RegisteredConverter>>>>,
+    HashMap<Ty, Vec<Vec<Arc<RegisteredConverter>>>>,
     HashMap<Ty, String>,
 ) {
     struct Walk<'a> {
-        converters: &'a [Rc<RegisteredConverter>],
-        paths: HashMap<Ty, Vec<Vec<Rc<RegisteredConverter>>>>,
+        converters: &'a [Arc<RegisteredConverter>],
+        paths: HashMap<Ty, Vec<Vec<Arc<RegisteredConverter>>>>,
         cycles: Vec<String>,
         cycle_at: Vec<Ty>,
         on_path: HashMap<Ty, bool>,
     }
     // STACK: recurses once per converter on the path, and a path holds each
     // type once, so at most once per converter.
-    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Rc<RegisteredConverter>>) {
+    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Arc<RegisteredConverter>>) {
         w.paths.entry(typ).or_default().push(path.clone());
         w.on_path.insert(typ, true);
         for l in w.converters {
@@ -318,7 +319,7 @@ fn walk_paths(
 }
 
 /// A path of converters from a corpus type, in a message.
-fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredConverter>]) -> String {
+fn path_string(ct: &RegisteredType, path: &[Arc<RegisteredConverter>]) -> String {
     let mut s = ct.go_type.to_string();
     for l in path {
         s += &format!(" → {} → {}", l.name, l.output);
@@ -326,12 +327,12 @@ fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredConverter>]) -> String 
     s
 }
 
-/// A converter, as the key of an input's runs and reads: the registration's
-/// one value of it.
-pub(crate) type ConverterKey = *const RegisteredConverter;
+/// A converter, as the key of an input's runs and reads: the address of the
+/// registration's one value of it, which the runner keeps for the run.
+pub(crate) type ConverterKey = usize;
 
-pub(crate) fn key(l: &Rc<RegisteredConverter>) -> ConverterKey {
-    Rc::as_ptr(l)
+pub(crate) fn key(l: &Arc<RegisteredConverter>) -> ConverterKey {
+    Arc::as_ptr(l) as usize
 }
 
 /// The runs of the converters on an input's paths, by converter.
@@ -341,7 +342,7 @@ pub(crate) type ConverterRuns = Rc<RefCell<HashMap<ConverterKey, Rc<RefCell<Conv
 /// and the products of the converters on their paths, each made once. Go:
 /// inputState, whose r and c are the arguments of its methods here.
 pub(crate) struct InputState {
-    pub(crate) plan: Rc<CorpusPlan>,
+    pub(crate) plan: Arc<CorpusPlan>,
     pub(crate) root: Rc<dyn Any>,
     /// The input's view, and where the archive commits its files.
     pub(crate) origin: Rc<Origin>,
@@ -392,7 +393,7 @@ pub(crate) struct ConverterRead {
 
 /// Where converting stopped on an input's path. Go: stoppage.
 pub(crate) struct Stoppage {
-    pub(crate) converter: Rc<RegisteredConverter>,
+    pub(crate) converter: Arc<RegisteredConverter>,
     /// The converter that failed: the converter itself, or the one a
     /// committed stopped outcome names.
     pub(crate) failed: String,
@@ -414,7 +415,7 @@ pub(crate) struct Stoppage {
 
 impl Stoppage {
     /// Converting stopped where the converter `l` failed.
-    pub(crate) fn at(l: &Rc<RegisteredConverter>) -> Stoppage {
+    pub(crate) fn at(l: &Arc<RegisteredConverter>) -> Stoppage {
         Stoppage {
             converter: l.clone(),
             failed: l.name.clone(),
@@ -479,7 +480,7 @@ impl InputState {
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredConverter>,
+        l: &Arc<RegisteredConverter>,
         lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
@@ -504,7 +505,7 @@ impl InputState {
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredConverter>,
+        l: &Arc<RegisteredConverter>,
         lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
@@ -524,7 +525,7 @@ impl InputState {
         r: &Runner,
         hooks: &Hooks,
         c: &AnInput,
-        l: &Rc<RegisteredConverter>,
+        l: &Arc<RegisteredConverter>,
         lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
@@ -634,7 +635,7 @@ impl InputState {
     }
 
     /// A file converter's committed product and outcome, read once.
-    fn read(&self, r: &Runner, c: &AnInput, l: &Rc<RegisteredConverter>) -> Rc<ConverterRead> {
+    fn read(&self, r: &Runner, c: &AnInput, l: &Arc<RegisteredConverter>) -> Rc<ConverterRead> {
         if let Some(rd) = self.reads.borrow().get(&key(l)) {
             return rd.clone();
         }
@@ -690,7 +691,7 @@ impl InputState {
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredConverter>,
+        l: &Arc<RegisteredConverter>,
         input: &Rc<dyn Any>,
     ) -> Rc<RefCell<ConverterRun>> {
         if let Some(normal) = &self.normal
@@ -709,7 +710,7 @@ fn run_converter_in(
     update: bool,
     r: &Runner,
     c: &AnInput,
-    l: &Rc<RegisteredConverter>,
+    l: &Arc<RegisteredConverter>,
     input: &Rc<dyn Any>,
 ) -> Rc<RefCell<ConverterRun>> {
     if let Some(lr) = runs.borrow().get(&key(l)) {
@@ -717,7 +718,7 @@ fn run_converter_in(
     }
     let lr = Rc::new(RefCell::new(ConverterRun::default()));
     runs.borrow_mut().insert(key(l), lr.clone());
-    let hook = OBSERVE.with(|o| o.borrow().converter.clone());
+    let hook = observing().converter.clone();
     if let Some(hook) = hook {
         hook(r, c, update, l);
     }
@@ -911,8 +912,8 @@ impl CorpusPlan {
         &self,
         mut typ: Ty,
     ) -> (
-        Option<Rc<RegisteredConverter>>,
-        Option<Rc<RegisteredConverter>>,
+        Option<Arc<RegisteredConverter>>,
+        Option<Arc<RegisteredConverter>>,
     ) {
         let (mut last, mut unowned) = (None, None);
         while typ != self.root.go_type {
@@ -931,11 +932,11 @@ impl CorpusPlan {
     /// The last file converter on the path to `typ` that an update of fate
     /// `f` reaches: before the converter where converting stops, if it
     /// stops.
-    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Rc<RegisteredConverter>> {
+    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Arc<RegisteredConverter>> {
         let mut reached = f.stop().is_none();
         while typ != self.root.go_type {
             let l = &self.producer[&typ];
-            reached = reached || f.stop().is_some_and(|b| Rc::ptr_eq(l, &b.converter));
+            reached = reached || f.stop().is_some_and(|b| Arc::ptr_eq(l, &b.converter));
             if reached && l.file {
                 return Some(l.clone());
             }

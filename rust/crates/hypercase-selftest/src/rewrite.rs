@@ -562,19 +562,19 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1885,
+        1915,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        739,
+        743,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        75,
+        77,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -608,14 +608,14 @@ pub const RULES: &[Rule] = &[
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
         why: TEST_FILES_WHY,
-        fires: 67,
+        fires: 69,
     },
     // The command of the update each fixture's registry records.
     Rule::fact(
         "testdata/fixtures/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        67,
+        69,
     ),
     Rule {
         scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
@@ -723,7 +723,7 @@ pub const RULES: &[Rule] = &[
         "hypercase_test.Script",
         fixtures::SCRIPT_SPELLING,
         SPELLING,
-        166
+        171
     ),
     spelled!(
         "testdata/",
@@ -824,7 +824,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 142,
+        fires: 147,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6902,
+        fires: 7056,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2685,
+        fires: 2729,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1970,
+        fires: 2044,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 392,
+        fires: 422,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1705,7 +1705,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_QUOTE.go,
         to: LANG_QUOTE.rust,
         why: LANG_WHY,
-        fires: 60,
+        fires: 62,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1726,7 +1726,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_TEST.go,
         to: LANG_NO_TEST.rust,
         why: LANG_WHY,
-        fires: 49,
+        fires: 51,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1796,14 +1796,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 312,
+        fires: 450,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 31,
+        fires: 52,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_COLON.go,
+        to: LANG_COLON.rust,
+        why: LANG_WHY,
+        fires: 36,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -2859,10 +2866,12 @@ const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it,
 /// each matched unanchored; the harness's filter matches a substring of a
 /// test's whole name, and `--skip` leaves out each test whose name holds
 /// its text. Each pattern here selects, among the names its fixture's
-/// runs have, the tests the arguments do.
+/// runs have, the tests the arguments do. Go's `-parallel`, which selects
+/// how many tests run at once, has a selection too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Selection {
-    /// Go's argument, `-run=<pattern>`.
+    /// Go's argument, `-run=<pattern>`, `-skip=<pattern>` or
+    /// `-parallel=<n>`.
     pub go: &'static str,
     /// The Rust run's arguments.
     pub rust: &'static [&'static str],
@@ -3003,6 +3012,11 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/ghost/",
         rust: &["script/ghost/"],
         why: "the cases of the input script/ghost",
+    },
+    Selection {
+        go: "-parallel=2",
+        rust: &["--test-threads=2"],
+        why: "two inputs at once, in a package that runs its inputs at once: Go's -parallel bounds how many tests that call t.Parallel run at once, and the harness's --test-threads how many threads hypercase runs inputs on",
     },
 ];
 

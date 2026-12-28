@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/decl/decl.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::Jenny;
 use jenny::quote::quote;
@@ -36,7 +36,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// Go's errors.As over it.
 ///
 /// ```
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::decl::CodesFn;
 /// #[derive(Debug)]
 /// struct Coded(String);
@@ -49,7 +49,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 ///
 /// impl std::error::Error for Coded {}
 ///
-/// let codes: CodesFn = Rc::new(|err| {
+/// let codes: CodesFn = Arc::new(|err| {
 ///     let mut at = Some(err);
 ///     while let Some(e) = at {
 ///         if let Some(c) = e.downcast_ref::<Coded>() {
@@ -104,11 +104,13 @@ pub struct Project {
 }
 
 /// A project's error renderer: [`Project::render_error`].
-pub type RenderErrorFn = Rc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<u8>>;
+pub type RenderErrorFn =
+    Arc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<u8> + Send + Sync>;
 /// A project's error codes: [`Project::codes`].
-pub type CodesFn = Rc<dyn Fn(&(dyn std::error::Error + 'static)) -> Vec<String>>;
+pub type CodesFn = Arc<dyn Fn(&(dyn std::error::Error + 'static)) -> Vec<String> + Send + Sync>;
 /// A project's error positions: [`Project::positions`].
-pub type PositionsFn = Rc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<Range>>;
+pub type PositionsFn =
+    Arc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<Range> + Send + Sync>;
 
 /// The name of a project's update variable: an environment variable's
 /// name, uppercase ASCII letters, digits and underscores, starting with a
@@ -184,7 +186,7 @@ pub enum Inputs {
 }
 
 /// A map of an output's files to their ranges: [`Inputs::Func`].
-pub type InputsFn = Rc<dyn Fn(&View, &str) -> Result<Vec<Range>, Error>>;
+pub type InputsFn = Arc<dyn Fn(&View, &str) -> Result<Vec<Range>, Error> + Send + Sync>;
 
 /// A link from text that names an issue to the issue. Each match of the
 /// pattern, in a gap or a description, links to the URL that the
@@ -344,7 +346,7 @@ pub struct Perturbation<T: CorpusType> {
 /// A probe: whether a case is for what probes it, from the value it
 /// consumes alone. `Ok(())` is yes; `Err(why)` is no, and why. Go: `func(in
 /// T) (why string, ok bool)`.
-pub type ProbeFn<T> = Rc<dyn Fn(&T) -> Result<(), String>>;
+pub type ProbeFn<T> = Arc<dyn Fn(&T) -> Result<(), String> + Send + Sync>;
 
 /// A named fact about an input that the code under test should refuse it
 /// for, such as circular: a sheet in which some formula refers back to

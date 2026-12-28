@@ -3,8 +3,8 @@
 
 use std::any::{Any, type_name};
 use std::panic::Location;
-use std::rc::Rc;
 use std::slice;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::describe::{Node, Op, decorates, func_symbol, node};
@@ -22,7 +22,7 @@ pub use ctor::Jenny;
 /// constructor, its zero value, the two methods that read its run func and
 /// the one that reads how it was composed.
 mod ctor {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use crate::Error;
     use crate::describe::Node;
@@ -32,7 +32,7 @@ mod ctor {
     /// A jenny's run func, over one or more inputs. It tells the observer,
     /// if there is one, of each call it makes, and every operation passes
     /// the observer on to the jennies it runs.
-    type Run<'a, I> = Rc<dyn Fn(Obs<'_>, &[I]) -> Result<Files, Error> + 'a>;
+    type Run<'a, I> = Arc<dyn Fn(Obs<'_>, &[I]) -> Result<Files, Error> + Send + Sync + 'a>;
 
     /// A Jenny is a single code generator, or a composition of them, that
     /// takes inputs of type I and produces [`Files`].
@@ -54,18 +54,18 @@ mod ctor {
     /// cheap to clone: clones share the funcs.
     pub struct Jenny<'a, I> {
         run: Option<Run<'a, I>>,
-        desc: Option<Rc<Node>>,
+        desc: Option<Arc<Node>>,
     }
 
     /// newJenny is the only place a Jenny is constructed. desc records how
     /// it was composed.
     pub(crate) fn new_jenny<'a, I>(
-        run: impl Fn(Obs<'_>, &[I]) -> Result<Files, Error> + 'a,
+        run: impl Fn(Obs<'_>, &[I]) -> Result<Files, Error> + Send + Sync + 'a,
         desc: Node,
     ) -> Jenny<'a, I> {
         Jenny {
-            run: Some(Rc::new(run)),
-            desc: Some(Rc::new(desc)),
+            run: Some(Arc::new(run)),
+            desc: Some(Arc::new(desc)),
         }
     }
 
@@ -107,7 +107,7 @@ mod ctor {
 
         /// The node recording how the Jenny was composed: None for the zero
         /// Jenny. Go: the desc field, which [`Jenny::describe`] reads.
-        pub(crate) fn desc(&self) -> Option<&Rc<Node>> {
+        pub(crate) fn desc(&self) -> Option<&Arc<Node>> {
             self.desc.as_ref()
         }
     }
@@ -121,10 +121,10 @@ mod sealed {
     use crate::Error;
 
     /// A func of one input.
-    pub type OneIn<'a, I, O> = Box<dyn Fn(&I) -> Result<O, Error> + 'a>;
+    pub type OneIn<'a, I, O> = Box<dyn Fn(&I) -> Result<O, Error> + Send + Sync + 'a>;
 
     /// A func of many inputs.
-    pub type ManyIn<'a, I, O> = Box<dyn Fn(&[I]) -> Result<O, Error> + 'a>;
+    pub type ManyIn<'a, I, O> = Box<dyn Fn(&[I]) -> Result<O, Error> + Send + Sync + 'a>;
 
     /// A func of one of the four shapes, with output O1 for one output and
     /// OM for many.
@@ -165,7 +165,7 @@ pub trait GenFunc<'a, I, S> {
 
 impl<'a, I, F> GenFunc<'a, I, OneToOne> for F
 where
-    F: Fn(&I) -> Result<Option<File>, Error> + 'a,
+    F: Fn(&I) -> Result<Option<File>, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, I, Option<File>, Files> {
         Shape::OneToOne(Box::new(self))
@@ -174,7 +174,7 @@ where
 
 impl<'a, I, F> GenFunc<'a, I, OneToMany> for F
 where
-    F: Fn(&I) -> Result<Files, Error> + 'a,
+    F: Fn(&I) -> Result<Files, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, I, Option<File>, Files> {
         Shape::OneToMany(Box::new(self))
@@ -183,7 +183,7 @@ where
 
 impl<'a, I, F> GenFunc<'a, I, ManyToOne> for F
 where
-    F: Fn(&[I]) -> Result<Option<File>, Error> + 'a,
+    F: Fn(&[I]) -> Result<Option<File>, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, I, Option<File>, Files> {
         Shape::ManyToOne(Box::new(self))
@@ -192,7 +192,7 @@ where
 
 impl<'a, I, F> GenFunc<'a, I, ManyToMany> for F
 where
-    F: Fn(&[I]) -> Result<Files, Error> + 'a,
+    F: Fn(&[I]) -> Result<Files, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, I, Option<File>, Files> {
         Shape::ManyToMany(Box::new(self))
@@ -325,7 +325,7 @@ pub(crate) fn map_files(
 }
 
 /// A func that derives a human-readable name for an input.
-type InputNameFn<'a, I> = Rc<dyn Fn(&I) -> String + 'a>;
+type InputNameFn<'a, I> = Arc<dyn Fn(&I) -> String + Send + Sync + 'a>;
 
 /// Builder makes jennies that take inputs of type I. Create one with
 /// [`for`](fn@crate::for).
@@ -350,8 +350,10 @@ pub struct BuilderOption<'a, I>(OptionFn<'a, I>);
 /// InputName sets a func that derives a human-readable name for an input.
 /// When set, errors from single-input jennies made by the Builder identify
 /// the input that caused them.
-pub fn input_name<'a, I: 'a>(r#fn: impl Fn(&I) -> String + 'a) -> BuilderOption<'a, I> {
-    let r#fn: InputNameFn<'a, I> = Rc::new(r#fn);
+pub fn input_name<'a, I: 'a>(
+    r#fn: impl Fn(&I) -> String + Send + Sync + 'a,
+) -> BuilderOption<'a, I> {
+    let r#fn: InputNameFn<'a, I> = Arc::new(r#fn);
     BuilderOption(Box::new(move |b: &mut Builder<'a, I>| {
         b.input_name = Some(r#fn);
     }))
@@ -371,8 +373,8 @@ impl<'a, I: 'static> Builder<'a, I> {
     /// once per input and labeling errors with the input's name.
     pub(crate) fn each(
         &self,
-        r#fn: impl Fn(Obs<'_>, &I) -> Result<Files, Error> + 'a,
-    ) -> impl Fn(Obs<'_>, &[I]) -> Result<Files, Error> + 'a {
+        r#fn: impl Fn(Obs<'_>, &I) -> Result<Files, Error> + Send + Sync + 'a,
+    ) -> impl Fn(Obs<'_>, &[I]) -> Result<Files, Error> + Send + Sync + 'a {
         let input_name = self.input_name.clone();
         move |mut obs: Obs<'_>, r#in: &[I]| {
             let mut all = Files::default();
@@ -416,7 +418,7 @@ impl<'a, I: 'static> Builder<'a, I> {
         if name.is_empty() {
             panic!("jenny: New requires a non-empty name");
         }
-        let nj: Rc<dyn NamedJenny> = Rc::new(Name(name.to_owned()));
+        let nj: Arc<dyn NamedJenny> = Arc::new(Name(name.to_owned()));
         let generated = generated(nj);
 
         let mut n = Node {
@@ -464,14 +466,14 @@ impl<'a, I: 'static> Builder<'a, I> {
 }
 
 /// A jenny's run func, boxed.
-type BoxedRun<'a, I> = Box<dyn Fn(Obs<'_>, &[I]) -> Result<Files, Error> + 'a>;
+type BoxedRun<'a, I> = Box<dyn Fn(Obs<'_>, &[I]) -> Result<Files, Error> + Send + Sync + 'a>;
 
 /// generated returns a func that takes what a call of the generator func of
 /// the jenny nj returned when given in: it stamps the Files with nj, tells
 /// obs of the call, and names the jenny in the error.
 fn generated<I: 'static>(
-    nj: Rc<dyn NamedJenny>,
-) -> impl Fn(Obs<'_>, &[I], Result<Files, Error>) -> Result<Files, Error> {
+    nj: Arc<dyn NamedJenny>,
+) -> impl Fn(Obs<'_>, &[I], Result<Files, Error>) -> Result<Files, Error> + Send + Sync {
     move |mut obs: Obs<'_>, r#in: &[I], r: Result<Files, Error>| {
         // Stamp each file. A gen func may return Files it holds on to (e.g.
         // a cache); it returns a copy of them, which the stamp is added to.
@@ -495,7 +497,7 @@ fn single(r: Result<Option<File>, Error>) -> Result<Files, Error> {
 }
 
 /// NamedJenny is a named element of a [`File::from`] stack.
-pub trait NamedJenny {
+pub trait NamedJenny: Send + Sync {
     /// Go: JennyName.
     fn jenny_name(&self) -> String;
 }
