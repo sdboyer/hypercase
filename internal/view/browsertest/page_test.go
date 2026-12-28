@@ -4589,3 +4589,78 @@ func TestLegendLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestProblemsWords: the header's buttons that open the problems
+// hypercase found with the corpus each say how many there are, that they
+// are problems with the corpus, and at which revision, by the name it was
+// given, its hash's first digits where that name is its hash, or the
+// working tree; each one's popover is headed so, and says what they are,
+// as the to-do list of them does. Here an inputs file that doesn't map a
+// file of its case is a problem: one at the commit, and two in the working
+// tree.
+func TestProblemsWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	unmapped := func(archive string) {
+		t.Helper()
+		p := "step11/testdata/csv/" + archive + ".txtar"
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
+		if wrote == string(data) {
+			t.Fatalf("%s has no inputs of import's case to put error.txt before", p)
+		}
+		g.Write(map[string]string{p: wrote})
+	}
+	unmapped("prices")
+	commit := g.Commit("one problem")
+	unmapped("loop")
+	const what = "What hypercase found wrong with the corpus as it read it. The view shows what it can of each."
+	// problemsJS is a script whose value is the header's problems buttons.
+	const problemsJS = `[...document.querySelectorAll("#top button[data-pop^='[\"problems\"']")]`
+	type button struct {
+		Text  string `json:"text"`
+		Title string `json:"title"`
+	}
+	buttons := func(ctx context.Context) []button {
+		t.Helper()
+		return eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
+	}
+	ctx := tab(t)
+	for _, tt := range []struct {
+		base string
+		want []button
+	}{
+		{"", []button{{"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+		{"HEAD", []button{{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+		{commit, []button{{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+	} {
+		page, m := serve(t, g, tt.base)
+		if len(m.Problems) != 2 {
+			t.Fatalf("with base %q, the working tree has problems %+v, and the test needs two", tt.base, m.Problems)
+		}
+		do(t, ctx, load(page))
+		got := buttons(ctx)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("with base %q, the header's problems buttons are %+v, want %+v", tt.base, got, tt.want)
+			continue
+		}
+		for i, b := range got {
+			pop := eval[[]string](t, ctx, fmt.Sprintf(`(() => {
+				`+problemsJS+`[%d].click();
+				const p = document.getElementById('pop');
+				return [p.querySelector('h3').textContent, (p.querySelector('.note') || {}).textContent || ''];
+			})()`, i))
+			if want := []string{b.Text, what}; !slices.Equal(pop, want) {
+				t.Errorf("with base %q, the popover of %q reads %q, want %q", tt.base, b.Text, pop, want)
+			}
+		}
+	}
+	page, _ := serve(t, g, "")
+	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(`#tl-problems .twhy`)))
+	if got, want := eval[[]string](t, ctx, `[document.querySelector('#tl-problems .tt').textContent, document.querySelector('#tl-problems .tw').textContent]`), []string{"problems with the corpus", what}; !slices.Equal(got, want) {
+		t.Errorf("the to-do list of the problems reads %q, want %q", got, want)
+	}
+}

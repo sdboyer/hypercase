@@ -282,6 +282,12 @@
   const revLabel = r => r.commit ? `${isHash(r) ? '' : nm(r.name) + ' '}${r.subject ? prose(esc(r.subject)) + ' ' : ''}<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : fw('working tree');
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
+  // problemsAt says how many problems hypercase found with the corpus at a
+  // revision, and which revision: in the working tree, or at the name it
+  // was given, or its hash's first digits; its title says what they are.
+  const PROBLEMS = 'What hypercase found wrong with the corpus as it read it. The view shows what it can of each.';
+  const revAt = r => r.commit ? `at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : 'in the working tree';
+  const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus ${revAt(r)}`;
   // only shades an input, a test or a variant only one revision has, as a
   // diff shades a line, removed or added: its class and its title.
   const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
@@ -480,8 +486,8 @@
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
-        (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])}>${plural(C.problems.length, 'problem')} before</button>` : '') +
-        (M.problems.length ? `<button class="link" ${data('pop', ['problems'])}>${plural(M.problems.length, 'problem')} after</button>` : '');
+        (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
+        (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
       return;
     }
     document.getElementById('top').innerHTML =
@@ -489,7 +495,7 @@
       `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
       `<span class="stat">${count(nInputs, 'input')} × ${count(tests.length, 'test')} · ${count(hc, 'hypercase')} · ${withCases} ${fw('with cases')} · ${count(cases, 'case')}${na ? ` · ${na} ${fw('n/a')}` : ''}` +
       ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${count(gaps, 'known gap')}</span>` +
-      (M.problems.length ? `<button class="link" ${data('pop', ['problems'])}>${plural(M.problems.length, 'problem')}</button>` : '');
+      (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -1548,7 +1554,7 @@
     closed: ['closed gaps', 'A gap marks each, and its test passed, or, for a perturbation’s variant, the other languages’ variants are the same as it, so the gap is closed. The run fails until the gap is removed.'],
     misplaced: ['misplaced gaps', 'Each case ran nothing, so no gap belongs on it, and the run refuses the gap.'],
     nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
-    problems: ['problems', 'What the loader found that it can’t show as it is.'],
+    problems: ['problems with the corpus', PROBLEMS],
     gaps: ['known gaps', 'Each case’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.'],
   };
   // openTodo opens a to-do case in the modal at its handles.
@@ -1843,11 +1849,11 @@
     return `<h3>${fw('changed cases in no hypercase', '', 'cases the report ranks that are in no hypercase of the matrix')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.input)} × ${nm(c.test)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
-  // problemsPop lists what the loader found that it can't show as it is,
-  // at the head, or, with at, at the base.
+  // problemsPop lists the problems hypercase found with the corpus at the
+  // head, or, with at, at the base.
   function problemsPop(at) {
-    const ps = at === 'base' && C ? C.problems : M.problems;
-    return `<h3>${fw('problems', '', 'What the loader found that it can’t show as it is.')}${C ? ' ' + side(at === 'base' ? 'before' : 'after') : ''}</h3><ul>` +
+    const r = at === 'base' && C ? C.base : M.rev, ps = at === 'base' && C ? C.problems : M.problems;
+    return `<h3>${problemsAt(r, ps.length)}</h3><p class="note">${esc(PROBLEMS)}</p><ul>` +
       ps.map(p => `<li>${p.where ? nm(p.where) + ' ' : ''}${esc(p.msg)}</li>`).join('') + '</ul>';
   }
   const POPS = {

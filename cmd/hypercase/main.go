@@ -400,7 +400,8 @@
 // and the type it makes, the type it consumes, its paths, its probe and the
 // reasons it gave, a suite's classifier, the tests whose input a converter
 // makes, its variants, its outputs, and a file converter's product; and the
-// page's problems, what the loader found that it can't show as it is.
+// problems hypercase found with the corpus as it read it, each revision's named
+// for the revision, of which the page shows what it can.
 //
 // Under a test's name is a line for each cross-check that names it: each
 // cross-check a project registers, and, for a test whose name more than one
@@ -495,7 +496,8 @@
 // that changed by mark, an input's and a test's once, whichever of the test's
 // languages changed, and the variants that changed by kind, each once, says
 // what folds, and opens the corpus checks whose findings changed, the cases
-// report ranks that are in no hypercase, and what the loader found at --base.
+// report ranks that are in no hypercase, and the problems with the corpus at
+// --base.
 //
 // The lists the switch shows are of what a person has to do about the revision,
 // or, with --base, about the change, each list only where it has an item, in
@@ -513,16 +515,17 @@
 // gap that is closed; the gaps that mark a case that ran nothing, which the run
 // refuses, each with where it is; the cases with no outcome under a test their
 // corpus reaches, then the perturbations whose variant is missing, each taking
-// every change of its variant; what the loader found, but those gaps; and last,
-// the known gaps no list before takes, those that mark a perturbation's variant
-// itself among them, grouped by the issue each gap first links, in the order of
-// the links' text, numbers by value. A case is in one list at most. Each item
-// is one line of its state, with its prose behind a disclosure, and selecting
-// one opens its case with the rail's handles at its test's immediate input, the
-// stage just before its test's on its first path, and at its output, its test's
-// stage. While the page shows the lists, the modal of a case of theirs has two
-// buttons in its corner, the cases before and after it in the lists, which the
-// up and down arrow keys outside the panes press too.
+// every change of its variant; the problems with the corpus, but those gaps;
+// and last, the known gaps no list before takes, those that mark a
+// perturbation's variant itself among them, grouped by the issue each gap first
+// links, in the order of the links' text, numbers by value. A case is in one
+// list at most. Each item is one line of its state, with its prose behind a
+// disclosure, and selecting one opens its case with the rail's handles at its
+// test's immediate input, the stage just before its test's on its first path,
+// and at its output, its test's stage. While the page shows the lists, the
+// modal of a case of theirs has two buttons in its corner, the cases before and
+// after it in the lists, which the up and down arrow keys outside the panes
+// press too.
 //
 // With --json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's
