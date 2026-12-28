@@ -636,6 +636,50 @@ fn test_stage_file_converter() {
     );
 }
 
+/// Go: TestStageFileConverterMeets. A later file that comes from a file
+/// converter's product also comes from each of the converter's case's own
+/// files whose sources at the converter's input view overlap its own
+/// there. Here layout also wrote warnings.txt, from A1's line 1, and
+/// stderr.txt, from C1's; render's page.txt comes from grid.txt's line 2,
+/// so from A1's line 1 and B1, and meets warnings.txt there, but not
+/// stderr.txt.
+#[test]
+fn test_stage_file_converter_meets() {
+    let mut m = layouts();
+    let layout = &mut m.corpora[0].rows[0].cases[1];
+    layout.files = strs(&["stderr.txt", "warnings.txt"]);
+    let maps = layout.inputs.get_or_insert_with(Vec::new);
+    maps.push(map_of("stderr.txt", vec![lines_of("in/sheet/C1", 1, 1)]));
+    maps.push(map_of("warnings.txt", vec![lines_of("in/sheet/A1", 1, 1)]));
+    m.archives[0].sections.extend([
+        section("out/layout/go/stderr.txt", "laid out\n"),
+        section("out/layout/go/warnings.txt", "A1 is wide\n"),
+    ]);
+    m.add_stages();
+    let r = &m.corpora[0].rows[0];
+    let files: Vec<&str> = stage_of(r, "out/layout/go")
+        .files
+        .iter()
+        .map(|f| f.section.as_str())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            "via/layout/go/grid.txt",
+            "out/layout/go/stderr.txt",
+            "out/layout/go/warnings.txt"
+        ],
+        "layout's stage's files"
+    );
+    let got = from_of(stage_of(r, "out/render/go"), "page.txt")
+        .and_then(|from| from.get("out/layout/go").cloned());
+    assert_eq!(
+        got,
+        Some(vec![src(0, &[[2, 2]]), met(2, "in")]),
+        "render's page.txt comes from layout's stage's files: grid.txt's line 2 and warnings.txt, where both come from in"
+    );
+}
+
 /// A file of a file converter's case's own that comes from all of its case's
 /// input view comes from the input view the converter reads: layout's
 /// error.txt comes from the whole of each of divide's input files, and

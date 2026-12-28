@@ -265,6 +265,38 @@ func TestStageFileConverter(t *testing.T) {
 	}
 }
 
+// TestStageFileConverterMeets: a later file that comes from a file
+// converter's product also comes from each of the converter's case's own
+// files whose sources at the converter's input view overlap its own there.
+// Here layout also wrote warnings.txt, from A1's line 1, and stderr.txt,
+// from C1's; render's page.txt comes from grid.txt's line 2, so from A1's
+// line 1 and B1, and meets warnings.txt there, but not stderr.txt.
+func TestStageFileConverterMeets(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	layout := &m.Corpora[0].Rows[0].Cases[1]
+	layout.Files = []string{"stderr.txt", "warnings.txt"}
+	layout.Inputs = append(layout.Inputs,
+		Map{Path: "stderr.txt", Ranges: []Range{{Section: "in/sheet/C1", Start: 1, End: 1}}},
+		Map{Path: "warnings.txt", Ranges: []Range{{Section: "in/sheet/A1", Start: 1, End: 1}}})
+	m.Archives[0].Sections = append(m.Archives[0].Sections,
+		Section{Name: "out/layout/go/stderr.txt", Data: "laid out\n"},
+		Section{Name: "out/layout/go/warnings.txt", Data: "A1 is wide\n"})
+	m.AddStages()
+	r := m.Corpora[0].Rows[0]
+	var files []string
+	for _, f := range stageOf(t, r, "out/layout/go").Files {
+		files = append(files, f.Section)
+	}
+	if want := []string{"via/layout/go/grid.txt", "out/layout/go/stderr.txt", "out/layout/go/warnings.txt"}; !slices.Equal(files, want) {
+		t.Fatalf("layout's stage has the files %q, want %q", files, want)
+	}
+	got := fromOf(t, stageOf(t, r, "out/render/go"), "page.txt")["out/layout/go"]
+	if want := []Source{{File: 0, Lines: [][2]int{{2, 2}}}, {File: 2, At: "in"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("render's page.txt comes from layout's stage's files %+v, want grid.txt's line 2 and warnings.txt, where both come from in", got)
+	}
+}
+
 // TestStageSame: a stage records how its files differ from each earlier
 // stage's of its layout, an input view's with the archive's input, and
 // none from a stage of another. A file that isn't text, whose bytes

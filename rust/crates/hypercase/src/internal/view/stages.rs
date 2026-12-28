@@ -633,8 +633,12 @@ impl<'a> Stager<'a> {
                 let (ranges, all) = self.map_of(&self.stages[sk], &self.stages[sk].files[fi]);
                 for e in 0..k {
                     let mut src = self.sources(p, e, k, input, &ranges, all);
-                    if src.is_empty() && self.stage(&p[e]).kind == STAGE_CONVERTER {
-                        src = self.meet(p, e, &self.stages[sk].files[fi]);
+                    // A file pairs with a converter's own files by meeting
+                    // them, where it comes from none of them, whichever of
+                    // the converter's product's files it comes from.
+                    let es = self.stage(&p[e]);
+                    if es.kind == STAGE_CONVERTER && src.iter().all(|s| es.files[s.file].product) {
+                        src.extend(self.meet(p, e, &self.stages[sk].files[fi]));
                     }
                     if !src.is_empty() {
                         let from = self.stages[sk].files[fi]

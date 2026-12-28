@@ -498,8 +498,12 @@ func (b *stager) compose(p []string) {
 			ranges, all := b.mapOf(s, f)
 			for e := range k {
 				src := b.sources(p, e, k, in, ranges, all)
-				if len(src) == 0 && b.stage(p[e]).Kind == StageConverter {
-					src = b.meet(p, e, f)
+				// A file pairs with a converter's own files by meeting
+				// them, where it comes from none of them, whichever of
+				// the converter's product's files it comes from.
+				E := b.stage(p[e])
+				if E.Kind == StageConverter && !slices.ContainsFunc(src, func(s Source) bool { return !E.Files[s.File].Product }) {
+					src = append(src, b.meet(p, e, f)...)
 				}
 				if len(src) > 0 {
 					f.From[p[e]] = merge(append(f.From[p[e]], src...))
