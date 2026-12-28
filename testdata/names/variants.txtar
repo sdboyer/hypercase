@@ -10,6 +10,7 @@ of its rules, a language after the variant's name among them.
 "variant/cycle/flaws"
 "variant/cycle/properties"
 "variant/cycle/gaps"
+"variant/cycle/differences"
 "variant"
 "variant/"
 "variant/cycle"
@@ -74,6 +75,10 @@ passed
   input: the variant cycle
   top: gaps
   hand-written
+"variant/cycle/differences"
+  input: the variant cycle
+  top: differences
+  hand-written
 "variant"
   refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/"
@@ -85,11 +90,11 @@ passed
 "variant/two words/about"
   refused: the variant's name, "two words", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/cycle/go/about"
-  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/declined"
-  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/variant/x/about"
-  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/about/x"
   refused: about is one section, with nothing below it
 "variant/cycle/delete/x"
@@ -157,6 +162,10 @@ passed
   input: the variant cycle
   top: gaps
   hand-written
+"variant/cycle/differences"
+  input: the variant cycle
+  top: differences
+  hand-written
 "variant"
   refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/"
@@ -168,11 +177,11 @@ passed
 "variant/two words/about"
   refused: the variant's name, "two words", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/cycle/go/about"
-  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/declined"
-  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/variant/x/about"
-  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/about/x"
   refused: about is one section, with nothing below it
 "variant/cycle/delete/x"

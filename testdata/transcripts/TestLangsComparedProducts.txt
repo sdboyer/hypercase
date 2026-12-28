@@ -205,7 +205,7 @@ $ go test  # chain
         via/import/go/quote/B1 and via/import/rust/quote/B1 differ (-go +rust):
         - =A1*2
         + =A1*3
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of differences instead: import/go import/rust <doc> <why>, with the document that says why.
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps

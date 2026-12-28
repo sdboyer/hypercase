@@ -300,7 +300,7 @@ fn test_variant_problems() {
             "unknown section",
             "-- variant/cycle/notes --\nx\n",
             &[
-                "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out",
+                "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out",
             ],
         ),
         (

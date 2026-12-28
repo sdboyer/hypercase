@@ -9,7 +9,7 @@ use jenny::quote::quote;
 
 use super::archive::{TOP_LEVEL, cut, top_level_list};
 use super::{
-    ABOUT, CHECKS_DIR, DECLINED, DELETE, FLAWS, GAPS, IN, NAME_RULE, OUT, PARAMS_TREE,
+    ABOUT, CHECKS_DIR, DECLINED, DELETE, DIFFERENCES, FLAWS, GAPS, IN, NAME_RULE, OUT, PARAMS_TREE,
     PERTURBATION, PROPERTIES, REGISTRIES_DIR, VARIANT, VIA, valid_corpus_dir, valid_name,
     valid_test_name,
 };
@@ -169,9 +169,9 @@ impl InputId {
     }
 
     /// The one member of the input named `top`, with nothing below it:
-    /// [`FLAWS`], [`PROPERTIES`] or [`GAPS`]; or a variant's [`DELETE`], a
-    /// hand-written variant's [`ABOUT`], or a perturbation's [`DECLINED`].
-    /// Go: InputID.Section.
+    /// [`FLAWS`], [`PROPERTIES`], [`GAPS`] or [`DIFFERENCES`]; or a
+    /// variant's [`DELETE`], a hand-written variant's [`ABOUT`], or a
+    /// perturbation's [`DECLINED`]. Go: InputID.Section.
     pub fn section(&self, top: &'static str) -> Member {
         self.member(top, &TestId::ZERO, "")
     }
@@ -308,18 +308,18 @@ pub fn parse_perturbation_id(s: &str) -> Result<InputId, NameError> {
 /// [`InputId`]'s methods make one.
 ///
 /// The grammar is `in/<tree>/<file>`, `out/<test>/<lang>/<file>`,
-/// `via/<converter>/<lang>/<tree>/<file>`, flaws, properties and gaps, each
-/// optionally after `variant/<name>/` or `perturbation/<name>/<lang>/`. A
-/// hand-written variant has about and delete too, and a perturbation's
-/// variant has delete and declined, but none of flaws, properties and
-/// gaps. The hypercase that makes a perturbation's variant runs its cases,
-/// so the out/ and via/ sections under `perturbation/<name>/<lang>/` are of
-/// tests in that language. Go: Member.
+/// `via/<converter>/<lang>/<tree>/<file>`, flaws, properties, gaps and
+/// differences, each optionally after `variant/<name>/` or
+/// `perturbation/<name>/<lang>/`. A hand-written variant has about and delete
+/// too, and a perturbation's variant has delete and declined, but none of
+/// flaws, properties, gaps and differences. The hypercase that makes a
+/// perturbation's variant runs its cases, so the out/ and via/ sections under
+/// `perturbation/<name>/<lang>/` are of tests in that language. Go: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
     input: InputId,
     /// [`IN`], [`OUT`], [`VIA`], [`FLAWS`], [`PROPERTIES`], [`GAPS`],
-    /// [`ABOUT`], [`DELETE`] or [`DECLINED`].
+    /// [`DIFFERENCES`], [`ABOUT`], [`DELETE`] or [`DECLINED`].
     top: &'static str,
     /// The test of an out/, or the converter of a via/.
     test: TestId,
@@ -388,11 +388,11 @@ pub fn parse_member(name: &str) -> Result<Member, NameError> {
 /// below the input's prefix, and `below` what follows it. Go: the end of
 /// ParseMember.
 fn parse_one(id: InputId, top: &str, below: &str) -> Result<Member, NameError> {
-    // The rest are one section each: the base's flaws, properties and gaps,
-    // which its first element's check left, and a variant's own.
+    // The rest are one section each: the base's flaws, properties, gaps and
+    // differences, which its first element's check left, and a variant's own.
     let one: &[&'static str] = match id.kind {
-        None => &[FLAWS, PROPERTIES, GAPS],
-        Some(InputKind::Variant) => &[ABOUT, DELETE, FLAWS, PROPERTIES, GAPS],
+        None => &[FLAWS, PROPERTIES, GAPS, DIFFERENCES],
+        Some(InputKind::Variant) => &[ABOUT, DELETE, FLAWS, PROPERTIES, GAPS, DIFFERENCES],
         Some(InputKind::Perturbation) => &[DELETE, DECLINED],
     };
     match (one.iter().find(|&&t| t == top), id.kind) {
@@ -401,7 +401,7 @@ fn parse_one(id: InputId, top: &str, below: &str) -> Result<Member, NameError> {
             "{top} is one section, with nothing below it"
         ))),
         (None, Some(InputKind::Variant)) => Err(grammar(format!(
-            "{top} is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out"
+            "{top} is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out"
         ))),
         (None, _) => Err(grammar(format!(
             "{top} is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written"
@@ -500,9 +500,9 @@ impl Member {
     }
 
     /// The member's top-level name among its input's sections: [`IN`],
-    /// [`OUT`], [`VIA`], [`FLAWS`], [`PROPERTIES`] or [`GAPS`]; or a
-    /// variant's [`DELETE`], a hand-written variant's [`ABOUT`], or a
-    /// perturbation's [`DECLINED`]. Go: Member.Top.
+    /// [`OUT`], [`VIA`], [`FLAWS`], [`PROPERTIES`], [`GAPS`] or
+    /// [`DIFFERENCES`]; or a variant's [`DELETE`], a hand-written variant's
+    /// [`ABOUT`], or a perturbation's [`DECLINED`]. Go: Member.Top.
     pub fn top(&self) -> &'static str {
         self.top
     }

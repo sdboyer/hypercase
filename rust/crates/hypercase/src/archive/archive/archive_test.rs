@@ -9,7 +9,8 @@ use jenny::fs::Fs;
 
 use super::{Section, holds, holds_name, parse, placed};
 use crate::archive::{
-    Statement, is_temp, is_temp_of, parse_properties, paths, valid_name, write, write_file,
+    Difference, Statement, TestId, is_temp, is_temp_of, parse_differences, parse_differences_in,
+    parse_properties, paths, valid_name, write, write_file,
 };
 use crate::internal::hooks;
 use crate::internal::testutil::{TempDir, test_fs};
@@ -501,6 +502,205 @@ fn test_parse_properties() {
         let (got, _) = parse_properties(format!("{st}\n").as_bytes());
         assert_eq!(got, [st.clone()], "{st} reads back from its line");
     }
+}
+
+/// A differences section says, a line each, that two languages' cases of
+/// one test differ by design: the two tests, the document that says why,
+/// then why, each space one space, and each pair of cases once, in either
+/// order. Go: TestParseDifferences.
+#[test]
+fn test_parse_differences() {
+    let (go_echo, rust_echo) = (TestId::new("echo", "go"), TestId::new("echo", "rust"));
+    let line = |n: usize, raw: &str, doc: &str, text: &str, x: &TestId, y: &TestId| Difference {
+        tests: [x.clone(), y.clone()],
+        doc: doc.as_bytes().to_vec(),
+        text: text.as_bytes().to_vec(),
+        line: n,
+        raw: raw.as_bytes().to_vec(),
+    };
+    const BY_DESIGN: &str = "echo/go echo/rust docs/echo.md Rust's echo spells its values out.";
+    let by_design = line(
+        1,
+        BY_DESIGN,
+        "docs/echo.md",
+        "Rust's echo spells its values out.",
+        &go_echo,
+        &rust_echo,
+    );
+    let url =
+        "echo/rust echo/go https://example.com/echo#spelling Rust's echo spells its values out.";
+    let cases: Vec<(String, Vec<Difference>, &[&str])> = vec![
+        (format!("{BY_DESIGN}\n"), vec![by_design.clone()], &[]),
+        (
+            format!("{url}\n"),
+            vec![line(
+                1,
+                url,
+                "https://example.com/echo#spelling",
+                "Rust's echo spells its values out.",
+                &rust_echo,
+                &go_echo,
+            )],
+            &[],
+        ),
+        (
+            String::new(),
+            vec![],
+            &[
+                "differences: the section is empty; an input whose languages' cases differ by design in no test has no differences section",
+            ],
+        ),
+        (
+            format!("{BY_DESIGN}\n\n"),
+            vec![by_design.clone()],
+            &["differences, line 2: the line is blank"],
+        ),
+        (
+            "echo/go\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line names one case, and a line names two cases: <name>/<lang> <name>/<lang>, one test's name in two languages, then the document that says why their cases differ, then why",
+            ],
+        ),
+        (
+            "echo/go \n".to_owned(),
+            vec![],
+            &["differences, line 1: the line names one case"],
+        ),
+        (
+            " echo/go echo/rust docs/echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line starts with a space, or has two in a row before its text: one space separates each two of its words",
+            ],
+        ),
+        (
+            "echo/go  echo/rust docs/echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line starts with a space, or has two in a row before its text",
+            ],
+        ),
+        (
+            "echo echo/rust docs/echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                r#"differences, line 1: the line's word 1 is "echo", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/rust"#,
+            ],
+        ),
+        (
+            "echo/go shout/rust docs/echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line names echo/go and shout/rust, cases of two tests: a line says that one test's cases differ in two languages, so both are of one name",
+            ],
+        ),
+        (
+            "echo/go echo/go docs/echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line names echo/go twice: a line says that one test's cases differ in two languages",
+            ],
+        ),
+        (
+            "echo/go echo/rust\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line names echo/go and echo/rust and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why",
+            ],
+        ),
+        (
+            "echo/go echo/rust  Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line starts with a space, or has two in a row before its text",
+            ],
+        ),
+        (
+            "echo/go echo/rust \n".to_owned(),
+            vec![],
+            &["differences, line 1: the line names echo/go and echo/rust and cites no document"],
+        ),
+        (
+            "echo/go echo/rust ../echo.md Why.\n".to_owned(),
+            vec![],
+            &[
+                r#"differences, line 1: the line cites "../echo.md", which is neither a URL nor a slash path from the top of the repository"#,
+            ],
+        ),
+        (
+            "echo/go echo/rust docs/echo.md\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line cites docs/echo.md and says nothing of why echo/go and echo/rust differ: say why after the document",
+            ],
+        ),
+        (
+            "echo/go echo/rust docs/echo.md  Why.\n".to_owned(),
+            vec![],
+            &[
+                "differences, line 1: the line starts with a space, or has two in a row before its text",
+            ],
+        ),
+        (
+            "echo/go echo/rust docs/echo.md Why.  Twice spaced.\n".to_owned(),
+            vec![line(
+                1,
+                "echo/go echo/rust docs/echo.md Why.  Twice spaced.",
+                "docs/echo.md",
+                "Why.  Twice spaced.",
+                &go_echo,
+                &rust_echo,
+            )],
+            &[],
+        ),
+        // Nothing checks that a document exists, nor that the word after
+        // the two cases is meant as one: a line that cites none, whose
+        // text's first word is a slash path, parses with that word as its
+        // document. Today's behavior, which hypercase#257 tracks.
+        (
+            "echo/go echo/rust Rust's echo spells its values out.\n".to_owned(),
+            vec![line(
+                1,
+                "echo/go echo/rust Rust's echo spells its values out.",
+                "Rust's",
+                "echo spells its values out.",
+                &go_echo,
+                &rust_echo,
+            )],
+            &[],
+        ),
+        (
+            format!("{BY_DESIGN}\necho/rust echo/go docs/echo.md Why again.\n"),
+            vec![by_design.clone()],
+            &["differences, line 2: lines 1 and 2 both say echo/rust and echo/go differ"],
+        ),
+    ];
+    for (data, want, errs) in cases {
+        let (got, ps) = parse_differences(data.as_bytes());
+        assert_eq!(got, want, "parse_differences({data:?})");
+        assert_eq!(
+            ps.len(),
+            errs.len(),
+            "parse_differences({data:?}) has problems {ps:?}"
+        );
+        for (i, w) in errs.iter().enumerate() {
+            assert!(
+                ps[i].to_string().starts_with(w),
+                "parse_differences({data:?}) problem {i} is {:?}, want it to start {w:?}",
+                ps[i].to_string()
+            );
+        }
+    }
+    let (got, ps) = parse_differences_in("variant/doubled/differences", b"echo/go\n");
+    assert!(got.is_empty(), "a refused line parsed as {got:?}");
+    assert!(
+        ps.len() == 1
+            && ps[0]
+                .to_string()
+                .starts_with("variant/doubled/differences, line 1: "),
+        "a hand-written variant's problem is {ps:?}, want one that names its section"
+    );
 }
 
 /// The temp file [`write_file`] makes for a file is that file's, and no
