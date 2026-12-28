@@ -364,7 +364,7 @@ func (t *T) Run(name string, f func(t *T)) bool {
 // Parallel panics, and fails the case: an input's cases run one after
 // another, and a package runs its inputs at once with [ConcurrentInputs].
 func (t *T) Parallel() {
-	t.misuse("Parallel", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.")
+	t.misuse("Parallel", "The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.")
 }
 
 // misuse records the fault of a call T has no meaning for, and panics.
