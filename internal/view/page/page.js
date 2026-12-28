@@ -560,7 +560,10 @@
       const vs = r.parts.map(p => i.variants[p.v]), o = opt({ ...r, parts: r.parts.map(p => ({ ...p, vv: i.variants[p.v] })) });
       if (vs.some(made)) o.made++; else if (vs.some(v => v.declined)) o.declined++; else if (vs.some(v => v.missing)) o.missing++; else o.unrecorded++;
     }
-    if (C) for (const [archive, gvs] of [...gone, ...C.inputs.map(gi => [gi.archive, gi.variants])]) for (const r of rowsOf([], gvs).values()) opt(r).gone++;
+    if (C) for (const [archive, gvs] of [...gone, ...C.inputs.map(gi => [gi.archive, gi.variants])]) {
+      const head = inputs.has(archive) ? rowsOf(inputs.get(archive).input.variants, []) : new Map();
+      for (const r of rowsOf([], gvs).values()) { const o = opt(r); if (!head.has(r.rk)) o.gone++; }
+    }
     const order = { base: 0, variant: 1, perturbation: 2 };
     return [...opts.values()].map(o => ({ ...o, label: o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.langs.size > 1 ? o.v.name : variantName(o.v)}` }))
       .sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));

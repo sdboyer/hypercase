@@ -3740,6 +3740,13 @@ func TestTestLanguagesGoneFold(t *testing.T) {
 		"prices · 2 variants (base, perturbation looped) × audit in go and rust (via parse) · go and rust differ here"; got != want {
 		t.Errorf("audit's entry of prices is titled %q, want %q", got, want)
 	}
+	// No input has looped's row at the head, in either language, so the
+	// four that had it have it only at the base.
+	x.load(withMatrix(page, map[string]any{"mode": "align"}))
+	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
+	if !slices.Contains(options, "perturbation looped (0, 4 only before)") {
+		t.Errorf("the align control offers %q, want perturbation looped (0, 4 only before)", options)
+	}
 }
 
 // TestTestLanguagesSplitApart: entries side by side that each show their
@@ -4917,5 +4924,12 @@ func TestPerturbationRowSince(t *testing.T) {
 	}
 	if got, want := x.sides(langsPrices, 1, "evaluate"), []string{"go passed=", "rust − passed"}; !slices.Equal(got, want) {
 		t.Errorf("evaluate's entry of looped's row has the lines %q, want %q", got, want)
+	}
+	// Each of the four inputs that had Rust's looped has Go's at the head,
+	// so has looped's row there, and none has it only at the base.
+	x.load(withMatrix(page, map[string]any{"mode": "align"}))
+	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
+	if !slices.Contains(options, "perturbation looped (4)") {
+		t.Errorf("the align control offers %q, want perturbation looped (4), with no input that has its row only before", options)
 	}
 }
