@@ -1484,7 +1484,7 @@
     if (p.standing === 'agrees') words = `${andList(written.map(name))} are the same`;
     else if (p.standing === 'differs') words = `${andList(written.map(name))} differ in ${p.detail.join(', ')}` + (none.length ? `; ${lacks(none)}` : '');
     else words = (written.length > 1 ? `${andList(written.map(name))} are the same; ` : '') + lacks(none);
-    if (marked.length) words += `; a gap marks ${wrong}, so it isn’t compared`;
+    if (marked.length) words += `; ${andList(marked.map(name))} ${marked.length === 1 ? 'isn’t compared: a gap marks it, which says it is' : 'aren’t compared: a gap marks them, which says they are'} wrong`;
     return ` <span class="lk lk-${p.standing} vp" title="${esc(`${ONE}: ${words}`)}">${LINK[p.standing]}</span>`;
   }
   // gapChip says, in words, with the gap's text, that a gap marks a

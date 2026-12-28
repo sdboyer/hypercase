@@ -3446,6 +3446,13 @@ func TestVariantPairExempt(t *testing.T) {
 // write them.
 func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 	t.Helper()
+	withSectionsAs(t, g, p, zig)
+}
+
+// withSectionsAs is withZigSections for the language l, which
+// withUnwrittenAs gives g.
+func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
 	if err != nil {
 		t.Fatal(err)
@@ -3458,9 +3465,9 @@ func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 		}
 		in, made := m.Input(), m.Input().Kind() == archive.Perturbation && m.Input().Lang() == rust
 		if made {
-			in = archive.PerturbationID(in.Name(), zig)
+			in = archive.PerturbationID(in.Name(), l)
 		}
-		test := archive.NewTestID(m.Test().Name(), zig)
+		test := archive.NewTestID(m.Test().Name(), l)
 		switch {
 		case m.Top() == archive.Out && m.Test().Lang() == rust:
 			a.Sections = append(a.Sections, archive.Section{Name: in.Out(test, m.Path()).String(), Data: sec.Data})
@@ -3526,7 +3533,7 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
 	const (
 		lead = "a perturbation of one name makes the same variant in every language"
-		gap  = "; a gap marks looped/go, which says that variant is wrong, so it isn’t compared"
+		gap  = "; looped/go isn’t compared: a gap marks it, which says it is wrong"
 	)
 	if got, want := x.pairs(), []string{
 		"perturbation looped ≠ " + lead + ": looped/rust and looped/zig differ in in/sheet/table.txt" + gap,
@@ -3543,6 +3550,42 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 	x.load(link(page, "sheet/prices#"+evalRust, "", ""))
 	if got, want := builtIn(), []string{"≠ evaluate built in table.txt differs from " + evalZig + " a gap marks the case under " + evalGo}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/rust's case of prices has the built-in cross-check's lines %q, want %q", got, want)
+	}
+}
+
+// TestVariantPairMarkedMany: the title of the sign of a pair of a
+// perturbation's variants names the variants a gap marks, which the pair
+// doesn't compare, in the number it marks. Here zig and a fourth language,
+// typescript, make looped's variant of prices as Rust does, and a gap marks
+// Go's and Rust's, each made otherwise, which leaves zig's and typescript's
+// to compare.
+func TestVariantPairMarkedMany(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	const ts = "typescript"
+	for _, l := range []string{zig, ts} {
+		withUnwrittenAs(t, g, l)
+		withSectionsAs(t, g, langsPrices, l)
+	}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
+	a.Sections = append(a.Sections, archive.Section{Name: archive.Gaps, Data: []byte("perturbation/looped/go * Go's looped is wrong on prices. Waits on sheets#3.\nperturbation/looped/rust * Rust's looped is wrong on prices. Waits on sheets#3.\n")})
+	g.Write(map[string]string{langsPrices: string(a.Place().Format())})
+	rewrite(t, g, langsPrices, map[string]string{
+		archive.PerturbationID("looped", lang.Go).In("sheet/table.txt").String(): "A1 =A1+1\n",
+		archive.PerturbationID("looped", rust).In("sheet/table.txt").String():    "A1 =A1+3\n",
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	if got, want := x.pairs(), []string{
+		"perturbation looped = a perturbation of one name makes the same variant in every language: looped/typescript and looped/zig are the same; looped/go and looped/rust aren’t compared: a gap marks them, which says they are wrong",
+	}; !slices.Equal(got, want) {
+		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
 }
 
