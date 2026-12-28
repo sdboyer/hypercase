@@ -720,7 +720,8 @@ impl<S: Sync + 'static> Session<S> {
     /// the selection selects as it would a test of the node's path, and
     /// the run's root. A plan of concurrent inputs runs as many archives at
     /// once as `threads`, the harness's `--test-threads`, gives, or, without
-    /// it, as many as [`std::thread::available_parallelism`] counts.
+    /// it, as many as [`std::thread::available_parallelism`] counts. A
+    /// listing runs no archive, so it counts no threads.
     fn new(
         plan: Plan<S>,
         root: NodeState,
@@ -788,7 +789,7 @@ impl<S: Sync + 'static> Session<S> {
                 ));
             }
         }
-        let at_once = concurrent.then(|| {
+        let at_once = (concurrent && !quiet).then(|| {
             let threads = threads.unwrap_or_else(|| {
                 std::thread::available_parallelism()
                     .unwrap_or_else(|err| {
@@ -2195,6 +2196,25 @@ mod tests {
             &["--test-threads", "0"],
             meeting(1, true, Duration::from_secs(60)),
         );
+    }
+
+    /// A listing runs no archive, so a plan of concurrent inputs counts no
+    /// threads to list its tests: it lists them under `--test-threads 0`,
+    /// which a run refuses.
+    #[test]
+    fn a_listing_counts_no_threads() {
+        let ran = execute_with(
+            &["--list", "--test-threads", "0"],
+            meeting(2, true, Duration::from_secs(60)),
+        );
+        assert_eq!(ran.code, 0, "{}", ran.output);
+        assert_eq!(ran.records, []);
+        let listed: Vec<&str> = ran
+            .output
+            .lines()
+            .filter_map(|l| l.strip_suffix(": test"))
+            .collect();
+        assert_eq!(listed, ["script/a0/meet", "script/a1/meet"]);
     }
 
     /// The archives of a corpus run one at a time where the harness has
