@@ -364,42 +364,43 @@
 // perturbation's, in every input that has it. Selecting a case opens it in a
 // modal, which shows its known gap and, with --base, how its gap changed, each
 // named the base's variant/* line where that line marks it, and its stages, on
-// a rail: its input, its variant's, each converter's product on its test's
-// path, the first where it has more than one, and its test's outputs. A value
-// converter's stage shows the files its case wrote, as its product is a Go
-// value. Two panes show the files of the two stages the rail's handles are at,
-// the left one's before the right one's; a handle moves by a click on its track
-// or on a stage, by a drag, or, focused, by the arrow keys, Home and End. Each
-// file is highlighted, or plain text, marked so, where its lexer fails on it or
-// gives tokens without end; where a lexer is stuck on a file for ten seconds,
-// the command fails and writes no page. Under a file's name is the description
-// of the output declaration of its test, or of its converter's product, that
-// its path matches, where one alone does. A file on the right is marked by the
-// files and lines on the left it comes from, as the inputs files map them,
-// composed through the stages between: pointing at the file marks them, and a
-// click on a line on the left marks the files on the right that come from it,
-// until a second click. With --base, each file can show its diff since the
-// base, and each stage the files it lost; two stages whose files are laid out
-// alike can also diff file by file. The panes show the diff the reader picked
-// where their two stages offer it, and else the first they offer. The four
-// nearest cases are buttons in the modal's corner, which the arrow keys outside
-// the panes press too, but for a case of the lists below while the page shows
-// them, and the page's address names the case and its handles' stages. With
-// --base, they are the four nearest cases that changed, from any case, and
-// there are none where no case changed. Selecting a variant the probe skipped,
-// or one where converting stopped whose case a gap marks or has files, opens
-// its case too, which ran nothing: it shows the variant's input, the gap, and
-// the files an earlier run left beside it, an inputs file among them, each of
-// which the run fails, but for the product of a file converter where converting
-// stopped, which it keeps where a gap marks the case. Selecting a variant's
-// name shows its input; an input's name, its archive, its corpus and its
-// variants, with each perturbation's description and what it gives and keeps; a
-// test's name, what each of its languages' registries declares of it: its
-// description, its owner, a converter's users and the type it makes, the type
-// it consumes, its paths, its probe and the reasons it gave, a suite's
-// classifier, the tests whose input a converter makes, its variants, its
-// outputs, and a file converter's product; and the page's problems, what the
-// loader found that it can't show as it is.
+// a rail: its input, its variant's, each converter's case on its test's path,
+// the first where it has more than one, and its test's outputs. A file
+// converter's stage shows its product and the outputs its case wrote, from its
+// one run, and a value converter's shows the files its case wrote, as its
+// product is a Go value. Two panes show the files of the two stages the rail's
+// handles are at, the left one's before the right one's; a handle moves by a
+// click on its track or on a stage, by a drag, or, focused, by the arrow keys,
+// Home and End. Each file is highlighted, or plain text, marked so, where its
+// lexer fails on it or gives tokens without end; where a lexer is stuck on a
+// file for ten seconds, the command fails and writes no page. Under a file's
+// name is the description of the output declaration of its test, or of its
+// converter's product, that its path matches, where one alone does. A file on
+// the right is marked by the files and lines on the left it comes from, as the
+// inputs files map them, composed through the stages between: pointing at the
+// file marks them, and a click on a line on the left marks the files on the
+// right that come from it, until a second click. With --base, each file can
+// show its diff since the base, and each stage the files it lost; two stages
+// whose files are laid out alike can also diff file by file. The panes show the
+// diff the reader picked where their two stages offer it, and else the first
+// they offer. The four nearest cases are buttons in the modal's corner, which
+// the arrow keys outside the panes press too, but for a case of the lists below
+// while the page shows them, and the page's address names the case and its
+// handles' stages. With --base, they are the four nearest cases that changed,
+// from any case, and there are none where no case changed. Selecting a variant
+// the probe skipped, or one where converting stopped whose case a gap marks or
+// has files, opens its case too, which ran nothing: it shows the variant's
+// input, the gap, and the files an earlier run left beside it, an inputs file
+// among them, each of which the run fails, but for the product of a file
+// converter where converting stopped, which it keeps where a gap marks the
+// case. Selecting a variant's name shows its input; an input's name, its
+// archive, its corpus and its variants, with each perturbation's description
+// and what it gives and keeps; a test's name, what each of its languages'
+// registries declares of it: its description, its owner, a converter's users
+// and the type it makes, the type it consumes, its paths, its probe and the
+// reasons it gave, a suite's classifier, the tests whose input a converter
+// makes, its variants, its outputs, and a file converter's product; and the
+// page's problems, what the loader found that it can't show as it is.
 //
 // Under a test's name is a line for each cross-check that names it: each
 // cross-check a project registers, and, for a test whose name more than one
@@ -518,11 +519,10 @@
 // the links' text, numbers by value. A case is in one list at most. Each item
 // is one line of its state, with its prose behind a disclosure, and selecting
 // one opens its case with the rail's handles at its test's immediate input, the
-// stage just before its test's first on its first path, and at its output: its
-// test's stage that holds the first of its files that changed since --base, or
-// else its test's last. While the page shows the lists, the modal of a case of
-// theirs has two buttons in its corner, the cases before and after it in the
-// lists, which the up and down arrow keys outside the panes press too.
+// stage just before its test's on its first path, and at its output, its test's
+// stage. While the page shows the lists, the modal of a case of theirs has two
+// buttons in its corner, the cases before and after it in the lists, which the
+// up and down arrow keys outside the panes press too.
 //
 // With --json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's

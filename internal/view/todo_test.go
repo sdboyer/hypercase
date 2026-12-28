@@ -272,12 +272,11 @@ func TestTodoNav(t *testing.T) {
 }
 
 // TestTodoHandles: a case opens with its left handle on what its test
-// received, the stage just before the test's first, and its right on its
-// output, the test's last stage: a suite after a file converter, on the
-// converter's product and its own files; a value converter on the input, or
-// the variant; a file converter on the stage before its product and its own
-// files, or its product where the first of its files that changed is the
-// product's.
+// received, the stage just before the test's, and its right on its output,
+// the test's stage: a suite after a file converter, on the converter's
+// stage; a value converter on the input, or the variant; and a file
+// converter on the stage before its own, which holds its product and its
+// case's own files alike.
 func TestTodoHandles(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -286,23 +285,18 @@ func TestTodoHandles(t *testing.T) {
 	tt := &todoer{m: m, tests: testIDs(m), rows: rowsByInput(m)}
 	for _, tc := range []struct {
 		input, test string
-		files       []FileChange
 		l, r        string
 	}{
-		{"sheet/divide", "render", nil, "via/layout/go", "out/render/go"},
-		{"sheet/divide", "parse", nil, "in", "out/parse/go"},
-		{"sheet/divide/variant/wide", "parse", nil, "variant/wide", "out/parse/go"},
-		{"sheet/divide/variant/wide", "format", nil, "out/parse/go", "out/format/go"},
-		{"sheet/divide", "layout", nil, "out/parse/go", "out/layout/go"},
-		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}}, "out/parse/go", "out/layout/go"},
-		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/go/grid.txt"}}, "out/parse/go", "via/layout/go"},
-		// The report gives a case's own files before its product's.
-		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}, {Path: "via/layout/go/grid.txt"}}, "out/parse/go", "out/layout/go"},
-		{"sheet/divide/variant/wide", "render", nil, "", ""}, // no such case
+		{"sheet/divide", "render", "out/layout/go", "out/render/go"},
+		{"sheet/divide", "parse", "in", "out/parse/go"},
+		{"sheet/divide/variant/wide", "parse", "variant/wide", "out/parse/go"},
+		{"sheet/divide/variant/wide", "format", "out/parse/go", "out/format/go"},
+		{"sheet/divide", "layout", "out/parse/go", "out/layout/go"},
+		{"sheet/divide/variant/wide", "render", "", ""}, // no such case
 	} {
-		l, r := tt.judge(TodoCase{Input: tc.input, Test: goName(tc.test)}, tc.files)
+		l, r := tt.judge(TodoCase{Input: tc.input, Test: goName(tc.test)})
 		if l != tc.l || r != tc.r {
-			t.Errorf("%s × %s with %v opens at %q, %q; want %q, %q", tc.input, tc.test, tc.files, l, r, tc.l, tc.r)
+			t.Errorf("%s × %s opens at %q, %q; want %q, %q", tc.input, tc.test, l, r, tc.l, tc.r)
 		}
 	}
 }

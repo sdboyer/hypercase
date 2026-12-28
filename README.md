@@ -89,7 +89,7 @@ are stored, not the point.
   row of each variant a perturbation of one name makes in more than one language
   is marked =, ≠ or ? in the same way, by whether the languages' variants are
   alike. A case opens to the stages of its path, from its input through each
-  converter's product to its test's outputs, two side by side, each file on the
+  converter's case to its test's outputs, two side by side, each file on the
   right marked by the files and lines on the left it comes from. A switch shows
   instead lists of what the change leaves a person to do, one line to each item:
   the cases to approve, new ones first, and the changes no hypercase places; the

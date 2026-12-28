@@ -217,12 +217,7 @@ func goTests(names ...string) []string {
 // address is the address of an input's case of the test named test, in Go.
 func address(input, test string) string { return fmt.Sprintf("%s#%s", input, goTest(test)) }
 
-// viaStage and outStage are the IDs of the stages of a file converter's
-// product and of a test's own files, each named, in Go.
-func viaStage(converter string) string {
-	return strings.TrimSuffix(archive.InputID{}.ViaDir(archive.NewTestID(converter, lang.Go)), "/")
-}
-
+// outStage is the ID of the stage of a test's case, the test named, in Go.
 func outStage(test string) string {
 	return strings.TrimSuffix(archive.InputID{}.OutDir(archive.NewTestID(test, lang.Go)), "/")
 }
@@ -1095,8 +1090,8 @@ func TestTodoOpens(t *testing.T) {
 
 // TestTodoApproveHandles: given a base, a case to approve opens with its
 // left pane on what its test received and its right on its output, as
-// the model gives them, not at its path's last two stages: a file converter
-// whose product changed opens on its input and its product.
+// the model gives them: a file converter whose product changed opens on
+// its input and on its one stage, which has its product.
 func TestTodoApproveHandles(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1116,8 +1111,8 @@ func TestTodoApproveHandles(t *testing.T) {
 	page, m := serve(t, g, "HEAD")
 	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
-	if c.L != stages[0] || c.R != viaStage("import") || stages[len(stages)-1] == c.R {
-		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its product, before its last stage", c.L, c.R, stages)
+	if c.L != stages[0] || c.R != outStage("import") {
+		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its converter's stage", c.L, c.R, stages)
 	}
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
@@ -1329,9 +1324,9 @@ func TestTodoGoneCase(t *testing.T) {
 }
 
 // TestTodoLinkHandles: in the to-do view, a link to a case of the lists
-// that names no handles opens it at the handles its line opens it at, not
-// at its path's last two stages; and, closed, a case of no list gives the
-// focus to the first line, not to nothing.
+// that names no handles opens it at the handles its line opens it at; and,
+// closed, a case of no list gives the focus to the first line, not to
+// nothing.
 func TestTodoLinkHandles(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1347,9 +1342,6 @@ func TestTodoLinkHandles(t *testing.T) {
 	c := todoCase(t, m, view.TodoClosed, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
 	at := [2]int{slices.Index(stages, c.L), slices.Index(stages, c.R)}
-	if at == [2]int{len(stages) - 2, len(stages) - 1} {
-		t.Fatalf("csv/prices × import opens at %s and %s, of %v, its last two stages; the test needs others", c.L, c.R, stages)
-	}
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(c.Address)))
 	if got := shown(t, ctx); !got.Open || got.Address != c.Address || got.At != at {
@@ -2622,9 +2614,10 @@ func TestUntil(t *testing.T) {
 }
 
 // TestStageWords: the rail names each stage's kind with the code's
-// words: a file converter's product, a file converter's own outputs, a
-// value converter's, and a test's. A stopped case says where converting
-// stopped.
+// words: a file converter's, one stage with its product and its case's
+// outputs, a value converter's, and a test's. The pane of a file
+// converter's stage names its product's files and its outputs, each group
+// above its first file. A stopped case says where converting stopped.
 func TestStageWords(t *testing.T) {
 	t.Parallel()
 	const rail = `[...document.querySelectorAll('#case .rail button.node')].map(b => [b.title, b.querySelector('.fw').textContent])`
@@ -2642,20 +2635,47 @@ func TestStageWords(t *testing.T) {
 		input, test string
 		want        [][2]string
 	}{
-		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
-		{"csv/prices", "import", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("import"), "file converter’s own"}}},
+		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
+		{"csv/prices", "import", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}}},
 	} {
 		open(ctx, page, m, tt.input, tt.test)
 		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
 			t.Errorf("%s's rail names its stages %q, want %q", address(tt.input, tt.test), got, tt.want)
 		}
 	}
+	// csv/prices × import opens at its input and its converter's stage,
+	// whose files are all its product's, so it names no group.
+	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"sheet/A1", "sheet/B1", "sheet/C1"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+	}
+	// Here csv/prices × import also wrote error.txt, an output import
+	// declares.
+	g := toy(t)
+	const prices = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	if wrote == string(data) {
+		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
+	}
+	g.Write(map[string]string{prices: wrote})
+	page, m = serve(t, g, "")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	open(ctx, page, m, "csv/prices", "import")
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+	}
 
 	// Here a gap marks csv/wrapped#evaluate/go, a stopped case, so that the
 	// panel shows it.
-	g := toy(t)
+	g = toy(t)
 	const wrapped = "step11/testdata/csv/wrapped.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
+	data, err = os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
 	if err != nil {
 		t.Fatal(err)
 	}

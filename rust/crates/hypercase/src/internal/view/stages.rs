@@ -21,12 +21,12 @@ pub const STAGE_INPUT: &str = "input";
 /// The kind of a variant's input view: the base's with the variant's own
 /// `in/` sections laid over it, less what it deletes. Go: StageVariant.
 pub const STAGE_VARIANT: &str = "variant";
-/// The kind of a file converter's product, under `via/<converter>/<lang>/`.
-/// Go: StageProduct.
-pub const STAGE_PRODUCT: &str = "product";
-/// The kind of a converter's own files, under `out/<converter>/<lang>/`:
-/// what its case wrote, a value converter's rendering of its product among
-/// them, and its error. Go: StageConverter.
+/// The kind of a converter's case: a file converter's product, under
+/// `via/<converter>/<lang>/`, which is the input view of the tests past it,
+/// then what its case wrote under `out/<converter>/<lang>/`, its declared
+/// outputs, a value converter's rendering of its product and its error
+/// among them. One run writes both, so they are one stage. Go:
+/// StageConverter.
 pub const STAGE_CONVERTER: &str = "converter";
 /// The kind of a suite's outputs, under `out/<suite>/<lang>/`. Go:
 /// StageTest.
@@ -42,8 +42,8 @@ pub const STAGE_TEST: &str = "test";
 pub struct Stage {
     /// Names the stage among its row's: `in` for the input, the variant's
     /// prefix less its slash (`variant/<name>` or
-    /// `perturbation/<name>/<lang>`), `via/<converter>/<lang>` for a file
-    /// converter's product, and `out/<test>/<lang>` for a test's own files.
+    /// `perturbation/<name>/<lang>`), and `out/<test>/<lang>` for a
+    /// converter's or a suite's case.
     pub id: String,
     pub kind: String,
     /// The variant's name, or the test's, or empty for the input.
@@ -68,13 +68,14 @@ pub struct Stage {
     /// but its error.txt, its stderr.txt or its failure. A value
     /// converter's product is a value no archive commits, so its stage
     /// shows what its case wrote with WriteFile, or, where it wrote
-    /// nothing, the converter alone. A file converter's product is its own
-    /// stage's, so the stage of its own files is never opaque.
+    /// nothing, the converter alone. A file converter's product is its
+    /// stage's, so its stage is never opaque.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opaque: bool,
     /// What a stage's files are laid out as: `input` for an input view, the
     /// archive's or a variant's, which share the corpus's layout; and
-    /// otherwise `files:`, then the stage's paths, a line each, so no other
+    /// otherwise `files:`, then the stage's files, a line each, a product's
+    /// file as `via ` and its path, and any other by its path, so no other
     /// stage's is an input view's. Stages with one layout can be diffed
     /// file by file.
     pub layout: String,
@@ -86,12 +87,19 @@ pub struct Stage {
 }
 
 /// One file of a stage: its path in the stage, and the archive section that
-/// commits it.
+/// commits it. `product` records a file of a file converter's product, by
+/// its path under `via/<converter>/<lang>/`, which the tests past the
+/// converter read; any other file of a converter's stage is its case's own,
+/// by its path under `out/<converter>/<lang>/`. A file is one stage's by its
+/// path and whether it is a product's, so a product's file and a case's own
+/// file of one path are two.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct StageFile {
     pub path: String,
     pub section: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub product: bool,
     /// The description of the output declaration of the file's test that
     /// its path matches, a converter's product declaration for a file of
     /// its product, or empty where the file is an input view's, or where no
@@ -144,7 +152,8 @@ pub struct StageDiff {
     pub files: Vec<FileDiff>,
 }
 
-/// One path's diff between two stages: `how` is added, for a path only the
+/// One file's diff between two stages, by its path and whether it is a
+/// product's, as a [`StageFile`] is: `how` is added, for a file only the
 /// later stage has, removed, for one only the earlier has, or changed.
 /// `diff` is the later file's lines' diff from the earlier's, where both
 /// are text, and empty where either isn't, as no line diff shows such a
@@ -153,6 +162,8 @@ pub struct StageDiff {
 #[serde(default, rename_all = "camelCase")]
 pub struct FileDiff {
     pub path: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub product: bool,
     pub how: String,
     pub diff: LineDiff,
 }
@@ -337,14 +348,14 @@ type Since = (Vec<Option<FileDiff>>, Vec<FileDiff>);
 /// `hsecs` are the base's and the head's sections, as [`all_sections`]
 /// gives them. Go: the body of AddSince's loop.
 fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Sections) -> Since {
-    let mut was: BTreeMap<&str, &Section> = BTreeMap::new();
+    let mut was: BTreeMap<FileKey, &Section> = BTreeMap::new();
     let mut before: &[StageFile] = &[];
     if let Some(br) = br {
         if let Some(bs) = br.stages.iter().find(|x| x.id == s.id) {
             before = &bs.files;
             let secs = bsecs.get(br.archive.as_str());
             for f in before {
-                was.insert(&f.path, section(secs, &f.section));
+                was.insert(key_of(f), section(secs, &f.section));
             }
         }
     }
@@ -352,11 +363,11 @@ fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Section
     let secs = hsecs.get(r.archive.as_str());
     let mut diffs = Vec::new();
     for f in &s.files {
-        now.insert(f.path.as_str());
-        let a = was.get(f.path.as_str()).copied();
+        now.insert(key_of(f));
+        let a = was.get(&key_of(f)).copied();
         let c = section(secs, &f.section);
         diffs.push(diff_file(
-            &f.path,
+            key_of(f),
             a.unwrap_or(&NO_SECTION),
             a.is_some(),
             c,
@@ -365,21 +376,38 @@ fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Section
     }
     let mut gone = Vec::new();
     for f in before {
-        if !now.contains(f.path.as_str()) {
-            let fd = diff_file(&f.path, was[f.path.as_str()], true, &NO_SECTION, false);
+        if !now.contains(&key_of(f)) {
+            let fd = diff_file(key_of(f), was[&key_of(f)], true, &NO_SECTION, false);
             gone.push(fd.expect("a file one stage lacks differs"));
         }
     }
     (diffs, gone)
 }
 
-/// How a path's file differs between two stages, from `a`, the earlier's
-/// section, to `c`, the later's, where `in_a` and `in_c` say each stage has
-/// the path; or `None` where both have it with the same bytes. Go:
-/// diffFile, which gives false for `None`.
-fn diff_file(path: &str, a: &Section, in_a: bool, c: &Section, in_c: bool) -> Option<FileDiff> {
+/// What makes a file one stage's: its path, and whether it is a file
+/// converter's product's. Its order is by path, then a case's own file
+/// before a product's. Go: fileKey.
+type FileKey<'f> = (&'f str, bool);
+
+/// Go: keyOf.
+fn key_of(f: &StageFile) -> FileKey<'_> {
+    (&f.path, f.product)
+}
+
+/// How a file differs between two stages, from `a`, the earlier's section,
+/// to `c`, the later's, where `in_a` and `in_c` say each stage has the
+/// file; or `None` where both have it with the same bytes. Go: diffFile,
+/// which gives false for `None`.
+fn diff_file(
+    (path, product): FileKey,
+    a: &Section,
+    in_a: bool,
+    c: &Section,
+    in_c: bool,
+) -> Option<FileDiff> {
     let mut fd = FileDiff {
         path: path.to_owned(),
+        product,
         how: "changed".to_owned(),
         diff: LineDiff::default(),
     };
@@ -418,16 +446,7 @@ fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
 /// the archive. Go: inputStage.
 const INPUT_STAGE: &str = IN;
 
-/// The ID of a file converter's product's stage: `via/<converter>/<lang>`.
-/// Go: productStage.
-pub(super) fn product_stage(converter: &TestId) -> String {
-    InputId::BASE
-        .via_dir(converter)
-        .trim_end_matches('/')
-        .to_owned()
-}
-
-/// The ID of a test's own files' stage: `out/<test>/<lang>`. Go: ownStage.
+/// The ID of a test's case's stage: `out/<test>/<lang>`. Go: ownStage.
 pub(super) fn own_stage(test: &TestId) -> String {
     InputId::BASE.out_dir(test).trim_end_matches('/').to_owned()
 }
@@ -484,14 +503,7 @@ impl<'a> Stager<'a> {
             ids.push(self.variant());
         }
         for converter in converters.iter().rev() {
-            if self.decl(converter).file {
-                ids.push(self.product(converter));
-            } else {
-                ids.push(self.own(converter));
-            }
-        }
-        if self.decl(test).kind == CONVERTER && self.decl(test).file {
-            ids.push(self.product(test));
+            ids.push(self.own(converter));
         }
         ids.push(self.own(test));
         ids
@@ -508,6 +520,9 @@ impl<'a> Stager<'a> {
                 s.layout = "files:".to_owned();
                 for f in &s.files {
                     s.layout.push('\n');
+                    if f.product {
+                        s.layout.push_str("via ");
+                    }
                     s.layout.push_str(&f.path);
                 }
             }
@@ -543,34 +558,8 @@ impl<'a> Stager<'a> {
         })
     }
 
-    /// A file converter's product's stage. Go: stager.product.
-    fn product(&mut self, converter: &str) -> String {
-        let id = self.decl(converter).id.clone();
-        self.add(product_stage(&id), |b| {
-            let mut s = Stage {
-                kind: STAGE_PRODUCT.to_owned(),
-                name: converter.to_owned(),
-                test: converter.to_owned(),
-                ..Stage::default()
-            };
-            let kase = case_at(b.row, converter);
-            for p in kase.iter().flat_map(|k| &k.product) {
-                s.files.push(StageFile {
-                    path: p.clone(),
-                    section: b.input.via(&id, p).to_string(),
-                    description: describe(&b.decl(converter).product_files, p),
-                    ..StageFile::default()
-                });
-            }
-            if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = b.input.out(&id, "error.txt").to_string();
-            }
-            s
-        })
-    }
-
-    /// A test's own files' stage: a converter's or a suite's. Go:
-    /// stager.own.
+    /// A test's case's stage: a converter's or a suite's, a file
+    /// converter's product's files first. Go: stager.own.
     fn own(&mut self, test: &str) -> String {
         let id = self.decl(test).id.clone();
         self.add(own_stage(&id), |b| {
@@ -586,6 +575,17 @@ impl<'a> Stager<'a> {
                 s.opaque = !decl.file;
             }
             let kase = case_at(b.row, test);
+            if decl.file {
+                for p in kase.iter().flat_map(|k| &k.product) {
+                    s.files.push(StageFile {
+                        path: p.clone(),
+                        section: b.input.via(&id, p).to_string(),
+                        product: true,
+                        description: describe(&decl.product_files, p),
+                        ..StageFile::default()
+                    });
+                }
+            }
             for p in kase.iter().flat_map(|k| &k.files) {
                 s.files.push(StageFile {
                     path: p.clone(),
@@ -604,21 +604,20 @@ impl<'a> Stager<'a> {
         })
     }
 
-    /// The index on a path of the input view that the test of the stage at
-    /// `k` reads, or `None` for the input, which reads none: the nearest
-    /// stage on disk before the test's first, which for a file converter's
-    /// own files is its product's. Go: stager.inputOf, which gives -1 for
-    /// `None`.
+    /// Whether a stage has an input view a test reads: an input's, a
+    /// variant's or a file converter's, its product. Go: stager.onDisk.
+    fn on_disk(&self, s: &Stage) -> bool {
+        s.kind == STAGE_INPUT
+            || s.kind == STAGE_VARIANT
+            || s.kind == STAGE_CONVERTER && self.decl(&s.test).file
+    }
+
+    /// The index on a path of the stage whose input view the test of the
+    /// stage at `k` reads, or `None` for the input, which reads none: the
+    /// nearest stage on disk before it. Go: stager.inputOf, which gives -1
+    /// for `None`.
     fn input_of(&self, p: &[String], k: usize) -> Option<usize> {
-        let s = self.stage(&p[k]);
-        let mut first = k;
-        if s.kind == STAGE_CONVERTER && k > 0 {
-            let before = self.stage(&p[k - 1]);
-            if before.kind == STAGE_PRODUCT && before.test == s.test {
-                first = k - 1;
-            }
-        }
-        (0..first).rev().find(|&i| on_disk(self.stage(&p[i])))
+        (0..k).rev().find(|&i| self.on_disk(self.stage(&p[i])))
     }
 
     /// Fills the `from` of each file of each stage on a path, to each stage
@@ -678,7 +677,7 @@ impl<'a> Stager<'a> {
             }
             _ => {}
         }
-        let key = if s.kind == STAGE_PRODUCT {
+        let key = if f.product {
             // An inputs file maps a product's files by the base's via/
             // names.
             InputId::BASE
@@ -731,7 +730,7 @@ impl<'a> Stager<'a> {
         if all {
             match input {
                 Some(i) if i == e => {
-                    for file in 0..es.files.len() {
+                    for file in view(es) {
                         out.push(Source {
                             file,
                             ..Source::default()
@@ -739,8 +738,9 @@ impl<'a> Stager<'a> {
                     }
                 }
                 Some(i) if i > e => {
-                    for g in &self.stage(&p[i]).files {
-                        out.extend_from_slice(from_at(g, &p[e]));
+                    let is = self.stage(&p[i]);
+                    for g in view(is) {
+                        out.extend_from_slice(from_at(&is.files[g], &p[e]));
                     }
                 }
                 _ => {}
@@ -750,9 +750,10 @@ impl<'a> Stager<'a> {
     }
 
     /// The files of the converter's stage at `e` on a path that a later
-    /// file meets: whose sources at the converter's input view overlap the
-    /// later file's there. No inputs map names a value converter's files,
-    /// so this is how a later file pairs with them. Go: stager.meet.
+    /// file meets, but its product's: whose sources at the converter's input
+    /// view overlap the later file's there. No inputs map names a
+    /// converter's own files, so this is how a later file pairs with them.
+    /// Go: stager.meet.
     fn meet(&self, p: &[String], e: usize, f: &StageFile) -> Vec<Source> {
         let Some(input) = self.input_of(p, e) else {
             return Vec::new();
@@ -760,7 +761,7 @@ impl<'a> Stager<'a> {
         let at = &p[input];
         let mut out = Vec::new();
         for (i, v) in self.stage(&p[e]).files.iter().enumerate() {
-            if overlap(from_at(v, at), from_at(f, at)) {
+            if !v.product && overlap(from_at(v, at), from_at(f, at)) {
                 out.push(Source {
                     file: i,
                     at: at.clone(),
@@ -789,25 +790,25 @@ impl<'a> Stager<'a> {
                 stage: es.id.clone(),
                 files: Vec::new(),
             };
-            let was: BTreeMap<&str, &str> = es
+            let was: BTreeMap<FileKey, &str> = es
                 .files
                 .iter()
-                .map(|f| (f.path.as_str(), f.section.as_str()))
+                .map(|f| (key_of(f), f.section.as_str()))
                 .collect();
-            let now: BTreeMap<&str, &str> = s
+            let now: BTreeMap<FileKey, &str> = s
                 .files
                 .iter()
-                .map(|f| (f.path.as_str(), f.section.as_str()))
+                .map(|f| (key_of(f), f.section.as_str()))
                 .collect();
-            let paths: BTreeSet<&str> = was.keys().chain(now.keys()).copied().collect();
-            for path in paths {
-                let (a, c) = (was.get(path).copied(), now.get(path).copied());
-                // Go looks up the section "" for a path a stage lacks.
+            let keys: BTreeSet<FileKey> = was.keys().chain(now.keys()).copied().collect();
+            for k in keys {
+                let (a, c) = (was.get(&k).copied(), now.get(&k).copied());
+                // Go looks up the section "" for a file a stage lacks.
                 let (sa, sc) = (
                     section(self.all, a.unwrap_or("")),
                     section(self.all, c.unwrap_or("")),
                 );
-                if let Some(fd) = diff_file(path, sa, a.is_some(), sc, c.is_some()) {
+                if let Some(fd) = diff_file(k, sa, a.is_some(), sc, c.is_some()) {
                     d.files.push(fd);
                 }
             }
@@ -839,10 +840,13 @@ fn view_files(files: &[InputFile]) -> Vec<StageFile> {
         .collect()
 }
 
-/// Whether a stage's files are an input view a test reads: an input, a
-/// variant's or a file converter's product. Go: onDisk.
-fn on_disk(s: &Stage) -> bool {
-    s.kind == STAGE_INPUT || s.kind == STAGE_VARIANT || s.kind == STAGE_PRODUCT
+/// The indexes of a stage's files of the input view a test past it reads:
+/// each of an input's or a variant's, and a file converter's product's. Go:
+/// view.
+fn view(s: &Stage) -> Vec<usize> {
+    (0..s.files.len())
+        .filter(|&i| s.kind != STAGE_CONVERTER || s.files[i].product)
+        .collect()
 }
 
 /// A file's sources at the stage of an ID, or none. Go: `f.From[id]`.

@@ -94,10 +94,9 @@ func fromOf(t *testing.T, s Stage, path string) map[string][]Source {
 }
 
 // TestStagePaths: a case's path is its row's stages from the archive's
-// input to its test's own: the variant's, then each converter's on the
-// test's path, farthest first, a file converter's product and a value
-// converter's own files; a file converter's own case ends with its product,
-// then its own files.
+// input to its test's: the variant's, then each converter's on the test's
+// path, farthest first, one stage to each converter, a file converter's
+// with its product and its case's own files alike, as one run writes them.
 func TestStagePaths(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -111,9 +110,9 @@ func TestStagePaths(t *testing.T) {
 	}
 	want := map[string][][]string{
 		"sheet/divide#parse/go":               {{"in", "out/parse/go"}},
-		"sheet/divide#layout/go":              {{"in", "out/parse/go", "via/layout/go", "out/layout/go"}},
+		"sheet/divide#layout/go":              {{"in", "out/parse/go", "out/layout/go"}},
 		"sheet/divide#format/go":              {{"in", "out/parse/go", "out/format/go"}},
-		"sheet/divide#render/go":              {{"in", "out/parse/go", "via/layout/go", "out/render/go"}},
+		"sheet/divide#render/go":              {{"in", "out/parse/go", "out/layout/go", "out/render/go"}},
 		"sheet/divide/variant/wide#parse/go":  {{"in", "variant/wide", "out/parse/go"}},
 		"sheet/divide/variant/wide#format/go": {{"in", "variant/wide", "out/parse/go", "out/format/go"}},
 	}
@@ -124,29 +123,42 @@ func TestStagePaths(t *testing.T) {
 	for _, s := range rows[0].Stages {
 		kinds = append(kinds, s.ID+" "+s.Kind)
 	}
-	if want := []string{"in input", "out/parse/go converter", "via/layout/go product", "out/layout/go converter", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
+	if want := []string{"in input", "out/parse/go converter", "out/layout/go converter", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
 	// A value converter's stage whose case wrote nothing of its own is
 	// opaque, as is one that wrote only its error, which the stage names. A
-	// file converter's own files' stage isn't, though it has none: its
-	// product is the stage before it.
+	// file converter's stage isn't, as its product is its files: those of
+	// its product first, marked so, then those its case wrote, as an
+	// error.txt.
+	m = layouts()
+	layout := &m.Corpora[0].Rows[0].Cases[1]
+	layout.Files = []string{"stderr.txt"}
+	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/layout/go/stderr.txt", Data: "laid out\n"})
+	m.AddStages()
+	rows = m.Corpora[0].Rows
 	for _, tt := range []struct {
 		row          Row
 		id           string
 		opaque       bool
 		error, files string
 	}{
-		{rows[0], "out/parse/go", false, "", "[parsed.txt]"},
-		{rows[0], "out/layout/go", false, "", "[]"},
-		{rows[0], "via/layout/go", false, "", "[grid.txt]"},
-		{rows[1], "out/parse/go", true, "variant/wide/out/parse/go/error.txt", "[error.txt]"},
+		{rows[0], "out/parse/go", false, "", "[out/parse/go/parsed.txt]"},
+		{rows[0], "out/layout/go", false, "", "[via/layout/go/grid.txt out/layout/go/stderr.txt]"},
+		{rows[1], "out/parse/go", true, "variant/wide/out/parse/go/error.txt", "[variant/wide/out/parse/go/error.txt]"},
 		{rows[1], "variant/wide", false, "", "[sheet/A1 sheet/B1 sheet/C1 sheet/D1]"},
 	} {
 		s := stageOf(t, tt.row, tt.id)
 		var files []string
 		for _, f := range s.Files {
-			files = append(files, f.Path)
+			if f.Product != strings.HasPrefix(f.Section, "via/") {
+				t.Errorf("%s's %s's file %s, of the section %s, is marked a product's %v", tt.row.Input, tt.id, f.Path, f.Section, f.Product)
+			}
+			if s.Kind == StageConverter || s.Kind == StageTest {
+				files = append(files, f.Section)
+			} else {
+				files = append(files, f.Path)
+			}
 		}
 		if s.Opaque != tt.opaque || s.Error != tt.error || fmt.Sprint(files) != tt.files {
 			t.Errorf("%s's %s: opaque %v, error %q, files %v; want %v, %q, %s", tt.row.Input, tt.id, s.Opaque, s.Error, files, tt.opaque, tt.error, tt.files)
@@ -174,14 +186,14 @@ func TestStageSources(t *testing.T) {
 	}{
 		// in's files: sheet/A1, sheet/B1, sheet/C1.
 		{base, "out/parse/go", "parsed.txt", map[string][]Source{"in": {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1, Lines: [][2]int{{1, 1}}}, {File: 2, Lines: [][2]int{{1, 1}}}}}},
-		{base, "via/layout/go", "grid.txt", map[string][]Source{
+		{base, "out/layout/go", "grid.txt", map[string][]Source{
 			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
 			"out/parse/go": {{File: 0, At: "in"}},
 		}},
 		{base, "out/render/go", "page.txt", map[string][]Source{
 			"in":            {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
 			"out/parse/go":  {{File: 0, At: "in"}},
-			"via/layout/go": {{File: 0, Lines: [][2]int{{2, 2}}}},
+			"out/layout/go": {{File: 0, Lines: [][2]int{{2, 2}}}},
 		}},
 		{base, "out/format/go", "formulas.txt", map[string][]Source{
 			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}},
@@ -204,6 +216,52 @@ func TestStageSources(t *testing.T) {
 		if got := fromOf(t, stageOf(t, tt.row, tt.stage), tt.file); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s's %s %s comes from\n got %+v\nwant %+v", tt.row.Input, tt.stage, tt.file, got, tt.want)
 		}
+	}
+}
+
+// TestStageFileConverter: a file converter's stage has its product and
+// its case's own files, a product's file and an own file of one path being
+// two, each compared apart since the base. A test past the converter reads
+// the product alone, so a file of its case that comes from all of its
+// input comes from each of the product's files, and from none of the
+// converter's case's own.
+func TestStageFileConverter(t *testing.T) {
+	t.Parallel()
+	model := func(own string) *Model {
+		m := layouts()
+		r := &m.Corpora[0].Rows[0]
+		r.Cases[1].Files = []string{"grid.txt"}
+		r.Cases[3].Inputs = []Map{{Path: "page.txt", All: true}}
+		m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/layout/go/grid.txt", Data: own})
+		m.AddStages()
+		return m
+	}
+	base, head := model("laid out\n"), model("laid out again\n")
+	head.AddSince(base)
+	r := head.Corpora[0].Rows[0]
+	layout := stageOf(t, r, "out/layout/go")
+	var files []string
+	for _, f := range layout.Files {
+		since := "unchanged"
+		if f.Since != nil {
+			since = fmt.Sprintf("%s, product %v", f.Since.How, f.Since.Product)
+		}
+		files = append(files, fmt.Sprintf("%s %s product %v: %s", f.Path, f.Section, f.Product, since))
+	}
+	want := []string{
+		"grid.txt via/layout/go/grid.txt product true: unchanged",
+		"grid.txt out/layout/go/grid.txt product false: changed, product false",
+	}
+	if !slices.Equal(files, want) {
+		t.Errorf("layout's stage's files\n got %q\nwant %q", files, want)
+	}
+	got := fromOf(t, stageOf(t, r, "out/render/go"), "page.txt")
+	if want := map[string][]Source{
+		"in":            {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
+		"out/parse/go":  {{File: 0, At: "in"}},
+		"out/layout/go": {{File: 0}},
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("render's page.txt, from all of its input, comes from\n got %+v\nwant %+v", got, want)
 	}
 }
 
@@ -256,11 +314,12 @@ func TestStageLayouts(t *testing.T) {
 		t.Errorf("parse's stage, whose only file is input, has the layout %q and the diffs %+v, want no input view's layout and none", s.Layout, s.Same)
 	}
 
-	// parse's stage and layout's own, after it on layout's path, have no
-	// files.
+	// parse's stage and layout's, after it on layout's path, have no
+	// files: layout's case has no product.
 	m = layouts()
 	parse = &m.Corpora[0].Rows[0].Cases[0]
 	parse.Files, parse.Inputs = []string{}, nil
+	m.Corpora[0].Rows[0].Cases[1].Product = []string{}
 	m.AddStages()
 	r := m.Corpora[0].Rows[0]
 	if n := len(stageOf(t, r, "out/parse/go").Files) + len(stageOf(t, r, "out/layout/go").Files); n != 0 {
@@ -655,7 +714,7 @@ func TestStageDescriptions(t *testing.T) {
 		"sheet/divide in sheet/B1":                             "",
 		"sheet/divide in sheet/C1":                             "",
 		"sheet/divide out/parse/go parsed.txt":                 "Each formula, parsed.",
-		"sheet/divide via/layout/go grid.txt":                  "The grid, a name a line.",
+		"sheet/divide out/layout/go grid.txt":                  "The grid, a name a line.",
 		"sheet/divide out/format/go formulas.txt":              "",
 		"sheet/divide out/render/go page.txt":                  "",
 		"sheet/divide/variant/wide in sheet/A1":                "",

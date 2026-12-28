@@ -9,9 +9,9 @@ use super::super::hypercase::hypercase_test::{
 use super::super::{
     Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
-    Model, Output, Package, Path, Range, Removed, Row, RowOrder, SUITE, Section, Segment, Source,
-    Stage, StageDiff, Test, TestGroupOrder, TestLang, TestLangOrder, TestOrder, Text, Type,
-    compare, new_line_diff, new_matrix, plain_text,
+    Model, Output, Package, Path, Range, Removed, Row, RowOrder, STAGE_CONVERTER, STAGE_TEST,
+    SUITE, Section, Segment, Source, Stage, StageDiff, Test, TestGroupOrder, TestLang,
+    TestLangOrder, TestOrder, Text, Type, compare, new_line_diff, new_matrix, plain_text,
 };
 use crate::archive::TestId;
 use crate::toolchain::LANG;
@@ -341,16 +341,16 @@ fn removed(at: usize, from: usize, lines: &[&str]) -> Removed {
 fn file_diff(path: &str, how: &str, diff: LineDiff) -> FileDiff {
     FileDiff {
         path: path.to_owned(),
+        product: false,
         how: how.to_owned(),
         diff,
     }
 }
 
 /// Go: TestStagePaths. A case's path is its row's stages from the archive's
-/// input to its test's own: the variant's, then each converter's on the
-/// test's path, farthest first, a file converter's product and a value
-/// converter's own files; a file converter's own case ends with its
-/// product, then its own files.
+/// input to its test's: the variant's, then each converter's on the test's
+/// path, farthest first, one stage to each converter, a file converter's
+/// with its product and its case's own files alike, as one run writes them.
 #[test]
 fn test_stage_paths() {
     let mut m = layouts();
@@ -366,12 +366,7 @@ fn test_stage_paths() {
         ("sheet/divide#parse/go", vec![strs(&["in", "out/parse/go"])]),
         (
             "sheet/divide#layout/go",
-            vec![strs(&[
-                "in",
-                "out/parse/go",
-                "via/layout/go",
-                "out/layout/go",
-            ])],
+            vec![strs(&["in", "out/parse/go", "out/layout/go"])],
         ),
         (
             "sheet/divide#format/go",
@@ -382,7 +377,7 @@ fn test_stage_paths() {
             vec![strs(&[
                 "in",
                 "out/parse/go",
-                "via/layout/go",
+                "out/layout/go",
                 "out/render/go",
             ])],
         ),
@@ -414,7 +409,6 @@ fn test_stage_paths() {
         strs(&[
             "in input",
             "out/parse/go converter",
-            "via/layout/go product",
             "out/layout/go converter",
             "out/format/go test",
             "out/render/go test",
@@ -423,18 +417,37 @@ fn test_stage_paths() {
     );
     // A value converter's stage whose case wrote nothing of its own is
     // opaque, as is one that wrote only its error, which the stage names. A
-    // file converter's own files' stage isn't, though it has none: its
-    // product is the stage before it.
-    let cases: [(&Row, &str, bool, &str, &[&str]); 5] = [
-        (&rows[0], "out/parse/go", false, "", &["parsed.txt"]),
-        (&rows[0], "out/layout/go", false, "", &[]),
-        (&rows[0], "via/layout/go", false, "", &["grid.txt"]),
+    // file converter's stage isn't, as its product is its files: those of
+    // its product first, marked so, then those its case wrote, as an
+    // error.txt.
+    let mut m = layouts();
+    m.corpora[0].rows[0].cases[1].files = strs(&["stderr.txt"]);
+    m.archives[0]
+        .sections
+        .push(section("out/layout/go/stderr.txt", "laid out\n"));
+    m.add_stages();
+    let rows = &m.corpora[0].rows;
+    let cases: [(&Row, &str, bool, &str, &[&str]); 4] = [
+        (
+            &rows[0],
+            "out/parse/go",
+            false,
+            "",
+            &["out/parse/go/parsed.txt"],
+        ),
+        (
+            &rows[0],
+            "out/layout/go",
+            false,
+            "",
+            &["via/layout/go/grid.txt", "out/layout/go/stderr.txt"],
+        ),
         (
             &rows[1],
             "out/parse/go",
             true,
             "variant/wide/out/parse/go/error.txt",
-            &["error.txt"],
+            &["variant/wide/out/parse/go/error.txt"],
         ),
         (
             &rows[1],
@@ -446,7 +459,27 @@ fn test_stage_paths() {
     ];
     for (row, id, opaque, error, files) in cases {
         let s = stage_of(row, id);
-        let got: Vec<&str> = s.files.iter().map(|f| f.path.as_str()).collect();
+        for f in &s.files {
+            assert_eq!(
+                f.product,
+                f.section.starts_with("via/"),
+                "{}'s {id}'s file {}, of the section {}, is marked a product's",
+                row.input,
+                f.path,
+                f.section
+            );
+        }
+        let got: Vec<&str> = s
+            .files
+            .iter()
+            .map(|f| {
+                if s.kind == STAGE_CONVERTER || s.kind == STAGE_TEST {
+                    f.section.as_str()
+                } else {
+                    f.path.as_str()
+                }
+            })
+            .collect();
         assert_eq!(
             (s.opaque, s.error.as_str(), got),
             (opaque, error, files.to_vec()),
@@ -479,7 +512,7 @@ fn test_stage_sources() {
         ),
         (
             base,
-            "via/layout/go",
+            "out/layout/go",
             "grid.txt",
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
@@ -493,7 +526,7 @@ fn test_stage_sources() {
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
                 ("out/parse/go", vec![met(0, "in")]),
-                ("via/layout/go", vec![src(0, &[[2, 2]])]),
+                ("out/layout/go", vec![src(0, &[[2, 2]])]),
             ]),
         ),
         (
@@ -547,11 +580,66 @@ fn test_stage_sources() {
     }
 }
 
-/// A file of a file converter's own stage that comes from all of its case's
-/// input view comes from the input view the converter reads, the one before
-/// its product: layout's error.txt comes from the whole of each of divide's
-/// input files, and meets parse's parsed.txt there, but comes from no file
-/// of layout's product. Not in Go's tests.
+/// Go: TestStageFileConverter. A file converter's stage has its product and
+/// its case's own files, a product's file and an own file of one path being
+/// two, each compared apart since the base. A test past the converter reads
+/// the product alone, so a file of its case that comes from all of its
+/// input comes from each of the product's files, and from none of the
+/// converter's case's own.
+#[test]
+fn test_stage_file_converter() {
+    let model = |own: &str| {
+        let mut m = layouts();
+        let r = &mut m.corpora[0].rows[0];
+        r.cases[1].files = strs(&["grid.txt"]);
+        r.cases[3].inputs = Some(vec![Map {
+            all: true,
+            ..map_of("page.txt", vec![])
+        }]);
+        m.archives[0]
+            .sections
+            .push(section("out/layout/go/grid.txt", own));
+        m.add_stages();
+        m
+    };
+    let (base, mut head) = (model("laid out\n"), model("laid out again\n"));
+    head.add_since(&base);
+    let r = &head.corpora[0].rows[0];
+    let files: Vec<String> = stage_of(r, "out/layout/go")
+        .files
+        .iter()
+        .map(|f| {
+            let since = f.since.as_ref().map_or("unchanged".to_owned(), |d| {
+                format!("{}, product {}", d.how, d.product)
+            });
+            format!("{} {} product {}: {since}", f.path, f.section, f.product)
+        })
+        .collect();
+    assert_eq!(
+        files,
+        strs(&[
+            "grid.txt via/layout/go/grid.txt product true: unchanged",
+            "grid.txt out/layout/go/grid.txt product false: changed, product false",
+        ]),
+        "layout's stage's files"
+    );
+    let want = from(&[
+        ("in", vec![src(0, &[[1, 1]]), src(1, &[])]),
+        ("out/parse/go", vec![met(0, "in")]),
+        ("out/layout/go", vec![src(0, &[])]),
+    ]);
+    assert_eq!(
+        from_of(stage_of(r, "out/render/go"), "page.txt"),
+        Some(want),
+        "render's page.txt, from all of its input, comes from"
+    );
+}
+
+/// A file of a file converter's case's own that comes from all of its case's
+/// input view comes from the input view the converter reads: layout's
+/// error.txt comes from the whole of each of divide's input files, and
+/// meets parse's parsed.txt there, but comes from none of layout's
+/// product's files, in its own stage. Not in Go's tests.
 #[test]
 fn test_stage_file_converter_own_sources() {
     let mut m = layouts();
@@ -682,11 +770,12 @@ fn test_stage_layouts() {
         s.same
     );
 
-    // parse's stage and layout's own, after it on layout's path, have no
-    // files.
+    // parse's stage and layout's, after it on layout's path, have no
+    // files: layout's case has no product.
     let mut m = layouts();
     let parse = &mut m.corpora[0].rows[0].cases[0];
     (parse.files, parse.inputs) = (Vec::new(), None);
+    m.corpora[0].rows[0].cases[1].product = Vec::new();
     m.add_stages();
     let r = &m.corpora[0].rows[0];
     let n = stage_of(r, "out/parse/go").files.len() + stage_of(r, "out/layout/go").files.len();
@@ -1505,7 +1594,7 @@ fn test_stage_descriptions() {
             "Each formula, parsed.",
         ),
         (
-            "sheet/divide via/layout/go grid.txt",
+            "sheet/divide out/layout/go grid.txt",
             "The grid, a name a line.",
         ),
         ("sheet/divide out/format/go formulas.txt", ""),

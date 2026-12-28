@@ -1976,16 +1976,13 @@
     if (l < 0 || l >= r) l = Math.max(0, r - 1);
     return { l, r };
   }
-  // stageWord names a stage's kind: its framework word.
+  // stageWord names a stage's kind: its framework word. A file
+  // converter's stage is its case's, its product and its own files.
   function stageWord(row, s) {
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
-      case 'product': return fw('file converter');
-      case 'converter': {
-        const d = decls.get(s.test);
-        return fw(d.file ? 'file converter’s own' : 'value converter');
-      }
+      case 'converter': return fw(decls.get(s.test).file ? 'file converter' : 'value converter');
       default: return fw('test');
     }
   }
@@ -2030,6 +2027,7 @@
     const head = `<div class="phead">${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
     if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its case wrote no file of its own')}</p>`;
     const removedHere = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
+    const both = s.files.some(f => f.product) && s.files.some(f => !f.product);
     const files = s.files.map((f, i) => {
       const marks = newMarks();
       let chips = '';
@@ -2041,7 +2039,7 @@
         delta = ` class="${DL(f.since.how)}" title="${esc(f.since.how)} since before"`;
       }
       if (mode === 'lr' && lr && sideName === 'r') {
-        const fd = lr.files.find(x => x.path === f.path);
+        const fd = lr.files.find(x => x.path === f.path && !!x.product === !!f.product);
         if (fd) { markDiff(marks, fd.diff); delta = ` class="${DL(fd.how)}" title="${fd.how === 'changed' ? 'differs from' : fd.how === 'added' ? 'only on the right, not in' : 'only in'} the left stage"`; }
       }
       let attrs = '';
@@ -2059,7 +2057,10 @@
       // An output's declaration describes it, in the project's words, on a
       // line of its own under its name.
       const desc = f.description && f.description.length ? `<span class="sdesc">${prose(text(f.description))}</span>` : '';
-      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}${desc}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
+      // A file converter's stage that has both its product's files and its
+      // case's own names each group before its first file.
+      const group = !both || (i && !!s.files[i - 1].product === !!f.product) ? '' : `<div class="sgroup">${f.product ? fw('product', '', `the converter’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the converter’s case wrote of its own')}</div>`;
+      return `${group}<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}${desc}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
     }).join('');
     const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code class="dl-del" title="only the left stage has this path">${esc(fd.path)}</code></summary></details>`).join('');
     // A file the stage had before and lacks now shows, under since, as its
