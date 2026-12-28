@@ -7,12 +7,15 @@ use std::collections::BTreeMap;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
+use hypercase::archive::{Name, View};
+use hypercase::decl::{CorpusType, CorpusView, Type};
 use hypercase::{T, concurrent_inputs, root_package};
+use jenny::fs::Fs;
 use jenny::quote::quote;
 
 use super::outcomes::cases_check;
 use super::perturbations::{echo_judged, looped, perturbation_type, perturbations, upper};
-use super::{Registered, echo, project, script_type, shout};
+use super::{Registered, echo, project, script_type, shout, steered};
 use crate::{own, register};
 
 /// A meeting is where the cases a meet instruction names wait for one
@@ -71,11 +74,41 @@ pub fn meet(t: &T, instruction: &str) {
     }
 }
 
+/// The archives of testdata/script/, as a corpus type whose from_view
+/// panics on an input whose view has the file view/panics, with the file's
+/// text. Go has none: hypercase makes a Go corpus type's value itself, and
+/// nothing of the package's runs as it does.
+pub struct ViewPanics(CorpusView);
+
+impl CorpusType for ViewPanics {
+    fn from_view(view: CorpusView) -> ViewPanics {
+        if let Ok(text) = view.view().read_file("view/panics") {
+            panic!("{}", String::from_utf8_lossy(&text).trim_end());
+        }
+        ViewPanics(view)
+    }
+
+    fn view(&self) -> &View {
+        self.0.view()
+    }
+}
+
+/// [`ViewPanics`]'s declaration, of testdata/script/.
+fn view_panics_type() -> Type<ViewPanics> {
+    Type {
+        dir: Name::new("script"),
+        description: "Trees of instructions, under in/<tree>/, whose view panics where in/view/panics says so.".to_owned(),
+        perturbations: Vec::new(),
+    }
+}
+
 /// The declaration sets of the packages that run their inputs at once,
 /// and of their twins that don't, by name: concurrent-meet's archives
 /// meet, so its cases pass only where its inputs run at once; concurrent
 /// and one-at-a-time are one declaration set, which runs its inputs at
-/// once, and one at a time. Go: concurrentRegistrations.
+/// once, and one at a time. Go: concurrentRegistrations, which has no
+/// view-panics and view-panics-at-once: echo over [`ViewPanics`], one
+/// input at a time and at once.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("concurrent-meet", || {
         register![
@@ -103,5 +136,20 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("concurrent-twice", || {
         register![project(), concurrent_inputs(), concurrent_inputs()]
+    }),
+    ("view-panics", || {
+        register![
+            project(),
+            view_panics_type(),
+            own![steered::<ViewPanics>("echo", "do")]
+        ]
+    }),
+    ("view-panics-at-once", || {
+        register![
+            project(),
+            view_panics_type(),
+            concurrent_inputs(),
+            own![steered::<ViewPanics>("echo", "do")]
+        ]
     }),
 ];

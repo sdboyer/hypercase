@@ -398,7 +398,7 @@ impl Staged<'_> {
             tr: None,
             converter_cleanups: RefCell::new(Vec::new()),
         };
-        c.set_view(&r, p, from);
+        assert!(c.set_view(&r, p, from).is_ok(), "the view");
         match c.state().stage(&r, &c, typ) {
             Ok((_, got)) => Some(got),
             Err(stop) => panic!("{name}: converting stopped at {}", stop.failed),

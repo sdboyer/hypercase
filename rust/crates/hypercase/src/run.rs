@@ -1563,12 +1563,25 @@ impl AnInput {
         self.state.borrow().clone().expect("the input's view")
     }
 
-    /// Gives the input its view, and the values its cases read. Go:
-    /// setView.
-    pub(crate) fn set_view(&self, r: &Runner, p: &Arc<CorpusPlan>, from: Origin) {
+    /// Gives the input its view, and the values its cases read: among them
+    /// the corpus type's value of the view, which the type's from_view
+    /// makes. Where from_view panics, the input has no view, and the error
+    /// is the panic. Go: setView, whose corpus type's constructor is
+    /// hypercase's own and can't panic.
+    pub(crate) fn set_view(
+        &self,
+        r: &Runner,
+        p: &Arc<CorpusPlan>,
+        from: Origin,
+    ) -> Result<(), Called> {
+        let mut root = None;
+        let c = call(|_| root = Some((p.root.new)(from.view.clone())));
+        let Some(root) = root else {
+            return Err(c);
+        };
         *self.state.borrow_mut() = Some(Rc::new(InputState {
             plan: p.clone(),
-            root: (p.root.new)(from.view.clone()),
+            root,
             origin: Rc::new(from),
             runs: Default::default(),
             reads: RefCell::new(HashMap::new()),
@@ -1577,6 +1590,34 @@ impl AnInput {
             as_update: RefCell::new(None),
             normal: None,
         }));
+        Ok(())
+    }
+
+    /// Gives the input its view, as [`set_view`](Self::set_view) does, and
+    /// returns whether it did. Where the corpus type's from_view panics, it
+    /// fails the input's node, `t`, with the panic, and stops the archive,
+    /// `stop`. Go has none: its corpus type's constructor can't panic.
+    pub(crate) fn view_or_stop(
+        &self,
+        r: &Runner,
+        t: &mut NodeRun<'_>,
+        p: &Arc<CorpusPlan>,
+        from: Origin,
+        stop: &Stop,
+    ) -> bool {
+        let Err(c) = self.set_view(r, p, from) else {
+            return true;
+        };
+        t.error(format_args!(
+            "The corpus type {}'s from_view panicked on {}: {}",
+            p.root.go_type, self.name, c.panic_value
+        ));
+        t.log(format_args!("stack of the panic:\n{}", c.stack));
+        *stop.0.borrow_mut() = Some(format!(
+            "the corpus type {}'s from_view panicked on {}",
+            p.root.go_type, self.name
+        ));
+        false
     }
 
     /// Records the input view a perturbation makes, where a normal run stages
@@ -1791,30 +1832,53 @@ fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<Planned
         gaps,
     ));
     let w = Rc::new(RefCell::new(ArchiveWrites::default()));
+    let stop = Rc::new(Stop::default());
     {
         // The view copies the base's files, so it is made here, where the
         // base's cases read it.
-        let (base, p, pc) = (base.clone(), p.clone(), pc.clone());
-        plan.work(move |r, _| {
+        let (base, p, pc, stop) = (base.clone(), p.clone(), pc.clone(), stop.clone());
+        plan.work(move |r, t| {
             r.mark_ran(&base);
-            base.set_view(r, &p, base_origin(pc.base.view()))
+            base.view_or_stop(r, t, &p, base_origin(pc.base.view()), &stop);
         });
     }
-    emit_cases(plan, &base, &p.tests, &w);
+    emit_cases(plan, &base, &p.tests, &w, &stop);
     let shared = Rc::new(shared);
     // The hand-written variants whose nodes ran.
     let hand: Rc<RefCell<Vec<Rc<AnInput>>>> = Rc::default();
     for vi in 0..pc.variants.len() {
-        emit_variant(plan, p, pc, vi, &base, &shared, &hand, &w);
+        emit_variant(plan, p, pc, vi, &base, &shared, &hand, &w, &stop);
     }
     let (p, pc) = (p.clone(), pc.clone());
     plan.work(move |r, t| {
-        r.marked_none(t, &p, &pc, &base, &shared, &hand.borrow());
-        if r.update {
-            r.write(t, &pc, &w.borrow());
+        if !stop.stopped() {
+            r.marked_none(t, &p, &pc, &base, &shared, &hand.borrow());
+            if r.update {
+                r.write(t, &pc, &w.borrow());
+            }
         }
         base.run_converter_cleanups(t);
     });
+}
+
+/// Why the rest of an archive doesn't run, once it doesn't: the corpus
+/// type's from_view panicked on one of the archive's inputs, which got no
+/// view. Each later step of the archive runs nothing but its inputs'
+/// converters' cleanups, and each later case skips, saying why. Go has
+/// none: its corpus type's constructor is hypercase's own, and can't panic.
+#[derive(Default)]
+pub(crate) struct Stop(RefCell<Option<String>>);
+
+impl Stop {
+    /// Whether the archive stopped.
+    pub(crate) fn stopped(&self) -> bool {
+        self.0.borrow().is_some()
+    }
+
+    /// Why the archive stopped, if it did.
+    pub(crate) fn why(&self) -> Option<String> {
+        self.0.borrow().clone()
+    }
 }
 
 impl Runner {
@@ -1912,13 +1976,15 @@ impl Runner {
 
 /// Plans an input's cases, one test each, named for its test, and, once
 /// they have run, the work that adds what an update writes for them to
-/// `w`, and classifies the input by each predicate that reaches it. Go:
-/// runCases, and the call of classify after it.
+/// `w`, and classifies the input by each predicate that reaches it. Once
+/// the archive stops, `stop`, each case skips, and the work does nothing.
+/// Go: runCases, and the call of classify after it.
 pub(crate) fn emit_cases(
     plan: &mut Steps<Runner>,
     c: &Rc<AnInput>,
     tests: &[Arc<Test>],
     w: &Rc<RefCell<ArchiveWrites>>,
+    stop: &Rc<Stop>,
 ) {
     let results: Rc<RefCell<Vec<CaseResult>>> = Rc::new(RefCell::new(
         tests.iter().map(|_| CaseResult::default()).collect(),
@@ -1928,16 +1994,26 @@ pub(crate) fn emit_cases(
         order.reverse();
     }
     for i in order {
-        let (c, test, results) = (c.clone(), tests[i].clone(), results.clone());
+        let (c, test, results, stop) = (c.clone(), tests[i].clone(), results.clone(), stop.clone());
         plan.case(&tests[i].name, move |r, t| {
+            if let Some(why) = stop.why() {
+                t.skip(format_args!(
+                    "{}: {}'s case doesn't run, since {why}.",
+                    c.name, test.name
+                ));
+                return;
+            }
             let mut res = CaseResult::default();
             r.run_case(t, &c, &test, &mut res);
             res.failed = t.failed();
             results.borrow_mut()[i] = res;
         });
     }
-    let (c, tests, w) = (c.clone(), tests.to_vec(), w.clone());
+    let (c, tests, w, stop) = (c.clone(), tests.to_vec(), w.clone(), stop.clone());
     plan.work(move |r, _| {
+        if stop.stopped() {
+            return;
+        }
         collect_cases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut());
         r.classify(&c);
     });

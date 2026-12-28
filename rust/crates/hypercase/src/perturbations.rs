@@ -21,8 +21,8 @@ use crate::internal::{diff, erase, registry};
 use crate::regfile::flaw_names;
 use crate::register::{Registrations, check_listed, refuse};
 use crate::run::{
-    AnInput, ArchiveWrites, PlannedArchive, Runner, and_list, call, check_registered, emit_cases,
-    new_input, problem_list,
+    AnInput, ArchiveWrites, PlannedArchive, Runner, Stop, and_list, call, check_registered,
+    emit_cases, new_input, problem_list,
 };
 use crate::stages::CorpusPlan;
 use crate::suite::{RegisteredType, Ty, own_gaps, test_id};
@@ -933,8 +933,10 @@ fn is_are(n: usize) -> &'static str {
 /// package that owns its perturbation, the judging of its inputs. `base`
 /// is the base's input, and `shared` the base's `variant/*` lines, which
 /// mark a hand-written variant's cases; a hand-written variant's input
-/// joins `hand` once its node runs. Go: runVariant, as the variant's Go
-/// test runs it, and the append to hand of the input it returns.
+/// joins `hand` once its node runs. Once the archive stops, `stop`, the
+/// variant skips, and runs nothing but its converters' cleanups. Go:
+/// runVariant, as the variant's Go test runs it, and the append to hand of
+/// the input it returns.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_variant(
     plan: &mut Steps<Runner>,
@@ -945,6 +947,7 @@ pub(crate) fn emit_variant(
     shared: &[Gap],
     hand: &Rc<RefCell<Vec<Rc<AnInput>>>>,
     w: &Rc<RefCell<ArchiveWrites>>,
+    stop: &Rc<Stop>,
 ) {
     let v = &pc.variants[vi];
     let mut c = new_input(
@@ -966,39 +969,65 @@ pub(crate) fn emit_variant(
     }
     let c = Rc::new(c);
     plan.variant(&v.id);
+    {
+        let (c, stop) = (c.clone(), stop.clone());
+        plan.work(move |_, t| {
+            if let Some(why) = stop.why() {
+                t.skip(format_args!("{} doesn't run, since {why}.", c.name));
+            }
+        });
+    }
     if v.id.kind() == Some(InputKind::Variant) {
-        let (c, hand) = (c.clone(), hand.clone());
-        plan.work(move |_, _| hand.borrow_mut().push(c));
+        let (c, hand, stop) = (c.clone(), hand.clone(), stop.clone());
+        plan.work(move |_, _| {
+            if !stop.stopped() {
+                hand.borrow_mut().push(c);
+            }
+        });
     }
     // A variant whose perturbation another package owns, and failed on the
     // base, runs none of its cases, as if the harness's filter had left
     // them out.
     if !matches!(v.run, VariantRun::Problem) {
-        let c = c.clone();
-        plan.work(move |r, _| r.mark_ran(&c));
+        let (c, stop) = (c.clone(), stop.clone());
+        plan.work(move |r, _| {
+            if !stop.stopped() {
+                r.mark_ran(&c);
+            }
+        });
     }
-    let (p, pc, w) = (p.clone(), pc.clone(), w.clone());
+    let (p, pc, w, stop) = (p.clone(), pc.clone(), w.clone(), stop.clone());
     let cleanups = c.clone();
     match v.run.clone() {
         VariantRun::HandWritten => {
             {
-                let (c, p, pc) = (c.clone(), p.clone(), pc.clone());
-                plan.work(move |r, _| {
+                let (c, p, pc, stop) = (c.clone(), p.clone(), pc.clone(), stop.clone());
+                plan.work(move |r, t| {
+                    if stop.stopped() {
+                        return;
+                    }
                     let v = &pc.variants[vi];
                     let committed = v.committed.as_ref().expect("a hand-written variant");
                     let view = pc.base.variant_view(committed);
-                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
+                    let from = overlay_origin(view, &c.id, &committed.overlay);
+                    c.view_or_stop(r, t, &p, from, &stop);
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w);
+            emit_cases(plan, &c, &p.tests, &w, &stop);
         }
         VariantRun::OwnerProblem => plan.work(move |r, t| {
+            if stop.stopped() {
+                return;
+            }
             let v = &pc.variants[vi];
             let mut ns = Notes::default();
             ns.add(NoteKind::Fault, v.problem.clone(), Closing::advice(v.fix.clone()));
             t.fail(report(&c.header(), ns, &mut r.variant_staging(&c)));
         }),
         VariantRun::Problem => plan.work(move |_, t| {
+            if stop.stopped() {
+                return;
+            }
             let v = &pc.variants[vi];
             t.skip(format_args!(
                 "{}: the perturbation {} failed on the base, and the package that owns it reports why.",
@@ -1006,12 +1035,19 @@ pub(crate) fn emit_variant(
             ));
         }),
         VariantRun::Declined { owner } => plan.work(move |r, t| {
+            if stop.stopped() {
+                return;
+            }
             r.declined(t, &c, &p, &pc, &pc.variants[vi], owner, &w);
         }),
         VariantRun::Made { owner } => {
             {
-                let (c, p, pc, w) = (c.clone(), p.clone(), pc.clone(), w.clone());
+                let (c, p, pc, w, stop) =
+                    (c.clone(), p.clone(), pc.clone(), w.clone(), stop.clone());
                 plan.work(move |r, t| {
+                    if stop.stopped() {
+                        return;
+                    }
                     let v = &pc.variants[vi];
                     // An update runs the cases on what the perturbation makes,
                     // in every package: what it writes depends on the inputs
@@ -1019,10 +1055,10 @@ pub(crate) fn emit_variant(
                     if owner {
                         r.judge_inputs(t, &c, &pc, v, &w);
                     }
-                    c.set_view(r, &p, made_origin(v));
+                    c.view_or_stop(r, t, &p, made_origin(v), &stop);
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w);
+            emit_cases(plan, &c, &p.tests, &w, &stop);
         }
         VariantRun::Marked { owner, invalid } => {
             // A gap marks the variant, whose committed inputs record today's
@@ -1031,8 +1067,11 @@ pub(crate) fn emit_variant(
             // makes against them.
             let runs = invalid.is_empty();
             {
-                let (c, p, pc) = (c.clone(), p.clone(), pc.clone());
+                let (c, p, pc, stop) = (c.clone(), p.clone(), pc.clone(), stop.clone());
                 plan.work(move |r, t| {
+                    if stop.stopped() {
+                        return;
+                    }
                     let v = &pc.variants[vi];
                     let mut ns = Notes::default();
                     if owner {
@@ -1058,14 +1097,18 @@ pub(crate) fn emit_variant(
                     let committed = v.committed.as_ref().expect("the committed inputs");
                     let (view, _) = pc.base.input_view(committed);
                     let view = view.expect("inputs the plan found valid");
-                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
+                    let from = overlay_origin(view, &c.id, &committed.overlay);
+                    c.view_or_stop(r, t, &p, from, &stop);
                 });
             }
             if runs {
-                emit_cases(plan, &c, &p.tests, &w);
+                emit_cases(plan, &c, &p.tests, &w, &stop);
             }
         }
         VariantRun::Invalid(invalid) => plan.work(move |r, t| {
+            if stop.stopped() {
+                return;
+            }
             let v = &pc.variants[vi];
             let tr = v.tr.as_ref().expect("a perturbation's variant");
             // An update reads what the perturbation makes instead, and its
@@ -1090,9 +1133,18 @@ pub(crate) fn emit_variant(
             // makes.
             let stale: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
             {
-                let (c, p, pc, w, stale) =
-                    (c.clone(), p.clone(), pc.clone(), w.clone(), stale.clone());
+                let (c, p, pc, w, stale, stop) = (
+                    c.clone(),
+                    p.clone(),
+                    pc.clone(),
+                    w.clone(),
+                    stale.clone(),
+                    stop.clone(),
+                );
                 plan.work(move |r, t| {
+                    if stop.stopped() {
+                        return;
+                    }
                     let v = &pc.variants[vi];
                     let committed = v.committed.as_ref().expect("the committed inputs");
                     let (view, _) = pc.base.input_view(committed);
@@ -1101,7 +1153,10 @@ pub(crate) fn emit_variant(
                         r.judge_inputs(t, &c, &pc, v, &w);
                     }
                     let made = holds_exactly(&view, &v.made);
-                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
+                    let from = overlay_origin(view, &c.id, &committed.overlay);
+                    if !c.view_or_stop(r, t, &p, from, &stop) {
+                        return;
+                    }
                     // A case before which converting stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
@@ -1117,8 +1172,11 @@ pub(crate) fn emit_variant(
                     }
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w);
+            emit_cases(plan, &c, &p.tests, &w, &stop);
             plan.work(move |r, t| {
+                if stop.stopped() {
+                    return;
+                }
                 let Some(diffs) = stale.borrow_mut().take() else {
                     return;
                 };
