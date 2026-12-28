@@ -704,6 +704,53 @@ func TestNavigateLanguages(t *testing.T) {
 	}
 }
 
+// TestNavigateGoneVariant: given Changes, an input's rows of variants are
+// in the order of their first variant that changed, as a page draws them,
+// one only the base has included. Here y's perturbation p made a variant
+// in Go, at both revisions, and one in Rust only the base has; Rust's
+// disappeared, the most significant change, then y's c and Go's variant's
+// c changed. So p's row is above y's own, though y changed before Go's
+// variant did.
+func TestNavigateGoneVariant(t *testing.T) {
+	t.Parallel()
+	m := grid()
+	const in, archive = "sheet/y/perturbation/p/go", "testdata/sheet/y.txtar"
+	m.Corpora[0].Rows = append(m.Corpora[0].Rows, Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/p/go/", Kind: PerturbationVariant, Name: "p", Flaws: []Stated{}, Cases: []Case{
+		{Test: goName("c"), TestID: goID("c"), Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}},
+	}})
+	order := func(name string) TestOrder {
+		return TestOrder{Name: name, Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: goName(name)}}}}
+	}
+	m.Changes = &Changes{
+		Hypercases: []HypercaseChange{
+			{Archive: archive, Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}, {Input: in, Kinds: []string{KindBytes}}}},
+		},
+		Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{
+			{Archive: archive, Variants: []string{"sheet/y/perturbation/p/rust", "sheet/y", in}},
+			{Archive: "testdata/sheet/x.txtar"},
+		}}},
+		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{order("c"), order("a"), order("b")}}},
+		Gone:       []GoneVariant{{Archive: archive, Input: "sheet/y/perturbation/p/rust", Kind: PerturbationVariant, Name: "p", Lang: "rust"}},
+	}
+	m.Matrix = NewMatrix(m)
+	m.AddStages()
+	m.Navigate()
+	got := map[string][]string{}
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cases {
+			got[c.Address] = c.Neighbours
+		}
+	}
+	for address, want := range map[string][]string{
+		in + "#c/go":   {"", "sheet/y#c/go", "", ""},
+		"sheet/y#c/go": {in + "#c/go", "", "", ""},
+	} {
+		if !slices.Equal(got[address], want) {
+			t.Errorf("%s has the neighbours %q, want %q", address, got[address], want)
+		}
+	}
+}
+
 // TestNavigateChanged: given a base, every neighbour of every case is a
 // case that changed, over the sheets' matrix and changes of four of the
 // report's ranks; and a case that didn't change has neighbours too,

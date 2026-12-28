@@ -4827,6 +4827,63 @@ func TestPerturbationRowPaths(t *testing.T) {
 	}
 }
 
+// TestPerturbationRowNeighboursSince: given a base, a row of a
+// perturbation's variants is placed by its first variant that changed, one
+// only the base has included, and the modal's compass steps through the
+// rows in the order the page draws them. Here the head takes Rust's looped
+// out, and changes what evaluate/go wrote of prices and of its Go
+// variant: Rust's variant disappeared, the most significant change, so
+// looped's row is above prices's own.
+func TestPerturbationRowNeighboursSince(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("both languages' looped")
+	h := langsToy(t)
+	withoutPerturbations(t, h, rust)
+	rewrite(t, h, langsPrices, map[string]string{
+		"out/evaluate/go/table.txt":                        "  |    A    |    B    |\n--+---------+---------+\n1 | 4       | 6       |\n2 | 11      |         |\n",
+		"perturbation/looped/go/out/evaluate/go/error.txt": "A1 -> A1: a cycle\n",
+	})
+	becomes(t, g, h)
+	page, m := serveAt(t, g, langsAt, "HEAD")
+	const prices, loopedGo, loopedRust = "sheet/prices", "sheet/prices/perturbation/looped/go", "sheet/prices/perturbation/looped/rust"
+	var variants []string
+	for _, ro := range m.Changes.Rows {
+		for _, io := range ro.Inputs {
+			if strings.HasSuffix(langsPrices, io.Archive) {
+				variants = io.Variants
+			}
+		}
+	}
+	if want := []string{loopedRust, prices, loopedGo}; !slices.Equal(variants, want) {
+		t.Fatalf("prices's variants that changed are %q; the test needs %q", variants, want)
+	}
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsPrices}}))
+	var rows []string
+	for n := 1; n <= 2; n++ {
+		rows = append(rows, eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`))
+	}
+	if want := []string{"perturbation looped go rust circular", "base"}; !slices.Equal(rows, want) {
+		t.Fatalf("the rows under prices's are %q, want %q", rows, want)
+	}
+	const compass = `[...document.querySelectorAll('#case .compass .go')].map(b => b.dataset.go || 'none')`
+	evaluate := goTest("evaluate")
+	for _, tt := range []struct {
+		from string
+		want []string
+	}{
+		{loopedGo, []string{"none", "none", "none", prices + "#" + evaluate}},
+		{prices, []string{loopedGo + "#" + evaluate, "none", "none", "none"}},
+	} {
+		x.load(link(page, tt.from+"#"+evaluate, "", ""))
+		if got := eval[[]string](t, ctx, compass); !slices.Equal(got, tt.want) {
+			t.Errorf("the compass of %s#%s opens %q, up, before, after and below, want %q", tt.from, evaluate, got, tt.want)
+		}
+	}
+}
+
 // TestPerturbationRowSince: given a base, a perturbation whose variant only
 // the base has in one language, and both revisions in another, has one
 // row, whose header shades the language only the base has, and whose

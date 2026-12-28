@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
-    new_variant, rows_by_input, sections_of, variant_of, variant_rows,
+    new_variant, row_key, rows_by_input, sections_of, variant_of, variant_rows,
 };
 use crate::archive::{CaseId, IN, InputId, TestId};
 use crate::internal::{diff, json, registry};
@@ -960,8 +960,9 @@ impl Model {
     /// test, as a page lays them out: a test's case in the row of a
     /// perturbation's variants is its language's variant's. Given changes,
     /// that is the inputs, the rows with a variant that changed and the
-    /// tests that changed first, as the changes order them, then the rest;
-    /// otherwise the matrix's order. A
+    /// tests that changed first, as the changes order them, then the rest, a
+    /// row placed by its first variant that changed, one only the base has
+    /// included; otherwise the matrix's order. A
     /// page opens a member's case where [`Member::opens`](super::Member::opens)
     /// says it does, or, given changes, where its change is recorded and the
     /// head has its case. Given changes, the neighbours are only cases that
@@ -1001,23 +1002,44 @@ impl Model {
                         changed.insert((h.archive.as_str(), h.test.as_str(), mc.input.as_str()));
                     }
                 }
+                // A variant only the base has places its row as the head's
+                // do.
+                let gone: BTreeMap<(&str, &str), String> = ch
+                    .gone
+                    .iter()
+                    .map(|v| {
+                        (
+                            (v.archive.as_str(), v.input.as_str()),
+                            row_key(&v.kind, &v.name),
+                        )
+                    })
+                    .collect();
                 for ro in &ch.rows {
                     for io in &ro.inputs {
                         let Some(&input) = inputs.get(io.archive.as_str()) else {
                             continue;
                         };
                         let vrs = variant_rows(input);
-                        let row_of: BTreeMap<usize, usize> = vrs
+                        let row_at: BTreeMap<String, usize> = vrs
                             .iter()
                             .enumerate()
-                            .flat_map(|(r, vs)| vs.iter().map(move |&v| (v, r)))
+                            .map(|(r, vs)| {
+                                let v = &input.variants[vs[0]];
+                                (row_key(&v.kind, &v.name), r)
+                            })
                             .collect();
                         let mut first = BTreeSet::new();
                         for c in &io.variants {
-                            if let Some(v) = variant_of(input, c) {
-                                if first.insert(row_of[&v]) {
-                                    rows.push((input, vrs[row_of[&v]].clone()));
+                            let key = match variant_of(input, c) {
+                                Some(v) => {
+                                    Some(row_key(&input.variants[v].kind, &input.variants[v].name))
                                 }
+                                None => gone.get(&(io.archive.as_str(), c.as_str())).cloned(),
+                            };
+                            if let Some(&r) = key.and_then(|k| row_at.get(&k))
+                                && first.insert(r)
+                            {
+                                rows.push((input, vrs[r].clone()));
                             }
                         }
                         for (r, vs) in vrs.iter().enumerate() {

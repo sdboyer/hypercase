@@ -726,20 +726,20 @@ func (b *stager) same(p []string, k int) {
 	}
 }
 
-// Navigate gives each case a page opens its neighbours: the nearest cases
-// a page opens above it, below it, before it and after it, in the matrix
-// with every axis open, a row for each row of each input's variants, as
-// rowKey groups them, and a place across for each test, as a page lays
-// them out: a test's case in the row of a perturbation's variants is its
-// language's variant's. Given Changes, that is the inputs, the rows with a
-// variant that changed and the tests that changed first, as Changes
-// orders them, then the rest; otherwise the matrix's order. A page opens a
-// member's case where Member.Opens says it does, or, given Changes, where
-// its change is recorded and the head has its case. Given Changes, the
-// neighbours are only cases that changed, the page's first purpose then:
-// a case that didn't change has them too, but is none of them, and where
-// no case changed, no case has any. A variant or a test only the base has
-// is in no row and no place across.
+// Navigate gives each case a page opens its neighbours: the nearest cases a
+// page opens above it, below it, before it and after it, in the matrix with
+// every axis open, a row for each row of each input's variants, as rowKey
+// groups them, and a place across for each test, as a page lays them out: a
+// test's case in the row of a perturbation's variants is its language's
+// variant's. Given Changes, that is the inputs, the rows with a variant that
+// changed and the tests that changed first, as Changes orders them, then the
+// rest, a row placed by its first variant that changed, one only the base has
+// included; otherwise the matrix's order. A page opens a member's case where
+// Member.Opens says it does, or, given Changes, where its change is recorded
+// and the head has its case. Given Changes, the neighbours are only cases that
+// changed, the page's first purpose then: a case that didn't change has them
+// too, but is none of them, and where no case changed, no case has any. A
+// variant or a test only the base has is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
@@ -769,6 +769,11 @@ func (m *Model) Navigate() {
 				changed[[3]string{h.Archive, h.Test, mc.Input}] = true
 			}
 		}
+		// A variant only the base has places its row as the head's do.
+		gone := map[[2]string]string{}
+		for _, v := range ch.Gone {
+			gone[[2]string{v.Archive, v.Input}] = rowKey(v.Kind, v.Name)
+		}
 		for _, ro := range ch.Rows {
 			for _, io := range ro.Inputs {
 				in := inputs[io.Archive]
@@ -776,17 +781,20 @@ func (m *Model) Navigate() {
 					continue
 				}
 				vrs := variantRows(in)
-				rowOf := map[int]int{}
+				rowAt := map[string]int{}
 				for r, vs := range vrs {
-					for _, v := range vs {
-						rowOf[v] = r
-					}
+					v := in.Variants[vs[0]]
+					rowAt[rowKey(v.Kind, v.Name)] = r
 				}
 				first := map[int]bool{}
 				for _, c := range io.Variants {
-					if v := variantOf(in, c); v >= 0 && !first[rowOf[v]] {
-						rows = append(rows, row{in, vrs[rowOf[v]]})
-						first[rowOf[v]] = true
+					k, ok := gone[[2]string{io.Archive, c}]
+					if v := variantOf(in, c); v >= 0 {
+						k, ok = rowKey(in.Variants[v].Kind, in.Variants[v].Name), true
+					}
+					if r, has := rowAt[k]; ok && has && !first[r] {
+						rows = append(rows, row{in, vrs[r]})
+						first[r] = true
 					}
 				}
 				for r, vs := range vrs {

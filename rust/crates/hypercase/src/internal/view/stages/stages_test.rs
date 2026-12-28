@@ -7,10 +7,10 @@ use super::super::hypercase::hypercase_test::{
     address, go_case, go_id, go_name, go_names, go_test, ranked, sheets,
 };
 use super::super::{
-    Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
-    InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
-    Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row, RowOrder,
-    STAGE_CONVERTER, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
+    Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, GoneVariant, HAND_VARIANT,
+    HypercaseChange, InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff,
+    Map, MemberChange, Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row,
+    RowOrder, STAGE_CONVERTER, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
     TestGroupOrder, TestLang, TestLangOrder, TestOrder, Text, Type, compare, new_line_diff,
     new_matrix, plain_text,
 };
@@ -1462,6 +1462,82 @@ fn test_navigate_languages() {
             "sheet/y/perturbation/p/go#c/go",
             ["sheet/y#c/go", "", "sheet/y/perturbation/p/rust#b/rust", ""],
         ),
+    ] {
+        assert_eq!(
+            got.get(address),
+            Some(&Some(strs(&want))),
+            "{address}'s neighbours"
+        );
+    }
+}
+
+/// Go: TestNavigateGoneVariant. Given changes, an input's rows of variants
+/// are in the order of their first variant that changed, as a page draws
+/// them, one only the base has included. Here y's perturbation p made a
+/// variant in Go, at both revisions, and one in Rust only the base has;
+/// Rust's disappeared, the most significant change, then y's c and Go's
+/// variant's c changed. So p's row is above y's own, though y changed
+/// before Go's variant did.
+#[test]
+fn test_navigate_gone_variant() {
+    let mut m = grid();
+    let (input, archive) = ("sheet/y/perturbation/p/go", "testdata/sheet/y.txtar");
+    m.corpora[0].rows.push(row(
+        input,
+        archive,
+        "perturbation/p/go/",
+        PERTURBATION_VARIANT,
+        "p",
+        vec![grid_case("c")],
+    ));
+    let member = |input: &str| MemberChange {
+        input: input.to_owned(),
+        kinds: strs(&[KIND_BYTES]),
+        ..MemberChange::default()
+    };
+    m.changes = Some(Changes {
+        hypercases: vec![HypercaseChange {
+            archive: archive.to_owned(),
+            test: go_name("c"),
+            members: vec![member("sheet/y"), member(input)],
+            ..HypercaseChange::default()
+        }],
+        rows: vec![RowOrder {
+            group: 0,
+            inputs: vec![
+                input_order(
+                    archive,
+                    &["sheet/y/perturbation/p/rust", "sheet/y", input],
+                    false,
+                ),
+                input_order("testdata/sheet/x.txtar", &[], false),
+            ],
+            ..RowOrder::default()
+        }],
+        test_groups: vec![TestGroupOrder {
+            group: 0,
+            tests: vec![
+                test_order("c", false),
+                test_order("a", false),
+                test_order("b", false),
+            ],
+            ..TestGroupOrder::default()
+        }],
+        gone: vec![GoneVariant {
+            archive: archive.to_owned(),
+            input: "sheet/y/perturbation/p/rust".to_owned(),
+            kind: PERTURBATION_VARIANT.to_owned(),
+            name: "p".to_owned(),
+            lang: LANG.rust.to_owned(),
+            ..GoneVariant::default()
+        }],
+        ..Changes::default()
+    });
+    let got = neighbours(m);
+    let at = format!("{input}#c/go");
+    for (address, want) in [
+        (at.as_str(), ["", "sheet/y#c/go", "", ""]),
+        ("sheet/y#c/go", [at.as_str(), "", "", ""]),
     ] {
         assert_eq!(
             got.get(address),
