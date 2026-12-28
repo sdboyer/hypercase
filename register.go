@@ -71,8 +71,9 @@ func Register(items ...any) {
 }
 
 // An Option is a registration that isn't a declaration: the tests the
-// package owns, the converters it uses, where its corpus root is, or that
-// it runs the root-package check. [Register] takes it.
+// package owns, the converters it uses, where its corpus root is, that it
+// runs the root-package check, or that it runs its inputs at once.
+// [Register] takes it.
 type Option struct {
 	apply func(r *registrations)
 }
@@ -223,6 +224,30 @@ func RootPackage() Option {
 	}}
 }
 
+// ConcurrentInputs is the option that runs the inputs of each corpus the
+// package reads at once: [Test] runs each archive's subtest in parallel with
+// the corpus's other archives, as a test that calls t.Parallel runs, so
+// go test's -parallel flag bounds how many run at once. An archive's own
+// inputs run in order on its subtest, as without the option: its base's
+// cases, then each variant's, then, in an update, the write of what they
+// made. An input's tests run in order too, since they share its converters'
+// products. The corpora run one after another, and what runs before them,
+// such as the root-package check, and after them, such as the corpus
+// checks, runs as without the option.
+//
+// What the run writes is what a run of one input at a time writes, byte for
+// byte, and each case's messages are its subtest's. The package's suites,
+// converters, probes, predicates and Project hooks then run on several
+// inputs at once, so each must be safe to call so.
+func ConcurrentInputs() Option {
+	return Option{apply: func(r *registrations) {
+		if r.concurrentInputs {
+			refuse("Register was given hypercase.ConcurrentInputs a second time. Pass it once.")
+		}
+		r.concurrentInputs = true
+	}}
+}
+
 // reg holds what the package registered. A test binary is one package, so
 // the registry is the package's.
 var reg = registrations{root: introot.ModuleRoot()}
@@ -243,6 +268,7 @@ type registrations struct {
 	root               introot.CorpusRoot
 	rootSet            bool
 	rootPackage        bool
+	concurrentInputs   bool
 }
 
 func (r *registrations) addProject(p decl.Project) {

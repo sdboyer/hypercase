@@ -1,0 +1,49 @@
+shout fails, which a gap marks, and echo prints a1 gap.
+-- in/do/out/values.txt --
+a1 gap
+-- in/shout/errorf --
+shout fails here
+-- in/shout/out/values.txt --
+A1 GAP
+-- gaps --
+shout/go shout prints its values, and fails on none. Waits on sheets#4.
+-- out/echo/go/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/go/outcome --
+passed
+-- out/echo/go/values.txt --
+a1 gap
+-- out/shout/go/failure --
+shout fails here
+-- out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/go/outcome --
+failed
+-- out/shout/go/values.txt --
+A1 GAP
+-- perturbation/looped/go/in/do/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/in/resolve/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/out/echo/go/error.txt --
+A1 -> A1: cycle
+-- perturbation/looped/go/out/echo/go/inputs --
+error.txt
+values.txt
+  in/do/out/values.txt
+-- perturbation/looped/go/out/echo/go/outcome --
+passed
+reads circular
+-- perturbation/looped/go/out/echo/go/values.txt --
+a1 gap
+-- perturbation/upper/go/in/do/out/values.txt --
+A1 GAP
+-- perturbation/upper/go/out/echo/go/inputs --
+values.txt
+  perturbation/upper/go/in/do/out/values.txt
+-- perturbation/upper/go/out/echo/go/outcome --
+passed
+-- perturbation/upper/go/out/echo/go/values.txt --
+A1 GAP

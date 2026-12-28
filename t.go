@@ -34,10 +34,12 @@ import (
 // are for a suite, and a converter has no probe. Each ends the test's run.
 //
 // T.Run and T.Parallel panic, and fail the case whether or not a gap
-// marks it: hypercase expands inputs and tests itself, so a subtest or a
-// parallel run inside a case has no meaning. Called on a goroutine the run
-// starts, the panic, as any there, ends the test binary. Code that goes
-// around T to the testing.TB it embeds gets undefined behavior.
+// marks it: hypercase expands inputs and tests itself, and decides which
+// cases run at once, so a subtest or a parallel run inside a case has no
+// meaning. A package runs its inputs at once with [ConcurrentInputs].
+// Called on a goroutine the run starts, the panic, as any there, ends the
+// test binary. Code that goes around T to the testing.TB it embeds gets
+// undefined behavior.
 //
 // As with testing.T, a test may call T's methods from goroutines it
 // starts, but FailNow, Fatal, Fatalf and the skips only from the
@@ -354,7 +356,8 @@ func (t *T) Run(name string, f func(t *T)) bool {
 	return false
 }
 
-// Parallel panics, and fails the case: a case doesn't run in parallel.
+// Parallel panics, and fails the case: an input's cases run one after
+// another, and a package runs its inputs at once with [ConcurrentInputs].
 func (t *T) Parallel() {
 	t.misuse("Parallel", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.")
 }

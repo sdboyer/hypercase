@@ -1,0 +1,9 @@
+a meets b, then fails, and writes its values and its stderr.
+-- in/do/errorf --
+a fails on purpose
+-- in/do/meet --
+a-b 2
+-- in/do/out/values.txt --
+A1 a
+-- in/do/stderr --
+written by a
