@@ -1663,22 +1663,18 @@ mod tests {
 
     #[test]
     fn a_run_records_each_node_in_order() {
-        let order = Rc::new(RefCell::new(Vec::new()));
+        let orders = Rc::new(RefCell::new(Vec::new()));
         let plan = |root: &mut NodeRun<'_>, sel: &Selection| {
             root.log(format_args!("found before planning"));
             let mut p = matrix(root, sel);
-            let o = order.clone();
-            p.work(move |s: &Order, _| *o.borrow_mut() = self::order(s));
+            let o = orders.clone();
+            p.work(move |s: &Order, _| o.borrow_mut().push(self::order(s)));
             p.work(|_, root| root.log(format_args!("what ran, in order:\n  x")));
             p
         };
         let ran = execute_both(&[], plan);
         assert_eq!(ran.code, 101);
-        // The plan of concurrent inputs ran last; its archives' steps
-        // could come in any order, each archive's in its own.
-        let mut ran_steps = order.borrow().clone();
-        ran_steps.sort();
-        let mut want = vec![
+        let want = [
             "plan script",
             "echo",
             "shout",
@@ -1693,8 +1689,19 @@ mod tests {
             "coverage",
             "done",
         ];
-        want.sort();
-        assert_eq!(ran_steps, want);
+        // The plan ran one archive at a time, then as a plan of concurrent
+        // inputs on one thread and on two, whose archives' steps can come
+        // in any order, each archive's in its own.
+        let orders = orders.borrow();
+        assert_eq!(orders.len(), 3, "{orders:?}");
+        assert_eq!(orders[0], want, "one archive at a time");
+        let mut sorted = want;
+        sorted.sort();
+        for (threads, order) in ["1", "2"].iter().zip(&orders[1..]) {
+            let mut order = order.clone();
+            order.sort();
+            assert_eq!(order, sorted, "concurrent inputs on {threads} threads");
+        }
         use Status::*;
         assert_eq!(
             ran.records,
