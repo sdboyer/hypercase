@@ -401,26 +401,20 @@ func TestNewMatrixUnlisted(t *testing.T) {
 }
 
 // rawViews gives the sheets model m a test of count's name in each of
-// languages, with a case on each base and hand-written variant of the corpora
-// it runs over, a suite over the raw input view of the grid and sheet corpora,
-// so of more than one corpus, where Go's count is over the raw input view of
-// the grid corpus alone.
+// languages, with a case on each base and hand-written variant of the grid
+// corpus, a suite over the raw input view of the grid corpus, as Go's count
+// is: registries in which suites of one name run over the raw input views of
+// different corpora are refused.
 func rawViews(m *Model, languages ...string) {
-	m.Types = append(m.Types, Type{ID: registry.RawInput})
 	for _, l := range languages {
 		id := archive.NewTestID("count", l)
-		m.Tests = append(m.Tests, Test{Name: id.String(), ID: id, Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"grid", "sheet"},
-			Paths: []Path{{Corpus: "grid", Converters: []string{}}, {Corpus: "sheet", Converters: []string{}}}})
-		for ci := range m.Corpora {
-			cp := &m.Corpora[ci]
-			if cp.Name != "grid" && cp.Name != "sheet" {
-				continue
-			}
-			cp.Tests = append(cp.Tests, id.String())
-			for ri := range cp.Rows {
-				if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
-					r.Cases = append(r.Cases, Case{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
-				}
+		m.Tests = append(m.Tests, Test{Name: id.String(), ID: id, Kind: Suite, Consumes: registry.RawID("grid"), Corpora: []string{"grid"},
+			Paths: []Path{{Corpus: "grid", Converters: []string{}}}})
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "grid" })]
+		cp.Tests = append(cp.Tests, id.String())
+		for ri := range cp.Rows {
+			if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
+				r.Cases = append(r.Cases, Case{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
 			}
 		}
 	}
@@ -452,26 +446,42 @@ func groupsOf(mx *Matrix) [][]string {
 	return groups
 }
 
-// TestNewMatrixRawViews: a test's name relates no raw input views, so where
-// Go's count is over the raw input view of the grid corpus, and Rust's over
-// that of the grid and sheet corpora, each is a test of the matrix in a group
-// of its own. A test of the name no registry lists, as zig's, stands as one
-// whose name no registry lists does, in the last group, rather than beside one
-// of them.
+// TestNewMatrixRawViews: a test's name relates no raw input views, and
+// registries in which suites of one name run over the raw input views of
+// different corpora are refused, as the view refuses them in
+// TestRegistriesDisagreeRawViews, so every language's suite of one name over
+// raw input views is over those of the same corpora, in one group: Go's,
+// Rust's and zig's count over the raw input view of the grid corpus are one
+// test of the matrix. A test no registry lists, which only archives have,
+// stands as the listed tests of its name do, in their group, as zig's count
+// does; and the tests of a name no registry lists in any language are one
+// test of the matrix in the last group, as Go's and Rust's count are where
+// only archives have them.
 func TestNewMatrixRawViews(t *testing.T) {
-	m := sheets()
-	rawViews(m, "rust", "zig")
-	unlisted(m, "count", "zig")
-	want := [][]string{
+	head := [][]string{
 		{"CSV", "import: go import/go"},
 		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
 		{"Parsed", "format: go format/go", "resolve: go resolve/go"},
-		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
-		{registry.RawInput, "count: rust count/rust"},
-		{"", "count: zig count/zig"},
 	}
-	if got := groupsOf(NewMatrix(m)); !reflect.DeepEqual(got, want) {
-		t.Errorf("test groups\n got %q\nwant %q", got, want)
+	tail := [][]string{{"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"}}
+	for _, tt := range []struct {
+		what     string
+		unlisted []string // the languages of the tests of count no registry lists
+		want     [][]string
+	}{
+		{"zig's count only archives have", []string{"zig"},
+			slices.Concat(head, [][]string{{"raw:grid", "count: go count/go, rust count/rust, zig count/zig"}}, tail)},
+		{"every count only archives have", []string{lang.Go, "rust", "zig"},
+			slices.Concat(head, tail, [][]string{{"", "count: go count/go, rust count/rust, zig count/zig"}})},
+	} {
+		m := sheets()
+		rawViews(m, "rust", "zig")
+		for _, l := range tt.unlisted {
+			unlisted(m, "count", l)
+		}
+		if got := groupsOf(NewMatrix(m)); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("with %s, the test groups\n got %q\nwant %q", tt.what, got, tt.want)
+		}
 	}
 }
 

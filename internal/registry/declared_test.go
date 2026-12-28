@@ -399,39 +399,49 @@ func TestDeclareRelates(t *testing.T) {
 }
 
 // TestDeclareRawInputs: the raw input view of a corpus directory is one
-// type in every language, which no test's name relates to the raw input
-// view of another directory, or of other than one. A suite of one name may
-// run over the raw input views of different corpora in each language, and
-// each language's suite consumes the node of the views it runs over. Go's
-// tally runs over loose.
+// type in every language, and so are the raw input views of other than one
+// corpus, the node RawInput, whatever the names of the suites that run over
+// them: each suite over raw input views consumes the node of the views it
+// runs over. Go's tally runs over loose, and so does Rust's tally, which is
+// the same test, while Rust's count runs over other corpora.
 func TestDeclareRawInputs(t *testing.T) {
 	t.Parallel()
+	const goLoose = `raw:loose, raw of "loose", go raw (io/fs.FS)`
 	for _, tt := range []struct {
-		corpora []string // Rust's tally's
-		want    string   // the node Rust's tally consumes
+		name    string   // Rust's suite's
+		corpora []string // its corpora
+		want    string   // the node it consumes
+		goWant  string   // the node Go's tally consumes
 	}{
-		{[]string{"loose", "more"}, `raw, raw of "", rust raw (hypercase::archive::fs::View)`},
-		{[]string{"heap"}, `raw:heap, raw of "heap", rust raw (hypercase::archive::fs::View)`},
+		{"tally", []string{"loose"}, goLoose + `, rust raw (hypercase::archive::fs::View)`, goLoose + `, rust raw (hypercase::archive::fs::View)`},
+		{"count", []string{"loose", "more"}, `raw, raw of "", rust raw (hypercase::archive::fs::View)`, goLoose},
+		{"count", []string{"heap"}, `raw:heap, raw of "heap", rust raw (hypercase::archive::fs::View)`, goLoose},
 	} {
-		t.Run(strings.Join(tt.corpora, "_"), func(t *testing.T) {
+		t.Run(tt.name+"_"+strings.Join(tt.corpora, "_"), func(t *testing.T) {
 			tr := newDeclaredTree()
-			tally := Suite{Name: "tally", Description: "Tallies.", Consumes: rawRust, Corpora: tt.corpora, Paths: []Path{}, Probe: new(false), Outputs: tr.z.Suites[0].Outputs}
-			for _, c := range tt.corpora {
-				tally.Paths = append(tally.Paths, Path{Corpus: c, Converters: []string{}})
-			}
-			tr.r.Suites = append(tr.r.Suites, tally)
+			tr.r.Suites = append(tr.r.Suites, rawSuite(tr, tt.name, tt.corpora...))
 			d, err := ReadDeclared(tr.fsys(), root.TopDir(), false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := nodeOf(d.InputType(d.Test(archive.NewTestID("tally", lang.Go)))), `raw:loose, raw of "loose", go raw (io/fs.FS)`; got != want {
-				t.Errorf("tally/go consumes the node %s, want %s", got, want)
+			if got := nodeOf(d.InputType(d.Test(archive.NewTestID("tally", lang.Go)))); got != tt.goWant {
+				t.Errorf("tally/go consumes the node %s, want %s", got, tt.goWant)
 			}
-			if got := nodeOf(d.InputType(d.Test(archive.NewTestID("tally", rust)))); got != tt.want {
-				t.Errorf("tally/rust consumes the node %s, want %s", got, tt.want)
+			if got := nodeOf(d.InputType(d.Test(archive.NewTestID(tt.name, rust)))); got != tt.want {
+				t.Errorf("%s/rust consumes the node %s, want %s", tt.name, got, tt.want)
 			}
 		})
 	}
+}
+
+// rawSuite is a Rust suite of a name over the raw input views of corpora,
+// declared as z's tally, Go's, is.
+func rawSuite(tr *declaredTree, name string, corpora ...string) Suite {
+	s := Suite{Name: name, Description: tr.z.Suites[0].Description, Consumes: rawRust, Corpora: corpora, Paths: []Path{}, Probe: new(false), Outputs: tr.z.Suites[0].Outputs}
+	for _, c := range corpora {
+		s.Paths = append(s.Paths, Path{Corpus: c, Converters: []string{}})
+	}
+	return s
 }
 
 // TestDeclareOneHarness: a Go and a Rust package of one harness, ., are
@@ -516,17 +526,18 @@ func TestUnchecked(t *testing.T) {
 // perturbation, in one language, that no package of that language owns, or
 // that two do; a flaw's, or a property's, two entries; a converter's entries
 // that differ; a type of one language spelled two ways; a test that is a
-// suite in one language and a converter in another; and names the project
-// gives that relate two types of one language. Registries of two languages
-// disagree on none of their tests, which are keyed by language. Each line of
-// a flaw's, a property's or a corpus directory's entries names its packages'
-// languages, and where the entries are of more than one language, as a Go and
-// a Rust package of one harness give them, the fix declares the entry alike
-// in each language. Each fix that says to run an update names the update of
-// each registry the disagreement names, once: Go's and Rust's, of a
+// suite in one language and a converter in another; a suite of one name over
+// the raw input views of different corpora in different languages; and names
+// the project gives that relate two types of one language. Registries of two
+// languages disagree on none of their tests, which are keyed by language. Each
+// line of a flaw's, a property's or a corpus directory's entries names its
+// packages' languages, and where the entries are of more than one language, as
+// a Go and a Rust package of one harness give them, the fix declares the entry
+// alike in each language. Each fix that says to run an update names the update
+// of each registry the disagreement names, once: Go's and Rust's, of a
 // disagreement between the two languages, and each of two Go modules'.
-// Registries whose updates run in different directories, or are of
-// different languages, disagree on nothing for it.
+// Registries whose updates run in different directories, or are of different
+// languages, disagree on nothing for it.
 func TestDeclareDisagreements(t *testing.T) {
 	const (
 		stale     = "If they register one declaration already, a registry is stale. Each registry's update rewrites it: "
@@ -537,6 +548,9 @@ func TestDeclareDisagreements(t *testing.T) {
 		// declaredAlike ends the disagreement of a test that two languages
 		// declare otherwise.
 		declaredAlike = "A test of one name is one test, which each language runs, so every language declares it alike: its description, and each of its outputs.\nDeclare the test alike in every language. If the code declares it alike already, a registry is stale. Each registry's update rewrites it: " + bothRun
+		// rawAlike ends the disagreement of a suite that Rust's ./r runs
+		// over the raw input views of other corpora than Go's ./z does.
+		rawAlike = "A test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and M_UPDATE_GOLDEN=1 go test ./... at the repository's top."
 	)
 	for _, tt := range []struct {
 		name string
@@ -691,6 +705,19 @@ func TestDeclareDisagreements(t *testing.T) {
 				Corpora: []string{}, Paths: []Path{}, Outputs: tr.ab.Converters[0].Outputs, ProductFiles: []Output{}}}
 		}, []string{
 			"the test import is declared otherwise in different languages, in productFiles:\n  productFiles:\n    ./a and ./a-b in go: sheet/* \"A cell.\" (inputs: func)\n    ./r in rust: none\n" + declaredAlike,
+		}},
+		// Go's tally runs over the raw input view of loose, and Rust's over
+		// those of loose and more, or of heap: a name relates no raw input
+		// views, so each would be a test of its own.
+		{"a suite over the raw input views of more corpora in another language", func(tr *declaredTree) {
+			tr.r.Suites = append(tr.r.Suites, rawSuite(tr, "tally", "loose", "more"))
+		}, []string{
+			"the suite tally runs over the raw input views of different corpora in different languages:\n  ./r in rust: testdata/loose/ and testdata/more/\n  ./z in go: testdata/loose/\n" + rawAlike,
+		}},
+		{"a suite over the raw input views of other corpora in another language", func(tr *declaredTree) {
+			tr.r.Suites = append(tr.r.Suites, rawSuite(tr, "tally", "heap"))
+		}, []string{
+			"the suite tally runs over the raw input views of different corpora in different languages:\n  ./r in rust: testdata/heap/\n  ./z in go: testdata/loose/\n" + rawAlike,
 		}},
 		{"a perturbation's gives in two languages", func(tr *declaredTree) {
 			tr.r.Types = append(tr.r.Types, Type{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m::Grid", "m::Grid"},

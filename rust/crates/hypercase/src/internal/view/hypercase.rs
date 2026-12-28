@@ -79,14 +79,13 @@ pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 /// The tests that consume one type: its suites, by name, then the converters
 /// from it, by where the type each makes is in converter order, then by name. A
 /// test's name relates the type it consumes in each of its languages, and
-/// registries that can't be related so are refused, so every language's test of
-/// a name is in one group, whichever package owns it, but for a raw input view.
-/// That is one type in every language, by its directory, or by none for more
-/// than one, and a name relates no raw input views, so suites of one name over
-/// the raw input views of different corpora are in two groups. A test no
-/// registry lists, whose type the model doesn't know, is in the group of the
-/// tests of its name that registries list, where they list one and those are in
-/// one group, and otherwise in the last group.
+/// registries that can't be related so are refused. A name relates no raw input
+/// views, but registries in which suites of one name run over the raw input
+/// views of different corpora are refused too, so every language's test of a
+/// name is in one group, whichever package owns it. A test no registry lists,
+/// whose type the model doesn't know, is in the group of the tests of its name
+/// that registries list, where they list one and those are in one group, and
+/// otherwise in the last group.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestGroup {

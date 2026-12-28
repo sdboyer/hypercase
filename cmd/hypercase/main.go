@@ -312,8 +312,7 @@
 // each input, an archive's base, grouped by its corpus's type, and runs across
 // the tests, every converter and suite, grouped by the type each consumes, both
 // in converter order, so each chain of converters stays together. A test of one
-// name is one test of the matrix, whichever languages run it, but for suites of
-// one name over the raw input views of different corpora, which are two tests.
+// name is one test of the matrix, whichever languages run it.
 // Where the matrix's tests are in more than one language, each test's header
 // names its languages. Where a test's languages' cases of an input agree, the
 // input's entry shows them once, and a click on it opens the first language's

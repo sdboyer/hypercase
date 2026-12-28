@@ -443,6 +443,8 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that a test of one name in more than one language, a suite in each
 //     or a converter in each, is declared alike in every language: its
 //     description and its output declarations;
+//   - that a suite of one name in more than one language, over raw input
+//     views in each, runs over the same corpora in every language;
 //   - that a perturbation of one name over one corpus directory in more
 //     than one language is declared alike in every language: its
 //     description and the flaws it gives and keeps;
@@ -469,6 +471,7 @@ func Declare(s *Set) (*Declared, error) {
 	es = append(es, d.declareSpellings()...)
 	es = append(es, d.testKinds()...)
 	es = append(es, d.testDeclarations()...)
+	es = append(es, d.rawCorpora()...)
 	es = append(es, d.perturbationDeclarations()...)
 	es = append(es, d.relateTypes()...)
 	if len(es) > 0 {
@@ -1169,6 +1172,44 @@ func (d *Declared) testDeclarations() Disagreements {
 	return es
 }
 
+// rawCorpora refuses each suite of one name in more than one language, over raw
+// input views in every one, that runs over different corpora in different
+// languages: a test of one name is one test, which each language runs. A name
+// relates no raw input views, as relateTypes says, so nothing else refuses
+// them. A name some of whose tests aren't suites over raw input views isn't
+// compared here: testKinds refuses a suite beside a converter, and relateTypes
+// a raw input view beside a type. A disagreement lists the languages in the
+// order of the registries of the suites' owners, each with its corpora, sorted.
+func (d *Declared) rawCorpora() Disagreements {
+	byName := d.byName()
+	var es Disagreements
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		ts := byName[name]
+		if len(ts) < 2 || slices.ContainsFunc(ts, func(t *Test) bool { return t.Suite == nil || !t.Suite.Raw() }) {
+			continue
+		}
+		corpora := func(t *Test) []string { return slices.Sorted(slices.Values(t.Suite.Corpora)) }
+		if !slices.ContainsFunc(ts, func(t *Test) bool { return !slices.Equal(corpora(t), corpora(ts[0])) }) {
+			continue
+		}
+		var lines []string
+		var regs []Reg
+		for _, t := range ts {
+			var dirs []string
+			for _, c := range corpora(t) {
+				dirs = append(dirs, "testdata/"+c+"/")
+			}
+			lines = append(lines, fmt.Sprintf("  %s: %s", regNames(t.Regs()), andList(dirs)))
+			regs = append(regs, t.Regs()...)
+		}
+		es = append(es, &Disagreement{
+			Fact: fmt.Sprintf("the suite %s runs over the raw input views of different corpora in different languages:\n%s\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.", name, strings.Join(lines, "\n")),
+			Fix:  "Make the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. " + Rewrite(regs),
+		})
+	}
+	return es
+}
+
 // PerturbationLangs returns the corpus type's perturbations of c by name,
 // each in its language, in the order of their owners' registries: a
 // perturbation of one name over one corpus directory is one perturbation,
@@ -1258,12 +1299,13 @@ func (d *Declared) perturbationDeclarations() Disagreements {
 // test's name relates its input in each language, and a converter's its product
 // too; and the raw input view of a directory is one in every language, by its
 // directory alone, so a test's name whose inputs are all raw input views
-// relates none of them. Relations chain: the types related to one type are one
-// node. A test that is a suite in one language and a converter in another
-// relates nothing, as testKinds refuses it. relateTypes refuses each node that
-// would have two types of one language, the raw input view being a type of
-// every language. The fix of a node it refuses names the updates of the
-// registries whose directories and tests relate its types.
+// relates none of them, and rawCorpora refuses those over different corpora.
+// Relations chain: the types related to one type are one node. A test that is a
+// suite in one language and a converter in another relates nothing, as
+// testKinds refuses it. relateTypes refuses each node that would have two types
+// of one language, the raw input view being a type of every language. The fix
+// of a node it refuses names the updates of the registries whose directories
+// and tests relate its types.
 func (d *Declared) relateTypes() Disagreements {
 	// Each type, by its key, with its type in each language: one for a
 	// language's type, and each language's spelling of a raw input view.

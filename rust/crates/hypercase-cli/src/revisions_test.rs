@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Check, FORMAT, Flaw, Registry, Update, path_of};
+use hypercase::internal::registry::{
+    Check, FORMAT, Flaw, RAW_INPUT, Registry, Suite, Update, path_of,
+};
 use hypercase::internal::view::Problem;
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_COMMAND};
 use regex::Regex;
@@ -12,7 +14,8 @@ use regex::Regex;
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, m_sheet, m_update, mapped,
-    module, module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, under, with_tests,
+    module, module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, type_name, under,
+    with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -661,6 +664,85 @@ fn html_escape(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&#34;")
+}
+
+/// Registries in which suites of one name run over the raw input views of
+/// different corpora, here Go's calc over those of testdata/sheet/ and
+/// Rust's over those of testdata/grid/, disagree, as a name relates no raw
+/// input views, and the two would be two tests of the view's matrix. They
+/// fail report at <b>, view at the revision it shows, a commit or the
+/// working tree, find and strip, each saying the disagreement, which names
+/// the suite and the corpora of each language's, then how to end it. Go:
+/// TestRegistriesDisagreeRawViews.
+#[test]
+fn test_registries_disagree_raw_views() {
+    let arch = [("x", "An input.\n-- out/calc/go/outcome --\npassed\n")];
+    let other = Registry {
+        update: m_update(),
+        root_package: true,
+        suites: vec![Suite {
+            consumes: type_name(RAW_INPUT, "hypercase::archive::fs::View"),
+            probe: Some(true),
+            ..suite("calc", "Runs calc.", "grid")
+        }],
+        ..Registry::default()
+    };
+    let mut disagreeing = module(&arch);
+    disagreeing.insert(path_of(LANG.rust, &dir_at(".")), reg_in(".", &other));
+    let disagree = format!(
+        " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 {} at the repository's top.\n",
+        TEST_COMMAND.rust
+    );
+
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&arch), disagreeing]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!(
+            "hypercase report: the registries at {}{disagree}",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view", "--rev", &c[1]],
+        &[&format!(
+            "hypercase view: the registries at {}{disagree}",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: the registries at the working tree{disagree}"
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["find", "calc"],
+        &[&format!(
+            "hypercase find: the registries at the working tree{disagree}"
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["strip"],
+        &[&format!(
+            "hypercase strip: the registries of the corpus root .{disagree}Nothing was removed. End each disagreement as it says, then run hypercase strip again.\n"
+        )],
+    );
 }
 
 /// Registries of a language none of which records the root-package check,
