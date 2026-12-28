@@ -275,7 +275,7 @@ func TestTodoNav(t *testing.T) {
 // received, the stage just before the test's, and its right on its output,
 // the test's stage: a suite after a file converter, on the converter's
 // stage; a value converter on the input, or the variant; and a file
-// converter on the stage before its own, which holds its product and its
+// converter on the stage before its own, which has its product and its
 // case's own files alike.
 func TestTodoHandles(t *testing.T) {
 	t.Parallel()
