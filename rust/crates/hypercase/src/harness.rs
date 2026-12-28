@@ -39,6 +39,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::ops::Range;
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once, mpsc};
 
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
@@ -1033,11 +1034,17 @@ fn defer_panics() {
     });
 }
 
-/// What the panic hook std installs prints of a panic, but its note on
-/// backtraces, which it prints once a process: the thread, where the panic
-/// struck, and its message, and, where RUST_BACKTRACE asks for one, the
-/// backtrace.
+/// What the panic hook std installs prints of a panic, in its form, as
+/// RUST_BACKTRACE asks, which std reads to choose it: the thread, where the
+/// panic struck, and its message; then, where RUST_BACKTRACE is unset or 0,
+/// std's note on backtraces, with the first panic whose text this gives;
+/// where it is full, a backtrace in std's full form; and otherwise, one in
+/// std's short form, and std's note on the details that form leaves out.
+/// The backtrace is captured here, so its frames aren't those std prints.
+/// std's own choice, `std::panic::get_backtrace_style`, isn't stable.
 fn hook_text(info: &PanicHookInfo<'_>) -> String {
+    /// The note on backtraces has been given.
+    static NOTED: AtomicBool = AtomicBool::new(false);
     let thread = std::thread::current();
     let name = thread.name().unwrap_or("<unnamed>");
     let at = info.location().expect("where the panic struck");
@@ -1051,8 +1058,18 @@ fn hook_text(info: &PanicHookInfo<'_>) -> String {
         _ => "Box<dyn Any>",
     };
     let mut text = format!("\nthread '{name}' panicked at {at}:\n{msg}\n");
-    if std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0") {
-        text.push_str(&format!("stack backtrace:\n{}", Backtrace::force_capture()));
+    match std::env::var_os("RUST_BACKTRACE") {
+        Some(v) if v == "full" => {
+            text.push_str(&format!("stack backtrace:\n{:#}", Backtrace::force_capture()));
+        }
+        Some(v) if v != "0" => text.push_str(&format!(
+            "stack backtrace:\n{}note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\n",
+            Backtrace::force_capture()
+        )),
+        _ if !NOTED.swap(true, Ordering::Relaxed) => text.push_str(
+            "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+        ),
+        _ => {}
     }
     text
 }
@@ -2387,8 +2404,8 @@ mod tests {
     /// A plan over one corpus of two archives: a, whose case and work log
     /// messages, which the harness prints, and whose case catches a panic,
     /// as hypercase catches the package's code's, which prints nothing; and
-    /// b, whose case panics, as only a bug of hypercase's does, which the
-    /// panic hook prints.
+    /// b and c, whose cases panic, as only a bug of hypercase's does, which
+    /// the panic hook prints.
     fn printing_plan(_: &mut NodeRun<'_>, _: &Selection) -> Plan<()> {
         let mut p = Plan::new(());
         p.corpus("script");
@@ -2403,6 +2420,7 @@ mod tests {
             b.case("echo", |_, _| panic!("b echo panics"));
             b.work(|_, b| b.log(format_args!("wrote b")));
         });
+        p.archive("c", |c| c.case("echo", |_, _| panic!("c echo panics")));
         p.end();
         p
     }
@@ -2430,15 +2448,39 @@ mod tests {
     }
 
     /// The note on backtraces that std's panic hook gives a process's first
-    /// panic.
-    const NOTE: &str = "note: run with `RUST_BACKTRACE=1`";
+    /// panic, where RUST_BACKTRACE is unset or 0.
+    const NOTE: &str =
+        "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace";
+
+    /// The note that follows a backtrace in std's short form.
+    const OMITTED: &str =
+        "note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.";
+
+    /// The form of a line of a backtrace that names a frame: `frame` in
+    /// std's short form, `full frame` in its full form, which gives each
+    /// frame's address.
+    fn frame(line: &str) -> Option<&'static str> {
+        let t = line.trim_start();
+        let (n, rest) = t.split_once(": ")?;
+        if t.len() == line.len() || n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let rest = rest.trim_start();
+        Some(if rest.starts_with("0x") && rest.contains(" - ") {
+            "full frame"
+        } else {
+            "frame"
+        })
+    }
 
     /// What [`the_printing_plan`] printed, run in a process of this test
-    /// binary as `how` asks, its stdout and stderr in the order it wrote
-    /// them, and that text with each line that names the thread a panic
-    /// struck on, or says how long a run took, cut to what the two plans
-    /// share, and less the [`NOTE`].
-    fn printed(how: &str) -> (String, String) {
+    /// binary as `how` asks, with RUST_BACKTRACE set to `backtrace`, or
+    /// unset: its stdout and stderr in the order it wrote them, and that
+    /// text with each line that names the thread a panic struck on, or says
+    /// how long a run took, cut to what the two plans share, and each run of
+    /// a backtrace's lines cut to the form of its frames, since a backtrace
+    /// captured in a panic hook has other frames than std's.
+    fn printed(how: &str, backtrace: Option<&str>) -> (String, String) {
         let test = format!(
             "{}::the_printing_plan",
             module_path!().split_once("::").expect("a crate's module").1
@@ -2451,6 +2493,9 @@ mod tests {
             .stdin(std::process::Stdio::null())
             .stdout(w.try_clone().expect("the pipe"))
             .stderr(w);
+        if let Some(b) = backtrace {
+            cmd.env("RUST_BACKTRACE", b);
+        }
         let mut child = cmd.spawn().expect("run the test binary");
         // The command keeps its copies of the pipe's writing end, and the
         // read ends only once every copy is closed.
@@ -2458,38 +2503,63 @@ mod tests {
         let mut text = String::new();
         std::io::Read::read_to_string(&mut out, &mut text).expect("what the process printed");
         assert!(child.wait().expect("the process").success(), "{text}");
-        let cut = text
-            .lines()
-            .filter(|l| !l.starts_with(NOTE))
-            .map(
-                |l| match (l.find("; finished in "), l.find("' panicked at ")) {
-                    (Some(i), _) => l[..i].to_owned(),
-                    (_, Some(i)) if l.starts_with("thread '") => format!("thread{}", &l[i + 1..]),
-                    _ => l.to_owned(),
-                },
-            )
-            .collect::<Vec<_>>()
-            .join("\n");
-        (text, cut)
+        let mut cut: Vec<String> = Vec::new();
+        for l in text.lines() {
+            let t = l.trim_start();
+            if t.len() < l.len() && (t.starts_with("at ") || t.starts_with("[... omitted")) {
+                continue;
+            }
+            let l = match (frame(l), l.find("; finished in "), l.find("' panicked at ")) {
+                (Some(form), _, _) if cut.last().is_some_and(|last| last == form) => continue,
+                (Some(form), _, _) => form.to_owned(),
+                (_, Some(i), _) => l[..i].to_owned(),
+                (_, _, Some(i)) if l.starts_with("thread '") => format!("thread{}", &l[i + 1..]),
+                _ => l.to_owned(),
+            };
+            cut.push(l);
+        }
+        (text, cut.join("\n"))
     }
 
     /// A panic on an archive's thread that nothing catches prints where the
     /// harness reports the step it struck in, as it does where the archives
     /// run one at a time: among the harness's lines, not as it strikes. It
-    /// names the archive's thread, and gives no [`NOTE`], which std's hook
-    /// alone gives. One that hypercase catches prints nothing.
+    /// names the archive's thread, and has the form std's hook gives it, as
+    /// RUST_BACKTRACE asks: unset or 0, the note on backtraces after the
+    /// first; full, a backtrace in std's full form after each; 1, one in its
+    /// short form, and the note on what that leaves out. One that hypercase
+    /// catches prints nothing.
     #[test]
     fn a_panic_on_an_archives_thread_prints_where_its_step_reports() {
-        let ((one_text, one), (at_once_text, at_once)) = (printed("one"), printed("at-once"));
-        assert!(one.contains("b echo panics"), "{one}");
-        assert!(!one.contains("caught"), "{one}");
-        assert_eq!(at_once, one);
-        assert!(
-            at_once_text.contains("\nthread 'script/b' panicked at "),
-            "{at_once_text}"
-        );
-        assert!(one_text.contains(NOTE), "{one_text}");
-        assert!(!at_once_text.contains(NOTE), "{at_once_text}");
+        let short = format!("stack backtrace:\nframe\n{OMITTED}");
+        let forms = [
+            (None, NOTE, ["stack backtrace:", OMITTED]),
+            (Some("0"), NOTE, ["stack backtrace:", OMITTED]),
+            (Some("1"), short.as_str(), [NOTE, "full frame"]),
+            (
+                Some("full"),
+                "stack backtrace:\nfull frame\n",
+                [NOTE, OMITTED],
+            ),
+        ];
+        for (backtrace, form, not) in forms {
+            let (_, one) = printed("one", backtrace);
+            let (at_once_text, at_once) = printed("at-once", backtrace);
+            assert!(
+                one.contains("b echo panics") && one.contains("c echo panics"),
+                "{one}"
+            );
+            assert!(
+                one.contains(form) && !not.iter().any(|n| one.contains(n)),
+                "RUST_BACKTRACE={backtrace:?}:\n{one}"
+            );
+            assert!(!one.contains("caught"), "{one}");
+            assert_eq!(at_once, one, "RUST_BACKTRACE={backtrace:?}");
+            assert!(
+                at_once_text.contains("\nthread 'script/b' panicked at "),
+                "{at_once_text}"
+            );
+        }
     }
 
     /// An archive's steps, added again on the thread that runs it, are

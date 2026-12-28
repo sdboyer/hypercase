@@ -427,8 +427,12 @@ pub fn root_package() -> RegisterOption {
 /// and has a stack of 8 MiB, the main thread's on Linux and macOS, where the
 /// cases run without the option. A panic on it that nothing catches prints
 /// where the harness reports the step it struck in, as without the option,
-/// though under the thread's name, and without the note on backtraces that
-/// std's panic hook gives a process's first panic.
+/// under the thread's name, in the form std's panic hook gives it as
+/// `RUST_BACKTRACE` asks: unset or `0`, std's note on backtraces follows the
+/// first such panic; `full`, a backtrace in std's full form follows each;
+/// and any other value, one in std's short form, with std's note on what
+/// that form leaves out. The backtrace's frames aren't those std's hook
+/// prints.
 ///
 /// What the run writes is what a run of one input at a time writes, byte
 /// for byte, and the harness reports each case, with its messages, in the
