@@ -411,17 +411,20 @@ pub fn root_package() -> RegisterOption {
     }
 }
 
-/// The option that runs the inputs of each corpus the package reads at
-/// once: [`main`](crate::main) runs each archive's inputs on a thread of its
-/// own, beside the corpus's other archives, as many at once as the
-/// harness's `--test-threads` gives, or, without it, as many as
-/// [`std::thread::available_parallelism`] counts. An archive's own inputs
-/// run in order on its thread, as without the option: its base's cases, then
-/// each variant's, then, in an update, the write of what they made. An
-/// input's tests run in order too, since they share its converters'
-/// products. The corpora run one after another, and what runs before them,
-/// such as the root-package check, and after them, such as the corpus
-/// checks, runs as without the option.
+/// The option that runs the inputs of each corpus the package reads at once:
+/// [`main`](crate::main) runs each archive's inputs on a thread of its own,
+/// beside the corpus's other archives, as many at once as the harness's
+/// `--test-threads` gives, or, without it, `RUST_TEST_THREADS`, or, without
+/// that, as many as [`std::thread::available_parallelism`] counts.
+/// `--test-threads 0`, a `RUST_TEST_THREADS` that isn't a whole number of 1 or
+/// more, and, without either, a machine whose parallelism can't be counted each
+/// fail the run, saying why, unless it only lists its tests. An archive's own
+/// inputs run in order on its thread, as without the option: its base's cases,
+/// then each variant's, then, in an update, the write of what they made. An
+/// input's tests run in order too, since they share its converters' products.
+/// The corpora run one after another, and what runs before them, such as the
+/// root-package check, and after them, such as the corpus checks, runs as
+/// without the option.
 ///
 /// Each archive's thread is named after the archive, `<corpus>/<archive>`,
 /// and has a stack of 8 MiB, the main thread's on Linux and macOS, where the

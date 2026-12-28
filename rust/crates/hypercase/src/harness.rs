@@ -319,10 +319,9 @@ impl<S: 'static> Plan<S> {
     }
 
     /// Makes the plan one of concurrent inputs: the run runs the archives
-    /// of each corpus at once, as many as the harness's `--test-threads`
-    /// gives, or, without it, as many as
-    /// [`std::thread::available_parallelism`] counts. Go: ConcurrentInputs,
-    /// under which each archive's subtest calls t.Parallel.
+    /// of each corpus at once, as many as [`archive_threads`] counts. Go:
+    /// ConcurrentInputs, under which each archive's subtest calls
+    /// t.Parallel.
     pub(crate) fn concurrent_inputs(&mut self) {
         self.concurrent = true;
     }
@@ -713,15 +712,52 @@ thread_local! {
     static SESSION: RefCell<Option<Box<dyn Driver>>> = const { RefCell::new(None) };
 }
 
+/// The environment variable that gives Rust's own test harness its
+/// threads, where `--test-threads` doesn't.
+const THREADS_ENV: &str = "RUST_TEST_THREADS";
+
+/// How many archives a plan of concurrent inputs runs at once: `flag`, the
+/// harness's `--test-threads`, or, without it, the number [`THREADS_ENV`]
+/// gives, or, without that, as many as
+/// [`std::thread::available_parallelism`] counts. It panics, saying why,
+/// where the one it takes gives no whole number of 1 or more, or the
+/// machine's parallelism can't be counted.
+fn archive_threads(flag: Option<usize>) -> usize {
+    if let Some(n) = flag {
+        assert!(
+            n > 0,
+            "a plan of concurrent inputs runs its archives on --test-threads threads, and 0 runs none: give 1 or more"
+        );
+        return n;
+    }
+    if let Some(v) = std::env::var_os(THREADS_ENV) {
+        return v
+            .to_str()
+            .and_then(|s| s.parse().ok())
+            .filter(|&n| n > 0)
+            .unwrap_or_else(|| {
+                panic!(
+                    "a plan of concurrent inputs runs its archives on {THREADS_ENV} threads, which is {v:?}: give a whole number, 1 or more"
+                )
+            });
+    }
+    std::thread::available_parallelism()
+        .unwrap_or_else(|err| {
+            panic!(
+                "a plan of concurrent inputs runs as many archives at once as --test-threads gives, or, without it, {THREADS_ENV}, or, without that, as many as std::thread::available_parallelism counts, which failed: {err}. Give --test-threads or {THREADS_ENV}"
+            )
+        })
+        .get()
+}
+
 impl<S: Sync + 'static> Session<S> {
     /// The session of a plan, whose root's state so far is `root`, and its
     /// tests for libtest-mimic. The harness runs a test the selection
     /// selects, every node above one, a node with no test below it that
     /// the selection selects as it would a test of the node's path, and
     /// the run's root. A plan of concurrent inputs runs as many archives at
-    /// once as `threads`, the harness's `--test-threads`, gives, or, without
-    /// it, as many as [`std::thread::available_parallelism`] counts. A
-    /// listing runs no archive, so it counts no threads.
+    /// once as [`archive_threads`] counts, from `threads`, the harness's
+    /// `--test-threads`. A listing runs no archive, so it counts no threads.
     fn new(
         plan: Plan<S>,
         root: NodeState,
@@ -790,19 +826,7 @@ impl<S: Sync + 'static> Session<S> {
             }
         }
         let at_once = (concurrent && !quiet).then(|| {
-            let threads = threads.unwrap_or_else(|| {
-                std::thread::available_parallelism()
-                    .unwrap_or_else(|err| {
-                        panic!(
-                            "a plan of concurrent inputs runs as many archives at once as --test-threads gives, or, without it, as many as std::thread::available_parallelism counts, which failed: {err}. Give --test-threads"
-                        )
-                    })
-                    .get()
-            });
-            assert!(
-                threads > 0,
-                "a plan of concurrent inputs runs its archives on --test-threads threads, and 0 runs none: give 1 or more"
-            );
+            let threads = archive_threads(threads);
             let mut groups: Vec<Group> = Vec::new();
             let mut group = vec![None; entries.len()];
             for (a, seg) in archives.iter().enumerate() {
@@ -2125,18 +2149,106 @@ mod tests {
         }
     }
 
-    /// Without `--test-threads`, as many archives run at once as
-    /// [`std::thread::available_parallelism`] counts: that many archives'
-    /// cases meet, and of one more archive than that, no more run at once.
+    /// Marks a process [`threads_child`] runs this test binary in, and
+    /// gives [`the_threads_plan`] what to run: the count of archives that
+    /// run at once, then the harness's arguments, each after a space.
+    const THREADS_CHILD: &str = "HYPERCASE_HARNESS_THREADS";
+
+    /// Runs [`meeting`] and [`counting`] in a process [`threads_child`]
+    /// runs, as [`THREADS_CHILD`] asks: `n` archives' cases meet, and of
+    /// `n + 1` archives, no more than `n` run at once. Anywhere else, it
+    /// does nothing.
+    #[test]
+    fn the_threads_plan() {
+        let Some(how) = std::env::var_os(THREADS_CHILD) else {
+            return;
+        };
+        let how = how.into_string().expect("a UTF-8 run");
+        let mut words = how.split(' ');
+        let n: usize = words
+            .next()
+            .and_then(|w| w.parse().ok())
+            .expect("a count of archives");
+        let args: Vec<&str> = words.collect();
+        let ran = execute_with(&args, meeting(n, true, Duration::from_secs(60)));
+        assert_eq!(ran.code, 0, "{}", ran.output);
+        let ran = execute_with(&args, counting(n + 1, n));
+        assert_eq!(ran.code, 0, "{:?}", ran.records);
+    }
+
+    /// Runs [`the_threads_plan`] in a process of this test binary, as
+    /// `how` asks, with [`THREADS_ENV`] set to `env`, or unset: whether it
+    /// passed, and what it printed. The process's own harness has
+    /// `--test-threads`, so it doesn't read [`THREADS_ENV`].
+    fn threads_child(how: &str, env: Option<&str>) -> (bool, String) {
+        let test = format!(
+            "{}::the_threads_plan",
+            module_path!().split_once("::").expect("a crate's module").1
+        );
+        let mut cmd = std::process::Command::new(std::env::current_exe().expect("the test binary"));
+        cmd.args([test.as_str(), "--exact", "--test-threads=1", "--nocapture"])
+            .env(THREADS_CHILD, how)
+            .env_remove(THREADS_ENV)
+            .stdin(std::process::Stdio::null());
+        if let Some(v) = env {
+            cmd.env(THREADS_ENV, v);
+        }
+        let out = cmd.output().expect("run the test binary");
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(text.contains("running 1 test"), "{text}");
+        (out.status.success(), text)
+    }
+
+    /// The machine's parallelism, as [`std::thread::available_parallelism`]
+    /// counts it.
+    fn parallelism() -> usize {
+        std::thread::available_parallelism()
+            .expect("the machine's parallelism")
+            .get()
+    }
+
+    /// Without `--test-threads` or [`THREADS_ENV`], as many archives run at
+    /// once as [`std::thread::available_parallelism`] counts.
     #[test]
     fn concurrent_inputs_run_on_the_machines_parallelism() {
-        let n = std::thread::available_parallelism()
-            .expect("the machine's parallelism")
-            .get();
-        let ran = execute_with(&[], meeting(n, true, Duration::from_secs(60)));
-        assert_eq!(ran.code, 0, "{}", ran.output);
-        let ran = execute_with(&[], counting(n + 1, n));
-        assert_eq!(ran.code, 0, "{:?}", ran.records);
+        let (passed, text) = threads_child(&parallelism().to_string(), None);
+        assert!(passed, "{text}");
+    }
+
+    /// Without `--test-threads`, as many archives run at once as
+    /// [`THREADS_ENV`] gives: here, one more than the machine's
+    /// parallelism, so that they meet shows the count is the environment's.
+    #[test]
+    fn concurrent_inputs_run_on_the_environments_threads() {
+        let n = (parallelism() + 1).to_string();
+        let (passed, text) = threads_child(&n, Some(&n));
+        assert!(passed, "{text}");
+    }
+
+    /// `--test-threads` counts before [`THREADS_ENV`], which the run then
+    /// doesn't read, so a value it would refuse makes no difference.
+    #[test]
+    fn the_flag_counts_before_the_environment() {
+        let (passed, text) = threads_child("2 --test-threads 2", Some("two"));
+        assert!(passed, "{text}");
+    }
+
+    /// A plan of concurrent inputs refuses a [`THREADS_ENV`] that gives no
+    /// whole number of 1 or more, as it does `--test-threads 0`.
+    #[test]
+    fn concurrent_inputs_refuse_an_environment_without_threads() {
+        for v in ["0", "two", ""] {
+            let (passed, text) = threads_child("1", Some(v));
+            assert!(!passed, "{v:?}: {text}");
+            let want = format!(
+                "a plan of concurrent inputs runs its archives on RUST_TEST_THREADS threads, which is {v:?}: give a whole number, 1 or more"
+            );
+            assert!(text.contains(&want), "{want:?} not in:\n{text}");
+        }
     }
 
     /// An archive hypercase can't start a thread for runs none of its
@@ -2200,9 +2312,11 @@ mod tests {
 
     /// A listing runs no archive, so a plan of concurrent inputs counts no
     /// threads to list its tests: it lists them under `--test-threads 0`,
-    /// which a run refuses.
+    /// and under a [`THREADS_ENV`] of 0, which a run refuses.
     #[test]
     fn a_listing_counts_no_threads() {
+        let (passed, text) = threads_child("1 --list", Some("0"));
+        assert!(passed, "{text}");
         let ran = execute_with(
             &["--list", "--test-threads", "0"],
             meeting(2, true, Duration::from_secs(60)),
