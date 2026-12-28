@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/chromedp/cdproto/input"
+	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 	"github.com/sdboyer/hypercase/archive"
@@ -4872,6 +4873,55 @@ func TestPerturbationRowPaths(t *testing.T) {
 	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#case .compass .go')].map(b => b.dataset.go || 'none')`),
 		[]string{"sheet/prices#" + goTest("evaluate"), loopedRust + "#" + rustTest("parse"), loopedRust + "#" + rustTest("evaluate"), "sheet/twice#" + goTest("evaluate")}; !slices.Equal(got, want) {
 		t.Errorf("the compass of evaluate/go's case of looped/go opens %q, up, before, after and below, want %q", got, want)
+	}
+}
+
+// TestRowPartsOrder: the parts of a row of an input's variants, each a
+// language's variant at the head or only at the base, are in a total
+// order: the page's comparator gives a part against itself 0, and two
+// parts opposite signs each way round, so their order depends on no
+// engine. The test watches every sort of an array of parts the page
+// does, as the page draws a perturbation's row in which the head has Go's
+// variant and only the base Rust's.
+func TestRowPartsOrder(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("both languages' looped")
+	h := langsToy(t)
+	withoutPerturbations(t, h, rust)
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	if _, err := chromedp.Call(ctx, cdppage.AddScriptToEvaluateOnNewDocument, cdppage.AddScriptToEvaluateOnNewDocumentParams{Source: `(() => {
+			const sort = Array.prototype.sort, name = p => (p.lang || 'no language') + (p.gone ? ', only before' : '');
+			window.partSorts = { parts: 0, gone: 0, wrong: [] };
+			Array.prototype.sort = function (f) {
+				if (f && this.length && this.every(p => p && typeof p === 'object' && 'lang' in p && ('v' in p || 'gone' in p))) {
+					for (const a of this) {
+						window.partSorts.parts++;
+						if (a.gone) window.partSorts.gone++;
+						if (f(a, a) !== 0) window.partSorts.wrong.push(name(a) + ' against itself gives ' + f(a, a));
+						for (const b of this) if (a !== b && Math.sign(f(a, b)) !== -Math.sign(f(b, a))) window.partSorts.wrong.push(name(a) + ' against ' + name(b) + ' gives ' + f(a, b) + ', and the other way round ' + f(b, a));
+					}
+				}
+				return sort.call(this, f);
+			};
+		})()`}); err != nil {
+		t.Fatal(err)
+	}
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsPrices}}))
+	type sorts struct {
+		Parts int      `json:"parts"`
+		Gone  int      `json:"gone"`
+		Wrong []string `json:"wrong"`
+	}
+	got := eval[sorts](t, ctx, `window.partSorts`)
+	if got.Parts == 0 || got.Gone == 0 {
+		t.Fatalf("the page sorted %d parts of rows, %d only the base has; the test needs both", got.Parts, got.Gone)
+	}
+	if len(got.Wrong) > 0 {
+		t.Errorf("the page orders a row's parts by a comparator that isn't total: %q", slices.Compact(slices.Sorted(slices.Values(got.Wrong))))
 	}
 }
 

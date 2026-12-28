@@ -346,7 +346,8 @@
   // by their keys, in the order of each row's first variant, the head's
   // first: each row its key and its parts, each part a variant, its index
   // in vs or, only the base having it, the base's variant, with its
-  // language, a perturbation's, in the order of their languages.
+  // language, a perturbation's, in the order of their languages, the
+  // head's before the base's, then of their inputs.
   const rowKey = v => v.kind === 'base' ? 'base' : v.kind === 'perturbation' ? `perturbation/${v.name}` : `variant/${v.name}`;
   function rowsOf(vs, gvs) {
     const rows = new Map();
@@ -357,7 +358,8 @@
     };
     vs.forEach((v, vi) => add(v, { v: vi }));
     for (const gv of gvs) add(gv, { gone: gv });
-    for (const r of rows.values()) r.parts.sort((a, b) => (a.lang || '') < (b.lang || '') ? -1 : 1);
+    const cmp = (x, y) => x < y ? -1 : x > y ? 1 : 0, input = p => p.gone ? p.gone.input : vs[p.v].input;
+    for (const r of rows.values()) r.parts.sort((a, b) => cmp(a.lang || '', b.lang || '') || !!a.gone - !!b.gone || cmp(input(a), input(b)));
     return rows;
   }
   // partVariant is the variant of a part of row r; partLangs are the
