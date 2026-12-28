@@ -40,7 +40,7 @@ A `decl.Project` adds hooks: `Codes` (error codes, which feed a coverage
 check), `Positions` (where in the input an error points), `RenderError` and
 `IssueLinks`.
 
-Two behaviors surprise people converting existing code:
+Three behaviors surprise people converting existing code:
 
 - `hypercase.T` owns a case's outcome. `T.Run` and `T.Parallel` panic, and
   `Skip` fails the case. Existing harness code that runs subtests can't run
@@ -48,6 +48,12 @@ Two behaviors surprise people converting existing code:
 - Every registered thing needs a description, and names are lowercase
   kebab-case words. Imported inputs with other naming schemes need a
   reversible name map.
+- An archive can't hold a file that doesn't end in a newline
+  (hypercase#275), and a checkout may rewrite line endings unless the
+  project's `.gitattributes` says `*.txtar -text`. Count, in the corpus you
+  will import and in its expectation files, the files with no final newline,
+  with carriage returns and with invalid UTF-8, before you design the
+  import.
 
 ## Trace relations with analyzers
 
@@ -126,6 +132,12 @@ each stage for both:
 - **What it really reads.** A stage that looks self-contained often reads
   configuration, or results of a later step, that the conceptual order
   places after it.
+- **What the entry point hands back.** The system's own entry point (a
+  command line, a public API) may not expose a stage's product at all: a
+  compiler's command line, say, that hands its program to test hooks only
+  on its incremental path. Then a converter has to assemble the stage as the
+  entry point does, and a test of the entry point itself checks that the
+  two agree.
 
 Mark the convergence points: types that two or more input types reach.
 Input types that converge belong to one connected matrix, where every test
@@ -145,10 +157,27 @@ or more input types converge on it.
   language that runs its downstream tests, so it suits real domain
   functions that every implementation has.
 
-A stage that runs inside a later one (A4) is no converter: its dump becomes a
-test over the later stage's product. The dump still localizes a failure
-across implementations: where they agree on the early stage's dump and
-differ on a later output, the difference started after it.
+A stage that runs inside a later one (A4) has no product to hand on, and
+there are two ways to test it; build both where you can:
+
+- **A dump test over the later stage's product**, which sees the early
+  stage's result as the system really produced it, but after later stages
+  have changed it (a binder or checker setting flags on syntax nodes).
+- **A converter that rebuilds the early stage's inputs** outside the later
+  one, as standalone debugging tools often do, which isolates the early
+  stage. Its rebuilt inputs can be wrong; the dump test over the later
+  product is what shows it.
+
+Read failures as a signature, not a chain: which tests fail together tells
+the stage. A fault in the early stage fails its converter and most tests
+after it; a fault in a late stage fails only the tests of its own outputs,
+with every dump agreeing. hypercase lists the failing cases alike, so write
+the signatures down for the people who read the failures.
+
+Check every dump for values from process-wide state: counters, ids,
+addresses, timings. A dump that prints one depends on what the process ran
+before, which no single implementation's run notices (hypercase#279).
+Normalize such values in the dump.
 
 ### A6. Tests
 
@@ -160,17 +189,25 @@ know.
 
 For each test, find what the code it calls needs from the test framework
 (subtests, `Skip`, `Fatal`, the context), from the call graph. In Go, code
-that takes a `*testing.T` can't run inside a case, whatever wrapper you
-write: the `testing` package makes a `*testing.T` only inside its own
-runner. Note each such entry point; it needs a hypercase change, not a
-workaround.
+that takes a `*testing.T` can't run inside an ordinary case, whatever wrapper
+you write: the `testing` package makes a `*testing.T` only inside its own
+runner. A package that registers `hypercase.ChildProcess()` runs its cases in
+a child process, where `T.Testing(f)` gives f a `*testing.T` of its own,
+subtests and `t.Parallel` included (hypercase#270; on a branch when this was
+written: check that it has landed).
 
 Find, too, how the existing harness hands back its outputs. A harness that
 only compares inside a helper (write a file where it differs from the
 expectation, fail the test) returns nothing a hypercase test can commit.
 Work out whether its outputs can be recovered without changing it, for
 example because the helper's expectation is the output wherever it writes
-no file.
+no file: then each output is the written file if there is one, else the
+expectation.
+
+Check, too, whether the harness can run one input. A runner that only runs
+everything its command-line filter selects can be steered by setting the
+filter around the call, but then one case runs all of an input's
+configurations, and a failure in any of them lands on that case.
 
 ### A7. Hooks
 
@@ -201,12 +238,19 @@ hypercase can express today and what it can't.
 
 Who writes what, where, by hand or by an update. What stops being hand work.
 Where the mandatory descriptions come from for inputs imported in bulk,
-without being perfunctory.
+without being perfunctory. An importer can always write provenance (where
+the input came from, at which revision, what its variants are); what an
+input is for exists only where the project already wrote it down, such as a
+header comment on the test that reads the fixture. Use those, and say which
+inputs have provenance alone.
 
 ### A11. Scale and cost
 
 Cases × outputs × languages, storage, run time, CI shape, and the effect of
-hypercase's dependencies on the project's build.
+hypercase's dependencies on the project's build. Dumps of intermediate
+stages can outweigh the outputs people read several times over; measure
+them separately. hypercase runs one input at a time (concurrent inputs are
+hypercase#263), so extrapolate the slice's run time linearly.
 
 ## Two implementations in two repositories
 
@@ -238,9 +282,14 @@ Where upstream already commits the reference's outputs, add a witness: a
 corpus check that the reference harness reproduces them byte for byte.
 
 For a Rust harness, check how hypercase's dependencies interact with the
-project's workspace: the `hypercase` crate pins `serde_json` with
-`arbitrary_precision`, and Cargo's feature unification would turn that on
-for every crate built with it (untested).
+project's workspace. The `hypercase` crate pins `serde_json` exactly, with
+`arbitrary_precision` (hypercase#276): in the project's workspace that
+downgrades its serde_json, and Cargo's feature unification turns the feature
+on for every crate in a test build. A Cargo workspace of the harness's own,
+inside the project, avoids it. Seed its lockfile from the project's, so every
+other shared dependency resolves to the project's version, and put its
+dependencies under `[dev-dependencies]` when only its test target uses
+them.
 
 ## Prove it on a thin slice
 
@@ -248,8 +297,12 @@ Before converting at scale, convert one thin slice end to end that exercises
 every decision: a few dozen inputs chosen to cover each input type,
 configuration, converter, test, cross-check, tolerance mapping and the
 cross-repository shape. Inject a fault at each stage (then revert it) and
-check that it shows first where the design says it will. Measure the slice's
+check that it shows where the design says it will. Measure the slice's
 run time and storage and extrapolate to the full corpus.
+
+Read each run's exit status, not its summary line: a Rust run can print
+`test result: ok` and still fail on a corpus check that runs after its
+cases (hypercase#278).
 
 ## What to hand back
 
@@ -265,18 +318,12 @@ run time and storage and extrapolate to the full corpus.
 
 Each of these shaped the method and none is settled yet:
 
-- Dump tests over a shared product localize a failure across
-  implementations as well as a chain of converters would (untested).
-- A stage that runs inside a later one can still get a converter, by
-  rebuilding its inputs outside the later stage (as standalone debugging
-  tools often do). Comparing that converter's dump with the dump test over
-  the later product would show where the rebuilt inputs are wrong
-  (untested).
 - Input types converging at a shared stage lose nothing by sharing its
-  tests (untested).
+  tests: one slice showed it for two input types and two dump tests, not in
+  general.
 - An input whose every run is configured (each configuration a variant) has
-  no meaningful unconfigured base; hypercase has no semantics for that base
-  yet.
+  no meaningful unconfigured base, and hypercase has no semantics for that
+  base yet (hypercase#277).
 - Differences by design need a marker on the cross-language comparison
   (hypercase#257).
 - Execution axes (thread counts, alternate modes, alternate builds) are
