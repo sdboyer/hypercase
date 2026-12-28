@@ -164,6 +164,10 @@ pub struct TodoCase {
     /// The variant's name, from whichever revision has it, the head first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
+    /// The variant's language, a perturbation's, from whichever revision
+    /// has it, the head first.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lang: String,
     /// Its test, or empty for a missing variant, a variant a gap marks, and
     /// a change of a perturbation that made no variant at either revision,
     /// whose `tests` are the tests whose hypercases it changed in with its
@@ -465,6 +469,7 @@ impl<'m> Todoer<'m> {
             case_id: v.case_id.clone(),
             kind: v.kind.clone(),
             variant: v.name.clone(),
+            lang: v.lang.clone(),
             test: test.to_owned(),
             standing: mb.standing.clone(),
             ..TodoCase::default()
@@ -493,6 +498,7 @@ impl<'m> Todoer<'m> {
             case_id: mc.case_id.clone(),
             kind: mc.kind.clone(),
             variant: mc.name.clone(),
+            lang: mc.lang.clone(),
             test: hc.test.clone(),
             standing: mc.to.clone(),
             // A page opens a change whether the head has its case or only

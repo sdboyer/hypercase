@@ -9,9 +9,10 @@ use super::super::hypercase::hypercase_test::{
 use super::super::{
     Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
-    Model, Output, Package, Path, Range, Removed, Row, RowOrder, STAGE_CONVERTER, STAGE_TEST,
-    SUITE, Section, Segment, Source, Stage, StageDiff, Test, TestGroupOrder, TestLang,
-    TestLangOrder, TestOrder, Text, Type, compare, new_line_diff, new_matrix, plain_text,
+    Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row, RowOrder,
+    STAGE_CONVERTER, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
+    TestGroupOrder, TestLang, TestLangOrder, TestOrder, Text, Type, compare, new_line_diff,
+    new_matrix, plain_text,
 };
 use crate::archive::TestId;
 use crate::toolchain::LANG;
@@ -1354,6 +1355,74 @@ fn test_navigate() {
             n,
             Some(strs(&["", "", "", ""])),
             "given changes where nothing changed, {address}'s neighbours, want none"
+        );
+    }
+}
+
+/// Go: TestNavigateLanguages. A perturbation's variants of every language
+/// are one row, as a page draws them, so before and after a case of one
+/// language's variant is the case of another language's variant beside it,
+/// as on the base's row. Here y's perturbation p made a variant in Go,
+/// which a and c have cases of, and one in Rust, which Rust's b has a case
+/// of, and the matrix orders Rust's b between Go's b and c.
+#[test]
+fn test_navigate_languages() {
+    let mut m = grid();
+    let rb = TestId::new("b", LANG.rust);
+    m.tests.push(Test {
+        name: rb.to_string(),
+        id: rb.clone(),
+        ..m.tests[1].clone()
+    });
+    m.corpora[0].tests.push(rb.to_string());
+    let variant = |lang: &str, cases: Vec<Case>| {
+        row(
+            &format!("sheet/y/perturbation/p/{lang}"),
+            "testdata/sheet/y.txtar",
+            &format!("perturbation/p/{lang}/"),
+            PERTURBATION_VARIANT,
+            "p",
+            cases,
+        )
+    };
+    let rust_b = Case {
+        test: rb.to_string(),
+        test_id: rb.clone(),
+        ..grid_case("b")
+    };
+    m.corpora[0].rows.extend([
+        variant("go", vec![grid_case("a"), grid_case("c")]),
+        variant("rust", vec![rust_b]),
+    ]);
+    let got = neighbours(m);
+    for (address, want) in [
+        (
+            "sheet/y/perturbation/p/go#a/go",
+            [
+                "sheet/x/variant/v#a/go",
+                "",
+                "",
+                "sheet/y/perturbation/p/rust#b/rust",
+            ],
+        ),
+        (
+            "sheet/y/perturbation/p/rust#b/rust",
+            [
+                "",
+                "",
+                "sheet/y/perturbation/p/go#a/go",
+                "sheet/y/perturbation/p/go#c/go",
+            ],
+        ),
+        (
+            "sheet/y/perturbation/p/go#c/go",
+            ["sheet/y#c/go", "", "sheet/y/perturbation/p/rust#b/rust", ""],
+        ),
+    ] {
+        assert_eq!(
+            got.get(address),
+            Some(&Some(strs(&want))),
+            "{address}'s neighbours"
         );
     }
 }

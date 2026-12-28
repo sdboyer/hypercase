@@ -145,10 +145,10 @@
     return [own.length ? `${fw('a gap marks the case under')} ${own.map(name).join(', ')}` : '', byVariant.length ? `${fw('a gap marks the variant of the case under')} ${byVariant.map(name).join(', ')}` : ''].filter(Boolean).join(' ');
   };
   // crossCheckStanding is a cross-check's standing over rows, of the cases of
-  // the tests ts: a variant's row gives its variant, and an input's row every
-  // variant of the input. Over one variant, it is the variant's own. Over more,
-  // it is theirs together, which differs where one differs, is unpaired where
-  // one is and none differs, and otherwise agrees. An input a gap exempts
+  // the tests ts: a row of variants gives its variants, and an input's row
+  // every variant of the input. Over one variant, it is the variant's own. Over
+  // more, it is theirs together, which differs where one differs, is unpaired
+  // where one is and none differs, and otherwise agrees. An input a gap exempts
   // counts for none, as does a case a gap marks. It is null where the
   // cross-check covers none of them, or exempts each it covers. partners are
   // the inputs of the relations' other cases that it compares, those of a
@@ -156,7 +156,7 @@
   // gives.
   function crossCheckStanding(rs, ci, ts) {
     const at = crossCheckAt[ci], cl = CROSS[ci];
-    const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
+    const ins = new Set(rs.flatMap(rowInputs));
     const got = [...new Set(ts.flatMap(t => [...ins].map(i => at.get(tkey(t, i))).filter(x => x && x.standing !== 'exempt' && !x.marked.includes(t))))];
     if (!got.length) return null;
     const n = st => got.filter(x => x.standing === st).length;
@@ -300,12 +300,6 @@
     for (const io of ro.inputs) if (io.gone) cs.add(goneInputs.get(io.archive).corpus);
     if (cs.size > 1) for (const io of ro.inputs) manyCorpora.add(io.archive);
   }
-  // goneOf returns the variants of an input only the base has that
-  // changed, in the model's order, which its row expands into first.
-  function goneOf(archive) {
-    const gi = goneInputs.get(archive), io = inputOrder.get(archive);
-    return gi && io ? io.variants.map(c => gi.variants.find(v => v.input === c)).filter(Boolean) : [];
-  }
   // The kinds of a change, each drawn as a glyph readable without its
   // word, which its title and the legend give, shaded as a diff shades: a
   // variant that appeared as added, one that disappeared as removed, and
@@ -345,7 +339,51 @@
     if (t && t.types.length > 1) return t.types.map(lt => `${nm(lt.spelling)} ${fw(lt.lang)}`).join(' ');
     return nm(shortType(id));
   };
-  const alignKey = v => v.kind === 'base' ? 'base' : v.id;
+  // A row of an input's variants is the base's, a hand-written variant's,
+  // or a perturbation's, which has its variants of every language: rowKey
+  // is a variant's row's key, which align names a row by. rowsOf groups an
+  // input's variants, vs, and its variants only the base has, gvs, in rows,
+  // by their keys, in the order of each row's first variant, the head's
+  // first: each row its key and its parts, each part a variant, its index
+  // in vs or, only the base having it, the base's variant, with its
+  // language, a perturbation's, in the order of their languages.
+  const rowKey = v => v.kind === 'base' ? 'base' : v.kind === 'perturbation' ? `perturbation/${v.name}` : `variant/${v.name}`;
+  function rowsOf(vs, gvs) {
+    const rows = new Map();
+    const add = (v, p) => {
+      const k = rowKey(v);
+      if (!rows.has(k)) rows.set(k, { rk: k, parts: [] });
+      rows.get(k).parts.push({ lang: v.kind === 'perturbation' ? v.lang : null, ...p });
+    };
+    vs.forEach((v, vi) => add(v, { v: vi }));
+    for (const gv of gvs) add(gv, { gone: gv });
+    for (const r of rows.values()) r.parts.sort((a, b) => (a.lang || '') < (b.lang || '') ? -1 : 1);
+    return rows;
+  }
+  // partVariant is the variant of a part of row r; partLangs are the
+  // languages of a row's parts, a perturbation's, whose tests alone run on
+  // its variants, none for any other row; rowInputs are the variants the
+  // head has of a row of an input's variants, every variant of an input's
+  // row, and none of any other, by Variant.input; and rowMade reports
+  // whether some variant the head has of a row exists.
+  const partVariant = (r, p) => p.gone || r.input.variants[p.v];
+  const partLangs = r => r.parts ? r.parts.map(p => p.lang).filter(Boolean) : [];
+  const rowInputs = r => r.kind === 'variant' ? r.parts.filter(p => !p.gone).map(p => r.input.variants[p.v].input) : r.kind === 'input' ? r.input.variants.map(v => v.input) : [];
+  const rowMade = r => r.parts.some(p => !p.gone && made(r.input.variants[p.v]));
+  // rowLabel names a row's variants: a perturbation's of more than one
+  // language by its kind and its name alone, and any other row's one
+  // variant as variantLabel does.
+  const rowLabel = r => r.parts.length > 1 ? `${KIND_SHORT.perturbation} ${partVariant(r, r.parts[0]).name}` : variantLabel(partVariant(r, r.parts[0]));
+  // laneRow is the row a lane's entry is of, in row r: in a row of a
+  // perturbation's variants of more than one language, its variant's of
+  // the lane's language, a row only the base has where only the base has
+  // that variant; r itself otherwise.
+  function laneRow(r, lang) {
+    if (!r.parts || r.parts.length < 2) return r;
+    const p = r.parts.find(x => x.lang === lang);
+    if (!p) return r;
+    return p.gone ? { ...r, kind: 'gone', gone: p.gone, v: undefined } : { ...r, v: p.v };
+  }
   // made reports whether a variant exists: not a perturbation that
   // declined the base, whose variant is missing, or that has no variant
   // and no recorded decline.
@@ -503,23 +541,29 @@
     return `<span class="toggle">${options.map(([v, label, title]) =>
       `<button class="${v === value ? 'on' : ''}" data-set="${esc(name)}" data-v="${esc(v)}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`).join('')}</span>`;
   }
-  // alignOptions are the variants align can show, with how many inputs
-  // have each and how; under the changes view, the variants only the base
-  // has among them, those of its inputs only it has included.
+  // alignOptions are the rows of variants align can show, with how many
+  // inputs have each and how: an input made a row's variant where it made
+  // one of its languages' variants, and otherwise declined, is missing it or
+  // has no variant, by the first of those its languages' variants are;
+  // under the changes view, the inputs that have a row only at the base,
+  // those only the base has included. Each is named as its rows are, a
+  // perturbation's of more than one language by its name alone.
   function alignOptions() {
     const opts = new Map();
-    const opt = v => {
-      const k = alignKey(v);
-      if (!opts.has(k)) opts.set(k, { k, v, made: 0, declined: 0, missing: 0, unrecorded: 0, gone: 0 });
-      return opts.get(k);
+    const opt = r => {
+      if (!opts.has(r.rk)) opts.set(r.rk, { k: r.rk, v: null, langs: new Set(), made: 0, declined: 0, missing: 0, unrecorded: 0, gone: 0 });
+      const o = opts.get(r.rk);
+      for (const p of r.parts) { o.v = o.v || p.gone || p.vv; if (p.lang) o.langs.add(p.lang); }
+      return o;
     };
-    for (const g of X.rows) for (const i of g.inputs) for (const v of i.variants) {
-      const o = opt(v);
-      if (v.declined) o.declined++; else if (v.missing) o.missing++; else if (v.unrecorded) o.unrecorded++; else o.made++;
+    for (const g of X.rows) for (const i of g.inputs) for (const r of rowsOf(i.variants, []).values()) {
+      const vs = r.parts.map(p => i.variants[p.v]), o = opt({ ...r, parts: r.parts.map(p => ({ ...p, vv: i.variants[p.v] })) });
+      if (vs.some(made)) o.made++; else if (vs.some(v => v.declined)) o.declined++; else if (vs.some(v => v.missing)) o.missing++; else o.unrecorded++;
     }
-    if (C) for (const gv of [...C.gone, ...C.inputs.flatMap(gi => gi.variants)]) opt(gv).gone++;
+    if (C) for (const [archive, gvs] of [...gone, ...C.inputs.map(gi => [gi.archive, gi.variants])]) for (const r of rowsOf([], gvs).values()) opt(r).gone++;
     const order = { base: 0, variant: 1, perturbation: 2 };
-    return [...opts.values()].sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
+    return [...opts.values()].map(o => ({ ...o, label: o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.langs.size > 1 ? o.v.name : variantName(o.v)}` }))
+      .sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
   function renderControls() {
     let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
@@ -527,7 +571,7 @@
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
-        `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${variantName(o.v)}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
+        `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.label)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
       html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
         ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
@@ -600,16 +644,27 @@
     }
     return { dtests: out, groups };
   }
-  // A row is a row group's header; an input; a variant; a path; a variant
-  // only the base has; or, in alignment, one variant of an input. Given a
+  // A row is a row group's header; an input; a row of its variants, as
+  // rowsOf groups them; a path; or, in alignment, one row of an input's
+  // variants. A row of variants is a variant's, its kind, its key, rk, its
+  // parts, and v, the index of its first part the head has; or, where only
+  // the base has each of its parts, gone, its first part's variant. Given a
   // base, the row groups and their inputs are those the model orders, the
   // inputs that changed and, where ui shows them, those that didn't; an
-  // input only the base has is a row, goneinput, and its variants, rows of
-  // variants only the base has; an input's variants are those that
-  // changed, then a row, vfold, that folds those that didn't, which follow
-  // it where uv shows them; and a last row, ifold, folds the inputs with
-  // no change, where there are any. dtests are the display tests the
-  // matrix shows.
+  // input only the base has is a row, goneinput, and its rows of variants
+  // only the base has; an input's rows of variants are those with a
+  // variant that changed, then a row, vfold, that folds those with none,
+  // which follow it where uv shows them; and a last row, ifold, folds the
+  // inputs with no change, where there are any. dtests are the display
+  // tests the matrix shows.
+  const variantRowOf = (at, r) => {
+    const h = r.parts.find(p => !p.gone);
+    return h ? { kind: 'variant', ...at, v: h.v, p: null, rk: r.rk, parts: r.parts } : { kind: 'gone', ...at, gone: r.parts[0].gone, rk: r.rk, parts: r.parts };
+  };
+  // changedRows are the keys of an input's rows of variants with a variant
+  // that changed, in the model's order of their first such variant: vs and
+  // gvs are its variants and those only the base has.
+  const changedRows = (io, vs, gvs) => [...new Set(io.variants.map(c => vs.find(v => v.input === c) || gvs.find(v => v.input === c)).filter(Boolean).map(rowKey))];
   function displayRows(dtests) {
     const out = [];
     const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || S.ui) }))
@@ -625,28 +680,26 @@
           const gin = goneInputs.get(io.archive);
           const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, address: gin.address, variants: gin.variants };
           const vOpen = expandable('v', io.archive) && S.vo.has(io.archive);
+          const all = rowsOf([], gin.variants), at = { g: gi, input, gi: gin };
           if (S.mode === 'align') {
-            const gv = gin.variants.find(x => alignKey(x) === S.align);
-            if (gv) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv, aligned: true });
+            if (all.has(S.align)) out.push({ ...variantRowOf(at, all.get(S.align)), aligned: true });
             continue;
           }
           out.push({ kind: 'goneinput', g: gi, input, gi: gin, v: null, p: null, vOpen });
           if (!vOpen) continue;
-          for (const gv of goneOf(io.archive)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
+          const ks = changedRows(io, [], gin.variants);
+          for (const k of ks) out.push(variantRowOf(at, all.get(k)));
           if (io.unchanged || io.unreached) {
             out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
-            if (S.uv.has(io.archive)) for (const gv of gin.variants) if (!io.variants.includes(gv.input)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
+            if (S.uv.has(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
           }
           continue;
         }
         const input = inputs.get(io.archive).input;
+        const gvs = C ? gone.get(input.archive) || [] : [];
+        const all = rowsOf(input.variants, gvs), at = { g: gi, input };
         if (S.mode === 'align') {
-          const vi = input.variants.findIndex(v => alignKey(v) === S.align);
-          if (vi >= 0) out.push({ kind: 'variant', g: gi, input, v: vi, p: null, aligned: true });
-          else if (C) {
-            const gv = (gone.get(input.archive) || []).find(x => alignKey(x) === S.align);
-            if (gv) out.push({ kind: 'gone', g: gi, input, gone: gv, aligned: true });
-          }
+          if (all.has(S.align)) out.push({ ...variantRowOf(at, all.get(S.align)), aligned: true });
           continue;
         }
         // An input's rows are those some hypercase of it opens: its paths
@@ -659,25 +712,20 @@
         out.push({ kind: 'input', g: gi, input, v: null, p: null, vOpen, pOnly });
         if (pOnly) for (let p = 0; p < np; p++) out.push({ kind: 'path', g: gi, input, v: null, p, np });
         if (!vOpen) continue;
-        const variantRow = (v, vi) => {
-          out.push({ kind: 'variant', g: gi, input, v: vi, p: null, paths: pUnder && made(v) });
-          if (pUnder && made(v)) for (let p = 0; p < np; p++) out.push({ kind: 'path', g: gi, input, v: vi, p, np });
+        // A row of variants has paths under it where some variant the head
+        // has of it exists.
+        const variantRow = r => {
+          const row = variantRowOf(at, r);
+          row.paths = pUnder && row.kind === 'variant' && rowMade(row);
+          out.push(row);
+          if (row.paths) for (let p = 0; p < np; p++) out.push({ kind: 'path', g: gi, input, v: row.v, p, np, rk: row.rk, parts: row.parts });
         };
-        if (!C) { input.variants.forEach(variantRow); continue; }
-        for (const c of io.variants) {
-          const vi = input.variants.findIndex(v => v.input === c);
-          if (vi >= 0) variantRow(input.variants[vi], vi);
-          else {
-            const gv = (gone.get(input.archive) || []).find(x => x.input === c);
-            if (gv) out.push({ kind: 'gone', g: gi, input, gone: gv });
-          }
-        }
+        if (!C) { for (const r of all.values()) variantRow(r); continue; }
+        const ks = changedRows(io, input.variants, gvs);
+        for (const k of ks) variantRow(all.get(k));
         if (io.unchanged || io.unreached) {
           out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
-          if (S.uv.has(input.archive)) {
-            input.variants.forEach((v, vi) => { if (!io.variants.includes(v.input)) variantRow(v, vi); });
-            for (const gv of gone.get(input.archive) || []) if (!io.variants.includes(gv.input)) out.push({ kind: 'gone', g: gi, input, gone: gv });
-          }
+          if (S.uv.has(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
         }
       }
     }
@@ -692,15 +740,10 @@
   // display test, ld, is the display test with the lane's test, language
   // and name: the test of the matrix's.
   const laneDtest = (d, lane) => ({ ...d, test: lane.test, name: d.name, lang: lane.lang, gone: !!d.gone || !!lane.gone });
-  // ownLang is the language whose tests alone run on a row's variant: a
-  // perturbation's variant's, which the perturbation of that language
-  // makes. It is null for any other row. lanesAt are a display test's
-  // lanes that run on a row's variant.
-  function ownLang(row) {
-    const v = row.kind === 'gone' ? row.gone : row.v !== null && row.v !== undefined ? row.input.variants[row.v] : null;
-    return v && v.kind === 'perturbation' ? v.lang : null;
-  }
-  const lanesAt = (row, dtest) => { const own = ownLang(row); return dtest.lanes.filter(l => !own || l.lang === own); };
+  // lanesAt are a display test's lanes that run on a row's variants: in a
+  // row of a perturbation's variants, those of their languages, each of
+  // which runs on the variant the perturbation of its language makes.
+  const lanesAt = (row, dtest) => { const ls = partLangs(row); return dtest.lanes.filter(l => !ls.length || ls.includes(l.lang)); };
   // What has no change shows as one entry along its row.
   const blankKey = row => ['blank', row.input.archive, row.kind, row.v, row.p, row.gone && row.gone.input].join('\u0000');
   // goneEntry returns what a lane shows in a row of an input only the base
@@ -747,7 +790,7 @@
     // base has, each lane shows its change.
     const side = (d, lane, f) => { const ld = laneDtest(d, lane); return { lane, ld, c: f(ld) }; };
     if (row.gi || dtest.gone) {
-      const sides = lanesAt(row, dtest).map(lane => side(dtest, lane, ld => goneEntry(row, ld))).filter(x => x.c.kind !== 'blank');
+      const sides = lanesAt(row, dtest).map(lane => side(dtest, lane, ld => { const lr = laneRow(row, ld.lang); return Object.assign(goneEntry(lr, ld), { lr }); })).filter(x => x.c.kind !== 'blank');
       return flat(sides.length ? combine(row, dtest, row, sides) : { kind: 'blank', key: blankKey(row) });
     }
     const input = row.input;
@@ -759,27 +802,28 @@
         if (!ax.p || ax.v) r = inputRow;
       } else if (r.kind === 'variant' || r.kind === 'gone' || r.kind === 'path' || r.kind === 'vfold') {
         if (!ax.v) { r = inputRow; away = ax.p && pathExtent(row.g) > 0; }
-        else if (r.kind === 'path' && !ax.p) r = { kind: 'variant', g: r.g, input, v: r.v, p: null };
+        else if (r.kind === 'path' && !ax.p) r = { kind: 'variant', g: r.g, input, v: r.v, p: null, rk: r.rk, parts: r.parts };
       }
     }
     const k = (dtest.total || dtest.tv !== null) && !ax.t ? { ...dtest, tv: null, total: false } : dtest;
     // A lane only the base has shows its change, where the head has the
     // test in another language, in the row it folds into, as the test's
-    // other lanes do.
+    // other lanes do. Each lane's entry is of its row, lr, laneRow's.
     const laneEntry = ld => {
-      const c = ld.gone ? goneEntry(r, ld) : entryAt(r, ld);
+      const lr = laneRow(r, ld.lang);
+      const c = Object.assign(ld.gone ? goneEntry(lr, ld) : entryAt(lr, ld), { lr });
       if (away && !ld.gone) {
         const np = pathExtent(row.g);
         const down = Array.from({ length: np }, (_, p) => entryAt({ kind: 'path', g: row.g, input, v: null, p, np }, ld).key);
         if (!c.key || down.some(x => x !== c.key)) return { kind: 'away', h: c.h, key: ['away', input.archive, dtest.k, k.tv, !!k.total].join('\u0000') };
       }
-      if (!c.key) c.key = ['fold', input.archive, dtest.k, r.kind, r.v, r.p, r.gone && r.gone.input, k.tv, !!k.total].join('\u0000');
+      if (!c.key) c.key = ['fold', input.archive, dtest.k, lr.kind, lr.v, lr.p, lr.gone && lr.gone.input, k.tv, !!k.total].join('\u0000');
       return c;
     };
     const lanes = lanesAt(r, dtest);
-    // A perturbation's variant of a language the test has no lane in
-    // runs no case of the test. Such rows merge along and down.
-    if (!lanes.length) return flat({ kind: 'nolang', lang: ownLang(r), key: ['nolang', input.archive, r.kind === 'gone' ? r.gone.input : input.variants[r.v].input].join('\u0000') });
+    // A perturbation's variants of languages the test has no lane in run
+    // no case of the test. Such rows merge along and down.
+    if (!lanes.length) return flat({ kind: 'nolang', langs: partLangs(r), key: ['nolang', input.archive, r.rk].join('\u0000') });
     let sides = lanes.map(lane => side(k, lane, laneEntry));
     // A lane only the base has shows only where its hypercase changed.
     const changed = sides.filter(x => !(x.lane.gone && x.c.kind === 'blank'));
@@ -806,7 +850,7 @@
   // of every relation they are in.
   function langRel(rs, sides) {
     const ts = sides.map(x => x.lane.test);
-    const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
+    const ins = new Set(rs.flatMap(rowInputs));
     const n = new Map(), out = new Map(); // a test → the relations it is in, and those that leave it out
     let apart = false;
     for (const ci of new Set(ts.flatMap(t => crossChecksOf.get(t) || []))) {
@@ -998,7 +1042,7 @@
   function entryTitle(span, c, ld) {
     const list = (xs, one) => xs.length === 1 ? xs[0] : `${plural(xs.length, one)} (${xs.join(', ')})`;
     const ins = [...new Map(span.rows.map(r => [r.input.archive, inputLabel(r.input)])).values()];
-    const vs = [...new Set(span.rows.map(r => r.kind === 'gone' ? variantLabel(r.gone) : r.v !== null ? variantLabel(r.input.variants[r.v]) : null).filter(x => x !== null))];
+    const vs = [...new Set(span.rows.filter(r => r.rk).map(rowLabel))];
     const ranIn = b => span.langs[b].length ? ` in ${andList(span.langs[b])}` : '';
     const ts = [...new Set(span.dtests.map((dtest, b) => dtest.name + ranIn(b)))];
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
@@ -1019,7 +1063,10 @@
     const quiet = x => C ? { ...x, cls: x.cls + ' dim', body: `<span class="cb">${x.body}</span>` } : x;
     switch (c.kind) {
       case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span, ld)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
-      case 'nolang': return quiet({ cls: 'abs st-nolang', body: fw(`no ${c.lang} test`), title: title + `: only tests in ${c.lang} run on a variant a perturbation in ${c.lang} makes, and this test has none in ${c.lang}` });
+      case 'nolang': {
+        const ls = c.langs.join(' or ');
+        return quiet({ cls: 'abs st-nolang', body: fw(`no ${ls} test`), title: title + (c.langs.length === 1 ? `: only tests in ${ls} run on a variant a perturbation in ${ls} makes, and this test has none in ${ls}` : `: only tests in a perturbation’s language run on the variant it makes, and this test has none in ${ls}`) });
+      }
       case 'away': return { cls: 'away', body: '', title: title + ': its total and its paths are above' };
       case 'nottaken': {
         // Who takes the path: another test of the group, the test in
@@ -1235,13 +1282,11 @@
     }
     // rel is the relations each entry is in, by the entry's row and
     // display test, for the pointer to find, and variantRows the rows of
-    // each variant the matrix shows in a row of its own, by its input, where
+    // each variant the matrix shows in a row of variants, by its input, where
     // a relation's partners are.
     layout = { dtests, drows, grid, span, tgroups, rel: new Map(), variantRows: new Map() };
     drows.forEach((r, i) => {
-      if (r.kind !== 'variant') return;
-      const k = r.input.variants[r.v].input;
-      layout.variantRows.set(k, [...(layout.variantRows.get(k) || []), i]);
+      for (const k of r.kind === 'variant' ? rowInputs(r) : []) layout.variantRows.set(k, [...(layout.variantRows.get(k) || []), i]);
     });
 
     let html = '<table class="hx"><thead><tr>';
@@ -1309,7 +1354,7 @@
     html += '</thead><tbody>';
     // The variants whose rows show, by input, those only the base has
     // among them.
-    const shownInputs = new Set(drows.map(x => x.kind === 'variant' ? x.input.variants[x.v].input : x.kind === 'gone' ? x.gone.input : null));
+    const shownInputs = new Set(drows.flatMap(x => x.kind === 'variant' || x.kind === 'gone' ? x.parts.map(p => partVariant(x, p).input) : []));
     // An input's row and the rows open under it are one group. depth is
     // how far a row is under its input, as its header's indent has it: a
     // variant's row, or a path's under the input, 1, and a path's under a
@@ -1366,7 +1411,7 @@
     // In alignment, it counts the inputs it shows that have the variant:
     // given a base, those the model lays out in it, and their variants
     // only the base has.
-    const aligned = vs => vs.some(v => alignKey(v) === S.align);
+    const aligned = vs => vs.some(v => rowKey(v) === S.align);
     const has = io => goneInputs.has(io.archive) ? aligned(goneInputs.get(io.archive).variants) : aligned(inputs.get(io.archive).input.variants) || aligned(gone.get(io.archive) || []);
     const ins = C ? r.ins : g.inputs;
     const n = S.mode === 'align' && S.align ? `${ins.filter(has).length} ${fw('of')} ${count(ins.length, 'input')}` : count(ins.length, 'input');
@@ -1407,33 +1452,70 @@
     variant: 'no test with a change reaches the input at a revision that has the unreached ones',
   };
 
-  // pairMark is the sign of a perturbation's variant's pair, after its name in
-  // its row's header: = where the variant is the one the perturbation of its
-  // name makes in each other language, ≠ where some section differs, and ?
-  // where some language's variant isn't written. Its title names the other
-  // languages' variants, and the sections that differ, and the variants a gap
-  // marks, which the pair leaves out. A variant a gap marks, and each of a pair
-  // a gap exempts, has no sign, but the words not compared, titled with the
-  // variants the gap marks. A variant of no pair has none.
-  function pairMark(input, v) {
-    const p = v.kind === 'perturbation' ? pairOf.get(v.input) : null;
+  // rowPairMark is the sign of the pair of a row of a perturbation's
+  // variants of more than one language, after the perturbation's name in
+  // the row's header: = where its languages' variants are the same, ≠
+  // where some section differs, and ? where some language's variant isn't
+  // written. Its title names the variants, and the sections that differ,
+  // and the variants a gap marks, which the pair leaves out. A pair that
+  // gaps leave fewer than two variants to compare has no sign, but the
+  // words not compared, titled with the variants the gaps mark. A row of
+  // variants of no pair, as one only the base has, has none.
+  function rowPairMark(r) {
+    const input = r.input;
+    const h = r.parts.find(x => !x.gone && pairOf.has(input.variants[x.v].input));
+    const p = h ? pairOf.get(input.variants[h.v].input) : null;
     if (!p) return '';
     const name = i => { const o = input.variants.find(w => w.input === i); return o ? variantName(o) : i; };
     const marked = p.standing === 'exempt' ? p.detail : p.marked;
     const wrong = `${andList(marked.map(name))}, which says ${marked.length === 1 ? 'that variant is' : 'those variants are'} wrong`;
-    if (marked.includes(v.input)) return ' ' + fw('not compared', 'vp', 'a perturbation of one name makes the same variant in every language, but a gap marks it, which says it is wrong, so it isn’t compared');
-    if (p.standing === 'exempt') return ' ' + fw('not compared', 'vp', `a perturbation of one name makes the same variant in every language, but a gap marks ${wrong}, so the variants aren’t compared`);
+    const ONE = 'a perturbation of one name makes the same variant in every language';
+    if (p.standing === 'exempt') return ' ' + fw('not compared', 'vp', `${ONE}, but a gap marks ${wrong}, so the variants aren’t compared`);
     if (!LINK[p.standing]) return '';
     const unwritten = p.standing === 'unpaired' ? p.detail : p.unwritten;
-    const others = p.inputs.filter(i => i !== v.input && !marked.includes(i)), written = others.filter(i => !unwritten.includes(i)), none = others.filter(i => unwritten.includes(i));
+    const compared = p.inputs.filter(i => !marked.includes(i)), written = compared.filter(i => !unwritten.includes(i)), none = compared.filter(i => unwritten.includes(i));
     const lacks = xs => `${andList(xs.map(name))} ${xs.length === 1 ? 'has' : 'have'} no variant written`;
     let words;
-    if (unwritten.includes(v.input)) words = `its language’s update hasn’t written it, so it isn’t compared with ${andList(others.map(name))}` + (p.standing === 'differs' ? `, which differ in ${p.detail.join(', ')}` : '');
-    else if (p.standing === 'agrees') words = `the same variant as ${andList(written.map(name))}`;
-    else if (p.standing === 'differs') words = `differs from ${andList(written.map(name))} in ${p.detail.join(', ')}` + (none.length ? `; ${lacks(none)}` : '');
-    else words = (written.length ? `the same variant as ${andList(written.map(name))}; ` : '') + lacks(none);
+    if (p.standing === 'agrees') words = `${andList(written.map(name))} are the same`;
+    else if (p.standing === 'differs') words = `${andList(written.map(name))} differ in ${p.detail.join(', ')}` + (none.length ? `; ${lacks(none)}` : '');
+    else words = (written.length > 1 ? `${andList(written.map(name))} are the same; ` : '') + lacks(none);
     if (marked.length) words += `; a gap marks ${wrong}, so it isn’t compared`;
-    return ` <span class="lk lk-${p.standing} vp" title="${esc(`a perturbation of one name makes the same variant in every language: ${words}`)}">${LINK[p.standing]}</span>`;
+    return ` <span class="lk lk-${p.standing} vp" title="${esc(`${ONE}: ${words}`)}">${LINK[p.standing]}</span>`;
+  }
+  // gapChip says, in words, with the gap's text, that a gap marks a
+  // perturbation's variant itself, its row, row: a known gap, a closed one,
+  // or one that marks nothing the archive records.
+  const gapChip = row => !row || !row.gap ? ''
+    : row.gapClosed ? ' ' + fw('closed gap', 'bad', `a gap marks the variant, and the other languages’ variants are the same as it, so the gap is closed, and the run fails until it is removed: ${plain(row.gap)}`)
+    : row.gapUnrecorded ? ' ' + fw('unrecorded gap', '', `a gap marks the variant, and the archive records none of it, so an update writes it as though no gap marked it: ${plain(row.gap)}`)
+    : ' ' + fw('known gap', 'gap', `a gap marks the variant: ${plain(row.gap)}`);
+  // flawsChip lists the flaws the variants of a row state, by their rows.
+  const flawsChip = rs => {
+    const states = [...new Set(rs.flatMap(row => row ? row.flaws.map(p => p.name) : []))];
+    return states.length ? ` <span class="stated-flaws" title="the flaws it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '';
+  };
+  // perturbationHeader heads a row of a perturbation's variants of more
+  // than one language: the perturbation's name, its pair's sign, once, and
+  // each language, which opens the input of the variant the perturbation
+  // of that language makes, where it made one, followed by the gap that
+  // marks that variant; then the flaws the variants state. A language only
+  // the base has the variant of is shaded so, where the head has another's,
+  // and the row is muted where the head made no variant of it.
+  function perturbationHeader(r) {
+    const input = r.input;
+    const head = r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : '';
+    const ps = r.parts.map(p => ({ p, v: partVariant(r, p), row: p.gone ? null : rows.get(input.variants[p.v].input) }));
+    const NONE = { declined: 'it declined the base', missing: 'its variant is missing', unrecorded: 'it has no variant and no recorded decline' };
+    const langs = ps.map(({ p, v, row }) => {
+      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: only ${revTitle(REV.before)} has it`);
+      const chip = made(v) && row ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
+        : fw(p.lang, 'lang', `${variantLabel(v)}: ${NONE[v.declined ? 'declined' : v.missing ? 'missing' : 'unrecorded']}`);
+      return chip + gapChip(row);
+    }).join(' ');
+    const name = `<span class="vname" title="${esc(rowLabel(r))}">${fw(KIND_SHORT.perturbation)} ${nm(ps[0].v.name)}</span>`;
+    const gone = r.kind === 'gone' ? `${only('before').cls}"${only('before').title}` : '"';
+    const muted = r.kind === 'gone' || r.parts.some(p => !p.gone && made(input.variants[p.v])) ? '' : ' declined';
+    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${r.kind === 'gone' ? ' gone' : ''}${muted}${gone}>${head}${name}${r.kind === 'gone' ? '' : rowPairMark(r)} ${langs}${flawsChip(ps.map(x => x.row))}</th>`;
   }
   function rowHeader(r) {
     const input = r.input;
@@ -1460,21 +1542,13 @@
         (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}">${fw(`path ${r.p + 1} of ${r.np}`)}</th>`;
+    if (r.parts.length > 1) return perturbationHeader(r);
     if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone${only('before').cls}"${only('before').title}>${r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : ''}<span class="vname" title="${esc(variantLabel(r.gone))}">${vlabel(r.gone)}</span></th>`;
     const v = input.variants[r.v];
     const row = rows.get(v.input);
-    const states = row ? row.flaws.map(p => p.name) : [];
     const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : '';
     const name = `<span class="vname" title="${esc(variantLabel(v))}${made(v) && row ? ': its input' : ''}">${vlabel(v, made(v) && row ? data('open', [input.archive, v.input, '']) : '')}</span>`;
-    // A gap that marks a perturbation's variant itself makes it a known
-    // gap, a closed one or one that marks nothing the archive records,
-    // which its header says in words, with the gap's text.
-    const gap = !row || !row.gap ? ''
-      : row.gapClosed ? ' ' + fw('closed gap', 'bad', `a gap marks the variant, and the other languages’ variants are the same as it, so the gap is closed, and the run fails until it is removed: ${plain(row.gap)}`)
-      : row.gapUnrecorded ? ' ' + fw('unrecorded gap', '', `a gap marks the variant, and the archive records none of it, so an update writes it as though no gap marked it: ${plain(row.gap)}`)
-      : ' ' + fw('known gap', 'gap', `a gap marks the variant: ${plain(row.gap)}`);
-    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${pairMark(input, v)}${gap}` +
-      (states.length ? ` <span class="stated-flaws" title="the flaws it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
+    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${gapChip(row)}${flawsChip([row])}</th>`;
   }
 
   // renderLegend lists what the matrix draws, one entry a line, in
@@ -1521,12 +1595,12 @@
       item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the cross-check relates to it, in the sign’s color'),
       ...(CROSS.some(cl => cl.builtIn) ? [item(fw('built in'), '', 'hypercase’s own cross-check of a test’s languages: ' + BUILT_IN)] : []),
     ]) : '';
-    // A perturbation's variant's sign shows where some corpus has a pair of
-    // variants, and not compared where some pair is one a gap exempts, or
-    // leaves out a variant a gap marks.
-    const PAIR_WORDS = { agrees: 'the same variant as the one the perturbation of its name makes in each other language', differs: 'some section differs from another language’s variant', unpaired: 'some language’s variant isn’t written', exempt: 'a gap marks the variant, which says it is wrong, or gaps leave it no other variant to be compared with, so it isn’t compared' };
-    const exempt = [...pairOf.values()].some(p => p.standing === 'exempt' || p.marked.length);
-    const pairs = pairOf.size ? group('after a perturbation’s variant’s name', [...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st])), ...(exempt ? [item(fw('not compared'), 'exempt', PAIR_WORDS.exempt)] : [])]) : '';
+    // The sign of a perturbation's variants in more than one language shows
+    // where some corpus has a pair of variants, and not compared where gaps
+    // leave some pair fewer than two variants to compare.
+    const PAIR_WORDS = { agrees: 'its languages’ variants are the same', differs: 'some section differs between its languages’ variants', unpaired: 'some language’s variant isn’t written', exempt: 'a gap marks some of its languages’ variants, which says they are wrong, and leaves fewer than two to compare' };
+    const exempt = [...pairOf.values()].some(p => p.standing === 'exempt');
+    const pairs = pairOf.size ? group('after a perturbation’s name, in its row of each language’s variant', [...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, PAIR_WORDS[st])), ...(exempt ? [item(fw('not compared'), 'exempt', PAIR_WORDS.exempt)] : [])]) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links + pairs;
   }
 
@@ -1622,7 +1696,9 @@
     const key = c.key, p = proseHTML(l, c), open = !!p && S.tp.has(key);
     const at = S.sel && c.address && addressOf(S.sel) === c.address;
     const name = c.address ? `<button class="name" data-todo="${esc(c.address)}">${esc(c.name)}</button>` : nm(c.name);
-    const variant = c.kind === 'base' ? fw('base') : `${fw(KIND_SHORT[c.kind] || c.kind)} ${nm(c.variant)}`;
+    // A perturbation's variant is named with its language, as variantName
+    // names it.
+    const variant = c.kind === 'base' ? fw('base') : `${fw(KIND_SHORT[c.kind] || c.kind)} ${nm(c.lang ? `${c.variant}/${c.lang}` : c.variant)}`;
     const test = c.test ? nm(c.test) : c.tests ? fw(plural(c.tests.length, 'test')) : '';
     return `<div class="it${c.address ? ' act' : ''}${at ? ' sel' : ''}${open ? ' open' : ''}"${c.address ? ` data-todo="${esc(c.address)}"` : ''}>` +
       `<span class="c-d">${p ? disclosure(key, open) : ''}</span><span class="c-in">${name}</span><span class="c-v">${variant}</span><span class="c-t">${test}</span><span class="c-s">${stateHTML(l, g, c)}</span></div>` +
@@ -2427,8 +2503,10 @@
   // ---- what clicks do ----
   // selectsCase returns the case whose panel a click on a member's entry
   // shows, in row r, or null where it shows none: a member's that changed,
-  // wherever it is, or that the panel opens.
-  function selectsCase(r, c) {
+  // wherever it is, or that the panel opens. An entry of a lane is of its
+  // lane's row, c.lr, where it has one.
+  function selectsCase(row, c) {
+    const r = c.lr || row;
     if (c.kind === 'member') return opens(c.m) || c.change ? c.v.input : null;
     if (c.kind === 'gmember') return c.input;
     if (c.kind === 'gone') return c.m ? r.gone.input : null;

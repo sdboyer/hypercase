@@ -86,9 +86,10 @@ are stored, not the point.
   tests' cases commit the same files, ≠ where some file differs, and ? where
   only some of the tests have a case, and the built-in one marks a case only ≠
   or ?, as an entry that shows the languages' cases once says they agree. The
-  row of each variant a perturbation of one name makes in more than one language
-  is marked =, ≠ or ? in the same way, by whether the languages' variants are
-  alike. A case opens to the stages of its path, from its input through each
+  variants a perturbation of one name makes in more than one language share a
+  row, whose entries show each language's case of its own variant as an input's
+  entries do, marked =, ≠ or ? in the same way, by whether the languages'
+  variants are alike. A case opens to the stages of its path, from its input through each
   converter's case to its test's outputs, two side by side, each file on the
   right marked by the files and lines on the left it comes from. A switch shows
   instead lists of what the change leaves a person to do, one line to each item:

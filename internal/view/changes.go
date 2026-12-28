@@ -204,9 +204,10 @@ type InputOrder struct {
 	// case, by significance: each by its most significant change in any
 	// hypercase of the input, ties in its order of variants, then the
 	// base's order of those only the base has. Unchanged and Unreached
-	// count its other variants, those only the base has among them, which
-	// a page folds: Unreached those the change doesn't reach, as Unreached
-	// says, and Unchanged the rest.
+	// count its rows of variants with none that changed, as rowKey groups
+	// its variants and those only the base has, which a page folds:
+	// Unreached those the change doesn't reach in any of their variants,
+	// as Unreached says, and Unchanged the rest.
 	Variants  []string `json:"variants"`
 	Unchanged int      `json:"unchanged"`
 	Unreached int      `json:"unreached"`
@@ -806,9 +807,9 @@ func (hc *HypercaseChange) summarize() {
 // only the base has, in the group of its test of the matrix, which of gives, as
 // a language of that test. A test's change is its most significant in any of
 // its languages. It also counts the inputs and the tests at both revisions with
-// no change, and each input's variants with none, each unchanged or unreached,
-// as Unreached says. hm is the head's matrix, ra which tests reach which
-// inputs, and the hypercases are in their order.
+// no change, and each input's rows of variants with none, each unchanged or
+// unreached, as Unreached says. hm is the head's matrix, ra which tests reach
+// which inputs, and the hypercases are in their order.
 func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -890,15 +891,36 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputOrder := func(archive string, gone bool, variants, only []GoneVariant) InputOrder {
 		io := InputOrder{Archive: archive, Gone: gone, Variants: []string{}}
 		io.Mark, io.Kind = rankOf(inputRank, archive).words()
+		// Each row of variants, by its key, in the order of its first:
+		// whether one of its variants changed, and whether the change
+		// reaches one.
+		type row struct{ changed, reached bool }
+		var keys []string
+		rows := map[string]*row{}
 		for _, vs := range [][]GoneVariant{variants, only} {
 			for _, v := range vs {
+				k := rowKey(v.Kind, v.Name)
+				r := rows[k]
+				if r == nil {
+					r = &row{}
+					rows[k] = r
+					keys = append(keys, k)
+				}
 				if _, ok := changed[archive][v.Input]; ok {
 					io.Variants = append(io.Variants, v.Input)
+					r.changed = true
 				} else if reachedBy(archive, &v) {
-					io.Unchanged++
-				} else {
-					io.Unreached++
+					r.reached = true
 				}
+			}
+		}
+		for _, k := range keys {
+			switch r := rows[k]; {
+			case r.changed:
+			case r.reached:
+				io.Unchanged++
+			default:
+				io.Unreached++
 			}
 		}
 		slices.SortStableFunc(io.Variants, func(a, b string) int { return changed[archive][a].compare(changed[archive][b]) })

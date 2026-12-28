@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Case, Hypercase, Matrix, Member, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NONE,
-    STAND_UNRECORDED, TestLang, case_address, case_at, new_matrix, test_ids,
+    STAND_UNRECORDED, TestLang, case_address, case_at, new_matrix, row_key, test_ids,
 };
 use super::{
     Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, PERTURBATION_VARIANT, Problem, Rev, Row,
@@ -277,11 +277,13 @@ pub struct InputOrder {
     /// of the input, ties in its order of variants, then the base's order
     /// of those only the base has.
     pub variants: Vec<String>,
-    /// How many of its other variants, those only the base has among them,
-    /// aren't unreached, which a page folds.
+    /// How many of its rows of variants with none that changed, as
+    /// [`row_key`](super::row_key) groups its variants and those only the
+    /// base has, aren't unreached, which a page folds.
     pub unchanged: usize,
-    /// How many of its other variants the change doesn't reach, as
-    /// [`Unreached`] says, which a page folds.
+    /// How many of its rows of variants with none that changed the change
+    /// doesn't reach in any of their variants, as [`Unreached`] says, which
+    /// a page folds.
     pub unreached: usize,
 }
 
@@ -1059,7 +1061,7 @@ impl Changes {
     /// the matrix, which `of` gives, as a language of that test. A test's
     /// change is its most significant in any of its languages. It also counts
     /// the inputs and the tests at both revisions with no change, and each
-    /// input's variants with none, each unchanged or unreached, as
+    /// input's rows of variants with none, each unchanged or unreached, as
     /// [`Unreached`] says. `hm` is the head's matrix, `ra` which tests reach
     /// which inputs, `of` each language's test's test of the matrix, and the
     /// hypercases are in their order. Go: Changes.layout.
@@ -1089,15 +1091,15 @@ impl Changes {
         }
         let rank_of =
             |ranks: &BTreeMap<&str, Rank>, k: &str| ranks.get(k).copied().unwrap_or(NO_RANK);
-        // Each variant as the layout counts it: its input, its kind and its
-        // language.
-        type VariantAt<'v> = (&'v str, &'v str, &'v str);
+        // Each variant as the layout counts it: its input, its kind, its
+        // language and its name.
+        type VariantAt<'v> = (&'v str, &'v str, &'v str, &'v str);
         let mut gone_of: BTreeMap<&str, Vec<VariantAt>> = BTreeMap::new();
         for v in &self.gone {
             gone_of
                 .entry(&v.archive)
                 .or_default()
-                .push((&v.input, &v.kind, &v.lang));
+                .push((&v.input, &v.kind, &v.lang, &v.name));
         }
         let none_changed = self.hypercases.is_empty();
         // The languages' tests of each test of the matrix with a change in
@@ -1117,7 +1119,7 @@ impl Changes {
             none_changed
                 || with_change.iter().any(|t| match v {
                     None => ra.reaches(archive, t, ""),
-                    Some((input, kind, lang)) => {
+                    Some((input, kind, lang, _)) => {
                         (kind != PERTURBATION_VARIANT
                             || self.test_ids.get(*t).is_some_and(|id| id.lang() == lang))
                             && ra.reaches(archive, t, input)
@@ -1139,13 +1141,29 @@ impl Changes {
             };
             (io.mark, io.kind) = rank_of(&input_rank, archive).words();
             let vs = changed.get(archive).unwrap_or(&no_variants);
+            // Each row of variants, by its key, in the order of its first:
+            // whether one of its variants changed, and whether the change
+            // reaches one.
+            let mut keys: Vec<String> = Vec::new();
+            let mut rows: BTreeMap<String, (bool, bool)> = BTreeMap::new();
             for &v in variants {
+                let k = row_key(v.1, v.3);
+                if !rows.contains_key(&k) {
+                    keys.push(k.clone());
+                }
+                let r = rows.entry(k).or_default();
                 if vs.contains_key(v.0) {
                     io.variants.push(v.0.to_owned());
+                    r.0 = true;
                 } else if reached_by(archive, Some(v)) {
-                    io.unchanged += 1;
-                } else {
-                    io.unreached += 1;
+                    r.1 = true;
+                }
+            }
+            for k in &keys {
+                match rows[k] {
+                    (true, _) => {}
+                    (false, true) => io.unchanged += 1,
+                    (false, false) => io.unreached += 1,
                 }
             }
             // Go: slices.SortStableFunc, as sort_by_key is stable.
@@ -1170,7 +1188,14 @@ impl Changes {
                 let mut vs: Vec<VariantAt> = input
                     .variants
                     .iter()
-                    .map(|v| (v.input.as_str(), v.kind.as_str(), v.lang.as_str()))
+                    .map(|v| {
+                        (
+                            v.input.as_str(),
+                            v.kind.as_str(),
+                            v.lang.as_str(),
+                            v.name.as_str(),
+                        )
+                    })
                     .collect();
                 vs.extend(gone_of.get(input.archive.as_str()).into_iter().flatten());
                 let mut io = input_order(&input.archive, false, &vs);
@@ -1195,7 +1220,14 @@ impl Changes {
             let vs: Vec<VariantAt> = gi
                 .variants
                 .iter()
-                .map(|v| (v.input.as_str(), v.kind.as_str(), v.lang.as_str()))
+                .map(|v| {
+                    (
+                        v.input.as_str(),
+                        v.kind.as_str(),
+                        v.lang.as_str(),
+                        v.name.as_str(),
+                    )
+                })
                 .collect();
             rows[at].inputs.push(input_order(&gi.archive, true, &vs));
         }

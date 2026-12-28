@@ -391,6 +391,28 @@ func TestCompareUnreachedVariants(t *testing.T) {
 	}
 }
 
+// TestCompareVariantRows: an input's variants with no change fold by row,
+// as a page draws them: here divide's perturbation looped made a variant
+// in Rust too, and looped's row, its variants of both languages, counts
+// once, unchanged, as calc's change in Go reaches its Go variant, beside
+// broken, renamed and spill.
+func TestCompareVariantRows(t *testing.T) {
+	model := func() *Model {
+		m := sheets()
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		const in = "sheet/divide/perturbation/looped/rust"
+		cp.Rows = append(cp.Rows, Row{Input: in, ID: address(in), Archive: divideA, Prefix: "perturbation/looped/rust/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{}})
+		return m
+	}
+	io, _ := laidOut(Compare(model(), model(), ranked(KindBytes, "sheet/divide", "calc")), divideA, "")
+	if io == nil {
+		t.Fatalf("the layout has no input of %s", divideA)
+	}
+	if !slices.Equal(io.Variants, []string{"sheet/divide"}) || io.Unchanged != 4 || io.Unreached != 0 {
+		t.Errorf("divide's variants that changed are %q, with %d rows unchanged and %d unreached, want sheet/divide, with 4 unchanged and none unreached", io.Variants, io.Unchanged, io.Unreached)
+	}
+}
+
 // TestCompareLayoutGone: an input only the base has sits in the head's
 // row group of its type, or in one of its own after the head's where the
 // head has none, and so does a test only the base has, in a group of tests;

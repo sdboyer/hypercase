@@ -116,13 +116,14 @@ type TodoCase struct {
 	// its base's Row.Input.
 	Archive string `json:"archive"`
 	Name    string `json:"name"`
-	// Input is its variant, by Row.Input, and Kind and Variant the
-	// variant's kind and name, from whichever revision has it, the head
-	// first; id is the address Input writes out.
+	// Input is its variant, by Row.Input, and Kind, Variant and Lang the
+	// variant's kind, name and language, a perturbation's, from whichever
+	// revision has it, the head first; id is the address Input writes out.
 	Input   string `json:"input"`
 	id      archive.CaseID
 	Kind    string `json:"kind"`
 	Variant string `json:"variant,omitempty"`
+	Lang    string `json:"lang,omitempty"`
 	// Test is its test, or "" for a missing variant, a variant a gap
 	// marks, and a change of a perturbation that made no variant at either
 	// revision, whose Tests are the tests whose hypercases it changed in
@@ -340,7 +341,7 @@ func (t *todoer) add(kind, group string, issue *Segment, tc TodoCase) {
 // member in their hypercase.
 func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 	v := in.Variants[vi]
-	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Test: test, Standing: mb.Standing}
+	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Lang: v.Lang, Test: test, Standing: mb.Standing}
 	if row, ok := t.rows[v.Input]; ok && test != "" && mb.Opens {
 		if kase, ok := caseAt(row, test); ok {
 			tc.Address = kase.Address
@@ -351,7 +352,7 @@ func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 
 // changedCase returns the to-do case of a hypercase's member that changed.
 func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
-	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Test: hc.Test, Standing: mc.To}
+	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Lang: mc.Lang, Test: hc.Test, Standing: mc.To}
 	// A page opens a change whether the head has its case or only the
 	// base does.
 	tc.Address = mc.Address

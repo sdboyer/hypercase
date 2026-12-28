@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
-    new_variant, rows_by_input, sections_of, variant_of,
+    new_variant, rows_by_input, sections_of, variant_of, variant_rows,
 };
 use crate::archive::{CaseId, IN, InputId, TestId};
 use crate::internal::{diff, json, registry};
@@ -951,10 +951,13 @@ type CaseIndex = (usize, usize, usize);
 impl Model {
     /// Gives each case a page opens its neighbours: the nearest cases a page
     /// opens above it, below it, before it and after it, in the matrix with
-    /// every axis open, a row for each variant of each input and a place
-    /// across for each test, as a page lays them out. Given changes, that is
-    /// the inputs, the variants and the tests that changed first, as the
-    /// changes order them, then the rest; otherwise the matrix's order. A
+    /// every axis open, a row for each row of each input's variants, as
+    /// [`row_key`](super::row_key) groups them, and a place across for each
+    /// test, as a page lays them out: a test's case in the row of a
+    /// perturbation's variants is its language's variant's. Given changes,
+    /// that is the inputs, the rows with a variant that changed and the
+    /// tests that changed first, as the changes order them, then the rest;
+    /// otherwise the matrix's order. A
     /// page opens a member's case where [`Member::opens`](super::Member::opens)
     /// says it does, or, given changes, where its change is recorded and the
     /// head has its case. Given changes, the neighbours are only cases that
@@ -983,8 +986,9 @@ impl Model {
                 .enumerate()
                 .map(|(i, t)| (t.as_str(), i))
                 .collect();
-            // A row is an input and the index of one of its variants.
-            let mut rows: Vec<(&Input, usize)> = Vec::new();
+            // A row is an input and one of its rows of variants, by their
+            // indexes.
+            let mut rows: Vec<(&Input, Vec<usize>)> = Vec::new();
             let mut tests: Vec<&str> = Vec::new();
             let mut changed: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
             if let Some(ch) = &self.changes {
@@ -998,16 +1002,23 @@ impl Model {
                         let Some(&input) = inputs.get(io.archive.as_str()) else {
                             continue;
                         };
+                        let vrs = variant_rows(input);
+                        let row_of: BTreeMap<usize, usize> = vrs
+                            .iter()
+                            .enumerate()
+                            .flat_map(|(r, vs)| vs.iter().map(move |&v| (v, r)))
+                            .collect();
                         let mut first = BTreeSet::new();
                         for c in &io.variants {
                             if let Some(v) = variant_of(input, c) {
-                                rows.push((input, v));
-                                first.insert(v);
+                                if first.insert(row_of[&v]) {
+                                    rows.push((input, vrs[row_of[&v]].clone()));
+                                }
                             }
                         }
-                        for v in 0..input.variants.len() {
-                            if !first.contains(&v) {
-                                rows.push((input, v));
+                        for (r, vs) in vrs.iter().enumerate() {
+                            if !first.contains(&r) {
+                                rows.push((input, vs.clone()));
                             }
                         }
                     }
@@ -1024,8 +1035,8 @@ impl Model {
             } else {
                 for g in &mx.rows {
                     for input in &g.inputs {
-                        for v in 0..input.variants.len() {
-                            rows.push((input, v));
+                        for vs in variant_rows(input) {
+                            rows.push((input, vs));
                         }
                     }
                 }
@@ -1040,11 +1051,16 @@ impl Model {
                 }
             }
             // The case a page opens at a row and a test, or `None`, and
-            // whether its change is recorded.
+            // whether its change is recorded: the case of the row's one
+            // variant that has a case of the test, as only its language's
+            // perturbation's variant does in a row of a perturbation's
+            // variants.
             let at = |i: usize, j: usize| -> Option<(CaseIndex, bool)> {
-                let ((input, v), t) = (rows[i], tests[j]);
-                let c = input.variants[v].input.as_str();
-                let &kase = cases.get(&(c, t))?;
+                let ((input, vs), t) = (&rows[i], tests[j]);
+                let (v, c, &kase) = vs.iter().find_map(|&v| {
+                    let c = input.variants[v].input.as_str();
+                    cases.get(&(c, t)).map(|kase| (v, c, kase))
+                })?;
                 let ch = changed.contains(&(input.archive.as_str(), t, c));
                 let opens = input.hypercases[test_at[t]].members[v]
                     .as_ref()

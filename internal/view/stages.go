@@ -724,9 +724,11 @@ func (b *stager) same(p []string, k int) {
 
 // Navigate gives each case a page opens its neighbours: the nearest cases
 // a page opens above it, below it, before it and after it, in the matrix
-// with every axis open, a row for each variant of each input and a place
-// across for each test, as a page lays them out. Given Changes, that is the
-// inputs, the variants and the tests that changed first, as Changes
+// with every axis open, a row for each row of each input's variants, as
+// rowKey groups them, and a place across for each test, as a page lays
+// them out: a test's case in the row of a perturbation's variants is its
+// language's variant's. Given Changes, that is the inputs, the rows with a
+// variant that changed and the tests that changed first, as Changes
 // orders them, then the rest; otherwise the matrix's order. A page opens a
 // member's case where Member.Opens says it does, or, given Changes, where
 // its change is recorded and the head has its case. Given Changes, the
@@ -738,9 +740,10 @@ func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
 	}
+	// A row is an input's row of variants, by their indexes.
 	type row struct {
 		in *Input
-		v  int
+		vs []int
 	}
 	inputs := map[string]*Input{}
 	for gi := range m.Matrix.Rows {
@@ -768,16 +771,23 @@ func (m *Model) Navigate() {
 				if in == nil {
 					continue
 				}
-				first := map[int]bool{}
-				for _, c := range io.Variants {
-					if v := variantOf(in, c); v >= 0 {
-						rows = append(rows, row{in, v})
-						first[v] = true
+				vrs := variantRows(in)
+				rowOf := map[int]int{}
+				for r, vs := range vrs {
+					for _, v := range vs {
+						rowOf[v] = r
 					}
 				}
-				for v := range in.Variants {
-					if !first[v] {
-						rows = append(rows, row{in, v})
+				first := map[int]bool{}
+				for _, c := range io.Variants {
+					if v := variantOf(in, c); v >= 0 && !first[rowOf[v]] {
+						rows = append(rows, row{in, vrs[rowOf[v]]})
+						first[rowOf[v]] = true
+					}
+				}
+				for r, vs := range vrs {
+					if !first[r] {
+						rows = append(rows, row{in, vs})
 					}
 				}
 			}
@@ -795,8 +805,8 @@ func (m *Model) Navigate() {
 		for gi := range m.Matrix.Rows {
 			for ii := range m.Matrix.Rows[gi].Inputs {
 				in := &m.Matrix.Rows[gi].Inputs[ii]
-				for v := range in.Variants {
-					rows = append(rows, row{in, v})
+				for _, vs := range variantRows(in) {
+					rows = append(rows, row{in, vs})
 				}
 			}
 		}
@@ -812,17 +822,22 @@ func (m *Model) Navigate() {
 		}
 	}
 	// at is the case a page opens at a row and a test, or nil, and
-	// whether its change is recorded.
+	// whether its change is recorded: the case of the row's one variant
+	// that has a case of the test, as only its language's perturbation's
+	// variant does in a row of a perturbation's variants.
 	at := func(i, j int) (*Case, bool) {
 		r, t := rows[i], tests[j]
-		c := r.in.Variants[r.v].Input
-		kase := cases[[2]string{c, t}]
-		if kase == nil {
+		for _, v := range r.vs {
+			c := r.in.Variants[v].Input
+			kase := cases[[2]string{c, t}]
+			if kase == nil {
+				continue
+			}
+			ch := changed[[3]string{r.in.Archive, t, c}]
+			if r.in.Hypercases[testAt[t]].Members[v].Opens || ch {
+				return kase, ch
+			}
 			return nil, false
-		}
-		ch := changed[[3]string{r.in.Archive, t, c}]
-		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || ch {
-			return kase, ch
 		}
 		return nil, false
 	}

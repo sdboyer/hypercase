@@ -10,7 +10,7 @@ use super::super::{
     Archive, BASE, Case, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
-    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Test, TestGroupOrder, TestLang, TestLangOrder,
+    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Stated, Test, TestGroupOrder, TestLang, TestLangOrder,
     TestOrder, Text, Unchanged, Unreached, compare, new_matrix, plain_text,
 };
 use crate::archive::TestId;
@@ -744,6 +744,48 @@ fn test_compare_unreached_variants() {
             "{name}: divide {io:?}, want its base, broken and looped changed, {unchanged} unchanged and {unreached} unreached"
         );
     }
+}
+
+/// Go: TestCompareVariantRows. An input's variants with no change fold by
+/// row, as a page draws them: here divide's perturbation looped made a
+/// variant in Rust too, and looped's row, its variants of both languages,
+/// counts once, unchanged, as calc's change in Go reaches its Go variant,
+/// beside broken, renamed and spill.
+#[test]
+fn test_compare_variant_rows() {
+    let model = || {
+        let mut m = sheets();
+        let cp = m
+            .corpora
+            .iter_mut()
+            .find(|c| c.name == "sheet")
+            .expect("sheets has a sheet corpus");
+        cp.rows.push(row(
+            "sheet/divide/perturbation/looped/rust",
+            DIVIDE_A,
+            "perturbation/looped/rust/",
+            PERTURBATION_VARIANT,
+            "looped",
+            vec![Stated {
+                name: "circular".to_owned(),
+                how: "given".to_owned(),
+            }],
+            vec![],
+        ));
+        m
+    };
+    let ch = compare(
+        &model(),
+        &model(),
+        &ranked(KIND_BYTES, "sheet/divide", &["calc"]),
+    );
+    let (io, _) = laid_out(&ch, DIVIDE_A, "");
+    let io = io.unwrap_or_else(|| panic!("the layout has no input of {DIVIDE_A}"));
+    assert_eq!(
+        (io.variants.clone(), io.unchanged, io.unreached),
+        (strs(&["sheet/divide"]), 4, 0),
+        "divide's variants that changed, with the rows unchanged and unreached"
+    );
 }
 
 /// Go: TestCompareLayoutGone. An input only the base has sits in the head's

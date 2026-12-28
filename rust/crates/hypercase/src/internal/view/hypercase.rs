@@ -175,7 +175,9 @@ pub struct Input {
     /// name, each the variant it made, or the perturbation's having
     /// declined the base, or its variant's missing. A perturbation's variant
     /// that no corpus type lists, which the loader names a problem, is
-    /// among them, by name.
+    /// among them, by name. Each perturbation's variant is one language's;
+    /// a page draws the variants of one perturbation name, every
+    /// language's, in one row, as [`row_key`] keys them.
     pub variants: Vec<Variant>,
     /// One for each of the matrix's tests, in its order.
     pub hypercases: Vec<Hypercase>,
@@ -229,6 +231,29 @@ pub struct Variant {
     /// The base's paths the view lacks. Empty for a perturbation that made
     /// no variant.
     pub deleted: Vec<String>,
+}
+
+/// The key of the row a page draws a variant in: its kind and its name, so
+/// that one perturbation's variants of every language share a row, and the
+/// base and each hand-written variant have one of their own. Go: rowKey.
+pub(super) fn row_key(kind: &str, name: &str) -> String {
+    format!("{kind}/{name}")
+}
+
+/// The rows a page draws an input's variants in, in the order of their
+/// first variant: each the indexes in [`Input::variants`] of its variants,
+/// as [`row_key`] groups them. Go: variantRows.
+pub(super) fn variant_rows(input: &Input) -> Vec<Vec<usize>> {
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut at: BTreeMap<String, usize> = BTreeMap::new();
+    for (i, v) in input.variants.iter().enumerate() {
+        let r = *at.entry(row_key(&v.kind, &v.name)).or_insert_with(|| {
+            rows.push(Vec::new());
+            rows.len() - 1
+        });
+        rows[r].push(i);
+    }
+    rows
 }
 
 /// A perturbation that made no variant of a base.
