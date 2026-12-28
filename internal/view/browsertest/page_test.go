@@ -2628,6 +2628,47 @@ func TestUntil(t *testing.T) {
 	})
 }
 
+// TestStageKinds: a file converter's stage tells its product's files from
+// its outputs where it has both: a file it lost since the base is drawn in
+// its group, and a later file's sources are named as the product's or an
+// output. Here csv/prices × import wrote error.txt, an output import
+// declares, at both revisions, and the base's product also had sheet/D1.
+func TestStageKinds(t *testing.T) {
+	t.Parallel()
+	const prices = "step11/testdata/csv/prices.txtar"
+	g := toy(t)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	d1 := strings.Replace(strings.Replace(wrote, "-- out/calc/go/inputs --\n", "-- via/import/go/sheet/D1 --\n7\n-- out/calc/go/inputs --\n", 1),
+		"-- out/import/go/outcome --\n", "via/import/go/sheet/D1\n  in/csv/prices.csv:1-1\n-- out/import/go/outcome --\n", 1)
+	if wrote == string(data) || d1 == wrote {
+		t.Fatalf("%s has no inputs of import's case, or no section after its product, to change", prices)
+	}
+	g.Write(map[string]string{prices: d1})
+	g.Commit("import's product has D1")
+	g.Write(map[string]string{prices: wrote})
+	page, m := serve(t, g, "HEAD")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "import").Address, "", "")))
+	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "sheet/D1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, since before, want %q", address("csv/prices", "import"), got, want)
+	}
+	// format's formulas.txt comes from import's sheet/C1, and meets its
+	// error.txt at the input.
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "format").Address, outStage("import"), outStage("format"))))
+	from := eval[[]string](t, ctx, `[...document.querySelectorAll('#case [data-pane="r"] details.sf .from')].map(e => e.textContent.trim().replace(/\s+/g, ' ') + ' | ' + e.title)`)
+	if want := []string{"◂ 2 files | comes from the product’s sheet/C1 (whole), the output error.txt (where both come from in)"}; !slices.Equal(from, want) {
+		t.Errorf("format's formulas.txt says where it comes from as %q, want %q", from, want)
+	}
+}
+
 // TestStageWords: the rail names each stage's kind with the code's
 // words: a file converter's, one stage with its product and its case's
 // outputs, a value converter's, and a test's. The pane of a file
