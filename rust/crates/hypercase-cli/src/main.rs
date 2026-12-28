@@ -401,9 +401,10 @@
 //! click on a line on the left marks the files on the right that come from it,
 //! until a second click. With `--base`, each file can show its diff since the
 //! base, and each stage the files it lost; two stages whose files are laid out
-//! alike can also diff file by file. The panes show the diff the reader picked
-//! where their two stages offer it, and else the first they offer. The four
-//! nearest cases are buttons in the modal's corner, which the arrow keys
+//! alike, or two file converters' stages whose products' files are, can also
+//! diff file by file, each file of either. The panes show the diff the reader
+//! picked where their two stages offer it, and else the first they offer. The
+//! four nearest cases are buttons in the modal's corner, which the arrow keys
 //! outside the panes press too, but for a case of the lists below while the
 //! page shows them, and the page's address names the case and its handles'
 //! stages. With `--base`, they are the four nearest cases that changed, from

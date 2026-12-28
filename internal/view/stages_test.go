@@ -297,6 +297,36 @@ func TestStageFileConverterMeets(t *testing.T) {
 	}
 }
 
+// TestStageProductsSame: of two file converters' stages on a path, each
+// with its product, the later records how its files differ from the
+// earlier's where their products' files have the same paths, whatever else
+// each case wrote, and the diff has every file of either. Here relayout, a
+// file converter from Grid to Grid on render's path past layout, makes
+// grid.txt as layout does, a line of it otherwise, and writes stderr.txt
+// besides, which layout's case doesn't.
+func TestStageProductsSame(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	m.Tests = append(m.Tests, goTest(Test{Name: "relayout", Kind: Converter, From: "Grid", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{"layout", "parse"}}}}))
+	render := slices.IndexFunc(m.Tests, func(c Test) bool { return c.Name == goName("render") })
+	m.Tests[render].Paths[0].Converters = goNames("relayout", "layout", "parse")
+	m.Corpora[0].Tests = append(m.Corpora[0].Tests, goName("relayout"))
+	r := &m.Corpora[0].Rows[0]
+	r.Cases = append(r.Cases, goCase(Case{Test: "relayout", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{"stderr.txt"}, Product: []string{"grid.txt"}}))
+	m.Archives[0].Sections = append(m.Archives[0].Sections,
+		Section{Name: "via/relayout/go/grid.txt", Data: "A1\nB2\n"},
+		Section{Name: "out/relayout/go/stderr.txt", Data: "relaid\n"})
+	m.AddStages()
+	got := stageOf(t, m.Corpora[0].Rows[0], "out/relayout/go").Same
+	want := []StageDiff{{Stage: "out/layout/go", Files: []FileDiff{
+		{Path: "grid.txt", Product: true, How: "changed", Diff: LineDiff{Added: [][2]int{{2, 2}}, Removed: []Removed{{At: 2, From: 2, Lines: []string{"B1"}}}}},
+		{Path: "stderr.txt", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
+	}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("relayout's diffs\n got %+v\nwant %+v", got, want)
+	}
+}
+
 // TestStageSame: a stage records how its files differ from each earlier
 // stage's of its layout, an input view's with the archive's input, and
 // none from a stage of another. A file that isn't text, whose bytes

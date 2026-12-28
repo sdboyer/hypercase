@@ -74,10 +74,13 @@ pub struct Stage {
     pub opaque: bool,
     /// What a stage's files are laid out as: `input` for an input view, the
     /// archive's or a variant's, which share the corpus's layout; and
-    /// otherwise `files:`, then the stage's files, a line each, a product's
-    /// file as `via ` and its path, and any other by its path, so no other
-    /// stage's is an input view's. Stages with one layout can be diffed
-    /// file by file.
+    /// otherwise `files:`, then a line for each file of its product's, where
+    /// it has a product's, each as `via ` and its path, as the tests past
+    /// the converter read them, or else for each of its files, by its path,
+    /// so no other stage's is an input view's. Stages with one layout can be
+    /// diffed file by file, each file of either: a file converter's case's
+    /// own files then differ as they may, as one that only one stage has is
+    /// added or removed.
     pub layout: String,
     /// For each stage before this one on some path of the row with the same
     /// layout, by the order of the paths, how this stage's files differ
@@ -518,10 +521,14 @@ impl<'a> Stager<'a> {
             s.same = Vec::new();
             if s.layout.is_empty() {
                 s.layout = "files:".to_owned();
+                let product = s.files.iter().any(|f| f.product);
                 for f in &s.files {
-                    s.layout.push('\n');
                     if f.product {
-                        s.layout.push_str("via ");
+                        s.layout.push_str("\nvia ");
+                    } else if !product {
+                        s.layout.push('\n');
+                    } else {
+                        continue;
                     }
                     s.layout.push_str(&f.path);
                 }

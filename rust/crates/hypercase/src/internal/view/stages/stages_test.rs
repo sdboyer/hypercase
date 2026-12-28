@@ -680,6 +680,56 @@ fn test_stage_file_converter_meets() {
     );
 }
 
+/// Go: TestStageProductsSame. Of two file converters' stages on a path,
+/// each with its product, the later records how its files differ from the
+/// earlier's where their products' files have the same paths, whatever else
+/// each case wrote, and the diff has every file of either. Here relayout, a
+/// file converter from Grid to Grid on render's path past layout, makes
+/// grid.txt as layout does, a line of it otherwise, and writes stderr.txt
+/// besides, which layout's case doesn't.
+#[test]
+fn test_stage_products_same() {
+    let mut m = layouts();
+    m.tests.push(Test {
+        from: "Grid".to_owned(),
+        to: "Grid".to_owned(),
+        file: true,
+        ..sheet_test("relayout", CONVERTER, &["layout", "parse"])
+    });
+    let render = m
+        .tests
+        .iter()
+        .position(|c| c.name == go_name("render"))
+        .unwrap();
+    m.tests[render].paths.as_mut().unwrap()[0].converters =
+        go_names(&["relayout", "layout", "parse"]);
+    m.corpora[0].tests.push(go_name("relayout"));
+    m.corpora[0].rows[0]
+        .cases
+        .push(passed("relayout", &["stderr.txt"], &["grid.txt"], vec![]));
+    m.archives[0].sections.extend([
+        section("via/relayout/go/grid.txt", "A1\nB2\n"),
+        section("out/relayout/go/stderr.txt", "relaid\n"),
+    ]);
+    m.add_stages();
+    let got = &stage_of(&m.corpora[0].rows[0], "out/relayout/go").same;
+    let want = vec![StageDiff {
+        stage: "out/layout/go".to_owned(),
+        files: vec![
+            FileDiff {
+                product: true,
+                ..file_diff(
+                    "grid.txt",
+                    "changed",
+                    line_diff(&[[2, 2]], vec![removed(2, 2, &["B1"])]),
+                )
+            },
+            file_diff("stderr.txt", "added", line_diff(&[[1, 1]], vec![])),
+        ],
+    }];
+    assert_eq!(*got, want, "relayout's diffs");
+}
+
 /// A file of a file converter's case's own that comes from all of its case's
 /// input view comes from the input view the converter reads: layout's
 /// error.txt comes from the whole of each of divide's input files, and
