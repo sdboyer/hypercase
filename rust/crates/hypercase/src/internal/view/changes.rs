@@ -277,13 +277,12 @@ pub struct InputOrder {
     /// of the input, ties in its order of variants, then the base's order
     /// of those only the base has.
     pub variants: Vec<String>,
-    /// How many of its rows of variants with none that changed, as
+    /// How many variants of its rows of variants with none that changed, as
     /// [`row_key`](super::row_key) groups its variants and those only the
     /// base has, aren't unreached, which a page folds.
     pub unchanged: usize,
-    /// How many of its rows of variants with none that changed the change
-    /// doesn't reach in any of their variants, as [`Unreached`] says, which
-    /// a page folds.
+    /// How many variants of its rows of variants with none that changed the
+    /// change doesn't reach, as [`Unreached`] says, which a page folds.
     pub unreached: usize,
 }
 
@@ -372,7 +371,7 @@ pub struct Unchanged {
 /// languages. Where some hypercase changed, an input is unreached where no
 /// test with a change reaches it at either revision, and a test where it
 /// reaches no input with a change at either revision; an input's variant
-/// with no change, which
+/// in a row of variants with none that changed, which
 /// [`InputOrder::unreached`] counts, is unreached where no test with a
 /// change reaches its input at a revision that has the variant. Where no
 /// hypercase changed, nothing is unreached: there is no change for it to be
@@ -1060,11 +1059,11 @@ impl Changes {
     /// does a language's test only the base has, in the group of its test of
     /// the matrix, which `of` gives, as a language of that test. A test's
     /// change is its most significant in any of its languages. It also counts
-    /// the inputs and the tests at both revisions with no change, and each
-    /// input's rows of variants with none, each unchanged or unreached, as
-    /// [`Unreached`] says. `hm` is the head's matrix, `ra` which tests reach
-    /// which inputs, `of` each language's test's test of the matrix, and the
-    /// hypercases are in their order. Go: Changes.layout.
+    /// the inputs and the tests at both revisions with no change, and the
+    /// variants of each input's rows of variants with none, each unchanged or
+    /// unreached, as [`Unreached`] says. `hm` is the head's matrix, `ra` which
+    /// tests reach which inputs, `of` each language's test's test of the
+    /// matrix, and the hypercases are in their order. Go: Changes.layout.
     fn layout(&mut self, hm: &Matrix, ra: &ReachedAt, of: &BTreeMap<String, MatrixTestAt>) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
@@ -1142,10 +1141,10 @@ impl Changes {
             (io.mark, io.kind) = rank_of(&input_rank, archive).words();
             let vs = changed.get(archive).unwrap_or(&no_variants);
             // Each row of variants, by its key, in the order of its first:
-            // whether one of its variants changed, and whether the change
-            // reaches one.
+            // whether one of its variants changed, and how many of the rest
+            // the change reaches and doesn't.
             let mut keys: Vec<String> = Vec::new();
-            let mut rows: BTreeMap<String, (bool, bool)> = BTreeMap::new();
+            let mut rows: BTreeMap<String, (bool, usize, usize)> = BTreeMap::new();
             for &v in variants {
                 let k = row_key(v.1, v.3);
                 if !rows.contains_key(&k) {
@@ -1156,14 +1155,15 @@ impl Changes {
                     io.variants.push(v.0.to_owned());
                     r.0 = true;
                 } else if reached_by(archive, Some(v)) {
-                    r.1 = true;
+                    r.1 += 1;
+                } else {
+                    r.2 += 1;
                 }
             }
             for k in &keys {
-                match rows[k] {
-                    (true, _) => {}
-                    (false, true) => io.unchanged += 1,
-                    (false, false) => io.unreached += 1,
+                if let (false, reached, unreached) = rows[k] {
+                    io.unchanged += reached;
+                    io.unreached += unreached;
                 }
             }
             // Go: slices.SortStableFunc, as sort_by_key is stable.

@@ -4982,6 +4982,33 @@ func TestPerturbationRowNeighboursSince(t *testing.T) {
 	}
 }
 
+// TestVariantFoldCounts: given a base, the fold of an input's rows of
+// variants with no change counts the variants it folds, so it and the rows
+// above it add up to the variants the input's handle counts. Here only
+// what evaluate/go wrote of twice's base changes, so twice's fold has
+// cycle's row and looped's, with its variants of both languages: three
+// variants in two rows.
+func TestVariantFoldCounts(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("the toy")
+	h := langsToy(t)
+	rewrite(t, h, langsTwice, map[string]string{
+		"out/evaluate/go/table.txt": "  |    A    |    B    |\n--+---------+---------+\n1 | 7       | 3       |\n2 |         |         |\n",
+	})
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsTwice}}))
+	text := func(n int) string {
+		return eval[string](t, ctx, `(`+x.rowJS(langsTwice, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`)
+	}
+	if got, want := []string{text(0), text(1), text(2)}, []string{"twice▾ 4 variants", "base", "▸ 3 variants unchanged"}; !slices.Equal(got, want) {
+		t.Errorf("twice's rows read %q, want %q", got, want)
+	}
+}
+
 // TestPerturbationRowSince: given a base, a perturbation whose variant only
 // the base has in one language, and both revisions in another, has one
 // row, whose header shades the language only the base has, and whose

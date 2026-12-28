@@ -486,17 +486,18 @@
 // after the tests that changed, and an input's rows of variants with none,
 // those only --base has among them, into one row below the ones that changed,
 // each closed until its handle opens it, and in a row it shows, what didn't
-// change reads muted. Each fold counts apart, as unreached, what the change
+// change reads muted. Each fold counts what it folds, an input's rows of
+// variants by their variants, and counts apart, as unreached, what the change
 // doesn't reach, and the rest as unchanged: a test reaches an input at a
 // revision where their hypercase is reached, and an input is unreached where no
 // test with a change reaches it at either revision, a test where it reaches no
-// input with a change at either revision, and a row of variants where no test
-// with a change reaches its input at a revision that has one of its variants;
-// where no hypercase changed, nothing is unreached. What only one revision has
-// is marked: an input, a test or a variant only --base has, and an input or a
-// test --base doesn't have, each language of a test only one revision has in
-// its header, and that language's line in the test's entries, with its change.
-// A hypercase only --base reaches stays where it was. A changed case shows each
+// input with a change at either revision, and a variant where no test with a
+// change reaches its input at a revision that has the variant; where no
+// hypercase changed, nothing is unreached. What only one revision has is
+// marked: an input, a test or a variant only --base has, and an input or a test
+// --base doesn't have, each language of a test only one revision has in its
+// header, and that language's line in the test's entries, with its change. A
+// hypercase only --base reaches stays where it was. A changed case shows each
 // file that changed as its diff from --base, with the input lines it comes
 // from, or that only its inputs file changed, and its other files closed. The
 // page's header counts the hypercases that changed by mark, an input's and a

@@ -747,10 +747,14 @@ fn test_compare_unreached_variants() {
 }
 
 /// Go: TestCompareVariantRows. An input's variants with no change fold by
-/// row, as a page draws them: here divide's perturbation looped made a
-/// variant in Rust too, and looped's row, its variants of both languages,
-/// counts once, unchanged, as calc's change in Go reaches its Go variant,
-/// beside broken, renamed and spill.
+/// the row a page draws them in, and the fold counts the variants it
+/// folds. Here divide's perturbation looped made a variant in Rust too.
+/// Where calc's change in Go is divide's alone, looped's row folds, beside
+/// broken, renamed and spill, and counts its two variants: Go's unchanged,
+/// as the change reaches it, and Rust's unreached, as a perturbation's
+/// variant runs only its language's tests. Where Go's looped changed under
+/// calc too, looped's row shows, Rust's variant with it, and the fold
+/// counts the other three alone.
 #[test]
 fn test_compare_variant_rows() {
     let model = || {
@@ -774,18 +778,27 @@ fn test_compare_variant_rows() {
         ));
         m
     };
-    let ch = compare(
-        &model(),
-        &model(),
-        &ranked(KIND_BYTES, "sheet/divide", &["calc"]),
-    );
-    let (io, _) = laid_out(&ch, DIVIDE_A, "");
-    let io = io.unwrap_or_else(|| panic!("the layout has no input of {DIVIDE_A}"));
-    assert_eq!(
-        (io.variants.clone(), io.unchanged, io.unreached),
-        (strs(&["sheet/divide"]), 4, 0),
-        "divide's variants that changed, with the rows unchanged and unreached"
-    );
+    let divide = ranked(KIND_BYTES, "sheet/divide", &["calc"]);
+    let looped = ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]);
+    for (name, cases, variants, unchanged, unreached) in [
+        ("divide alone", divide.clone(), vec!["sheet/divide"], 4, 1),
+        (
+            "divide and Go's looped",
+            [divide, looped].concat(),
+            vec!["sheet/divide", "sheet/divide/perturbation/looped/go"],
+            3,
+            0,
+        ),
+    ] {
+        let ch = compare(&model(), &model(), &cases);
+        let (io, _) = laid_out(&ch, DIVIDE_A, "");
+        let io = io.unwrap_or_else(|| panic!("{name}: the layout has no input of {DIVIDE_A}"));
+        assert_eq!(
+            (io.variants.clone(), io.unchanged, io.unreached),
+            (strs(&variants), unchanged, unreached),
+            "{name}: divide's variants that changed, with those unchanged and unreached in its folded rows"
+        );
+    }
 }
 
 /// Go: TestCompareLayoutGone. An input only the base has sits in the head's
