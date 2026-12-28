@@ -1,0 +1,77 @@
+$ go test -parallel=2  # concurrent-meet
+=== NAME  TestCorpus/script/a/echo
+    script/a: a meets b, then fails, and writes its values and its stderr.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          a fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+=== NAME  TestCorpus/script/b/echo
+    script/b: b meets a, then writes its values and its stderr.
+        echo: Does what the input's do/ tree says.
+        out/echo/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/go/stderr.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/go/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/a
+            --- FAIL: TestCorpus/script/a/echo
+        --- FAIL: TestCorpus/script/b
+            --- FAIL: TestCorpus/script/b/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test -parallel=2  # concurrent-meet
+=== NAME  TestCorpus
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+=== NAME  TestCorpus/script/a/echo
+    script/a: a meets b, then fails, and writes its values and its stderr.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          a fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/a
+            --- FAIL: TestCorpus/script/a/echo
+        --- PASS: TestCorpus/script/b
+            --- PASS: TestCorpus/script/b/echo
+FAIL
+[exit 1]
+$ cat testdata/script/b.txtar
+b meets a, then writes its values and its stderr.
+-- in/do/meet --
+a-b 2
+-- in/do/out/values.txt --
+B1 b
+-- in/do/stderr --
+written by b
+-- out/echo/go/inputs --
+stderr.txt
+  in/do/stderr
+values.txt
+  in/do/out/values.txt
+-- out/echo/go/outcome --
+passed
+-- out/echo/go/stderr.txt --
+written by b
+-- out/echo/go/values.txt --
+B1 b
+$ go test -parallel=2  # concurrent-meet
+=== NAME  TestCorpus/script/a/echo
+    script/a: a meets b, then fails, and writes its values and its stderr.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          a fails on purpose
+        Fix the code or the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/a
+            --- FAIL: TestCorpus/script/a/echo
+        --- PASS: TestCorpus/script/b
+            --- PASS: TestCorpus/script/b/echo
+FAIL
+[exit 1]

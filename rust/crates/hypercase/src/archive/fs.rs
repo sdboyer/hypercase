@@ -2,8 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use jenny::fs::{
     DirEntry, FileInfo, FileMode, Fs, Invalid, NotExist, PathError, Step, valid_path, walk_dir,
@@ -21,9 +20,9 @@ use crate::internal::dirs;
 /// no Open.
 #[derive(Clone, Debug, Default)]
 pub struct View {
-    files: Rc<BTreeMap<String, Vec<u8>>>,
+    files: Arc<BTreeMap<String, Vec<u8>>>,
     /// Each directory's entries, sorted.
-    dirs: Rc<BTreeMap<String, Vec<String>>>,
+    dirs: Arc<BTreeMap<String, Vec<String>>>,
 }
 
 impl View {
@@ -32,8 +31,8 @@ impl View {
     pub fn new(files: BTreeMap<String, Vec<u8>>) -> View {
         let dirs = dirs::index(files.keys().cloned());
         View {
-            files: Rc::new(files),
-            dirs: Rc::new(dirs),
+            files: Arc::new(files),
+            dirs: Arc::new(dirs),
         }
     }
 

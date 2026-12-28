@@ -28,7 +28,7 @@
 
 use std::cell::RefCell;
 use std::io::Write;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, InputsFn, Output, Project, Range, Type};
@@ -175,7 +175,7 @@ pub fn render_output() -> Output {
 /// `<converter>/write/` tree that [`write_steered`] writes it from. Go:
 /// writtenFrom.
 pub fn written_from() -> InputsFn {
-    Rc::new(|input: &View, p: &str| {
+    Arc::new(|input: &View, p: &str| {
         let paths = archive::paths(input)?;
         for from in paths {
             if let Some((_, rest)) = from.split_once("/write/")
@@ -292,7 +292,7 @@ pub fn parse() -> Converter<Script, Parsed> {
         name: Name::new("parse"),
         description: "Parses the script, as its parse/ tree says.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, input: &Script| {
+        run: Arc::new(|t, input: &Script| {
             let err = steer_converter(t, "parse", input.view());
             judge_result(t, &err, &[malformed()]);
             err?;
@@ -310,7 +310,7 @@ pub fn resolve() -> Converter<Parsed, Graph> {
         name: Name::new("resolve"),
         description: "Resolves the parsed script, as its resolve/ tree says.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, p: &Parsed| {
+        run: Arc::new(|t, p: &Parsed| {
             let err = steer_converter(t, "resolve", &p.view);
             judge_result(t, &err, &[circular(), dangling()]);
             err?;
@@ -332,7 +332,7 @@ pub fn direct() -> Converter<Script, Graph> {
         name: Name::new("direct"),
         description: "Resolves the script without parsing it.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, input: &Script| {
+        run: Arc::new(|t, input: &Script| {
             steer_converter(t, "direct", input.view())?;
             Ok(Graph {
                 view: input.view().clone(),
@@ -348,7 +348,7 @@ pub fn back() -> Converter<Graph, Parsed> {
         name: Name::new("back"),
         description: "Turns a graph back into a parsed script.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|_, g: &Graph| {
+        run: Arc::new(|_, g: &Graph| {
             let mut trail = g.trail.clone();
             trail.push("back".to_owned());
             Ok(Parsed {
@@ -365,7 +365,7 @@ pub fn grid_parse() -> Converter<Grid, Parsed> {
         name: Name::new("grid-parse"),
         description: "Parses a grid, as its parse/ tree says.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, input: &Grid| {
+        run: Arc::new(|t, input: &Grid| {
             steer_converter(t, "grid-parse", input.view())?;
             Ok(Parsed {
                 view: input.view().clone(),
@@ -387,12 +387,12 @@ pub fn staged<In: 'static>(
         description: format!(
             "Does what the input's {tree}/ tree says, from the stage it consumes."
         ),
-        probe: Some(Rc::new(move |input: &In| {
+        probe: Some(Arc::new(move |input: &In| {
             log_run(format!("{name}'s probe ran"));
             steered_probe(view(input), tree)
         })),
         outputs: steered_outputs(tree),
-        run: Rc::new(move |t, input: &In| {
+        run: Arc::new(move |t, input: &In| {
             log_run(format!("{name} ran on {}", t.archive()));
             run_steered(t, tree, view(input));
         }),
@@ -422,7 +422,7 @@ pub fn pick() -> Converter<Script, Picked> {
         name: Name::new("pick"),
         description: "Picks the script's view, as its pick/ tree says.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|t, input: &Script| {
+        run: Arc::new(|t, input: &Script| {
             steer_converter(t, "pick", input.view())?;
             Ok(Picked {
                 view: input.view().clone(),
@@ -437,7 +437,7 @@ pub fn unpick() -> Converter<Picked, Parsed> {
         name: Name::new("unpick"),
         description: "Parses the picked view.".to_owned(),
         outputs: converter_outputs(),
-        run: Rc::new(|_, p: &Picked| {
+        run: Arc::new(|_, p: &Picked| {
             Ok(Parsed {
                 view: p.view.clone(),
                 trail: RefCell::new(trail(&["unpick"])),
@@ -479,7 +479,7 @@ pub fn mutate() -> Suite<Parsed> {
         description: "Appends itself to the parsed script's trail.".to_owned(),
         probe: None,
         outputs: Vec::new(),
-        run: Rc::new(|_, p: &Parsed| {
+        run: Arc::new(|_, p: &Parsed| {
             p.trail.borrow_mut().push("mutate".to_owned());
         }),
         classifier: None,
@@ -495,7 +495,7 @@ pub fn with_trail(mut s: Suite<Parsed>) -> Suite<Parsed> {
         description: "The trail of the parsed script, as the suite received it.".to_owned(),
         inputs: Some(Inputs::Func(maps_nothing())),
     });
-    s.run = Rc::new(move |t, p: &Parsed| {
+    s.run = Arc::new(move |t, p: &Parsed| {
         run(t, p);
         t.write_file("trail.txt", format!("{}\n", p.trail.borrow().join(" ")));
     });
@@ -506,7 +506,7 @@ pub fn with_trail(mut s: Suite<Parsed>) -> Suite<Parsed> {
 pub fn logged<In: 'static>(mut s: Suite<In>) -> Suite<In> {
     let run = s.run;
     let name = s.name.as_str().to_owned();
-    s.run = Rc::new(move |t, input: &In| {
+    s.run = Arc::new(move |t, input: &In| {
         log_run(format!("{name} ran on {}", t.archive()));
         run(t, input);
     });
@@ -520,8 +520,8 @@ pub fn logged<In: 'static>(mut s: Suite<In>) -> Suite<In> {
 /// steered_positions.
 pub fn project_render() -> Project {
     Project {
-        positions: Some(Rc::new(super::steered_positions)),
-        render_error: Some(Rc::new(|input, err| {
+        positions: Some(Arc::new(super::steered_positions)),
+        render_error: Some(Arc::new(|input, err| {
             if let Ok(data) = input.read_file("render/panic") {
                 panic!("{}", trimmed(&data));
             }
@@ -748,7 +748,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 name: Name::new("parse-raw"),
                 description: "Parses the raw view.".to_owned(),
                 outputs: Vec::new(),
-                run: Rc::new(|_, input: &View| {
+                run: Arc::new(|_, input: &View| {
                     Ok(Parsed {
                         view: input.clone(),
                         trail: RefCell::new(Vec::new()),
@@ -779,7 +779,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 name: Name::new("copy"),
                 description: "Copies the script.".to_owned(),
                 outputs: Vec::new(),
-                run: Rc::new(|_, _: &Script| -> Result<Other, Error> {
+                run: Arc::new(|_, _: &Script| -> Result<Other, Error> {
                     unreachable!("the registration refuses the converter")
                 }),
             }],

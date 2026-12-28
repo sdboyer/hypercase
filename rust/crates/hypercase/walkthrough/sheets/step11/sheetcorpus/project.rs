@@ -4,7 +4,7 @@
 // walkthrough/sheets/step11/sheetcorpus/project.rs
 
 use std::error::Error;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Flaw, IssueLink, Project, UpdateVar};
@@ -15,14 +15,14 @@ use crate::inputs::positions;
 pub fn project() -> Project {
     Project {
         update_var: UpdateVar::new("SHEETS_UPDATE_GOLDEN"),
-        render_error: Some(Rc::new(render_error)),
-        codes: Some(Rc::new(|err: &(dyn Error + 'static)| {
+        render_error: Some(Arc::new(render_error)),
+        codes: Some(Arc::new(|err: &(dyn Error + 'static)| {
             match sheet_error(err) {
                 Some(e) => vec![e.code.clone()],
                 None => Vec::new(),
             }
         })),
-        positions: Some(Rc::new(positions)),
+        positions: Some(Arc::new(positions)),
         issue_links: vec![IssueLink::new(
             r"sheets#(\d+)",
             "https://example.com/sheets/issues/$1",

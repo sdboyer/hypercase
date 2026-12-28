@@ -13,8 +13,7 @@
 // perturbation's variant that are about no one case close on their
 // defaults, and fail the variant's test through report too.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::{Arc, RwLock};
 
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
@@ -312,14 +311,14 @@ pub(crate) struct Staging<'a> {
     /// The last file converter on the case's path, and the last there that
     /// the package doesn't own, which keeps it from telling: only the
     /// package that owns a file converter runs it in a normal run.
-    last: Option<Rc<RegisteredConverter>>,
-    unowned: Option<Rc<RegisteredConverter>>,
+    last: Option<Arc<RegisteredConverter>>,
+    unowned: Option<Arc<RegisteredConverter>>,
     /// The case's fate in the update, and whether the update does otherwise
     /// with the case than this run. reran is the last file converter on the
     /// case's path that the update runs.
     f: UpdateFate,
     otherwise: bool,
-    reran: Option<Rc<RegisteredConverter>>,
+    reran: Option<Arc<RegisteredConverter>>,
 }
 
 impl<'a> Staging<'a> {
@@ -1030,31 +1029,38 @@ mod choke {
 
 /// A hook on a case's result, once its input's cases have run: the runner,
 /// the input, the test, the result, and whether the case failed.
-pub(crate) type CaseHook = Rc<dyn Fn(&Runner, &AnInput, &Test, &CaseResult, bool)>;
+pub(crate) type CaseHook = Arc<dyn Fn(&Runner, &AnInput, &Test, &CaseResult, bool) + Send + Sync>;
 
 /// A hook on a note as report closes it: the staging, the note, its
 /// closing and its claims.
-pub(crate) type NoteHook = Rc<dyn Fn(&Staging<'_>, &Note, &str, &Claims)>;
+pub(crate) type NoteHook = Arc<dyn Fn(&Staging<'_>, &Note, &str, &Claims) + Send + Sync>;
 
 /// A hook on a converter's run: the runner, the case, whether the case's
 /// staging is an update's, and the converter.
-pub(crate) type ConverterHook = Rc<dyn Fn(&Runner, &AnInput, bool, &RegisteredConverter)>;
+pub(crate) type ConverterHook =
+    Arc<dyn Fn(&Runner, &AnInput, bool, &RegisteredConverter) + Send + Sync>;
 
 /// The self-tests' hooks into a run, which [`testkit`](crate::testkit)
-/// sets. Go: observe.
-#[derive(Default)]
+/// sets. A run calls them on the threads its cases run on. Go: observe.
 pub(crate) struct Observe {
     pub(crate) case: Option<CaseHook>,
     pub(crate) note: Option<NoteHook>,
     pub(crate) converter: Option<ConverterHook>,
 }
 
-thread_local! {
-    pub(crate) static OBSERVE: RefCell<Observe> = RefCell::new(Observe::default());
+pub(crate) static OBSERVE: RwLock<Observe> = RwLock::new(Observe {
+    case: None,
+    note: None,
+    converter: None,
+});
+
+/// The hooks in [`OBSERVE`], for a read.
+pub(crate) fn observing() -> std::sync::RwLockReadGuard<'static, Observe> {
+    OBSERVE.read().expect("the self-tests' hooks")
 }
 
 fn observe_note(st: &Staging<'_>, n: &Note, closing: &str, cl: &Claims) {
-    let hook = OBSERVE.with(|o| o.borrow().note.clone());
+    let hook = observing().note.clone();
     if let Some(hook) = hook {
         hook(st, n, closing, cl);
     }

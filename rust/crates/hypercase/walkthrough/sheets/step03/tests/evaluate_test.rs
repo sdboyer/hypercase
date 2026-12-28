@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step03/tests/evaluate_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::Output;
@@ -30,7 +30,7 @@ fn evaluate() -> RawSuite {
             description: "Each cell's value, one per line, in cell order.".to_owned(),
             inputs: Some(step03::cells()),
         }],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let values = sheet::eval(input) // the cells under sheet/
                 .unwrap_or_else(|err| t.fatal(err));
             t.write_file("values.txt", values.format());

@@ -4,7 +4,7 @@
 // walkthrough/sheets/step12/sheetcorpus/inputs.rs
 
 use std::error::Error;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::View;
 use hypercase::decl::{Inputs, Range};
@@ -15,7 +15,7 @@ use crate::types::quote_all;
 /// Maps an output file to every cell of the sheet, whole: a cell's value
 /// depends on the cells its formula refers to, and theirs on others.
 pub fn cells() -> Inputs {
-    Inputs::Func(Rc::new(|input, _| {
+    Inputs::Func(Arc::new(|input, _| {
         // Go's fs.Glob(in, "sheet/*"), which finds nothing in a view with
         // no sheet/.
         let Ok(cells) = input.read_dir("sheet") else {
@@ -34,7 +34,7 @@ pub fn cells() -> Inputs {
 /// Maps an output file to the cells that have a formula, whole: the cells
 /// format prints.
 pub fn formulas() -> Inputs {
-    Inputs::Func(Rc::new(|input, _| {
+    Inputs::Func(Arc::new(|input, _| {
         let p = sheet::parse(input)?;
         let mut rs = Vec::new();
         for name in p.formulas() {
@@ -50,7 +50,7 @@ pub fn formulas() -> Inputs {
 /// Maps a product file of import, one cell of the sheet, to the lines of
 /// the CSV export its field spans.
 pub fn field() -> Inputs {
-    Inputs::Func(Rc::new(|input, path| {
+    Inputs::Func(Arc::new(|input, path| {
         // Go's fs.Glob(in, "csv/*.csv"), which finds nothing in a view with
         // no csv/.
         let csvs: Vec<String> = match input.read_dir("csv") {

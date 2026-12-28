@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -32,6 +33,11 @@ import (
 // TestCorpus/recipe/pancakes/scale is the case of the input
 // recipe/pancakes through the test scale. In the package that registers [RootPackage], Test
 // first runs the root-package check, on t itself.
+//
+// Test runs one corpus after another, an archive's inputs one after another,
+// its base first, and an input's cases one after another. In a package that
+// registers [ConcurrentInputs], it runs the archives of a corpus at once, as
+// parallel subtests.
 //
 // Without the project's update variable, Test only reads: each output is
 // compared with its golden, and the package's registry with its own. With
@@ -272,6 +278,11 @@ type runner struct {
 	predicatePaths   map[string][]registry.Path
 	classified       map[string]map[string]classification
 	ran              map[string]bool
+	// concurrent records that the package registers ConcurrentInputs, so
+	// each corpus's archives run at once. mu guards what their cases
+	// change of the runner: the counts in stats, classified and ran.
+	concurrent bool
+	mu         *sync.Mutex
 }
 
 // testStats counts a suite's cases, for the check that it applies to some
@@ -288,7 +299,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	project, flaws, properties, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.properties), slices.Clone(reg.tests)
 	types, converters := slices.Clone(reg.types), slices.Clone(reg.converters)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
-	corpusRoot, rootSet, rootPackage := reg.root, reg.rootSet, reg.rootPackage
+	corpusRoot, rootSet, rootPackage, concurrent := reg.root, reg.rootSet, reg.rootPackage, reg.concurrentInputs
 	reg.mu.Unlock()
 	if project == nil {
 		t.Errorf("the package registered no decl.Project.\nRegister the project, with its UpdateVar, from an init function.")
@@ -316,6 +327,8 @@ func newRunner(t *testing.T) (*runner, bool) {
 		predicatePaths:   map[string][]registry.Path{},
 		classified:       map[string]map[string]classification{},
 		ran:              map[string]bool{},
+		concurrent:       concurrent,
+		mu:               &sync.Mutex{},
 	}
 	slices.SortFunc(r.tests, func(a, b *aTest) int { return strings.Compare(a.name, b.name) })
 	slices.SortFunc(r.checks, func(a, b Check) int { return strings.Compare(a.Name, b.Name) })
@@ -777,9 +790,11 @@ func (r *runner) listCorpora(t *testing.T) bool {
 	return true
 }
 
-// runCorpora runs the inputs of each corpus the package reads. It reads
-// every archive first, outside the subtests, and makes each perturbation's
-// variants, so the count of each suite's cases doesn't depend on -run.
+// runCorpora runs the inputs of each corpus the package reads, one corpus
+// after another, and, in a package that registers ConcurrentInputs, a
+// corpus's archives at once. It reads every archive first, outside the
+// subtests, and makes each perturbation's variants, so the count of each
+// suite's cases doesn't depend on -run.
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
 	for _, p := range r.plans {
@@ -796,7 +811,12 @@ func (r *runner) runCorpora(t *testing.T) {
 		}
 		t.Run(p.root.dir, func(t *testing.T) {
 			for _, pc := range archives {
-				t.Run(pc.name, func(t *testing.T) { r.runArchive(t, p, pc) })
+				t.Run(pc.name, func(t *testing.T) {
+					if r.concurrent {
+						t.Parallel()
+					}
+					r.runArchive(t, p, pc)
+				})
 			}
 		})
 	}
@@ -1017,7 +1037,7 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 		}
 	}
 	base := r.newInput(p, pc, archive.InputID{}, pc.a.Comment, baseGaps, pc.a.Flaws(), gaps)
-	r.ran[base.name] = true
+	r.setRan(base.name, true)
 	// The view copies the base's files, so it is made here, where the
 	// base's cases read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)
@@ -1444,9 +1464,28 @@ func (c *called) none() bool {
 	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
+// setRan records whether an input's subtest ran, under the runner's lock.
+func (r *runner) setRan(input string, ran bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ran {
+		r.ran[input] = true
+	} else {
+		delete(r.ran, input)
+	}
+}
+
+// tally adds a case to one of a suite's counts, under the runner's lock:
+// the cases of inputs that run at once count together.
+func (r *runner) tally(n *int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	*n++
+}
+
 func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult) {
 	st := r.stats[test.name]
-	st.ran++
+	r.tally(&st.ran)
 	c.judged[test.name] = true
 	header := c.header() + "\n" + test.name + ": " + test.description
 	// A case that runs nothing has no run to tell how it failed, so a
@@ -1459,7 +1498,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	in, from, by := c.state.stage(test.consumes)
 	res.origin = from
 	if by != nil {
-		st.applied++
+		r.tally(&st.applied)
 		res.fate = updateFate{stop: by}
 		if by.broken {
 			// Only an update runs a file converter past which it finds
@@ -1493,7 +1532,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			res.fate = updateFate{fault: probePanics(test, p.panicValue), panicked: true}
 		case !ok:
 			if fault := probeFault(test, why); fault != "" {
-				st.applied++
+				r.tally(&st.applied)
 				res.fate = updateFate{fault: fault}
 				r.probeFailed(t, c, header, test, why, marked, cf, res)
 				return
@@ -1503,7 +1542,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			return
 		}
 	}
-	st.applied++
+	r.tally(&st.applied)
 	res.ran, res.onValue = true, true
 	if out == nil {
 		tt := c.state.newT(t, test.name, false)

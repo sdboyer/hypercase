@@ -177,8 +177,8 @@ var locatedEcho = func() hypercase.Suite[Script] {
 	run := s.Run
 	s.Run = func(t *hypercase.T, in Script) {
 		run(t, in)
-		if steeredErr != nil && !refLead.MatchString(steeredErr.Error()) {
-			t.Errorf("the error starts with no cell: %v", steeredErr)
+		if err := steeredErrOf(t); err != nil && !refLead.MatchString(err.Error()) {
+			t.Errorf("the error starts with no cell: %v", err)
 		}
 	}
 	return s

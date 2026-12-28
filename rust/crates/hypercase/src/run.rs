@@ -4,11 +4,11 @@
 use std::any::Any;
 use std::backtrace::Backtrace;
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::panic::{self, AssertUnwindSafe};
 use std::rc::Rc;
-use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Once};
 
 use jenny::fs::{FileMode, valid_path};
 use jenny::quote::{quote, quote_bytes};
@@ -19,11 +19,11 @@ use crate::archive::{
 };
 use crate::checks::{CheckOf, RegisteredCheck};
 use crate::closing::{
-    Claims, Closing, NoteKind, Notes, OBSERVE, report, skipped as skipped_outcome,
+    Claims, Closing, NoteKind, Notes, observing, report, skipped as skipped_outcome,
     stopped as stopped_outcome,
 };
 use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, RenderErrorFn};
-use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
+use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::root::{self as introot, CorpusRoot, Pkg, RepoDir};
@@ -54,15 +54,19 @@ use crate::{Registration, RunResult, records};
 /// process panics with it; no case runs.
 ///
 /// It parses the harness's arguments as Rust's own test harness does
-/// ([`libtest_mimic::Arguments`]), plans the whole matrix, and runs one
-/// test per case, in order, on the main thread: one per corpus, archive and
-/// test, named `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale` is the
-/// case of the input recipe/pancakes through the test scale. A variant's cases
-/// are under `<corpus>/<archive>/variant/<name>/` and
+/// ([`libtest_mimic::Arguments`]), plans the whole matrix, and runs one test
+/// per case, in order: one per corpus, archive and test, named
+/// `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale` is the case of the
+/// input recipe/pancakes through the test scale. A variant's cases are under
+/// `<corpus>/<archive>/variant/<name>/` and
 /// `<corpus>/<archive>/perturbation/<name>/<lang>/`, and a corpus check is the
 /// test `checks/<name>`. The harness's filter, `--exact` and `--skip` select
 /// tests, as Go's `-run` selects subtests. When the registration registers
 /// [`root_package`](crate::root_package), the root-package check runs first.
+/// The cases run on the main thread, unless the registration registers
+/// [`concurrent_inputs`](crate::concurrent_inputs): then the archives of each
+/// corpus run at once, each on a thread of its own, and the tests report in the
+/// order they do without it.
 ///
 /// What concerns no one case, such as an archive's writes in an update,
 /// happens in its place among the cases: an archive's once its cases have
@@ -225,9 +229,9 @@ impl Hooks {
     /// runner.bare, which copies the runner with these hooks.
     pub(crate) fn bare() -> Hooks {
         Hooks {
-            render_error: Some(Rc::new(|_, _| b"\n".to_vec())),
+            render_error: Some(Arc::new(|_, _| b"\n".to_vec())),
             codes: None,
-            positions: Some(Rc::new(|_, _| Vec::<Range>::new())),
+            positions: Some(Arc::new(|_, _| Vec::<Range>::new())),
         }
     }
 }
@@ -268,25 +272,28 @@ pub(crate) struct Runner {
     /// as [`Runner::read_declared`] reads them.
     pub(crate) others: Vec<String>,
     pub(crate) root_package: bool,
+    /// The run runs each corpus's archives at once: see
+    /// [`concurrent_inputs`](crate::concurrent_inputs).
+    pub(crate) concurrent_inputs: bool,
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
-    pub(crate) types: Vec<Rc<RegisteredType>>,
+    pub(crate) types: Vec<Arc<RegisteredType>>,
     /// The converters, owned and used.
-    pub(crate) converters: Vec<Rc<RegisteredConverter>>,
+    pub(crate) converters: Vec<Arc<RegisteredConverter>>,
     /// The owned suites and converters, sorted by name.
-    pub(crate) tests: Vec<Rc<Test>>,
+    pub(crate) tests: Vec<Arc<Test>>,
     /// One per corpus type and per suite's Corpus, by directory.
-    pub(crate) plans: Vec<Rc<CorpusPlan>>,
+    pub(crate) plans: Vec<Arc<CorpusPlan>>,
     /// Each converter's and suite's corpus directories, sorted.
     pub(crate) corpora: HashMap<String, Vec<String>>,
     /// Each converter's and suite's path from each of its corpora, in their
     /// order.
     pub(crate) paths: HashMap<String, Vec<registry::Path>>,
-    pub(crate) stats: RefCell<HashMap<String, TestStats>>,
+    pub(crate) stats: Mutex<HashMap<String, TestStats>>,
     /// The types' perturbations the package owns.
-    pub(crate) owned: HashSet<*const Perturbation>,
+    pub(crate) owned: Vec<Arc<Perturbation>>,
     /// Each file converter's product's corpus type.
-    pub(crate) products: HashMap<ConverterKey, Rc<RegisteredType>>,
+    pub(crate) products: HashMap<ConverterKey, Arc<RegisteredType>>,
     /// The corpus checks, the hypotheses and the cross-checks, sorted by
     /// name.
     pub(crate) checks: Vec<RegisteredCheck>,
@@ -297,10 +304,10 @@ pub(crate) struct Runner {
     /// their order, by the hypothesis's name.
     pub(crate) predicate_paths: HashMap<String, Vec<registry::Path>>,
     /// What each predicate said of each input whose cases ran.
-    pub(crate) classified: RefCell<Classified>,
+    pub(crate) classified: Mutex<Classified>,
     /// The inputs whose nodes ran, by name: the harness's filter and its
     /// `--skip` keep the others from running.
-    pub(crate) ran: RefCell<BTreeSet<String>>,
+    pub(crate) ran: Mutex<BTreeSet<String>>,
 }
 
 /// A suite's cases, counted for the check that it applies to some input.
@@ -379,7 +386,11 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
         }
     }
     let corpora = r.plan_corpora(&listed);
+    let concurrent = r.concurrent_inputs;
     let mut plan = Plan::new(r);
+    if concurrent {
+        plan.concurrent_inputs();
+    }
     for (p, msgs, archives) in corpora {
         if !msgs.is_empty() {
             plan.work(move |_, t| {
@@ -480,6 +491,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         root,
         root_set,
         root_package,
+        concurrent_inputs,
         ..
     } = reg;
     let Some(project) = project else {
@@ -499,6 +511,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         issue_links: project.issue_links,
         root,
         root_package,
+        concurrent_inputs,
         flaws,
         properties,
         types,
@@ -513,6 +526,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     for c in &r.tests {
         r.stats
             .get_mut()
+            .expect("the counts")
             .insert(c.name.clone(), TestStats::default());
     }
     match osfs::getenv(&r.update_var).as_str() {
@@ -679,7 +693,7 @@ impl Runner {
     fn check_relations(
         &mut self,
         t: &mut NodeRun<'_>,
-        owned_perturbations: &[Rc<Perturbation>],
+        owned_perturbations: &[Arc<Perturbation>],
     ) -> bool {
         let mut ok = self.check_perturbation_relations(t, owned_perturbations);
         self.products.clear();
@@ -1200,7 +1214,7 @@ pub(crate) struct PlannedArchive {
     pub(crate) name: String,
     pub(crate) path: String,
     pub(crate) data: Vec<u8>,
-    pub(crate) a: Rc<CheckedArchive>,
+    pub(crate) a: Arc<CheckedArchive>,
     /// Read once, for the base's cases and the variants'.
     pub(crate) base: Base,
     pub(crate) variants: Vec<PlannedVariant>,
@@ -1216,7 +1230,7 @@ impl PlannedArchive {
 
 /// A corpus as the plan runs it: its plan, the messages its archives'
 /// reading gives the run's root, and its archives whose cases run.
-type PlannedCorpus = (Rc<CorpusPlan>, Vec<RootMsg>, Vec<Rc<PlannedArchive>>);
+type PlannedCorpus = (Arc<CorpusPlan>, Vec<RootMsg>, Vec<Arc<PlannedArchive>>);
 
 impl Runner {
     /// Whether the package reads the plan's corpus: whether its tests run
@@ -1240,7 +1254,7 @@ impl Runner {
     /// an update give it. Go: listCorpora, which records each corpus's
     /// inputs on its plan.
     fn list_corpora(&self, t: &mut NodeRun<'_>) -> Option<BTreeMap<String, Vec<walk::Input>>> {
-        let read: Vec<&Rc<CorpusPlan>> = self.plans.iter().filter(|p| self.reads(p)).collect();
+        let read: Vec<&Arc<CorpusPlan>> = self.plans.iter().filter(|p| self.reads(p)).collect();
         let mut listed = BTreeMap::new();
         if read.is_empty() {
             return Some(listed);
@@ -1323,7 +1337,11 @@ impl Runner {
                     }
                 }
             }
-            out.push((p.clone(), msgs, archives.into_iter().map(Rc::new).collect()));
+            out.push((
+                p.clone(),
+                msgs,
+                archives.into_iter().map(Arc::new).collect(),
+            ));
         }
         out
     }
@@ -1367,7 +1385,7 @@ impl Runner {
                 name,
                 path,
                 data,
-                a: Rc::new(a),
+                a: Arc::new(a),
                 base,
                 variants,
             });
@@ -1379,7 +1397,8 @@ impl Runner {
     fn stat(&self, test: &str, f: impl FnOnce(&mut TestStats)) {
         f(self
             .stats
-            .borrow_mut()
+            .lock()
+            .expect("the counts")
             .get_mut(test)
             .expect("a test's counts"));
     }
@@ -1399,7 +1418,7 @@ pub(crate) struct AnInput {
     pub(crate) about: Vec<u8>,
     /// The section that holds the input's gaps.
     pub(crate) gaps_at: String,
-    pub(crate) a: Rc<CheckedArchive>,
+    pub(crate) a: Arc<CheckedArchive>,
     pub(crate) flaws: Vec<String>,
     /// The lines that mark the input's cases.
     pub(crate) gaps: Vec<Gap>,
@@ -1413,7 +1432,7 @@ pub(crate) struct AnInput {
     /// What the input's cases read, once the input has its view.
     pub(crate) state: RefCell<Option<Rc<InputState>>>,
     /// The perturbation whose variant the input is, if any.
-    pub(crate) tr: Option<Rc<Perturbation>>,
+    pub(crate) tr: Option<Arc<Perturbation>>,
     /// The cleanups the converters' runs on the input registered, with each
     /// converter's T, in the order the converters ran, which run when the
     /// input's run ends. Go: the cleanups of the input's Go test, which a
@@ -1544,12 +1563,25 @@ impl AnInput {
         self.state.borrow().clone().expect("the input's view")
     }
 
-    /// Gives the input its view, and the values its cases read. Go:
-    /// setView.
-    pub(crate) fn set_view(&self, r: &Runner, p: &Rc<CorpusPlan>, from: Origin) {
+    /// Gives the input its view, and the values its cases read: among them
+    /// the corpus type's value of the view, which the type's from_view
+    /// makes. Where from_view panics, the input has no view, and the error
+    /// is the panic. Go: setView, whose corpus type's constructor is
+    /// hypercase's own and can't panic.
+    pub(crate) fn set_view(
+        &self,
+        r: &Runner,
+        p: &Arc<CorpusPlan>,
+        from: Origin,
+    ) -> Result<(), Called> {
+        let mut root = None;
+        let c = call(|_| root = Some((p.root.new)(from.view.clone())));
+        let Some(root) = root else {
+            return Err(c);
+        };
         *self.state.borrow_mut() = Some(Rc::new(InputState {
             plan: p.clone(),
-            root: (p.root.new)(from.view.clone()),
+            root,
             origin: Rc::new(from),
             runs: Default::default(),
             reads: RefCell::new(HashMap::new()),
@@ -1558,6 +1590,34 @@ impl AnInput {
             as_update: RefCell::new(None),
             normal: None,
         }));
+        Ok(())
+    }
+
+    /// Gives the input its view, as [`set_view`](Self::set_view) does, and
+    /// returns whether it did. Where the corpus type's from_view panics, it
+    /// fails the input's node, `t`, with the panic, and stops the archive,
+    /// `stop`. Go has none: its corpus type's constructor can't panic.
+    pub(crate) fn view_or_stop(
+        &self,
+        r: &Runner,
+        t: &mut NodeRun<'_>,
+        p: &Arc<CorpusPlan>,
+        from: Origin,
+        stop: &Stop,
+    ) -> bool {
+        let Err(c) = self.set_view(r, p, from) else {
+            return true;
+        };
+        t.error(format_args!(
+            "The corpus type {}'s from_view panicked on {}: {}",
+            p.root.go_type, self.name, c.panic_value
+        ));
+        t.log(format_args!("stack of the panic:\n{}", c.stack));
+        *stop.0.borrow_mut() = Some(format!(
+            "the corpus type {}'s from_view panicked on {}",
+            p.root.go_type, self.name
+        ));
+        false
     }
 
     /// Records the input view a perturbation makes, where a normal run stages
@@ -1743,9 +1803,17 @@ pub(crate) fn base_gaps() -> String {
 
 /// Plans an archive's inputs: its base's cases, then each variant's, as a
 /// node named for the variant, and, in an update, the archive's writes, at
-/// once. Go: runArchive, as the archive's subtest runs it.
-fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArchive>) {
-    plan.archive(&pc.name);
+/// once. In a plan of concurrent inputs, the thread that runs the archive
+/// adds its steps again, so what they share, the inputs, their views and
+/// what their converters make, is made and kept there. Go: runArchive, as
+/// the archive's subtest runs it.
+fn emit_archive(plan: &mut Plan<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<PlannedArchive>) {
+    let (p, pc) = (p.clone(), pc.clone());
+    plan.archive(&pc.name.clone(), move |steps| archive_steps(steps, &p, &pc));
+}
+
+/// Adds an archive's steps, as [`emit_archive`] plans them.
+fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<PlannedArchive>) {
     let (mut gaps, mut shared) = (Vec::new(), Vec::new());
     for g in own_gaps(pc.a.gaps()) {
         if g.variants {
@@ -1764,31 +1832,53 @@ fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArch
         gaps,
     ));
     let w = Rc::new(RefCell::new(ArchiveWrites::default()));
+    let stop = Rc::new(Stop::default());
     {
         // The view copies the base's files, so it is made here, where the
         // base's cases read it.
-        let (base, p, pc) = (base.clone(), p.clone(), pc.clone());
-        plan.work(move |r, _| {
+        let (base, p, pc, stop) = (base.clone(), p.clone(), pc.clone(), stop.clone());
+        plan.work(move |r, t| {
             r.mark_ran(&base);
-            base.set_view(r, &p, base_origin(pc.base.view()))
+            base.view_or_stop(r, t, &p, base_origin(pc.base.view()), &stop);
         });
     }
-    emit_cases(plan, &base, &p.tests, &w);
+    emit_cases(plan, &base, &p.tests, &w, &stop);
     let shared = Rc::new(shared);
     // The hand-written variants whose nodes ran.
     let hand: Rc<RefCell<Vec<Rc<AnInput>>>> = Rc::default();
     for vi in 0..pc.variants.len() {
-        emit_variant(plan, p, pc, vi, &base, &shared, &hand, &w);
+        emit_variant(plan, p, pc, vi, &base, &shared, &hand, &w, &stop);
     }
     let (p, pc) = (p.clone(), pc.clone());
     plan.work(move |r, t| {
-        r.marked_none(t, &p, &pc, &base, &shared, &hand.borrow());
-        if r.update {
-            r.write(t, &pc, &w.borrow());
+        if !stop.stopped() {
+            r.marked_none(t, &p, &pc, &base, &shared, &hand.borrow());
+            if r.update {
+                r.write(t, &pc, &w.borrow());
+            }
         }
         base.run_converter_cleanups(t);
     });
-    plan.end();
+}
+
+/// Why the rest of an archive doesn't run, once it doesn't: the corpus
+/// type's from_view panicked on one of the archive's inputs, which got no
+/// view. Each later step of the archive runs nothing but its inputs'
+/// converters' cleanups, and each later case skips, saying why. Go has
+/// none: its corpus type's constructor is hypercase's own, and can't panic.
+#[derive(Default)]
+pub(crate) struct Stop(RefCell<Option<String>>);
+
+impl Stop {
+    /// Whether the archive stopped.
+    pub(crate) fn stopped(&self) -> bool {
+        self.0.borrow().is_some()
+    }
+
+    /// Why the archive stopped, if it did.
+    pub(crate) fn why(&self) -> Option<String> {
+        self.0.borrow().clone()
+    }
 }
 
 impl Runner {
@@ -1886,13 +1976,15 @@ impl Runner {
 
 /// Plans an input's cases, one test each, named for its test, and, once
 /// they have run, the work that adds what an update writes for them to
-/// `w`, and classifies the input by each predicate that reaches it. Go:
-/// runCases, and the call of classify after it.
+/// `w`, and classifies the input by each predicate that reaches it. Once
+/// the archive stops, `stop`, each case skips, and the work does nothing.
+/// Go: runCases, and the call of classify after it.
 pub(crate) fn emit_cases(
-    plan: &mut Plan<Runner>,
+    plan: &mut Steps<Runner>,
     c: &Rc<AnInput>,
-    tests: &[Rc<Test>],
+    tests: &[Arc<Test>],
     w: &Rc<RefCell<ArchiveWrites>>,
+    stop: &Rc<Stop>,
 ) {
     let results: Rc<RefCell<Vec<CaseResult>>> = Rc::new(RefCell::new(
         tests.iter().map(|_| CaseResult::default()).collect(),
@@ -1902,16 +1994,26 @@ pub(crate) fn emit_cases(
         order.reverse();
     }
     for i in order {
-        let (c, test, results) = (c.clone(), tests[i].clone(), results.clone());
+        let (c, test, results, stop) = (c.clone(), tests[i].clone(), results.clone(), stop.clone());
         plan.case(&tests[i].name, move |r, t| {
+            if let Some(why) = stop.why() {
+                t.skip(format_args!(
+                    "{}: {}'s case doesn't run, since {why}.",
+                    c.name, test.name
+                ));
+                return;
+            }
             let mut res = CaseResult::default();
             r.run_case(t, &c, &test, &mut res);
             res.failed = t.failed();
             results.borrow_mut()[i] = res;
         });
     }
-    let (c, tests, w) = (c.clone(), tests.to_vec(), w.clone());
+    let (c, tests, w, stop) = (c.clone(), tests.to_vec(), w.clone(), stop.clone());
     plan.work(move |r, _| {
+        if stop.stopped() {
+            return;
+        }
         collect_cases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut());
         r.classify(&c);
     });
@@ -1922,11 +2024,11 @@ pub(crate) fn emit_cases(
 fn collect_cases(
     r: &Runner,
     c: &AnInput,
-    tests: &[Rc<Test>],
+    tests: &[Arc<Test>],
     results: &[CaseResult],
     w: &mut ArchiveWrites,
 ) {
-    let hook = OBSERVE.with(|o| o.borrow().case.clone());
+    let hook = observing().case.clone();
     for (test, res) in tests.iter().zip(results) {
         if let Some(hook) = &hook {
             hook(r, c, test, res, res.failed);
@@ -2188,6 +2290,12 @@ fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
     ran
 }
 
+/// Whether a call of [`catching`] is running on the thread, so that a
+/// panic now prints nothing. Go has none: recover prints nothing anyway.
+pub(crate) fn catching_now() -> bool {
+    IN_CALL.with(Cell::get) > 0
+}
+
 /// Runs `f`, catching a panic, whose value and backtrace it records. Go:
 /// call.
 pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
@@ -2287,7 +2395,7 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
 }
 
 /// A panic's value, as Go's %v gives a recovered value.
-fn panic_text(payload: &(dyn Any + Send)) -> String {
+pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
     if let Some(s) = payload.downcast_ref::<&str>() {
         return (*s).to_owned();
     }
@@ -3940,7 +4048,7 @@ impl Runner {
     /// no archive reaches is no failure: a converter is declared with its
     /// type, often before the type's first archive. Go: appliesToNoInput.
     fn applies_to_no_input(&self, t: &mut NodeRun<'_>) {
-        let stats = self.stats.borrow();
+        let stats = self.stats.lock().expect("the counts");
         for c in &self.tests {
             if c.converter.is_some() {
                 continue;
@@ -4043,7 +4151,7 @@ mod tests {
             description: "Echoes.".to_owned(),
             probe: None,
             outputs: Vec::new(),
-            run: Rc::new(|_, _| {}),
+            run: Arc::new(|_, _| {}),
             classifier: None,
         }
         .test();

@@ -44,9 +44,10 @@ use crate::decl::{Error, Flaw};
 /// }
 /// ```
 ///
-/// hypercase expands inputs and tests itself, so a case runs no subtests
-/// and doesn't run in parallel, which Go's T refuses at run time, "The test
-/// called T.Run", "The test called T.Parallel":
+/// hypercase expands inputs and tests itself, and decides which cases run
+/// at once, so a case runs no subtests and can't ask to run in parallel,
+/// which Go's T refuses at run time, "The test called T.Run", "The test
+/// called T.Parallel":
 ///
 /// ```compile_fail,E0599
 /// fn run(t: &hypercase::T) {
@@ -57,6 +58,25 @@ use crate::decl::{Error, Flaw};
 /// ```compile_fail,E0599
 /// fn run(t: &hypercase::T) {
 ///     t.parallel();
+/// }
+/// ```
+///
+/// A package runs its inputs at once with
+/// [`concurrent_inputs`](crate::concurrent_inputs).
+///
+/// A test sets no environment variable and no working directory for its
+/// case, which Go's T can, through the Setenv and Chdir of the testing.TB
+/// it embeds, and which panic there under ConcurrentInputs:
+///
+/// ```compile_fail,E0599
+/// fn run(t: &hypercase::T) {
+///     t.setenv("HOME", "/");
+/// }
+/// ```
+///
+/// ```compile_fail,E0599
+/// fn run(t: &hypercase::T) {
+///     t.chdir("/");
 /// }
 /// ```
 ///

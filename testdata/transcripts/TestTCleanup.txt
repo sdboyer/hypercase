@@ -22,14 +22,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the code or the test. An update writes nothing for this case.
     script/misusepanic: A test whose cleanup panics after the test called T.Parallel.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
         Fix the test. An update writes nothing for this case.
         echo panicked too: bang
         Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
     script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
         Fix the test. An update writes nothing for this case.
         echo panicked too: crash
         Fix the code. An update writes nothing for this case.

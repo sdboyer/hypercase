@@ -3,6 +3,7 @@
 
 use std::marker::PhantomData;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::Files;
 
@@ -29,12 +30,12 @@ fn test_fate_words() {
         description: String::new(),
         outputs: Vec::new(),
         product: Vec::new(),
-        run: Rc::new(|_, _| Ok(Files::default())),
+        run: Arc::new(|_, _| Ok(Files::default())),
         product_type: PhantomData,
     };
     let mut l = l.converter();
     l.owned = true;
-    let l = Rc::new(l);
+    let l = Arc::new(l);
     let fates = [
         (
             "a broken stoppage",

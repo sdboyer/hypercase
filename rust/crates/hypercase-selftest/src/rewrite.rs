@@ -237,7 +237,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTMisuse.txt",
-        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
+        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
         to: "",
         why: T_RUN_PARALLEL,
         fires: 2,
@@ -294,7 +294,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTCleanup.txt",
-        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
+        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
         to: "",
         why: T_RUN_PARALLEL,
         fires: 1,
@@ -562,19 +562,19 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1885,
+        1916,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        739,
+        744,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        75,
+        77,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -608,14 +608,14 @@ pub const RULES: &[Rule] = &[
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
         why: TEST_FILES_WHY,
-        fires: 67,
+        fires: 69,
     },
     // The command of the update each fixture's registry records.
     Rule::fact(
         "testdata/fixtures/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        67,
+        69,
     ),
     Rule {
         scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
@@ -723,7 +723,7 @@ pub const RULES: &[Rule] = &[
         "hypercase_test.Script",
         fixtures::SCRIPT_SPELLING,
         SPELLING,
-        166
+        171
     ),
     spelled!(
         "testdata/",
@@ -824,7 +824,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 142,
+        fires: 147,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6703,
+        fires: 6856,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2685,
+        fires: 2729,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1970,
+        fires: 2044,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 392,
+        fires: 422,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1705,7 +1705,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_QUOTE.go,
         to: LANG_QUOTE.rust,
         why: LANG_WHY,
-        fires: 60,
+        fires: 62,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1726,7 +1726,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_TEST.go,
         to: LANG_NO_TEST.rust,
         why: LANG_WHY,
-        fires: 49,
+        fires: 51,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1796,14 +1796,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 311,
+        fires: 446,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 31,
+        fires: 52,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_COLON.go,
+        to: LANG_COLON.rust,
+        why: LANG_WHY,
+        fires: 36,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -2859,10 +2866,12 @@ const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it,
 /// each matched unanchored; the harness's filter matches a substring of a
 /// test's whole name, and `--skip` leaves out each test whose name holds
 /// its text. Each pattern here selects, among the names its fixture's
-/// runs have, the tests the arguments do.
+/// runs have, the tests the arguments do. Go's `-parallel`, which selects
+/// how many tests run at once, has a selection too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Selection {
-    /// Go's argument, `-run=<pattern>`.
+    /// Go's argument, `-run=<pattern>`, `-skip=<pattern>` or
+    /// `-parallel=<n>`.
     pub go: &'static str,
     /// The Rust run's arguments.
     pub rust: &'static [&'static str],
@@ -3003,6 +3012,11 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/ghost/",
         rust: &["script/ghost/"],
         why: "the cases of the input script/ghost",
+    },
+    Selection {
+        go: "-parallel=2",
+        rust: &["--test-threads=2"],
+        why: "two inputs at once, in a package that runs its inputs at once: Go's -parallel bounds how many tests that call t.Parallel run at once, and the harness's --test-threads how many threads hypercase runs inputs on",
     },
 ];
 

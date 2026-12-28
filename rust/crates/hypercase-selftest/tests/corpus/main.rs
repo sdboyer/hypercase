@@ -7,7 +7,8 @@
 //! that Rust runs, the names suite and the listing suite, which Go's root
 //! package runs too, so each of their cases commits the same files in both
 //! languages. It names the workspace root as its corpus root, so it
-//! registers the root-package check from a package elsewhere.
+//! registers the root-package check from a package elsewhere. It runs the
+//! corpus's inputs at once, as Go's root package does.
 //! HYPERCASE_UPDATE_GOLDEN is its update variable, as it is Go's, so
 //! `HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace` writes its outputs and
 //! its registry. Go: corpus_test.go.
@@ -37,6 +38,7 @@ fn registration() -> Registration {
         project().into(),
         hypercase::root(".").into(),
         hypercase::root_package().into(),
+        hypercase::concurrent_inputs().into(),
         names::name_lists_type().into(),
         names::names().into(),
         listings::corpus_dir_type().into(),
