@@ -2102,7 +2102,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const NONE = { declined: 'it declined the base', missing: 'its variant is missing', unrecorded: 'it has no variant and no recorded decline' };
     const langs = ps.map(({ p, v, row }) => {
       if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: only ${revTitle(REV.before)} has it`);
-      const chip = made(v) && row ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
+      const chip = made(v) ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
         : fw(p.lang, 'lang', `${variantLabel(v)}: ${NONE[v.declined ? 'declined' : v.missing ? 'missing' : 'unrecorded']}`);
       return chip + gapChip(row);
     }).join(' ');
