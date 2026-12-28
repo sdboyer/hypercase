@@ -414,8 +414,8 @@ pub fn root_package() -> RegisterOption {
 /// The option that runs the inputs of each corpus the package reads at
 /// once: [`main`](crate::main) runs each archive's inputs on a thread of its
 /// own, beside the corpus's other archives, as many at once as the
-/// harness's `--test-threads` allows, or, without it, the machine's
-/// parallelism, as libtest-mimic counts its threads. An archive's own inputs
+/// harness's `--test-threads` gives, or, without it, as many as
+/// [`std::thread::available_parallelism`] counts. An archive's own inputs
 /// run in order on its thread, as without the option: its base's cases, then
 /// each variant's, then, in an update, the write of what they made. An
 /// input's tests run in order too, since they share its converters'

@@ -319,9 +319,9 @@ impl<S: 'static> Plan<S> {
 
     /// Makes the plan one of concurrent inputs: the run runs the archives
     /// of each corpus at once, as many as the harness's `--test-threads`
-    /// allows, or, without it, the machine's parallelism, as libtest-mimic
-    /// counts its threads. Go: ConcurrentInputs, under which each archive's
-    /// subtest calls t.Parallel.
+    /// gives, or, without it, as many as
+    /// [`std::thread::available_parallelism`] counts. Go: ConcurrentInputs,
+    /// under which each archive's subtest calls t.Parallel.
     pub(crate) fn concurrent_inputs(&mut self) {
         self.concurrent = true;
     }
@@ -718,13 +718,14 @@ impl<S: Sync + 'static> Session<S> {
     /// selects, every node above one, a node with no test below it that
     /// the selection selects as it would a test of the node's path, and
     /// the run's root. A plan of concurrent inputs runs as many archives at
-    /// once as `threads`.
+    /// once as `threads`, the harness's `--test-threads`, gives, or, without
+    /// it, as many as [`std::thread::available_parallelism`] counts.
     fn new(
         plan: Plan<S>,
         root: NodeState,
         stream: Stream,
         sel: &Selection,
-        threads: usize,
+        threads: Option<usize>,
     ) -> (Session<S>, Vec<Trial>) {
         let Plan {
             state,
@@ -787,6 +788,15 @@ impl<S: Sync + 'static> Session<S> {
             }
         }
         let at_once = concurrent.then(|| {
+            let threads = threads.unwrap_or_else(|| {
+                std::thread::available_parallelism()
+                    .unwrap_or_else(|err| {
+                        panic!(
+                            "a plan of concurrent inputs runs as many archives at once as --test-threads gives, or, without it, as many as std::thread::available_parallelism counts, which failed: {err}. Give --test-threads"
+                        )
+                    })
+                    .get()
+            });
             assert!(
                 threads > 0,
                 "a plan of concurrent inputs runs its archives on --test-threads threads, and 0 runs none: give 1 or more"
@@ -886,8 +896,9 @@ impl<S: Sync + 'static> Session<S> {
     /// on a thread of its own, named after it, with a stack of
     /// [`ARCHIVE_STACK`], no more at once than the plan's threads. Every
     /// thread's record is kept, so no step runs twice: an archive whose
-    /// thread panicked outside its steps runs none of them, and its first
-    /// test gives the panic, as [`Lost::record`] says.
+    /// thread panicked outside its steps, or that hypercase couldn't start
+    /// a thread for, runs none of them, and its first test gives the panic,
+    /// or why, as [`Lost::record`] says.
     fn reach(&mut self, i: usize) {
         let Some(at) = &mut self.at_once else {
             return;
@@ -910,14 +921,17 @@ impl<S: Sync + 'static> Session<S> {
             // Each thread says when it ends, which frees its place.
             let (ended, end) = mpsc::channel();
             let mut threads = Vec::with_capacity(todo.len());
-            for (n, &seg) in todo.iter().enumerate() {
-                if n >= at.threads {
+            let mut running = 0;
+            for &seg in &todo {
+                if running == at.threads {
                     end.recv().expect("a thread that ends");
+                    running -= 1;
                 }
                 let ended = ended.clone();
+                let path = nodes[seg.archive()].path.join("/");
                 let thread = std::thread::Builder::new()
-                    .name(nodes[seg.archive()].path.join("/"))
-                    .stack_size(ARCHIVE_STACK)
+                    .name(path.clone())
+                    .stack_size(archive_stack())
                     .spawn_scoped(s, move || {
                         DEFERS.with(|d| d.set(true));
                         let ran = panic::catch_unwind(AssertUnwindSafe(|| {
@@ -930,15 +944,22 @@ impl<S: Sync + 'static> Session<S> {
                         let _ = ended.send(());
                         ran
                     })
-                    .expect("a thread to run an archive");
+                    .map_err(|err| Lost {
+                        payload: Box::new(format!(
+                            "hypercase couldn't start a thread to run the archive {path}: {err}"
+                        )),
+                        printed: Vec::new(),
+                    });
+                running += usize::from(thread.is_ok());
                 threads.push((seg, thread));
             }
             threads
                 .into_iter()
                 .map(|(seg, t)| {
-                    let ran = t
-                        .join()
-                        .unwrap_or_else(|payload| panic::resume_unwind(payload));
+                    let ran = t.and_then(|t| {
+                        t.join()
+                            .unwrap_or_else(|payload| panic::resume_unwind(payload))
+                    });
                     (seg, ran)
                 })
                 .collect()
@@ -964,6 +985,23 @@ impl<S: Sync + 'static> Session<S> {
 /// The stack of each thread that runs an archive: 8 MiB, the main thread's
 /// on Linux and macOS, where a plan of one archive at a time runs its cases.
 const ARCHIVE_STACK: usize = 8 << 20;
+
+#[cfg(test)]
+thread_local! {
+    /// The stack a test of the harness's gives each archive's thread that
+    /// a run on the test's thread starts, in place of [`ARCHIVE_STACK`].
+    static TEST_STACK: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// The stack of each thread that runs an archive: [`ARCHIVE_STACK`], or,
+/// in a test of the harness's, the one [`TEST_STACK`] gives.
+fn archive_stack() -> usize {
+    #[cfg(test)]
+    if let Some(stack) = TEST_STACK.with(Cell::get) {
+        return stack;
+    }
+    ARCHIVE_STACK
+}
 
 thread_local! {
     /// The thread runs an archive, so the hook defers what a panic on it
@@ -1021,7 +1059,8 @@ fn hook_text(info: &PanicHookInfo<'_>) -> String {
 
 /// What a thread that ran an archive left where it panicked outside the
 /// archive's steps, as it added them again: the panic, and what the hook
-/// deferred of it.
+/// deferred of it. Where hypercase couldn't start the thread, the payload
+/// says why, and nothing was deferred.
 struct Lost {
     payload: Box<dyn Any + Send>,
     printed: Vec<String>,
@@ -1262,12 +1301,7 @@ fn execute<S: Sync + 'static>(
     stream: Stream,
     plan: impl FnOnce(&mut NodeRun<'_>, &Selection) -> Plan<S>,
 ) -> i32 {
-    // A plan of concurrent inputs runs as many archives at once as
-    // libtest-mimic would run tests.
-    let threads = args
-        .test_threads
-        .or_else(|| std::thread::available_parallelism().ok().map(Into::into))
-        .unwrap_or(1);
+    let threads = args.test_threads;
     // The tests run in order, on this thread, where the run's state is.
     args.test_threads = Some(1);
     let sel = Selection { args: args.clone() };
@@ -2018,44 +2052,118 @@ mod tests {
         );
     }
 
-    /// No more archives run at once than the harness's threads: the
-    /// largest count of archives whose work has begun and not ended.
+    /// How many archives run at once, as [`counting`] counts them.
+    #[derive(Default)]
+    struct Count {
+        now: AtomicUsize,
+        most: AtomicUsize,
+    }
+
+    /// A plan of concurrent inputs over `archives` archives, which fails
+    /// where more than `threads` of them run at once: where the largest
+    /// count of archives whose work has begun and not ended is larger.
+    fn counting(
+        archives: usize,
+        threads: usize,
+    ) -> impl Fn(&mut NodeRun<'_>, &Selection) -> Plan<Count> {
+        move |_, _| {
+            let mut p = Plan::new(Count::default());
+            p.concurrent_inputs();
+            p.corpus("script");
+            for i in 0..archives {
+                p.archive(&format!("a{i}"), |a| {
+                    a.work(|c: &Count, _| {
+                        let now = c.now.fetch_add(1, Ordering::SeqCst) + 1;
+                        c.most.fetch_max(now, Ordering::SeqCst);
+                    });
+                    a.case("echo", |_, _| std::thread::yield_now());
+                    a.work(|c: &Count, _| {
+                        c.now.fetch_sub(1, Ordering::SeqCst);
+                    });
+                });
+            }
+            p.end();
+            p.work(move |c: &Count, root| {
+                let most = c.most.load(Ordering::SeqCst);
+                if most > threads {
+                    root.error(format_args!(
+                        "{most} archives ran at once, on {threads} threads"
+                    ));
+                }
+            });
+            p
+        }
+    }
+
+    /// No more archives run at once than the harness's threads.
     #[test]
     fn concurrent_inputs_run_on_the_threads_given() {
-        #[derive(Default)]
-        struct Count {
-            now: AtomicUsize,
-            most: AtomicUsize,
-        }
         for threads in [1, 2] {
-            let ran = execute_with(&["--test-threads", &threads.to_string()], |_, _| {
-                let mut p = Plan::new(Count::default());
-                p.concurrent_inputs();
-                p.corpus("script");
-                for i in 0..6 {
-                    p.archive(&format!("a{i}"), |a| {
-                        a.work(|c: &Count, _| {
-                            let now = c.now.fetch_add(1, Ordering::SeqCst) + 1;
-                            c.most.fetch_max(now, Ordering::SeqCst);
-                        });
-                        a.case("echo", |_, _| std::thread::yield_now());
-                        a.work(|c: &Count, _| {
-                            c.now.fetch_sub(1, Ordering::SeqCst);
-                        });
-                    });
-                }
-                p.end();
-                p.work(move |c: &Count, root| {
-                    let most = c.most.load(Ordering::SeqCst);
-                    if most > threads {
-                        root.error(format_args!(
-                            "{most} archives ran at once, on {threads} threads"
-                        ));
-                    }
-                });
-                p
-            });
+            let ran = execute_with(
+                &["--test-threads", &threads.to_string()],
+                counting(6, threads),
+            );
             assert_eq!(ran.code, 0, "{:?}", ran.records);
+        }
+    }
+
+    /// Without `--test-threads`, as many archives run at once as
+    /// [`std::thread::available_parallelism`] counts: that many archives'
+    /// cases meet, and of one more archive than that, no more run at once.
+    #[test]
+    fn concurrent_inputs_run_on_the_machines_parallelism() {
+        let n = std::thread::available_parallelism()
+            .expect("the machine's parallelism")
+            .get();
+        let ran = execute_with(&[], meeting(n, true, Duration::from_secs(60)));
+        assert_eq!(ran.code, 0, "{}", ran.output);
+        let ran = execute_with(&[], counting(n + 1, n));
+        assert_eq!(ran.code, 0, "{:?}", ran.records);
+    }
+
+    /// An archive hypercase can't start a thread for runs none of its
+    /// steps, and its test fails, saying why, as an archive whose thread
+    /// panics outside its steps does: here, each archive's thread asks for
+    /// a stack larger than any machine's memory.
+    #[test]
+    fn an_archive_without_a_thread_says_why() {
+        TEST_STACK.with(|s| s.set(Some(1 << 50)));
+        let ran = execute_with(&["--test-threads", "2"], |_, _| {
+            let mut p = Plan::new(Order::default());
+            p.concurrent_inputs();
+            p.corpus("script");
+            p.archive("a", |a| {
+                a.case("echo", |s: &Order, _| push(s, "a echo"));
+                a.work(|s: &Order, _| push(s, "a write"));
+            });
+            p.archive("b", |b| {
+                b.case("echo", |s: &Order, _| push(s, "b echo"));
+                b.work(|s: &Order, _| push(s, "b write"));
+            });
+            p.end();
+            p.work(|s: &Order, root| root.log(format_args!("ran {:?}", order(s))));
+            p
+        });
+        TEST_STACK.with(|s| s.set(None));
+        assert_eq!(ran.code, 101);
+        use Status::*;
+        assert_eq!(
+            ran.records,
+            [
+                res("script a echo", Fail),
+                res("script a", Fail),
+                res("script b echo", Fail),
+                res("script b", Fail),
+                res("script", Fail),
+                msg("", "ran []"),
+                res("", Fail),
+            ]
+        );
+        for a in ["a", "b"] {
+            let why = format!(
+                "test panicked: hypercase couldn't start a thread to run the archive script/{a}: "
+            );
+            assert!(ran.output.contains(&why), "{}", ran.output);
         }
     }
 
