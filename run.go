@@ -84,6 +84,8 @@ func Test(t *testing.T) {
 
 	if inChild {
 		if verdict := os.Getenv(childVerdictEnv); verdict != "" {
+			// No process the child starts is the child.
+			os.Unsetenv(childVerdictEnv)
 			runInChild(t, verdict)
 		} else {
 			runChild(t)

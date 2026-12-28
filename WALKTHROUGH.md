@@ -389,7 +389,12 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 - The framework expands inputs and tests itself. `T`'s `Skip`, `Skipf` and
   `SkipNow` fail the case, since a probe decides which inputs are for a suite
   (step 5), and `T.Run` and `T.Parallel` panic and fail it. Code that goes
-  around `T` to the `testing.TB` it embeds gets undefined behavior.
+  around `T` to the `testing.TB` it embeds gets undefined behavior. Code
+  that needs a `*testing.T` of its own, such as an existing harness's
+  functions, gets one from `t.Testing`, in a package that registers
+  `hypercase.ChildProcess()`. That package's cases run in a child process
+  of its test binary, where the failure of such a test fails its case, not
+  the run, so a `gaps` line can mark it (step 4).
 - `t.FailNow`, and so `t.Fatal`, ends the run as `testing.T`'s does: no
   `recover` in the code under test stops it. As with `testing.T`, the run
   may call `T` from goroutines it starts, and `FailNow` only from its own.

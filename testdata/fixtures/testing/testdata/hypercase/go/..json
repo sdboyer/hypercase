@@ -25,8 +25,62 @@
       "perturbations": []
     }
   ],
-  "converters": [],
+  "converters": [
+    {
+      "name": "tested",
+      "description": "Passes the script on once a *testing.T of its own has passed on it.",
+      "input": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "spelling": "*hypercase_test.Tested",
+        "path": "*github.com/sdboyer/hypercase_test.Tested"
+      },
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": []
+        }
+      ],
+      "outputs": [],
+      "productFiles": []
+    }
+  ],
   "suites": [
+    {
+      "name": "after",
+      "description": "Says that the script reached it, past tested.",
+      "consumes": {
+        "spelling": "*hypercase_test.Tested",
+        "path": "*github.com/sdboyer/hypercase_test.Tested"
+      },
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": [
+            "tested"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "That the script reached the suite.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
     {
       "name": "real",
       "description": "Runs the input's real/ tree's instructions in a *testing.T of its own.",
@@ -45,6 +99,16 @@
       ],
       "probe": false,
       "outputs": [
+        {
+          "pattern": "env.txt",
+          "description": "Whether the child's verdict variable is set where the *testing.T runs.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "flags.txt",
+          "description": "The flags the *testing.T runs under: -short, GOMAXPROCS, whether it has a deadline, -parallel and -fullpath.",
+          "inputs": "all"
+        },
         {
           "pattern": "values.txt",
           "description": "Whether the *testing.T passed, and how many of its subtests had ended when T.Testing returned.",

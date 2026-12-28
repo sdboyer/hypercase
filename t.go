@@ -421,9 +421,13 @@ func (t *T) Testing(f func(t *testing.T)) bool {
 	})
 	switch {
 	case ft == nil:
-		t.fail("T.Testing ran no test: the -run or -skip pattern leaves out " + root.Name() + "/" + childTestingName + "/" + name + "/f.")
+		// testing.T.Run returns without running f where the child's
+		// flags say not to, as -failfast would after a failure. The
+		// flags Test gives the child never do.
+		t.fail("T.Testing's test, " + root.Name() + "/" + childTestingName + "/" + name + "/f, didn't run.")
 		return false
 	case ft.Failed():
+		testingFailed()
 		t.fail("The *testing.T that T.Testing gave, " + ft.Name() + ", failed. Its messages are in the child process's output.")
 		return false
 	case ft.Skipped():

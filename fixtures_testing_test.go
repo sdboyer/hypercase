@@ -1,8 +1,10 @@
 package hypercase_test
 
 import (
+	"flag"
 	"io/fs"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -15,43 +17,69 @@ import (
 
 // T.Testing's declarations.
 
+// verdictEnv is the variable through which the child that ChildProcess
+// runs finds its verdict file, which no process it starts should see.
+const verdictEnv = "HYPERCASE_CHILD_VERDICT"
+
+// readReal reads the instruction <name> under the input's real/ tree, less
+// its final newline, and whether the input has it.
+func readReal(in fs.FS, name string) (string, bool) {
+	b, err := fs.ReadFile(in, "real/"+name)
+	return strings.TrimSuffix(string(b), "\n"), err == nil
+}
+
 // real is a suite that runs its input's real/ tree's instructions in the
 // test T.Testing gives, and writes values.txt with whether that test
 // passed, and how many of its subtests ended before Testing returned:
 //
-//	real/fail      given to the test's Error
-//	real/skip      given to the test's Skip
-//	real/panic     panicked with, in f
-//	real/exit      the status f exits with, through os.Exit
-//	real/parallel  the number of parallel subtests f starts, once it has
-//	               called the test's Parallel itself
+//	real/fail           given to the test's Error
+//	real/skip           given to the test's Skip
+//	real/panic          panicked with, in f
+//	real/subtest-panic  panicked with, in a subtest f starts
+//	real/exit           the status f exits with, through os.Exit
+//	real/parallel       the number of parallel subtests f starts, once it
+//	                    has called the test's Parallel itself
+//	real/env            has f write env.txt: whether verdictEnv is set
+//	real/flags          has f write flags.txt: the test binary's -short,
+//	                    its GOMAXPROCS, whether the test has a deadline,
+//	                    and the binary's -parallel and -fullpath
 var real = hypercase.Suite[Script]{
 	Name:        "real",
 	Description: "Runs the input's real/ tree's instructions in a *testing.T of its own.",
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Whether the *testing.T passed, and how many of its subtests had ended when T.Testing returned.", Inputs: decl.AllInputs},
+		{Pattern: "env.txt", Description: "Whether the child's verdict variable is set where the *testing.T runs.", Inputs: decl.AllInputs},
+		{Pattern: "flags.txt", Description: "The flags the *testing.T runs under: -short, GOMAXPROCS, whether it has a deadline, -parallel and -fullpath.", Inputs: decl.AllInputs},
 	},
 	Run: func(t *hypercase.T, in Script) {
-		read := func(name string) (string, bool) {
-			b, err := fs.ReadFile(in, "real/"+name)
-			return strings.TrimSuffix(string(b), "\n"), err == nil
-		}
 		var ended atomic.Int64
+		var env, flags string
 		passed := t.Testing(func(tt *testing.T) {
-			if msg, ok := read("fail"); ok {
+			if msg, ok := readReal(in, "fail"); ok {
 				tt.Error(msg)
 			}
-			if msg, ok := read("skip"); ok {
+			if msg, ok := readReal(in, "skip"); ok {
 				tt.Skip(msg)
 			}
-			if msg, ok := read("panic"); ok {
+			if msg, ok := readReal(in, "panic"); ok {
 				panic(msg)
 			}
-			if code, ok := read("exit"); ok {
+			if msg, ok := readReal(in, "subtest-panic"); ok {
+				tt.Run("panics", func(*testing.T) { panic(msg) })
+			}
+			if code, ok := readReal(in, "exit"); ok {
 				n, _ := strconv.Atoi(code)
 				os.Exit(n)
 			}
-			if count, ok := read("parallel"); ok {
+			if _, ok := readReal(in, "env"); ok {
+				_, set := os.LookupEnv(verdictEnv)
+				env = verdictEnv + " set: " + strconv.FormatBool(set) + "\n"
+			}
+			if _, ok := readReal(in, "flags"); ok {
+				_, deadline := tt.Deadline()
+				flags = "short: " + strconv.FormatBool(testing.Short()) + "\nprocs: " + strconv.Itoa(runtime.GOMAXPROCS(0)) + "\ndeadline: " + strconv.FormatBool(deadline) + "\nparallel: " + flag.Lookup("test.parallel").Value.String() + "\nfullpath: " + flag.Lookup("test.fullpath").Value.String() + "\n"
+			}
+			if count, ok := readReal(in, "parallel"); ok {
 				tt.Parallel()
 				n, _ := strconv.Atoi(count)
 				for i := range n {
@@ -64,16 +92,68 @@ var real = hypercase.Suite[Script]{
 			}
 		})
 		t.WriteFile("values.txt", []byte("passed: "+strconv.FormatBool(passed)+"\nsubtests ended: "+strconv.FormatInt(ended.Load(), 10)+"\n"))
+		if env != "" {
+			t.WriteFile("env.txt", []byte(env))
+		}
+		if flags != "" {
+			t.WriteFile("flags.txt", []byte(flags))
+		}
 	},
 }
 
+// Tested is what tested makes: the script, once a *testing.T has passed on
+// it.
+type Tested struct{ view fs.FS }
+
+var (
+	// tested is a value converter whose run calls T.Testing, which fails
+	// where the input has real/conv-fail.
+	tested = hypercase.Converter[Script, *Tested]{
+		Name:        "tested",
+		Description: "Passes the script on once a *testing.T of its own has passed on it.",
+		Run: func(t *hypercase.T, in Script) (*Tested, error) {
+			t.Testing(func(tt *testing.T) {
+				if msg, ok := readReal(in, "conv-fail"); ok {
+					tt.Error(msg)
+				}
+			})
+			return &Tested{view: in.FS}, nil
+		},
+	}
+	// after is a suite past tested.
+	after = hypercase.Suite[*Tested]{
+		Name:        "after",
+		Description: "Says that the script reached it, past tested.",
+		Outputs: []decl.Output{
+			{Pattern: "values.txt", Description: "That the script reached the suite.", Inputs: decl.AllInputs},
+		},
+		Run: func(t *hypercase.T, in *Tested) { t.WriteFile("values.txt", []byte("reached\n")) },
+	}
+)
+
+// registerTesting registers real, tested and after, with ChildProcess.
+func registerTesting() {
+	hypercase.Register(project, rootPkg, scriptType, own(real, tested, after), hypercase.ChildProcess())
+}
+
 var testingRegistrations = map[string]func(){
-	// real, with its cases in a child process.
-	"testing": func() { hypercase.Register(project, rootPkg, scriptType, own(real), hypercase.ChildProcess()) },
+	// real, tested and after, with their cases in a child process.
+	"testing": registerTesting,
+	// testing, where the child's test fails once its cases have run,
+	// as a TestMain's check could fail it.
+	"testing-after": registerTesting,
 	// real, with its cases in the test binary's own process.
 	"testing-in-process": func() { hypercase.Register(project, rootPkg, scriptType, own(real)) },
 	// real, with ChildProcess given twice.
 	"testing-twice": func() {
 		hypercase.Register(project, rootPkg, scriptType, own(real), hypercase.ChildProcess(), hypercase.ChildProcess())
 	},
+}
+
+// failAfterCases fails the child's test once its cases have run, through
+// a cleanup the child's test registers before them.
+func failAfterCases(t *testing.T) {
+	if os.Getenv(verdictEnv) != "" {
+		t.Cleanup(func() { t.Error("a check after the cases failed") })
+	}
 }

@@ -715,7 +715,8 @@ var registrations = map[string]func(){
 // duringTest are what some fixtures do in the child's test, before
 // hypercase.Test runs.
 var duringTest = map[string]func(t *testing.T){
-	"late": func(t *testing.T) { hypercase.Register(own(withName(echo, "late"))) },
+	"late":          func(t *testing.T) { hypercase.Register(own(withName(echo, "late"))) },
+	"testing-after": failAfterCases,
 }
 
 func runTest(t *testing.T) { hypercase.Test(t) }
