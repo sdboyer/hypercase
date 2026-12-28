@@ -244,12 +244,12 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 .note { color: var(--muted); margin: 4px 0; }
 #case details.fdiff { margin-bottom: 10px; }
 
-/* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line */
+/* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line. A group's keys, terms and words each line up in a track as wide as the group's widest key or term, and the words wrap within the page and a reading width. */
 #legend { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
+#legend .lg { min-width: 0; max-width: min(100%, 46em); }
 #legend h4 { margin: 0 0 4px; color: var(--muted); }
-#legend ul { list-style: none; margin: 0; padding: 0; }
-#legend li { display: grid; grid-template-columns: 5.5em max-content minmax(0, 1fr); gap: 0 8px; align-items: baseline; margin: 3px 0; }
-#legend li .fw { justify-self: start; }
+#legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(5.5em, max-content) max-content minmax(0, 1fr); gap: 0 8px; }
+#legend li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 3px 0; }
 #legend .cb { opacity: .4; }
 
 /* Popovers */
@@ -2064,7 +2064,9 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // groups: the result, of a hypercase or after a change; what changed;
   // and what the matrix shows.
   function renderLegend() {
-    const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
+    // Each item has its key, its term and its words in that order, the
+    // term empty where it has none, so its words line up with the others'.
+    const item = (key, term, what) => `<li><span class="key">${key}</span><span class="term">${term ? fw(term) : ''}</span>${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
     const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
     // A mark's dot has no title here: its words are beside it, and its
     // title, from MARKS, is a change's.

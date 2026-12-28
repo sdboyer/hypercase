@@ -4540,3 +4540,52 @@ func TestEntrySignsCentered(t *testing.T) {
 		}
 	}
 }
+
+// TestLegendLayout: each of the legend's entries keeps its key, its term
+// and its words apart, a wide key such as not compared's included; the
+// words of a group's entries start at one place, a language's line's
+// included, which has no term; and they wrap within the page, however
+// wide the page is. langsToy's legend explains a language's line.
+func TestLegendLayout(t *testing.T) {
+	t.Parallel()
+	page, _ := serveAt(t, langsToy(t), langsAt, "")
+	for _, width := range []int64{1400, 900} {
+		ctx := tabSized(t, width, 900)
+		do(t, ctx, load(page), chromedp.WaitReady(`#legend li`))
+		type entry struct {
+			Group   string  `json:"group"`
+			Text    string  `json:"text"`
+			Overlap float64 `json:"overlap"` // how far a part runs into the next one, at most
+			Words   float64 `json:"words"`   // where its words start
+			Past    float64 `json:"past"`    // how far its words run past the page
+		}
+		got := eval[[]entry](t, ctx, `[...document.querySelectorAll('#legend li')].map(li => {
+			// Each part's content, which may run past the part's own box.
+			const parts = [...li.children].filter(e => e.textContent !== '').map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+			const what = li.querySelector('.what');
+			return { group: li.closest('.lg').querySelector('h4').textContent, text: li.textContent,
+				overlap: Math.max(0, ...parts.slice(1).map((r, i) => parts[i].right - r.left)),
+				words: what ? what.getBoundingClientRect().left : -1,
+				past: what ? what.getBoundingClientRect().right - document.documentElement.clientWidth : 0 };
+		})`)
+		starts := map[string]float64{}
+		seen := map[string]bool{}
+		for _, e := range got {
+			seen[e.Text[:min(len(e.Text), 12)]] = true
+			if e.Overlap > 0 || e.Past > 0 {
+				t.Errorf("at %dpx, the legend's entry %q runs %gpx into its next part and %gpx past the page; want neither", width, e.Text, e.Overlap, e.Past)
+			}
+			if e.Words < 0 {
+				continue
+			}
+			if s, ok := starts[e.Group]; ok && s != e.Words {
+				t.Errorf("at %dpx, the legend's entry %q starts its words at %g, and the first of %q at %g", width, e.Text, e.Words, e.Group, s)
+			} else if !ok {
+				starts[e.Group] = e.Words
+			}
+		}
+		if !seen["go a line of"] || !seen["not compared"] {
+			t.Fatalf("at %dpx, the legend explains neither a language's line nor not compared, which the test needs: %+v", width, got)
+		}
+	}
+}

@@ -1475,7 +1475,9 @@
   // groups: the result, of a hypercase or after a change; what changed;
   // and what the matrix shows.
   function renderLegend() {
-    const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
+    // Each item has its key, its term and its words in that order, the
+    // term empty where it has none, so its words line up with the others'.
+    const item = (key, term, what) => `<li><span class="key">${key}</span><span class="term">${term ? fw(term) : ''}</span>${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
     const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
     // A mark's dot has no title here: its words are beside it, and its
     // title, from MARKS, is a change's.
