@@ -439,7 +439,7 @@ func TestViewUsage(t *testing.T) {
 	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
 	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
 	bad := gittest.New(t)
-	bad.Write(module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
+	write(t, bad, module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/go/outcome: an outcome starts with its state")
 	g.Commit("a newer registry")
 	fails(t, g, "step11", 1, []string{"view", "--rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
@@ -641,7 +641,7 @@ func TestViewOdd(t *testing.T) {
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
 		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
-		"testdata/sheet/past-end.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
+		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
 
 // TestViewOneTypeTwoCorpora: two packages' registries that give one Go
@@ -1357,10 +1357,10 @@ func TestViewSharedGaps(t *testing.T) {
 	}
 	if want := []string{
 		"testdata/sheet/burst.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
-		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
+		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
 		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go commits no failure. The run fails such a line.",
 		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
-		"testdata/sheet/owned.txtar, variant/doubled/out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
+		"testdata/sheet/owned.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
 		"testdata/sheet/owned.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
 	}; !reflect.DeepEqual(problems, want) {
 		t.Errorf("the problems are %q, want %q", problems, want)
