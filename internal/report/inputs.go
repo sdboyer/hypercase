@@ -389,13 +389,13 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 // badRange says what keeps a range from naming lines of an archive's
 // sections, or is "": a section the archive doesn't hold, or lines past
 // the section's last.
-func badRange(r revmap.Range, sections map[string][]byte) string {
+func badRange(r revmap.Range, name string, sections map[string][]byte) string {
 	data, ok := sections[r.Section]
 	switch {
 	case !ok:
-		return "the archive holds no section " + r.Section
+		return "the archive holds no section " + name
 	case r.End > lineCount(data):
-		return fmt.Sprintf("%s has %s", r.Section, lines(lineCount(data)))
+		return fmt.Sprintf("%s has %s", name, lines(lineCount(data)))
 	}
 	return ""
 }

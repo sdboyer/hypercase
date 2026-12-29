@@ -905,10 +905,10 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 			if c.inputs != nil && c.inputs.maps != nil {
 				kase.Inputs = []view.Map{}
 				for _, p := range slices.Sorted(maps.Keys(c.inputs.maps)) {
-					f := c.inputs.maps[p]
-					mp := view.Map{Path: c.inputs.written[p].Path, All: f.All, Ranges: []view.Range{}}
-					for _, r := range f.Ranges {
-						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, sections)})
+					f, w := c.inputs.maps[p], c.inputs.written[p]
+					mp := view.Map{Path: w.Path, All: f.All, Ranges: []view.Range{}}
+					for i, r := range f.Ranges {
+						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, w.Ranges[i].Section, sections)})
 					}
 					kase.Inputs = append(kase.Inputs, mp)
 				}

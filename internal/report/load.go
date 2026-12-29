@@ -304,6 +304,16 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 	return &f
 }
 
+// writtenOf returns the reverse map of the case's file as mapOf does, but
+// as the inputs file writes it, with no language in its names.
+func (c *caseAt) writtenOf(path string) *revmap.File {
+	if c.mapOf(path) == nil {
+		return nil
+	}
+	f := c.inputs.written[path]
+	return &f
+}
+
 // readRegistries reads the corpus root's registries at a revision, merged
 // as a registry.Declared, which a snapshot is loaded from. Registries the
 // set refuses, or that disagree, or of a language none of whose registries
@@ -983,7 +993,7 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", w.Path))
 		}
 		for i, r := range c.inputs.maps[f].Ranges {
-			why := badRange(r, sections)
+			why := badRange(r, w.Ranges[i].Section, sections)
 			if why == "" {
 				continue
 			}
