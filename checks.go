@@ -482,7 +482,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			if ps := a.Check(); len(ps) > 0 {
 				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
-			if a, err = subtree.ReadDeclared(os.DirFS(r.top), d, corpus, name, a); err != nil {
+			if a, _, err = subtree.ReadDeclared(os.DirFS(r.top), d, corpus, name, a); err != nil {
 				return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", r.rel(p), err)
 			}
 			type checkedInput struct {
