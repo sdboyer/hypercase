@@ -313,8 +313,8 @@ pub struct Path {
 }
 
 /// A corpus check, a hypothesis or a cross-check the package registers.
-/// Their findings share `testdata/checks/`, so their names are one name
-/// space.
+/// Their findings share `checks/` in the package's harness directory, so
+/// their names are one name space.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Check {

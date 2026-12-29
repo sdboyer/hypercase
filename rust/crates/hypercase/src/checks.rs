@@ -31,9 +31,10 @@ use crate::toolchain::{LANG, LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDAT
 /// The package that registers it owns it, and [`main`](crate::main) runs it
 /// as the case `checks/<name>`, once the package's cases have run.
 ///
-/// Its findings are a golden, `testdata/checks/<name>.txt` in the package's
-/// directory: one finding per line, sorted byte by byte, each once. A
-/// normal run compares them, and an update writes them.
+/// Its findings are a golden, `checks/<name>.txt` in the package's harness
+/// directory, under `testdata/hypercase/` at the repository's top: one
+/// finding per line, sorted byte by byte, each once. A normal run compares
+/// them, and an update writes them.
 #[derive(Clone)]
 pub struct Check {
     /// The check's name, and that of its findings' file, under the naming
@@ -53,7 +54,8 @@ pub type CheckFn = Arc<dyn Fn(&[Case]) -> Result<Vec<String>, Error> + Send + Sy
 
 /// A check the package registered: a corpus check, or a hypothesis or a
 /// cross-check, whose findings the framework computes. Their findings
-/// share `testdata/checks/`, so their names are one name space. Go: Check,
+/// share `checks/` in the package's harness directory, so their names are
+/// one name space. Go: Check,
 /// whose hypothesis field a hypothesis sets, and whose crossCheck field a
 /// cross-check sets.
 #[derive(Clone)]

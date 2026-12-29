@@ -540,7 +540,7 @@ fn read(path: &str) -> Result<(Result<CheckedArchive, Vec<Problem>>, String), je
 /// Refuses a path the runner reads no input from, by the rule of an archive
 /// of a corpus root, [`walk::archive_path`]: a file
 /// `testdata/<corpus>/<name>.txtar`, where the corpus's directory isn't
-/// testdata/checks/ and each name follows the naming rule. It isn't given
+/// checks and each name follows the naming rule. It isn't given
 /// the corpus root, so it judges the path's last three elements when the
 /// first of them is testdata, as an input's are, corpus testdata/'s among
 /// them, and otherwise the path from its nearest directory named testdata,
