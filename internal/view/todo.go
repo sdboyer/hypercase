@@ -59,8 +59,8 @@ const (
 	// apart from the perturbations whose variant is missing (StandMissing),
 	// each once, with no test.
 	TodoNoOutcome = "nooutcome"
-	// TodoProblems is what the loader found that it can't show as it is,
-	// at the head, but for the misplaced gaps TodoMisplaced shows.
+	// TodoProblems is the problems with the corpus at the head, but for the
+	// misplaced gaps TodoMisplaced shows.
 	TodoProblems = "problems"
 	// TodoGaps is the known gaps no list before it takes, those that mark
 	// a perturbation's variant itself each with no test, grouped by the
@@ -116,13 +116,14 @@ type TodoCase struct {
 	// its base's Row.Input.
 	Archive string `json:"archive"`
 	Name    string `json:"name"`
-	// Input is its variant, by Row.Input, and Kind and Variant the
-	// variant's kind and name, from whichever revision has it, the head
-	// first; id is the address Input writes out.
+	// Input is its variant, by Row.Input, and Kind, Variant and Lang the
+	// variant's kind, name and language, a perturbation's, from whichever
+	// revision has it, the head first; id is the address Input writes out.
 	Input   string `json:"input"`
 	id      archive.CaseID
 	Kind    string `json:"kind"`
 	Variant string `json:"variant,omitempty"`
+	Lang    string `json:"lang,omitempty"`
 	// Test is its test, or "" for a missing variant, a variant a gap
 	// marks, and a change of a perturbation that made no variant at either
 	// revision, whose Tests are the tests whose hypercases it changed in
@@ -142,11 +143,9 @@ type TodoCase struct {
 	Key string `json:"key"`
 	// L and R are the stages a page's handles open the case at, by ID: its
 	// test's immediate input and its output. Its immediate input is what
-	// its test received, the stage just before the test's first on the
-	// case's first path. Its output is the test's stage that holds the
-	// first of its files that changed since the base, or else the test's
-	// last: a file converter's own files, after its product. Both are ""
-	// where the head has no stages of the case.
+	// its test received, the stage just before the test's on the case's
+	// first path. Its output is the test's stage. Both are "" where the
+	// head has no stages of the case.
 	L string `json:"l,omitempty"`
 	R string `json:"r,omitempty"`
 	// Prev and Next are the addresses of the cases a page opens before
@@ -187,7 +186,7 @@ func (m *Model) AddTodo() {
 		for _, in := range g.Inputs {
 			for vi, v := range in.Variants {
 				if v.Missing {
-					t.add(TodoNoOutcome, TodoGroupMissing, nil, nil, t.newCase(&in, vi, "", Member{Standing: StandMissing}))
+					t.add(TodoNoOutcome, TodoGroupMissing, nil, t.newCase(&in, vi, "", Member{Standing: StandMissing}))
 					t.missing[v.Input] = true
 				}
 				// A gap that marks a perturbation's variant itself is an
@@ -199,7 +198,7 @@ func (m *Model) AddTodo() {
 					switch {
 					case row.GapClosed:
 						tc.Issue = issueOf(row.Gap)
-						t.add(TodoClosed, "", nil, nil, tc)
+						t.add(TodoClosed, "", nil, tc)
 					case !row.GapUnrecorded:
 						gaps = append(gaps, tc)
 					}
@@ -215,17 +214,17 @@ func (m *Model) AddTodo() {
 					switch {
 					case mb.Standing == StandUnreached:
 					case mb.Standing == StandNoOutcome:
-						t.add(TodoNoOutcome, TodoGroupNoOutcome, nil, nil, tc)
+						t.add(TodoNoOutcome, TodoGroupNoOutcome, nil, tc)
 					case !hasRow || !hasCase || !kase.Present:
 					case kase.Misplaced:
 						tc.Where, tc.Issue = t.where(kase.Address), issueOf(kase.Gap)
 						t.misplaced[kase.Address] = true
-						t.add(TodoMisplaced, "", nil, nil, tc)
+						t.add(TodoMisplaced, "", nil, tc)
 					case kase.Closed:
 						tc.Issue = issueOf(kase.Gap)
-						t.add(TodoClosed, "", nil, nil, tc)
+						t.add(TodoClosed, "", nil, tc)
 					case kase.Fails:
-						t.add(TodoFailed, kase.State, nil, nil, tc)
+						t.add(TodoFailed, kase.State, nil, tc)
 					case kase.KnownGap:
 						gaps = append(gaps, tc)
 					}
@@ -260,7 +259,7 @@ func (m *Model) AddTodo() {
 					added[k] = true
 					tc.Test, tc.Tests, tc.Address = "", under[k], ""
 				}
-				t.add(TodoApprove, mc.Kinds[0], nil, mc.Files, tc)
+				t.add(TodoApprove, mc.Kinds[0], nil, tc)
 			}
 		}
 		if len(ch.Unplaced) > 0 {
@@ -279,7 +278,7 @@ func (m *Model) AddTodo() {
 			kase, _ := caseAt(t.rows[tc.Input], tc.Test)
 			gap = kase.Gap
 		}
-		t.add(TodoGaps, "", issueOf(gap), nil, tc)
+		t.add(TodoGaps, "", issueOf(gap), tc)
 	}
 	for _, p := range m.Problems {
 		if !t.misplaced[p.Case] {
@@ -319,9 +318,9 @@ func (t *todoer) list(kind string) *TodoList {
 }
 
 // add adds a case to a list, in its group of a kind and an issue, with
-// its handles, from its files that changed since the base.
-func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc TodoCase) {
-	tc.L, tc.R = t.judge(tc, files)
+// its handles.
+func (t *todoer) add(kind, group string, issue *Segment, tc TodoCase) {
+	tc.L, tc.R = t.judge(tc)
 	tc.Key = tc.Address
 	if tc.Key == "" {
 		tc.Key = kind + " " + group + " " + caseAddress(tc.id, t.tests[tc.Test])
@@ -342,7 +341,7 @@ func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc 
 // member in their hypercase.
 func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 	v := in.Variants[vi]
-	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Test: test, Standing: mb.Standing}
+	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Lang: v.Lang, Test: test, Standing: mb.Standing}
 	if row, ok := t.rows[v.Input]; ok && test != "" && mb.Opens {
 		if kase, ok := caseAt(row, test); ok {
 			tc.Address = kase.Address
@@ -353,7 +352,7 @@ func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 
 // changedCase returns the to-do case of a hypercase's member that changed.
 func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
-	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Test: hc.Test, Standing: mc.To}
+	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Lang: mc.Lang, Test: hc.Test, Standing: mc.To}
 	// A page opens a change whether the head has its case or only the
 	// base does.
 	tc.Address = mc.Address
@@ -379,10 +378,9 @@ func (t *todoer) where(address string) string {
 	return ""
 }
 
-// judge returns the stages a case opens at, as TodoCase's L and R say,
-// from its files that changed since the base, or "" for each where the
-// head has no stages of it.
-func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
+// judge returns the stages a case opens at, as TodoCase's L and R say, or
+// "" for each where the head has no stages of it.
+func (t *todoer) judge(tc TodoCase) (l, r string) {
 	row, ok := t.rows[tc.Input]
 	if !ok || tc.Test == "" {
 		return "", ""
@@ -392,21 +390,11 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 		return "", ""
 	}
 	p := kase.Paths[0]
-	test := t.tests[tc.Test]
-	product, own := productStage(test), ownStage(test)
-	first := slices.Index(p, own)
-	if i := slices.Index(p, product); i >= 0 {
-		first = i
-	}
-	if first < 1 {
+	at := slices.Index(p, ownStage(t.tests[tc.Test]))
+	if at < 1 {
 		return "", ""
 	}
-	r = p[len(p)-1]
-	// A product's changed files are named by the base's via/ names.
-	if len(files) > 0 && strings.HasPrefix(files[0].Path, archive.InputID{}.ViaDir(test)) && slices.Contains(p, product) {
-		r = product
-	}
-	return p[first-1], r
+	return p[at-1], p[at]
 }
 
 // done returns the Todo of the lists, in the order a page shows them,

@@ -18,7 +18,7 @@ use hypercase::internal::registry::{
     self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
 };
 use hypercase::internal::view::{self, Model, Rev, page};
-use hypercase::internal::{base64, revmap, root};
+use hypercase::internal::{base64, diff, revmap, root};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 use jenny::fs::OsError;
 use jenny::quote::quote;
@@ -2362,5 +2362,95 @@ fn test_report_shared_gap() {
     assert!(
         md.contains(WANT),
         "the Markdown report lacks {WANT:?}:\n{md}"
+    );
+}
+
+/// The help of view, as this command's doc says it, and as the Go command's,
+/// in cmd/hypercase/main.go, says it. Each says it a paragraph at a time, a
+/// paragraph's lines joined and the backticks of this doc's code spans
+/// dropped. The two are one text, but where the port says something in its
+/// own words, as `OWN_WORDS` lists, each in the Go command's words and in
+/// this one's.
+const OWN_WORDS: [(&str, &str); 3] = [
+    (
+        "as its product is a Go value.",
+        "as its product is a Rust value.",
+    ),
+    (
+        "Each file is highlighted, or plain text, marked so, where its lexer fails on it",
+        "Each file is highlighted, a .txt file or one without an extension by a plaintext lexer and a .csv file by a CSV lexer, as the Go implementation highlights them, or else is plain text, marked so, with why: it has another extension, or its lexer fails on it",
+    ),
+    (
+        "and an entry of a corpus's directory at --base that is no archive.",
+        "and an entry of a corpus's directory at --base that is no archive. view exits 1 too where it can't write the page or the model.",
+    ),
+];
+
+/// The paragraphs of the comment lines of `src` that start with `prefix`,
+/// from the first that starts with `from`, after `prefix`, up to the first
+/// after it that is `to`, or the end of the comment: each paragraph's lines
+/// joined, with no backticks.
+fn help_paragraphs(src: &str, prefix: &str, from: &str, to: &str) -> Vec<String> {
+    let mut paragraphs = Vec::new();
+    let mut lines: Vec<&str> = Vec::new();
+    let mut on = false;
+    for line in src.lines() {
+        let Some(text) = line.strip_prefix(prefix) else {
+            if on {
+                break;
+            }
+            continue;
+        };
+        let text = text.strip_prefix(' ').unwrap_or(text);
+        if !on && text.starts_with(from) {
+            on = true;
+        } else if text == to && on {
+            break;
+        }
+        if !on {
+            continue;
+        }
+        if text.is_empty() {
+            if !lines.is_empty() {
+                paragraphs.push(lines.join(" ").replace('`', ""));
+                lines.clear();
+            }
+        } else {
+            lines.push(text);
+        }
+    }
+    if !lines.is_empty() {
+        paragraphs.push(lines.join(" ").replace('`', ""));
+    }
+    paragraphs
+}
+
+/// This command's help of view is the Go command's, but for `OWN_WORDS`, each
+/// of which the Go command's help has once. Not in Go's tests.
+#[test]
+fn test_view_help_as_go() {
+    let main_go = hc_top().join("cmd/hypercase/main.go");
+    let go = std::fs::read_to_string(&main_go)
+        .unwrap_or_else(|err| panic!("{}: {err}", main_go.display()));
+    const START: &str = "view writes one HTML page on stdout";
+    let mut want = help_paragraphs(&go, "//", START, "package main").join("\n\n");
+    assert!(
+        !want.is_empty(),
+        "cmd/hypercase/main.go has no help of view"
+    );
+    for (go_words, own) in OWN_WORDS {
+        let n = want.matches(go_words).count();
+        assert_eq!(
+            n, 1,
+            "the Go command's help of view says {go_words:?} {n} times, want once"
+        );
+        want = want.replacen(go_words, own, 1);
+    }
+    let got = help_paragraphs(include_str!("main.rs"), "//!", START, "# Exit codes").join("\n\n");
+    let sentences = |s: &str| s.replace(". ", ".\n");
+    assert!(
+        got == want,
+        "this command's help of view differs from the Go command's (-Go's, in this command's words +this command's):\n{}",
+        diff::lines(sentences(&want).as_bytes(), sentences(&got).as_bytes())
     );
 }

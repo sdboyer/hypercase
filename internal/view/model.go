@@ -29,8 +29,8 @@ type Model struct {
 	Root string `json:"root"`
 	// Format is the newest format of the revision's registries.
 	Format int `json:"format"`
-	// Problems are what the report's loader found that it can't show as it
-	// is, in the loader's order.
+	// Problems are the problems with the corpus that the report's loader
+	// found, in its order.
 	Problems []Problem `json:"problems"`
 	// Packages are the packages whose registries record the corpus root,
 	// by directory.

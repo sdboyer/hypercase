@@ -1286,6 +1286,70 @@ func TestCompareGoneNoVariant(t *testing.T) {
 	}
 }
 
+// TestNewMatrixVariantRows: each variant of the matrix's inputs is made,
+// as a perturbation that declined the base, whose variant is missing or
+// that has no recorded decline isn't, exactly where the model has a row of
+// it, and each row of the model is a variant of the matrix. A page reads a
+// variant's cases and its input view from its row, and opens a variant it
+// finds made by that alone. Here the sheets model has a base, a
+// hand-written variant, a perturbation's variant, one that declined the
+// base and one whose variant is missing; then one with no recorded
+// decline; then a made one beside a declined section.
+func TestNewMatrixVariantRows(t *testing.T) {
+	t.Parallel()
+	unowned := sheets()
+	unowned.Corpora[2].Perturbations[2].Owner = ""
+	beside := sheets()
+	beside.Archives[0].Sections = append(beside.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "the sheet divides\n"})
+	for _, tt := range []struct {
+		name  string
+		model *Model
+		kinds []string
+	}{
+		{"sheets", sheets(), []string{"base", "declined", "hand", "made", "missing"}},
+		{"spill owned by no package", unowned, []string{"base", "declined", "hand", "made", "missing", "unrecorded"}},
+		{"looped beside a declined section", beside, []string{"base", "declined", "hand", "made", "missing"}},
+	} {
+		rows := rowsByInput(tt.model)
+		seen := map[string]bool{}
+		kinds := map[string]bool{}
+		for _, g := range NewMatrix(tt.model).Rows {
+			for _, in := range g.Inputs {
+				for _, v := range in.Variants {
+					made := v.Declined == nil && !v.Missing && !v.Unrecorded
+					_, row := rows[v.Input]
+					if made != row {
+						t.Errorf("%s: %s is made %v, and has a row %v", tt.name, v.Input, made, row)
+					}
+					seen[v.Input] = true
+					switch {
+					case v.Declined != nil:
+						kinds["declined"] = true
+					case v.Missing:
+						kinds["missing"] = true
+					case v.Unrecorded:
+						kinds["unrecorded"] = true
+					case v.Kind == PerturbationVariant:
+						kinds["made"] = true
+					case v.Kind == HandVariant:
+						kinds["hand"] = true
+					default:
+						kinds["base"] = true
+					}
+				}
+			}
+		}
+		for input := range rows {
+			if !seen[input] {
+				t.Errorf("%s: the model has a row of %s, and the matrix no variant of it", tt.name, input)
+			}
+		}
+		if got := slices.Sorted(maps.Keys(kinds)); !slices.Equal(got, tt.kinds) {
+			t.Errorf("%s: the matrix has variants %q, and the test needs %q", tt.name, got, tt.kinds)
+		}
+	}
+}
+
 // TestNewMatrixNoOwner: a perturbation with no variant that no package
 // owns has no recorded decline, since only its owner's update writes one.
 func TestNewMatrixNoOwner(t *testing.T) {

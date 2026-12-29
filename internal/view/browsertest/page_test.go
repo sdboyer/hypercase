@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/chromedp/cdproto/input"
+	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 	"github.com/sdboyer/hypercase/archive"
@@ -217,12 +218,7 @@ func goTests(names ...string) []string {
 // address is the address of an input's case of the test named test, in Go.
 func address(input, test string) string { return fmt.Sprintf("%s#%s", input, goTest(test)) }
 
-// viaStage and outStage are the IDs of the stages of a file converter's
-// product and of a test's own files, each named, in Go.
-func viaStage(converter string) string {
-	return strings.TrimSuffix(archive.InputID{}.ViaDir(archive.NewTestID(converter, lang.Go)), "/")
-}
-
+// outStage is the ID of the stage of a test's case, the test named, in Go.
 func outStage(test string) string {
 	return strings.TrimSuffix(archive.InputID{}.OutDir(archive.NewTestID(test, lang.Go)), "/")
 }
@@ -1095,8 +1091,8 @@ func TestTodoOpens(t *testing.T) {
 
 // TestTodoApproveHandles: given a base, a case to approve opens with its
 // left pane on what its test received and its right on its output, as
-// the model gives them, not at its path's last two stages: a file converter
-// whose product changed opens on its input and its product.
+// the model gives them: a file converter whose product changed opens on
+// its input and on its one stage, which has its product.
 func TestTodoApproveHandles(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1116,8 +1112,8 @@ func TestTodoApproveHandles(t *testing.T) {
 	page, m := serve(t, g, "HEAD")
 	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
-	if c.L != stages[0] || c.R != viaStage("import") || stages[len(stages)-1] == c.R {
-		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its product, before its last stage", c.L, c.R, stages)
+	if c.L != stages[0] || c.R != outStage("import") {
+		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its converter's stage", c.L, c.R, stages)
 	}
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
@@ -1329,9 +1325,9 @@ func TestTodoGoneCase(t *testing.T) {
 }
 
 // TestTodoLinkHandles: in the to-do view, a link to a case of the lists
-// that names no handles opens it at the handles its line opens it at, not
-// at its path's last two stages; and, closed, a case of no list gives the
-// focus to the first line, not to nothing.
+// that names no handles opens it at the handles its line opens it at; and,
+// closed, a case of no list gives the focus to the first line, not to
+// nothing.
 func TestTodoLinkHandles(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1347,9 +1343,6 @@ func TestTodoLinkHandles(t *testing.T) {
 	c := todoCase(t, m, view.TodoClosed, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
 	at := [2]int{slices.Index(stages, c.L), slices.Index(stages, c.R)}
-	if at == [2]int{len(stages) - 2, len(stages) - 1} {
-		t.Fatalf("csv/prices × import opens at %s and %s, of %v, its last two stages; the test needs others", c.L, c.R, stages)
-	}
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(c.Address)))
 	if got := shown(t, ctx); !got.Open || got.Address != c.Address || got.At != at {
@@ -1446,13 +1439,16 @@ func TestFlawWords(t *testing.T) {
 // TestPerturbationsByLanguage: where the registries of two languages list
 // a perturbation of one name, the popover of an input shows, for each
 // language's variant, its own language's perturbation: its description,
-// and the flaws it gives and keeps. Each label of a perturbation's variant
-// names its language, as name/lang, so the two variants' labels differ:
-// in the popover's variants table, in the variant's row, in the align
-// control and in its case's input view. The toy's registries are Go's
-// alone, so the model is given a Rust looped over the sheet corpus too,
-// with a description, flaws and an owner of its own, whose variant the
-// archives don't have.
+// and the flaws it gives and keeps. Each label of one variant names its
+// language, as name/lang, so the two variants' labels differ: in the
+// popover's variants table and in its case's input view. The two variants
+// share a row, labelled with the perturbation's name alone, in the
+// matrix and in the align control, and the row's header names each
+// language, which opens its variant's input where it made one; a
+// perturbation only one language lists keeps name/lang there. The toy's
+// registries are Go's alone, so the model is given a Rust looped over the
+// sheet corpus too, with a description, flaws and an owner of its own,
+// whose variant the archives don't have.
 func TestPerturbationsByLanguage(t *testing.T) {
 	t.Parallel()
 	_, m := serve(t, toy(t), "")
@@ -1545,15 +1541,27 @@ func TestPerturbationsByLanguage(t *testing.T) {
 	vo, _ := json.Marshal(twice.Archive)
 	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)))
 	rowLabels := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th .vname')].map(e => e.textContent + ' | ' + e.title)`)
+	// Each language's word in the row's header: its text, and whether it
+	// opens its variant's input, by the input it opens.
+	langWords := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vname')?.textContent === 'perturbation looped')
+		.flatMap(th => [...th.querySelectorAll(':scope > button.fwact, :scope > .fw.lang')].map(e => e.textContent + ' ' + (e.dataset.open ? JSON.parse(e.dataset.open)[1] : 'none')))`)
 	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-set="mode"][data-v="align"]`)))
 	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
-	for _, label := range labels {
-		if !slices.ContainsFunc(rowLabels, func(l string) bool { return strings.HasPrefix(l, "perturbation "+label+" | perturbation "+label) }) {
-			t.Errorf("no row of sheet/twice's variants is labelled perturbation %s, with that title: %q", label, rowLabels)
-		}
-		if !slices.ContainsFunc(options, func(o string) bool { return strings.HasPrefix(o, "perturbation "+label+" (") }) {
-			t.Errorf("the align control offers no perturbation %s: %q", label, options)
-		}
+	if !slices.ContainsFunc(rowLabels, func(l string) bool { return l == "perturbation looped | perturbation looped" }) || slices.ContainsFunc(rowLabels, func(l string) bool { return strings.Contains(l, "looped/") }) {
+		t.Errorf("sheet/twice's variants of looped have the rows %q, want one, labelled perturbation looped", rowLabels)
+	}
+	if want := []string{"go " + goLooped.Input, "rust none"}; !slices.Equal(langWords, want) {
+		t.Errorf("the header of sheet/twice's row of looped names its languages %q, want %q: Go's opens its variant's input, and Rust's made none", langWords, want)
+	}
+	if !slices.ContainsFunc(options, func(o string) bool { return strings.HasPrefix(o, "perturbation looped (") }) || slices.ContainsFunc(options, func(o string) bool { return strings.Contains(o, "looped/") }) {
+		t.Errorf("the align control offers %q, want perturbation looped, once", options)
+	}
+	// renamed is Go's alone.
+	if !slices.ContainsFunc(rowLabels, func(l string) bool { return strings.HasPrefix(l, "perturbation renamed/go | perturbation renamed/go") }) {
+		t.Errorf("no row of sheet/twice's variants is labelled perturbation renamed/go, with that title: %q", rowLabels)
+	}
+	if !slices.ContainsFunc(options, func(o string) bool { return strings.HasPrefix(o, "perturbation renamed/go (") }) {
+		t.Errorf("the align control offers no perturbation renamed/go: %q", options)
 	}
 	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)),
 		chromedp.Click(chromedp.CSS(`#matrix `+opener(twice.Archive, goLooped.Input, ""))))
@@ -1717,8 +1725,8 @@ func TestVariantGapWord(t *testing.T) {
 // TestVariantGapStates: a known gap that marks a perturbation's variant
 // itself counts once among the known gaps the page's header gives, apart
 // from the hypercases' cases, and is an item of the known gaps' list,
-// under the issue it names, with no test, whose disclosure shows the gap's
-// text. Where its row says the gap is closed, the variant's header says
+// under the issue it names, naming the variant with its language, with no
+// test, whose disclosure shows the gap's text. Where its row says the gap is closed, the variant's header says
 // closed gap, and the gap is an item of the closed gaps' list, and no
 // known gap; where its row says the archive doesn't record the variant,
 // the header says unrecorded gap, and the gap is in neither list.
@@ -1815,7 +1823,7 @@ func TestVariantGapStates(t *testing.T) {
 		if tt.list == view.TodoGaps {
 			group = "sheets#3"
 		}
-		if len(got) != 4 || got[0] != "PERTURBATION looped" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
+		if len(got) != 4 || got[0] != "PERTURBATION looped/go" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
 			t.Errorf("%s: the variant's item shows %q, want the variant, no test, the gap's text %q and the group %q", tt.name, got, gap, group)
 		}
 	}
@@ -2621,10 +2629,90 @@ func TestUntil(t *testing.T) {
 	})
 }
 
+// TestStageKinds: a file converter's stage tells its product's files from
+// its outputs where it has both: a file it lost since the base is drawn in
+// its group, and a later file's sources are named as the product's or an
+// output. Here csv/prices × import wrote error.txt, an output import
+// declares, at both revisions, and the base's product also had sheet/D1.
+func TestStageKinds(t *testing.T) {
+	t.Parallel()
+	const prices = "step11/testdata/csv/prices.txtar"
+	g := toy(t)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	d1 := strings.Replace(strings.Replace(wrote, "-- out/calc/go/inputs --\n", "-- via/import/go/sheet/D1 --\n7\n-- out/calc/go/inputs --\n", 1),
+		"-- out/import/go/outcome --\n", "via/import/go/sheet/D1\n  in/csv/prices.csv:1-1\n-- out/import/go/outcome --\n", 1)
+	if wrote == string(data) || d1 == wrote {
+		t.Fatalf("%s has no inputs of import's case, or no section after its product, to change", prices)
+	}
+	g.Write(map[string]string{prices: d1})
+	g.Commit("import's product has D1")
+	g.Write(map[string]string{prices: wrote})
+	page, m := serve(t, g, "HEAD")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "import").Address, "", "")))
+	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "sheet/D1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, since before, want %q", address("csv/prices", "import"), got, want)
+	}
+	// format's formulas.txt comes from import's sheet/C1, and meets its
+	// error.txt at the input.
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "format").Address, outStage("import"), outStage("format"))))
+	from := eval[[]string](t, ctx, `[...document.querySelectorAll('#case [data-pane="r"] details.sf .from')].map(e => e.textContent.trim().replace(/\s+/g, ' ') + ' | ' + e.title)`)
+	if want := []string{"◂ 2 files | comes from the product’s sheet/C1 (whole), the output error.txt (where both come from in)"}; !slices.Equal(from, want) {
+		t.Errorf("format's formulas.txt says where it comes from as %q, want %q", from, want)
+	}
+}
+
+// TestStageKindsLost: a later file's sources are named as the pane of
+// their stage names its files: where a file converter's stage has only its
+// product's files, but its pane groups them apart from an output it lost
+// since the base, a source of its product is named as the product's. Here
+// csv/prices × import wrote error.txt, an output import declares, at the
+// base and not since, and format's formulas.txt comes from the whole of
+// import's sheet/C1.
+func TestStageKindsLost(t *testing.T) {
+	t.Parallel()
+	const prices = "step11/testdata/csv/prices.txtar"
+	g := toy(t)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	if wrote == string(data) {
+		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
+	}
+	g.Write(map[string]string{prices: wrote})
+	g.Commit("import wrote error.txt")
+	g.Write(map[string]string{prices: string(data)})
+	page, m := serve(t, g, "HEAD")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "format").Address, outStage("import"), outStage("format"))))
+	const pane = `[...document.querySelectorAll('#case [data-pane="l"] .sgroup, #case [data-pane="l"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Fatalf("import's stage, on the left, lists %q, since before, want %q", got, want)
+	}
+	from := eval[[]string](t, ctx, `[...document.querySelectorAll('#case [data-pane="r"] details.sf .from')].map(e => e.textContent.trim().replace(/\s+/g, ' ') + ' | ' + e.title)`)
+	if want := []string{"◂ C1 product | comes from the product’s sheet/C1 (whole)"}; !slices.Equal(from, want) {
+		t.Errorf("format's formulas.txt says where it comes from as %q, want %q", from, want)
+	}
+}
+
 // TestStageWords: the rail names each stage's kind with the code's
-// words: a file converter's product, a file converter's own outputs, a
-// value converter's, and a test's. A stopped case says where converting
-// stopped.
+// words: a file converter's, one stage with its product and its case's
+// outputs, a value converter's, and a test's. The pane of a file
+// converter's stage names its product's files and its outputs, each group
+// above its first file. A stopped case says where converting stopped.
 func TestStageWords(t *testing.T) {
 	t.Parallel()
 	const rail = `[...document.querySelectorAll('#case .rail button.node')].map(b => [b.title, b.querySelector('.fw').textContent])`
@@ -2642,20 +2730,47 @@ func TestStageWords(t *testing.T) {
 		input, test string
 		want        [][2]string
 	}{
-		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
-		{"csv/prices", "import", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("import"), "file converter’s own"}}},
+		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
+		{"csv/prices", "import", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}}},
 	} {
 		open(ctx, page, m, tt.input, tt.test)
 		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
 			t.Errorf("%s's rail names its stages %q, want %q", address(tt.input, tt.test), got, tt.want)
 		}
 	}
+	// csv/prices × import opens at its input and its converter's stage,
+	// whose files are all its product's, so it names no group.
+	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"sheet/A1", "sheet/B1", "sheet/C1"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+	}
+	// Here csv/prices × import also wrote error.txt, an output import
+	// declares.
+	g := toy(t)
+	const prices = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	if wrote == string(data) {
+		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
+	}
+	g.Write(map[string]string{prices: wrote})
+	page, m = serve(t, g, "")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	open(ctx, page, m, "csv/prices", "import")
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+	}
 
 	// Here a gap marks csv/wrapped#evaluate/go, a stopped case, so that the
 	// panel shows it.
-	g := toy(t)
+	g = toy(t)
 	const wrapped = "step11/testdata/csv/wrapped.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
+	data, err = os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2711,6 +2826,7 @@ func rustTest(name string) string { return archive.NewTestID(name, rust).String(
 const (
 	langsPrices   = langsAt + "/testdata/sheet/prices.txtar"
 	langsNegative = langsAt + "/testdata/sheet/negative.txtar"
+	langsTwice    = langsAt + "/testdata/sheet/twice.txtar"
 )
 
 // rewrite sets sections of the archive at p, a slash path in g, each to
@@ -2806,10 +2922,10 @@ func (x grid) signs(archive string, n int) string {
 		const tr = `+x.rowJS(archive, n)+`;
 		if (!tr) return 'no row';
 		const names = `+namesJS+`;
-		const lks = e => [...e.querySelectorAll(':scope > .lks > .lk')].map(x => x.textContent).join('');
+		const lks = e => [...e.querySelectorAll(':scope > .lks > .lk, :scope > .lkw > .lks > .lk')].map(x => x.textContent).join('');
 		return [...tr.querySelectorAll('td.c')].map(td => {
 			const c = Number(td.dataset.rc.split(',')[1]);
-			const sides = [...td.querySelectorAll(':scope > .side')].map(s => s.firstElementChild.textContent + ':' + lks(s));
+			const sides = [...td.querySelectorAll('.side')].map(s => s.firstElementChild.textContent + ':' + lks(s));
 			return (names.slice(c, c + td.colSpan).join('+') || 'fold') + ':' + (sides.length ? '[' + sides.join(' ') + ']' : '') + lks(td);
 		}).join(' ');
 	})()`)
@@ -2818,7 +2934,7 @@ func (x grid) signs(archive string, n int) string {
 // sides are the lines of the entry of a row under a test, where the entry
 // shows each language's case apart, each as its words read.
 func (x grid) sides(archive string, n int, test string) []string {
-	return eval[[]string](x.t, x.ctx, `[...(`+x.entryJS(archive, n, test)+`).querySelectorAll(':scope > .side')].map(s => s.textContent.trim().replace(/\s+/g, ' '))`)
+	return eval[[]string](x.t, x.ctx, `[...(`+x.entryJS(archive, n, test)+`).querySelectorAll('.side')].map(s => s.textContent.trim().replace(/\s+/g, ' '))`)
 }
 
 // outlined is what the page outlines: each test's header, and each entry
@@ -3027,15 +3143,15 @@ func TestBuiltInCrossCheckPerturbationRanges(t *testing.T) {
 
 // TestBuiltInCrossCheckVariants: a built-in cross-check relates each
 // language's test's case of the variant its own language's perturbation of
-// one name makes, which is in a row of its own: with prices's variants
-// open, evaluate's entry of looped/go's variant, which only evaluate/go
-// runs, has its sign, and so has its entry of looped/rust's, which only
-// evaluate/rust runs. With the pointer on evaluate's entry of looped/go's
-// variant, the outline reaches its entry of looped/rust's, in the other
-// row. The case's modal names the other language's variant beside its
-// test, which opens the case of that variant. In align mode, which shows
-// looped/go's rows alone, the sign stays, and its title names looped/rust's
-// variant, as the modal does.
+// one name makes, which share a row: with prices's variants open, where
+// rustLoopWorded words Rust's variant's error otherwise, evaluate's entry of
+// looped's row shows each language's line, of its language's case of its
+// own variant, with the built-in cross-check's ≠, as the input's entry does,
+// and each line opens its language's case. The pointer on the entry outlines
+// the entries evaluators-agree relates to it, in the row. The case's modal
+// names the other language's variant beside its test, which opens the case
+// of that variant. In align mode, which shows looped's rows alone, the sign
+// stays, and its title names both variants, as the modal does.
 func TestBuiltInCrossCheckVariants(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3049,36 +3165,26 @@ func TestBuiltInCrossCheckVariants(t *testing.T) {
 		loopedGo   = "sheet/prices/perturbation/looped/go"
 		loopedRust = "sheet/prices/perturbation/looped/rust"
 	)
-	for n, want := range []string{
-		"parse: evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]≠",
-		"parse: evaluate:= evaluate-iterative:=",
-		"parse: evaluate:=≠ evaluate-iterative:=≠",
-		"parse: evaluate:=≠ evaluate-iterative:=≠",
-	} {
+	split := "parse: evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]≠"
+	for n, want := range []string{split, "parse: evaluate:= evaluate-iterative:=", split} {
 		if got := x.signs(langsPrices, n); got != want {
-			t.Errorf("in prices's row %d, its input's then each variant's, the signs are %q, want %q", n, got, want)
+			t.Errorf("in prices's row %d, its input's then each row of its variants', the signs are %q, want %q", n, got, want)
 		}
 	}
-	const rowGo, rowRust = "perturbation looped/go circular", "perturbation looped/rust circular"
-	at := func(row, test, how string) string { return fmt.Sprintf("%s × %s %s", row, test, how) }
+	for i, want := range []string{loopedGo + "#" + evalGo, loopedRust + "#" + evalRust} {
+		eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 2, "evaluate")+`).querySelectorAll('.side')[`+strconv.Itoa(i)+`].querySelector('button.fwact').click(), true)`)
+		if got := shown(t, ctx).Address; got != want {
+			t.Errorf("after a click on line %d of evaluate's entry of looped's row, the modal shows %s, want %s", i, got, want)
+		}
+		x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	}
+	const row = "perturbation looped go rust circular"
 	th := func(test string) string { return "test " + test }
-	iterGo, iterRust := goTest("evaluate-iterative"), rustTest("evaluate-iterative")
 	const evaluate, iter = "evaluate", "evaluate-iterative"
-	for _, tt := range []struct {
-		what, js string
-		want     []string
-	}{
-		{"evaluate's entry of looped/go's variant", x.entryJS(langsPrices, 2, evaluate),
-			[]string{th(evaluate), th(iter), at(rowGo, evaluate, "agrees"), at(rowGo, iter, "agrees"), at(rowRust, evaluate, "differs dashed")}},
-		{"evaluate's entry of looped/rust's variant", x.entryJS(langsPrices, 3, evaluate),
-			[]string{th(evaluate), th(iter), at(rowGo, evaluate, "differs dashed"), at(rowRust, evaluate, "agrees"), at(rowRust, iter, "agrees")}},
-		{"evaluate's entry of the base, which relates no other row", x.entryJS(langsPrices, 1, evaluate),
-			[]string{th(evaluate), th(iter), at("base", evaluate, "agrees"), at("base", iter, "agrees")}},
-	} {
-		if got := x.point(tt.js); !slices.Equal(got, tt.want) {
-			t.Errorf("with the pointer over %s, the page outlines %q, want %q", tt.what, got, tt.want)
-		}
+	if got, want := x.point(x.entryJS(langsPrices, 2, evaluate)), []string{th(evaluate), th(iter), row + " × " + evaluate + " agrees", row + " × " + iter + " agrees"}; !slices.Equal(got, want) {
+		t.Errorf("with the pointer over evaluate's entry of looped's row, the page outlines %q, want %q", got, want)
 	}
+	iterGo, iterRust := goTest("evaluate-iterative"), rustTest("evaluate-iterative")
 	differs := func(other, of string) []string {
 		return []string{"section cross-checks", "= evaluators-agree the same files as " + map[string]string{evalRust: iterGo, evalGo: iterRust}[other], "≠ evaluate built in error.txt differs from " + other + " of " + of}
 	}
@@ -3094,24 +3200,22 @@ func TestBuiltInCrossCheckVariants(t *testing.T) {
 		t.Errorf("the modal of evaluate/rust's case of looped/rust's variant has the cross-check lines %q, want %q", got, want)
 	}
 
-	// Align mode shows looped/go's variant of each input, and no
-	// looped/rust's.
-	x.load(withMatrix(page, map[string]any{"mode": "align", "align": "perturbation/looped/go"}))
-	if got, want := x.signs(langsPrices, 0), "parse: evaluate:=≠ evaluate-iterative:=≠"; got != want {
-		t.Errorf("in align mode, prices's row of looped/go's variant has the signs %q, want %q", got, want)
+	// Align mode shows looped's row of each input.
+	x.load(withMatrix(page, map[string]any{"mode": "align", "align": "perturbation/looped"}))
+	if got := x.signs(langsPrices, 0); got != split {
+		t.Errorf("in align mode, prices's row of looped has the signs %q, want %q", got, split)
 	}
-	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "evaluate")+`).querySelectorAll('.lk')].map(x => x.title)`), []string{
-		"cross-check evaluators-agree: evaluate-iterative/go and evaluate/go commit the same files for " + loopedGo,
+	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "evaluate")+`).querySelectorAll(':scope > .lkw > .lks > .lk')].map(x => x.title)`), []string{
 		"built-in cross-check evaluate: evaluate/go and evaluate/rust differ for " + loopedGo + " and " + loopedRust + ": error.txt",
 	}; !slices.Equal(got, want) {
-		t.Errorf("in align mode, the signs of evaluate/go's entry of looped/go's variant say %q, want %q", got, want)
+		t.Errorf("in align mode, the signs of evaluate's entry of looped's row say %q, want %q", got, want)
 	}
-	if got, want := x.point(x.entryJS(langsPrices, 0, evaluate)), []string{th(evaluate), th(iter), at("prices", evaluate, "agrees"), at("prices", iter, "agrees")}; !slices.Equal(got, want) {
-		t.Errorf("in align mode, with the pointer over evaluate/go's entry of looped/go's variant, the page outlines %q, want %q", got, want)
+	if got, want := x.point(x.entryJS(langsPrices, 0, evaluate)), []string{th(evaluate), th(iter), "prices × " + evaluate + " agrees", "prices × " + iter + " agrees"}; !slices.Equal(got, want) {
+		t.Errorf("in align mode, with the pointer over evaluate's entry of looped's row, the page outlines %q, want %q", got, want)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "evaluate")+`).click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "evaluate")+`).querySelector('.side button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, loopedGo+"#"+evalGo; got != want {
-		t.Errorf("in align mode, a click on evaluate/go's entry of looped/go's variant shows %s, want %s", got, want)
+		t.Errorf("in align mode, a click on go in evaluate's entry of looped's row shows %s, want %s", got, want)
 	}
 	if got, want := x.crossCheckLines(), differs(evalRust, loopedRust); !slices.Equal(got, want) {
 		t.Errorf("in align mode, the modal of evaluate/go's case of looped/go's variant has the cross-check lines %q, want %q", got, want)
@@ -3121,11 +3225,10 @@ func TestBuiltInCrossCheckVariants(t *testing.T) {
 // TestBuiltInCrossCheckAgreesUnoutlined: where a built-in cross-check agrees,
 // its entries have no sign of it, and the pointer outlines no entry for it.
 // Here evaluate's languages agree on prices's looped variants, so with prices's
-// variants open, the pointer on evaluate's entry of looped/go's variant
-// outlines the entries evaluators-agree relates to it in that row, and not
-// evaluate's entry of looped/rust's, which the built-in cross-check relates to
-// it; and the pointer on the built-in cross-check's line under evaluate's name
-// outlines no entry.
+// variants open, evaluate's entry of looped's row is drawn once, and the
+// pointer on it outlines the entries evaluators-agree relates to it in that
+// row; and the pointer on the built-in cross-check's line under evaluate's
+// name outlines no entry.
 func TestBuiltInCrossCheckAgreesUnoutlined(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3138,16 +3241,16 @@ func TestBuiltInCrossCheckAgreesUnoutlined(t *testing.T) {
 		t.Fatalf("under evaluate's name, the cross-checks are %q, want %q", got, want)
 	}
 	if got, want := x.signs(langsPrices, 2), "parse: evaluate:= evaluate-iterative:="; got != want {
-		t.Errorf("looped/go's variant of prices has the signs %q, want %q", got, want)
+		t.Errorf("prices's row of looped has the signs %q, want %q", got, want)
 	}
-	const rowGo = "perturbation looped/go circular"
+	const rowLooped = "perturbation looped go rust circular"
 	th := func(test string) string { return "test " + test }
 	for _, tt := range []struct {
 		what, js string
 		want     []string
 	}{
-		{"evaluate's entry of looped/go's variant", x.entryJS(langsPrices, 2, evaluate),
-			[]string{th(evaluate), th(iter), rowGo + " × " + evaluate + " agrees", rowGo + " × " + iter + " agrees"}},
+		{"evaluate's entry of looped's row", x.entryJS(langsPrices, 2, evaluate),
+			[]string{th(evaluate), th(iter), rowLooped + " × " + evaluate + " agrees", rowLooped + " × " + iter + " agrees"}},
 		{"the built-in cross-check's line under evaluate's name", headerJS(evaluate) + `.querySelectorAll('.crosscheck')[2]`,
 			[]string{th(evaluate) + " dotted"}},
 	} {
@@ -3277,55 +3380,51 @@ func (x grid) pairs() []string {
 
 // TestVariantPairs: where two languages list a perturbation of one name for a
 // corpus's type, as looped in the sheets toy's step 11 in Go and in Rust, the
-// header of the row of each variant it makes carries the sign of the variant's
-// pair, which compares the variants themselves: their in/ trees, and their
-// delete and declined sections, as a normal run's root-package check does. The
-// two languages' looped make the same variant of prices, so each header has =,
-// titled with the other language's variant. Where Rust's looped makes prices's
-// sheet/table.txt otherwise, a variant a normal run fails on, each header has
+// variants it makes share a row, whose header carries, once, the sign of the
+// variants' pair, which compares the variants themselves: their in/ trees, and
+// their delete and declined sections, as a normal run's root-package check
+// does. The two languages' looped make the same variant of prices, so the
+// header has =, titled with both variants. Where Rust's looped makes prices's
+// sheet/table.txt otherwise, a variant a normal run fails on, the header has
 // ≠, titled with the section that differs, though each test's cases on the
 // two variants, whose files are as they were, still agree, so their entries
-// have no sign of their built-in cross-checks. The legend says what the
-// signs mean. In align mode, the aligned variant's row header in each input has
-// its sign.
+// are drawn once, with no sign of their built-in cross-checks. The legend
+// says what the signs mean. In align mode, the aligned row's header in each
+// input has its sign.
 func TestVariantPairs(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
 	ctx := tab(t)
 	x := grid{t, ctx}
-	const same = "a perturbation of one name makes the same variant in every language: the same variant as "
+	const lead = "a perturbation of one name makes the same variant in every language: "
+	same := "perturbation looped = " + lead + "looped/go and looped/rust are the same"
 	agree, _ := serveAt(t, g, langsAt, "")
 	x.load(withMatrix(agree, map[string]any{"vo": []string{langsPrices}}))
-	if got, want := x.pairs(), []string{"perturbation looped/go = " + same + "looped/rust", "perturbation looped/rust = " + same + "looped/go"}; !slices.Equal(got, want) {
+	if got, want := x.pairs(), []string{same}; !slices.Equal(got, want) {
 		t.Errorf("where the variants agree, the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
-	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s variant’s name').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
-		[]string{"=agrees the same variant as the one the perturbation of its name makes in each other language", "≠differs some section differs from another language’s variant", "?unpaired some language’s variant isn’t written"}; !slices.Equal(got, want) {
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s name, in its row of each language’s variant').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
+		[]string{"=agrees its languages’ variants are the same", "≠differs some section differs between its languages’ variants", "?unpaired some language’s variant isn’t written"}; !slices.Equal(got, want) {
 		t.Errorf("the legend says of the variants' signs %q, want %q", got, want)
 	}
 
 	rewrite(t, g, langsPrices, map[string]string{archive.PerturbationID("looped", rust).In("sheet/table.txt").String(): "A1 =A1+1\n"})
 	differ, _ := serveAt(t, g, langsAt, "")
 	x.load(withMatrix(differ, map[string]any{"vo": []string{langsPrices}}))
-	const differs = "a perturbation of one name makes the same variant in every language: differs from "
-	if got, want := x.pairs(), []string{"perturbation looped/go ≠ " + differs + "looped/rust in in/sheet/table.txt", "perturbation looped/rust ≠ " + differs + "looped/go in in/sheet/table.txt"}; !slices.Equal(got, want) {
+	differs := "perturbation looped ≠ " + lead + "looped/go and looped/rust differ in in/sheet/table.txt"
+	if got, want := x.pairs(), []string{differs}; !slices.Equal(got, want) {
 		t.Errorf("where the variants differ, the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
-	// The evaluating tests' entries have the signs of evaluators-agree,
-	// and no entry the sign of its built-in cross-check, which agrees.
-	for row, want := range map[int]string{
-		2: "parse: evaluate:= evaluate-iterative:=",
-		3: "parse: evaluate:= evaluate-iterative:=",
-	} {
-		if got := x.signs(langsPrices, row); got != want {
-			t.Errorf("prices's row %d: the entries' signs are %q, want %q", row, got, want)
-		}
+	// The entries are drawn once, the evaluating tests' with the signs of
+	// evaluators-agree, and none with the sign of its built-in cross-check,
+	// which agrees.
+	if got, want := x.signs(langsPrices, 2), "parse: evaluate:= evaluate-iterative:="; got != want {
+		t.Errorf("prices's row of looped: the entries' signs are %q, want %q", got, want)
 	}
 
-	x.load(withMatrix(differ, map[string]any{"mode": "align", "align": "perturbation/looped/rust"}))
-	sameRust, differsRust := "perturbation looped/rust = "+same+"looped/go", "perturbation looped/rust ≠ "+differs+"looped/go in in/sheet/table.txt"
-	if got, want := x.pairs(), []string{sameRust, sameRust, differsRust, sameRust}; !slices.Equal(got, want) {
-		t.Errorf("in align mode, the signs of the looped/rust of loop, negative, prices and twice are\n%q\nwant\n%q", got, want)
+	x.load(withMatrix(differ, map[string]any{"mode": "align", "align": "perturbation/looped"}))
+	if got, want := x.pairs(), []string{same, same, differs, same}; !slices.Equal(got, want) {
+		t.Errorf("in align mode, the signs of the rows of looped of loop, negative, prices and twice are\n%q\nwant\n%q", got, want)
 	}
 }
 
@@ -3333,9 +3432,9 @@ func TestVariantPairs(t *testing.T) {
 // sheet/table.txt otherwise than Rust's, and a gap marks Go's variant, as
 // a line perturbation/looped/go * added to negative's gaps does, the gap
 // exempts the variants' pair, which the root-package check then doesn't
-// compare. The header of each variant's row has no sign, though the
+// compare. The header of the variants' row has no sign, though the
 // variants differ, but the words not compared, titled with the variant the
-// gap marks, and the marked one's header says known gap too. Prices's
+// gap marks, and says known gap after the marked one's language. Prices's
 // variants, which no gap marks, keep their =, and the legend says what not
 // compared means. The gap exempts the cases on the two variants from
 // evaluate's built-in cross-check too: the line of each case's modal, and
@@ -3359,24 +3458,19 @@ func TestVariantPairExempt(t *testing.T) {
 	})
 	page, _ := serveAt(t, g, langsAt, "")
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative, langsPrices}}))
-	const (
-		lead = "a perturbation of one name makes the same variant in every language, but a gap marks "
-		same = "a perturbation of one name makes the same variant in every language: the same variant as "
-	)
+	const lead = "a perturbation of one name makes the same variant in every language"
 	if got, want := x.pairs(), []string{
-		"perturbation looped/go not compared " + lead + "it, which says it is wrong, so it isn’t compared",
-		"perturbation looped/rust not compared " + lead + "looped/go, which says that variant is wrong, so the variants aren’t compared",
-		"perturbation looped/go = " + same + "looped/rust",
-		"perturbation looped/rust = " + same + "looped/go",
+		"perturbation looped not compared " + lead + ", but a gap marks looped/go, which says that variant is wrong, so the variants aren’t compared",
+		"perturbation looped = " + lead + ": looped/go and looped/rust are the same",
 	}; !slices.Equal(got, want) {
 		t.Errorf("where a gap marks negative's looped/go, the signs of negative's and prices's variants are\n%q\nwant\n%q", got, want)
 	}
-	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vp') && th.querySelector('.vp').textContent === 'not compared').map(th => [...th.querySelectorAll('.fw')].map(f => f.textContent).join(', '))`),
-		[]string{"perturbation, not compared, known gap", "perturbation, not compared"}; !slices.Equal(got, want) {
-		t.Errorf("the words in the headers of negative's variants are %q, want %q", got, want)
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vp') && th.querySelector('.vp').textContent === 'not compared').map(th => th.textContent.trim().replace(/\s+/g, ' '))`),
+		[]string{"perturbation looped not compared go known gap rust circular"}; !slices.Equal(got, want) {
+		t.Errorf("the header of negative's variants reads %q, want %q", got, want)
 	}
-	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s variant’s name').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
-		[]string{"=agrees the same variant as the one the perturbation of its name makes in each other language", "≠differs some section differs from another language’s variant", "?unpaired some language’s variant isn’t written", "not comparedexempt a gap marks the variant, which says it is wrong, or gaps leave it no other variant to be compared with, so it isn’t compared"}; !slices.Equal(got, want) {
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend .lg')].filter(g => g.querySelector('h4').textContent === 'after a perturbation’s name, in its row of each language’s variant').flatMap(g => [...g.querySelectorAll('li')].map(li => li.textContent))`),
+		[]string{"=agrees its languages’ variants are the same", "≠differs some section differs between its languages’ variants", "?unpaired some language’s variant isn’t written", "not comparedexempt a gap marks some of its languages’ variants, which says they are wrong, and leaves fewer than two to compare"}; !slices.Equal(got, want) {
 		t.Errorf("the legend says of the variants' signs %q, want %q", got, want)
 	}
 	if got, want := x.sides(langsNegative, 0, "evaluate"), []string{"go 1=", "rust 1="}; !slices.Equal(got, want) {
@@ -3411,6 +3505,13 @@ func TestVariantPairExempt(t *testing.T) {
 // write them.
 func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 	t.Helper()
+	withSectionsAs(t, g, p, zig)
+}
+
+// withSectionsAs is withZigSections for the language l, which
+// withUnwrittenAs gives g.
+func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
 	if err != nil {
 		t.Fatal(err)
@@ -3423,9 +3524,9 @@ func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 		}
 		in, made := m.Input(), m.Input().Kind() == archive.Perturbation && m.Input().Lang() == rust
 		if made {
-			in = archive.PerturbationID(in.Name(), zig)
+			in = archive.PerturbationID(in.Name(), l)
 		}
-		test := archive.NewTestID(m.Test().Name(), zig)
+		test := archive.NewTestID(m.Test().Name(), l)
 		switch {
 		case m.Top() == archive.Out && m.Test().Lang() == rust:
 			a.Sections = append(a.Sections, archive.Section{Name: in.Out(test, m.Path()).String(), Data: sec.Data})
@@ -3450,9 +3551,9 @@ func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 // Rust's says the file differs from zig's, and names the gap that leaves
 // Go's out; the cross-check's popover lists the input as differing, with
 // the gap. Where a gap marks Go's variant of looped, and zig's looped makes
-// another table, the pair compares Rust's and zig's variants: Go's header
-// says not compared, and Rust's and zig's ≠, titled with the section that
-// differs and the variant the gap marks.
+// another table, the pair compares Rust's and zig's variants: their row's
+// header has ≠, titled with the section that differs and the variant the
+// gap marks.
 func TestBuiltInCrossCheckMarked(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3490,12 +3591,10 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
 	const (
 		lead = "a perturbation of one name makes the same variant in every language"
-		gap  = "; a gap marks looped/go, which says that variant is wrong, so it isn’t compared"
+		gap  = "; looped/go isn’t compared: a gap marks it, which says it is wrong"
 	)
 	if got, want := x.pairs(), []string{
-		"perturbation looped/go not compared " + lead + ", but a gap marks it, which says it is wrong, so it isn’t compared",
-		"perturbation looped/rust ≠ " + lead + ": differs from looped/zig in in/sheet/table.txt" + gap,
-		"perturbation looped/zig ≠ " + lead + ": differs from looped/rust in in/sheet/table.txt" + gap,
+		"perturbation looped ≠ " + lead + ": looped/rust and looped/zig differ in in/sheet/table.txt" + gap,
 	}; !slices.Equal(got, want) {
 		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
@@ -3512,6 +3611,42 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 	}
 }
 
+// TestVariantPairMarkedMany: the title of the sign of a pair of a
+// perturbation's variants names the variants a gap marks, which the pair
+// doesn't compare, in the number it marks. Here zig and a fourth language,
+// typescript, make looped's variant of prices as Rust does, and a gap marks
+// Go's and Rust's, each made otherwise, which leaves zig's and typescript's
+// to compare.
+func TestVariantPairMarkedMany(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	const ts = "typescript"
+	for _, l := range []string{zig, ts} {
+		withUnwrittenAs(t, g, l)
+		withSectionsAs(t, g, langsPrices, l)
+	}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
+	a.Sections = append(a.Sections, archive.Section{Name: archive.Gaps, Data: []byte("perturbation/looped/go * Go's looped is wrong on prices. Waits on sheets#3.\nperturbation/looped/rust * Rust's looped is wrong on prices. Waits on sheets#3.\n")})
+	g.Write(map[string]string{langsPrices: string(a.Place().Format())})
+	rewrite(t, g, langsPrices, map[string]string{
+		archive.PerturbationID("looped", lang.Go).In("sheet/table.txt").String(): "A1 =A1+1\n",
+		archive.PerturbationID("looped", rust).In("sheet/table.txt").String():    "A1 =A1+3\n",
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	if got, want := x.pairs(), []string{
+		"perturbation looped = a perturbation of one name makes the same variant in every language: looped/typescript and looped/zig are the same; looped/go and looped/rust aren’t compared: a gap marks them, which says they are wrong",
+	}; !slices.Equal(got, want) {
+		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
+	}
+}
+
 // TestBuiltInCrossCheckUnwritten: where a third language, zig, registers
 // the tests and the perturbation the other two do, and its update hasn't
 // written its cases or its variants, the built-in cross-check still
@@ -3520,10 +3655,10 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 // variants, the input differs, and its sign, the popover's item and the
 // case modal's line name zig's test too, which has no case. Where Go's and
 // Rust's cases agree, the input is unpaired, and the entry shows each
-// language's line, zig's with no outcome. So are the pairs of looped's
+// language's line, zig's with no outcome. So is the pair of looped's
 // variants, which Go's and Rust's looped made alike, and whose zig variant
-// isn't written: the header of each variant's row has ?, titled with the
-// variants that are the same and the one that isn't written.
+// isn't written: the header of their row has ?, titled with the variants
+// that are the same and the one that isn't written.
 func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3547,9 +3682,9 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 	}
 	looped := func(l string) string { return "sheet/prices/" + archive.PerturbationID("looped", l).String() }
 	loopedGo, loopedRust, loopedZig := looped(lang.Go), looped(rust), looped(zig)
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 2, "evaluate")+`).querySelectorAll('.lks > .lk')[1].title`),
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 2, "evaluate")+`).querySelector(':scope > .lkw > .lks > .lk').title`),
 		"built-in cross-check evaluate: "+evalGo+" and "+evalRust+" differ for "+loopedGo+", "+loopedRust+" and "+loopedZig+": error.txt; "+evalZig+" has no case"; got != want {
-		t.Errorf("the title of the built-in cross-check's sign in evaluate/go's entry of looped/go is %q, want %q", got, want)
+		t.Errorf("the title of the built-in cross-check's sign in evaluate's entry of looped's row is %q, want %q", got, want)
 	}
 	if got := x.pop("evaluate", 2); !slices.Contains(got, "≠ "+loopedGo+", "+loopedRust+" and "+loopedZig+" in error.txt no case under "+evalZig+evalGo+" "+evalRust+" "+evalZig) ||
 		!slices.Contains(got, "? sheet/prices no case under "+evalZig) {
@@ -3558,9 +3693,7 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
 	const same = "a perturbation of one name makes the same variant in every language: "
 	if got, want := x.pairs(), []string{
-		"perturbation looped/go ? " + same + "the same variant as looped/rust; looped/zig has no variant written",
-		"perturbation looped/rust ? " + same + "the same variant as looped/go; looped/zig has no variant written",
-		"perturbation looped/zig ? " + same + "its language’s update hasn’t written it, so it isn’t compared with looped/go and looped/rust",
+		"perturbation looped ? " + same + "looped/go and looped/rust are the same; looped/zig has no variant written",
 	}; !slices.Equal(got, want) {
 		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
@@ -3576,8 +3709,8 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 // don't. Here withAudit gives langsToy audit, a test only Go runs, beside
 // parse, evaluate and evaluate-iterative, which Go and Rust both run, and
 // Rust's parse makes prices's cells/A1 otherwise: audit's header names go
-// alone, and its entry of the variant Rust's
-// looped makes, which only Rust's tests run on, says it has no Rust test.
+// alone, and its entry of looped's row, of the variant each language's
+// looped makes, shows Go's case alone.
 // On negative's base, every evaluating test stopped at parse in every
 // language it runs in, so one entry stands for audit, evaluate and
 // evaluate-iterative, titled with each test's languages. An entry shown
@@ -3610,18 +3743,18 @@ func TestTestLanguages(t *testing.T) {
 	}{
 		{"negative's row", langsNegative, 0, "parse:[go: rust:] audit: evaluate:= evaluate-iterative:="},
 		{"negative's base", langsNegative, 1, "parse:[go: rust:] audit+evaluate+evaluate-iterative:="},
-		{"negative's looped/rust's variant", langsNegative, 3, "parse: audit: evaluate:= evaluate-iterative:="},
+		{"negative's row of looped", langsNegative, 2, "parse: audit: evaluate:= evaluate-iterative:="},
 	} {
 		if got := x.signs(tt.archive, tt.row); got != tt.want {
 			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
 		}
 	}
-	text := func(js string) string {
-		return eval[string](t, ctx, `(`+js+`).textContent.trim().replace(/\s+/g, ' ')`)
-	}
 	title := func(js string) string { return eval[string](t, ctx, `(`+js+`).title`) }
-	if got, want := text(x.entryJS(langsNegative, 3, "audit")), "no rust test"; got != want {
-		t.Errorf("audit's entry of negative's looped/rust's variant says %q, want %q", got, want)
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsNegative, 2, "audit")+`).textContent.trim().replace(/\s+/g, ' ')`), "passed"; got != want {
+		t.Errorf("audit's entry of negative's row of looped says %q, want %q", got, want)
+	}
+	if got, want := title(x.entryJS(langsNegative, 2, "audit")), "negative · perturbation looped × audit in go (via parse)"; got != want {
+		t.Errorf("audit's entry of negative's row of looped is titled %q, want %q", got, want)
 	}
 	for _, tt := range []struct {
 		what, js, want string
@@ -3646,7 +3779,7 @@ func TestTestLanguages(t *testing.T) {
 	testLine := func() string {
 		return eval[string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].find(x => x.querySelector('.lab').textContent === 'test').querySelector('.val').textContent`)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 1, "parse")+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 1, "parse")+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/prices#"+rustTest("parse"); got != want {
 		t.Errorf("after a click on rust in parse's entry of prices's base, the modal shows %s, want %s", got, want)
 	}
@@ -3694,7 +3827,7 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	if got, want := x.sides(langsNegative, 0, "parse"), []string{"go 1 not compared", "rust 1 not compared"}; !slices.Equal(got, want) {
 		t.Fatalf("parse's entry of negative has the lines %q, want %q", got, want)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsNegative, 0, "parse")+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsNegative, 0, "parse")+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("parse"); got != want {
 		t.Errorf("after a click on rust in parse's entry of negative, the modal shows %s, want %s", got, want)
 	}
@@ -3706,10 +3839,10 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	if got, want := x.sides(langsPrices, 0, "parse"), []string{"go 1", "rust 2"}; !slices.Equal(got, want) {
 		t.Fatalf("with Rust's perturbation alone, parse's entry of prices has the lines %q, want %q", got, want)
 	}
-	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName)`), []string{"BUTTON", "SPAN"}; !slices.Equal(got, want) {
+	if got, want := eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName)`), []string{"BUTTON", "SPAN"}; !slices.Equal(got, want) {
 		t.Errorf("with Rust's perturbation alone, the languages of parse's entry of prices are %q, want %q", got, want)
 	}
-	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "parse")+`).querySelector(':scope > .side button.fwact').click(), true)`)
+	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "parse")+`).querySelector('.side button.fwact').click(), true)`)
 	if got, want := shown(t, ctx).Address, "sheet/prices#"+goTest("parse"); got != want {
 		t.Errorf("after a click on go in parse's entry of prices, the modal shows %s, want %s", got, want)
 	}
@@ -3719,9 +3852,10 @@ func TestTestLanguagesOneCase(t *testing.T) {
 // has folds as the test's other languages do. Here the base has audit in
 // Rust alone, and the head in Go alone, with no perturbation in either
 // language, so prices's hypercase under audit at the head has one member
-// and opens no variants, while the rows of the variants only the base has
-// show for the other tests. Audit's entry of prices stands for those rows
-// too, once, with Rust's change over them all.
+// and opens no variants, while the row of looped's variants, which only
+// the base has, in either language, shows for the other tests. Audit's
+// entry of prices stands for that row too, once, with Rust's change over
+// them all.
 func TestTestLanguagesGoneFold(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3741,15 +3875,22 @@ func TestTestLanguagesGoneFold(t *testing.T) {
 	rows := func(n int) string {
 		return eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`)
 	}
-	if got, want := []string{rows(1), rows(2), rows(3)}, []string{"base", "perturbation looped/go", "perturbation looped/rust"}; !slices.Equal(got, want) {
+	if got, want := []string{rows(1), rows(2)}, []string{"base", "perturbation looped go rust"}; !slices.Equal(got, want) {
 		t.Fatalf("the rows under prices's are %q, want %q", got, want)
 	}
-	if got, want := eval[int](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).rowSpan`), 4; got != want {
+	if got, want := eval[int](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).rowSpan`), 3; got != want {
 		t.Errorf("audit's entry of prices spans %d rows, want %d", got, want)
 	}
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "audit")+`).title.split('\n')[0]`),
-		"prices · 3 variants (base, perturbation looped/go, perturbation looped/rust) × audit in go and rust (via parse) · go and rust differ here"; got != want {
+		"prices · 2 variants (base, perturbation looped) × audit in go and rust (via parse) · go and rust differ here"; got != want {
 		t.Errorf("audit's entry of prices is titled %q, want %q", got, want)
+	}
+	// No input has looped's row at the head, in either language, so the
+	// four that had it have it only at the base.
+	x.load(withMatrix(page, map[string]any{"mode": "align"}))
+	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
+	if !slices.Contains(options, "perturbation looped (0, 4 only before)") {
+		t.Errorf("the align control offers %q, want perturbation looped (0, 4 only before)", options)
 	}
 }
 
@@ -3934,26 +4075,28 @@ func TestTestLanguagesAway(t *testing.T) {
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(withMatrix(servePage(t, m), map[string]any{"vo": []string{langsPrices}, "po": []string{langsPrices}}))
-	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsPrices, 3)+`).querySelector('th').textContent.trim()`), "perturbation looped/go"; got != want {
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsPrices, 3)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`), "perturbation looped go rust"; got != want {
 		t.Fatalf("the fourth row under prices's is %q, want %q", got, want)
 	}
 	if got, want := x.signs(langsPrices, 0), "parse: evaluate:= evaluate-iterative:= audit:[go: rust:]≠"; got != want {
 		t.Errorf("prices's row has the signs %q, want %q", got, want)
 	}
 	if got, want := x.signs(langsPrices, 3), "parse: evaluate: evaluate-iterative: audit:"; got != want {
-		t.Errorf("the row of looped/go's variant has the signs %q, want %q", got, want)
+		t.Errorf("the row of looped's variants has the signs %q, want %q", got, want)
 	}
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 3, "audit")+`).title`),
-		"prices · 3 variants (perturbation looped/go, perturbation looped/rust, base) × audit in go and rust (direct; via parse): its total and its paths are above · the same in each"; got != want {
+		"prices · 2 variants (perturbation looped, base) × audit in go and rust (direct; via parse): its total and its paths are above · the same in each"; got != want {
 		t.Errorf("audit's entry of the variants is titled\n%q\nwant\n%q", got, want)
 	}
 }
 
-// TestTestLanguagesDeclined: an entry over rows of different languages
-// names, under each test, every language whose line it shows in any of
-// them. Here each language's looped declines prices, for one reason, so
-// the rows of the two variants, each of its own language's tests, show as
-// one entry under the three tests.
+// TestTestLanguagesDeclined: where each language's perturbation of one name
+// declines an input, for one reason, the row of their variants shows as
+// one entry under the tests, drawn once, which names, under each test,
+// every language whose line it shows. Here each language's looped declines
+// prices, so looped's row shows one entry under the three tests, and its
+// header, muted, names each language with no input to open, titled with
+// why.
 func TestTestLanguagesDeclined(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -3977,8 +4120,12 @@ func TestTestLanguagesDeclined(t *testing.T) {
 	x := grid{t, ctx}
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
 	if got, want := eval[[]any](t, ctx, `((td) => [td.rowSpan, td.colSpan, td.title])(`+x.entryJS(langsPrices, 2, "parse")+`)`),
-		[]any{2.0, 3.0, "prices · 2 variants (perturbation looped/go, perturbation looped/rust) × 3 tests (parse in go and rust, evaluate in go and rust, evaluate-iterative in go and rust) · the same in each"}; !reflect.DeepEqual(got, want) {
+		[]any{1.0, 3.0, "prices · perturbation looped × 3 tests (parse in go and rust, evaluate in go and rust, evaluate-iterative in go and rust) · the same in each"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the entry of the declined variants spans and is titled %v, want %v", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `((th) => [th.className, ...[...th.querySelectorAll(':scope > button.fwact, :scope > .fw.lang')].map(e => e.tagName + ' ' + e.textContent + ': ' + e.title)])(`+x.rowJS(langsPrices, 2)+`.querySelector('th'))`),
+		[]string{"rh lvl1 declined", "SPAN go: perturbation looped/go: it declined the base", "SPAN rust: perturbation looped/rust: it declined the base"}; !slices.Equal(got, want) {
+		t.Errorf("the header of looped's row is %q, want %q", got, want)
 	}
 }
 
@@ -4065,7 +4212,7 @@ func TestTestLanguagesNotTakenWords(t *testing.T) {
 	if got, want := x.sides(langsPrices, 1, "evaluate")[0], "go direct another test’s, another language’s"; got != want {
 		t.Errorf("evaluate's entry of the direct path's row has Go's line %q, want %q", got, want)
 	}
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).querySelector(':scope > .side').title`),
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).querySelector('.side').title`),
 		"go: another test of the group takes this path from the input, and the test takes this path from the input in another language"; got != want {
 		t.Errorf("Go's line of evaluate's entry of the direct path's row is titled %q, want %q", got, want)
 	}
@@ -4090,7 +4237,7 @@ func TestTestLanguagesSince(t *testing.T) {
 		return eval[[]string](t, ctx, `[...`+headerJS("evaluate")+`.querySelectorAll(':scope > .fw.lang')].map(x => x.textContent + (x.classList.contains('dl-add') ? ' added' : x.classList.contains('dl-del') ? ' removed' : '') + (x.title ? ': ' + x.title.replace(/ · .*/, '') : ''))`)
 	}
 	lane := func(archive, test, l string) string {
-		return eval[string](t, ctx, `(() => { const s = [...(`+x.entryJS(archive, 0, test)+`).querySelectorAll(':scope > .side')].find(s => s.firstElementChild.textContent === `+jsString(l)+`); return s ? s.title : 'no line'; })()`)
+		return eval[string](t, ctx, `(() => { const s = [...(`+x.entryJS(archive, 0, test)+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === `+jsString(l)+`); return s ? s.title : 'no line'; })()`)
 	}
 
 	g := langsToy(t)
@@ -4205,7 +4352,7 @@ func TestTestLanguagesLineSwitch(t *testing.T) {
 	// labels are the tags of the languages of parse's entry of prices,
 	// each with the case it opens, if it opens one.
 	labels := func() []string {
-		return eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : ''))`)
+		return eval[[]string](t, ctx, `[...(`+x.entryJS(langsPrices, 0, "parse")+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : ''))`)
 	}
 
 	g := langsToy(t)
@@ -4342,12 +4489,12 @@ func TestTestLanguagesOpensApart(t *testing.T) {
 		}
 		// Each line's language, with the case it opens, if it opens
 		// one, and its words, less its signs.
-		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll(':scope > .side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
+		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
 		if want := []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(lines, want) {
 			t.Errorf("%s, evaluate's entry of negative's base has the lines %q, want %q", tt.what, lines, want)
 			continue
 		}
-		eval[bool](t, ctx, `((`+entry+`).querySelectorAll(':scope > .side')[1].querySelector('button.fwact').click(), true)`)
+		eval[bool](t, ctx, `((`+entry+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 		if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
 			t.Errorf("%s, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", tt.what, got, want)
 		}
@@ -4425,5 +4572,617 @@ func TestTestLanguagesOwnCrossChecksApart(t *testing.T) {
 	}
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).title.split('\n')[0]`), "prices · base × evaluate in go and rust (via parse) · the cross-checks each language registers mark its case otherwise"; got != want {
 		t.Errorf("evaluate's entry of prices's base is titled\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestSplitEntryGutter: in an entry that shows its languages' cases
+// apart, each line's language is a chip as wide as the gutter the page
+// measures as it loads, --lang-w: the widest of its languages' names, or
+// the stylesheet's --lang-w where that is wider, so every name is drawn
+// whole. Its name is centered, a rule right of the chips runs down the
+// entry's lines unbroken, and a line that wraps wraps right of the rule.
+// A language's chip in a test's header keeps the width of its name. How
+// wide a name is depends on the browser's fonts, so the test compares what
+// the page measures with each other, and never a width with a number of
+// its own. Here zig, whose update hasn't written its sections, joins
+// langsToy's tests, so parse's entry of negative's base shows go, rust and
+// zig apart; and then typescript, a name longer than go's, does.
+func TestSplitEntryGutter(t *testing.T) {
+	t.Parallel()
+	type line struct {
+		Lang   string  `json:"lang"`
+		Width  float64 `json:"width"`
+		Whole  bool    `json:"whole"`
+		Align  string  `json:"align"`
+		Rule   string  `json:"rule"`
+		Before float64 `json:"before"` // from the chip's right to the rule
+		After  float64 `json:"after"`  // from the rule's right to the line's words
+		Top    float64 `json:"top"`
+		Bottom float64 `json:"bottom"`
+		RuleY  string  `json:"ruleY"`
+	}
+	lines := func(ctx context.Context, x grid) []line {
+		t.Helper()
+		return eval[[]line](t, ctx, `[...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].map(s => {
+			const chip = s.firstElementChild, c = chip.getBoundingClientRect(), r = s.getBoundingClientRect(), b = getComputedStyle(s, '::before');
+			const rule = r.left + parseFloat(b.left), words = chip.nextElementSibling.getBoundingClientRect();
+			return { lang: chip.textContent, width: c.width, whole: chip.scrollWidth <= chip.clientWidth, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
+				before: rule - c.right, after: words.left - rule - parseFloat(b.borderLeftWidth), top: r.top, bottom: r.bottom, ruleY: b.top + ' ' + b.bottom };
+		})`)
+	}
+	// header is the width of each language's chip in parse's header, and
+	// whether its name is drawn whole.
+	type chip struct {
+		Width float64 `json:"width"`
+		Whole bool    `json:"whole"`
+	}
+	header := func(ctx context.Context) map[string]chip {
+		t.Helper()
+		return eval[map[string]chip](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => [x.textContent, { width: x.getBoundingClientRect().width, whole: x.scrollWidth <= x.clientWidth }]))`)
+	}
+	// gutter is the gutter's width the page measured, and the stylesheet's.
+	gutter := func(ctx context.Context) (float64, float64) {
+		t.Helper()
+		w := eval[[]float64](t, ctx, `[getComputedStyle(document.documentElement).getPropertyValue('--lang-w'), [...document.styleSheets].flatMap(s => [...s.cssRules]).find(r => r.selectorText === ':root' && r.style.getPropertyValue('--lang-w')).style.getPropertyValue('--lang-w')].map(parseFloat)`)
+		return w[0], w[1]
+	}
+	check := func(what string, ctx context.Context, x grid, langs []string) float64 {
+		t.Helper()
+		h := header(ctx)
+		measured, sheet := gutter(ctx)
+		want := sheet
+		for _, l := range langs {
+			if !h[l].Whole {
+				t.Errorf("%s: parse's header draws %s's chip, %+v, cut short", what, l, h[l])
+			}
+			want = max(want, math.Ceil(h[l].Width))
+		}
+		if measured != want {
+			t.Errorf("%s: the page measures the gutter %gpx wide, want %gpx: the stylesheet's %gpx, or the widest of the header's chips %v, rounded up", what, measured, want, sheet, h)
+		}
+		var names []string
+		got := lines(ctx, x)
+		for i, l := range got {
+			names = append(names, l.Lang)
+			if l.Width != measured || !l.Whole || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
+				t.Errorf("%s: %s's line is %+v, want its chip as wide as the gutter, %gpx, its name whole and centered, and a 2px solid rule from its top to its bottom, apart from the chip and the words", what, l.Lang, l, measured)
+			}
+			if i > 0 && got[i-1].Bottom != l.Top {
+				t.Errorf("%s: %s's line starts at %g, and the line above ends at %g, so the rule breaks between them", what, l.Lang, l.Top, got[i-1].Bottom)
+			}
+		}
+		if !slices.Equal(names, langs) {
+			t.Errorf("%s: the lines are %q, want %q", what, names, langs)
+		}
+		return measured
+	}
+
+	g := langsToy(t)
+	withUnwritten(t, g)
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	check("go, rust and zig", ctx, x, []string{"go", "rust", "zig"})
+	// zig's line, narrowed until its words have a pixel's width beside the
+	// gutter, wraps them right of the rule.
+	wrap := eval[[]float64](t, ctx, `(() => {
+		const s = [...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === 'zig');
+		s.style.width = (parseFloat(getComputedStyle(s).paddingLeft) + 1) + 'px';
+		const b = getComputedStyle(s, '::before'), rule = s.getBoundingClientRect().left + parseFloat(b.left) + parseFloat(b.borderLeftWidth);
+		const range = document.createRange();
+		range.setStartAfter(s.firstElementChild);
+		range.setEndAfter(s.lastChild);
+		const boxes = [...range.getClientRects()].filter(r => r.width > 0);
+		return [new Set(boxes.map(r => Math.round(r.top))).size, Math.min(...boxes.map(r => r.left)) - rule];
+	})()`)
+	if wrap[0] < 2 || wrap[1] <= 0 {
+		t.Errorf("zig's line, narrowed, has words on %g lines, the leftmost %gpx right of the rule; want two lines or more, each right of the rule", wrap[0], wrap[1])
+	}
+
+	g = langsToy(t)
+	const long = "typescript"
+	withUnwrittenAs(t, g, long)
+	page, _ = serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	measured := check("go, rust and "+long, ctx, x, []string{"go", "rust", long})
+	// go's chip in the header is narrower than typescript's, a longer name,
+	// and so narrower than the gutter, which typescript's fits.
+	if h := header(ctx); h["go"].Width >= h[long].Width || h[long].Width > measured {
+		t.Errorf("parse's header has its languages' chips %v wide, and the gutter is %gpx; want each its name's width, go's narrower than %s's, and %s's within the gutter", h, measured, long, long)
+	}
+}
+
+// TestEntrySignsCentered: an entry's signs stand at its right, centered
+// against the whole entry, whether it shows its languages' cases apart or
+// once. Here rustLoopWorded makes evaluate's languages differ on prices's
+// looped variants, so evaluate's entry of prices's row shows go and rust
+// apart, with the built-in cross-check's ≠, and its entry of negative's
+// row shows them once, with =.
+func TestEntrySignsCentered(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rustLoopWorded(t, g)
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(page)
+	for archive, want := range map[string]string{
+		langsPrices:   "parse: evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]≠",
+		langsNegative: "parse:[go: rust:] evaluate:= evaluate-iterative:=",
+	} {
+		if got := x.signs(archive, 0); got != want {
+			t.Fatalf("%s's signs are %q, want %q", archive, got, want)
+		}
+		got := eval[[]float64](t, ctx, `(() => {
+			const td = `+x.entryJS(archive, 0, "evaluate")+`, lks = td.querySelector(':scope > .lks, :scope > .lkw > .lks').getBoundingClientRect();
+			const body = [...(td.querySelector(':scope > .lkw > .lkb') || td).children].filter(e => !e.matches('.lks')).map(e => e.getBoundingClientRect());
+			const top = Math.min(...body.map(r => r.top)), bottom = Math.max(...body.map(r => r.bottom));
+			return [(lks.top + lks.bottom) / 2 - (top + bottom) / 2, lks.left - Math.max(...body.map(r => r.right))];
+		})()`)
+		if math.Abs(got[0]) > 1 || got[1] < 0 {
+			t.Errorf("evaluate's entry of %s has its signs %gpx below its middle and %gpx right of its words; want them at its middle, right of its words", archive, got[0], got[1])
+		}
+	}
+}
+
+// TestLegendLayout: each of the legend's entries keeps its key, its term
+// and its words apart, a wide key such as not compared's included; the
+// words of a group's entries start at one place, a language's line's
+// included, which has no term; and they wrap within the page, however
+// wide the page is. langsToy's legend explains a language's line.
+func TestLegendLayout(t *testing.T) {
+	t.Parallel()
+	page, _ := serveAt(t, langsToy(t), langsAt, "")
+	for _, width := range []int64{1400, 900} {
+		ctx := tabSized(t, width, 900)
+		do(t, ctx, load(page), chromedp.WaitReady(`#legend li`))
+		type entry struct {
+			Group   string  `json:"group"`
+			Text    string  `json:"text"`
+			Overlap float64 `json:"overlap"` // how far a part runs into the next one, at most
+			Words   float64 `json:"words"`   // where its words start
+			Past    float64 `json:"past"`    // how far its words run past the page
+		}
+		got := eval[[]entry](t, ctx, `[...document.querySelectorAll('#legend li')].map(li => {
+			// Each part's content, which may run past the part's own box.
+			const parts = [...li.children].filter(e => e.textContent !== '').map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+			const what = li.querySelector('.what');
+			return { group: li.closest('.lg').querySelector('h4').textContent, text: li.textContent,
+				overlap: Math.max(0, ...parts.slice(1).map((r, i) => parts[i].right - r.left)),
+				words: what ? what.getBoundingClientRect().left : -1,
+				past: what ? what.getBoundingClientRect().right - document.documentElement.clientWidth : 0 };
+		})`)
+		starts := map[string]float64{}
+		seen := map[string]bool{}
+		for _, e := range got {
+			seen[e.Text[:min(len(e.Text), 12)]] = true
+			if e.Overlap > 0 || e.Past > 0 {
+				t.Errorf("at %dpx, the legend's entry %q runs %gpx into its next part and %gpx past the page; want neither", width, e.Text, e.Overlap, e.Past)
+			}
+			if e.Words < 0 {
+				continue
+			}
+			if s, ok := starts[e.Group]; ok && s != e.Words {
+				t.Errorf("at %dpx, the legend's entry %q starts its words at %g, and the first of %q at %g", width, e.Text, e.Words, e.Group, s)
+			} else if !ok {
+				starts[e.Group] = e.Words
+			}
+		}
+		if !seen["go a line of"] || !seen["not compared"] {
+			t.Fatalf("at %dpx, the legend explains neither a language's line nor not compared, which the test needs: %+v", width, got)
+		}
+	}
+}
+
+// TestProblemsWords: the header's buttons that open the problems
+// hypercase found with the corpus each say how many there are, that they
+// are problems with the corpus, and at which revision, by the name it was
+// given, its hash's first digits where that name is its hash, or the
+// working tree; each one's popover is headed so, and says what they are,
+// as the to-do list of them does. Here an inputs file that doesn't map a
+// file of its case is a problem: one at the commit, and two in the working
+// tree.
+func TestProblemsWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	unmapped := func(archive string) {
+		t.Helper()
+		p := "step11/testdata/csv/" + archive + ".txtar"
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
+		if wrote == string(data) {
+			t.Fatalf("%s has no inputs of import's case to put error.txt before", p)
+		}
+		g.Write(map[string]string{p: wrote})
+	}
+	unmapped("prices")
+	commit := g.Commit("one problem")
+	unmapped("loop")
+	const what = "What hypercase found wrong with the corpus as it read it. The view shows what it can of each."
+	// problemsJS is a script whose value is the header's problems buttons.
+	const problemsJS = `[...document.querySelectorAll("#top button[data-pop^='[\"problems\"']")]`
+	type button struct {
+		Text  string `json:"text"`
+		Title string `json:"title"`
+	}
+	buttons := func(ctx context.Context) []button {
+		t.Helper()
+		return eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
+	}
+	ctx := tab(t)
+	for _, tt := range []struct {
+		base string
+		want []button
+	}{
+		{"", []button{{"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+		{"HEAD", []button{{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+		{commit, []button{{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+	} {
+		page, m := serve(t, g, tt.base)
+		if len(m.Problems) != 2 {
+			t.Fatalf("with base %q, the working tree has problems %+v, and the test needs two", tt.base, m.Problems)
+		}
+		do(t, ctx, load(page))
+		got := buttons(ctx)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("with base %q, the header's problems buttons are %+v, want %+v", tt.base, got, tt.want)
+			continue
+		}
+		for i, b := range got {
+			pop := eval[[]string](t, ctx, fmt.Sprintf(`(() => {
+				`+problemsJS+`[%d].click();
+				const p = document.getElementById('pop');
+				return [p.querySelector('h3').textContent, (p.querySelector('.note') || {}).textContent || ''];
+			})()`, i))
+			if want := []string{b.Text, what}; !slices.Equal(pop, want) {
+				t.Errorf("with base %q, the popover of %q reads %q, want %q", tt.base, b.Text, pop, want)
+			}
+		}
+	}
+	page, _ := serve(t, g, "")
+	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(`#tl-problems .twhy`)))
+	if got, want := eval[[]string](t, ctx, `[document.querySelector('#tl-problems .tt').textContent, document.querySelector('#tl-problems .tw').textContent]`), []string{"problems with the corpus", what}; !slices.Equal(got, want) {
+		t.Errorf("the to-do list of the problems reads %q, want %q", got, want)
+	}
+}
+
+// TestPerturbationRowOneLanguage: a perturbation only one language lists
+// keeps a row of its variant, labelled with its language, on which only
+// that language's tests run: a test with no lane in the language has no
+// case there, and says so, where its hypercase opens its variants. Where
+// the perturbations of one name of two languages share a row, a test with
+// no lane in either says it has no test in either. Here, first, only Rust
+// lists looped, and withAudit gives Go audit alone; then zig, which
+// withUnwritten gives, runs an audit of its own alone and lists no
+// perturbation, beside Go's and Rust's looped. Each audit's hypercase of
+// twice opens its variants, the base and a hand-written one.
+func TestPerturbationRowOneLanguage(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withoutPerturbations(t, g, lang.Go)
+	withAudit(t, g, lang.Go)
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	// headers are the headers of the rows under twice's, as they read.
+	headers := func() []string {
+		return eval[[]string](t, ctx, `(() => { const out = []; for (let tr = `+x.rowJS(langsTwice, 1)+`; tr && !tr.querySelector('th.rh.lvl0'); tr = tr.nextElementSibling) out.push(tr.querySelector('th').textContent.trim().replace(/\s+/g, ' ')); return out; })()`)
+	}
+	entry := func(n int, test string) []string {
+		return eval[[]string](t, ctx, `((td) => [td.textContent.trim().replace(/\s+/g, ' '), td.title])(`+x.entryJS(langsTwice, n, test)+`)`)
+	}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsTwice}}))
+	if got, want := headers(), []string{"base", "hand-written cycle circular", "perturbation looped/rust circular"}; !slices.Equal(got, want) {
+		t.Fatalf("with Rust's looped alone, the rows under twice's are %q, want %q", got, want)
+	}
+	if got, want := entry(3, "audit"), []string{"no rust test", "twice · perturbation looped/rust × audit: only tests in rust run on a variant a perturbation in rust makes, and this test has none in rust"}; !slices.Equal(got, want) {
+		t.Errorf("with Rust's looped alone, audit's entry of its row is %q, want %q", got, want)
+	}
+
+	h := langsToy(t)
+	withUnwritten(t, h)
+	rewriteToy(t, h, func(l string, r *registry.Registry) {
+		if l != zig {
+			return
+		}
+		for i := range r.Types {
+			r.Types[i].Perturbations = nil
+		}
+		i := slices.IndexFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+		if i < 0 {
+			t.Fatal("zig's registry lists no suite evaluate")
+		}
+		audit := r.Suites[i]
+		audit.Name, audit.Description = "audit", "audit evaluates a sheet, as evaluate does, in zig alone."
+		r.Suites = append(r.Suites, audit)
+	}, func(string, *archive.Archive) {}, func(string) bool { return true })
+	page, _ = serveAt(t, h, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsTwice}}))
+	if got, want := headers(), []string{"base", "hand-written cycle circular", "perturbation looped = go rust circular"}; !slices.Equal(got, want) {
+		t.Fatalf("with zig's audit, the rows under twice's are %q, want %q", got, want)
+	}
+	if got, want := entry(3, "audit"), []string{"no go or rust test", "twice · perturbation looped × audit: only tests in a perturbation’s language run on the variant it makes, and this test has none in go or rust"}; !slices.Equal(got, want) {
+		t.Errorf("with zig's audit, audit's entry of looped's row is %q, want %q", got, want)
+	}
+}
+
+// TestPerturbationRowDeclinedInOne: where one language's perturbation of a
+// name declines an input and another's makes a variant of it, their row
+// shows each language's line, its case or its decline: the header names
+// each language, the one that made a variant opening its input, and the
+// one that declined titled with why, and the row isn't muted. Here Go's
+// looped declines prices, and Rust's makes its variant.
+func TestPerturbationRowDeclinedInOne(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, func(p string, a *archive.Archive) {
+		if p != langsPrices {
+			return
+		}
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Input().Kind() == archive.Perturbation && m.Input().Lang() == lang.Go
+		})
+		a.Sections = append(a.Sections, archive.Section{Name: archive.PerturbationID("looped", lang.Go).Section(archive.Declined).String(), Data: []byte("the sheet has no formula to loop\n")})
+	}, func(line string) bool { return !strings.HasPrefix(line, "sheet/prices/perturbation/looped/go") })
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}}))
+	if got, want := eval[[]string](t, ctx, `((th) => [th.className, th.textContent.trim().replace(/\s+/g, ' '), ...[...th.querySelectorAll(':scope > button.fwact, :scope > .fw.lang')].map(e => e.tagName + ' ' + e.textContent + ': ' + (e.dataset.open ? JSON.parse(e.dataset.open)[1] : e.title)), th.querySelector('.vp').title])(`+x.rowJS(langsPrices, 2)+`.querySelector('th'))`),
+		[]string{"rh lvl1", "perturbation looped ≠ go rust circular", "SPAN go: perturbation looped/go: it declined the base", "BUTTON rust: sheet/prices/perturbation/looped/rust",
+			"a perturbation of one name makes the same variant in every language: looped/go and looped/rust differ in declined, in/sheet/table.txt"}; !slices.Equal(got, want) {
+		t.Errorf("the header of looped's row is %q, want %q", got, want)
+	}
+	if got, want := x.sides(langsPrices, 2, "evaluate"), []string{"go declined the sheet has no formula to loop", "rust passed="}; !slices.Equal(got, want) {
+		t.Errorf("evaluate's entry of looped's row has the lines %q, want %q", got, want)
+	}
+}
+
+// TestPerturbationRowPaths: a row of a perturbation's variants of more
+// than one language has its paths' rows under it, where the path axis is
+// open, each entry of which shows each language's case of its own
+// variant, as the row does. A gap on one language's case of its variant
+// leaves that line out of the built-in cross-check, in the row and in its
+// paths' rows. The modal's compass steps from a language's case in the
+// row to the next test's, the other language's case of its own variant.
+// Here rustLoopWorded makes evaluate's languages differ on looped's
+// variants, the model gives evaluate, in each language, a second path from
+// the sheet corpus, direct, and a gap marks Go's evaluate-iterative case
+// of Go's looped variant of prices.
+func TestPerturbationRowPaths(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	rustLoopWorded(t, g)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
+	a.Sections = append(a.Sections, archive.Section{Name: archive.Gaps, Data: []byte("perturbation/looped/go " + goTest("evaluate-iterative") + " Go's evaluate-iterative is wrong on looped. Waits on sheets#3.\n")})
+	g.Write(map[string]string{langsPrices: string(a.Place().Format())})
+	_, m := serveAt(t, g, langsAt, "")
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.ID.Name() == "evaluate" {
+			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	page := servePage(t, m)
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsPrices}, "po": []string{langsPrices}}))
+	var rows []string
+	for n := 1; n <= 6; n++ {
+		rows = append(rows, eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`))
+	}
+	if want := []string{"base", "path 1 of 2", "path 2 of 2", "perturbation looped = go rust circular", "path 1 of 2", "path 2 of 2"}; !slices.Equal(rows, want) {
+		t.Fatalf("the rows under prices's are %q, want %q", rows, want)
+	}
+	// evaluate-iterative takes the path via parse alone, and the gap
+	// leaves the built-in cross-check one case of it to compare.
+	for n, want := range map[int]string{
+		4: "parse: evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]",
+		5: "evaluate:[go:= rust:=]≠ evaluate-iterative:",
+		6: "evaluate:[go:= rust:=]≠ evaluate-iterative:[go:= rust:=]",
+	} {
+		if got := x.signs(langsPrices, n); got != want {
+			t.Errorf("prices's row %d has the signs %q, want %q", n, got, want)
+		}
+	}
+	if got, want := x.sides(langsPrices, 6, "evaluate-iterative"), []string{"go passed not compared=", "rust passed="}; !slices.Equal(got, want) {
+		t.Errorf("evaluate-iterative's entry of looped's path via parse has the lines %q, want %q", got, want)
+	}
+	const loopedGo, loopedRust = "sheet/prices/perturbation/looped/go", "sheet/prices/perturbation/looped/rust"
+	x.load(link(page, loopedGo+"#"+goTest("evaluate"), "", ""))
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#case .compass .go')].map(b => b.dataset.go || 'none')`),
+		[]string{"sheet/prices#" + goTest("evaluate"), loopedRust + "#" + rustTest("parse"), loopedRust + "#" + rustTest("evaluate"), "sheet/twice#" + goTest("evaluate")}; !slices.Equal(got, want) {
+		t.Errorf("the compass of evaluate/go's case of looped/go opens %q, up, before, after and below, want %q", got, want)
+	}
+}
+
+// TestRowPartsOrder: the parts of a row of an input's variants, each a
+// language's variant at the head or only at the base, are in a total
+// order: the page's comparator gives a part against itself 0, and two
+// parts opposite signs each way round, so their order depends on no
+// engine. The test watches every sort of an array of parts the page
+// does, as the page draws a perturbation's row in which the head has Go's
+// variant and only the base Rust's.
+func TestRowPartsOrder(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("both languages' looped")
+	h := langsToy(t)
+	withoutPerturbations(t, h, rust)
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	if _, err := chromedp.Call(ctx, cdppage.AddScriptToEvaluateOnNewDocument, cdppage.AddScriptToEvaluateOnNewDocumentParams{Source: `(() => {
+			const sort = Array.prototype.sort, name = p => (p.lang || 'no language') + (p.gone ? ', only before' : '');
+			window.partSorts = { parts: 0, gone: 0, wrong: [] };
+			Array.prototype.sort = function (f) {
+				if (f && this.length && this.every(p => p && typeof p === 'object' && 'lang' in p && ('v' in p || 'gone' in p))) {
+					for (const a of this) {
+						window.partSorts.parts++;
+						if (a.gone) window.partSorts.gone++;
+						if (f(a, a) !== 0) window.partSorts.wrong.push(name(a) + ' against itself gives ' + f(a, a));
+						for (const b of this) if (a !== b && Math.sign(f(a, b)) !== -Math.sign(f(b, a))) window.partSorts.wrong.push(name(a) + ' against ' + name(b) + ' gives ' + f(a, b) + ', and the other way round ' + f(b, a));
+					}
+				}
+				return sort.call(this, f);
+			};
+		})()`}); err != nil {
+		t.Fatal(err)
+	}
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsPrices}}))
+	type sorts struct {
+		Parts int      `json:"parts"`
+		Gone  int      `json:"gone"`
+		Wrong []string `json:"wrong"`
+	}
+	got := eval[sorts](t, ctx, `window.partSorts`)
+	if got.Parts == 0 || got.Gone == 0 {
+		t.Fatalf("the page sorted %d parts of rows, %d only the base has; the test needs both", got.Parts, got.Gone)
+	}
+	if len(got.Wrong) > 0 {
+		t.Errorf("the page orders a row's parts by a comparator that isn't total: %q", slices.Compact(slices.Sorted(slices.Values(got.Wrong))))
+	}
+}
+
+// TestPerturbationRowNeighboursSince: given a base, a row of a
+// perturbation's variants is placed by its first variant that changed, one
+// only the base has included, and the modal's compass steps through the
+// rows in the order the page draws them. Here the head takes Rust's looped
+// out, and changes what evaluate/go wrote of prices and of its Go
+// variant: Rust's variant disappeared, the most significant change, so
+// looped's row is above prices's own.
+func TestPerturbationRowNeighboursSince(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("both languages' looped")
+	h := langsToy(t)
+	withoutPerturbations(t, h, rust)
+	rewrite(t, h, langsPrices, map[string]string{
+		"out/evaluate/go/table.txt":                        "  |    A    |    B    |\n--+---------+---------+\n1 | 4       | 6       |\n2 | 11      |         |\n",
+		"perturbation/looped/go/out/evaluate/go/error.txt": "A1 -> A1: a cycle\n",
+	})
+	becomes(t, g, h)
+	page, m := serveAt(t, g, langsAt, "HEAD")
+	const prices, loopedGo, loopedRust = "sheet/prices", "sheet/prices/perturbation/looped/go", "sheet/prices/perturbation/looped/rust"
+	var variants []string
+	for _, ro := range m.Changes.Rows {
+		for _, io := range ro.Inputs {
+			if strings.HasSuffix(langsPrices, io.Archive) {
+				variants = io.Variants
+			}
+		}
+	}
+	if want := []string{loopedRust, prices, loopedGo}; !slices.Equal(variants, want) {
+		t.Fatalf("prices's variants that changed are %q; the test needs %q", variants, want)
+	}
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsPrices}}))
+	var rows []string
+	for n := 1; n <= 2; n++ {
+		rows = append(rows, eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`))
+	}
+	if want := []string{"perturbation looped go rust circular", "base"}; !slices.Equal(rows, want) {
+		t.Fatalf("the rows under prices's are %q, want %q", rows, want)
+	}
+	const compass = `[...document.querySelectorAll('#case .compass .go')].map(b => b.dataset.go || 'none')`
+	evaluate := goTest("evaluate")
+	for _, tt := range []struct {
+		from string
+		want []string
+	}{
+		{loopedGo, []string{"none", "none", "none", prices + "#" + evaluate}},
+		{prices, []string{loopedGo + "#" + evaluate, "none", "none", "none"}},
+	} {
+		x.load(link(page, tt.from+"#"+evaluate, "", ""))
+		if got := eval[[]string](t, ctx, compass); !slices.Equal(got, tt.want) {
+			t.Errorf("the compass of %s#%s opens %q, up, before, after and below, want %q", tt.from, evaluate, got, tt.want)
+		}
+	}
+}
+
+// TestVariantFoldCounts: given a base, the fold of an input's rows of
+// variants with no change counts the variants it folds, so it and the rows
+// above it add up to the variants the input's handle counts, and its
+// handle's title says it folds rows. Here only what evaluate/go wrote of
+// twice's base changes, so twice's fold has cycle's row and looped's, with
+// its variants of both languages: three variants in two rows.
+func TestVariantFoldCounts(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("the toy")
+	h := langsToy(t)
+	rewrite(t, h, langsTwice, map[string]string{
+		"out/evaluate/go/table.txt": "  |    A    |    B    |\n--+---------+---------+\n1 | 7       | 3       |\n2 |         |         |\n",
+	})
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsTwice}}))
+	text := func(n int) string {
+		return eval[string](t, ctx, `(`+x.rowJS(langsTwice, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`)
+	}
+	if got, want := []string{text(0), text(1), text(2)}, []string{"twice▾ 4 variants", "base", "▸ 3 variants unchanged"}; !slices.Equal(got, want) {
+		t.Errorf("twice's rows read %q, want %q", got, want)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsTwice, 2)+`).querySelector('th button[data-fold]').title`), "show the rows of variants with no change"; got != want {
+		t.Errorf("twice's fold's handle is titled %q, want %q", got, want)
+	}
+}
+
+// TestPerturbationRowSince: given a base, a perturbation whose variant only
+// the base has in one language, and both revisions in another, has one
+// row, whose header shades the language only the base has, and whose
+// entries show the head's case in the one language and the base's change
+// in the other. The input's fold of its rows of variants with no change
+// counts their variants: here the base. Here the head takes Rust's looped
+// out.
+func TestPerturbationRowSince(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("both languages' looped")
+	h := langsToy(t)
+	withoutPerturbations(t, h, rust)
+	becomes(t, g, h)
+	page, _ := serveAt(t, g, langsAt, "HEAD")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	x.load(withMatrix(page, map[string]any{"ui": true, "vo": []string{langsPrices}}))
+	var rows []string
+	for n := 1; n <= 2; n++ {
+		rows = append(rows, eval[string](t, ctx, `(`+x.rowJS(langsPrices, n)+`).querySelector('th').textContent.trim().replace(/\s+/g, ' ')`))
+	}
+	if want := []string{"perturbation looped go rust circular", "▸ 1 variant unchanged"}; !slices.Equal(rows, want) {
+		t.Fatalf("the rows under prices's are %q, want %q", rows, want)
+	}
+	// The title of the language only the base has names the base's commit,
+	// whose hash differs from run to run.
+	if got, want := eval[[]string](t, ctx, `[...`+x.rowJS(langsPrices, 1)+`.querySelectorAll('th > button.fwact, th > .fw.lang')].map(e => e.tagName + ' ' + e.textContent + ' ' + e.className + ': ' + e.title.split(' · ')[0])`),
+		[]string{"BUTTON go fwact: perturbation looped/go: its input", "SPAN rust fw lang dl-del: perturbation looped/rust: only HEAD"}; !slices.Equal(got, want) {
+		t.Errorf("the header of looped's row names %q, want %q", got, want)
+	}
+	if got, want := x.sides(langsPrices, 1, "evaluate"), []string{"go passed=", "rust − passed"}; !slices.Equal(got, want) {
+		t.Errorf("evaluate's entry of looped's row has the lines %q, want %q", got, want)
+	}
+	// Each of the four inputs that had Rust's looped has Go's at the head,
+	// so has looped's row there, and none has it only at the base.
+	x.load(withMatrix(page, map[string]any{"mode": "align"}))
+	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
+	if !slices.Contains(options, "perturbation looped (4)") {
+		t.Errorf("the align control offers %q, want perturbation looped (4), with no input that has its row only before", options)
 	}
 }

@@ -166,15 +166,21 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
-/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language. */
+/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's chip is as wide as the widest, --lang-w, its name centered, and a rule right of the chips runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
 .fw.lang { color: var(--muted); }
-table.hx td .side { display: block; }
-table.hx td .side + .side { margin-top: 3px; }
+:root { --lang-w: 40px; }
+table.hx td .side { display: block; position: relative; padding-left: calc(var(--lang-w) + 16px); }
+table.hx td .side + .side { padding-top: 3px; }
+table.hx td .side > :first-child { width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
+table.hx td .side::before { content: ""; position: absolute; left: calc(var(--lang-w) + 6px); top: 0; bottom: 0; border-left: 2px solid var(--fw-line); }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }
 .lk { font: 700 16px/1 var(--mono); font-style: normal; }
-table.hx td .lks { float: right; margin-left: 8px; }
+table.hx td .side > .lks { float: right; margin-left: 8px; }
+table.hx td .lkw { display: flex; align-items: center; }
+table.hx td .lkw > .lkb { flex: 1; min-width: 0; }
+table.hx td .lkw > .lks { flex: none; margin-left: 8px; }
 table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }
@@ -230,12 +236,12 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 .note { color: var(--muted); margin: 4px 0; }
 #case details.fdiff { margin-bottom: 10px; }
 
-/* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line */
+/* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line. A group's keys, terms and words each line up in a track as wide as the group's widest key or term, and the words wrap within the page and a reading width. */
 #legend { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
+#legend .lg { min-width: 0; max-width: min(100%, 46em); }
 #legend h4 { margin: 0 0 4px; color: var(--muted); }
-#legend ul { list-style: none; margin: 0; padding: 0; }
-#legend li { display: grid; grid-template-columns: 5.5em max-content minmax(0, 1fr); gap: 0 8px; align-items: baseline; margin: 3px 0; }
-#legend li .fw { justify-self: start; }
+#legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(5.5em, max-content) max-content minmax(0, 1fr); gap: 0 8px; }
+#legend li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 3px 0; }
 #legend .cb { opacity: .4; }
 
 /* Popovers */
@@ -301,6 +307,8 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
 #case details.sf.gone > summary { color: var(--muted); }
 #case details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
+/* A file converter's stage names its product's files and its case's outputs, each group above its first file. */
+#case .sgroup { margin: 10px 0 0; }
 .fw.pair { background: none; border: 1px solid var(--hl); color: var(--hl); line-height: 13px; }
 #case .chroma, #case .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
 #case .chroma .line { display: block; padding: 0 8px; }

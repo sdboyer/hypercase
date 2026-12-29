@@ -70,8 +70,8 @@ type Changes struct {
 	// Findings are the corpus checks whose findings changed, as the report
 	// gives them, by package, then check.
 	Findings []FindingsChange `json:"findings"`
-	// Problems are what the loader found at the base that it can't show as
-	// it is, as the model's Problems are the head's.
+	// Problems are the problems with the corpus at the base, as the model's
+	// Problems are the head's.
 	Problems []Problem `json:"problems"`
 	// Unplaced are the report's changes of cases in no hypercase, in the
 	// report's order, so a page can show them apart.
@@ -204,8 +204,9 @@ type InputOrder struct {
 	// case, by significance: each by its most significant change in any
 	// hypercase of the input, ties in its order of variants, then the
 	// base's order of those only the base has. Unchanged and Unreached
-	// count its other variants, those only the base has among them, which
-	// a page folds: Unreached those the change doesn't reach, as Unreached
+	// count the variants of its rows of variants with none that changed,
+	// as rowKey groups its variants and those only the base has, which a
+	// page folds: Unreached those the change doesn't reach, as Unreached
 	// says, and Unchanged the rest.
 	Variants  []string `json:"variants"`
 	Unchanged int      `json:"unchanged"`
@@ -272,10 +273,11 @@ type Unchanged struct {
 // languages, and a test with a change is one with a change in any of its
 // languages. Where some hypercase changed, an input is unreached where no test
 // with a change reaches it at either revision, and a test where it reaches no
-// input with a change at either revision; an input's variant with no change,
-// which InputOrder.Unreached counts, is unreached where no test with a change
-// reaches its input at a revision that has the variant. Where no hypercase
-// changed, nothing is unreached: there is no change for it to be outside of.
+// input with a change at either revision; an input's variant in a row of
+// variants with none that changed, which InputOrder.Unreached counts, is
+// unreached where no test with a change reaches its input at a revision that
+// has the variant. Where no hypercase changed, nothing is unreached: there is
+// no change for it to be outside of.
 type Unreached struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
@@ -804,9 +806,9 @@ func (hc *HypercaseChange) summarize() {
 // only the base has, in the group of its test of the matrix, which of gives, as
 // a language of that test. A test's change is its most significant in any of
 // its languages. It also counts the inputs and the tests at both revisions with
-// no change, and each input's variants with none, each unchanged or unreached,
-// as Unreached says. hm is the head's matrix, ra which tests reach which
-// inputs, and the hypercases are in their order.
+// no change, and the variants of each input's rows of variants with none, each
+// unchanged or unreached, as Unreached says. hm is the head's matrix, ra which
+// tests reach which inputs, and the hypercases are in their order.
 func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -888,15 +890,39 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputOrder := func(archive string, gone bool, variants, only []GoneVariant) InputOrder {
 		io := InputOrder{Archive: archive, Gone: gone, Variants: []string{}}
 		io.Mark, io.Kind = rankOf(inputRank, archive).words()
+		// Each row of variants, by its key, in the order of its first:
+		// whether one of its variants changed, and how many of the rest
+		// the change reaches and doesn't.
+		type row struct {
+			changed            bool
+			reached, unreached int
+		}
+		var keys []string
+		rows := map[string]*row{}
 		for _, vs := range [][]GoneVariant{variants, only} {
 			for _, v := range vs {
-				if _, ok := changed[archive][v.Input]; ok {
-					io.Variants = append(io.Variants, v.Input)
-				} else if reachedBy(archive, &v) {
-					io.Unchanged++
-				} else {
-					io.Unreached++
+				k := rowKey(v.Kind, v.Name)
+				r := rows[k]
+				if r == nil {
+					r = &row{}
+					rows[k] = r
+					keys = append(keys, k)
 				}
+				switch _, ok := changed[archive][v.Input]; {
+				case ok:
+					io.Variants = append(io.Variants, v.Input)
+					r.changed = true
+				case reachedBy(archive, &v):
+					r.reached++
+				default:
+					r.unreached++
+				}
+			}
+		}
+		for _, k := range keys {
+			if r := rows[k]; !r.changed {
+				io.Unchanged += r.reached
+				io.Unreached += r.unreached
 			}
 		}
 		slices.SortStableFunc(io.Variants, func(a, b string) int { return changed[archive][a].compare(changed[archive][b]) })

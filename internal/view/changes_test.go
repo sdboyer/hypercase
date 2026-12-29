@@ -391,6 +391,42 @@ func TestCompareUnreachedVariants(t *testing.T) {
 	}
 }
 
+// TestCompareVariantRows: an input's variants with no change fold by the
+// row a page draws them in, and the fold counts the variants it folds.
+// Here divide's perturbation looped made a variant in Rust too. Where
+// calc's change in Go is divide's alone, looped's row folds, beside
+// broken, renamed and spill, and counts its two variants: Go's unchanged,
+// as the change reaches it, and Rust's unreached, as a perturbation's
+// variant runs only its language's tests. Where Go's looped changed under
+// calc too, looped's row shows, Rust's variant with it, and the fold
+// counts the other three alone.
+func TestCompareVariantRows(t *testing.T) {
+	model := func() *Model {
+		m := sheets()
+		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
+		const in = "sheet/divide/perturbation/looped/rust"
+		cp.Rows = append(cp.Rows, Row{Input: in, ID: address(in), Archive: divideA, Prefix: "perturbation/looped/rust/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{}})
+		return m
+	}
+	for _, tt := range []struct {
+		name               string
+		cases              []CaseChange
+		variants           []string
+		unchanged, unreach int
+	}{
+		{"divide alone", ranked(KindBytes, "sheet/divide", "calc"), []string{"sheet/divide"}, 4, 1},
+		{"divide and Go's looped", append(ranked(KindBytes, "sheet/divide", "calc"), ranked(KindBytes, "sheet/divide/perturbation/looped/go", "calc")...), []string{"sheet/divide", "sheet/divide/perturbation/looped/go"}, 3, 0},
+	} {
+		io, _ := laidOut(Compare(model(), model(), tt.cases), divideA, "")
+		if io == nil {
+			t.Fatalf("%s: the layout has no input of %s", tt.name, divideA)
+		}
+		if !slices.Equal(io.Variants, tt.variants) || io.Unchanged != tt.unchanged || io.Unreached != tt.unreach {
+			t.Errorf("%s: divide's variants that changed are %q, with %d unchanged and %d unreached in its folded rows; want %q, with %d and %d", tt.name, io.Variants, io.Unchanged, io.Unreached, tt.variants, tt.unchanged, tt.unreach)
+		}
+	}
+}
+
 // TestCompareLayoutGone: an input only the base has sits in the head's
 // row group of its type, or in one of its own after the head's where the
 // head has none, and so does a test only the base has, in a group of tests;

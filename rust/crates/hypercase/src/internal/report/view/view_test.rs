@@ -2316,6 +2316,7 @@ fn test_view_since() {
         .collect();
     let failure = FileDiff {
         path: "failure".to_owned(),
+        product: false,
         how: "changed".to_owned(),
         diff: LineDiff {
             added: vec![[1, 1]],

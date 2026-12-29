@@ -885,7 +885,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -933,7 +932,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -985,7 +984,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -1038,7 +1037,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -1086,7 +1085,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -1116,7 +1115,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -1140,14 +1139,15 @@
               "same": []
             },
             {
-              "id": "via/import/go",
-              "kind": "product",
+              "id": "out/import/go",
+              "kind": "converter",
               "name": "import/go",
               "test": "import/go",
               "files": [
                 {
                   "path": "sheet/A1",
                   "section": "via/import/go/sheet/A1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -1170,6 +1170,7 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/go/sheet/B1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -1190,16 +1191,7 @@
                   }
                 }
               ],
-              "layout": "files:\nsheet/A1\nsheet/B1",
-              "same": []
-            },
-            {
-              "id": "out/import/go",
-              "kind": "converter",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "layout": "files:",
+              "layout": "files:\nvia sheet/A1\nvia sheet/B1",
               "same": []
             },
             {
@@ -1228,7 +1220,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
@@ -1268,13 +1260,7 @@
                         ]
                       }
                     ],
-                    "out/parse/go": [
-                      {
-                        "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0,
                         "lines": [
@@ -1292,6 +1278,12 @@
                             1
                           ]
                         ]
+                      }
+                    ],
+                    "out/parse/go": [
+                      {
+                        "file": 0,
+                        "at": "out/import/go"
                       }
                     ]
                   }
@@ -1328,7 +1320,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0,
                         "lines": [
@@ -1381,18 +1373,18 @@
                         ]
                       }
                     ],
-                    "out/parse/go": [
-                      {
-                        "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
                       {
                         "file": 1
+                      }
+                    ],
+                    "out/parse/go": [
+                      {
+                        "file": 0,
+                        "at": "out/import/go"
                       }
                     ]
                   }
@@ -1464,7 +1456,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -1493,7 +1484,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -1517,7 +1508,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -1542,7 +1533,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -1566,7 +1557,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -1591,7 +1582,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -1612,16 +1603,6 @@
                 }
               ],
               "layout": "input",
-              "same": []
-            },
-            {
-              "id": "via/import/go",
-              "kind": "product",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "error": "out/import/go/error.txt",
-              "layout": "files:",
               "same": []
             },
             {
@@ -1758,7 +1739,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -1787,7 +1767,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -1811,7 +1791,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -1836,7 +1816,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -1860,7 +1840,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -1885,7 +1865,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -1906,16 +1886,6 @@
                 }
               ],
               "layout": "input",
-              "same": []
-            },
-            {
-              "id": "via/import/go",
-              "kind": "product",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "error": "out/import/go/error.txt",
-              "layout": "files:",
               "same": []
             },
             {
@@ -2068,7 +2038,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -2121,7 +2090,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -2174,7 +2143,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -2212,7 +2181,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -2255,7 +2224,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -2309,7 +2278,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -2338,14 +2307,15 @@
               "same": []
             },
             {
-              "id": "via/import/go",
-              "kind": "product",
+              "id": "out/import/go",
+              "kind": "converter",
               "name": "import/go",
               "test": "import/go",
               "files": [
                 {
                   "path": "sheet/A1",
                   "section": "via/import/go/sheet/A1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -2368,6 +2338,7 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/go/sheet/B1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -2390,6 +2361,7 @@
                 {
                   "path": "sheet/C1",
                   "section": "via/import/go/sheet/C1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -2410,16 +2382,7 @@
                   }
                 }
               ],
-              "layout": "files:\nsheet/A1\nsheet/B1\nsheet/C1",
-              "same": []
-            },
-            {
-              "id": "out/import/go",
-              "kind": "converter",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "layout": "files:",
+              "layout": "files:\nvia sheet/A1\nvia sheet/B1\nvia sheet/C1",
               "same": []
             },
             {
@@ -2448,7 +2411,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
@@ -2491,13 +2454,7 @@
                         ]
                       }
                     ],
-                    "out/parse/go": [
-                      {
-                        "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
@@ -2506,6 +2463,12 @@
                       },
                       {
                         "file": 2
+                      }
+                    ],
+                    "out/parse/go": [
+                      {
+                        "file": 0,
+                        "at": "out/import/go"
                       }
                     ]
                   }
@@ -2540,7 +2503,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
@@ -2583,15 +2546,15 @@
                         ]
                       }
                     ],
+                    "out/import/go": [
+                      {
+                        "file": 2
+                      }
+                    ],
                     "out/parse/go": [
                       {
                         "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "via/import/go": [
-                      {
-                        "file": 2
+                        "at": "out/import/go"
                       }
                     ]
                   }
@@ -2626,19 +2589,7 @@
                         ]
                       }
                     ],
-                    "out/parse/go": [
-                      {
-                        "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "out/resolve/go": [
-                      {
-                        "file": 0,
-                        "at": "via/import/go"
-                      }
-                    ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 0
                       },
@@ -2647,6 +2598,18 @@
                       },
                       {
                         "file": 2
+                      }
+                    ],
+                    "out/parse/go": [
+                      {
+                        "file": 0,
+                        "at": "out/import/go"
+                      }
+                    ],
+                    "out/resolve/go": [
+                      {
+                        "file": 0,
+                        "at": "out/import/go"
                       }
                     ]
                   }
@@ -2709,7 +2672,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -2738,7 +2700,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -2762,7 +2724,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -2787,7 +2749,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -2811,7 +2773,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -2836,7 +2798,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -2857,16 +2819,6 @@
                 }
               ],
               "layout": "input",
-              "same": []
-            },
-            {
-              "id": "via/import/go",
-              "kind": "product",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "error": "out/import/go/error.txt",
-              "layout": "files:",
               "same": []
             },
             {
@@ -3011,7 +2963,6 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
                   "out/import/go"
                 ]
               ],
@@ -3058,7 +3009,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go"
                 ]
               ],
@@ -3087,7 +3038,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go"
                 ]
@@ -3130,7 +3081,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/calc/go"
                 ]
               ],
@@ -3159,7 +3110,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/format/go"
                 ]
@@ -3184,7 +3135,7 @@
               "paths": [
                 [
                   "in",
-                  "via/import/go",
+                  "out/import/go",
                   "out/parse/go",
                   "out/resolve/go",
                   "out/evaluate/go"
@@ -3208,14 +3159,15 @@
               "same": []
             },
             {
-              "id": "via/import/go",
-              "kind": "product",
+              "id": "out/import/go",
+              "kind": "converter",
               "name": "import/go",
               "test": "import/go",
               "files": [
                 {
                   "path": "sheet/A1",
                   "section": "via/import/go/sheet/A1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -3238,6 +3190,7 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/go/sheet/B1",
+                  "product": true,
                   "description": [
                     {
                       "text": "One file per cell, as a sheet's in/sheet/ holds them."
@@ -3258,16 +3211,7 @@
                   }
                 }
               ],
-              "layout": "files:\nsheet/A1\nsheet/B1",
-              "same": []
-            },
-            {
-              "id": "out/import/go",
-              "kind": "converter",
-              "name": "import/go",
-              "test": "import/go",
-              "files": [],
-              "layout": "files:",
+              "layout": "files:\nvia sheet/A1\nvia sheet/B1",
               "same": []
             },
             {
@@ -3296,7 +3240,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 1,
                         "lines": [
@@ -3351,7 +3295,7 @@
                         ]
                       }
                     ],
-                    "via/import/go": [
+                    "out/import/go": [
                       {
                         "file": 1,
                         "lines": [
@@ -22504,6 +22448,7 @@
                 "input": "sheet/negative/perturbation/renamed/go",
                 "kind": "perturbation",
                 "variant": "renamed",
+                "lang": "go",
                 "test": "calc/go",
                 "address": "sheet/negative/perturbation/renamed/go#calc/go",
                 "key": "sheet/negative/perturbation/renamed/go#calc/go",
@@ -22519,6 +22464,7 @@
                 "input": "sheet/negative/perturbation/renamed/go",
                 "kind": "perturbation",
                 "variant": "renamed",
+                "lang": "go",
                 "test": "parse/go",
                 "address": "sheet/negative/perturbation/renamed/go#parse/go",
                 "key": "sheet/negative/perturbation/renamed/go#parse/go",

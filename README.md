@@ -85,18 +85,19 @@ are stored, not the point.
   tests' cases commit the same files, ≠ where some file differs, and ? where
   only some of the tests have a case, and the built-in one marks a case only ≠
   or ?, as an entry that shows the languages' cases once says they agree. The
-  row of each variant a perturbation of one name makes in more than one language
-  is marked =, ≠ or ? in the same way, by whether the languages' variants are
-  alike. A case opens to the stages of its path, from its input through each
-  converter's product to its test's outputs, two side by side, each file on the
-  right marked by the files and lines on the left it comes from. A switch shows
-  instead lists of what the change leaves a person to do, one line to each item:
-  the cases to approve, new ones first, and the changes no hypercase places; the
-  corpus checks whose findings changed; the cases the run fails, the gaps to
-  remove or fix, and what an update has yet to write; what the loader found; and
-  the known gaps by their issue. A case opened from the lists starts at what its
-  test received and what it wrote. Without `--base`, it shows one revision as it
-  is.
+  variants a perturbation of one name makes in more than one language share a
+  row, whose entries show each language's case of its own variant as an input's
+  entries do, marked =, ≠ or ? in the same way, by whether the languages'
+  variants are alike. A case opens to the stages of its path, from its input
+  through each converter's case to its test's outputs, two side by side, each
+  file on the right marked by the files and lines on the left it comes from. A
+  switch shows instead lists of what the change leaves a person to do, one line
+  to each item: the cases to approve, new ones first, and the changes no
+  hypercase places; the corpus checks whose findings changed; the cases the run
+  fails, the gaps to remove or fix, and what an update has yet to write; the
+  problems hypercase found with the corpus; and the known gaps by their issue. A
+  case opened from the lists starts at what its test received and what it wrote.
+  Without `--base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.

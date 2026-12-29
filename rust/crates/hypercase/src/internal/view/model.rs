@@ -20,8 +20,8 @@ pub struct Model {
     pub root: String,
     /// The newest format of the revision's registries.
     pub format: i64,
-    /// What the report's loader found that it can't show as it is, in the
-    /// loader's order.
+    /// The problems with the corpus that the report's loader found, in its
+    /// order.
     pub problems: Vec<Problem>,
     /// The packages whose registries record the corpus root, by directory.
     pub packages: Vec<Package>,

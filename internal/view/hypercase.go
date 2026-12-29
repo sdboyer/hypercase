@@ -151,7 +151,9 @@ type Input struct {
 	// type's perturbations, by name, each the variant it made, or the
 	// perturbation's having declined the base, or its variant's missing. A
 	// perturbation's variant that no corpus type lists, which the loader
-	// names a problem, is among them, by name.
+	// names a problem, is among them, by name. Each perturbation's variant
+	// is one language's; a page draws the variants of one perturbation
+	// name, every language's, in one row, as rowKey keys them.
 	Variants []Variant `json:"variants"`
 	// Hypercases are one for each of the matrix's tests, in its order.
 	Hypercases []Hypercase `json:"hypercases"`
@@ -192,6 +194,30 @@ type Variant struct {
 	// Both are empty for a perturbation that made no variant.
 	Files   []InputFile `json:"files"`
 	Deleted []string    `json:"deleted"`
+}
+
+// rowKey is the key of the row a page draws a variant in: its kind and its
+// name, so that one perturbation's variants of every language share a row,
+// and the base and each hand-written variant have one of their own.
+func rowKey(kind, name string) string { return kind + "/" + name }
+
+// variantRows are the rows a page draws an input's variants in, in the
+// order of their first variant: each the indexes in Variants of its
+// variants, as rowKey groups them.
+func variantRows(in *Input) [][]int {
+	var rows [][]int
+	at := map[string]int{}
+	for i, v := range in.Variants {
+		k := rowKey(v.Kind, v.Name)
+		r, ok := at[k]
+		if !ok {
+			r = len(rows)
+			at[k] = r
+			rows = append(rows, nil)
+		}
+		rows[r] = append(rows[r], i)
+	}
+	return rows
 }
 
 // A Declined perturbation is one that made no variant of a base.

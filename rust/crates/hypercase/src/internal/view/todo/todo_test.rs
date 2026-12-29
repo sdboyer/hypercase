@@ -364,24 +364,12 @@ fn test_todo_nav() {
     assert_eq!(got, want, "the cases before and after each");
 }
 
-/// Changed files, by path.
-fn changed(paths: &[&str]) -> Vec<FileChange> {
-    paths
-        .iter()
-        .map(|p| FileChange {
-            path: (*p).to_owned(),
-            ..FileChange::default()
-        })
-        .collect()
-}
-
 /// Go: TestTodoHandles. A case opens with its left handle on what its test
-/// received, the stage just before the test's first, and its right on its
-/// output, the test's last stage: a suite after a file converter, on the
-/// converter's product and its own files; a value converter on the input,
-/// or the variant; a file converter on the stage before its product and its
-/// own files, or its product where the first of its files that changed is
-/// the product's.
+/// received, the stage just before the test's, and its right on its output,
+/// the test's stage: a suite after a file converter, on the converter's
+/// stage; a value converter on the input, or the variant; and a file
+/// converter on the stage before its own, which has its product and its
+/// case's own files alike.
 #[test]
 fn test_todo_handles() {
     let mut m = layouts();
@@ -389,70 +377,33 @@ fn test_todo_handles() {
     m.add_stages();
     let tt = Todoer::new(&m);
     let cases = [
-        (
-            "sheet/divide",
-            "render",
-            changed(&[]),
-            "via/layout/go",
-            "out/render/go",
-        ),
-        ("sheet/divide", "parse", changed(&[]), "in", "out/parse/go"),
+        ("sheet/divide", "render", "out/layout/go", "out/render/go"),
+        ("sheet/divide", "parse", "in", "out/parse/go"),
         (
             "sheet/divide/variant/wide",
             "parse",
-            changed(&[]),
             "variant/wide",
             "out/parse/go",
         ),
         (
             "sheet/divide/variant/wide",
             "format",
-            changed(&[]),
             "out/parse/go",
             "out/format/go",
         ),
-        (
-            "sheet/divide",
-            "layout",
-            changed(&[]),
-            "out/parse/go",
-            "out/layout/go",
-        ),
-        (
-            "sheet/divide",
-            "layout",
-            changed(&["error.txt"]),
-            "out/parse/go",
-            "out/layout/go",
-        ),
-        (
-            "sheet/divide",
-            "layout",
-            changed(&["via/layout/go/grid.txt"]),
-            "out/parse/go",
-            "via/layout/go",
-        ),
-        // The report gives a case's own files before its product's.
-        (
-            "sheet/divide",
-            "layout",
-            changed(&["error.txt", "via/layout/go/grid.txt"]),
-            "out/parse/go",
-            "out/layout/go",
-        ),
-        ("sheet/divide/variant/wide", "render", changed(&[]), "", ""), // no such case
+        ("sheet/divide", "layout", "out/parse/go", "out/layout/go"),
+        ("sheet/divide/variant/wide", "render", "", ""), // no such case
     ];
-    for (input, test, files, l, r) in cases {
+    for (input, test, l, r) in cases {
         let tc = TodoCase {
             input: input.to_owned(),
             test: go_name(test),
             ..TodoCase::default()
         };
-        let got = tt.judge(&tc, &files);
         assert_eq!(
-            got,
+            tt.judge(&tc),
             (l.to_owned(), r.to_owned()),
-            "{input} × {test} with {files:?}: where it opens"
+            "{input} × {test}: where it opens"
         );
     }
 }
