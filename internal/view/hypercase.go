@@ -70,14 +70,12 @@ const (
 // A TestGroup is the tests that consume one type: its suites, by name, then the
 // converters from it, by where the type each makes is in converter order, then
 // by name. A test's name relates the type it consumes in each of its languages,
-// and registries that can't be related so are refused, so every language's test
-// of a name is in one group, whichever package owns it, but for a raw input
-// view. That is one type in every language, by its directory, or by none for
-// more than one, and a name relates no raw input views, so suites of one name
-// over the raw input views of different corpora are in two groups. A test no
-// registry lists, whose type the model doesn't know, is in the group of the
-// tests of its name that registries list, where they list one and those are in
-// one group, and otherwise in the last group.
+// and registries that can't be related so are refused. A name relates no raw
+// input views, but registries in which suites of one name run over the raw
+// input views of different corpora are refused too, so every language's test of
+// a name is in one group, whichever package owns it. A test no registry lists,
+// whose type the model doesn't know, is in the group of the tests of its name
+// that registries list, where they list one, and otherwise in the last group.
 type TestGroup struct {
 	Type  string       `json:"type"`
 	Tests []MatrixTest `json:"tests"`
@@ -386,21 +384,25 @@ func NewMatrix(m *Model) *Matrix {
 		at[id] = i
 	}
 	// A test no registry lists, whose type the model doesn't know, stands
-	// as the tests of its name registries list do, where they consume one
-	// type: in their group, ranked as they are. Where they consume two, it
-	// stands as a test whose name no registry lists does.
-	listed := map[string][]Test{}
+	// as the tests of its name registries list do: in their group, ranked as
+	// they are. Those consume one type.
+	listed := map[string]Test{}
 	for _, c := range m.Tests {
-		if c.Kind != "" {
-			listed[c.ID.Name()] = append(listed[c.ID.Name()], c)
+		if c.Kind == "" {
+			continue
+		}
+		l, ok := listed[c.ID.Name()]
+		if !ok {
+			listed[c.ID.Name()] = c
+		} else if g.consumes[c.Name] != g.consumes[l.Name] {
+			panic("view: " + l.Name + " consumes " + g.consumes[l.Name] + " and " + c.Name + " " + g.consumes[c.Name] + ", though a test of one name consumes one type") // the registries' check refuses them
 		}
 	}
 	as := func(c Test) Test {
-		ls := listed[c.ID.Name()]
-		if c.Kind != "" || len(ls) == 0 || slices.ContainsFunc(ls, func(l Test) bool { return g.consumes[l.Name] != g.consumes[ls[0].Name] }) {
-			return c
+		if l, ok := listed[c.ID.Name()]; ok && c.Kind == "" {
+			return l
 		}
-		return ls[0]
+		return c
 	}
 	byType := map[string][]Test{}
 	for _, c := range m.Tests {

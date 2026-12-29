@@ -360,6 +360,33 @@ func TestRegistriesDisagree(t *testing.T) {
 	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
 }
 
+// TestRegistriesDisagreeRawViews: registries in which suites of one name run
+// over the raw input views of different corpora, here Go's calc over those of
+// testdata/sheet/ and Rust's over those of testdata/grid/, disagree, as a name
+// relates no raw input views, and the two would be two tests of the view's
+// matrix. They fail report at <b>, view at the revision it shows, a commit or
+// the working tree, find and strip, each saying the disagreement, which names
+// the suite and the corpora of each language's, then how to end it.
+func TestRegistriesDisagreeRawViews(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}
+	other := registry.Registry{Update: mUpdate, RootPackage: true, CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"},
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "hypercase::archive::fs::View"},
+			Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid"}}, Probe: new(true)}}}
+	disagreeing := module(arch)
+	disagreeing["tests/corpus.rs"] = "// A rust package.\n"
+	disagreeing[registry.PathOf("rust", dirAt("."))] = string(other.Marshal())
+	const disagree = " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top.\n"
+
+	g := gittest.New(t)
+	c := revisions(t, g, module(arch), disagreeing)
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: the registries at "+c[1]+disagree)
+	fails(t, g, "", 1, []string{"view", "--rev", c[1]}, "hypercase view: the registries at "+c[1]+disagree)
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: the registries at the working tree"+disagree)
+	fails(t, g, "", 1, []string{"find", "calc"}, "hypercase find: the registries at the working tree"+disagree)
+	fails(t, g, "", 1, []string{"strip"}, "hypercase strip: the registries of the corpus root ."+disagree+"Nothing was removed. End each disagreement as it says, then run hypercase strip again.\n")
+}
+
 // TestRegistriesUnchecked: registries of a language none of which records
 // the root-package check, here rust's, beside a root package of go that
 // records it, fail report at <b>, and view at the revision it shows, a

@@ -7,7 +7,7 @@ use super::super::hypercase::hypercase_test::{
     text, type_node, unlisted,
 };
 use super::super::{
-    Archive, BASE, Case, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
+    Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
     STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Stated, Test, TestGroupOrder, TestLang, TestLangOrder,
@@ -1594,19 +1594,17 @@ fn counts_of(ch: &Changes) -> Vec<String> {
     out
 }
 
-/// Go: TestCompareRawViews. Given a base, a test of the layout is a test of the
-/// head's matrix, by its group and its name, as the page's is, though another
-/// group has a test of its name. Here Go's count is over the raw input view of
-/// the grid corpus and Rust's over that of the grid and sheet corpora, in two
-/// groups, as test_new_matrix_raw_views shows. Where both changed on wide, each
-/// is a hypercase of its own, and each test of count has its change. Where only
-/// Go's changed, the sheet corpus's inputs, which of the two only Rust's
-/// reaches, are unreached. A language's test only the base has is a language of
-/// the head's test of its name in the base's group of it, where the head has
-/// one there, as zig's count over the raw input view of the grid corpus is Go's
-/// count's; one whose group the head has no test of its name in, while it has
-/// one in two groups, is a test of its own, in the base's group, as zig's count
-/// no registry lists, in the last group, is.
+/// Go: TestCompareRawViews. Given a base, every language's suite of one name
+/// over raw input views is over those of the same corpora, as
+/// test_new_matrix_raw_views shows, so Go's and Rust's count over the raw input
+/// view of the grid corpus are one test of the layout, as they are of the
+/// matrix: where both changed on wide, the two cases are one hypercase, of
+/// count, which has the change. A language's test only the base has is a
+/// language of the head's test of its name, whether a registry lists it, as
+/// zig's count over the raw input view of the grid corpus, or only archives
+/// have it, as zig's count no registry lists, in the base's group of the listed
+/// tests of its name or, where only archives have every test of its name, in
+/// the base's last group.
 #[test]
 fn test_compare_raw_views() {
     let model = |languages: &[&str]| {
@@ -1622,70 +1620,35 @@ fn test_compare_raw_views() {
     };
     let mut changes = ranked(KIND_BYTES, "grid/wide", &["count"]);
     changes.push(rust_count);
-    let ch = compare(&model(&["rust"]), &model(&["rust"]), &changes);
+    let ch = compare(&model(&[LANG.rust]), &model(&[LANG.rust]), &changes);
     assert_eq!(
         counts_of(&ch),
-        strs(&["raw:grid: go changed", "raw: rust changed"]),
+        strs(&["raw:grid: go rust changed"]),
         "where Go's and Rust's count changed on wide, the layout's tests named count"
     );
     let n: usize = ch.marks.iter().map(|m| m.n).sum();
     assert_eq!(
-        n, 2,
+        n, 1,
         "where Go's and Rust's count changed on wide, the hypercases the marks count"
     );
 
-    let ch = compare(
-        &model(&["rust"]),
-        &model(&["rust"]),
-        &ranked(KIND_BYTES, "grid/wide", &["count"]),
-    );
-    assert_eq!(
-        (ch.unchanged.inputs, ch.unreached.inputs),
-        (0, 4),
-        "where Go's count alone changed on wide, the inputs unchanged and unreached"
-    );
-
-    let mut listed_zig = model(&["rust"]);
-    let mut zig = listed_zig
-        .tests
-        .iter()
-        .find(|c| c.id == go_id("count"))
-        .expect("Go's count")
-        .clone();
-    zig.id = TestId::new("count", "zig");
-    zig.name = zig.id.to_string();
-    let grid = listed_zig
-        .corpora
-        .iter_mut()
-        .find(|c| c.name == "grid")
-        .expect("a corpus grid");
-    grid.tests.push(zig.name.clone());
-    grid.rows[0].cases.push(Case {
-        test: zig.name.clone(),
-        test_id: zig.id.clone(),
-        present: true,
-        outcome: "passed".to_owned(),
-        state: "passed".to_owned(),
-        ..Case::default()
-    });
-    listed_zig.tests.push(zig);
-    let mut unlisted_zig = model(&["rust", "zig"]);
+    let mut unlisted_zig = model(&[LANG.rust, "zig"]);
     unlisted(&mut unlisted_zig, "count", "zig");
-    for (what, base, want) in [
+    let mut all_unlisted = model(&[LANG.rust, "zig"]);
+    for l in [LANG.go, LANG.rust, "zig"] {
+        unlisted(&mut all_unlisted, "count", l);
+    }
+    for (what, base) in [
         (
             "zig's count over the raw input view of the grid corpus",
-            listed_zig,
-            strs(&["raw:grid: go zig gone changed", "raw: rust"]),
+            model(&[LANG.rust, "zig"]),
         ),
-        (
-            "zig's count no registry lists",
-            unlisted_zig,
-            strs(&[": zig gone changed", "raw:grid: go", "raw: rust"]),
-        ),
+        ("zig's count no registry lists", unlisted_zig),
+        ("zig's count, where no registry lists a count", all_unlisted),
     ] {
         assert_eq!(
-            counts_of(&compare(&base, &model(&["rust"]), &[])),
-            want,
+            counts_of(&compare(&base, &model(&[LANG.rust]), &[])),
+            strs(&["raw:grid: go rust zig gone changed"]),
             "where the base alone has {what}, the layout's tests named count"
         );
     }

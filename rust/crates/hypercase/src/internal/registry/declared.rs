@@ -551,6 +551,9 @@ pub fn read_declared(
 ///   - that a test of one name in more than one language, a suite in each
 ///     or a converter in each, is declared alike in every language: its
 ///     description and its output declarations;
+///   - that a suite of one name in more than one language, over raw input
+///     views in each, runs over the same corpora in every language: those
+///     are its input, as a typed suite's type is;
 ///   - that a perturbation of one name over one corpus directory in more
 ///     than one language is declared alike in every language: its
 ///     description and the flaws it gives and keeps;
@@ -597,6 +600,7 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
     es.extend(d.declare_spellings());
     es.extend(d.test_kinds());
     es.extend(d.test_declarations());
+    es.extend(d.raw_corpora());
     es.extend(d.perturbation_declarations());
     es.extend(d.relate_types());
     if !es.is_empty() {
@@ -1543,6 +1547,66 @@ impl Declared {
         es
     }
 
+    /// Refuses each suite of one name in more than one language, over raw input
+    /// views in every one, that runs over different corpora in different
+    /// languages. A test of one name is one test, which each language runs, so
+    /// it has one input. A typed suite's input is its type, and the corpora it
+    /// runs over may differ by language only through the converters by which
+    /// each language reaches its type from them. A suite over raw input views
+    /// has no converters, and its input is the corpora it reads, so the same
+    /// corpora in every language are, for it, what the same type in every
+    /// language is for a typed suite. The type graph's node of the raw input
+    /// views of more than one corpus, [`RAW_INPUT`], is one for any of them, so
+    /// it tells no two such inputs apart, and a name relates no raw input
+    /// views, as [`Declared::relate_types`] says: nothing else refuses them. A
+    /// name some of whose tests aren't suites over raw input views isn't
+    /// compared here: [`Declared::test_kinds`] refuses a suite beside a
+    /// converter, and [`Declared::relate_types`] a raw input view beside a
+    /// type. A disagreement lists the languages in the order of the registries
+    /// of the suites' owners, each with its corpora, sorted. Go: rawCorpora.
+    fn raw_corpora(&self) -> Vec<Disagreement> {
+        let mut es = Vec::new();
+        for (name, ts) in self.by_name() {
+            if ts.len() < 2 || !ts.iter().all(|t| t.suite().is_some_and(Suite::raw)) {
+                continue;
+            }
+            let corpora = |t: &Test| {
+                let mut cs = t.corpora();
+                cs.sort();
+                cs
+            };
+            if ts.iter().all(|t| corpora(t) == corpora(ts[0])) {
+                continue;
+            }
+            let lines: Vec<String> = ts
+                .iter()
+                .map(|t| {
+                    let regs: Vec<Reg> = t.regs().into_iter().cloned().collect();
+                    let dirs: Vec<String> = corpora(t)
+                        .iter()
+                        .map(|c| format!("testdata/{c}/"))
+                        .collect();
+                    format!("  {}: {}", reg_names(&regs), and_list(&dirs))
+                })
+                .collect();
+            es.push(Disagreement {
+                fact: format!(
+                    "the suite {name} runs over the raw input views of different corpora in different languages:\n{}\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.",
+                    lines.join("\n")
+                ),
+                fix: format!(
+                    "Make the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. {}",
+                    rewrite(
+                        &ts.iter()
+                            .flat_map(|t| t.regs().into_iter().cloned())
+                            .collect::<Vec<_>>()
+                    )
+                ),
+            });
+        }
+        es
+    }
+
     /// The corpus type's perturbations of `c` by name, each in its
     /// language, in the order of their owners' registries: a perturbation of
     /// one name over one corpus directory is one perturbation, which each
@@ -1626,7 +1690,8 @@ impl Declared {
     /// it; a test's name relates its input in each language, and a converter's
     /// its product too; and the raw input view of a directory is one in every
     /// language, by its directory alone, so a test's name whose inputs are all
-    /// raw input views relates none of them. Relations chain: the types related
+    /// raw input views relates none of them, and [`Declared::raw_corpora`]
+    /// refuses those over different corpora. Relations chain: the types related
     /// to one type are one node. A test that is a suite in one language and a
     /// converter in another relates nothing, as [`Declared::test_kinds`]
     /// refuses it. It refuses each node that would have two types of one

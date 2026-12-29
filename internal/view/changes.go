@@ -634,30 +634,28 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
-	// Each language's test of either matrix, and its test of the matrix: a
-	// language's test the head has, the head's test it is a language of.
-	// One only the base has, the head's test of its name in the group the
-	// base has it in, where the head has one; else the head's test of its
-	// name, where the head has one in one group alone, as where the test's
-	// type changed; and otherwise the base's.
-	of, heads := map[string]matrixTest{}, map[string][]matrixTest{}
+	// Each language's test of either matrix, and its test of the matrix:
+	// the head's test of its name, where the head has one, though in
+	// another group, as where the test's type changed, and otherwise the
+	// base's. A matrix has the tests of a name in one group, as NewMatrix
+	// groups them.
+	of, named := map[string]matrixTest{}, map[string]matrixTest{}
 	for _, g := range hm.TestGroups {
 		for _, mt := range g.Tests {
-			at := matrixTest{g.Type, mt.Name}
-			heads[mt.Name] = append(heads[mt.Name], at)
-			for _, l := range mt.Langs {
-				of[l.Test] = at
+			if at, ok := named[mt.Name]; ok {
+				panic("view: the head's matrix has " + mt.Name + " in the groups of " + at.typ + " and " + g.Type + ", though a matrix has the tests of a name in one group") // NewMatrix groups them so
 			}
+			named[mt.Name] = matrixTest{g.Type, mt.Name}
 		}
 	}
-	for _, g := range bm.TestGroups {
-		for _, mt := range g.Tests {
-			at, hs := matrixTest{g.Type, mt.Name}, heads[mt.Name]
-			if !slices.Contains(hs, at) && len(hs) == 1 {
-				at = hs[0]
-			}
-			for _, l := range mt.Langs {
-				if _, ok := of[l.Test]; !ok {
+	for _, mx := range []*Matrix{bm, hm} {
+		for _, g := range mx.TestGroups {
+			for _, mt := range g.Tests {
+				at, ok := named[mt.Name]
+				if !ok {
+					at = matrixTest{g.Type, mt.Name}
+				}
+				for _, l := range mt.Langs {
 					of[l.Test] = at
 				}
 			}

@@ -269,7 +269,11 @@ func TestLangsRootPackages(t *testing.T) {
 // the other language's registry is there too, its sections are no
 // registry's. With it, named rust, a normal run takes both, and passes.
 // Where the two disagree, the fix names each registry's own update: Go's,
-// in go, and the other language's, in rust.
+// in go, and the other language's, in rust. A suite of one name in both,
+// over raw input views, runs over the same corpora in each: where the other
+// language's harness runs echo too, over the raw input views of script and
+// more, and Go's over script's alone, the normal run fails, naming each
+// language's corpora.
 func TestLangsApart(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs-apart")
@@ -297,6 +301,19 @@ func TestLangsApart(t *testing.T) {
 	g.Suites[0].Consumes = script
 	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views")
 	s.fails(s.run("go", "apart-go", false), "If the code does one of these already, a registry is stale. Each registry's update rewrites it: run "+fixtureUpdate+"=1 go test ./... in go and "+otherUpdate+" in rust.")
+	o, err := registry.Parse(s.read(reg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.TestFiles = otherTestFiles
+	o.Update = registry.Update{Dir: s.repoDir("rust"), Command: otherUpdate}
+	shout, echo := o.Suites[0], o.Suites[0]
+	shout.Name, shout.Description = rawShout.Name, rawShout.Description
+	echo.Corpora = []string{"more", "script"}
+	echo.Paths = append([]registry.Path{{Corpus: "more", Converters: []string{}}}, echo.Paths...)
+	o.Suites = []registry.Suite{echo, shout}
+	s.write(s.registryOf(otherLang, "rust"), o.Marshal(), "the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone")
+	s.fails(s.run("go", "apart-go", false), "the suite echo runs over the raw input views of different corpora in different languages:\n  ./go in go: testdata/script/\n  ./rust in rust: testdata/more/ and testdata/script/\n")
 	s.done()
 }
 

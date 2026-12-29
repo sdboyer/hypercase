@@ -19,7 +19,7 @@ use hypercase::archive::{
     IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, Section, TestId, VIA, parse_member,
 };
 use hypercase::internal::gittest;
-use hypercase::internal::registry::{self, Registry, Type, TypeName, Update};
+use hypercase::internal::registry::{self, Path, Registry, Type, TypeName, Update};
 use hypercase::internal::report::{ViewOptions, build_view};
 use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
@@ -443,7 +443,11 @@ fn test_langs_root_packages() {
 /// other language's registry is there too, its sections are no registry's.
 /// With it, named go, a normal run takes both, and passes. Where the two
 /// disagree, the fix names each registry's own update: the other
-/// language's, in go, and Rust's, in rust. Go: TestLangsApart.
+/// language's, in go, and Rust's, in rust. A suite of one name in both, over
+/// raw input views, runs over the same corpora in each: where the other
+/// language's harness runs echo too, over the raw input views of script and
+/// more, and Rust's over script's alone, the normal run fails, naming each
+/// language's corpora. Go: TestLangsApart.
 #[test]
 fn test_langs_apart() {
     run("TestLangsApart", || {
@@ -512,6 +516,37 @@ fn test_langs_apart() {
                 other_update(),
                 TEST_COMMAND.rust
             )],
+        );
+        let mut o = registry::parse(&s.read(&reg)).unwrap_or_else(|err| panic!("{err}"));
+        o.test_files = patterns(TEST_FILES.go);
+        o.update = Update {
+            dir: repo_dir("go"),
+            command: other_update(),
+        };
+        let (mut shout, mut echo) = (o.suites[0].clone(), o.suites[0].clone());
+        let raw = raw_shout().suite;
+        shout.name = raw.name.to_string();
+        shout.description = raw.description;
+        echo.corpora = vec!["more".to_owned(), "script".to_owned()];
+        echo.paths.insert(
+            0,
+            Path {
+                corpus: "more".to_owned(),
+                converters: Vec::new(),
+            },
+        );
+        o.suites = vec![echo, shout];
+        s.write(
+            &registry_of(OTHER_LANG, "go"),
+            &o.marshal(),
+            "the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
+        );
+        let r = s.run("rust", "apart-rust", false, &[]);
+        s.fails(
+            &r,
+            &[
+                "the suite echo runs over the raw input views of different corpora in different languages:\n  ./go in go: testdata/more/ and testdata/script/\n  ./rust in rust: testdata/script/\n",
+            ],
         );
         s.done();
     });
