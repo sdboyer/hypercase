@@ -126,7 +126,9 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
 =A1
 ",
     );
-    let a = a.check().expect("an archive that passes check");
+    let a = a
+        .check_with_written()
+        .expect("an archive that passes check_with_written");
     let want = BTreeMap::from([
         (
             base("evaluate"),
@@ -250,7 +252,9 @@ passed
 can't parse the sheet: A1: unexpected "-"
 "#,
     );
-    let a = a.check().expect("an archive that passes check");
+    let a = a
+        .check_with_written()
+        .expect("an archive that passes check_with_written");
     let want = BTreeMap::from([
         (
             base("parse"),

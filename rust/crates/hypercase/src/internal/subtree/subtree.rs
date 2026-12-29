@@ -1,0 +1,321 @@
+// Ported from github.com/sdboyer/hypercase/internal/subtree/subtree.go.
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::error::Error as StdError;
+use std::fmt;
+
+use jenny::fs::{FileMode, Fs, Step};
+
+use crate::archive::{
+    self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Section, TestId, VIA, is_temp,
+    parse_harness_path, parse_member,
+};
+use crate::internal::osfs;
+use crate::internal::registry::{self, Declared, Reg};
+
+/// The directory of a harness directory's findings, one file for each
+/// corpus check, named `<check>.txt`. Go: ChecksDir.
+pub const CHECKS_DIR: &str = archive::CHECKS_DIR;
+
+/// The directory of an archive's files in a harness directory:
+/// `<corpus>/<archive>`, below the harness directory. Go: ArchiveDir.
+pub fn archive_dir(corpus: &str, name: &str) -> String {
+    format!("{corpus}/{name}")
+}
+
+/// What a harness directory of one language has for one archive: the
+/// files of its members, and what the layout has no place for. Go: Files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    /// The members' files, each named as the archive's grammar names its
+    /// member, by [`parse_harness_path`], in their paths' order.
+    pub sections: Vec<Section>,
+    /// The paths, below the archive's directory, of the files the layout
+    /// has no place for, sorted.
+    pub unknown: Vec<String>,
+    /// The paths, below the archive's directory, of the temp files writes
+    /// left, as [`is_temp`] tells them, sorted.
+    pub temps: Vec<String>,
+}
+
+/// A symbolic link in a harness directory, which no reader follows, since
+/// a revision's tree has no files under one. Go: LinkError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkError {
+    /// Its slash path in the tree read.
+    pub path: String,
+}
+
+/// Go: `*LinkError`'s Error method.
+impl fmt::Display for LinkError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
+            self.path
+        )
+    }
+}
+
+impl StdError for LinkError {}
+
+impl From<LinkError> for jenny::Error {
+    fn from(e: LinkError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The files the harness directory `dir`, a slash path in `fsys`, of the
+/// language `lang`, has for the archive of the given name in the corpus:
+/// those under `<corpus>/<archive>/`. An archive's directory that isn't
+/// there has no files. A symbolic link anywhere under it is a
+/// [`LinkError`], and a declined file that isn't UTF-8, which a reason is
+/// not, is unknown. Go: Read.
+pub fn read(
+    fsys: &dyn Fs,
+    dir: &str,
+    lang: &str,
+    corpus: &str,
+    name: &str,
+) -> Result<Files, jenny::Error> {
+    let top = jenny::fs::join(&[dir, &archive_dir(corpus, name)]);
+    let mut f = Files::default();
+    jenny::fs::walk_dir(fsys, &top, &mut |p, d, err| {
+        let d = match (d, err) {
+            (_, Some(err)) if err.is_not_exist() && p == top => return Ok(Step::SkipAll),
+            (_, Some(err)) => return Err(err),
+            (Some(d), None) => d,
+            (None, None) => return Ok(Step::Continue),
+        };
+        if d.type_bits().0 & FileMode::SYMLINK.0 != 0 {
+            return Err(LinkError { path: p.to_owned() }.into());
+        }
+        if d.is_dir() {
+            return Ok(Step::Continue);
+        }
+        let rel = p.strip_prefix(&format!("{top}/")).unwrap_or(p).to_owned();
+        if is_temp(d.name()) {
+            f.temps.push(rel);
+            return Ok(Step::Continue);
+        }
+        let m = match parse_harness_path(lang, &rel) {
+            Ok(m) if d.type_bits().is_regular() => m,
+            _ => {
+                f.unknown.push(rel);
+                return Ok(Step::Continue);
+            }
+        };
+        let data = fsys.read_file(p)?;
+        if m.top() == DECLINED && std::str::from_utf8(&data).is_err() {
+            f.unknown.push(rel);
+            return Ok(Step::Continue);
+        }
+        f.sections.push(Section {
+            name: m.to_string(),
+            data,
+        });
+        Ok(Step::Continue)
+    })?;
+    f.unknown.sort();
+    f.temps.sort();
+    Ok(f)
+}
+
+/// A member two harness directories that a reader merges each have a file
+/// of. Go: DuplicateError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuplicateError {
+    /// The member, as the archive's grammar names it.
+    pub name: String,
+}
+
+/// Go: `*DuplicateError`'s Error method.
+impl fmt::Display for DuplicateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "two harness directories each have a file of {}",
+            self.name
+        )
+    }
+}
+
+impl StdError for DuplicateError {}
+
+impl From<DuplicateError> for jenny::Error {
+    fn from(e: DuplicateError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The archive `a`, which has only what people write, with the sections of
+/// each of `files` added, in their places, as
+/// [`Archive::place`](crate::archive::Archive::place) places them. A name
+/// two of them have, or `a` has, is a [`DuplicateError`]. Go: Merge.
+pub fn merge(a: &Archive, files: &[Vec<Section>]) -> Result<Archive, jenny::Error> {
+    let mut m = Archive {
+        comment: a.comment.clone(),
+        sections: a.sections.clone(),
+    };
+    let mut seen: HashSet<&str> = a.sections.iter().map(|s| s.name.as_str()).collect();
+    for ss in files {
+        for s in ss {
+            if !seen.insert(s.name.as_str()) {
+                return Err(DuplicateError {
+                    name: s.name.clone(),
+                }
+                .into());
+            }
+            m.sections.push(s.clone());
+        }
+    }
+    Ok(m.place())
+}
+
+/// The archive `a`, which has only what people write, of the given name in
+/// the corpus, merged with the files of its cases that the registries `d`
+/// say each package's update writes, read from `fsys`, rooted at the top of
+/// the repository: of each test and file converter, those of the harness
+/// directory of the package that owns it, and of each perturbation's
+/// variants' inputs, those of the package that owns the perturbation, in
+/// every language. What else a harness directory has is the business of
+/// its package's run, which fails on it, as a stale entry or a file the
+/// layout has no place for. Go: ReadDeclared.
+pub fn read_declared(
+    fsys: &dyn Fs,
+    d: &Declared,
+    corpus: &str,
+    name: &str,
+    a: &Archive,
+) -> Result<Archive, jenny::Error> {
+    let Some(c) = d.corpus(corpus) else {
+        return merge(a, &[]);
+    };
+    let variants: HashSet<InputId> = archive::variants(a).into_iter().map(|v| v.id).collect();
+    let mut owners: HashMap<&TestId, &Reg> = HashMap::new();
+    for t in d.owned(corpus) {
+        if t.suite().is_some() || t.converter().is_some_and(|l| l.file) {
+            owners.insert(&t.id, t.owner.as_ref().expect("an owned test has an owner"));
+        }
+    }
+    let perturbations: HashMap<&InputId, &Reg> = c
+        .perturbations
+        .iter()
+        .map(|cp| (&cp.id, &cp.owner))
+        .collect();
+    let same = |x: &Reg, y: &Reg| x.lang == y.lang && x.dir == y.dir;
+    let writes = |g: &Reg, m: &archive::Member| -> bool {
+        let r#in = m.input();
+        match r#in.kind() {
+            Some(InputKind::Variant) if !variants.contains(r#in) => return false,
+            Some(InputKind::Perturbation) => {
+                let Some(o) = perturbations.get(r#in) else {
+                    return false;
+                };
+                if [IN, DELETE, DECLINED].contains(&m.top()) {
+                    return same(o, g);
+                }
+            }
+            _ => {}
+        }
+        let Some(o) = owners.get(m.test()) else {
+            return false;
+        };
+        if m.top() == VIA && d.test(m.test()).is_some_and(|t| t.suite().is_some()) {
+            return false;
+        }
+        same(o, g)
+    };
+    let mut files = Vec::new();
+    for g in &d.regs {
+        let f = read(
+            fsys,
+            &registry::dir_of(&g.lang, &g.dir),
+            &g.lang,
+            corpus,
+            name,
+        )?;
+        let written: Vec<Section> = f
+            .sections
+            .into_iter()
+            .filter(|s| parse_member(&s.name).is_ok_and(|m| writes(g, &m)))
+            .collect();
+        files.push(written);
+    }
+    merge(a, &files)
+}
+
+/// Writes, in `dir`, the directory of an archive in a harness directory on
+/// disk, the files of `set`, by their paths below it, each whose bytes
+/// differ from the file there, and removes each file of `remove` that is
+/// there. A file it writes goes through a temp file beside it, renamed
+/// over it, as [`archive::write_file`] writes one. It then removes each
+/// directory it emptied, up to `dir` itself, and none above. Go: Write.
+pub fn write(
+    dir: &str,
+    set: &BTreeMap<String, Vec<u8>>,
+    remove: &[String],
+) -> Result<(), jenny::Error> {
+    for (p, data) in set {
+        let name = jenny::fs::join(&[dir, p]);
+        if osfs::read_file(&name).is_ok_and(|old| old == *data) {
+            continue;
+        }
+        osfs::mkdir_all(&jenny::fs::dir(&name), FileMode(0o755))?;
+        archive::write_file(&name, data)?;
+    }
+    let mut emptied = BTreeSet::new();
+    for p in remove {
+        match osfs::remove(&jenny::fs::join(&[dir, p])) {
+            Err(err) if !err.is_not_exist() => return Err(err),
+            _ => {}
+        }
+        let mut d = jenny::fs::dir(p);
+        loop {
+            emptied.insert(d.clone());
+            if d == "." {
+                break;
+            }
+            d = jenny::fs::dir(&d);
+        }
+    }
+    prune(dir, &emptied)
+}
+
+/// Removes each directory of `dirs`, slash paths below `dir`, that has
+/// nothing in it, the deepest first, and `dir` itself, `.`, where it is
+/// among them and empty then. It removes no directory above `dir`. Go:
+/// Prune.
+pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
+    let mut sorted: Vec<&String> = dirs.iter().filter(|d| *d != ".").collect();
+    sorted.sort_by(|a, b| {
+        b.matches('/')
+            .count()
+            .cmp(&a.matches('/').count())
+            .then_with(|| a.cmp(b))
+    });
+    // "." has no slash, as a directory one level down has none, so it goes
+    // last of all.
+    let dot = ".".to_owned();
+    if dirs.contains(".") {
+        sorted.push(&dot);
+    }
+    for d in sorted {
+        let name = jenny::fs::join(&[dir, d]);
+        match osfs::read_dir(&name) {
+            Err(err) if err.is_not_exist() => continue,
+            Err(err) => return Err(err),
+            Ok(entries) if !entries.is_empty() => continue,
+            Ok(_) => {}
+        }
+        match osfs::remove(&name) {
+            Err(err) if !err.is_not_exist() => return Err(err),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod subtree_test;

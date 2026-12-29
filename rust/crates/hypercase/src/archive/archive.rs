@@ -98,9 +98,30 @@ impl Archive {
     /// Checks the archive's form. An archive with no problem of form comes
     /// back as a [`CheckedArchive`]; otherwise its problems come back, in
     /// section order. An archive with a problem of form runs no cases, and
-    /// no update writes it. Go: Check, which returns the problems alone.
+    /// no update writes its cases' files. It takes each section's name
+    /// apart with [`parse_member`], whose refusal is the section's problem,
+    /// and refuses a section an update writes, whose file is in a harness
+    /// directory, under `testdata/hypercase/`, since an archive is what
+    /// people write. Go: Check, which returns the problems alone.
     pub fn check(&self) -> Result<CheckedArchive, Vec<Problem>> {
-        let ps = self.problems();
+        self.checked(false)
+    }
+
+    /// Checks the form of an archive in memory that has sections an update
+    /// writes, as [`Archive::check`] does, but refuses none of those: a
+    /// perturbation's variant as a run makes it, or an archive merged with
+    /// the files of harness directories. It refuses a perturbation's
+    /// declined section that isn't UTF-8, since a reason, which
+    /// [`check_declined`](super::check_declined) judges, is text. Go:
+    /// CheckWithWritten, which returns the problems alone.
+    pub fn check_with_written(&self) -> Result<CheckedArchive, Vec<Problem>> {
+        self.checked(true)
+    }
+
+    /// The archive, checked, or its problems of form, as [`Archive::problems`]
+    /// gives them.
+    fn checked(&self, written: bool) -> Result<CheckedArchive, Vec<Problem>> {
+        let ps = self.problems(written);
         if ps.is_empty() {
             return Ok(CheckedArchive {
                 archive: self.clone(),
@@ -109,12 +130,10 @@ impl Archive {
         Err(ps)
     }
 
-    /// The problems of the archive's form, in section order. It takes each
-    /// section's name apart with [`parse_member`], whose refusal is the
-    /// section's problem, and refuses a perturbation's declined section that
-    /// isn't UTF-8, since a reason, which
-    /// [`check_declined`](super::check_declined) judges, is text. Go: Check.
-    fn problems(&self) -> Vec<Problem> {
+    /// The problems of the archive's form, in section order, a section an
+    /// update writes among them unless `written` says the archive may have
+    /// those. Go: check.
+    fn problems(&self, written: bool) -> Vec<Problem> {
         let mut ps = Vec::new();
         let mut seen = HashSet::new();
         let mut names = Vec::new();
@@ -134,6 +153,13 @@ impl Archive {
                     continue;
                 }
             };
+            if !written && !m.hand_written() {
+                ps.push(problem(
+                    &s.name,
+                    "its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write".to_owned(),
+                ));
+                continue;
+            }
             match m.top() {
                 FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
                 PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
@@ -384,9 +410,10 @@ impl Archive {
             .collect()
     }
 
-    /// The archive with every update-written section in its place. The base
-    /// comes first: its hand-written sections in the order written, then
-    /// via/ and out/, each sorted by name. Each hand-written variant
+    /// The archive with every update-written section in its place, as an
+    /// archive merged with the files of harness directories orders them.
+    /// The base comes first: its hand-written sections in the order
+    /// written, then via/ and out/, each sorted by name. Each hand-written variant
     /// follows, in the order written, laid out the same way. Each
     /// perturbation's variant comes last, by the perturbation's name: in/
     /// sorted by name, then delete, then declined, then via/ and out/, each

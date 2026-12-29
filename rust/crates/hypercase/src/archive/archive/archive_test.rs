@@ -62,7 +62,7 @@ fn test_round_trip() {
         "formatting a parsed archive changed it:\n{}",
         String::from_utf8_lossy(&got)
     );
-    if let Err(ps) = a.check() {
+    if let Err(ps) = a.check_with_written() {
         panic!("a well-formed archive has problems: {ps:?}");
     }
     assert!(
