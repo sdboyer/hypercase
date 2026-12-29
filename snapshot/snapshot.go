@@ -154,7 +154,7 @@ func noCorpus(fn string) error {
 //
 // The archive is written with [archive.CreateFile], under the corpus root's
 // lock, testdata/.hypercase.lock under the corpus root, which RewriteInputs
-// and every update take too. Under the lock, an archive that exists is
+// takes too. Under the lock, an archive that exists is
 // refused, and otherwise the archive is written to a temp file beside it and
 // renamed to its name. So Create never replaces an archive that is there
 // when it takes the lock, one another Create made while it waited included,
@@ -229,8 +229,8 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	return file, nil
 }
 
-// lockPath is the path of the lock of the corpus root c, which Create,
-// RewriteInputs and every update take.
+// lockPath is the path of the lock of the corpus root c, which Create and
+// RewriteInputs take.
 func lockPath(c root.Corpus) string { return under(c, corpusRoot(c).Lock()) }
 
 // corpusRoot is c's corpus root, relative to its module root. root.Find

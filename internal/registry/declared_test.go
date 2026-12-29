@@ -576,8 +576,8 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.z.Update = Update{Dir: dirAt("a"), Command: "Z_UPDATE=1 go test ./..."}
 			tr.z.Flaws = []Flaw{{Name: "circular", Description: "Another loop."}}
 		}, []string{
-			"the go registries whose updates run at the repository's top record different commands: A_UPDATE=1 go test ./..., in testdata/hypercase/go/a.json; M_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
-			"the go registries whose updates run in a record different commands: B_UPDATE=1 go test ./..., in testdata/hypercase/go/a-b.json; Z_UPDATE=1 go test ./..., in testdata/hypercase/go/z.json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
+			"the go registries whose updates run at the repository's top record different commands: A_UPDATE=1 go test ./..., in testdata/hypercase/go/a/registry.json; M_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/~/registry.json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
+			"the go registries whose updates run in a record different commands: B_UPDATE=1 go test ./..., in testdata/hypercase/go/a-b/registry.json; Z_UPDATE=1 go test ./..., in testdata/hypercase/go/z/registry.json.\nPackages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
 		}},
 		{"a suite two packages own", func(tr *declaredTree) {
 			tr.z.Suites = append(tr.z.Suites, tr.dot.Suites[0])
