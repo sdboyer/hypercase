@@ -1,5 +1,8 @@
-$ rm testdata/hypercase/go/go.json  # Go's registry, which its update writes
+$ rm testdata/hypercase/go/go/registry.json  # Go's registry, which its update writes
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./go  # apart-go
+    The update fails on none of the registries the run refuses:
+          ../testdata/hypercase/rust/rust: it has no registry.json, the package's registry
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the corpus root .. runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -7,22 +10,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./go  # apart-go
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ go test ./go  # apart-go
-    ../testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root .. --test shout/rust at the module root. It removes shout/rust's sections from every archive under the corpus root .., but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... in go until nothing changes, and read what each run reports.
+    ../testdata/hypercase/rust/rust can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
+        Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/rust/rust.json  # the registry the other language's update writes for its harness in rust/
+$ edit testdata/hypercase/rust/rust/registry.json  # the registry the other language's update writes for its harness in rust/
 $ go test ./go  # apart-go
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views
+$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views
 $ go test ./go  # apart-go
     the registries of the corpus root .. disagree: the corpus directory script has two different corpus types:
           ./go in go: the raw input view, raw, which a suite's Corpus names
@@ -35,7 +38,7 @@ $ go test ./go  # apart-go
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone
+$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone
 $ go test ./go  # apart-go
     the registries of the corpus root .. disagree: the suite echo runs over the raw input views of different corpora in different languages:
           ./go in go: testdata/script/

@@ -19,13 +19,14 @@ import (
 
 // The registries of two languages' hypercases under one corpus root. Each
 // language's readers take every language's registries, from the
-// repository's testdata/hypercase/: a registry's directory there names its
-// language, its file's name its package, and the registry its corpus root
-// and the patterns of its package's test files. The fixture langs is a
-// module, the top of its repository, whose root package runs echo over
-// testdata/script/, and whose archive has the sections of the other
-// language's shout too. Each test gives the module the other language's
-// package, as otherHarness writes it.
+// repository's testdata/hypercase/: a registry is the registry.json of a
+// harness directory there, testdata/hypercase/<language>/<package>/, whose
+// path names its language and its package, and the registry its corpus
+// root and the patterns of its package's test files. The fixture langs is
+// a module, the top of its repository, whose root package runs echo over
+// testdata/script/. Each test gives the module the other language's
+// package, its registry and the files of its case of shout, as
+// otherHarness writes them.
 
 // otherLang is the language of the other port's hypercase, whose
 // registries the readers of a Go run take beside Go's.
@@ -145,8 +146,8 @@ func TestLangsLinkedTestFiles(t *testing.T) {
 }
 
 // TestLangsNames: a reader takes the registries in the repository's
-// testdata/hypercase/ only, each the registry of the package its file's
-// name gives. A copy of the root package's registry, as c's, is c's
+// testdata/hypercase/ only, each the registry of the package its harness
+// directory's name gives. A copy of the root package's registry, as c's, is c's
 // registry, whose suites the root package's owns too, so the registries
 // disagree. A registry anywhere else is none a reader takes: one in c's own
 // testdata/, and the other language's registry in n's
@@ -161,7 +162,7 @@ func TestLangsNames(t *testing.T) {
 	s.write("c/corpus_test.go", []byte(packageTestFile), "tests in c")
 	s.write("testdata/hypercase/go/c/registry.json", root, "a copy of the root package's registry, as c's")
 	s.fails(s.normal("raw-pkg-a"), "the registries of the module-root corpus disagree: the test echo/go is owned by . and ./c, each as a suite.")
-	s.remove("testdata/hypercase/go/c/registry.json", "remove the copy")
+	s.removeAll("testdata/hypercase/go/c", "remove the copy, and its harness directory")
 	s.write("c/testdata/hypercase.json", root, "the copy, in c's own testdata/")
 	s.write("n/r/"+otherTestFile, []byte("// The nested repository's package.\n"), "the test file of the other language's package r of a repository whose top is n")
 	s.write("n/testdata/hypercase/rust/r/registry.json", s.read(s.registryOf(otherLang, "r")), "its registry, under n")
@@ -171,25 +172,22 @@ func TestLangsNames(t *testing.T) {
 
 // TestLangsAnyLanguage: a registry's language is a name the readers don't
 // interpret. They take a registry of a language neither port writes, py
-// here, as any other, and its test owns its sections. With the registry
-// gone, its sections are no registry's.
+// here, as any other, beside the files of its test's case in its harness
+// directory. With the registry gone, the run refuses the harness
+// directory, which no registry names.
 func TestLangsAnyLanguage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
 	s.passes(s.update("raw-pkg-a"))
 	s.otherHarness("r", true)
-	shout := archive.NewTestID(rawShout.Name, "py")
-	s.edit(langsArchive, "the sections of py's shout", func(a *archive.Archive) {
-		set(archive.InputID{}.Out(shout, "inputs").String(), "values.txt\n  in/shout/out/values.txt\n")(a)
-		set(archive.InputID{}.Out(shout, archive.OutcomeFile).String(), "passed\n")(a)
-		set(archive.InputID{}.Out(shout, "values.txt").String(), "A1 SIX\n")(a)
-		*a = *a.Place()
-	})
 	s.write("p/test_shout.py", []byte("# The py harness.\n"), "the test file of a py harness")
 	s.write(s.registryOf("py", "p"), s.harnessRegistry([]string{"test_*.py"}, true).Marshal(), "the registry py's update writes for it, its root package's")
+	for _, p := range slices.Sorted(maps.Keys(otherFiles)) {
+		s.write(path.Join(registry.DirOf("py", s.pkgOf("p")), "script", "twice", p), []byte(otherFiles[p]), "a file of py's case")
+	}
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove(s.registryOf("py", "p"), "remove py's registry")
-	s.fails(s.normal("raw-pkg-a"), "testdata/script/twice.txtar: no registry claims out/shout/py/inputs, out/shout/py/outcome and out/shout/py/values.txt: no py test named shout runs over the corpus script.")
+	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/py/p can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	s.done()
 }
 
@@ -246,7 +244,7 @@ func TestLangsRootCheckRequired(t *testing.T) {
 	s.passes(s.normal("raw-pkg-a"))
 	s.passes(s.run("b", "raw-pkg-b", false))
 	s.remove("corpus_test.go", "remove the root package's tests")
-	s.remove(s.registryOf(lang.Go, "."), "and its registry")
+	s.removeAll(harnessDir("."), "and its harness directory, with its registry")
 	s.fails(s.run("b", "raw-pkg-b", false), uncheckedRefusal("the module-root corpus", lang.Go))
 	s.done()
 }
@@ -255,8 +253,9 @@ func TestLangsRootCheckRequired(t *testing.T) {
 // language, so the root-package check of each runs once. A root package of
 // the other language beside this one's is no second, and a second of the
 // other language is refused, by the language whose registries register it.
-// Each language's sections are its own tests': with the other language's
-// harness gone, its sections are no registry's.
+// Each language's files are in its own harness directories: with the
+// other language's registry gone, the run refuses its harness directory,
+// which has the files of its case, and names no corpus root.
 func TestLangsRootPackages(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -268,9 +267,9 @@ func TestLangsRootPackages(t *testing.T) {
 	s.write("q/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of a second harness of the other language")
 	s.write(s.registryOf(otherLang, "q"), q.Marshal(), "its registry, with no suite")
 	s.fails(s.normal("raw-pkg-a"), "./q and ./r, each in a rust registry, register the root-package check for the module-root corpus. It runs once per corpus root in each language.\nRegister it in one package of the language.")
-	s.remove(s.registryOf(otherLang, "q"), "remove the second")
-	s.remove(s.registryOf(otherLang, "r"), "remove the first")
-	s.fails(s.normal("raw-pkg-a"), "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.")
+	s.removeAll(registry.DirOf(otherLang, s.pkgOf("q")), "remove the second, and its harness directory")
+	s.remove(s.registryOf(otherLang, "r"), "remove the first's registry")
+	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/rust/r can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	s.done()
 }
 
@@ -280,8 +279,9 @@ func TestLangsRootPackages(t *testing.T) {
 // the fixture's root, as its corpus root. Go's update writes its
 // registry, named by its package's path from the fixture's top, go, which
 // records the update that writes it, run in go, the module's root. Until
-// the other language's registry is there too, its sections are no
-// registry's. With it, named rust, a normal run takes both, and passes.
+// the other language's registry is there too, the run refuses its harness
+// directory, which has the files of its case. With it, named rust, a
+// normal run takes both, and passes.
 // Where the two disagree, the fix names each registry's own update: Go's,
 // in go, and the other language's, in rust. A suite of one name in both,
 // over raw input views, runs over the same corpora in each: where the other
@@ -297,7 +297,7 @@ func TestLangsApart(t *testing.T) {
 	if !s.exists(reg) {
 		t.Fatalf("the update in go/ wrote no registry at %s", reg)
 	}
-	s.fails(s.run("go", "apart-go", false), "testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.")
+	s.fails(s.run("go", "apart-go", false), "../testdata/hypercase/rust/rust can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	g, err := registry.Parse(s.read(reg))
 	if err != nil {
 		t.Fatal(err)
@@ -357,8 +357,8 @@ func inLang(m archive.Member, l string) (string, bool) {
 // mirror gives dir the other language's harness, its test file and its
 // registry, which registers what the root package does, and gives each
 // archive of the corpus in corpus, a slash path from the module root, the
-// other language's sections: a copy, in the other language, of each
-// section the root package's update wrote.
+// other language's files in that harness directory: a copy, in the other
+// language, of each file the root package's update wrote.
 func (s *sandbox) mirror(dir, corpus string) {
 	s.t.Helper()
 	s.mirrorAs(otherLang, "the other language", dir, corpus)
@@ -367,7 +367,7 @@ func (s *sandbox) mirror(dir, corpus string) {
 // mirrorAs is mirror in the language l, which who names in the steps: it
 // gives dir l's harness, whose test files and update are the other
 // language's, and each archive of the corpus in corpus a copy, in l, of
-// each section the root package's update wrote.
+// each file the root package's update wrote.
 func (s *sandbox) mirrorAs(l, who, dir, corpus string) {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
@@ -519,13 +519,13 @@ func TestLangsCompared(t *testing.T) {
 	r = s.normal("perturbations")
 	s.passes(r)
 	s.lacks(r, "different variants")
-	s.write(twice, made.Format(), "the other language's looped makes this one's variant again")
+	s.restore(twice, made, "the other language's looped makes this one's variant again")
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "this language's update hasn't written its looped variant", drop("perturbation/looped/go/"))
 	r = s.normal("perturbations")
-	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
+	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: its owner's harness directory has none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
 	s.lacks(r, "different variants")
-	s.write(twice, made.Format(), "this language's looped variant, written again")
+	s.restore(twice, made, "this language's looped variant, written again")
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay", func(a *archive.Archive) {
 		insert("gaps", "perturbation/looped/go * This language's looped adds do/error. Waits on sheets#11.\n", "out/")(a)
@@ -534,8 +534,8 @@ func TestLangsCompared(t *testing.T) {
 	r = s.normal("perturbations")
 	s.fails(r,
 		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\nperturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.\n",
-		"script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: the archive holds none of its inputs.\n")
-	s.write(twice, made.Format(), "this language's looped variant, written again, and its gap gone")
+		"script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: its owner's harness directory has none of its inputs.\n")
+	s.restore(twice, made, "this language's looped variant, written again, and its gap gone")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }
@@ -613,6 +613,16 @@ func TestLangsMarkedOfThree(t *testing.T) {
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/zig are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-go +zig):\n- A1 SIX\n+ A1 SEVEN\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: "+updates)
 	want(base+" agrees", looped+" agrees", upper+" agrees marked echo/rust by its variant echo/rust")
 	s.done()
+}
+
+// restore makes the archive at rel, and its files in the harness
+// directories, what made records, an archive merged with them, as a
+// person's edit.
+func (s *sandbox) restore(rel string, made *archive.Archive, why string) {
+	s.t.Helper()
+	s.edit(rel, why, func(a *archive.Archive) {
+		a.Comment, a.Sections = made.Comment, slices.Clone(made.Sections)
+	})
 }
 
 // viewed returns the inputs of the cross-check hypercase view shows built in

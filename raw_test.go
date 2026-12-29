@@ -3,6 +3,7 @@ package hypercase_test
 import (
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -55,12 +56,24 @@ func TestRawForm(t *testing.T) {
 	for _, p := range pairs {
 		t.Run(p.fixture+"/"+p.raw[0].registration, func(t *testing.T) {
 			t.Parallel()
-			typed, raw := newSandbox(t, p.fixture), newSandbox(t, p.fixture)
+			typed, raw, regs := newSandbox(t, p.fixture), newSandbox(t, p.fixture), newSandbox(t, p.fixture)
 			update := []string{fixtureUpdate + "=1"}
 			// The raw form's registries: an update that runs no case writes
-			// them, and nothing else.
+			// them, in a sandbox of their own, since it deletes the stale
+			// files of its harness directory too, and raw's takes them alone.
 			for _, pkg := range p.raw {
-				raw.exec(pkg.dir, pkg.registration, update, "-test.run=^TestCorpus$/^$")
+				regs.exec(pkg.dir, pkg.registration, update, "-test.run=^TestCorpus$/^$")
+			}
+			for f, data := range regs.snapshot() {
+				if !strings.Contains("/"+f, "/"+introot.Registries+"/") || path.Base(f) != introot.RegistryFile {
+					continue
+				}
+				if err := os.MkdirAll(filepath.Dir(raw.path(f)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(raw.path(f), data, 0o644); err != nil {
+					t.Fatal(err)
+				}
 			}
 			for _, step := range []struct {
 				what string
