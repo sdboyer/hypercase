@@ -24,6 +24,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
 )
@@ -4421,50 +4422,98 @@ func TestTestLanguagesLink(t *testing.T) {
 // while Go's, stopped there too, with no file, doesn't. Rust's
 // evaluate-iterative has the file too, so each language's evaluators-agree
 // agrees. The built-in cross-check of evaluate finds the two cases differ, so
-// it splits the entry. In a second repository Go's registry doesn't list
-// evaluate, whose Go sections stay, so no built-in cross-check compares the two
-// cases, and the entry is split all the same, Rust's line opening Rust's case.
+// it splits the entry. In a second repository Go's registry lists neither
+// evaluate nor evaluators-agree, which compared it, so no update writes Go's
+// files of evaluate: the view lists a problem for each, and leaves them out,
+// and evaluate's entry of negative's base is Rust's alone, stopped at parse,
+// and opens Rust's case.
 func TestTestLanguagesOpensApart(t *testing.T) {
 	t.Parallel()
 	ctx := tab(t)
 	x := grid{t, ctx}
-	for _, tt := range []struct {
-		what   string
-		listed bool
-		title  string
-	}{
-		{"with evaluate listed in each language", true, "negative · base × evaluate in go and rust (via parse) · built-in cross-check evaluate: evaluate/go and evaluate/rust differ for sheet/negative: stdout.txt"},
-		{"with evaluate unlisted in Go", false, "negative · base × evaluate in go and rust · go and rust differ here"},
-	} {
-		g := langsToy(t)
-		rewriteToy(t, g, func(l string, r *registry.Registry) {
-			if l == lang.Go && !tt.listed {
-				r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+	leftByRun := func(p string, a *archive.Archive) {
+		if p == langsNegative {
+			for _, test := range []string{"evaluate", "evaluate-iterative"} {
+				a.Sections = append(a.Sections, archive.Section{Name: "out/" + rustTest(test) + "/stdout.txt", Data: []byte("left by an earlier run\n")})
 			}
-		}, func(p string, a *archive.Archive) {
-			if p == langsNegative {
-				for _, test := range []string{"evaluate", "evaluate-iterative"} {
-					a.Sections = append(a.Sections, archive.Section{Name: "out/" + rustTest(test) + "/stdout.txt", Data: []byte("left by an earlier run\n")})
-				}
-			}
-		}, func(string) bool { return true })
-		page, _ := serveAt(t, g, langsAt, "")
-		x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-		entry := x.entryJS(langsNegative, 1, "evaluate")
-		if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != tt.title {
-			t.Errorf("%s, evaluate's entry of negative's base is titled\n%q\nwant\n%q", tt.what, got, tt.title)
 		}
-		// Each line's language, with the case it opens, if it opens
-		// one, and its words, less its signs.
-		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
-		if want := []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(lines, want) {
-			t.Errorf("%s, evaluate's entry of negative's base has the lines %q, want %q", tt.what, lines, want)
-			continue
-		}
+	}
+	// lines gives each line of evaluate's entry of negative's base: its
+	// language, with the case it opens, if it opens one, and its words,
+	// less its signs.
+	lines := func(entry string) []string {
+		return eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
+	}
+
+	g := langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, leftByRun, func(string) bool { return true })
+	page, _ := serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	entry := x.entryJS(langsNegative, 1, "evaluate")
+	const title = "negative · base × evaluate in go and rust (via parse) · built-in cross-check evaluate: evaluate/go and evaluate/rust differ for sheet/negative: stdout.txt"
+	if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != title {
+		t.Errorf("with evaluate listed in each language, evaluate's entry of negative's base is titled\n%q\nwant\n%q", got, title)
+	}
+	if got, want := lines(entry), []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(got, want) {
+		t.Errorf("with evaluate listed in each language, evaluate's entry of negative's base has the lines %q, want %q", got, want)
+	} else {
 		eval[bool](t, ctx, `((`+entry+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 		if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
-			t.Errorf("%s, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", tt.what, got, want)
+			t.Errorf("with evaluate listed in each language, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", got, want)
 		}
+	}
+
+	g = langsToy(t)
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if l == lang.Go {
+			r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+			r.Checks = slices.DeleteFunc(r.Checks, func(c registry.Check) bool { return c.Name == "evaluators-agree" })
+		}
+	}, leftByRun, func(string) bool { return true })
+	pkg, err := introot.ParsePackage(langsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goDir := registry.DirOf(lang.Go, pkg)
+	if err := os.Remove(filepath.Join(g.Dir, filepath.FromSlash(goDir), "checks", "evaluators-agree.txt")); err != nil {
+		t.Fatal(err)
+	}
+	var unwritten []string
+	for p := range treeOf(t, g) {
+		if strings.HasPrefix(p, goDir+"/") && strings.Contains(p, "/out/evaluate/") {
+			unwritten = append(unwritten, p)
+		}
+	}
+	if len(unwritten) == 0 {
+		t.Fatalf("%s has no file of Go's evaluate", goDir)
+	}
+	page, m := serveAt(t, g, langsAt, "")
+	const says = "no update writes the file, by what the registries say, so the view leaves it out"
+	var reported []string
+	for _, p := range m.Problems {
+		if strings.Contains(p.Msg, says) {
+			reported = append(reported, p.Where)
+		} else {
+			t.Errorf("with evaluate unlisted in Go, the view has the problem %+v, want only problems of Go's files of evaluate", p)
+		}
+	}
+	slices.Sort(unwritten)
+	slices.Sort(reported)
+	if !slices.Equal(reported, unwritten) {
+		t.Errorf("with evaluate unlisted in Go, the view lists a problem, %q, at\n%s\nwant one at each of Go's files of evaluate:\n%s", says, strings.Join(reported, "\n"), strings.Join(unwritten, "\n"))
+	}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	entry = x.entryJS(langsNegative, 1, "evaluate")
+	const rustTitle = "negative · base × evaluate in rust (via parse)"
+	if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != rustTitle {
+		t.Errorf("with evaluate unlisted in Go, evaluate's entry of negative's base is titled\n%q\nwant Rust's alone,\n%q", got, rustTitle)
+	}
+	if got, want := eval[string](t, ctx, `(`+entry+`).querySelector('.lkb').textContent.trim().replace(/\s+/g, ' ')`), "stopped at parse"; got != want {
+		t.Errorf("with evaluate unlisted in Go, evaluate's entry of negative's base says %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `((`+entry+`).click(), true)`)
+	if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
+		t.Errorf("with evaluate unlisted in Go, after a click on evaluate's entry of negative's base, the modal shows %s, want %s", got, want)
 	}
 }
 
