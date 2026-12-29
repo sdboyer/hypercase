@@ -1072,24 +1072,25 @@ func TestChainProductProblems(t *testing.T) {
 	s.done()
 }
 
-// TestChainProductOddNames records what an update does with a product
-// file whose name ends in a space, or has a newline in it: it writes the
-// file by that name, and a normal run passes then.
+// TestChainProductOddNames: an update writes a product file whose name
+// ends in a space, which a Go module may have, and a normal run passes
+// then. It refuses one with a newline in its name, which a Go module
+// can't have, naming the file quoted, and writes nothing for import's
+// case, nor for the cases past it.
 func TestChainProductOddNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	clean := s.filesOf(names)
-	for _, tt := range []struct{ why, section, file string }{
-		{"a name with a space after it", "in/import/space/quote/x", "x "},
-		{"a name with a newline", "in/import/newline/quote/x", "x\nx"},
-	} {
-		s.edit(names, "import makes "+tt.why, insert(tt.section, "x\n", "via/"))
-		s.passes(s.update("chain"))
-		s.bytesAre(harnessDir(".")+"export/names/via/import/quote/"+tt.file, "x\n")
-		s.passes(s.normal("chain"))
-		s.restore(names, clean, "restore it")
-	}
+	s.edit(names, "import makes a name with a space after it", insert("in/import/space/quote/x", "x\n", "via/"))
+	s.passes(s.update("chain"))
+	s.bytesAre(harnessDir(".")+"export/names/via/import/quote/x ", "x\n")
+	s.passes(s.normal("chain"))
+	s.restore(names, clean, "restore it")
+	s.edit(names, "import makes a name with a newline", insert("in/import/newline/quote/x", "x\n", "via/"))
+	before := s.snapshot()
+	s.fails(s.update("chain"), `"via/import/quote/x\nx": a Go module can't have a file of that name: it has the character '\n'.`+"\nFix import's jenny", listHeldBack)
+	s.unchanged(before)
 	s.done()
 }
 

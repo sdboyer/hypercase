@@ -1,0 +1,4 @@
+poke adds a file whose name has a question mark, which a Go module can't have.
+-- in/do/out/values.txt --
+x
+-- in/tr/question --

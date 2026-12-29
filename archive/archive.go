@@ -171,13 +171,14 @@ func (a *Archive) Check() []Problem { return a.check(false) }
 // those: a perturbation's variant as a run makes it, or an archive merged
 // with the files of harness directories. It refuses a perturbation's
 // declined section that isn't UTF-8, since a reason, which
-// [CheckDeclined] judges, is text.
+// [CheckDeclined] judges, is text, and the sections whose files
+// [Unportable] reports.
 func (a *Archive) CheckWithWritten() []Problem { return a.check(true) }
 
 func (a *Archive) check(written bool) []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
-	var names []string
+	var names, files []string // files are the sections whose files are in a harness directory
 	for _, s := range a.Sections {
 		if seen[s.Name] {
 			ps = append(ps, Problem{Section: s.Name, Msg: "the section appears twice"})
@@ -196,6 +197,9 @@ func (a *Archive) check(written bool) []Problem {
 			ps = append(ps, Problem{Section: s.Name, Msg: "its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write"})
 			continue
 		}
+		if !m.HandWritten() {
+			files = append(files, s.Name)
+		}
 		switch m.Top() {
 		case Flaws:
 			_, lps := ParseFlawsIn(s.Name, s.Data)
@@ -213,6 +217,7 @@ func (a *Archive) check(written bool) []Problem {
 		}
 	}
 	ps = append(ps, Conflicts(names)...)
+	ps = append(ps, Unportable(files)...)
 	if len(ps) == 0 {
 		ps = a.checkVariants()
 	}
@@ -222,8 +227,8 @@ func (a *Archive) check(written bool) []Problem {
 // CheckVia reports the problems of form that the sections of a file
 // converter's product would have: the product's files are at paths in its
 // input view, and its sections are via/<converter>/<lang>/<path>, in the
-// input id. It reports a file outside any tree or in the tree params, and
-// one that is also the directory of another.
+// input id. It reports a file outside any tree or in the tree params, one
+// that is also the directory of another, and one [Unportable] reports.
 func CheckVia(id InputID, converter TestID, paths []string) []Problem {
 	var ps []Problem
 	var names []string
@@ -234,7 +239,7 @@ func CheckVia(id InputID, converter TestID, paths []string) []Problem {
 			ps = append(ps, Problem{Section: name, Msg: err.Error()})
 		}
 	}
-	return append(ps, Conflicts(names)...)
+	return append(append(ps, Conflicts(names)...), Unportable(names)...)
 }
 
 func topLevelList() string {

@@ -24,6 +24,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
     script/probe-panic/perturbation/poke/go: Adds do/out/p.txt.
         poke's probe panicked on the base: probe boom
         Fix the probe.
+    script/question/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          perturbation/poke/in/do/out/a?b: a Go module can't have a file of that name: it has the character '?'
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/same/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view equal to the base's. A variant changes the base.
         Make its probe decline such a base.
@@ -57,6 +61,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         --- FAIL: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/echo
             --- FAIL: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- FAIL: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/echo
+            --- FAIL: TestCorpus/script/question/perturbation/poke/go
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
@@ -86,6 +93,10 @@ $ go test  # poke
     script/probe-panic/perturbation/poke/go: Adds do/out/p.txt.
         poke's probe panicked on the base: probe boom
         Fix the probe.
+    script/question/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          perturbation/poke/in/do/out/a?b: a Go module can't have a file of that name: it has the character '?'
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/same/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view equal to the base's. A variant changes the base.
         Make its probe decline such a base.
@@ -119,6 +130,9 @@ $ go test  # poke
         --- FAIL: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/echo
             --- FAIL: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- FAIL: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/echo
+            --- FAIL: TestCorpus/script/question/perturbation/poke/go
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
@@ -173,6 +187,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
     script/probe-none/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/question/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/same/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -204,6 +219,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
         --- PASS: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/copy
             --- SKIP: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/copy
+            --- SKIP: TestCorpus/script/question/perturbation/poke/go
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go
@@ -217,6 +235,7 @@ $ go test ./b  # poke-b
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
     script/probe-none/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/question/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/same/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -248,6 +267,9 @@ $ go test ./b  # poke-b
         --- PASS: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/copy
             --- SKIP: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/copy
+            --- SKIP: TestCorpus/script/question/perturbation/poke/go
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go

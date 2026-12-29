@@ -2381,7 +2381,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		names = append(names, c.out(test.name, p))
 	}
-	for _, p := range archive.Conflicts(names) {
+	for _, p := range append(archive.Conflicts(names), archive.Unportable(names)...) {
 		ns.add(aboutFault, fmt.Sprintf("%s can't be written: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
 		writable = false
 	}
