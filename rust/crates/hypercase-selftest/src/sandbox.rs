@@ -1365,7 +1365,7 @@ impl Sandbox {
     /// The diff of the findings between the last two commits. Go: step
     /// 12's findingsDiff.
     pub fn findings_diff(&mut self) -> String {
-        self.git(&["diff", "HEAD~1", "HEAD", "--", "testdata/checks"])
+        self.git(&["diff", "HEAD~1", "HEAD", "--", "testdata/hypercase/rust/~/checks"])
     }
 
     /// Runs the update, its packages at once, until a pass changes nothing,
