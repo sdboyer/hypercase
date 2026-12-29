@@ -335,20 +335,6 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 	}
 }
 
-// rootUpdates says to run the updates that write the registries of the
-// corpus root, d's, after hypercase strip removes them: the package's own
-// update, whose registry a normal run may not have yet, then each other
-// update d's registries record.
-func (r *runner) rootUpdates(d *registry.Declared) string {
-	us := []registry.Update{r.ownUpdate()}
-	for _, u := range registry.Updates(d.Regs) {
-		if !slices.Contains(us, u) {
-			us = append(us, u)
-		}
-	}
-	return registry.RunUpdates(us)
-}
-
 // pkgName names a package by its directory, as go test does: ., ./format,
 // and ../rust for one outside the module.
 func (r *runner) pkgName(dir string) string {

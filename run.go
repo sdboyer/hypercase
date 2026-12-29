@@ -24,7 +24,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/rootlock"
-	"github.com/sdboyer/hypercase/internal/shell"
 	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
@@ -508,21 +507,6 @@ func (r *runner) updateCmd() string {
 // in updateAt.
 func (r *runner) ownUpdate() registry.Update {
 	return registry.Update{Dir: r.updateAt, Command: r.updateCmd()}
-}
-
-// stripCmd is the hypercase strip command, run at the module root, that
-// removes the sections the flag given selects under the corpus root, or,
-// with no flag, every section an update writes there. It names the root
-// with --root, the module-root corpus too: without it, strip takes the
-// nearest directory at or above the module root that a registry names as
-// its corpus root, which needn't be this one. It quotes the root's path for
-// a shell where the path needs it.
-func (r *runner) stripCmd(flag string) string {
-	cmd := "hypercase strip --root " + shell.Quote(r.root.String())
-	if flag != "" {
-		cmd += " " + flag
-	}
-	return cmd
 }
 
 // rel returns a path relative to the module root, with slashes, so a
