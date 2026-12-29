@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -369,6 +370,39 @@ func TestProducts(t *testing.T) {
 				holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[1]+`</span></h3>`, tt.problem)
 			}
 		})
+	}
+}
+
+// TestProductsOwnerMoved: a file under via/<converter>/ in the harness
+// directory of a package that owned a file converter before another took
+// it, which no update writes, takes nothing from the converter's case,
+// where a registry declares the file converter over the corpus: the report
+// compares the product its owner's harness directory has, and says it
+// leaves the other file out, with no word of the product.
+func TestProductsOwnerMoved(t *testing.T) {
+	t.Parallel()
+	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
+	// b registers csv's corpus type and owns no converter: it owned import
+	// before the root package took it.
+	other := productRegistry()
+	other.RootPackage, other.Converters, other.Suites = false, nil, nil
+	const left = "testdata/hypercase/go/b/csv/x/via/import/sheet/A1"
+	g := gittest.New(t)
+	var c []string
+	for i, v := range []string{"4", "5"} {
+		files := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", v)})
+		files["b/b_test.go"] = "package b\n"
+		files[regPath("b")] = regIn(".", other)
+		// write empties the archive's directory in each harness directory
+		// before it moves the archive's files, so b's file goes in after.
+		write(t, g, files)
+		g.Write(map[string]string{left: "9\n"})
+		c = append(c, g.Commit(fmt.Sprint("revision ", i)))
+	}
+	problem := left + ": no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it."
+	want := problemsText(c, [2]string{problem, problem}) + "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n"
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 

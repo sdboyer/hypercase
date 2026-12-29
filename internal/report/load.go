@@ -709,7 +709,11 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	}
 	for _, f := range unread {
 		also := ""
-		if k, ok := s.productOf(corpus, name, f); ok {
+		// A file converter's product, where a registry declares one of the
+		// name over the corpus, is the files of the harness directory of the
+		// package that owns it, which ReadDeclared read: a file it leaves
+		// out, in another, takes nothing from the case.
+		if k, ok := s.productOf(corpus, name, f); ok && !s.fileConverters[corpus][k.test] {
 			s.leftOut[k] = true
 			also = s.also(", and doesn't compare its case's product")
 		}

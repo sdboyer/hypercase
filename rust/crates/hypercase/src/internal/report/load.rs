@@ -1110,7 +1110,16 @@ impl Snapshot {
         let (a, unread) = read?;
         for f in unread {
             let mut also = "";
-            if let Some(k) = self.product_of(d, corpus, name, &f) {
+            // A file converter's product, where a registry declares one of
+            // the name over the corpus, is the files of the harness directory
+            // of the package that owns it, which read_declared read: a file
+            // it leaves out, in another, takes nothing from the case.
+            if let Some(k) = self.product_of(d, corpus, name, &f).filter(|k| {
+                !self
+                    .file_converters
+                    .get(corpus)
+                    .is_some_and(|fc| fc.get(&k.test).copied().unwrap_or(false))
+            }) {
                 self.left_out.insert(k);
                 also = self.also(", and doesn't compare its case's product");
             }

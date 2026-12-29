@@ -12,7 +12,7 @@ use hypercase::toolchain::MANIFEST;
 use crate::fixture_test::strings;
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, m_sheet, m_update, mapped, module, module_registry, ok,
-    reg_in, reg_path, revisions, type_name, with_tests,
+    reg_in, reg_path, revisions, type_name, with_tests, write,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 
@@ -536,6 +536,41 @@ fn test_products() {
         });
         (name, f)
     }));
+}
+
+/// Go: TestProductsOwnerMoved. A file under via/<converter>/ in the
+/// harness directory of a package that owned a file converter before
+/// another took it, which no update writes, takes nothing from the
+/// converter's case, where a registry declares the file converter over the
+/// corpus: the report compares the product its owner's harness directory
+/// has, and says it leaves the other file out, with no word of the product.
+#[test]
+fn test_products_owner_moved() {
+    const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n";
+    // b registers csv's corpus type and owns no converter: it owned import
+    // before the root package took it.
+    let mut other = product_registry();
+    other.root_package = false;
+    other.converters = Vec::new();
+    other.suites = Vec::new();
+    const LEFT: &str = "testdata/hypercase/go/b/csv/x/via/import/sheet/A1";
+    let g = Repo::new();
+    let mut c = Vec::new();
+    for (i, v) in ["4", "5"].into_iter().enumerate() {
+        let mut files = product_module(&[("x", &X.replace('V', v))]);
+        with_tests(&mut files, "b");
+        files.insert(reg_path("b"), reg_in(".", &other));
+        // write empties the archive's directory in each harness directory
+        // before it moves the archive's files, so b's file goes in after.
+        write(&g, &files);
+        g.write(&BTreeMap::from([(LEFT.to_owned(), "9\n".to_owned())]));
+        c.push(g.commit(&format!("revision {i}")));
+    }
+    let problem = format!("{LEFT}: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.");
+    let want = problems_text(&c, &[problem.clone(), problem])
+        + "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n";
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    assert!(got == want, "got:\n{got}\nwant:\n{want}");
 }
 
 /// Go: TestProductsLeftOut. At a revision whose registries declare a
