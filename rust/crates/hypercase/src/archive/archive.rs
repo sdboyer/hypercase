@@ -309,10 +309,7 @@ pub fn conflicts(names: &[String]) -> Vec<Problem> {
         let mut d = jenny::fs::dir(n);
         while d != "." {
             if set.contains(d.as_str()) {
-                ps.push(problem(
-                    &d,
-                    format!("the section is also the directory of {n}"),
-                ));
+                ps.push(problem(&d, format!("it is also the directory of {n}")));
                 break;
             }
             d = jenny::fs::dir(&d);

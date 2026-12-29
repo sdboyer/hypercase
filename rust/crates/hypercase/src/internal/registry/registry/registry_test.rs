@@ -13,10 +13,10 @@ use sha2::{Digest, Sha256};
 
 use super::{
     Check, Converter, CrossCheck, FORMAT, FlatError, FormatError, Hypothesis, INPUTS_ALL,
-    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError,
-    PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Reg,
-    Registry, RootError, SetFailure, Suite, TempError, Type, TypeName, Update, has_test_file,
-    one_match, parse, peek, read_roots, read_set, variant_flaws,
+    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, NoRegistryError, Output,
+    OutsideError, PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT,
+    Refusal, Reg, Registry, RootError, SetFailure, Suite, TempError, Type, TypeName, Update,
+    has_test_file, one_match, parse, peek, read_roots, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registry::{rewrite, run_updates, updates};
@@ -1505,6 +1505,10 @@ fn test_read_set() {
         "the registry records no format to edit"
     );
     // On disk, as a view has no symbolic link.
+    let i_temp = format!(
+        "testdata/hypercase/go/i/{}registry.json-123",
+        crate::internal::tempwrite::PREFIX
+    );
     let dir = disk(
         &[
             ("x_test.go", test),
@@ -1515,6 +1519,8 @@ fn test_read_set() {
             ("testdata/hypercase/go/a~~b/registry.json", &dot),
             ("testdata/hypercase/go/x~/registry.json", &dot),
             ("testdata/hypercase/go/h/checks/x.txt", test),
+            // A write of i's registry, its first, was cut short.
+            (&i_temp, test),
             ("testdata/hypercase/go/old.json", old.as_bytes()),
             ("testdata/hypercase/go/d/registry.json/x", test),
             ("testdata/hypercase/go/n/registry.json", b"not json\n"),
@@ -1572,7 +1578,7 @@ fn test_read_set() {
         )
     }
     type Is = fn(&Refusal) -> bool;
-    let want_errs: [(&str, Is, bool); 19] = [
+    let want_errs: [(&str, Is, bool); 20] = [
         (
             "testdata/hypercase/Go",
             |why| {
@@ -1603,7 +1609,20 @@ fn test_read_set() {
         ),
         (
             "testdata/hypercase/go/h",
-            |why| is(why, "it has no registry.json, the package's registry"),
+            |why| {
+                matches!(why, Refusal::Unowned(err) if err.find::<NoRegistryError>().is_some())
+                    && is(why, "it has no registry.json, the package's registry")
+            },
+            true,
+        ),
+        (
+            "testdata/hypercase/go/i",
+            |why| {
+                is(
+                    why,
+                    "it has no registry.json, the package's registry, only a temp file a write of it left",
+                )
+            },
             true,
         ),
         ("testdata/hypercase/go/k", not_dir, true),

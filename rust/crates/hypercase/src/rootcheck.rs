@@ -287,7 +287,7 @@ impl Runner {
             Ok(a) => a,
             Err(ps) => {
                 t.error(format_args!(
-                    "{rel} has problems of form, so none of its cases run, and no update writes it:\n{}\nFix the archive by hand.",
+                    "{rel} has problems of form, so none of its cases run, and no update writes its files:\n{}\nFix the archive by hand.",
                     problem_list(&ps)
                 ));
                 return;

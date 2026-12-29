@@ -2342,7 +2342,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel} has problems of form, so none of its cases run, and no update writes it: {} Fix the archive by hand.",
+                "{rel} has problems of form, so none of its cases run, and no update writes its files: {} Fix the archive by hand.",
                 "an archive's problems of form, in the root-package check",
             ),
             (
@@ -2760,7 +2760,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{reg} is a registry, and {}. Delete it, or restore its package's tests.",
+                "{reg} is a registry, and {}. Delete its harness directory, {dir}, or restore its package's tests.",
                 "a registry of the repository whose package has no tests, before any case runs",
             ),
             (
@@ -2770,23 +2770,33 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{reg} is a registry, and {err}. Delete it, and run its package's tests by the package's real path.",
+                "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and run its package's tests by the package's real path.",
                 "a registry of the repository whose package's path goes through a symbolic link, before any case runs",
             ),
             (
                 "error",
-                "{reg} is a registry, and {err}. Delete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.",
+                "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and pass hypercase.Root, in its package, a corpus root in the package's repository.",
                 "a registry of the repository whose package is in a repository nested in it, before any case runs",
             ),
             (
                 "error",
-                "{reg} is a registry, and {err}. Delete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
+                "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
                 "a registry of the repository whose corpus root registry::check_root refuses, before any case runs",
             ),
             (
                 "error",
+                "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Delete it, or run the update that writes its registry.json.",
+                "a harness directory with no registry, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete its harness directory, {dir}.",
+                "a registry.json no update writes, by its head, before any case runs",
+            ),
+            (
+                "error",
                 "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.",
-                "a registry no update writes, by its place, its name or its head, before any case runs",
+                "a file of the repository's registries no update writes, by its place or its name, before any case runs",
             ),
             (
                 "error",

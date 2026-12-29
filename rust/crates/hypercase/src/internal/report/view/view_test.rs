@@ -2620,7 +2620,7 @@ fn test_view_work_tree_name_not_utf8() {
             Ok(_) => panic!("the view at {rev_name}: got no error"),
         }
     };
-    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive.";
+    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }

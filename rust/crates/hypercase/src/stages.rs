@@ -16,7 +16,6 @@ use crate::internal::registry;
 use crate::run::{
     AnInput, ConverterVerdict, ERROR_FILE, Hooks, Runner, and_list, call, indent, run_t,
 };
-use crate::subtree::shown_problem;
 use crate::suite::{
     RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type, test_id,
 };
@@ -833,10 +832,16 @@ fn product_of(
     }
     let at = |p: &str| format!("{}{}/{}/{p}", input.harness_prefix(), archive::VIA, l.name);
     let paths: Vec<String> = files.keys().cloned().collect();
-    for p in archive::check_via(input, &test_id(&l.name), &paths) {
+    // check_via names the product's files by their sections' names, with
+    // the language, which a message leaves out, as the harness directory
+    // does.
+    let section = input.via_dir(&test_id(&l.name));
+    for mut p in archive::check_via(input, &test_id(&l.name), &paths) {
+        p.section = p.section.replacen(&section, &at(""), 1);
+        p.msg = p.msg.replace(&section, &at(""));
         problems.add(
             NoteKind::Fault,
-            format!("{}.", shown_problem(&p)),
+            format!("{p}."),
             Closing::new(
                 format!(
                     "Fix {}'s jenny: what it makes is its product's input view, with the trees as its top-level directories.",

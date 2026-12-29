@@ -527,7 +527,16 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
         comment: Vec::new(),
         sections: sections.clone(),
     };
-    if let Err(ps) = own.check_with_written() {
+    if let Err(mut ps) = own.check_with_written() {
+        // A section the grammar refuses keeps the language in its name, and
+        // in its problem's, which a message leaves out, as the harness
+        // directory does.
+        let id = InputId::perturbation(&tr.name, LANG.rust);
+        let (prefix, harness) = (id.prefix(), id.harness_prefix());
+        for p in &mut ps {
+            p.section = p.section.replacen(&prefix, &harness, 1);
+            p.msg = p.msg.replace(&prefix, &harness);
+        }
         v.problem = format!(
             "{} made a variant with problems of form:\n{}",
             tr.name,

@@ -26,7 +26,7 @@ use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, Render
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
-use crate::internal::root::{self as introot, CorpusRoot, Pkg, RepoDir};
+use crate::internal::root::{self as introot, CorpusRoot, Pkg, REGISTRY_FILE, RepoDir};
 use crate::internal::{cases, diff, osfs, registry, rootlock, subtree, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
@@ -1218,9 +1218,12 @@ impl Runner {
         }
         for e in errs {
             let reg = self.in_top(&e.path);
+            // dir is the harness directory of a refused registry, whose
+            // other files go with it.
+            let dir = format!("{}/", self.in_top(&jenny::fs::dir(&e.path)));
             match &e.why {
                 registry::Refusal::Stale(_) => t.error(format_args!(
-                    "{reg} is a registry, and {}.\nDelete it, or restore its package's tests.",
+                    "{reg} is a registry, and {}.\nDelete its harness directory, {dir}, or restore its package's tests.",
                     e.why
                 )),
                 registry::Refusal::Unowned(err) if err.find::<registry::TempError>().is_some() => {
@@ -1230,19 +1233,39 @@ impl Runner {
                 }
                 registry::Refusal::Unowned(err) if err.find::<registry::LinkError>().is_some() => {
                     t.error(format_args!(
-                        "{reg} is a registry, and {err}.\nDelete it, and run its package's tests by the package's real path."
+                        "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and run its package's tests by the package's real path."
                     ))
                 }
                 registry::Refusal::Unowned(err)
                     if err.find::<registry::OutsideError>().is_some() =>
                 {
                     t.error(format_args!(
-                        "{reg} is a registry, and {err}.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository."
+                        "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and pass hypercase.Root, in its package, a corpus root in the package's repository."
                     ))
                 }
                 registry::Refusal::Unowned(err) if err.find::<registry::RootError>().is_some() => {
                     t.error(format_args!(
-                        "{reg} is a registry, and {err}.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
+                        "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
+                    ))
+                }
+                registry::Refusal::Unowned(err)
+                    if err.find::<registry::NoRegistryError>().is_some()
+                        && e.path == self.harness =>
+                {
+                    // The package's own registry is missing, which
+                    // Runner::check_registry reports, with the update that
+                    // writes it.
+                }
+                registry::Refusal::Unowned(err)
+                    if err.find::<registry::NoRegistryError>().is_some() =>
+                {
+                    t.error(format_args!(
+                        "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its {REGISTRY_FILE}."
+                    ))
+                }
+                registry::Refusal::Unowned(err) if jenny::fs::base(&e.path) == REGISTRY_FILE => {
+                    t.error(format_args!(
+                        "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, {dir}."
                     ))
                 }
                 registry::Refusal::Unowned(err) => t.error(format_args!(

@@ -1494,6 +1494,35 @@ impl From<TempError> for jenny::Error {
     }
 }
 
+/// Why a [`Set`] refuses a harness directory with no `registry.json`.
+/// `temp` says the directory has a temp file a write of one left, as where
+/// a package's first update was cut short. Go: NoRegistryError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoRegistryError {
+    pub temp: bool,
+}
+
+/// Go: `*NoRegistryError`'s Error method.
+impl fmt::Display for NoRegistryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.temp {
+            return write!(
+                f,
+                "it has no {REGISTRY_FILE}, the package's registry, only a temp file a write of it left"
+            );
+        }
+        write!(f, "it has no {REGISTRY_FILE}, the package's registry")
+    }
+}
+
+impl StdError for NoRegistryError {}
+
+impl From<NoRegistryError> for jenny::Error {
+    fn from(e: NoRegistryError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// Why a [`Set`] refuses a regular file in a language's directory under
 /// `testdata/hypercase/`, where each package's registry is the
 /// `registry.json` of its harness directory. `err` is the [`FormatError`]
@@ -1863,13 +1892,9 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
             let rp = jenny::fs::join(&[&fp, REGISTRY_FILE]);
             match fsys.lstat(&rp) {
                 Err(err) if err.is_not_exist() => {
-                    unowned(
-                        &mut errs,
-                        fp,
-                        jenny::Error::new(format!(
-                            "it has no {REGISTRY_FILE}, the package's registry"
-                        )),
-                    );
+                    let es = fsys.read_dir(&fp).map_err(|err| read_err(&fp, err))?;
+                    let temp = es.iter().any(|e| is_temp_of(e.name(), REGISTRY_FILE));
+                    unowned(&mut errs, fp, NoRegistryError { temp }.into());
                     continue;
                 }
                 Err(err) => return Err(read_err(&rp, err)),

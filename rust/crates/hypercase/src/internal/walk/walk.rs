@@ -307,7 +307,7 @@ fn not_txtar(file: &str) -> String {
 /// fix. The name is bytes, as a directory's entry has it. Go: badName.
 fn bad_name(name: &[u8]) -> String {
     format!(
-        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes it",
+        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes its files",
         quote_bytes(name)
     )
 }
