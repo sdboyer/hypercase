@@ -2670,6 +2670,44 @@ func TestStageKinds(t *testing.T) {
 	}
 }
 
+// TestStageKindsLost: a later file's sources are named as the pane of
+// their stage names its files: where a file converter's stage has only its
+// product's files, but its pane groups them apart from an output it lost
+// since the base, a source of its product is named as the product's. Here
+// csv/prices × import wrote error.txt, an output import declares, at the
+// base and not since, and format's formulas.txt comes from the whole of
+// import's sheet/C1.
+func TestStageKindsLost(t *testing.T) {
+	t.Parallel()
+	const prices = "step11/testdata/csv/prices.txtar"
+	g := toy(t)
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
+	if wrote == string(data) {
+		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
+	}
+	g.Write(map[string]string{prices: wrote})
+	g.Commit("import wrote error.txt")
+	g.Write(map[string]string{prices: string(data)})
+	page, m := serve(t, g, "HEAD")
+	if len(m.Problems) > 0 {
+		t.Fatalf("the corpus has problems %+v", m.Problems)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "format").Address, outStage("import"), outStage("format"))))
+	const pane = `[...document.querySelectorAll('#case [data-pane="l"] .sgroup, #case [data-pane="l"] details.sf > summary > code')].map(e => e.textContent)`
+	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "outputs", "error.txt"}; !slices.Equal(got, want) {
+		t.Fatalf("import's stage, on the left, lists %q, since before, want %q", got, want)
+	}
+	from := eval[[]string](t, ctx, `[...document.querySelectorAll('#case [data-pane="r"] details.sf .from')].map(e => e.textContent.trim().replace(/\s+/g, ' ') + ' | ' + e.title)`)
+	if want := []string{"◂ C1 product | comes from the product’s sheet/C1 (whole)"}; !slices.Equal(from, want) {
+		t.Errorf("format's formulas.txt says where it comes from as %q, want %q", from, want)
+	}
+}
+
 // TestStageWords: the rail names each stage's kind with the code's
 // words: a file converter's, one stage with its product and its case's
 // outputs, a value converter's, and a test's. The pane of a file

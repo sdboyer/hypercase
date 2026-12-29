@@ -2707,14 +2707,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const { mode, pairs, lr } = opts;
     const head = `<div class="phead">${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
     if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its case wrote no file of its own')}</p>`;
-    const removedHere = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
-    const lostHere = mode === 'since' && s.gone ? s.gone : [];
-    // A file converter's stage that has both its product's files and its
-    // case's own, counting those the left stage or the base has and it
-    // lacks, names each group before its first file: its product's files
-    // first, each group's files the stage has, then those it lacks.
-    const all = [...s.files, ...removedHere, ...lostHere];
-    const both = all.some(f => f.product) && all.some(f => !f.product);
+    const { removed: removedHere, lost: lostHere, both } = shownFiles(s, sideName, opts);
+    // The files on the left that a file on the right comes from are named
+    // as the left pane names them.
+    const lBoth = pairs ? shownFiles(pairs.L, 'l', opts).both : false;
     const files = s.files.map((f, i) => {
       const marks = newMarks();
       let chips = '';
@@ -2738,7 +2734,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         attrs = ` data-lf="${i}"${m.whole || m.at ? ' data-whole="1"' : ''}`;
       } else if (pairs) {
         const src = pairs.toL[i];
-        if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src))}">${fw('◂', 'pair')} ${src.length === 1 ? sourceChip(pairs.L, pairs.L.files[src[0].file]) : `${src.length} ${fw('files')}`}</span>`;
+        if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src, lBoth))}">${fw('◂', 'pair')} ${src.length === 1 ? sourceChip(lBoth, pairs.L.files[src[0].file]) : `${src.length} ${fw('files')}`}</span>`;
         attrs = ` data-rf="${i}"`;
       }
       // An output's declaration describes it, in the project's words, on a
@@ -2753,20 +2749,35 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const rm = g.diff.removed.flatMap(r => r.lines);
       return { product: !!g.product, html: `<details open class="sf gone"><summary><code class="dl-del" title="removed since before">${esc(g.path)}</code></summary>${rm.length ? `<pre class="diff">${rm.map(x => `<span class="d-del">${esc(x)}</span>`).join('')}</pre>` : ''}</details>` };
     });
+    // Where the pane names its groups, its product's files come first,
+    // each group's files the stage has, then those it lacks.
     const items = [...files, ...gone, ...lost];
     const ordered = both ? [...items.filter(x => x.product), ...items.filter(x => !x.product)] : items;
     const group = (x, i) => !both || (i && ordered[i - 1].product === x.product) ? '' : `<div class="sgroup">${x.product ? fw('product', '', `the converter’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the converter’s case wrote of its own')}</div>`;
     return head + (ordered.map((x, i) => group(x, i) + x.html).join('') || `<p class="hint">${fw('no files')}</p>`);
   }
-  // fileName names a file of a stage L by its path and, where L is a file
+  // shownFiles are the files the pane of a stage s on the side sideName
+  // shows besides its own, under the diff opts gives: removed, on the right
+  // under left → right, those only the left stage has, and lost, under
+  // since, those it had before and lacks now. both says whether the pane
+  // names each group before its first file, as it does where s is a file
   // converter's stage that has both its product's files and its case's
-  // own, by which it is, as a product's file and an output can share a
-  // path; sourceChip names it so, by its path's last element.
-  const bothKinds = L => L.files.some(f => f.product) && L.files.some(f => !f.product);
-  const fileName = (L, f) => bothKinds(L) ? `${f.product ? 'the product’s' : 'the output'} ${f.path}` : f.path;
+  // own, counting those it shows besides its own.
+  function shownFiles(s, sideName, { mode, lr }) {
+    const removed = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
+    const lost = mode === 'since' && s.gone ? s.gone : [];
+    const all = [...s.files, ...removed, ...lost];
+    return { removed, lost, both: all.some(f => f.product) && all.some(f => !f.product) };
+  }
+  // fileName names a file of a stage by its path and, where both says the
+  // stage's pane names its groups, by which it is, as a product's file and
+  // an output can share a path; sourceChip names it so, by its path's last
+  // element, and sourceWords names so the files of the stage L that src
+  // gives.
+  const fileName = (both, f) => both ? `${f.product ? 'the product’s' : 'the output'} ${f.path}` : f.path;
   const pathTail = p => p.slice(p.lastIndexOf('/') + 1);
-  const sourceChip = (L, f) => nm(pathTail(f.path)) + (bothKinds(L) ? ' ' + fw(f.product ? 'product' : 'output') : '');
-  const sourceWords = (L, src) => 'comes from ' + src.map(s => fileName(L, L.files[s.file]) + (s.lines && s.lines.length ? ':' + s.lines.map(([a, b]) => a === b ? a : `${a}-${b}`).join(',') : s.at ? ` (where both come from ${s.at})` : ' (whole)')).join(', ');
+  const sourceChip = (both, f) => nm(pathTail(f.path)) + (both ? ' ' + fw(f.product ? 'product' : 'output') : '');
+  const sourceWords = (L, src, both) => 'comes from ' + src.map(s => fileName(both, L.files[s.file]) + (s.lines && s.lines.length ? ':' + s.lines.map(([a, b]) => a === b ? a : `${a}-${b}`).join(',') : s.at ? ` (where both come from ${s.at})` : ' (whole)')).join(', ');
   // pairsOf are the files of R and the lines of L's that they come from,
   // as the model composes them.
   function pairsOf(L, R) {
