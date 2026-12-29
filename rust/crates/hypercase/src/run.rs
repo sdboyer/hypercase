@@ -1832,7 +1832,7 @@ impl AnInput {
             _ => {
                 put(&mut self.seen.borrow_mut().by_panic, test, false);
                 let a = self.a.archive();
-                let want = a.section(&base.out(test, FAILURE_FILE))?;
+                let want = a.section(&base.out_name(test, FAILURE_FILE))?;
                 if !cases::commits_failure(a, &self.id, &test_id(test), want) {
                     return None;
                 }
