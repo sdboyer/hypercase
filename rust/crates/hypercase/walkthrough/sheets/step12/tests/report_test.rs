@@ -3,12 +3,11 @@
 
 // walkthrough/sheets/step12/tests/report_test.rs
 
-use hypercase::archive::{self, Section};
 use hypercase::internal::osfs;
-use jenny::fs::join;
+use jenny::fs::{FileMode, dir, join};
 use reporttest::{Edit, Step};
 
-/// This corpus root, and the branch's change: six edits. Each of the first
+/// This corpus root, and the branch's change: six changes. Each of the first
 /// three moves cases of one rank or two, as at step 9. The last three move
 /// what step 11 adds to the report: input lines, ranges alone, and
 /// findings. Two updates write the corpus root, for the toy as copied and
@@ -21,12 +20,11 @@ fn step() -> Step {
         dir: "step12",
         update_var: step12::project().update_var.as_str().to_owned(),
         read: &[
-            ":(glob)testdata/hypercase/*/step12.json",
-            ":(glob)testdata/hypercase/*/step12~*.json",
+            ":(glob)testdata/hypercase/*/step12/**",
+            ":(glob)testdata/hypercase/*/step12~*/**",
             ":(glob)step12/**/Cargo.toml",
             ":(glob)step12/**/tests/*.rs",
             ":(glob)step12/testdata/*/*.txtar",
-            ":(glob)step12/**/testdata/checks/*",
         ],
         packages: &["step12", "step12-cli", "step12-format"],
         test: "corpus_test",
@@ -43,11 +41,27 @@ fn step() -> Step {
                 new: format!("{CALC_RUN}{WARNED}"),
                 ..Edit::default()
             },
-            // blank is renamed empty: the cases of blank disappear, and the
-            // cases of empty appear.
+            // blank is renamed empty, and its files in the harness
+            // directories go: the cases of blank disappear, and the cases of
+            // empty appear.
             Edit {
                 path: "step12/testdata/sheet/blank.txtar",
                 to: "step12/testdata/sheet/empty.txtar",
+                ..Edit::default()
+            },
+            Edit {
+                path: "testdata/hypercase/rust/step12/sheet/blank",
+                delete: true,
+                ..Edit::default()
+            },
+            Edit {
+                path: "testdata/hypercase/rust/step12~cli/sheet/blank",
+                delete: true,
+                ..Edit::default()
+            },
+            Edit {
+                path: "testdata/hypercase/rust/step12~format/sheet/blank",
+                delete: true,
                 ..Edit::default()
             },
             // A file that is not a cell is worded otherwise, under the same
@@ -95,42 +109,27 @@ fn step() -> Step {
 
 /// Go: TestReport. Runs hypercase report over the change, as
 /// [`Step::report`] describes. The scratch commits also contain the corpus
-/// root's archives, its packages' registries and their corpus checks'
-/// findings. The test makes a case of the copy stale, as a copy taken in
-/// the workspace's update can find it, to show that main's update rewrites
-/// it.
+/// root's archives and its packages' harness directories: their
+/// registries, their cases' files and their corpus checks' findings. The
+/// test makes a case of the copy stale, to show that main's update
+/// rewrites it.
 #[test]
 fn test_report() {
     step().report();
 }
 
-/// Makes a case of the copy differ from what the code writes for it, as a
-/// copy taken in the workspace's update can find a case the update has yet
-/// to rewrite: it puts a line before whatever prices' calc stdout.txt
-/// contains. In the update after a strip, the copy can be taken before
-/// step12/cli, the package that writes the section, has written it back,
-/// so where the copy has no such section, stale adds it in its place, with
-/// that line alone. The update before main's commit rewrites it, so the
-/// report shows no change in it.
+/// Makes a case of the copy differ from what the code writes for it: it
+/// writes prices' calc stdout.txt, in the harness directory of step12-cli,
+/// the package whose update writes it, as the line stale alone, as a run
+/// before can leave a file. The update before main's commit rewrites it, so
+/// the report shows no change in it.
 fn stale(repo: &str) {
-    const SECTION: &str = "out/calc/rust/stdout.txt";
-    let p = join(&[repo, "step12", "testdata", "sheet", "prices.txtar"]);
-    let data = osfs::read_file(&p).unwrap_or_else(|err| panic!("{err}"));
-    let mut a = archive::parse(&data);
-    let i = match a.sections.iter().position(|s| s.name == SECTION) {
-        Some(i) => i,
-        None => {
-            a.sections.push(Section {
-                name: SECTION.to_owned(),
-                data: Vec::new(),
-            });
-            a.sections.len() - 1
-        }
-    };
-    let mut data = b"stale\n".to_vec();
-    data.extend_from_slice(&a.sections[i].data);
-    a.sections[i].data = data;
-    archive::write(&p, &a.place()).unwrap_or_else(|err| panic!("{err}"));
+    let p = join(&[
+        repo,
+        "testdata/hypercase/rust/step12~cli/sheet/prices/out/calc/stdout.txt",
+    ]);
+    osfs::mkdir_all(&dir(&p), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
+    osfs::write_file(&p, b"stale\n", FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
 }
 
 const CALC_RUN: &str = r#"        run: Arc::new(|t: &T, input: &Sheet| {
@@ -163,10 +162,11 @@ const WARNED: &str = r#"        classifier: Some(hypercase::Classifier {
         }),
 "#;
 
-/// Go: TestCommit. A commit contains Cargo.toml, the registries, their
-/// packages' Cargo.toml and tests/*.rs files, the archives and the corpus
-/// check's findings, and none of the rest of the toy: its other Rust
-/// source, the Cargo.lock beside Cargo.toml, and the report's own goldens.
+/// Go: TestCommit. A commit contains Cargo.toml, the packages' harness
+/// directories, with their registries, their cases' files and the corpus
+/// checks' findings, the packages' Cargo.toml and tests/*.rs files and the
+/// archives, and none of the rest of the toy: its other Rust source, the
+/// Cargo.lock beside Cargo.toml, and the report's own goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -179,13 +179,14 @@ fn test_commit() {
             "step12/tests/corpus_test.rs",
             "step12/cli/Cargo.toml",
             "step12/cli/tests/corpus_test.rs",
-            "testdata/hypercase/rust/step12.json",
-            "testdata/hypercase/rust/step12~cli.json",
-            "step12/testdata/checks/circular.txt",
-            "step12/testdata/checks/codes.txt",
+            "testdata/hypercase/rust/step12/registry.json",
+            "testdata/hypercase/rust/step12~cli/registry.json",
+            "testdata/hypercase/rust/step12/checks/circular.txt",
+            "testdata/hypercase/rust/step12/checks/codes.txt",
+            "testdata/hypercase/rust/step12~cli/sheet/notes/out/calc/outcome",
             "step12/testdata/report.txt",
             "step12/testdata/sheet/notes.txtar",
         ],
-        "Cargo.toml\nstep12/Cargo.toml\nstep12/cli/Cargo.toml\nstep12/cli/tests/corpus_test.rs\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/sheet/notes.txtar\nstep12/tests/corpus_test.rs\ntestdata/hypercase/rust/step12.json\ntestdata/hypercase/rust/step12~cli.json\n",
+        "Cargo.toml\nstep12/Cargo.toml\nstep12/cli/Cargo.toml\nstep12/cli/tests/corpus_test.rs\nstep12/testdata/sheet/notes.txtar\nstep12/tests/corpus_test.rs\ntestdata/hypercase/rust/step12/checks/circular.txt\ntestdata/hypercase/rust/step12/checks/codes.txt\ntestdata/hypercase/rust/step12/registry.json\ntestdata/hypercase/rust/step12~cli/registry.json\ntestdata/hypercase/rust/step12~cli/sheet/notes/out/calc/outcome\n",
     );
 }

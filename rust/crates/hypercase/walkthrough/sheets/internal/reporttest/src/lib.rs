@@ -81,10 +81,13 @@ pub struct Step {
 pub const KEEP: &str = "REPORTTEST_KEEP";
 
 /// One change to a file of the scratch workspace, by slash path from its
-/// root: the file renamed to `to`, or else `old` replaced by `new`, once.
+/// root: the file, or a directory and everything below it, deleted where
+/// `delete` says so, the file renamed to `to`, or else `old` replaced by
+/// `new`, once.
 #[derive(Clone, Debug, Default)]
 pub struct Edit {
     pub path: &'static str,
+    pub delete: bool,
     pub to: &'static str,
     pub old: String,
     pub new: String,
@@ -529,6 +532,11 @@ fn scratch_repo(keep: &str, temp: impl FnOnce() -> String) -> Result<String, Str
 impl Edit {
     fn apply(&self, repo: &str) {
         let p = join(&[repo, self.path]);
+        if self.delete {
+            osfs::lstat(&p).unwrap_or_else(|err| panic!("{err}"));
+            osfs::remove_all(&p).unwrap_or_else(|err| panic!("{err}"));
+            return;
+        }
         if !self.to.is_empty() {
             osfs::rename(&p, &join(&[repo, self.to])).unwrap_or_else(|err| panic!("{err}"));
             return;

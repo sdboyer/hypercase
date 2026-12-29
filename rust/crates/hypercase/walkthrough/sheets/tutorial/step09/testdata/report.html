@@ -129,7 +129,7 @@ ul.outputs { padding-left: 18px; }
 </details></li>
 <li class="removed"><details><summary><code>failure</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- can&#39;t parse the sheet: parse: A1: unexpected &#34;-&#34;</span></pre></details></li>
-<li class="added"><details><summary><code>via/parse/rust/cells/A1</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
+<li class="added"><details><summary><code>via/parse/cells/A1</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; -3</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
 <p class="map">At <span class="rev">HEAD</span>: all inputs.</p>
@@ -226,7 +226,7 @@ ul.outputs { padding-left: 18px; }
 <h4>Tests</h4>
 <dl class="tests">
 <dt>evaluate/rust</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>table.txt</code>: The evaluated sheet as a fixed-width ASCII table. <span class="statement">It depends on all inputs.</span></li></ul></dd>
-<dt>parse/rust</dt><dd>Parses the ASCII table into one file per non-empty cell.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li><li><code>via/parse/rust/cells/*</code>: One file per non-empty cell. <span class="statement">It depends on all inputs.</span></li></ul></dd>
+<dt>parse/rust</dt><dd>Parses the ASCII table into one file per non-empty cell.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li><li><code>via/parse/cells/*</code>: One file per non-empty cell. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 </dl>
 <h4>Perturbations</h4>
 <dl class="perturbations">
