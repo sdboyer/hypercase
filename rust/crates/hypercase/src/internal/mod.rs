@@ -24,7 +24,11 @@ pub mod registrytest;
 pub mod report;
 pub mod revmap;
 pub mod root;
+pub mod rootlock;
 pub mod shell;
+pub mod strip;
+pub mod subtree;
+pub mod tempwrite;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod txtar;

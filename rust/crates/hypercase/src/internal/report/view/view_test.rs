@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load, reg_at, unreadable,
+    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load_harnessed, reg_at,
+    unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -16,7 +17,7 @@ use super::{
 };
 use crate::archive::{
     DECLINED, Detail, FAILED, InputId, OUTCOME_FILE, Outcome, PANICKED, PASSED, SKIPPED, STATES,
-    STOPPED, TestId, View, split_input,
+    STOPPED, TestId, split_input,
 };
 use crate::internal::gittest;
 use crate::internal::registry::{
@@ -143,28 +144,26 @@ fn strs(s: &[&str]) -> Vec<String> {
 }
 
 /// Loads a revision, a, for `cmd`, from `d`, of a tree of the files given,
-/// by path. Go's tree is an fstest.MapFS.
+/// by path, as [`load_harnessed`] loads it. Go's tree is an fstest.MapFS.
 fn load_at(
     cmd: &'static str,
     compares: bool,
     d: &registry::Declared,
     files: &[(&str, &str)],
 ) -> Snapshot {
-    let tree = View::new(
-        files
-            .iter()
-            .map(|(p, data)| (p.to_string(), data.as_bytes().to_vec()))
-            .collect(),
-    );
+    let files = files
+        .iter()
+        .map(|(p, data)| (p.to_string(), data.as_bytes().to_vec()))
+        .collect();
     let rev = Rev {
         name: "a".to_owned(),
         ..Rev::default()
     };
-    load(
+    load_harnessed(
         cmd,
         compares,
         &rev,
-        &tree,
+        files,
         &Located::at_workspace_root(),
         d.clone(),
     )
@@ -665,18 +664,19 @@ fn test_view_cross_checks() {
 
 /// Go: TestViewCrossCheckTestsInMatrix. Each test of a group of a
 /// cross-check is a test of the matrix, as the view's page finds each by
-/// the matrix: a group pairs the tests that have cases, a case is in an
-/// archive of a corpus a registry declares, and each test with a case in a
-/// corpus is the corpus's, which the matrix has. Here the cross-check twins
-/// pairs format-iterative, which no registry lists and whose cases only an
-/// archive has, with format, and evaluate-iterative, which the registry
-/// lists over no corpus, with evaluate.
+/// the matrix: a group pairs the tests that have cases, a case is read only
+/// for a test a package owns over a corpus a registry declares, and each
+/// test with a case in a corpus is the corpus's, which the matrix has. Here
+/// the cross-check twins pairs format-iterative with format, and
+/// evaluate-iterative with evaluate. A file of a test that no registry
+/// lists, stray-iterative, or that the registry lists over no corpus,
+/// lone-iterative, is no case, so no group pairs its test.
 #[test]
 fn test_view_cross_check_tests_in_matrix() {
     let over_none = Suite {
         corpora: vec![],
         paths: vec![],
-        ..runs("evaluate-iterative", "a.Sheet", &[], Some(false))
+        ..runs("lone-iterative", "a.Sheet", &[], Some(false))
     };
     let reg = Registry {
         format: registry::FORMAT,
@@ -686,8 +686,10 @@ fn test_view_cross_check_tests_in_matrix() {
         }],
         suites: vec![
             runs("evaluate", "a.Sheet", &[], Some(false)),
-            over_none,
+            runs("evaluate-iterative", "a.Sheet", &[], Some(false)),
             runs("format", "a.Sheet", &[], Some(false)),
+            runs("format-iterative", "a.Sheet", &[], Some(false)),
+            over_none,
         ],
         checks: Some(vec![Check {
             name: "twins".to_owned(),
@@ -711,7 +713,9 @@ fn test_view_cross_check_tests_in_matrix() {
         + &kase("evaluate")
         + &kase("evaluate-iterative")
         + &kase("format")
-        + &kase("format-iterative");
+        + &kase("format-iterative")
+        + &kase("lone-iterative")
+        + &kase("stray-iterative");
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -1709,8 +1713,24 @@ fn test_view_variant_gap_states() {
         }],
         ..Registry::default()
     };
+    // calc, a Go suite, commits spare's case.
+    let go_reg = Registry {
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: named("a.Sheet"),
+            corpora: vec!["sheet".to_owned()],
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..reg()
+    };
     let d = declare_regs(vec![
-        reg_at(LANG.go, ".", reg()),
+        reg_at(LANG.go, ".", go_reg),
         reg_at(LANG.rust, "sheets", reg()),
     ]);
     let mut gaps: String = NAMES
@@ -1978,8 +1998,7 @@ fn test_snapshot_no_probe() {
 /// model's, Test::no_probe, which decides whether the run fails it as a
 /// case, agree on every test, over registries that declare it as an owned
 /// converter, one another package uses too, a converter packages only use,
-/// a suite with a probe and one with none, and over a test only a case
-/// names.
+/// and a suite with a probe and one with none.
 #[test]
 fn test_no_probe_agrees() {
     let suite = |name: &str, probe: bool| runs(name, "a.In", &[], Some(probe));
@@ -2010,10 +2029,7 @@ fn test_no_probe_agrees() {
         COMMAND,
         true,
         &d,
-        &[(
-            "testdata/sheet/x.txtar",
-            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n",
-        )],
+        &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
     let (tests, _) = view_tests(&s, &d, &no_text);
     let want = BTreeMap::from([
@@ -2023,7 +2039,6 @@ fn test_no_probe_agrees() {
         ("usedtwice", true),
         ("unprobed", true),
         ("probed", false),
-        ("stray", false),
     ]);
     assert_eq!(
         tests.keys().map(TestId::name).collect::<Vec<_>>(),
@@ -2144,6 +2159,7 @@ fn base_links_rev(
         }],
         ..Registry::default()
     };
+    let harness = registry::dir_of(LANG.go, &top_dir());
     let mut files = vec![
         (
             root_registry_path(),
@@ -2151,13 +2167,27 @@ fn base_links_rev(
         ),
         (
             "testdata/sheet/x.txtar".to_owned(),
-            format!(
-                "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go {gap}\n-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n"
-            ),
+            format!("A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go {gap}\n"),
+        ),
+        (
+            format!("{harness}/sheet/x/out/calc/failure"),
+            "wrong\n".to_owned(),
+        ),
+        (format!("{harness}/sheet/x/out/calc/inputs"), String::new()),
+        (
+            format!("{harness}/sheet/x/out/calc/outcome"),
+            "failed\n".to_owned(),
         ),
     ];
     for c in &checks {
-        files.push((format!("testdata/checks/{}.txt", c.name), "x\n".to_owned()));
+        files.push((
+            format!(
+                "{}/{}.txt",
+                registry::findings_of(LANG.go, &top_dir()),
+                c.name
+            ),
+            "x\n".to_owned(),
+        ));
     }
     let files: Vec<(&str, String)> = files.iter().map(|(p, d)| (p.as_str(), d.clone())).collect();
     workspace(&files)
@@ -2190,7 +2220,7 @@ fn test_view_base_links() {
         }],
     ));
     g.commit("the base");
-    g.remove(&["testdata/checks"]);
+    g.remove(&[&registry::findings_of(LANG.go, &top_dir())]);
     g.write(&base_links_rev(
         vec![link(r"head#(\d+)", "https://example.com/head/$1")],
         "calc should pass, head#5",
@@ -2280,14 +2310,17 @@ fn test_view_since() {
             probe: Some(false),
             ..Suite::default()
         };
+        let calc = format!("{}/sheet/x/out/calc", registry::dir_of(LANG.go, &top_dir()));
         workspace(&[
             (&root_registry_path(), root_registry(vec![suite])),
             (
                 "testdata/sheet/x.txtar",
-                format!(
-                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/failure --\n{failure}\n-- out/calc/go/inputs --\n-- out/calc/go/notes.txt --\nthe same\n-- out/calc/go/outcome --\nfailed\n"
-                ),
+                "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned(),
             ),
+            (&format!("{calc}/failure"), format!("{failure}\n")),
+            (&format!("{calc}/inputs"), String::new()),
+            (&format!("{calc}/notes.txt"), "the same\n".to_owned()),
+            (&format!("{calc}/outcome"), "failed\n".to_owned()),
         ])
     };
     let g = gittest::Repo::new();
@@ -2354,13 +2387,17 @@ fn test_view_todo() {
         probe: Some(false),
         ..Suite::default()
     };
+    let calc = format!("{}/sheet/x/out/calc", registry::dir_of(LANG.go, &top_dir()));
     let g = gittest::Repo::new();
     g.write(&workspace(&[
         (&root_registry_path(), root_registry(vec![suite])),
         (
             "testdata/sheet/x.txtar",
-            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n".to_owned(),
+            "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned(),
         ),
+        (&format!("{calc}/failure"), "wrong\n".to_owned()),
+        (&format!("{calc}/inputs"), String::new()),
+        (&format!("{calc}/outcome"), "failed\n".to_owned()),
     ]));
     g.commit("the toy");
     let m = build_view(&ViewOptions {
@@ -2583,7 +2620,7 @@ fn test_view_work_tree_name_not_utf8() {
             Ok(_) => panic!("the view at {rev_name}: got no error"),
         }
     };
-    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive.";
+    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
@@ -2634,15 +2671,15 @@ fn test_view_unreadable_dir() {
     }
 }
 
-/// The model has each archive the loader read, with its sections in their
-/// order, and the rows of its inputs name it by its path. A section that
-/// isn't UTF-8 is base64. A section the loader leaves out, with a problem
-/// that says why, is dropped: one it can't place, a product of a converter
-/// that no registry declares as a file converter, a file of a case with no
-/// outcome file, and the inputs file of a case that didn't run, which is
-/// among the case's files. Go's view tests leave these to its CLI's tests.
+/// Each entry of a registry's harness directory that belongs to no archive
+/// the loader reads is a problem, by its path from the top of the
+/// repository: a file at the directory's top or in a corpus's directory, a
+/// directory whose name no archive or corpus has, a corpus's directory that
+/// no registry declares, and an archive's directory whose archive the
+/// corpus lacks. The registry and an archive's directory of an archive read
+/// are none. Not in Go's tests.
 #[test]
-fn test_view_archives() {
+fn test_view_harness_dirs() {
     let reg = Registry {
         format: registry::FORMAT,
         types: vec![Type {
@@ -2653,24 +2690,95 @@ fn test_view_archives() {
         ..Registry::default()
     };
     let d = declare(vec![(".", reg)]);
-    let tree = View::new(BTreeMap::from([(
+    let harness = registry::dir_of(LANG.go, &top_dir());
+    let at = |p: &str| format!("{harness}/{p}");
+    let files = [
+        (
+            "testdata/sheet/x.txtar".to_owned(),
+            "A sheet.\n-- in/sheet/A1 --\n1\n",
+        ),
+        (at("registry.json"), "{}\n"),
+        (at("stray.txt"), "s\n"),
+        (at("sheet/Notes.txt"), "n\n"),
+        (at("sheet/Bad_Name/f"), "b\n"),
+        (at("sheet/y/out/calc/outcome"), "passed\n"),
+        (at("tables/x/out/calc/outcome"), "passed\n"),
+    ];
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, d)| (p.as_str(), *d)).collect();
+    let s = load_at(VIEW_COMMAND, false, &d, &files);
+    let fix = "Delete it, or run hypercase strip, which removes it.";
+    let no_place =
+        format!("a harness directory has no place for it, so the view leaves it out. {fix}");
+    let got: Vec<(&str, &str)> = s
+        .problems
+        .iter()
+        .map(|p| (p.r#where.as_str(), p.msg.as_str()))
+        .collect();
+    let want = [
+        (at("sheet/Bad_Name"), no_place.clone()),
+        (at("sheet/Notes.txt"), no_place.clone()),
+        (
+            at("sheet/y/"),
+            format!(
+                "testdata/sheet/y.txtar is no archive the view reads, so it reads no file here. {fix}"
+            ),
+        ),
+        (at("stray.txt"), no_place.clone()),
+        (
+            at("tables/"),
+            format!(
+                "no registry declares a corpus of testdata/tables/, so the view reads no archive's files here. {fix}"
+            ),
+        ),
+    ];
+    let want: Vec<(&str, &str)> = want.iter().map(|(p, m)| (p.as_str(), m.as_str())).collect();
+    assert_eq!(got, want, "the problems of the harness directory");
+}
+
+/// The model has each archive the loader read, merged with its harness
+/// files, with its sections in their order, and the rows of its inputs name
+/// it by its path. A section that isn't UTF-8 is base64. A section the
+/// loader leaves out, with a problem that says why, is dropped: one it
+/// can't place, a file of a case with no outcome file, and the inputs file
+/// of a case that didn't run, which is among the case's files. A harness
+/// file no update writes, a product of a converter that no registry
+/// declares as a file converter or a file of a test no package owns, is no
+/// section of the archive, and has a problem too. Go's view tests leave
+/// these to its CLI's tests.
+#[test]
+fn test_view_archives() {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            ..sheet_type()
+        }],
+        suites: vec![
+            runs("calc", "a.Sheet", &[], Some(false)),
+            runs("lint", "a.Sheet", &[], Some(false)),
+        ],
+        ..Registry::default()
+    };
+    let d = declare(vec![(".", reg)]);
+    let files = BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
         [
             &b"A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n\xff\n-- stray --\nx\n"[..],
             b"-- via/calc/go/sheet/out.txt --\nr\n-- out/ghost/go/values.txt --\nv\n",
             b"-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nstopped parse\n-- out/calc/go/values.txt --\nA1 1\n",
+            b"-- out/lint/go/values.txt --\nl\n",
         ]
         .concat(),
-    )]));
+    )]);
     let rev = Rev {
         name: "a".to_owned(),
         ..Rev::default()
     };
-    let mut s = load(
+    let mut s = load_harnessed(
         VIEW_COMMAND,
         false,
         &rev,
-        &tree,
+        files,
         &Located::at_workspace_root(),
         d,
     )
@@ -2691,36 +2799,41 @@ fn test_view_archives() {
             section("in/sheet/A1", "1\n", false, false),
             section("in/sheet/B1", "/wo=", true, false),
             section("stray", "x\n", false, true),
-            section("via/calc/go/sheet/out.txt", "r\n", false, true),
-            section("out/ghost/go/values.txt", "v\n", false, true),
             section("out/calc/go/inputs", "", false, true),
             section("out/calc/go/outcome", "stopped parse\n", false, false),
             section("out/calc/go/values.txt", "A1 1\n", false, false),
+            section("out/lint/go/values.txt", "l\n", false, true),
         ],
     }];
     assert_eq!(m.archives, want, "the model's archives");
     let problem = |r#where: &str, msg: &str| view::Problem {
-        r#where: format!("testdata/sheet/x.txtar, {where}"),
+        r#where: r#where.to_owned(),
         msg: msg.to_owned(),
         ..view::Problem::default()
     };
+    let unwritten = "no update writes the file, by what the registries say, so the view leaves it out. Delete it, or run hypercase strip, which removes it.";
+    let harness = registry::dir_of(LANG.go, &top_dir());
     assert_eq!(
         m.problems,
         [
             problem(
-                "stray",
+                &format!("{harness}/sheet/x/out/ghost/values.txt"),
+                unwritten
+            ),
+            problem(
+                &format!("{harness}/sheet/x/via/calc/sheet/out.txt"),
+                unwritten
+            ),
+            problem(
+                "testdata/sheet/x.txtar, stray",
                 "the view can't place the section in an input or a case, and leaves it out."
             ),
             problem(
-                "via/calc/go/sheet/out.txt",
-                "the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the view leaves it out."
-            ),
-            problem(
-                "out/ghost/go/",
+                "testdata/sheet/x.txtar, out/lint/",
                 "the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here."
             ),
             problem(
-                "out/calc/go/inputs",
+                "testdata/sheet/x.txtar, out/calc/inputs",
                 "the case is stopped, and a case that didn't run has no inputs file, so the view shows no ranges from it."
             ),
         ],

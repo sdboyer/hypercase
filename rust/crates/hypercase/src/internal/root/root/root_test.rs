@@ -5,13 +5,13 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, Edition, FILE_RULE, FILE_SEP, Harness, NoRepoError, OtherTopError,
-    OutsideTestError, REGISTRIES, REGISTRY_EXT, RepoDir, SkippedError, TEST_STEM, TESTDATA,
+    CorpusRoot, Edition, FILE_SEP, HARNESS_DIR_RULE, Harness, NoRepoError, OtherTopError,
+    OutsideTestError, REGISTRIES, RepoDir, SkippedError, TEST_STEM, TESTDATA, TOP_HARNESS,
     TestFilesError, TestTable, TestTargets, UnreadError, archive_file, archive_name,
     compare_harness, corpus, cut_testdata, find_workspace, harness_of, has_registries,
-    has_workspace_table, ignored, is_testdata, lock_in, nearest_root, package_of, package_of_file,
-    parse_corpus_root, parse_package, parse_repo_dir, rel, repo_on_disk, test_files, test_targets,
-    testdata_in, top_dir, workspace, workspace_edition,
+    has_workspace_table, ignored, is_testdata, lock_in, nearest_root, package_of,
+    package_of_harness_dir, parse_corpus_root, parse_package, parse_repo_dir, rel, repo_on_disk,
+    test_files, test_targets, testdata_in, top_dir, workspace, workspace_edition,
 };
 use crate::archive::REGISTRIES_DIR;
 use crate::internal::osfs;
@@ -468,23 +468,20 @@ struct WithDir {
 /// A directory of a repository is a clean slash path from its top that
 /// doesn't start with `..`, and nothing else is, whether parsed or
 /// decoded. It encodes as its path, and reads back as itself. A package's
-/// is one with no `~` too, and its registry's file is named by its path,
-/// each `/` written `~`, then `.json`, and the name reads back as the
-/// package; a name that is no package's file reads as none. Go:
-/// TestParseRepoDir.
+/// is one with no `~` too, and its harness directory is named by its path,
+/// each `/` written `~`, or `~` for the top's, and the name reads back as
+/// the package; a name that is no package's harness directory reads as
+/// none. Go: TestParseRepoDir.
 #[test]
 fn test_parse_repo_dir() {
     for (dir, file) in [
-        (".", "..json"),
-        ("a", "a.json"),
-        ("cmd/sheet", "cmd~sheet.json"),
-        (
-            "walkthrough/sheets/step05",
-            "walkthrough~sheets~step05.json",
-        ),
-        ("_x/.y/testdata", "_x~.y~testdata.json"),
-        ("a.json", "a.json.json"),
-        ("a..b", "a..b.json"),
+        (".", "~"),
+        ("a", "a"),
+        ("cmd/sheet", "cmd~sheet"),
+        ("walkthrough/sheets/step05", "walkthrough~sheets~step05"),
+        ("_x/.y/testdata", "_x~.y~testdata"),
+        ("a.json", "a.json"),
+        ("a..b", "a..b"),
     ] {
         let d = parse_repo_dir(dir).unwrap_or_else(|err| panic!("parse_repo_dir({dir:?}): {err}"));
         assert_eq!(
@@ -507,8 +504,16 @@ fn test_parse_repo_dir() {
         let back: WithDir =
             serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {dir:?}: {err}"));
         assert_eq!(back.dir, d, "the directory {dir} read back");
-        assert_eq!(d.file(), file, "the package {dir}'s registry's name");
-        assert_eq!(package_of_file(file), Some(d), "package_of_file({file})");
+        assert_eq!(
+            d.harness_dir(),
+            file,
+            "the package {dir}'s harness directory's name"
+        );
+        assert_eq!(
+            package_of_harness_dir(file),
+            Some(d),
+            "package_of_harness_dir({file})"
+        );
     }
     assert_eq!(top_dir().dir(), ".", "top_dir");
     for s in [
@@ -545,38 +550,34 @@ fn test_parse_repo_dir() {
     );
     assert_eq!(
         parse_package("a~b/c").map_err(|e| e.to_string()),
-        Err(r#""a~b/c" has a ~, which the name of a registry's file writes for each /"#.to_owned()),
+        Err(
+            r#""a~b/c" has a ~, which the name of a harness directory writes for each /"#
+                .to_owned()
+        ),
         "parse_package(a~b/c)"
     );
     for name in [
-        "a",
-        "a.txt",
-        ".json",
-        "~a.json",
-        "a~~b.json",
-        "a~.json",
-        "a~..~b.json",
-        "..~.json",
-        "...json",
-        "..~go.json",
-        "README.md",
+        "", ".", "..", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b",
     ] {
-        assert_eq!(package_of_file(name), None, "package_of_file({name})");
+        assert_eq!(
+            package_of_harness_dir(name),
+            None,
+            "package_of_harness_dir({name})"
+        );
     }
     let d: WithDir = serde_json::from_str(r#"{"dir": null}"#).unwrap_or_else(|err| panic!("{err}"));
     assert_eq!(d.dir, RepoDir::default(), "decoding null");
     assert_eq!(
-        FILE_RULE,
+        HARNESS_DIR_RULE,
         format!(
-            "its package's path from the repository's top, each / written {FILE_SEP}, then {REGISTRY_EXT}"
+            "its package's path from the repository's top, each / written {FILE_SEP}, or {TOP_HARNESS} for the package at the top"
         ),
-        "FILE_RULE"
+        "HARNESS_DIR_RULE"
     );
 }
 
 /// A package's harness is its path from its corpus root, which starts with
-/// `..` where the package is outside it, and its findings are in its
-/// `testdata/checks/`, from the corpus root. Go: TestHarnessOf.
+/// `..` where the package is outside it. Go: TestHarnessOf.
 #[test]
 fn test_harness_of() {
     let dir = |s: &str| parse_repo_dir(s).unwrap_or_else(|err| panic!("{err}"));
@@ -598,16 +599,6 @@ fn test_harness_of() {
             "harness_of({root}, {pkg})"
         );
     }
-    assert_eq!(
-        harness_of(&top_dir(), &top_dir()).findings(),
-        "testdata/checks",
-        "the corpus root's own harness's findings"
-    );
-    assert_eq!(
-        harness_of(&dir("a"), &top_dir()).findings(),
-        "../testdata/checks",
-        "the harness ..'s findings"
-    );
 }
 
 /// Harnesses are ordered by their paths, a name at a time, as a walk of
@@ -646,21 +637,13 @@ fn test_compare_harness() {
     );
 }
 
-/// A package's testdata/ and findings directory, from the workspace root.
-/// Go: TestPkgPaths.
+/// A package's testdata/, from the workspace root. Go: TestPkgPaths.
 #[test]
 fn test_pkg_paths() {
     let fsys = map_fs(&[("Cargo.toml", WORKSPACE)]);
-    for (dir, testdata, findings) in [
-        (".", "testdata", "testdata/checks"),
-        ("a/b", "a/b/testdata", "a/b/testdata/checks"),
-    ] {
+    for (dir, testdata) in [(".", "testdata"), ("a/b", "a/b/testdata")] {
         let p = package_of(&fsys, dir).unwrap_or_else(|err| panic!("{err}"));
-        assert_eq!(
-            (p.testdata(), p.findings()),
-            (testdata.to_owned(), findings.to_owned()),
-            "the package {dir}"
-        );
+        assert_eq!(p.testdata(), testdata, "the package {dir}");
     }
 }
 

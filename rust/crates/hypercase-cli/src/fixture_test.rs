@@ -10,7 +10,7 @@ use hypercase::internal::registry::{
 };
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{mapped, reg_in, reg_path, with_tests};
+use crate::main_test::{mapped, reg_in, reg_path, remove_archive, with_tests, write};
 use crate::strip_test::sheets_update;
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
@@ -196,7 +196,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             ),
         ),
         (
-            "step09/testdata/checks/codes.txt".to_owned(),
+            "testdata/hypercase/go/step09/checks/codes.txt".to_owned(),
             codes.to_owned(),
         ),
         (
@@ -265,7 +265,7 @@ pub(crate) fn sheets() -> (Repo, String, String) {
     ] {
         files.insert(format!("{SHEET_DIR}{name}"), mapped(&data));
     }
-    g.write(&files);
+    write(&g, &files);
     let a = g.commit("a");
 
     let mut files = sheets_registries(SHEETS_LINK, "S101\nS201\nS202\n");
@@ -277,8 +277,8 @@ pub(crate) fn sheets() -> (Repo, String, String) {
     ] {
         files.insert(format!("{SHEET_DIR}{name}"), mapped(&data));
     }
-    g.write(&files);
-    g.remove(&[&format!("{SHEET_DIR}blank.txtar")]);
+    write(&g, &files);
+    remove_archive(&g, &format!("{SHEET_DIR}blank.txtar"));
     let b = g.commit("b");
     (g, a, b)
 }

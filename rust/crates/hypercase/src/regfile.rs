@@ -7,11 +7,11 @@ use crate::archive;
 use crate::decl::{Flaw, Output};
 use crate::harness::NodeRun;
 use crate::inputs::{Statement, stated};
-use crate::internal::{diff, osfs, registry};
+use crate::internal::{diff, osfs, registry, tempwrite};
 use crate::perturbations::trim_newline;
 use crate::run::Runner;
 use crate::suite::Ty;
-use crate::toolchain::LANG;
+use crate::toolchain::{LANG, MANIFEST};
 
 impl Runner {
     /// What the package registered, as its registry records it. Go:
@@ -20,6 +20,7 @@ impl Runner {
         let mut g = registry::Registry {
             corpus_root: self.root_at.clone(),
             test_files: self.test_files.clone(),
+            target: self.target.clone(),
             update: self.own_update(),
             root_package: self.root_package,
             codes: self.hooks.codes.is_some(),
@@ -207,6 +208,45 @@ pub(crate) fn spelling(path: &str) -> String {
 }
 
 impl Runner {
+    /// Refuses the run, failing it, when the registry in the package's
+    /// harness directory records a test target other than the run's: a
+    /// crate has one test target that calls hypercase::main, since the
+    /// update of each would write the harness directory over the other's,
+    /// and delete as stale the files the other's update wrote. It refuses
+    /// an update and a normal run alike, before either reads or writes
+    /// anything there. A registry that can't be read or parsed, or that
+    /// records no target, is left to [`Runner::check_registry`]. Go has no
+    /// counterpart: a Go package has one test binary.
+    pub(crate) fn refuse_target(&self, t: &mut NodeRun<'_>) -> bool {
+        let p = jenny::fs::join(&[
+            self.top.as_str(),
+            &registry::path_of(LANG.rust, &self.pkg_at),
+        ]);
+        let Ok(data) = osfs::read_file(&p) else {
+            return false;
+        };
+        let Ok(g) = registry::parse(&data) else {
+            return false;
+        };
+        if g.target.is_empty() || g.target == self.target {
+            return false;
+        }
+        t.error(format_args!(
+            "{} was written by the run of the test target {}, and this run is of {}, a test target of the crate of {}. A crate has one test target that calls hypercase::main, so the run writes nothing.\nWhere {} is another target of the crate, call hypercase::main from one of the two alone. Where {} is {} renamed, give it its name {} again, or delete {}/ and run {} to write it again.",
+            self.rel(&p),
+            g.target,
+            self.target,
+            self.rel(&jenny::fs::join(&[self.pkg_dir.as_str(), MANIFEST.rust])),
+            g.target,
+            self.target,
+            g.target,
+            g.target,
+            self.in_top(&self.harness),
+            self.update_cmd()
+        ));
+        true
+    }
+
     /// Compares the package's registry, at the top of its repository at
     /// `testdata/hypercase/rust/`, named by the package's path from there,
     /// with what it registered, like a golden, and an update writes it. In
@@ -257,7 +297,7 @@ impl Runner {
                 t.error(format_args!("writing {}: {}", self.rel(&p), err));
                 return;
             }
-            if let Err(err) = archive::write_file(&p, &want) {
+            if let Err(err) = tempwrite::unsynced(&p, &want) {
                 t.error(format_args!("writing {}: {}", self.rel(&p), err));
             }
             return;

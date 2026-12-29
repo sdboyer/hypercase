@@ -181,7 +181,7 @@ impl Closing {
 
 /// What a closing says the update does with a case, and writes or leaves.
 /// The self-tests check each field against what the update did. A section
-/// is named whole, as the archive holds it. Its JSON is Go's, which the
+/// is named whole, by its name in the merged input. Its JSON is Go's, which the
 /// record of [`testkit`](crate::testkit) keeps: each field under its name
 /// in camelCase, left out where it is empty. Go: claims.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,13 +201,13 @@ pub struct Claims {
     /// of it, where this run reads its committed inputs.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
-    /// The file converter the update reruns, whose outcome and product this
-    /// run reads from the archive: the last on the case's path that the
-    /// update reaches.
+    /// The file converter the update reruns, whose committed outcome and
+    /// product this run reads: the last on the case's path that the update
+    /// reaches.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reruns: String,
-    /// The last file converter on the case's path, whose outcome and
-    /// product this run reads from the archive, where, in the update,
+    /// The last file converter on the case's path, whose committed outcome
+    /// and product this run reads, where, in the update,
     /// converting stops at a converter before every file converter there,
     /// so it reaches none of them, and stages no variant.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -219,8 +219,8 @@ pub struct Claims {
     pub unwritten: String,
     /// The file converter on the case's path that the package doesn't own,
     /// so it can't tell what the update does with the case: a normal run of
-    /// the package reads the converter's outcome and product from the
-    /// archive, and only the package that owns it runs it.
+    /// the package reads the converter's committed outcome and product, and
+    /// only the package that owns it runs it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub cant_tell: String,
     /// Of a file converter's case that is a known gap: the update writes
@@ -535,7 +535,7 @@ impl Staging<'_> {
                 }
                 if !f.skip().is_empty() {
                     return Closing::new(
-                        "If the suite should run on the input, fix the probe. If not, delete the section by hand;",
+                        "If the suite should run on the input, fix the probe. If not, delete the file by hand;",
                         Claims {
                             leaves: n.file.clone(),
                             ..Claims::default()
@@ -544,7 +544,7 @@ impl Staging<'_> {
                 }
                 return Closing::new(
                     format!(
-                        "If the case should run, fix the converter or {}. If not, delete the section by hand;",
+                        "If the case should run, fix the converter or {}. If not, delete the file by hand;",
                         self.c.inputs_at()
                     ),
                     Claims {
@@ -640,7 +640,7 @@ impl Staging<'_> {
         let mut sep = " ";
         if !cl.cant_tell.is_empty() {
             let mut how = format!(
-                "a normal run reads {}'s outcome and product from the archive",
+                "a normal run reads {}'s committed outcome and product",
                 cl.cant_tell
             );
             let s = staged(cl);
@@ -854,7 +854,7 @@ impl Staging<'_> {
             FATE_STOPPED => {
                 if !cl.reads.is_empty() {
                     return format!(
-                        "{u} doesn't run {test}: converting stopped at {detail}, on {test}'s path, where the converter has no product for the input, before {}, whose outcome and product a normal run reads from the archive.",
+                        "{u} doesn't run {test}: converting stopped at {detail}, on {test}'s path, where the converter has no product for the input, before {}, whose committed outcome and product a normal run reads.",
                         cl.reads
                     );
                 }
@@ -916,13 +916,13 @@ fn staged(cl: &Claims) -> String {
     let mut how = Vec::new();
     if !cl.variant.is_empty() {
         how.push(format!(
-            "it runs the variant on what {} makes now, where a normal run reads the inputs the archive holds",
+            "it runs the variant on what {} makes now, where a normal run reads the variant's committed inputs",
             cl.variant
         ));
     }
     if !cl.reruns.is_empty() {
         how.push(format!(
-            "it reruns {}, whose outcome and product a normal run reads from the archive",
+            "it reruns {}, whose committed outcome and product a normal run reads",
             cl.reruns
         ));
     }

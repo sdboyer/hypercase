@@ -193,7 +193,7 @@ pub(crate) fn layouts() -> Model {
                             &[],
                             &["grid.txt"],
                             vec![map_of(
-                                "via/layout/go/grid.txt",
+                                "via/layout/grid.txt",
                                 vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/B1", 0, 0)],
                             )],
                         ),

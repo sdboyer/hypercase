@@ -60,6 +60,30 @@ pub fn links(dir: &str) -> (Vec<String>, Option<jenny::Error>) {
     walk_testdata(dir, &[], false, &mut |_, _| {})
 }
 
+/// Each symbolic link under `dir`, `dir` included, as [`links`] finds them,
+/// but passing over `skip`, a directory under `dir`, and what is under it:
+/// an update walks the repository's testdata/ so, and walks only its own
+/// harness directory under testdata/hypercase/, where it writes. Go:
+/// LinksOutside, which returns the links found before an error with the
+/// error; here the error is the second of the pair.
+pub fn links_outside(dir: &str, skip: &str) -> (Vec<String>, Option<jenny::Error>) {
+    let mut links = Vec::new();
+    let err = osfs::walk_dir(dir, &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        let d = d.expect("an entry the walk read");
+        if (d.type_bits() & FileMode::SYMLINK).0 != 0 {
+            links.push(p.to_owned());
+        } else if p == skip && d.is_dir() {
+            return Ok(Step::SkipDir);
+        }
+        Ok(Step::Continue)
+    })
+    .err();
+    (links, err)
+}
+
 /// Walks `td` for [`testdata`], passing over `others`, or for [`links`],
 /// where `pass` is false and it passes over no directory. Go: walkTestdata.
 fn walk_testdata(
@@ -283,7 +307,7 @@ fn not_txtar(file: &str) -> String {
 /// fix. The name is bytes, as a directory's entry has it. Go: badName.
 fn bad_name(name: &[u8]) -> String {
     format!(
-        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes it",
+        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes its files",
         quote_bytes(name)
     )
 }

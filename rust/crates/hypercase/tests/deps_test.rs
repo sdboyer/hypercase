@@ -114,7 +114,7 @@ const CLI_EXTRA: &[&str] = &["errno", "libc", "signal-hook", "signal-hook-regist
 /// commands use, which nothing harness-related may reach. Go:
 /// TestNoTesting, of archive (for archive and decl), snapshot (for
 /// snapshot and root) and strip (for strip).
-const NO_HARNESS: &[&str] = &["archive", "decl", "root", "snapshot", "strip"];
+const NO_HARNESS: &[&str] = &["archive", "decl", "root", "snapshot", "internal::strip"];
 
 /// What the test harness is: the root package's modules, the runner and
 /// its registrations, the test kits of internal/gittest and
@@ -138,7 +138,7 @@ fn test_no_testing() {
     }
     // snapshot and strip use archive: a scan that sees no use of it sees
     // nothing.
-    for pkg in ["snapshot", "strip"] {
+    for pkg in ["snapshot", "internal::strip"] {
         assert!(
             src.reach(pkg).contains_key("archive"),
             "{pkg} reaches no archive module, so the scan can't show what it uses"
@@ -157,7 +157,7 @@ fn test_no_testing_command() {
     }
     let used = &cli.uses[CLI];
     assert!(
-        used.contains_key("strip"),
+        used.contains_key("internal::strip"),
         "the hypercase command uses no strip module, so the scan can't show what it uses: {used:?}"
     );
     for (pkg, at) in used {
@@ -177,7 +177,7 @@ fn test_no_update_strips() {
         reached.contains_key("archive"),
         "the runner reaches no archive module, so the scan can't show what it uses: {reached:?}"
     );
-    if let Some(via) = reached.get("strip") {
+    if let Some(via) = reached.get("internal::strip") {
         panic!("the runner uses strip: {via}");
     }
     let deps: BTreeSet<String> = direct_deps(&rust_dir().join("crates/hypercase"))

@@ -37,9 +37,8 @@ fn replaced(name: &str, old: &str, new: &str) -> Vec<u8> {
 }
 
 /// rewrite_inputs replaces a base section, and every other byte of the
-/// archive is as it was: the comment, the flaws and gaps sections,
-/// the other inputs, the variants, the perturbation's sections and the
-/// outputs, each in its place. Go: TestRewriteBase.
+/// archive is as it was: the comment, the flaws and gaps sections, the
+/// other inputs and the variants, each in its place. Go: TestRewriteBase.
 #[test]
 fn test_rewrite_base() {
     let t = Temps::default();
@@ -71,9 +70,10 @@ fn test_rewrite_variant() {
 }
 
 /// A name the archive lacks, one outside in/, one passed twice, a variant
-/// the archive lacks, a perturbation's variant, one whose decline the archive
-/// records, content holding a line shaped like a section marker, a rewrite
-/// that leaves the archive with a problem of form, no sections, an archive
+/// the archive lacks, a perturbation's variant, whose inputs are in the top
+/// package's harness directory, which rewrite_inputs doesn't read, content
+/// with a line shaped like a section marker, a rewrite that leaves the
+/// archive with a problem of form, no sections, an archive
 /// outside the corpus root, the path and the variant swapped either way,
 /// no corpus root, a path under the corpus root with no archive to read,
 /// or a directory there, and an archive in testdata/checks/ or in a
@@ -83,6 +83,13 @@ fn test_rewrite_variant() {
 fn test_rewrite_refuses() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
+    write_file(
+        &join(
+            corp.workspace(),
+            "testdata/hypercase/rust/~/sheet/twice/perturbation/looped/in/sheet/A1",
+        ),
+        b"=A1\n",
+    );
     let before = read_file(&path);
     let other = new_corpus(&t);
     let twice_b1 = {
@@ -131,7 +138,9 @@ fn test_rewrite_refuses() {
             &corp,
             "looped",
             section("in/sheet/A1", "=B1\n"),
-            format!("{path} has no variant/looped/, only perturbation/looped/go/"),
+            format!(
+                "{path} has no variant/looped/.\nName one of its hand-written variants: cycle, missing."
+            ),
         ),
         (
             &corp,
@@ -166,27 +175,6 @@ fn test_rewrite_refuses() {
         );
         same(&path, &before);
     }
-    // A perturbation's variant whose decline the archive records holds no
-    // inputs to rewrite, and the refusal says so.
-    let declined = join(&jenny::fs::dir(&path), "last-row.txtar");
-    write_file(
-        &declined,
-        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n",
-    );
-    let declined_before = read_file(&declined);
-    fails(
-        rewrite_inputs(
-            &corp,
-            &project(),
-            &declined,
-            "renamed",
-            &section("in/sheet/A1048576", "2\n"),
-        ),
-        &[&format!(
-            "{declined} has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant."
-        )],
-    );
-    same(&declined, &declined_before);
     // The path and the variant swapped: no variant's name is an archive's
     // path.
     fails(
@@ -268,7 +256,7 @@ fn test_rewrite_refuses() {
     same(&four, data);
 }
 
-/// An archive that isn't in the form an update writes, such as one with no
+/// An archive that isn't in txtar's canonical form, such as one with no
 /// final newline, is refused, since the rewrite would change its other
 /// bytes too, and it is byte-identical. Go: TestRewriteRefusesUnplaced.
 #[test]
@@ -282,12 +270,9 @@ fn test_rewrite_refuses_unplaced() {
     write_file(&path, &before);
     fails(
         rewrite_inputs(&corp, &project(), &path, "", &section("in/sheet/B1", "4\n")),
-        &[
-            &format!("{path} isn't in the form an update writes"),
-            &format!(
-                "Run the update, {UPDATE_VAR}=1 cargo test --workspace, then rewrite the inputs."
-            ),
-        ],
+        &[&format!(
+            "{path} isn't in txtar's canonical form, so rewriting its inputs would change other bytes too.\nCorrect its form by hand, so that each section's name line reads -- <name> -- and the comment and each section end in a newline, then rewrite the inputs."
+        )],
     );
     same(&path, &before);
 
@@ -299,8 +284,8 @@ fn test_rewrite_refuses_unplaced() {
     );
 }
 
-/// Takes the lock on the lock file at `lock`, as another update does. Go:
-/// lockedfile.OpenFile.
+/// Takes the lock on the lock file at `lock`, as another writer of archives
+/// does. Go: lockedfile.OpenFile.
 fn take_lock(lock: &str) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     let f = std::fs::OpenOptions::new()
@@ -316,8 +301,9 @@ fn take_lock(lock: &str) -> std::io::Result<std::fs::File> {
 
 /// Observed through the archive's hooks, rewrite_inputs takes the corpus
 /// root's lock before it re-reads the archive, and releases it after the
-/// rename: another update that asks for the lock at the re-read gets it
-/// only once rewrite_inputs has released it.
+/// rename: another writer of archives, as create or a second
+/// rewrite_inputs, that asks for the lock at the re-read gets it only once
+/// rewrite_inputs has released it.
 /// test_rewrite_rereads_under_the_lock shows the re-read is what it writes
 /// from. Go: TestRewriteLocks.
 #[test]
@@ -338,7 +324,7 @@ fn test_rewrite_locks() {
                 let f = take_lock(&lock);
                 st.lock()
                     .expect("the steps")
-                    .push("update locked".to_owned());
+                    .push("other locked".to_owned());
                 let _ = tx.send(f);
             });
         }
@@ -349,8 +335,8 @@ fn test_rewrite_locks() {
     let mut problems = Vec::new();
     match held_rx.recv() {
         Ok(Ok(f)) => drop(f),
-        Ok(Err(err)) => problems.push(format!("the update's lock: {err}")),
-        Err(_) => problems.push("the update never took the lock".to_owned()),
+        Ok(Err(err)) => problems.push(format!("the other writer's lock: {err}")),
+        Err(_) => problems.push("the other writer never took the lock".to_owned()),
     }
     let got = steps.lock().expect("the steps").clone();
     let want = [
@@ -359,7 +345,7 @@ fn test_rewrite_locks() {
         "rewrite read",
         "rewrite renamed",
         "rewrite unlock",
-        "update locked",
+        "other locked",
     ];
     if got != want {
         problems.push(format!("the steps ran in the order {got:?}, not {want:?}"));
@@ -367,9 +353,9 @@ fn test_rewrite_locks() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// A command reads the archive, an update writes it, then the command's
-/// rewrite_inputs runs: the update's sections survive, since
-/// rewrite_inputs replaces sections of the archive it re-reads. Go:
+/// A command reads the archive, another rewrite writes it, then the
+/// command's rewrite_inputs runs: the other rewrite's section survives,
+/// since rewrite_inputs replaces sections of the archive it re-reads. Go:
 /// TestRewriteRereads.
 #[test]
 fn test_rewrite_rereads() {
@@ -378,23 +364,23 @@ fn test_rewrite_rereads() {
     if let Err(err) = load(&sheet_type(), &path) {
         panic!("{err}");
     }
-    missing_z9(&corp.dir(), &path).unwrap_or_else(|err| panic!("{err}"));
+    to_y9(&corp.dir(), &path).unwrap_or_else(|err| panic!("{err}"));
     rewrite_inputs(&corp, &project(), &path, "", &section("in/sheet/B1", "4\n"))
         .unwrap_or_else(|err| panic!("{err}"));
-    same(&path, &rewritten_and_updated());
+    same(&path, &rewritten_twice());
 }
 
-/// An update of twice under the corpus root's lock: it rewrites the
-/// resolve case's error. Go: missingZ9.
-fn missing_z9(dir: &str, path: &str) -> Result<(), jenny::Error> {
+/// Another rewrite of twice under the corpus root's lock: it rewrites
+/// in/sheet/D1 to refer to Y9. Go: toY9.
+fn to_y9(dir: &str, path: &str) -> Result<(), jenny::Error> {
     archive::modify(
         &join(dir, &format!("testdata/{LOCK_FILE}")),
         path,
         |a, _| {
             let mut a = a.clone();
             for s in &mut a.sections {
-                if s.name == "out/resolve/go/error.txt" {
-                    s.data = b"D1: Z9 is missing\n".to_vec();
+                if s.name == "in/sheet/D1" {
+                    s.data = b"=Y9\n".to_vec();
                 }
             }
             Ok(Some(a))
@@ -402,20 +388,16 @@ fn missing_z9(dir: &str, path: &str) -> Result<(), jenny::Error> {
     )
 }
 
-/// twice with in/sheet/B1 rewritten to 4, and the error [`missing_z9`]
-/// writes. Go: rewrittenAndUpdated.
-fn rewritten_and_updated() -> Vec<u8> {
+/// twice with in/sheet/B1 rewritten to 4, and the in/sheet/D1 [`to_y9`]
+/// writes. Go: rewrittenTwice.
+fn rewritten_twice() -> Vec<u8> {
     let want = String::from_utf8(replaced("in/sheet/B1", "3\n", "4\n")).expect("text");
-    want.replacen(
-        "-- out/resolve/go/error.txt --\nD1: Z9 doesn't exist\n",
-        "-- out/resolve/go/error.txt --\nD1: Z9 is missing\n",
-        1,
-    )
-    .into_bytes()
+    want.replacen("-- in/sheet/D1 --\n=Z9\n", "-- in/sheet/D1 --\n=Y9\n", 1)
+        .into_bytes()
 }
 
-/// An update that writes the archive once rewrite_inputs has been called,
-/// and just before it takes the lock, keeps its sections, since
+/// Another rewrite that writes the archive once rewrite_inputs has been
+/// called, and just before it takes the lock, keeps its section, since
 /// rewrite_inputs writes from what it reads under the lock, never from a
 /// read before it. Go: TestRewriteRereadsUnderTheLock.
 #[test]
@@ -428,7 +410,7 @@ fn test_rewrite_rereads_under_the_lock() {
     hooks::MODIFY.set(Some(Rc::new(move |step: &str| {
         if step == "lock" && !u.get() {
             u.set(true);
-            *e.borrow_mut() = missing_z9(&dir, &p).err();
+            *e.borrow_mut() = to_y9(&dir, &p).err();
         }
     })));
     let r = rewrite_inputs(&corp, &project(), &path, "", &section("in/sheet/B1", "4\n"));
@@ -436,18 +418,18 @@ fn test_rewrite_rereads_under_the_lock() {
     r.unwrap_or_else(|err| panic!("{err}"));
     if !updated.get() || uerr.borrow().is_some() {
         panic!(
-            "the update didn't run before the lock: ran {}, {:?}",
+            "the other rewrite didn't run before the lock: ran {}, {:?}",
             updated.get(),
             uerr.borrow()
         );
     }
-    same(&path, &rewritten_and_updated());
+    same(&path, &rewritten_twice());
 }
 
 /// rewrite_inputs judges the form of the bytes it parsed the archive from.
-/// An archive not in the form an update writes when it is read under the
-/// lock is refused, though a writer that takes no lock puts the update's
-/// form back before the judging. Go: TestRewriteJudgesWhatItRead.
+/// An archive not in txtar's canonical form when it is read under the lock
+/// is refused, though a writer that takes no lock puts the canonical form
+/// back before the judging. Go: TestRewriteJudgesWhatItRead.
 #[test]
 fn test_rewrite_judges_what_it_read() {
     let t = Temps::default();
@@ -465,7 +447,7 @@ fn test_rewrite_judges_what_it_read() {
     })));
     let r = rewrite_inputs(&corp, &project(), &path, "", &section("in/sheet/B1", "4\n"));
     hooks::MODIFY.set(None);
-    fails(r, &[&format!("{path} isn't in the form an update writes")]);
+    fails(r, &[&format!("{path} isn't in txtar's canonical form")]);
     same(&path, &twice());
 }
 

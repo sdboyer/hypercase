@@ -66,7 +66,7 @@ impl Snapshot {
         for g in &d.regs {
             let (pkg, dir, reg) = (
                 &self.loc.at(g.package.dir()),
-                &self.loc.at(&g.package.findings()),
+                &registry::findings_of(&g.lang, &g.dir),
                 &g.path(),
             );
             let entries = match tree.read_dir(dir) {

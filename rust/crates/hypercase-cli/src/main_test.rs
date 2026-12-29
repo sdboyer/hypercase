@@ -14,14 +14,17 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
+use hypercase::archive::{
+    self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, SKIPPED,
+    STOPPED, VIA,
+};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry;
 use hypercase::internal::registry::{
     Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName, Update,
 };
 use hypercase::internal::root::{
-    self, RepoDir, package_of_file, parse_package, parse_repo_dir, top_dir,
+    self, RepoDir, package_of_harness_dir, parse_package, parse_repo_dir, top_dir,
 };
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
@@ -74,10 +77,161 @@ pub(crate) fn revisions(g: &Repo, revs: &[BTreeMap<String, String>]) -> Vec<Stri
                 g.remove(&[e.name()]);
             }
         }
-        g.write(files);
+        write(g, files);
         commits.push(g.commit(&format!("revision {i}")));
     }
     commits
+}
+
+/// Writes files to the repository as [`Repo::write`] does, then moves each
+/// file an update writes out of each archive among them, into the harness
+/// directory of the package whose update writes it, by the registries in
+/// the repository, as an update leaves it: a perturbation's variant's input
+/// in its owner's, a case's files in its test's owner's, and the rest in
+/// the first registry's of the file's language. So a fixture can give a
+/// case's files in its archive, and gives all of them: an archive with any
+/// such file loses what its directory in each harness directory had. An
+/// archive that doesn't end with a newline stays as it is, as one whose
+/// name starts with . or _, which no corpus lists, does, and one under a
+/// corpus root whose registries can't be read: no command reads an archive
+/// there. Go: write.
+pub(crate) fn write(g: &Repo, files: &BTreeMap<String, String>) {
+    g.write(files);
+    let mut declared: BTreeMap<String, Option<registry::Declared>> = BTreeMap::new();
+    let mut moved: BTreeMap<String, String> = BTreeMap::new();
+    for (p, data) in files {
+        let parts: Vec<&str> = p.split('/').collect();
+        let Some(i) = parts.len().checked_sub(3) else {
+            continue;
+        };
+        let Some(name) = parts[parts.len() - 1].strip_suffix(".txtar") else {
+            continue;
+        };
+        if parts[i] != "testdata"
+            || name.starts_with(['.', '_'])
+            || !archive::valid_corpus_dir(parts[i + 1])
+            || !data.ends_with('\n')
+        {
+            continue;
+        }
+        let mut dir = vec!["."];
+        dir.extend(&parts[..i]);
+        let (c, corpus) = (fs::join(&dir), parts[i + 1]);
+        let d = declared.entry(c.clone()).or_insert_with(|| {
+            registry::read_declared(&osfs::dir_fs(&g.dir), &dir_at(&c), false).ok()
+        });
+        let Some(d) = d.as_ref().filter(|d| !d.regs.is_empty()) else {
+            continue;
+        };
+        let a = archive::parse(data.as_bytes());
+        let mut hand = Archive {
+            comment: a.comment.clone(),
+            sections: Vec::new(),
+        };
+        for sec in &a.sections {
+            let m = match archive::parse_member(&sec.name) {
+                Ok(m) if !m.hand_written() => m,
+                _ => {
+                    hand.sections.push(sec.clone());
+                    continue;
+                }
+            };
+            let w = writer_of(d, corpus, &m);
+            moved.insert(
+                format!(
+                    "{}/{corpus}/{name}/{}",
+                    registry::dir_of(&w.lang, &w.dir),
+                    m.harness_path()
+                ),
+                String::from_utf8(sec.data.clone()).expect("a section of UTF-8"),
+            );
+        }
+        if hand.sections.len() < a.sections.len() {
+            remove_harnessed(g, corpus, name);
+        }
+        moved.insert(
+            p.clone(),
+            String::from_utf8(hand.format()).expect("an archive of UTF-8"),
+        );
+    }
+    g.write(&moved);
+}
+
+/// Removes the directory of the archive of the given name in the corpus
+/// from every harness directory in the repository. Go: removeHarnessed.
+pub(crate) fn remove_harnessed(g: &Repo, corpus: &str, name: &str) {
+    let regs = fs::join(&[g.dir.as_str(), root::REGISTRIES]);
+    let Ok(langs) = osfs::read_dir(&regs) else {
+        return;
+    };
+    for l in &langs {
+        let Ok(harnesses) = osfs::read_dir(&fs::join(&[regs.as_str(), l.name()])) else {
+            continue;
+        };
+        for h in &harnesses {
+            let d = fs::join(&[regs.as_str(), l.name(), h.name(), corpus, name]);
+            if osfs::lstat(&d).is_ok() {
+                osfs::remove_all(&d).unwrap_or_else(|err| panic!("{err}"));
+            }
+        }
+    }
+}
+
+/// Removes the archive at `p`, a slash path from the top, and its directory
+/// in every harness directory, as removing the archive and running the
+/// updates leaves the tree. Go: removeArchive.
+pub(crate) fn remove_archive(g: &Repo, p: &str) {
+    g.remove(&[p]);
+    let name = fs::base(p);
+    remove_harnessed(
+        g,
+        fs::base(&fs::dir(p)),
+        name.strip_suffix(".txtar").unwrap_or(name),
+    );
+}
+
+/// The path, from the top of `g`, of the file of the member, as the
+/// archive's grammar names it, of the archive at `p`, a slash path from the
+/// top: in the harness directory of the package whose update writes it, as
+/// [`write`] puts it. Go: harnessFile.
+pub(crate) fn harness_file(g: &Repo, p: &str, member: &str) -> String {
+    let m = archive::parse_member(member).unwrap_or_else(|err| panic!("{err}"));
+    let parts: Vec<&str> = p.split('/').collect();
+    let (corpus, file) = (parts[parts.len() - 2], parts[parts.len() - 1]);
+    let name = file.strip_suffix(".txtar").unwrap_or(file);
+    let mut dir = vec!["."];
+    dir.extend(&parts[..parts.len() - 3]);
+    let d = registry::read_declared(&osfs::dir_fs(&g.dir), &dir_at(&fs::join(&dir)), false)
+        .unwrap_or_else(|err| panic!("{err:?}"));
+    let w = writer_of(&d, corpus, &m);
+    format!(
+        "{}/{corpus}/{name}/{}",
+        registry::dir_of(&w.lang, &w.dir),
+        m.harness_path()
+    )
+}
+
+/// The registry, of `d`, of the package whose update writes the file of the
+/// member `m` of an archive of the corpus, as [`write`] says. Go: writerOf.
+pub(crate) fn writer_of(d: &registry::Declared, corpus: &str, m: &Member) -> registry::Reg {
+    let (input, top) = (m.input(), m.top());
+    let mut lang = m.test().lang();
+    if input.kind() == Some(InputKind::Perturbation) && [IN, DELETE, DECLINED].contains(&top) {
+        lang = input.lang();
+        if let Some(cp) = d
+            .corpus(corpus)
+            .and_then(|c| c.perturbations.iter().find(|cp| cp.id == *input))
+        {
+            return cp.owner.clone();
+        }
+    } else if let Some(owner) = d.test(m.test()).and_then(|t| t.owner.as_ref()) {
+        return owner.clone();
+    }
+    d.regs
+        .iter()
+        .find(|g| g.lang == lang)
+        .cloned()
+        .unwrap_or_else(|| panic!("no {lang} registry for the harness directory of {m}"))
 }
 
 /// The workspace manifest every fixture's root holds. Go: the go.mod of
@@ -114,27 +268,30 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
 /// `files`, those of a workspace whose corpus root is its root and the top
 /// of its repository, as they are with the workspace in `dir`, a slash path
 /// from the top, below a workspace at the top: each file under `dir`, and
-/// each registry at the top, named by its package's path from there,
-/// recording its corpus root's. Go: under.
+/// each harness directory's at the top, named by its package's path from
+/// there, its registry recording its corpus root's. Go: under.
 pub(crate) fn under(dir: &str, files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
     let prefix = format!("{}/", root::REGISTRIES);
     for (p, data) in files {
-        let found = p.strip_prefix(&prefix).and_then(|rest| {
-            let (l, file) = rest.split_once('/')?;
-            Some((l, package_of_file(file)?))
-        });
-        let Some((l, pkg)) = found else {
+        let parts: Vec<&str> = p
+            .strip_prefix(&prefix)
+            .map_or(Vec::new(), |rest| rest.splitn(3, '/').collect());
+        let [l, harness, rest] = parts[..] else {
             out.insert(format!("{dir}/{p}"), data.clone());
             continue;
         };
+        let pkg = package_of_harness_dir(harness)
+            .unwrap_or_else(|| panic!("{p} is in no package's harness directory"));
+        let moved = registry::dir_of(l, &dir_at(&fs::join(&[dir, pkg.dir()])));
+        if rest != root::REGISTRY_FILE {
+            out.insert(format!("{moved}/{rest}"), data.clone());
+            continue;
+        }
         let mut g = registry::parse(data.as_bytes())
             .unwrap_or_else(|err| panic!("the registry {p}: {err}"));
         g.corpus_root = dir_at(&fs::join(&[dir, g.corpus_root.dir()]));
-        out.insert(
-            registry::path_of(l, &dir_at(&fs::join(&[dir, pkg.dir()]))),
-            marshal(&g),
-        );
+        out.insert(format!("{moved}/{rest}"), marshal(&g));
     }
     out
 }
@@ -580,8 +737,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "acfc829d475b")
-            .replace(&c[1][..12], "9ebb9f88918d"),
+        &md.replace(&c[0][..12], "213fd2380bf2")
+            .replace(&c[1][..12], "4c3e91738cee"),
     );
 }
 

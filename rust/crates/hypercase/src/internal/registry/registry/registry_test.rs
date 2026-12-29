@@ -12,11 +12,11 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Output, OutsideError, PARSE_CHECKS, Path,
-    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Reg, Registry, RootError,
-    SetFailure, Suite, TempError, Type, TypeName, Update, has_test_file, one_match, parse, peek,
-    read_roots, read_set, variant_flaws,
+    Check, Converter, CrossCheck, FORMAT, FlatError, FormatError, Hypothesis, INPUTS_ALL,
+    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, NoRegistryError, Output,
+    OutsideError, PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT,
+    Refusal, Reg, Registry, RootError, SetFailure, Suite, TempError, Type, TypeName, Update,
+    has_test_file, one_match, parse, peek, read_roots, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registry::{rewrite, run_updates, updates};
@@ -1004,7 +1004,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "0bfac0d292627fcfeb94e994fc1c0d7216541e14636e53f2a98bcaa779f0381c";
+const KEYS_SUM: &str = "394ee01a18cbe599c1f0ed7eb98a20f548f4f7372e777b233befa64974731342";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -1387,9 +1387,9 @@ const GO_TESTS: &[&str] = &["[^._]*_test.go"];
 /// testdata/hypercase/ that name it, read whole, in their harnesses'
 /// order, and by language for one harness: every language's, in a
 /// directory named by the language, a language neither port writes among
-/// them, each in a file named by its package's path from the repository's
-/// top, one of whose test file patterns matches a test file in the
-/// package's directory, the top's own package and one beside the corpus
+/// them, each the registry.json of a harness directory named by its
+/// package's path from the repository's top, one of whose test file
+/// patterns matches a test file in the package's directory, the top's own package and one beside the corpus
 /// root among them. The set's roots are the corpus roots every registry
 /// names, each once. read_set walks no tree: a file elsewhere, in a corpus
 /// root's testdata/hypercase/ or a nested repository's, isn't read. A temp
@@ -1403,24 +1403,36 @@ fn test_read_set() {
     let test: &[u8] = b"package x\n";
     let fsys = view(&[
         ("c/x_test.go", test),
-        ("testdata/hypercase/go/c.json", &at("c", GO_TESTS)),
+        ("testdata/hypercase/go/c/registry.json", &at("c", GO_TESTS)),
         ("c/a/x_test.go", test),
-        ("testdata/hypercase/go/c~a.json", &at("c", GO_TESTS)),
+        (
+            "testdata/hypercase/go/c~a/registry.json",
+            &at("c", GO_TESTS),
+        ),
         ("c/a/b/x_test.go", test),
-        ("testdata/hypercase/go/c~a~b.json", &at("c", GO_TESTS)),
+        (
+            "testdata/hypercase/go/c~a~b/registry.json",
+            &at("c", GO_TESTS),
+        ),
         ("c/a/tests/t/main.rs", test),
-        ("testdata/hypercase/rust/c~a.json", &at("c", rust_tests)),
+        (
+            "testdata/hypercase/rust/c~a/registry.json",
+            &at("c", rust_tests),
+        ),
         ("c/py/test_x.py", test),
-        ("testdata/hypercase/py/c~py.json", &at("c", &["test_*.py"])),
+        (
+            "testdata/hypercase/py/c~py/registry.json",
+            &at("c", &["test_*.py"]),
+        ),
         ("go/x_test.go", test),
-        ("testdata/hypercase/go/go.json", &at("c", GO_TESTS)),
+        ("testdata/hypercase/go/go/registry.json", &at("c", GO_TESTS)),
         ("x_test.go", test),
-        ("testdata/hypercase/go/..json", &at("c", GO_TESTS)),
+        ("testdata/hypercase/go/~/registry.json", &at("c", GO_TESTS)),
         ("d/x_test.go", test),
-        ("testdata/hypercase/go/d.json", &at("d", GO_TESTS)),
+        ("testdata/hypercase/go/d/registry.json", &at("d", GO_TESTS)),
         ("testdata/hypercase/go/.hypercase-tmp-1", b"{"),
-        ("c/testdata/hypercase/go/..json", b"not json\n"),
-        ("n/testdata/hypercase/go/..json", b"not json\n"),
+        ("c/testdata/hypercase/go/~/registry.json", b"not json\n"),
+        ("n/testdata/hypercase/go/~/registry.json", b"not json\n"),
         ("testdata/hypercase.json", b"not json\n"),
     ]);
     let s = read_set(&fsys, &dir_at("c"), true).unwrap_or_else(|f| panic!("{f:?}"));
@@ -1436,13 +1448,13 @@ fn test_read_set() {
         );
     }
     let want = [
-        "go . testdata/hypercase/go/c.json",
-        "go .. testdata/hypercase/go/..json",
-        "go ../go testdata/hypercase/go/go.json",
-        "go a testdata/hypercase/go/c~a.json",
-        "rust a testdata/hypercase/rust/c~a.json",
-        "go a/b testdata/hypercase/go/c~a~b.json",
-        "py py testdata/hypercase/py/c~py.json",
+        "go . testdata/hypercase/go/c/registry.json",
+        "go .. testdata/hypercase/go/~/registry.json",
+        "go ../go testdata/hypercase/go/go/registry.json",
+        "go a testdata/hypercase/go/c~a/registry.json",
+        "rust a testdata/hypercase/rust/c~a/registry.json",
+        "go a/b testdata/hypercase/go/c~a~b/registry.json",
+        "py py testdata/hypercase/py/c~py/registry.json",
     ];
     assert!(
         got == want,
@@ -1485,39 +1497,60 @@ fn test_read_set() {
         outside.as_bytes() != dot,
         "the registry records no corpus root to edit"
     );
+    let old = String::from_utf8(dot.clone())
+        .expect("a registry is UTF-8")
+        .replacen(&format!(r#""format": {FORMAT}"#), r#""format": 22"#, 1);
+    assert!(
+        old.as_bytes() != dot,
+        "the registry records no format to edit"
+    );
     // On disk, as a view has no symbolic link.
+    let i_temp = format!(
+        "testdata/hypercase/go/i/{}registry.json-123",
+        crate::internal::tempwrite::PREFIX
+    );
     let dir = disk(
         &[
             ("x_test.go", test),
-            ("testdata/hypercase/go/..json", &dot),
+            ("testdata/hypercase/go/~/registry.json", &dot),
             ("testdata/hypercase/notes.txt", test),
             ("testdata/hypercase/Go/..json", &dot),
             ("testdata/hypercase/go/x.txt", test),
-            ("testdata/hypercase/go/a~~b.json", &dot),
-            ("testdata/hypercase/go/...json", &dot),
-            ("testdata/hypercase/go/d.json/x", test),
-            ("testdata/hypercase/go/n.json", b"not json\n"),
+            ("testdata/hypercase/go/a~~b/registry.json", &dot),
+            ("testdata/hypercase/go/x~/registry.json", &dot),
+            ("testdata/hypercase/go/h/checks/x.txt", test),
+            // A write of i's registry, its first, was cut short.
+            (&i_temp, test),
+            ("testdata/hypercase/go/old.json", old.as_bytes()),
+            ("testdata/hypercase/go/d/registry.json/x", test),
+            ("testdata/hypercase/go/n/registry.json", b"not json\n"),
             (
-                "testdata/hypercase/go/f.json",
+                "testdata/hypercase/go/f/registry.json",
                 br#"{"format": 1, "corpusRoot": "."}"#,
             ),
             ("o/x_test.go", test),
-            ("testdata/hypercase/go/o.json", outside.as_bytes()),
-            ("testdata/hypercase/go/s.json", &dot),
+            ("testdata/hypercase/go/o/registry.json", outside.as_bytes()),
+            ("testdata/hypercase/go/s/registry.json", &dot),
             ("t", test),
-            ("testdata/hypercase/go/t.json", &dot),
+            ("testdata/hypercase/go/t/registry.json", &dot),
             // Rust's test file is a directory, which matches no pattern.
             ("r/tests/a.rs/x", test),
-            ("testdata/hypercase/rust/r.json", &at(".", rust_tests)),
+            (
+                "testdata/hypercase/rust/r/registry.json",
+                &at(".", rust_tests),
+            ),
             ("e/x_test.go", test),
-            ("testdata/hypercase/go/e.json", &parse_refuses),
-            ("testdata/hypercase/go/..~..~x.json", &dot),
+            ("testdata/hypercase/go/e/registry.json", &parse_refuses),
+            ("testdata/hypercase/go/..~..~x/registry.json", &dot),
             // The registry of another corpus root fails the reader of this
             // one.
             ("g/x_test.go", test),
-            ("testdata/hypercase/go/g.json", &at("g", &["x"])),
+            ("testdata/hypercase/go/g/registry.json", &at("g", &["x"])),
         ],
-        &[("testdata/hypercase/go/l.json", "..json")],
+        &[
+            ("testdata/hypercase/go/k", "~"),
+            ("testdata/hypercase/go/l/registry.json", "..json"),
+        ],
     );
     let errs = match read_set(&osfs::dir_fs(dir.path()), &top_dir(), false) {
         Err(SetFailure::Refused(errs)) => errs,
@@ -1529,14 +1562,23 @@ fn test_read_set() {
     fn is(why: &Refusal, want: &str) -> bool {
         why.to_string() == want
     }
-    fn not_file(why: &Refusal) -> bool {
+    fn not_dir(why: &Refusal) -> bool {
         is(
             why,
-            "it is no registry's file: a registry is a regular file, named by its package's path from the repository's top, each / written ~, then .json",
+            "it is no harness directory: a package's harness directory is a directory, named by its package's path from the repository's top, each / written ~, or ~ for the package at the top",
+        )
+    }
+    fn not_file(why: &Refusal) -> bool {
+        is(why, "it is no registry: a registry is a regular file")
+    }
+    fn flat(why: &Refusal) -> bool {
+        is(
+            why,
+            "it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it",
         )
     }
     type Is = fn(&Refusal) -> bool;
-    let want_errs: [(&str, Is, bool); 16] = [
+    let want_errs: [(&str, Is, bool); 20] = [
         (
             "testdata/hypercase/Go",
             |why| {
@@ -1547,33 +1589,51 @@ fn test_read_set() {
             },
             true,
         ),
-        ("testdata/hypercase/go/...json", not_file, true),
-        ("testdata/hypercase/go/..~..~x.json", not_file, true),
-        ("testdata/hypercase/go/a~~b.json", not_file, true),
-        ("testdata/hypercase/go/d.json", not_file, true),
+        ("testdata/hypercase/go/..~..~x", not_dir, true),
+        ("testdata/hypercase/go/a~~b", not_dir, true),
+        ("testdata/hypercase/go/d/registry.json", not_file, true),
         (
-            "testdata/hypercase/go/e.json",
+            "testdata/hypercase/go/e/registry.json",
             |why| why.to_string().contains(BY_HAND[0].want),
             false,
         ),
         (
-            "testdata/hypercase/go/f.json",
+            "testdata/hypercase/go/f/registry.json",
             |why| why.format_error().is_some_and(|fe| fe.format == 1),
             false,
         ),
         (
-            "testdata/hypercase/go/g.json",
+            "testdata/hypercase/go/g/registry.json",
             |why| stale(why, &["x"]),
             false,
         ),
-        ("testdata/hypercase/go/l.json", not_file, true),
         (
-            "testdata/hypercase/go/n.json",
+            "testdata/hypercase/go/h",
+            |why| {
+                matches!(why, Refusal::Unowned(err) if err.find::<NoRegistryError>().is_some())
+                    && is(why, "it has no registry.json, the package's registry")
+            },
+            true,
+        ),
+        (
+            "testdata/hypercase/go/i",
+            |why| {
+                is(
+                    why,
+                    "it has no registry.json, the package's registry, only a temp file a write of it left",
+                )
+            },
+            true,
+        ),
+        ("testdata/hypercase/go/k", not_dir, true),
+        ("testdata/hypercase/go/l/registry.json", not_file, true),
+        (
+            "testdata/hypercase/go/n/registry.json",
             |why| why.to_string().starts_with("it is not a registry: "),
             true,
         ),
         (
-            "testdata/hypercase/go/o.json",
+            "testdata/hypercase/go/o/registry.json",
             |why| {
                 is(
                     why,
@@ -1583,16 +1643,31 @@ fn test_read_set() {
             true,
         ),
         (
-            "testdata/hypercase/go/s.json",
+            "testdata/hypercase/go/old.json",
+            |why| match why {
+                Refusal::Unowned(err) => {
+                    err.find::<FlatError>().is_some()
+                        && err.find::<FormatError>().is_some_and(|fe| fe.format == 22)
+                        && err
+                            .to_string()
+                            .starts_with("it is a registry, of another format: ")
+                }
+                _ => false,
+            },
+            true,
+        ),
+        (
+            "testdata/hypercase/go/s/registry.json",
             |why| stale(why, GO_TESTS),
             false,
         ),
         (
-            "testdata/hypercase/go/t.json",
+            "testdata/hypercase/go/t/registry.json",
             |why| stale(why, GO_TESTS),
             false,
         ),
-        ("testdata/hypercase/go/x.txt", not_file, true),
+        ("testdata/hypercase/go/x.txt", flat, true),
+        ("testdata/hypercase/go/x~", not_dir, true),
         (
             "testdata/hypercase/notes.txt",
             |why| {
@@ -1604,7 +1679,7 @@ fn test_read_set() {
             true,
         ),
         (
-            "testdata/hypercase/rust/r.json",
+            "testdata/hypercase/rust/r/registry.json",
             |why| stale(why, TEST_FILES.rust),
             false,
         ),
@@ -1627,7 +1702,7 @@ fn test_read_set() {
     }
     assert_eq!(
         errs[errs.len() - 1].to_string(),
-        "testdata/hypercase/rust/r.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
+        "testdata/hypercase/rust/r/registry.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
         "the stale registry's refusal"
     );
 
@@ -1637,9 +1712,12 @@ fn test_read_set() {
     // corpus root is read.
     let good = view(&[
         ("c/x_test.go", test),
-        ("testdata/hypercase/go/c.json", &at("c", GO_TESTS)),
+        ("testdata/hypercase/go/c/registry.json", &at("c", GO_TESTS)),
         ("c/a/x_test.go", test),
-        ("testdata/hypercase/go/c~a.json", &at("c", GO_TESTS)),
+        (
+            "testdata/hypercase/go/c~a/registry.json",
+            &at("c", GO_TESTS),
+        ),
     ]);
     for (name, want) in [
         ("testdata", "reading testdata: permission denied"),
@@ -1652,8 +1730,8 @@ fn test_read_set() {
             "reading testdata/hypercase/go: permission denied",
         ),
         (
-            "testdata/hypercase/go/c~a.json",
-            "reading testdata/hypercase/go/c~a.json: permission denied",
+            "testdata/hypercase/go/c~a/registry.json",
+            "reading testdata/hypercase/go/c~a/registry.json: permission denied",
         ),
         ("c/a", "reading c/a: permission denied"),
     ] {
@@ -1712,11 +1790,20 @@ fn test_read_roots() {
         ("b/x_test.go", test.to_vec()),
         ("b/tests/corpus.rs", test.to_vec()),
         ("c/py/test_x.py", test.to_vec()),
-        ("testdata/hypercase/go/b.json", at("b", GO_TESTS)),
-        ("testdata/hypercase/rust/b.json", at("b", rust_tests)),
-        ("testdata/hypercase/go/a~x.json", at("a/x", GO_TESTS)),
-        ("testdata/hypercase/go/..json", at("a", GO_TESTS)),
-        ("testdata/hypercase/py/c~py.json", at(".", &["test_*.py"])),
+        ("testdata/hypercase/go/b/registry.json", at("b", GO_TESTS)),
+        (
+            "testdata/hypercase/rust/b/registry.json",
+            at("b", rust_tests),
+        ),
+        (
+            "testdata/hypercase/go/a~x/registry.json",
+            at("a/x", GO_TESTS),
+        ),
+        ("testdata/hypercase/go/~/registry.json", at("a", GO_TESTS)),
+        (
+            "testdata/hypercase/py/c~py/registry.json",
+            at(".", &["test_*.py"]),
+        ),
     ]);
     let tree = |files: &BTreeMap<&str, Vec<u8>>| {
         View::new(
@@ -1730,15 +1817,18 @@ fn test_read_roots() {
         Ok(roots) if roots == [top_dir(), dir_at("a"), dir_at("a/x"), dir_at("b")] => {}
         got => panic!("read_roots = {got:?}; want ., a, a/x and b"),
     }
-    files.insert("testdata/hypercase/go/n.json", b"not json\n".to_vec());
+    files.insert(
+        "testdata/hypercase/go/n/registry.json",
+        b"not json\n".to_vec(),
+    );
     files.insert("testdata/hypercase/go/.hypercase-tmp-1", b"{".to_vec());
     files.remove("a/x/x_test.go");
     // serde's words for JSON it can't parse are its own, where Go's are
     // encoding/json's.
     let want = [
         "testdata/hypercase/go/.hypercase-tmp-1: it is a temp file left by a write that was cut short",
-        "testdata/hypercase/go/a~x.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
-        "testdata/hypercase/go/n.json: it is not a registry: ",
+        "testdata/hypercase/go/a~x/registry.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers",
+        "testdata/hypercase/go/n/registry.json: it is not a registry: ",
     ];
     match read_roots(&tree(&files)) {
         Err(SetFailure::Refused(errs))
@@ -1778,27 +1868,27 @@ fn test_read_set_links() {
         (
             "a link out of the repository",
             vec![
-                ("w/testdata/hypercase/go/c.json", &c_reg),
+                ("w/testdata/hypercase/go/c/registry.json", &c_reg),
                 ("shared/x_test.go", test),
             ],
             &[("w/c/x_test.go", "../../shared/x_test.go")],
-            "testdata/hypercase/go/c.json",
+            "testdata/hypercase/go/c/registry.json",
         ),
         (
             "a link out of the repository, from a package below the corpus root",
             vec![
-                ("w/testdata/hypercase/go/c~a.json", &c_reg),
+                ("w/testdata/hypercase/go/c~a/registry.json", &c_reg),
                 ("shared/x_test.go", test),
             ],
             &[("w/c/a/x_test.go", "../../../shared/x_test.go")],
-            "testdata/hypercase/go/c~a.json",
+            "testdata/hypercase/go/c~a/registry.json",
         ),
         (
             "a link out of the corpus root, into another package's directory",
             vec![
-                ("w/testdata/hypercase/go/c.json", &c_reg),
+                ("w/testdata/hypercase/go/c/registry.json", &c_reg),
                 ("w/g/x_test.go", test),
-                ("w/testdata/hypercase/go/g.json", &c_reg),
+                ("w/testdata/hypercase/go/g/registry.json", &c_reg),
             ],
             &[("w/c/x_test.go", "../g/x_test.go")],
             "",
@@ -1807,7 +1897,7 @@ fn test_read_set_links() {
             "a link within the corpus root",
             vec![
                 ("w/c/shared/x_test.go", test),
-                ("w/testdata/hypercase/go/c.json", &c_reg),
+                ("w/testdata/hypercase/go/c/registry.json", &c_reg),
             ],
             &[("w/c/x_test.go", "shared/x_test.go")],
             "",
@@ -1847,10 +1937,13 @@ fn test_read_set_package_links() {
         &[
             ("c/real/x_test.go", "package x\n".to_owned()),
             ("c/real/sub/x_test.go", "package x\n".to_owned()),
-            ("testdata/hypercase/go/c~real.json", reg.clone()),
-            ("testdata/hypercase/go/c~link.json", reg.clone()),
-            ("testdata/hypercase/go/c~link~sub.json", reg.clone()),
-            ("testdata/hypercase/go/g.json", reg),
+            ("testdata/hypercase/go/c~real/registry.json", reg.clone()),
+            ("testdata/hypercase/go/c~link/registry.json", reg.clone()),
+            (
+                "testdata/hypercase/go/c~link~sub/registry.json",
+                reg.clone(),
+            ),
+            ("testdata/hypercase/go/g/registry.json", reg),
         ]
         .into_iter()
         .map(|(p, data)| (p.to_owned(), data))
@@ -1869,13 +1962,13 @@ fn test_read_set_package_links() {
     let why = ", and a revision's tree has no files under a link, so only a reader of the files on disk would find the package's test files";
     let want = [
         format!(
-            "testdata/hypercase/go/c~link.json: its package's path, c/link, goes through the symbolic link c/link{why}"
+            "testdata/hypercase/go/c~link/registry.json: its package's path, c/link, goes through the symbolic link c/link{why}"
         ),
         format!(
-            "testdata/hypercase/go/c~link~sub.json: its package's path, c/link/sub, goes through the symbolic link c/link{why}"
+            "testdata/hypercase/go/c~link~sub/registry.json: its package's path, c/link/sub, goes through the symbolic link c/link{why}"
         ),
         format!(
-            "testdata/hypercase/go/g.json: its package's path, g, goes through the symbolic link g{why}"
+            "testdata/hypercase/go/g/registry.json: its package's path, g, goes through the symbolic link g{why}"
         ),
     ];
     let trees: [(&str, &dyn Fs); 3] = [
@@ -1923,10 +2016,10 @@ fn test_read_set_nested_repository() {
             ("x_test.go", "package x\n".to_owned()),
             ("sub/x_test.go", "package x\n".to_owned()),
             ("sub/pkg/x_test.go", "package x\n".to_owned()),
-            ("testdata/hypercase/go/..json", reg.clone()),
-            ("testdata/hypercase/go/sub.json", reg.clone()),
-            ("testdata/hypercase/go/sub~pkg.json", reg.clone()),
-            ("testdata/hypercase/go/sub~link.json", reg),
+            ("testdata/hypercase/go/~/registry.json", reg.clone()),
+            ("testdata/hypercase/go/sub/registry.json", reg.clone()),
+            ("testdata/hypercase/go/sub~pkg/registry.json", reg.clone()),
+            ("testdata/hypercase/go/sub~link/registry.json", reg),
         ]
         .into_iter()
         .map(|(p, data)| (p.to_owned(), data))
@@ -1953,9 +2046,13 @@ fn test_read_set_nested_repository() {
     let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
     let why = ", is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files";
     let want = [
-        format!("testdata/hypercase/go/sub.json: its package's directory, sub{why}"),
-        format!("testdata/hypercase/go/sub~link.json: its package's directory, sub/link{why}"),
-        format!("testdata/hypercase/go/sub~pkg.json: its package's directory, sub/pkg{why}"),
+        format!("testdata/hypercase/go/sub/registry.json: its package's directory, sub{why}"),
+        format!(
+            "testdata/hypercase/go/sub~link/registry.json: its package's directory, sub/link{why}"
+        ),
+        format!(
+            "testdata/hypercase/go/sub~pkg/registry.json: its package's directory, sub/pkg{why}"
+        ),
     ];
     let trees: [(&str, &dyn Fs); 3] = [
         ("on disk", &osfs::dir_fs(&g.dir)),
@@ -2007,10 +2104,10 @@ fn test_read_set_corpus_roots() {
             ("s/x_test.go", "package x\n".to_owned()),
             ("real/testdata/sheet/x.txtar", "An input.\n".to_owned()),
             ("sub/corp/testdata/sheet/x.txtar", "An input.\n".to_owned()),
-            ("testdata/hypercase/go/p.json", reg("real")),
-            ("testdata/hypercase/go/q.json", reg("link")),
-            ("testdata/hypercase/go/r.json", reg("sub/corp")),
-            ("testdata/hypercase/go/s.json", reg("gone")),
+            ("testdata/hypercase/go/p/registry.json", reg("real")),
+            ("testdata/hypercase/go/q/registry.json", reg("link")),
+            ("testdata/hypercase/go/r/registry.json", reg("sub/corp")),
+            ("testdata/hypercase/go/s/registry.json", reg("gone")),
         ]
         .into_iter()
         .map(|(p, data)| (p.to_owned(), data))
@@ -2036,8 +2133,8 @@ fn test_read_set_corpus_roots() {
         gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
     let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
     let want = [
-        "testdata/hypercase/go/q.json: its corpus root's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs",
-        "testdata/hypercase/go/r.json: its corpus root, sub/corp, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files",
+        "testdata/hypercase/go/q/registry.json: its corpus root's path, link, goes through the symbolic link link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the corpus root's inputs",
+        "testdata/hypercase/go/r/registry.json: its corpus root, sub/corp, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files",
     ];
     let trees: [(&str, &dyn Fs); 3] = [
         ("on disk", &osfs::dir_fs(&g.dir)),
@@ -2078,7 +2175,7 @@ fn test_read_set_finder_files() {
     let dir = disk(
         &[
             ("x_test.go", b"package x\n"),
-            ("testdata/hypercase/go/..json", &at(".", GO_TESTS)),
+            ("testdata/hypercase/go/~/registry.json", &at(".", GO_TESTS)),
             ("testdata/hypercase/.DS_Store", b""),
             ("testdata/hypercase/go/.DS_Store", b""),
         ],
@@ -2086,7 +2183,7 @@ fn test_read_set_finder_files() {
     );
     let want = [
         "testdata/hypercase/.DS_Store: it is no registry's file: testdata/hypercase has a directory for each language, of its registries",
-        "testdata/hypercase/go/.DS_Store: it is no registry's file: a registry is a regular file, named by its package's path from the repository's top, each / written ~, then .json",
+        "testdata/hypercase/go/.DS_Store: it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it",
     ];
     let trees: [(&str, &dyn Fs); 2] = [
         ("on disk", &osfs::dir_fs(dir.path())),

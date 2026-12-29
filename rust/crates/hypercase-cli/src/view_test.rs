@@ -10,6 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use hypercase::archive::{self, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::brand::ICON_LINK;
@@ -18,18 +20,18 @@ use hypercase::internal::registry::{
     self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
 };
 use hypercase::internal::view::{self, Model, Rev, page};
-use hypercase::internal::{base64, diff, revmap, root};
+use hypercase::internal::{base64, diff, osfs, revmap, root, rootlock};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
-use jenny::fs::OsError;
+use jenny::fs::{OsError, Step};
 use jenny::quote::quote;
 use regex::Regex;
 
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, hypercase, m_sheet, m_update,
-    mapped, module, module_registry, ok, reg_in, reg_path, revisions, temp_dir, type_name,
-    with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, harness_file, hypercase, m_sheet,
+    m_update, mapped, module, module_registry, ok, reg_in, reg_path, revisions, temp_dir,
+    type_name, with_tests, write,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -109,15 +111,16 @@ pub(crate) fn toy() -> Repo {
     }
     found.extend(toy_registries("step11"));
     let g = Repo::new();
-    g.write(&found);
+    write(&g, &found);
     g
 }
 
-/// The registries, in this repository's working tree, of the toy's packages
-/// in `dir` or below it, a slash path from the toy's module root, each as it
-/// is in a repository whose top is the toy's module root: at the path that
-/// names its package from there, recording its corpus root's path from
-/// there. Go: toyRegistries.
+/// The files of the harness directories, in this repository's working
+/// tree, of the toy's packages in `dir` or below it, a slash path from the
+/// toy's module root, each as it is in a repository whose top is the toy's
+/// module root: in the harness directory that names its package from
+/// there, a registry recording its corpus root's path from there. Go:
+/// toyRegistries.
 fn toy_registries(dir: &str) -> BTreeMap<String, String> {
     // `p`, a slash path from this repository's top, from the toy's module
     // root, if it is there or below it.
@@ -128,26 +131,25 @@ fn toy_registries(dir: &str) -> BTreeMap<String, String> {
         p.strip_prefix(&format!("{TOY_AT}/")).map(str::to_owned)
     };
     let mut files = BTreeMap::new();
-    let regs = hc_top().join(root::REGISTRIES);
-    let read_dir = |d: &std::path::Path| -> Vec<std::fs::DirEntry> {
-        let mut entries: Vec<_> = std::fs::read_dir(d)
-            .unwrap_or_else(|err| panic!("{}: {err}", d.display()))
-            .map(|e| e.unwrap_or_else(|err| panic!("{}: {err}", d.display())))
+    let top = hc_top();
+    let top = top.to_str().expect("this repository's path is UTF-8");
+    let regs = jenny::fs::join(&[top, root::REGISTRIES]);
+    let read_dir = |d: &str| -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(d)
+            .unwrap_or_else(|err| panic!("{d}: {err}"))
+            .map(|e| {
+                e.unwrap_or_else(|err| panic!("{d}: {err}"))
+                    .file_name()
+                    .into_string()
+                    .expect("a harness directory's name is UTF-8")
+            })
             .collect();
-        entries.sort_by_key(|e| e.file_name());
-        entries
+        names.sort();
+        names
     };
     for l in read_dir(&regs) {
-        let l = l
-            .file_name()
-            .into_string()
-            .expect("a language's name is UTF-8");
-        for e in read_dir(&regs.join(&l)) {
-            let name = e
-                .file_name()
-                .into_string()
-                .expect("a registry's name is UTF-8");
-            let Some(pkg) = root::package_of_file(&name) else {
+        for name in read_dir(&jenny::fs::join(&[&regs, &l])) {
+            let Some(pkg) = root::package_of_harness_dir(&name) else {
                 continue;
             };
             let Some(rel) = from_toy(pkg.dir()) else {
@@ -156,22 +158,38 @@ fn toy_registries(dir: &str) -> BTreeMap<String, String> {
             if rel != dir && !rel.starts_with(&format!("{dir}/")) {
                 continue;
             }
-            let path = regs.join(&l).join(&name);
-            let data =
-                std::fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
-            let mut g =
-                registry::parse(&data).unwrap_or_else(|err| panic!("the registry {name}: {err}"));
-            let c = from_toy(g.corpus_root.dir()).unwrap_or_else(|| {
-                panic!(
-                    "the registry {name} names the corpus root {}, outside the toy",
-                    g.corpus_root
-                )
-            });
-            g.corpus_root = dir_at(&c);
-            files.insert(
-                registry::path_of(&l, &dir_at(&rel)),
-                String::from_utf8(g.marshal()).expect("a registry is UTF-8"),
-            );
+            let from = jenny::fs::join(&[root::REGISTRIES, &l, &name]);
+            let to = registry::dir_of(&l, &dir_at(&rel));
+            jenny::fs::walk_dir(&osfs::dir_fs(top), &from, &mut |p, d, err| {
+                if let Some(err) = err {
+                    return Err(err);
+                }
+                if d.is_some_and(|d| d.is_dir()) {
+                    return Ok(Step::Continue);
+                }
+                let data = osfs::read_file(&jenny::fs::join(&[top, p]))?;
+                let rest = p.strip_prefix(&format!("{from}/")).unwrap_or(p);
+                if rest != root::REGISTRY_FILE {
+                    let data = String::from_utf8(data).expect("the toy's files are UTF-8");
+                    files.insert(format!("{to}/{rest}"), data);
+                    return Ok(Step::Continue);
+                }
+                let mut g = registry::parse(&data)
+                    .map_err(|err| jenny::Error::new(format!("the registry {p}: {err}")))?;
+                let Some(c) = from_toy(g.corpus_root.dir()) else {
+                    return Err(jenny::Error::new(format!(
+                        "the registry {p} names the corpus root {}, outside the toy",
+                        g.corpus_root
+                    )));
+                };
+                g.corpus_root = dir_at(&c);
+                files.insert(
+                    format!("{to}/{rest}"),
+                    String::from_utf8(g.marshal()).expect("a registry is UTF-8"),
+                );
+                Ok(Step::Continue)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
         }
     }
     assert!(
@@ -303,10 +321,13 @@ fn test_view_page_golden() {
 fn test_view_working_tree() {
     let g = toy();
     g.commit("the toy");
-    g.write(&files(&[(
-        "step11/testdata/sheet/fresh.txtar",
-        "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &files(&[(
+            "step11/testdata/sheet/fresh.txtar",
+            "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
+        )]),
+    );
     let has = |m: &Model| {
         m.corpora
             .iter()
@@ -331,18 +352,21 @@ fn test_view_working_tree() {
 fn test_view_base() {
     let g = toy();
     let commit = g.commit("the toy");
-    g.write(&files(&[(
-        "step11/testdata/sheet/fresh.txtar",
-        "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n",
-    )]));
+    write(
+        &g,
+        &files(&[(
+            "step11/testdata/sheet/fresh.txtar",
+            "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n",
+        )]),
+    );
     // The view compares the revisions only with --base, and its problems
     // say so only then.
-    const COMPARES: &str = ", and doesn't compare its case's product.";
-    let said = |m: &Model| m.problems.iter().any(|p| p.msg.ends_with(COMPARES));
+    const COMPARES: &str = ", and doesn't compare its case's product. ";
+    let said = |m: &Model| m.problems.iter().any(|p| p.msg.contains(COMPARES));
     let m = model(&g, "step11", &[]);
     assert!(
         m.changes.is_none() && !said(&m),
-        "without --base, the model has changes {:?}, or a problem ends {COMPARES:?}: {:?}",
+        "without --base, the model has changes {:?}, or a problem says {COMPARES:?}: {:?}",
         m.changes,
         m.problems
     );
@@ -352,7 +376,7 @@ fn test_view_base() {
     };
     assert!(
         said(&m),
-        "with --base, no problem ends {COMPARES:?}: {:?}",
+        "with --base, no problem says {COMPARES:?}: {:?}",
         m.problems
     );
     let want = Rev {
@@ -463,14 +487,15 @@ fn test_view_output_under_via() {
             "A fresh sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/via/notes.txt --\n{v}\n-- out/calc/go/via/calc/x --\n{v}\n"
         )
     };
-    g.write(&files(&[(FRESH, &arc("a"))]));
+    write(&g, &files(&[(FRESH, &arc("a"))]));
     g.commit("fresh");
-    let prices = toy_file(PRICES).replacen(
-        "-- via/import/go/sheet/A1 --\n4\n",
-        "-- via/import/go/sheet/A1 --\n5\n",
-        1,
+    let a1 = harness_file(&g, PRICES, "via/import/go/sheet/A1");
+    let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &a1]));
+    assert!(
+        data.as_deref().is_ok_and(|d| d == "4\n"),
+        "prices × import's product has no A1 of 4: {data:?}"
     );
-    g.write(&files(&[(FRESH, &arc("b")), (PRICES, &prices)]));
+    write(&g, &files(&[(FRESH, &arc("b")), (&a1, "5\n")]));
     let m = model(&g, "step11", &["--base", "HEAD"]);
     let ch = m
         .changes
@@ -498,7 +523,7 @@ fn test_view_output_under_via() {
         got == want,
         "fresh × calc's changed files, by path, have sections {got:?}, want {want:?}"
     );
-    let want = files(&[("via/import/go/sheet/A1", "via/import/go/sheet/A1")]);
+    let want = files(&[("via/import/sheet/A1", "via/import/go/sheet/A1")]);
     let got = sections(PRICES, &go_test("import"), "csv/prices");
     assert!(
         got == want,
@@ -616,20 +641,23 @@ fn test_view_usage() {
         &["view"],
         &["hypercase view: git rev-parse: fatal: not a git repository"],
     );
-    g.write(&files(&[(
-        &reg_path("step11"),
-        &format!(
-            "{{\"format\": {}, \"corpusRoot\": \"step11\"}}\n",
-            registry::FORMAT + 1
-        ),
-    )]));
+    write(
+        &g,
+        &files(&[(
+            &reg_path("step11"),
+            &format!(
+                "{{\"format\": {}, \"corpusRoot\": \"step11\"}}\n",
+                registry::FORMAT + 1
+            ),
+        )]),
+    );
     fails(
         &g,
         "step11",
         1,
         &["view"],
         &[&format!(
-            "hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
+            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
             registry::FORMAT + 1,
             registry::FORMAT,
             WORKSPACE.rust,
@@ -650,16 +678,19 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format {}, and this hypercase reads format {}.\n",
+            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format {}, and this hypercase reads format {}.\n",
             registry::FORMAT - 1,
             registry::FORMAT
         )],
     );
     let bad = Repo::new();
-    bad.write(&module(&[(
-        "bad",
-        "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n",
-    )]));
+    write(
+        &bad,
+        &module(&[(
+            "bad",
+            "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n",
+        )]),
+    );
     fails(
         &bad,
         "",
@@ -733,17 +764,90 @@ fn test_view_corpus_dir_refused() {
         }
         with_tests(&mut tree, ".");
         let g = Repo::new();
-        g.write(&tree);
+        write(&g, &tree);
         fails(
             &g,
             "",
             1,
             &["view"],
             &[&format!(
-                "hypercase view: testdata/hypercase/go/..json at the working tree can't be read: {want}"
+                "hypercase view: testdata/hypercase/go/~/registry.json at the working tree can't be read: {want}"
             )],
         );
     }
+}
+
+/// Go: TestViewLock. The view of the working tree, and find, which reads
+/// it as the view does, read each archive's files in the harness
+/// directories under the corpus root's lock, shared, so each waits while an
+/// update, which takes it exclusively, writes them: while the test has the
+/// lock exclusively, each is still running a second later, and finishes
+/// once the test releases it. A view of a commit, whose files no update
+/// writes, takes no lock, and finishes while the test has it.
+#[test]
+fn test_view_lock() {
+    let g = Repo::new();
+    write(
+        &g,
+        &module(&[(
+            "x",
+            "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
+        )]),
+    );
+    g.commit("x");
+    let lock = root::lock_in(&g.dir);
+    // Runs hypercase with args on a thread of its own while the test has
+    // the lock exclusively, and returns its result if it ends within
+    // `wait`, or else its result once the test has released the lock.
+    let under_lock = |args: &[&str], wait: Duration| {
+        let taken = rootlock::exclusive(&lock).unwrap_or_else(|err| panic!("{err}"));
+        std::thread::scope(|s| {
+            let (done, finished) = mpsc::channel();
+            let g = &g;
+            s.spawn(move || {
+                let _ = done.send(hypercase(g, "", args));
+            });
+            let early = finished.recv_timeout(wait).ok();
+            drop(taken);
+            let late = match early {
+                None => finished.recv().ok(),
+                Some(_) => None,
+            };
+            (early, late)
+        })
+    };
+    for args in [&["view", "--json"][..], &["find", "sheet/x"]] {
+        let (early, late) = under_lock(args, Duration::from_secs(1));
+        if let Some(r) = early {
+            panic!(
+                "hypercase {} ran to its end while the test had the lock exclusively: exit {}\n{}",
+                args.join(" "),
+                r.code,
+                r.stderr
+            );
+        }
+        let r = late.expect("the command's result");
+        assert!(
+            r.code == 0,
+            "hypercase {} failed once the test released the lock: exit {}\n{}",
+            args.join(" "),
+            r.code,
+            r.stderr
+        );
+    }
+    let (early, _) = under_lock(
+        &["view", "--json", "--rev", "HEAD"],
+        Duration::from_secs(60),
+    );
+    let Some(r) = early else {
+        panic!("hypercase view --rev HEAD waited a minute for the lock the test has");
+    };
+    assert!(
+        r.code == 0,
+        "hypercase view --rev HEAD failed: exit {}\n{}",
+        r.code,
+        r.stderr
+    );
 }
 
 /// Go: TestViewDeterministic. One revision gives the same model and the
@@ -797,9 +901,9 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 }
 
 /// A repository whose corpus has what the registries don't account for,
-/// and what the model must have as it is: a test no registry claims; a gap
-/// naming a test none has; a section no input or case has; a section that
-/// isn't UTF-8; text that would end a script element, or open an HTML
+/// and what the model must have as it is: a case's files of a test no
+/// registry declares, in a harness directory; a gap naming a test none has;
+/// a section no input or case has; a section that isn't UTF-8; text that would end a script element, or open an HTML
 /// comment, if it weren't escaped; cases whose outcomes contradict what
 /// their cases state, both ways, and one a gap marks; an inputs file's
 /// range past its section's end; a case with no outcome file, and one its
@@ -838,7 +942,7 @@ fn odd_module() -> Repo {
     let mut found = module(&[
         (
             "ghost",
-            "An input with a test nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
+            "An input with a test nobody declares.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
         ),
         (
             "gaps",
@@ -884,11 +988,11 @@ fn odd_module() -> Repo {
         ),
     ]);
     found.insert(reg_path("."), reg_in(".", &reg));
-    let binary = found
-        .remove("testdata/sheet/binary.txtar")
-        .expect("module writes binary");
     let g = Repo::new();
-    g.write(&found);
+    write(&g, &found);
+    // binary's archive, as write leaves it, with the stand-in.
+    let binary = std::fs::read_to_string(format!("{}/testdata/sheet/binary.txtar", g.dir))
+        .unwrap_or_else(|err| panic!("{err}"));
     let (before, after) = binary.split_once(NOT_UTF8).expect("binary's stand-in");
     write_bytes(
         &g,
@@ -916,8 +1020,9 @@ fn problem_lines(m: &Model) -> Vec<String> {
 /// not the raw input view calc consumes. On the cycle of converters, a
 /// type's depth is what the walk from each type in turn, by ID, gives it.
 /// The run fails a case whose test's verdict says failed, but where a gap
-/// marks it, under a test no registry declares as under any other. A
-/// section that isn't UTF-8 is its bytes' base64, and those the loader
+/// marks it. A file of a test no registry declares is one no update
+/// writes, so the view leaves it out, and the test has no case. A section
+/// that isn't UTF-8 is its bytes' base64, and those the loader
 /// leaves out are dropped: one it can't place, a case's with no outcome
 /// file, and the inputs file of a case that didn't run. A range past its
 /// section's end says why it shows no lines. A problem says it is the
@@ -950,7 +1055,6 @@ fn test_view_odd() {
         }
     }
     let want = BTreeSet::from([
-        format!("sheet/ghost {}", go_test("ghost")),
         format!("sheet/loop-taken {}", go_test("calc")),
         format!("sheet/refused {}", go_test("calc")),
     ]);
@@ -1017,8 +1121,9 @@ fn test_view_odd() {
         "the problems",
         &problem_lines(&m).join("\n"),
         &[
+            "testdata/hypercase/go/~/sheet/ghost/out/ghost/outcome: no update writes the file, by what the registries say, so the view leaves it out.",
             "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
-            "testdata/sheet/past-end.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.",
+            "testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.",
         ],
     );
 }
@@ -1067,7 +1172,7 @@ fn test_view_one_type_two_corpora() {
         mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n"),
     );
     let g = Repo::new();
-    g.write(&found);
+    write(&g, &found);
     let m = model(&g, "", &[]);
     let types: Vec<String> = m
         .types
@@ -1109,7 +1214,7 @@ fn test_view_flaw_two_languages() {
         reg_in(".", &other),
     );
     let g = Repo::new();
-    g.write(&files);
+    write(&g, &files);
     let m = model(&g, "", &[]);
     assert!(
         m.flaws.len() == 1 && m.flaws[0].name == "circular" && m.flaws[0].packages == ["."],
@@ -1525,16 +1630,19 @@ fn test_check_elements_tag_unended() {
 #[test]
 fn test_view_checks() {
     let g = Repo::new();
-    g.write(&findings_module(
-        &[
-            check("codes", "Counts codes."),
-            check("loops", "Counts loops."),
-        ],
-        &[
-            ("codes".to_owned(), "X1\nX2\n".to_owned()),
-            ("loops".to_owned(), "X2\nX1\n".to_owned()),
-        ],
-    ));
+    write(
+        &g,
+        &findings_module(
+            &[
+                check("codes", "Counts codes."),
+                check("loops", "Counts loops."),
+            ],
+            &[
+                ("codes".to_owned(), "X1\nX2\n".to_owned()),
+                ("loops".to_owned(), "X2\nX1\n".to_owned()),
+            ],
+        ),
+    );
     let m = model(&g, "", &[]);
     assert!(
         m.packages.len() == 1,
@@ -1553,7 +1661,7 @@ fn test_view_checks() {
         "the package's checks are {got:?}, want {want:?}"
     );
     let want = view::Problem {
-        r#where: "testdata/checks/loops.txt".to_owned(),
+        r#where: "testdata/hypercase/go/~/checks/loops.txt".to_owned(),
         msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here.".to_owned(),
         ..view::Problem::default()
     };
@@ -1567,17 +1675,23 @@ fn test_view_checks() {
 #[test]
 fn test_view_lock_file() {
     let g = Repo::new();
-    g.write(&module(&[(
-        "loop",
-        "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &module(&[(
+            "loop",
+            "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/go/outcome --\npassed\n",
+        )]),
+    );
     let link = format!("{}/testdata/sheet/.#loop.txtar", g.dir);
     std::os::unix::fs::symlink("someone@host.1234:1700000000", &link)
         .unwrap_or_else(|err| panic!("{link}: {err}"));
-    g.write(&files(&[(
-        "testdata/sheet/._loop.txtar",
-        "Metadata.\n-- out/calc/go/outcome --\nfailed\n",
-    )]));
+    write(
+        &g,
+        &files(&[(
+            "testdata/sheet/._loop.txtar",
+            "Metadata.\n-- out/calc/go/outcome --\nfailed\n",
+        )]),
+    );
     let m = model(&g, "", &[]);
     let paths: Vec<&str> = m.archives.iter().map(|a| a.path.as_str()).collect();
     let want = ["testdata/sheet/loop.txtar"];
@@ -1595,14 +1709,14 @@ fn test_view_lock_file() {
 #[test]
 fn test_view_go_module() {
     let g = Repo::new();
-    g.write(&go_module());
+    write(&g, &go_module());
     let m = model(&g, "", &[]);
     let got: Vec<(&str, &str)> = m
         .packages
         .iter()
         .map(|p| (p.dir.as_str(), p.registry.as_str()))
         .collect();
-    let want = [(".", "testdata/hypercase/go/..json")];
+    let want = [(".", "testdata/hypercase/go/~/registry.json")];
     assert!(
         got == want && m.problems.is_empty(),
         "the view shows the packages {got:?}, with the problems {:?}; want {want:?}, and none",
@@ -1618,11 +1732,12 @@ fn plain_text(t: &view::Text) -> String {
 
 /// Go: TestViewUsedConverter. A converter no registry owns, which two
 /// packages use, each over its own corpus, runs over both, with both
-/// packages' paths, so a case stopped at a converter on one package's path
-/// is stopped as its test predicts. Its users, in their packages' order,
-/// list the rest of its declaration alike. No registry claims the test, as
-/// the loader's problem says, since a converter is claimed by the package
-/// that owns it.
+/// packages' paths, and its users, in their packages' order, list the rest
+/// of its declaration alike. A package runs, writes and judges only the
+/// tests it owns, so no update writes such a converter's cases: it has
+/// none, and the view predicts each end state it could reach with no case
+/// of it, stopped at the converter before it on one package's path among
+/// them.
 #[test]
 fn test_view_used_converter() {
     let sheet2 = type_name("m.Sheet2", "example.com/m.Sheet2");
@@ -1677,7 +1792,7 @@ fn test_view_used_converter() {
     ];
     let mut found = module(&[(
         "one",
-        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n",
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
     found.insert(reg_path("."), reg_in(".", &reg));
     with_tests(&mut found, "b");
@@ -1685,11 +1800,11 @@ fn test_view_used_converter() {
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped(
-            "Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n",
+            "Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n",
         ),
     );
     let g = Repo::new();
-    g.write(&found);
+    write(&g, &found);
     let m = model(&g, "", &[]);
     check_references(&m);
     let c = m
@@ -1730,20 +1845,29 @@ fn test_view_used_converter() {
         got == "Resolves a sheet.",
         "resolve's description is {got:?}, want its users'"
     );
-    holds(
-        "the problems",
-        &problem_lines(&m).join("\n"),
-        &[
-            "testdata/sheet/: the directory holds 1 case of the test resolve/go, and no go registry claims a test named resolve over it.",
-        ],
+    assert!(
+        m.problems.is_empty(),
+        "the problems are {:?}, want none",
+        m.problems
     );
+    for corpus in &m.corpora {
+        for row in &corpus.rows {
+            for kase in &row.cases {
+                assert!(
+                    !(kase.test == go_test("resolve") && kase.present),
+                    "{} has a case of resolve, which no update writes: {kase:?}",
+                    row.input
+                );
+            }
+        }
+    }
     let stopped = c
         .end_states
         .iter()
         .find(|es| es.state == "stopped" && es.converter == go_test("convert"));
     assert!(
-        stopped.is_some_and(|es| es.basis == view::POSSIBLE && es.cases == 1),
-        "resolve's end states are {:?}, want stopped convert possible, with one case",
+        stopped.is_some_and(|es| es.basis == view::POSSIBLE && es.cases == 0),
+        "resolve's end states are {:?}, want stopped convert possible, with no case",
         c.end_states
     );
 }
@@ -1756,17 +1880,19 @@ fn test_view_used_converter() {
 fn test_view_stray_gap() {
     let g = toy();
     const DIVIDE: &str = "step11/testdata/sheet/divide.txtar";
-    let data = toy_file(DIVIDE);
-    let edited = data.replacen(
-        "-- out/calc/go/inputs --",
-        "-- gaps --\nevalute/go Waits on sheets#7.\n-- out/calc/go/inputs --",
-        1,
-    );
+    let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), DIVIDE]))
+        .unwrap_or_else(|err| panic!("{err}"));
     assert!(
-        edited != data,
-        "divide.txtar has no out/calc/go/inputs section to put the gap before"
+        !data.contains("-- gaps --"),
+        "divide.txtar has gaps already"
     );
-    g.write(&files(&[(DIVIDE, &edited)]));
+    write(
+        &g,
+        &files(&[(
+            DIVIDE,
+            &format!("{data}-- gaps --\nevalute/go Waits on sheets#7.\n"),
+        )]),
+    );
     let m = model(&g, "step11", &[]);
     let evalute = go_test("evalute");
     let found = m.tests.iter().find(|c| c.name == evalute);
@@ -1835,7 +1961,7 @@ fn test_view_unowned_converter_no_corpus() {
         assert!(found, "{p} lists no converter import");
         edits.insert(p, serde_json::to_string(&reg).expect("JSON"));
     }
-    g.write(&edits);
+    write(&g, &edits);
     let m = model(&g, "step11", &[]);
     let found = m.tests.iter().find(|c| c.name == go_test("import"));
     assert!(
@@ -1868,17 +1994,14 @@ fn hypercases_of<'m>(m: &'m Model, archive: &str, test: &str) -> Vec<&'m view::H
 fn test_view_not_run_inputs() {
     let g = toy();
     const OPEN_QUOTE: &str = "step11/testdata/csv/open-quote.txtar";
-    let data = toy_file(OPEN_QUOTE);
-    let edited = data.replacen(
-        "-- out/calc/go/outcome --",
-        "-- out/calc/go/inputs --\n-- out/calc/go/outcome --",
-        1,
-    );
-    assert!(
-        edited != data,
-        "open-quote.txtar has no out/calc/go/outcome section to put an inputs file before"
-    );
-    g.write(&files(&[(OPEN_QUOTE, &edited)]));
+    let outcome = harness_file(&g, OPEN_QUOTE, "out/calc/go/outcome");
+    if let Err(err) = std::fs::metadata(jenny::fs::join(&[g.dir.as_str(), &outcome])) {
+        panic!("open-quote × calc has no outcome file to put an inputs file beside: {err}");
+    }
+    g.write(&files(&[(
+        &harness_file(&g, OPEN_QUOTE, "out/calc/go/inputs"),
+        "",
+    )]));
     let m = model(&g, "step11", &[]);
     let calc = go_test("calc");
     for c in &m.corpora {
@@ -1911,27 +2034,19 @@ fn test_view_not_run_inputs() {
 fn test_view_no_probe_skipped_no_inputs() {
     let g = toy();
     const LOOP: &str = "step11/testdata/csv/loop.txtar";
-    let data = toy_file(LOOP);
-    let edited = data.replacen(
-        "-- out/import/go/outcome --\npassed\n",
-        "-- out/import/go/outcome --\nskipped no formulas\n",
-        1,
-    );
-    let mut a = archive::parse(edited.as_bytes());
-    let n = a.sections.len();
-    a.sections.retain(|s| s.name != "out/import/go/inputs");
+    let outcome = harness_file(&g, LOOP, "out/import/go/outcome");
+    let inputs = harness_file(&g, LOOP, "out/import/go/inputs");
+    let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &outcome]));
+    let has_inputs = std::fs::metadata(jenny::fs::join(&[g.dir.as_str(), &inputs])).is_ok();
     assert!(
-        edited != data && a.sections.len() == n - 1,
-        "csv/loop.txtar's import outcome isn't passed, or it has no inputs file"
+        data.as_deref().is_ok_and(|d| d == "passed\n") && has_inputs,
+        "csv/loop × import's outcome isn't passed, or it has no inputs file"
     );
-    let formatted = String::from_utf8(a.format()).expect("loop.txtar is UTF-8");
-    g.write(&files(&[(LOOP, &formatted)]));
+    g.write(&files(&[(&outcome, "skipped no formulas\n")]));
+    g.remove(&[&inputs]);
     let m = model(&g, "step11", &[]);
     const WANT: &str = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files.";
-    let r#where = format!(
-        "{LOOP}, {}",
-        InputId::BASE.out_dir(&TestId::new("import", LANG.go))
-    );
+    let r#where = format!("{LOOP}, out/import/");
     assert!(
         m.problems
             .iter()
@@ -1955,21 +2070,21 @@ fn test_view_no_probe_skipped() {
     cases(table.into_iter().map(|(archive, test, from)| {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = toy();
-            let data = toy_file(archive);
             let id = TestId::new(test, LANG.go);
-            let head = format!("-- {} --\n", InputId::BASE.out(&id, OUTCOME_FILE));
-            let inputs = InputId::BASE.out(&id, revmap::NAME).to_string();
-            let edited = data.replacen(
-                &format!("{head}{from}\n"),
-                &format!("{head}skipped no formulas\n"),
-                1,
+            let outcome = harness_file(
+                &g,
+                archive,
+                &InputId::BASE.out(&id, OUTCOME_FILE).to_string(),
             );
+            let inputs = InputId::BASE.out(&id, revmap::NAME).to_string();
+            let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &outcome]))
+                .unwrap_or_else(|err| panic!("{err}"));
             assert!(
-                edited != data,
+                data == format!("{from}\n"),
                 "{archive}'s {test} outcome isn't {}",
                 quote(from)
             );
-            g.write(&files(&[(archive, &edited)]));
+            g.write(&files(&[(&outcome, "skipped no formulas\n")]));
             let m = model(&g, "step11", &[]);
             let mut found = false;
             for c in &m.corpora {
@@ -2060,23 +2175,26 @@ fn test_view_shared_gaps() {
         1,
     );
     let g = Repo::new();
-    g.write(&module(&[
-        ("negative", SHARED_NEGATIVE),
-        (
-            "lonely",
-            "A1 is a negative number, with no variant.\n-- in/sheet/A1 --\n=-3\n-- gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\nvariant/* calc/go A negative number is valid. Waits on sheets#3.\n-- out/calc/go/failure --\ncalc failed: A1: unexpected \"-\"\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
-        ),
-        (
-            "fixed",
-            concat!(
-                "A1 is a positive number, which calc evaluates.\n-- in/sheet/A1 --\n3\n-- gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\nvariant/* calc/go A negative number is valid. Waits on sheets#3.\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n",
-                "-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n",
+    write(
+        &g,
+        &module(&[
+            ("negative", SHARED_NEGATIVE),
+            (
+                "lonely",
+                "A1 is a negative number, with no variant.\n-- in/sheet/A1 --\n=-3\n-- gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\nvariant/* calc/go A negative number is valid. Waits on sheets#3.\n-- out/calc/go/failure --\ncalc failed: A1: unexpected \"-\"\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
             ),
-        ),
-        ("dropped", &dropped),
-        ("burst", &burst),
-        ("owned", &owned),
-    ]));
+            (
+                "fixed",
+                concat!(
+                    "A1 is a positive number, which calc evaluates.\n-- in/sheet/A1 --\n3\n-- gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\nvariant/* calc/go A negative number is valid. Waits on sheets#3.\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n",
+                    "-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n",
+                ),
+            ),
+            ("dropped", &dropped),
+            ("burst", &burst),
+            ("owned", &owned),
+        ]),
+    );
     let m = model(&g, "", &[]);
     let calc = go_test("calc");
     let mut got = BTreeMap::new();
@@ -2135,10 +2253,10 @@ fn test_view_shared_gaps() {
     assert!(got == want, "the calc cases are {got:?}, want {want:?}");
     let want = strings(&[
         "testdata/sheet/burst.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
-        "testdata/sheet/dropped.txtar, variant/doubled/out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
+        "testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
         "testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go commits no failure. The run fails such a line.",
         "testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
-        "testdata/sheet/owned.txtar, variant/doubled/out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
+        "testdata/sheet/owned.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
         "testdata/sheet/owned.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
     ]);
     let problems = problem_lines(&m);
@@ -2165,18 +2283,21 @@ fn test_shared_gap_move() {
         "-- variant/doubled/gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --",
         1,
     );
-    g.write(&module(&[("negative", &own)]));
+    write(&g, &module(&[("negative", &own)]));
     let a = g.commit("doubled's own line marks its case");
-    g.write(&module(&[("negative", &negative)]));
+    write(&g, &module(&[("negative", &negative)]));
     let b = g.commit("the base's variant/* line marks it");
-    g.write(&module(&[(
-        "negative",
-        &negative.replacen(
-            SHARED,
-            "variant/* calc/go A negative number is valid. Waits on sheets#4.\n",
-            1,
-        ),
-    )]));
+    write(
+        &g,
+        &module(&[(
+            "negative",
+            &negative.replacen(
+                SHARED,
+                "variant/* calc/go A negative number is valid. Waits on sheets#4.\n",
+                1,
+            ),
+        )]),
+    );
     let c = g.commit("the variant/* line's text changes");
     let calc = go_test("calc");
     let doubled = |base: &str, rev: &str| -> Option<view::MemberChange> {
@@ -2233,10 +2354,10 @@ impl io::Write for Closed {
 #[test]
 fn test_view_write_fails() {
     let g = Repo::new();
-    g.write(&module(&[(
-        "x",
-        "An input.\n-- out/evaluate/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &module(&[("x", "An input.\n-- out/evaluate/go/outcome --\npassed\n")]),
+    );
     for args in [&["view"][..], &["view", "--json"]] {
         let line: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let (env, mut stderr) = (gittest::env(), Vec::new());
@@ -2287,10 +2408,10 @@ fn test_report_shared_gap() {
         &SHARED_NEGATIVE.replacen("-- variant/doubled/about --", moved_line, 1),
         "^variant/doubled/",
     );
-    g.write(&module(&[("negative", &without)]));
+    write(&g, &module(&[("negative", &without)]));
     let a = g.commit("a");
     let marked = SHARED_NEGATIVE.replacen("-- variant/doubled/about --", moved_line, 1);
-    g.write(&module(&[("negative", &marked)]));
+    write(&g, &module(&[("negative", &marked)]));
     let b = g.commit("b");
     let md = ok(&g, "", &["report", "--format", "markdown", &a, &b]);
     let want = format!(
@@ -2326,7 +2447,7 @@ fn test_report_shared_gap() {
         "-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n-- variant/doubled/in/sheet/B1 --",
         1,
     );
-    g.write(&module(&[("negative", &passes)]));
+    write(&g, &module(&[("negative", &passes)]));
     let c = g.commit("c");
     let md = ok(&g, "", &["report", "--format", "markdown", &b, &c]);
     for want in [
@@ -2348,14 +2469,17 @@ fn test_report_shared_gap() {
 
     // At d, doubled's outcome says passed beside the base's failure, so the
     // line marks a case whose test passed, which fails.
-    g.write(&module(&[(
-        "negative",
-        &marked.replacen(
-            "-- variant/doubled/out/calc/go/outcome --\nfailed\n",
-            "-- variant/doubled/out/calc/go/outcome --\npassed\n",
-            1,
-        ),
-    )]));
+    write(
+        &g,
+        &module(&[(
+            "negative",
+            &marked.replacen(
+                "-- variant/doubled/out/calc/go/outcome --\nfailed\n",
+                "-- variant/doubled/out/calc/go/outcome --\npassed\n",
+                1,
+            ),
+        )]),
+    );
     let d = g.commit("d");
     let md = ok(&g, "", &["report", "--format", "markdown", &b, &d]);
     const WANT: &str = "- `sheet/negative/variant/doubled` `calc/go`: `passed`, closed gap (the base's `variant/*` line): A negative number is valid\\.";

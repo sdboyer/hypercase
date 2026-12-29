@@ -19,7 +19,7 @@ use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered, UncoveredInput};
 use crate::internal::cases as casemarks;
 use crate::internal::root as introot;
-use crate::internal::{diff, osfs, registry, walk};
+use crate::internal::{diff, osfs, registry, subtree, tempwrite, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
@@ -257,9 +257,10 @@ impl Registrations {
 }
 
 impl Runner {
-    /// The directory of the package's findings. Go: findingsDir.
+    /// The directory of the package's findings, `checks/` in its harness
+    /// directory. Go: findingsDir.
     fn findings_dir(&self) -> String {
-        self.abs(&self.pkg.findings())
+        jenny::fs::join(&[&self.top, &self.harness, subtree::CHECKS_DIR])
     }
 }
 
@@ -274,14 +275,12 @@ struct ReadCases {
 
 /// Plans the package's corpus checks, hypotheses and cross-checks, each
 /// the test checks/<name>, over the cases as the files on disk commit
-/// them, and, before them, the work on the run's root that fails each
-/// findings file no check of the package owns, and that reads the cases,
-/// whichever checks the harness's filter selects. Go: runChecks.
+/// them, and, before them, the work on the run's root that reads the
+/// cases, whichever checks the harness's filter selects. Go: runChecks.
 pub(crate) fn run_checks(
     plan: &mut Plan<Runner>,
     declared: Result<registry::Declared, registry::DeclaredFailure>,
 ) {
-    plan.work(|r, t| r.orphan_findings(t));
     let checks = plan.state().checks.clone();
     if checks.is_empty() {
         return;
@@ -524,7 +523,7 @@ impl Runner {
                 t.error(format_args!("writing {}: {}", self.rel(&golden), err));
                 return;
             }
-            if let Err(err) = archive::write_file(&golden, &data) {
+            if let Err(err) = tempwrite::unsynced(&golden, &data) {
                 t.error(format_args!("writing {}: {}", self.rel(&golden), err));
             }
             return;
@@ -544,41 +543,6 @@ impl Runner {
                 self.update_cmd()
             )),
             Some(_) => {}
-        }
-    }
-
-    /// Fails each file under the package's testdata/checks/ that is no
-    /// check's findings, in a normal run. An update leaves it. Go:
-    /// orphanFindings.
-    fn orphan_findings(&self, t: &mut NodeRun<'_>) {
-        let dir = self.findings_dir();
-        let entries = match osfs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(err) => {
-                if !err.is_not_exist() {
-                    t.error(format_args!("reading {}: {}", self.rel(&dir), err));
-                }
-                return;
-            }
-        };
-        for e in entries {
-            let p = jenny::fs::join(&[dir.as_str(), e.name()]);
-            let name = e.name().strip_suffix(".txt");
-            if archive::is_temp(e.name()) {
-                t.error(format_args!(
-                    "{} is a temp file left by a write that was cut short.\nDelete it.",
-                    self.rel(&p)
-                ));
-            } else if self.update {
-            } else if e.is_dir()
-                || !name.is_some_and(|name| self.checks.iter().any(|c| c.name.as_str() == name))
-            {
-                t.error(format_args!(
-                    "{} is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
-                    self.rel(&p),
-                    self.update_cmd()
-                ));
-            }
         }
     }
 
@@ -670,6 +634,24 @@ impl Runner {
                         .into());
                     }
                 };
+                let merged = self
+                    .read_merged(d, corpus, name, a.archive())
+                    .map_err(|err| {
+                        jenny::Error::new(format!(
+                            "reading the files of {} in the harness directories: {}",
+                            self.rel(&p),
+                            err
+                        ))
+                    })?;
+                // The archive's check passed, and each file merged is a
+                // member a harness directory's layout has a place for, of a
+                // test or perturbation the archive's sections don't name,
+                // each read from the one package that owns it, so the merge
+                // has no problem of form either. Go reads the merge
+                // unchecked.
+                let a = merged
+                    .check_with_written()
+                    .expect("an archive whose check passed, merged with harness directories");
                 /// An input whose cases the checks read.
                 struct CheckedInput {
                     id: InputId,
@@ -695,18 +677,12 @@ impl Runner {
                     };
                     let tr_name = v.id.name();
                     if v.id.kind() == Some(InputKind::Perturbation) {
-                        let Some(tr) = perturbations
+                        // read_declared reads the variants of the
+                        // perturbations the corpus type lists alone.
+                        let tr = perturbations
                             .get(corpus.as_str())
                             .and_then(|trs| trs.get(&v.id))
-                        else {
-                            return Err(jenny::Error::new(format!(
-                                "{} holds {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {tr_name}",
-                                self.rel(&p),
-                                v.id,
-                                v.id.lang()
-                            ))
-                            .into());
-                        };
+                            .expect("a perturbation the corpus type lists");
                         let declined = a
                             .archive()
                             .section(&v.id.section(DECLINED).to_string())

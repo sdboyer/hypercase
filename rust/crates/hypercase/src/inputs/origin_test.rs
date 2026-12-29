@@ -357,7 +357,7 @@ impl Staged<'_> {
             comment: Vec::new(),
             sections,
         }
-        .check()
+        .check_with_written()
         .unwrap_or_else(|ps| panic!("{name}: the archive has problems: {ps:?}"));
         let b = a.archive().base();
         let committed: Option<VariantInput> = a.variants().into_iter().next();

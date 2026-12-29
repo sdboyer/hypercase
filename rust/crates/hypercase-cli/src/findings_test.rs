@@ -10,8 +10,9 @@ use crate::main_test::{module, module_registry, ok, reg_in, reg_path, revisions,
 use crate::page_test::{holds, lacks, section};
 
 /// A workspace as [`module`] makes one, with a registry listing the checks
-/// given, and the findings files given, by check name, in the workspace
-/// root's testdata/checks/. Go: findingsModule.
+/// given, and the findings files given, by check name, in the checks/ of
+/// the harness directory of the package at the workspace root. Go:
+/// findingsModule.
 pub(crate) fn findings_module(
     checks: &[Check],
     findings: &[(String, String)],
@@ -21,7 +22,10 @@ pub(crate) fn findings_module(
     let mut files = module(&[]);
     files.insert(reg_path("."), reg_in(".", &reg));
     for (name, data) in findings {
-        files.insert(format!("testdata/checks/{name}.txt"), data.clone());
+        files.insert(
+            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            data.clone(),
+        );
     }
     files
 }
@@ -147,7 +151,7 @@ fn test_findings_generated() {
 /// registry lists with no findings file, one whose findings file's name
 /// names a directory, and a findings file not as an update writes it, out
 /// of order, with a line twice or empty, or with no final newline. Each
-/// other file in testdata/checks/, the findings of no check the registry
+/// other file in the package's checks/, the findings of no check the registry
 /// lists, is a problem too, left out. A revision's problems are listed by
 /// path. Two packages' checks of one name stay apart, and a check that only
 /// A's registry lists shows A's description. A finding with a carriage
@@ -193,14 +197,26 @@ fn test_findings_problems() {
         ]),
     );
     // A directory where dir's findings file would be.
-    a.insert("testdata/checks/dir.txt/x".to_owned(), "x\n".to_owned());
-    b.insert("testdata/checks/dir.txt/x".to_owned(), "y\n".to_owned());
+    a.insert(
+        "testdata/hypercase/go/~/checks/dir.txt/x".to_owned(),
+        "x\n".to_owned(),
+    );
+    b.insert(
+        "testdata/hypercase/go/~/checks/dir.txt/x".to_owned(),
+        "y\n".to_owned(),
+    );
     for (name, data, _) in bad {
-        a.insert(format!("testdata/checks/{name}.txt"), data.to_owned());
-        b.insert(format!("testdata/checks/{name}.txt"), "z\n".to_owned()); // a change the report can't show
+        a.insert(
+            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            data.to_owned(),
+        );
+        b.insert(
+            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            "z\n".to_owned(),
+        ); // a change the report can't show
     }
     b.insert(
-        "testdata/checks/README".to_owned(),
+        "testdata/hypercase/go/~/checks/README".to_owned(),
         "Not findings.\n".to_owned(),
     );
     // Another package, with a check of one name, and its findings changed.
@@ -212,7 +228,7 @@ fn test_findings_problems() {
         with_tests(files, "p");
         files.insert(reg_path("p"), reg_in(".", &pkg));
         files.insert(
-            "p/testdata/checks/shared.txt".to_owned(),
+            "testdata/hypercase/go/p/checks/shared.txt".to_owned(),
             ["p\n", "p\np 2\n"][i].to_owned(),
         );
     }
@@ -220,24 +236,24 @@ fn test_findings_problems() {
     let c = revisions(&g, &[a, b]);
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
 
-    const MISSING: &str = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
-    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase/go/..json lists, so the report leaves it out.";
-    const DIR: &str = "testdata/hypercase/go/..json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
+    const MISSING: &str = "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
+    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase/go/~/registry.json lists, so the report leaves it out.";
+    const DIR: &str = "testdata/hypercase/go/~/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
     let mut problems: [Vec<(String, String)>; 2] = [
         owned(&[
-            ("testdata/checks/missing.txt", MISSING),
-            ("testdata/checks/dir.txt", DIR),
+            ("testdata/hypercase/go/~/checks/missing.txt", MISSING),
+            ("testdata/hypercase/go/~/checks/dir.txt", DIR),
         ]),
         owned(&[
-            ("testdata/checks/missing.txt", MISSING),
-            ("testdata/checks/dir.txt", DIR),
-            ("testdata/checks/orphan.txt", ORPHAN),
-            ("testdata/checks/README", ORPHAN),
+            ("testdata/hypercase/go/~/checks/missing.txt", MISSING),
+            ("testdata/hypercase/go/~/checks/dir.txt", DIR),
+            ("testdata/hypercase/go/~/checks/orphan.txt", ORPHAN),
+            ("testdata/hypercase/go/~/checks/README", ORPHAN),
         ]),
     ];
     for (name, _, why) in bad {
         problems[0].push((
-            format!("testdata/checks/{name}.txt"),
+            format!("testdata/hypercase/go/~/checks/{name}.txt"),
             format!(
                 "the findings file isn't as an update writes it: {why}. So the report shows no change in the check's findings here."
             ),

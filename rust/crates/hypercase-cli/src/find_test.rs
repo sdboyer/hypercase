@@ -19,7 +19,7 @@ use jenny::fs;
 use jenny::quote::quote;
 
 use crate::find::{first_sentence, write_found};
-use crate::main_test::{cases, fails, golden, hypercase, module, ok, temp_dir};
+use crate::main_test::{cases, fails, golden, hypercase, module, ok, temp_dir, write};
 use crate::usage_test::usage_of;
 use crate::view_test::{model, toy};
 
@@ -177,7 +177,7 @@ fn test_find_working_tree() {
     const WAS: &str = "Waits on sheets#3.";
     const IS: &str = "Waits on sheets#4.";
     assert!(data.contains(WAS), "{P} has no gap that says {WAS:?}");
-    g.write(&BTreeMap::from([(P.to_owned(), data.replace(WAS, IS))]));
+    write(&g, &BTreeMap::from([(P.to_owned(), data.replace(WAS, IS))]));
     let got = ok(&g, "step11", &["find", "--issue", "sheets#4"]);
     let want = format!(
         "  sheet/negative#parse/go: failed; codes S101\n    A negative number is valid, and evaluates to itself. {IS}\n    issue sheets#4: https://example.com/sheets/issues/4\n"
@@ -596,10 +596,13 @@ problems
 #[test]
 fn test_find_problems() {
     let g = Repo::new();
-    g.write(&module(&[(
-        "x",
-        "An input.\n-- gaps --\nnope/go The input is valid. Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &module(&[(
+            "x",
+            "An input.\n-- gaps --\nnope/go The input is valid. Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n",
+        )]),
+    );
     const PROBLEMS: &str = "problems\n  testdata/sheet/x.txtar, gaps, line 1: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.\n";
     let want = format!(
         "gaps\n  sheet/x#nope/go: no outcome\n    The input is valid. Waits on sheets#1.\n    issue sheets#1: https://example.com/sheets/issues/1\ninputs\n  none\n{PROBLEMS}"

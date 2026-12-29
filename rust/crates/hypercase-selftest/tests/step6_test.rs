@@ -6,6 +6,8 @@
 
 mod common;
 
+use std::collections::BTreeMap;
+
 use common::*;
 use hypercase::testkit::REVERSE_ENV;
 use hypercase_selftest::fixtures::{self, FIXTURE_UPDATE};
@@ -18,7 +20,7 @@ fn test_ladder() {
         let r = s.update("ladder", &[]);
         s.passes(&r);
         for a in ["fine", "stray", "loop", "both", "noisy"] {
-            s.cat(&format!("testdata/script/{a}.txtar"));
+            s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
         // A converter's case records its function's error once, and its
         // stderr.
@@ -87,10 +89,10 @@ fn test_ladder() {
         s.contains(
             &r,
             &[
-                "script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/rust/error.txt, records the error.",
+                "script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
                 "script/stray: converting stopped at parse, on format's path, where the converter returned an error",
                 "script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
-                "script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/rust/error.txt, records the error.",
+                "script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
                 // Converting stopped before it, so resolve's case isn't
                 // checked for the error both states.
                 "script/both: converting stopped at parse, on resolve's path, where the converter returned an error",
@@ -211,8 +213,11 @@ fn test_two_orders() {
                     .to_owned(),
             );
         }
-        let got = String::from_utf8_lossy(&reverse.read("testdata/script/fine.txtar")).into_owned();
-        if !got.contains("-- out/format/rust/trail.txt --\nparse mutate\n") {
+        let got = String::from_utf8_lossy(
+            &reverse.read("testdata/hypercase/rust/~/script/fine/out/format/trail.txt"),
+        )
+        .into_owned();
+        if got != "parse mutate\n" {
             errors.push(format!(
                 "in reverse, format should see mutate's change:\n{got}"
             ));
@@ -231,14 +236,15 @@ fn test_converter_errors() {
     run("TestConverterErrors", || {
         let mut s = sandbox("TestConverterErrors", "converter-errors");
         let gapped = s.read("testdata/script/gapped.txtar");
-        let panics_gapped = s.read("testdata/script/panics-gapped.txtar");
-        let orphan = s.read("testdata/script/stopped-orphan.txtar");
-        let unstated_archive = s.read("testdata/script/unstated.txtar");
-        let panics_archive = s.read("testdata/script/panics.txtar");
+        let gapped_files = s.files_of("testdata/script/gapped.txtar");
+        let panics_gapped = s.files_of("testdata/script/panics-gapped.txtar");
+        let orphan = s.files_of("testdata/script/stopped-orphan.txtar");
+        let unstated_files = s.files_of("testdata/script/unstated.txtar");
+        let panics_files = s.files_of("testdata/script/panics.txtar");
         let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case.";
         let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case.";
         let stopped_gap = "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input.";
-        let stopped_orphan = "out/evaluate/rust/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let stopped_orphan = "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let panics =
             "parse panicked: parse: boom\nFix the code. An update writes nothing for this case.";
         for update in [false, true] {
@@ -262,11 +268,11 @@ fn test_converter_errors() {
         // The update writes nothing of the cases that fail or panic, keeps the
         // known gaps' files, and leaves the orphan of the case before which
         // converting stopped in place.
-        s.same("testdata/script/unstated.txtar", &unstated_archive);
-        s.same("testdata/script/panics.txtar", &panics_archive);
-        s.same("testdata/script/gapped.txtar", &gapped);
-        s.same("testdata/script/panics-gapped.txtar", &panics_gapped);
-        s.same("testdata/script/stopped-orphan.txtar", &orphan);
+        s.same_files("testdata/script/unstated.txtar", &unstated_files);
+        s.same_files("testdata/script/panics.txtar", &panics_files);
+        s.same_files("testdata/script/gapped.txtar", &gapped_files);
+        s.same_files("testdata/script/panics-gapped.txtar", &panics_gapped);
+        s.same_files("testdata/script/stopped-orphan.txtar", &orphan);
 
         // The known gap fails once its error text changes.
         let reworded = String::from_utf8(gapped)
@@ -293,9 +299,9 @@ fn test_converter_errors() {
 fn test_render_error() {
     run("TestRenderError", || {
         let mut s = sandbox("TestRenderError", "render");
-        let before: Vec<(&str, Vec<u8>)> = ["render-panic", "render-nonl"]
+        let before: Vec<(&str, BTreeMap<String, Vec<u8>>)> = ["render-panic", "render-nonl"]
             .into_iter()
-            .map(|a| (a, s.read(&format!("testdata/script/{a}.txtar"))))
+            .map(|a| (a, s.files_of(&format!("testdata/script/{a}.txtar"))))
             .collect();
         for update in [true, false] {
             let r = s.run("", "ladder-render", update, &[]);
@@ -336,8 +342,8 @@ fn test_render_error() {
             ],
             &[],
         );
-        for (a, data) in &before {
-            s.same(&format!("testdata/script/{a}.txtar"), data);
+        for (a, files) in &before {
+            s.same_files(&format!("testdata/script/{a}.txtar"), files);
         }
         s.done();
     });
@@ -418,7 +424,7 @@ fn test_two_corpus_types() {
             &[("out/format/rust/trail.txt", "grid-parse\n")],
             &[],
         );
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/~/registry.json");
         s.done();
     });
 }
@@ -436,8 +442,8 @@ fn test_two_corpus_types() {
 fn test_converter_no_product() {
     run("TestConverterNoProduct", || {
         let mut s = sandbox("TestConverterNoProduct", "no-product");
-        let none = s.read("testdata/script/none.txtar");
-        let marked = s.read("testdata/script/marked.txtar");
+        let none = s.files_of("testdata/script/none.txtar");
+        let marked = s.files_of("testdata/script/marked.txtar");
         let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
         let none_msg = format!("script/none: pick returns no product.\n{no_product}");
         let marked_msg = format!(
@@ -466,8 +472,8 @@ fn test_converter_no_product() {
         let r = s.update("picked", &[]);
         s.fails(&r, &want);
         cases(&mut s, &r);
-        s.same("testdata/script/none.txtar", &none);
-        s.same("testdata/script/marked.txtar", &marked);
+        s.same_files("testdata/script/none.txtar", &none);
+        s.same_files("testdata/script/marked.txtar", &marked);
 
         // A committed file makes the marked case a known gap, and it fails the same.
         s.edit(
@@ -475,13 +481,13 @@ fn test_converter_no_product() {
             "commit an outcome for the marked case",
             insert("out/pick/rust/outcome", "passed\n", "out/unpick/rust/"),
         );
-        let marked = s.read("testdata/script/marked.txtar");
+        let marked = s.files_of("testdata/script/marked.txtar");
         for update in [false, true] {
             let r = s.run(".", "picked", update, &[]);
             s.fails(&r, &[&marked_msg]);
-            s.lacks(&r, &["marks the case: \"", "out/pick/rust/outcome is"]);
+            s.lacks(&r, &["marks the case: \"", "out/pick/outcome is"]);
         }
-        s.same("testdata/script/marked.txtar", &marked);
+        s.same_files("testdata/script/marked.txtar", &marked);
         s.done();
     });
 }
@@ -505,7 +511,7 @@ fn test_converter_write_file() {
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
-            &["out/parse/rust/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code."],
+            &["out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code."],
         );
         let r = s.update("ladder-writes", &[]);
         s.passes(&r);
@@ -531,7 +537,7 @@ fn test_converter_write_file() {
         let r = s.normal("ladder-writes", &[]);
         s.fails(
             &r,
-            &["out/parse/rust/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
+            &["out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
         s.result(&r, "script/fine/format", Status::Pass);
@@ -708,10 +714,7 @@ fn test_converter_t_misuse() {
         for (name, _, _) in misuses {
             let rel = format!("testdata/script/{name}.txtar");
             s.has_sections(&rel, &[], &["out/parse/rust/"]);
-            if hypercase::archive::parse(&s.read(&rel))
-                .section("out/parse/rust/outcome")
-                .is_some()
-            {
+            if s.merged(&rel).section("out/parse/rust/outcome").is_some() {
                 s.error(format!(
                     "the update wrote parse's outcome for {name}, whose converter misuses T"
                 ));
@@ -825,7 +828,7 @@ fn test_converter_relations() {
             &r,
             &["the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run."],
         );
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/~/registry.json");
         s.write(
             "testdata/script/fine.txtar",
             b"A script parse reads.\n",
@@ -879,7 +882,7 @@ fn test_params_reserved() {
         let r = s.normal("calc-only", &[]);
         s.fails(
             &r,
-            &["testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes it:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand."],
+            &["testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand."],
         );
         s.result(&r, "script/fine/calc", Status::Pass);
         s.no_result(&r, "script/params");

@@ -4,14 +4,15 @@
 use std::collections::BTreeMap;
 
 use super::super::html::diff_line;
-use super::super::load::{declare, load};
+use super::super::load::{declare, load_harnessed};
 use super::super::report::{Located, Rev};
 use super::super::view::{VIEW_COMMAND, new_model};
 use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
-use crate::archive::{InputId, TestId, View};
+use crate::archive::{InputId, TestId};
 use crate::internal::diff;
 use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type};
+use crate::internal::root::top_dir;
 use crate::internal::view::{
     self, Excerpt, FILE_RANGES_ONLY, FindingsChange, Inputs, InputsMap, KIND_GAP, KIND_OUTCOME,
     KINDS, LINE_ADD, LINE_CTX, LINE_DEL, LINE_SKIP, LINE_UNALIGNED, Line, MARK_GAP, Segment,
@@ -91,7 +92,7 @@ fn at(
             negative.as_bytes().to_vec(),
         ),
         (
-            "testdata/checks/names.txt".to_owned(),
+            format!("{}/names.txt", registry::findings_of(LANG.go, &top_dir())),
             findings.as_bytes().to_vec(),
         ),
     ]);
@@ -105,11 +106,11 @@ fn at(
         name: name.to_owned(),
         ..Rev::default()
     };
-    load(
+    load_harnessed(
         VIEW_COMMAND,
         true,
         &rev,
-        &View::new(files),
+        files,
         &Located::at_workspace_root(),
         d.clone(),
     )
@@ -248,7 +249,7 @@ fn test_view_changes() {
     assert_eq!(m.files, want, "negative under parse's files");
     assert!(
         ch.problems.len() == 1
-            && ch.problems[0].r#where == "testdata/sheet/stray.txtar, out/parse/go/",
+            && ch.problems[0].r#where == "testdata/sheet/stray.txtar, out/parse/",
         "the base's problems {:?}, want stray's case with no outcome file",
         ch.problems
     );
@@ -264,8 +265,8 @@ fn test_view_changes() {
 
 /// Go: TestViewFile. A changed file's section is under its input's prefix,
 /// in its test's out/ directory, or, for a file of a file converter's
-/// product, in its via/ directory, an output under a directory named via/
-/// included.
+/// product, whose path is under via/<converter>/, in its via/ directory, an
+/// output under a directory named via/ included.
 #[test]
 fn test_view_file() {
     for (path, product, input, test, section) in [
@@ -284,7 +285,7 @@ fn test_view_file() {
             "variant/two/out/calc/go/tables/a.csv",
         ),
         (
-            "via/import/go/sheet/A1",
+            "via/import/sheet/A1",
             true,
             InputId::perturbation("t", LANG.go),
             "import",
@@ -333,8 +334,7 @@ fn plain_text(t: &[Segment]) -> String {
 
 /// Go: TestViewCompares. The view's problems say what it compares where it
 /// compares the revision with a base, as the report's do: no change in a
-/// check's findings it can't read, rather than none of them, and no change
-/// in a product it leaves out.
+/// check's findings it can't read, rather than none of them.
 #[test]
 fn test_view_compares() {
     let reg = Registry {
@@ -371,35 +371,23 @@ fn test_view_compares() {
         ..Registry::default()
     };
     let d = declare(vec![(".", reg)]);
-    let tree = View::new(BTreeMap::from([(
+    let tree = BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
-        b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n".to_vec(),
-    )]));
+        b"A sheet.\n-- in/sheet/A1 --\n1\n".to_vec(),
+    )]);
     for (compares, want) in [
-        (
-            false,
-            [
-                "So the view shows none of its findings here.",
-                "so the view leaves it out.",
-            ],
-        ),
-        (
-            true,
-            [
-                "So the view shows no change in its findings here.",
-                "so the view leaves it out, and doesn't compare its case's product.",
-            ],
-        ),
+        (false, ["So the view shows none of its findings here."]),
+        (true, ["So the view shows no change in its findings here."]),
     ] {
         let rev = Rev {
             name: "a".to_owned(),
             ..Rev::default()
         };
-        let s = load(
+        let s = load_harnessed(
             VIEW_COMMAND,
             compares,
             &rev,
-            &tree,
+            tree.clone(),
             &Located::at_workspace_root(),
             d.clone(),
         )

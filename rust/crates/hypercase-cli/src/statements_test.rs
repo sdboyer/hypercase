@@ -9,7 +9,7 @@ use hypercase::internal::registry::{
     Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
     Suite, TypeName,
 };
-use hypercase::internal::revmap::File;
+use hypercase::internal::revmap::{self, File};
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
@@ -138,9 +138,7 @@ fn test_page_statements() {
             wants.push(Want {
                 corpus: "csv",
                 test: converter.name.clone(),
-                pattern: InputId::BASE
-                    .via(&TestId::new(&converter.name, LANG.go), &product)
-                    .to_string(),
+                pattern: revmap::product(&InputId::BASE, &converter.name, &product),
                 sentence: statement_sentence(s, supplied),
             });
         }
@@ -440,7 +438,7 @@ fn test_input_lines_kept() {
         "product import's change",
         change(&page, "csv/product", "import"),
         &[&format!(
-            "<p class=\"map\">At <span class=\"rev\">{}</span>: no ranges.</p>\n{at}via/import/go/sheet/A1&#39;s declaration states no source of ranges{TAIL}",
+            "<p class=\"map\">At <span class=\"rev\">{}</span>: no ranges.</p>\n{at}via/import/sheet/A1&#39;s declaration states no source of ranges{TAIL}",
             c[1]
         )],
     );

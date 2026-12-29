@@ -344,7 +344,7 @@ pub const RULES: &[Rule] = &[
     // TestRootCheckRegistries.
     Rule {
         scope: "testdata/transcripts/TestRootCheckRegistries.txt",
-        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore its package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
+        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
         to: "",
         why: "Cargo ignores no file of a package's tests/ by a leading _ or ., where Go ignores a _test.go file by either",
         fires: 1,
@@ -410,7 +410,7 @@ pub const RULES: &[Rule] = &[
     // TestConverterFatal.
     Rule {
         scope: "testdata/transcripts/TestConverterFatal.txt",
-        from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/fine: A script every test reads, on which no converter errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/go/archive.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/go/inputs is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/go/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/go/inputs is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/go/trail.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/go/values.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no converter errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/go/inputs is recorded, and converting stopped at parse, on resolve's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n$ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit\n$ go test  # ladder\n    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.\n    script/fine: A script every test reads, on which no converter errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/go/archive.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/go/inputs is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/go/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/go/inputs is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/go/trail.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/go/values.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\n        Fix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no converter errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/go/inputs is recorded, and converting stopped at parse, on resolve's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
+        from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no converter errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no converter errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and converting stopped at parse, on resolve's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n$ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit\n$ go test  # ladder\n    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no converter errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and converting stopped at parse, on format's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no converter errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\n        Fix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no converter errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and converting stopped at parse, on resolve's path, where the converter has no product for the input.\n        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
         to: "",
         why: "hypercase's T models no Go testing package, so no code ends a converter's run through an unwind T didn't make, as Go's runtime.Goexit does",
         fires: 1,
@@ -591,9 +591,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/",
-        from: TEST_FILES_JSON.go,
-        to: TEST_FILES_JSON.rust,
-        why: TEST_FILES_WHY,
+        from: SANDBOX_TEST_FILES_JSON.go,
+        to: SANDBOX_TEST_FILES_JSON.rust,
+        why: SANDBOX_TEST_FILES_WHY,
         fires: 9,
     },
     Rule {
@@ -605,9 +605,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/fixtures/",
-        from: TEST_FILES_JSON.go,
-        to: TEST_FILES_JSON.rust,
-        why: TEST_FILES_WHY,
+        from: SANDBOX_TEST_FILES_JSON.go,
+        to: SANDBOX_TEST_FILES_JSON.rust,
+        why: SANDBOX_TEST_FILES_WHY,
         fires: 69,
     },
     // The command of the update each fixture's registry records.
@@ -1992,6 +1992,13 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: LANGS,
+        from: LANGS_DIR_R.rust,
+        to: LANGS_DIR_R.go,
+        why: LANGS_WHY,
+        fires: 3,
+    },
+    Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
         from: STALE_ORDER.go,
         to: STALE_ORDER.rust,
@@ -2024,7 +2031,21 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_Q.rust,
         to: LANGS_REGISTRY_Q.go,
         why: LANGS_WHY,
-        fires: 2,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_REMOVE_Q.rust,
+        to: LANGS_REMOVE_Q.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_UNREGISTERED_R.rust,
+        to: LANGS_UNREGISTERED_R.go,
+        why: LANGS_WHY,
+        fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsRootPackages.txt",
@@ -2039,6 +2060,20 @@ pub const RULES: &[Rule] = &[
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
         fires: 12,
+    },
+    Rule {
+        scope: LANGS,
+        from: LANGS_SCRIPT_R.rust,
+        to: LANGS_SCRIPT_R.go,
+        why: LANGS_WHY,
+        fires: 150,
+    },
+    Rule {
+        scope: LANGS,
+        from: LANGS_EXPORT_R.rust,
+        to: LANGS_EXPORT_R.go,
+        why: LANGS_WHY,
+        fires: 94,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -2352,7 +2387,7 @@ pub const RULES: &[Rule] = &[
     // rust/, each named for its language: Rust's self-test runs the Rust
     // harness, and gives the corpus root Go's registry of the Go harness.
     Rule {
-        scope: "testdata/fixtures/langs-apart/testdata/hypercase/go/go.json",
+        scope: "testdata/fixtures/langs-apart/testdata/hypercase/go/go/registry.json",
         from: "\"dir\": \"go\",",
         to: "\"dir\": \"rust\",",
         why: APART_WHY,
@@ -2360,10 +2395,17 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ rm testdata/hypercase/rust/go.json  # Go's registry, which its update writes",
-        to: "$ rm testdata/hypercase/rust/rust.json  # Rust's registry, which its update writes",
+        from: "$ rm testdata/hypercase/rust/go/registry.json  # Go's registry, which its update writes",
+        to: "$ rm testdata/hypercase/rust/rust/registry.json  # Rust's registry, which its update writes",
         why: APART_WHY,
         fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsApart.txt",
+        from: "../testdata/hypercase/rust/rust",
+        to: "../testdata/hypercase/go/go",
+        why: APART_WHY,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
@@ -2374,22 +2416,22 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the registry the other language's update writes for its harness in rust/",
-        to: "$ edit testdata/hypercase/go/go.json  # the registry the other language's update writes for its harness in go/",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the registry the other language's update writes for its harness in rust/",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the registry the other language's update writes for its harness in go/",
         why: APART_WHY,
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views",
-        to: "$ edit testdata/hypercase/go/go.json  # the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
         why: APART_WHY,
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone",
-        to: "$ edit testdata/hypercase/go/go.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
         why: APART_WHY,
         fires: 1,
     },
@@ -2509,6 +2551,26 @@ const TEST_FILES_JSON: Fact = Fact {
         "\",\n    \"",
         toolchain::TEST_FILES.rust[1],
         "\"\n  ]"
+    ),
+};
+
+/// The test target of each run in a self-test's sandbox: the child, the
+/// self-test crate's binary hypercase-selftest-child.
+const CHILD_TARGET: &str = "hypercase-selftest-child";
+
+/// Why a rule names a registry's test file patterns, and the target after
+/// them, as Rust's run in a self-test's sandbox records them.
+const SANDBOX_TEST_FILES_WHY: &str = "a registry records the patterns of its harness's test files, toolchain::TEST_FILES, which Rust's run writes as its package's tests directory's files and main.rs files, where Go's writes its _test.go files, and Rust's run writes after them the test target that ran, which in a self-test's sandbox is the child, hypercase-selftest-child, where Go's writes no target";
+
+/// [`TEST_FILES_JSON`] in a registry of a self-test's sandbox, followed in
+/// Rust's by the target the child's run writes.
+const SANDBOX_TEST_FILES_JSON: Fact = Fact {
+    go: TEST_FILES_JSON.go,
+    rust: joined!(
+        TEST_FILES_JSON.rust,
+        ",\n  \"target\": \"",
+        CHILD_TARGET,
+        "\""
     ),
 };
 
@@ -2637,13 +2699,13 @@ const OTHER_STALE: Fact = Fact {
     go: joined!(
         "testdata/hypercase/",
         toolchain::LANG.go,
-        "/r.json is a registry, and ",
+        "/r/registry.json is a registry, and ",
         STALE_PATTERNS.go
     ),
     rust: joined!(
         "testdata/hypercase/",
         toolchain::LANG.rust,
-        "/r.json is a registry, and ",
+        "/r/registry.json is a registry, and ",
         STALE_PATTERNS.rust
     ),
 };
@@ -2651,13 +2713,13 @@ const OTHER_STALE_LISTED: Fact = Fact {
     go: joined!(
         "testdata/hypercase/",
         toolchain::LANG.go,
-        "/r.json: ",
+        "/r/registry.json: ",
         STALE_PATTERNS.go
     ),
     rust: joined!(
         "testdata/hypercase/",
         toolchain::LANG.rust,
-        "/r.json: ",
+        "/r/registry.json: ",
         STALE_PATTERNS.rust
     ),
 };
@@ -2667,8 +2729,13 @@ const OTHER_STALE_LISTED: Fact = Fact {
 const STALE_ORDER_WHY: &str = "a run refuses stale registries in the order of their paths, and the corpus root's registries of Go's harnesses are in testdata/hypercase/go/, before Rust's in testdata/hypercase/rust/, so where Go's test refuses its own registry of b before the other language's of r, Rust's refuses the other language's of r, Go's, before its own of b";
 
 /// What follows the test file patterns in the refusal of a stale registry,
-/// to the end of the refusal's message.
-const STALE_REST: &str = " no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore its package's tests.\n";
+/// to the path of the registry's harness directory, whose language and
+/// package follow, then [`STALE_TAIL`].
+const STALE_REST: &str = " no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete its harness directory, testdata/hypercase/";
+
+/// What follows the language and package of the stale registry's harness
+/// directory, to the end of the refusal's message.
+const STALE_TAIL: &str = "/, or restore its package's tests.\n";
 
 /// The refusals of TestLangsTestFiles' two stale registries, b's of the
 /// test's own language and r's of the other, once the rules of
@@ -2678,22 +2745,34 @@ const STALE_ORDER: Fact = Fact {
     go: joined!(
         "    testdata/hypercase/",
         toolchain::LANG.rust,
-        "/b.json is a registry, and ",
+        "/b/registry.json is a registry, and ",
         STALE_PATTERNS.rust,
         STALE_REST,
+        toolchain::LANG.rust,
+        "/b",
+        STALE_TAIL,
         "    ",
         OTHER_STALE.go,
-        STALE_REST
+        STALE_REST,
+        toolchain::LANG.go,
+        "/r",
+        STALE_TAIL
     ),
     rust: joined!(
         "    ",
         OTHER_STALE.go,
         STALE_REST,
+        toolchain::LANG.go,
+        "/r",
+        STALE_TAIL,
         "    testdata/hypercase/",
         toolchain::LANG.rust,
-        "/b.json is a registry, and ",
+        "/b/registry.json is a registry, and ",
         STALE_PATTERNS.rust,
-        STALE_REST
+        STALE_REST,
+        toolchain::LANG.rust,
+        "/b",
+        STALE_TAIL
     ),
 };
 /// [`toolchain::LANG`] where the TestLangs transcripts name the other
@@ -2704,20 +2783,37 @@ const STALE_ORDER: Fact = Fact {
 /// same harness, as TestLangsOneDirectory's removal of r's registry does.
 const LANGS_REGISTRY_R: Fact = lang!(
     "testdata/hypercase/",
-    "/r.json  # the registry the other language's update writes"
+    "/r/registry.json  # the registry the other language's update writes"
 );
-const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q.json");
+const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q/registry.json");
+const LANGS_REMOVE_Q: Fact = lang!("testdata/hypercase/", "/q  # remove the second");
 const LANGS_DESCRIBED_R: Fact = lang!(
     "testdata/hypercase/",
-    "/r.json  # the other language's echo, described"
+    "/r/registry.json  # the other language's echo, described"
 );
-const LANGS_REMOVE_R: Fact = lang!("testdata/hypercase/", "/r.json  # remove the first");
-const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r.json");
-const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r.json  # a damaged");
-const LANGS_LATER_R: Fact = lang!("testdata/hypercase/", "/r.json  # a registry of the other");
+const LANGS_REMOVE_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json  # remove the first"
+);
+const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r/registry.json");
+const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r/registry.json  # a damaged");
+const LANGS_LATER_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json  # a registry of the other"
+);
 const LANGS_UPDATE_R: Fact = lang!("the update of the ", " package in r ");
-const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r.json can't be read");
-const LANGS_REFUSED_R: Fact = lang!("testdata/hypercase/", "/r.json: it is not a registry");
+const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r/registry.json can't be read");
+const LANGS_REFUSED_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json: it is not a registry"
+);
+const LANGS_DIR_R: Fact = lang!("its harness directory, testdata/hypercase/", "/r/");
+const LANGS_UNREGISTERED_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r can't be read: it has no registry.json"
+);
+const LANGS_SCRIPT_R: Fact = lang!("testdata/hypercase/", "/r/script/");
+const LANGS_EXPORT_R: Fact = lang!("testdata/hypercase/", "/r/export/");
 const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");
 const LANGS_SHOUT_SLASH: Fact = lang!("shout/", "/");
 const LANGS_SHOUT_SPACE: Fact = lang!("shout/", " ");

@@ -11,7 +11,7 @@
 mod common;
 
 use common::*;
-use hypercase_selftest::sandbox::{insert, set};
+use hypercase_selftest::sandbox::{insert, rust_harness, set};
 
 #[test]
 fn test_matching_golden_passes() {
@@ -44,14 +44,15 @@ fn test_missing_golden() {
         s.fails(
             &r,
             &[
-                "out/echo/rust/values.txt has no golden.",
+                "out/echo/values.txt has no golden.",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
             ],
         );
         s.same("testdata/script/twice.txtar", &before);
         let r = s.update("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/script/twice.txtar");
+        s.same("testdata/script/twice.txtar", &before);
+        s.cat_input("testdata/script/twice.txtar");
         let r = s.normal("echo", &[]);
         s.passes(&r);
         s.done();
@@ -67,7 +68,7 @@ fn test_changed_output() {
         s.fails(
             &r,
             &[
-                "out/echo/rust/values.txt differs (-golden +got):",
+                "out/echo/values.txt differs (-golden +got):",
                 "- B1 3\n",
                 "+ B1 3.0\n",
                 "If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
@@ -91,15 +92,8 @@ fn test_changed_output() {
         }
         let u = s.update("echo", &[]);
         s.passes(&u);
-        let after = s.read("testdata/script/twice.txtar");
-        let at = find(&before, b"-- out/").expect("the archive's outputs");
-        if !after.starts_with(&before[..at]) {
-            s.error(format!(
-                "the update changed the comment or the inputs:\n{}",
-                String::from_utf8_lossy(&after)
-            ));
-        }
-        s.cat("testdata/script/twice.txtar");
+        s.same("testdata/script/twice.txtar", &before);
+        s.cat_input("testdata/script/twice.txtar");
         let r = s.normal("echo", &[]);
         s.passes(&r);
         s.done();
@@ -117,19 +111,17 @@ fn test_error_is_written() {
         s.fails(
             &r,
             &[
-                "out/echo/rust/values.txt differs",
-                "out/echo/rust/error.txt has no golden.",
+                "out/echo/values.txt differs",
+                "out/echo/error.txt has no golden.",
             ],
         );
         let r = s.update("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/script/negative.txtar");
-        if !holds(
-            &s.read("testdata/script/negative.txtar"),
-            "-- out/echo/rust/error.txt --\nA1: unexpected \"-\"\n",
-        ) {
-            s.error("the update didn't write error.txt with the error's text and a final newline");
-        }
+        s.cat_input("testdata/script/negative.txtar");
+        s.bytes_are(
+            &format!("{}script/negative/out/echo/error.txt", rust_harness(".")),
+            "A1: unexpected \"-\"\n",
+        );
         let r = s.normal("echo", &[]);
         s.passes(&r);
         s.done();
@@ -164,15 +156,12 @@ fn test_panic_fails_its_case() {
         );
         let r = s.update("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/script/boom.txtar");
-        let got = s.read("testdata/script/boom.txtar");
-        // The stack hypercase captures is a std::backtrace::Backtrace's, whose
-        // frames name it, as a Go stack names a goroutine.
-        if !holds(&got, "-- out/echo/rust/error.txt --\nindex out of range\n")
-            || holds(&got, "backtrace")
-        {
-            s.error("error.txt should hold the panic value and no stack");
-        }
+        s.cat_input("testdata/script/boom.txtar");
+        let boom_dir = format!("{}script/boom", rust_harness("."));
+        s.bytes_are(
+            &format!("{boom_dir}/out/echo/error.txt"),
+            "index out of range\n",
+        );
         let mut again = sandbox("TestPanicFailsItsCase", "panic");
         again.write(
             "testdata/script/boom.txtar",
@@ -180,12 +169,10 @@ fn test_panic_fails_its_case() {
             "mark the case as a known gap",
         );
         again.update("echo", &[]);
-        let b = again.read("testdata/script/boom.txtar");
-        if got != b {
+        let (a, b) = (files_in(&s, &boom_dir), files_in(&again, &boom_dir));
+        if a != b {
             s.error(format!(
-                "two processes wrote different archives:\n{}\nand:\n{}",
-                String::from_utf8_lossy(&got),
-                String::from_utf8_lossy(&b)
+                "two processes wrote different files:\n{a:?}\nand:\n{b:?}"
             ));
         }
         again.finish();
@@ -205,7 +192,7 @@ fn test_framework_names_fail() {
             s.contains(
                 &r,
                 &[&format!(
-                    "The test wrote a file at {name}, a name the framework owns under out/echo/rust/."
+                    "The test wrote a file at {name}, a name the framework owns under out/echo/."
                 )],
             );
         }
@@ -236,7 +223,7 @@ fn test_unwritable_case() {
                 "framework",
                 "The run returns an output at a name the framework owns.",
                 "-- in/do/out/outcome --\nx\n",
-                "The test wrote a file at outcome, a name the framework owns under out/echo/rust/.",
+                "The test wrote a file at outcome, a name the framework owns under out/echo/.",
             ),
             (
                 "doubled",
@@ -248,7 +235,7 @@ fn test_unwritable_case() {
                 "up",
                 "The run returns an output outside its case's directory.",
                 "-- in/do/up/b.txt --\nx\n",
-                r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/rust/."#,
+                r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/."#,
             ),
             (
                 "via",
@@ -272,25 +259,37 @@ fn test_unwritable_case() {
                 "conflict",
                 "The run returns c.txt, and c.txt/d below it.",
                 "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n",
-                "out/echo/rust/c.txt can't be held in an archive: the section is also the directory of out/echo/rust/c.txt/d.",
+                "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.",
+            ),
+            (
+                "case",
+                "The run returns B.txt and b.txt, whose names differ only in case.",
+                "-- in/do/out/B.txt --\nx\n-- in/do/out/b.txt --\nx\n",
+                "out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.",
+            ),
+            (
+                "colon",
+                "The run returns an output whose name has a colon.",
+                "-- in/do/out/:.txt --\nx\n",
+                "out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.",
+            ),
+            (
+                "git",
+                "The run returns an output in a directory named .git.",
+                "-- in/do/out/.git/x --\nx\n",
+                "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\".",
             ),
             (
                 "undeclared",
                 "The run returns an output no declaration matches.",
                 "-- in/do/out/notes.txt --\nx\n",
-                "out/echo/rust/notes.txt is not declared.",
+                "out/echo/notes.txt is not declared.",
             ),
             (
                 "matched",
                 "The run returns an output two declarations match.",
                 "-- in/do/out/a.txt --\nx\n",
-                "out/echo/rust/a.txt matches two of echo's output declarations, ?.txt and a.txt.",
-            ),
-            (
-                "unheld",
-                "The run returns an output with no final newline.",
-                "-- in/do/nonl/b.txt --\nx\n",
-                "out/echo/rust/b.txt can't be held in an archive: it has no final newline, which an archive adds.",
+                "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.",
             ),
         ];
         let mut want = Vec::new();
@@ -333,7 +332,7 @@ fn test_unwritable_case() {
             );
         }
         kept = committed(&s);
-        let differs = "out/echo/rust/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
+        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
         let r = s.normal("unwritable", &[]);
         s.fails(&r, &want);
         let n = r.count(differs);
@@ -358,7 +357,7 @@ fn test_unwritable_case() {
             );
         }
         kept = committed(&s);
-        let orphan = "out/echo/rust/g.txt is an output the run no longer produces.";
+        let orphan = "out/echo/g.txt is an output the run no longer produces.";
         for update in [false, true] {
             let r = s.run(".", "unwritable", update, &[]);
             s.fails(&r, &want);
@@ -399,7 +398,7 @@ fn test_nothing_scrubs_output() {
     let r = s.update("echo", &[]);
     s.passes(&r);
     let r = s.normal("echo", &[]);
-    s.fails(&r, &["out/echo/rust/dir.txt differs"]);
+    s.fails(&r, &["out/echo/dir.txt differs"]);
     // The transcript can't hold the temp paths, which change on every run.
     s.reset();
     s.note("an update, then a normal run that fails on dir.txt");
@@ -413,84 +412,66 @@ fn test_orphans() {
         let gone = s.read("testdata/script/gone.txtar");
         let quiet = s.read("testdata/script/quiet.txtar");
         let want = [
-            "out/echo/rust/old.txt is an output the run no longer produces.",
-            "out/echo/rust/error.txt records an error, but the run has none.",
-            "out/echo/rust/stdout.txt records output, but the run wrote nothing to stdout.",
-            "out/echo/rust/stderr.txt records output, but the run wrote nothing to stderr.",
-            "If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
+            "out/echo/old.txt is an output the run no longer produces.",
+            "out/echo/error.txt records an error, but the run has none.",
+            "out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
+            "out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
+            "If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
         ];
-        // A section under a test nothing registers is the root-package
-        // check's to report, in a normal run.
-        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/rust/values.txt: no rust test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other/rust at the workspace root.";
+        // The files of a test the package doesn't own are a stale entry of
+        // its harness directory: a normal run fails on them, and the update
+        // deletes them. It leaves each orphan of a test the package owns.
+        let h = rust_harness(".");
+        let other = format!("{h}script/gone/out/other/");
+        let stale = format!(
+            "{other} is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."
+        );
         let r = s.normal("echo", &[]);
         let mut all = want.to_vec();
-        all.push(unclaimed);
+        all.push(&stale);
         s.fails(&r, &all);
         let r = s.update("echo", &[]);
         s.fails(&r, &want);
+        s.lacks(&r, &[&stale]);
+        if s.exists(&other) {
+            s.error(format!("the update left {other}, a stale entry"));
+        }
+        for p in [
+            "gone/out/echo/old.txt",
+            "quiet/out/echo/error.txt",
+            "quiet/out/echo/stdout.txt",
+            "quiet/out/echo/stderr.txt",
+        ] {
+            if !s.exists(&format!("{h}script/{p}")) {
+                s.error(format!(
+                    "the update deleted {p}, an orphan of a test the package owns"
+                ));
+            }
+        }
         s.same("testdata/script/gone.txtar", &gone);
         s.same("testdata/script/quiet.txtar", &quiet);
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &want);
         s.done();
     });
 }
 
-#[test]
-fn test_section_order() {
-    run("TestSectionOrder", || {
-        let mut s = sandbox("TestSectionOrder", "order");
-        let inputs = |s: &Sandbox, rel: &str| -> Vec<String> {
-            String::from_utf8_lossy(&s.read(rel))
-                .split('\n')
-                .filter(|l| l.starts_with("-- in/"))
-                .map(str::to_owned)
-                .collect()
-        };
-        let between_in = inputs(&s, "testdata/script/between.txtar");
-        let r = s.normal("echo", &[]);
-        s.fails(
-            &r,
-            &[
-                "testdata/script/unsorted.txtar has update-written sections out of their place.\n",
-                "testdata/script/between.txtar has update-written sections out of their place.\n",
-                "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to put them in place.",
-            ],
-        );
-        let r = s.update("echo", &[]);
-        s.passes(&r);
-        s.cat("testdata/script/unsorted.txtar");
-        s.cat("testdata/script/between.txtar");
-        let got = inputs(&s, "testdata/script/between.txtar");
-        if got != between_in {
-            s.error(format!(
-                "the update moved inputs: {between_in:?}, then {got:?}"
-            ));
-        }
-        let unsorted = s.read("testdata/script/unsorted.txtar");
-        let between = s.read("testdata/script/between.txtar");
-        let r = s.update("echo", &[]);
-        s.passes(&r);
-        s.same("testdata/script/unsorted.txtar", &unsorted);
-        s.same("testdata/script/between.txtar", &between);
-        let r = s.normal("echo", &[]);
-        s.passes(&r);
-        s.done();
-    });
-}
-
+/// An update over stale files writes the same files as one over none:
+/// stale.txtar and stripped.txtar have the same inputs, and only stale's
+/// files are there before the update.
 #[test]
 fn test_regeneration() {
     run("TestRegeneration", || {
         let mut s = sandbox("TestRegeneration", "regen");
         let r = s.update("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/script/stale.txtar");
-        let a = s.read("testdata/script/stale.txtar");
-        let b = s.read("testdata/script/stripped.txtar");
+        s.cat_input("testdata/script/stale.txtar");
+        let h = rust_harness(".");
+        let a = files_in(&s, &format!("{h}script/stale"));
+        let b = files_in(&s, &format!("{h}script/stripped"));
         if a != b {
             s.error(format!(
-                "updating stale goldens and updating none gave two archives:\n{}\nand:\n{}",
-                String::from_utf8_lossy(&a),
-                String::from_utf8_lossy(&b)
+                "updating stale goldens and updating none wrote different files:\n{a:?}\nand:\n{b:?}"
             ));
         }
         s.done();
@@ -515,12 +496,10 @@ fn test_descriptions() {
         let r = s.update("echo", &[]);
         s.passes(&r);
         for name in ["empty", "blank", "key-value"] {
-            if !holds(
-                &s.read(&format!("testdata/script/{name}.txtar")),
-                "-- out/echo/rust/values.txt --\nA1 6\n",
-            ) {
-                s.error(format!("the update didn't write {name}'s outputs"));
-            }
+            s.bytes_are(
+                &format!("{}script/{name}/out/echo/values.txt", rust_harness(".")),
+                "A1 6\n",
+            );
         }
         s.done();
     });
@@ -532,7 +511,7 @@ fn test_suite_without_description() {
         let mut s = sandbox("TestSuiteWithoutDescription", "missing-golden");
         let r = s.update("echo-nodesc", &[]);
         s.fails(&r, &["the suite echo has no description."]);
-        s.cat("testdata/script/twice.txtar");
+        s.cat_input("testdata/script/twice.txtar");
         let r = s.normal("echo-nodesc", &[]);
         s.fails(&r, &["the suite echo has no description."]);
         s.done();
@@ -549,7 +528,7 @@ fn test_problems_of_form() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
+            "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
             "ni/do/out/values.txt: ni is not one of the framework's top-level names",
             "via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
             "via/import/rust/A1: a product's file belongs in a tree, as via/import/rust/<tree>/<file>",
@@ -559,7 +538,7 @@ fn test_problems_of_form() {
             "in//x: the name is not a valid slash path",
             "in/A1: an input belongs in a tree",
             "out/values.txt: an output belongs under its test",
-            "in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
+            "in/do/out/values.txt: it is also the directory of in/do/out/values.txt/x",
         ];
         let r = s.normal("echo", &[]);
         s.fails(&r, &want);
@@ -571,32 +550,11 @@ fn test_problems_of_form() {
         s.passes(&u);
         s.contains(
             &u,
-            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
         );
         for (n, data) in names.iter().zip(&before) {
             s.same(&format!("testdata/script/{n}.txtar"), data);
         }
-        s.done();
-    });
-}
-
-#[test]
-fn test_outputs_an_archive_cant_hold() {
-    run("TestOutputsAnArchiveCantHold", || {
-        let mut s = sandbox("TestOutputsAnArchiveCantHold", "cant-hold");
-        let no_newline = s.read("testdata/script/no-newline.txtar");
-        let marker = s.read("testdata/script/marker.txtar");
-        let want = [
-            "out/echo/rust/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
-            "out/echo/rust/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
-        ];
-        let r = s.normal("echo", &[]);
-        s.fails(&r, &want);
-        s.lacks(&r, &["has no golden"]);
-        let r = s.update("echo", &[]);
-        s.fails(&r, &want);
-        s.same("testdata/script/no-newline.txtar", &no_newline);
-        s.same("testdata/script/marker.txtar", &marker);
         s.done();
     });
 }
@@ -610,8 +568,8 @@ fn test_outputs_file_and_directory() {
         let stream = s.read("testdata/script/stream.txtar");
         let outputs = s.read("testdata/script/outputs.txtar");
         let want = [
-            "out/echo/rust/stdout.txt can't be held in an archive: the section is also the directory of out/echo/rust/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
-            "out/echo/rust/a.txt can't be held in an archive: the section is also the directory of out/echo/rust/a.txt/b.\nFix the code. An update writes nothing for this case.",
+            "out/echo/stdout.txt can't be written: it is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+            "out/echo/a.txt can't be written: it is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
         ];
         let r = s.normal("nested", &[]);
         s.fails(&r, &want);
@@ -929,7 +887,7 @@ fn test_archive_name_rule() {
             b"An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n",
             "an archive whose name breaks the naming rule",
         );
-        let want = r#"testdata/script/Thrice.txtar is no archive a run reads: the archive's name, "Thrice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+        let want = r#"testdata/script/Thrice.txtar is no archive a run reads: the archive's name, "Thrice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.
 Rename the archive."#;
         let r = s.normal("echo", &[]);
         s.fails(&r, &[want]);

@@ -1,0 +1,142 @@
+// Ported from github.com/sdboyer/hypercase/harnessfs_test.go.
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use jenny::fs::{DirEntry, FileInfo, Fs, MapFs};
+
+use super::HarnessFs;
+use crate::internal::subtree;
+use crate::toolchain::LANG;
+
+/// A tree that counts each read of each name, by the read's kind and the
+/// name, and whose files a test replaces. Go: countingFS.
+#[derive(Clone, Default)]
+struct CountingFs {
+    fsys: Arc<Mutex<MapFs>>,
+    counts: Arc<Mutex<HashMap<String, usize>>>,
+}
+
+impl CountingFs {
+    fn count(&self, read: String) {
+        *self.counts.lock().unwrap().entry(read).or_default() += 1;
+    }
+
+    fn count_of(&self, read: &str) -> usize {
+        self.counts.lock().unwrap().get(read).copied().unwrap_or(0)
+    }
+}
+
+impl Fs for CountingFs {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
+        self.count(format!("readfile {path}"));
+        self.fsys.lock().unwrap().read_file(path)
+    }
+
+    fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, jenny::Error> {
+        self.count(format!("readdir {path}"));
+        self.fsys.lock().unwrap().read_dir(path)
+    }
+
+    fn stat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
+        self.count(format!("stat {path}"));
+        self.fsys.lock().unwrap().stat(path)
+    }
+}
+
+/// The tree of two harness directories, h and h2, each with one file for
+/// the archive prices.
+fn tree(h: &str, h2: &str) -> MapFs {
+    [
+        ("h/sheet/prices/out/parse/outcome", h),
+        ("h2/sheet/prices/out/parse/outcome", h2),
+    ]
+    .into_iter()
+    .map(|(name, data)| (name.to_owned(), data.as_bytes().to_vec()))
+    .collect()
+}
+
+/// What a run's reads of harness directories rest on: a [`HarnessFs`]
+/// reads each name in the run's own harness directory once, and an
+/// archive's directory that isn't there once too, gives each reader its
+/// own copy of what it read, and reads again what forget forgot. It reads
+/// each name in another package's harness directory, here h2, whose name
+/// starts with the same letters, each time, so a read sees what that
+/// package's update wrote since. Go: TestHarnessFS.
+#[test]
+fn test_harness_fs() {
+    let counting = CountingFs::default();
+    *counting.fsys.lock().unwrap() = tree("ok\n", "other\n");
+    let h = HarnessFs::new(Box::new(counting.clone()), "h");
+    let outcome = |dir: &str| -> String {
+        let f = subtree::read(&h, dir, LANG.rust, "sheet", "prices")
+            .unwrap_or_else(|err| panic!("{err}"));
+        let names: Vec<&str> = f.sections.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["out/parse/rust/outcome"],
+            "reading {dir} gave other files than the one file out/parse/rust/outcome"
+        );
+        String::from_utf8(f.sections[0].data.clone()).unwrap()
+    };
+
+    for _ in 0..3 {
+        outcome("h");
+        outcome("h2");
+        subtree::read(&h, "h", LANG.rust, "sheet", "gone").unwrap_or_else(|err| panic!("{err}"));
+    }
+    let mut wrong: Vec<String> = counting
+        .counts
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|(name, n)| {
+            let want = if name.contains("h2/") { 3 } else { 1 };
+            (*n != want).then(|| format!("{n} reads of {name}, not {want}"))
+        })
+        .collect();
+    wrong.sort();
+    assert!(
+        wrong.is_empty(),
+        "after three reads of each archive, the tree had {wrong:?}"
+    );
+    assert_eq!(
+        counting.count_of("stat h/sheet/gone"),
+        1,
+        "the archive with no directory had other than one stat"
+    );
+    assert_eq!(
+        counting.count_of("readfile h2/sheet/prices/out/parse/outcome"),
+        3,
+        "the file of h2 had other than three reads"
+    );
+
+    let mut data = h
+        .read_file("h/sheet/prices/out/parse/outcome")
+        .unwrap_or_else(|err| panic!("{err}"));
+    data[..2].copy_from_slice(b"XX");
+    assert_eq!(
+        outcome("h"),
+        "ok\n",
+        "after a reader changed what read_file gave it, the next read gave other bytes"
+    );
+
+    *counting.fsys.lock().unwrap() = tree("new\n", "new\n");
+    assert_eq!(
+        outcome("h"),
+        "ok\n",
+        "before forget, a read of h gave other bytes than the first read gave"
+    );
+    assert_eq!(
+        outcome("h2"),
+        "new\n",
+        "before forget, a read of h2 gave other bytes than the file's bytes now"
+    );
+    h.forget();
+    assert_eq!(
+        outcome("h"),
+        "new\n",
+        "after forget, a read of h gave other bytes than the file's bytes now"
+    );
+}
