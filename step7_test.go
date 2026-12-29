@@ -1274,7 +1274,7 @@ func TestPerturbationUnowned(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/go/copy")
 
 	s.edit(twice, "write upper's input by hand", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"))
-	s.fails(s.normal("tr-unowned"), unowned, "testdata/hypercase/go/~/script/twice/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so another package writes its variants' inputs.")
+	s.fails(s.normal("tr-unowned"), unowned, "testdata/hypercase/go/~/script/twice/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.")
 	r = s.run("b", "tr-b", false)
 	s.fails(r, unowned)
 	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/go/copy")
