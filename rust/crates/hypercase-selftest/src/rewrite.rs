@@ -666,6 +666,36 @@ pub const RULES: &[Rule] = &[
         why: TEST_FILES_WHY,
         fires: 29,
     },
+    // The test target each registry of the toy records, after its test
+    // files: the toy's steps 3 and 4, and the tutorial's, before the rest.
+    Rule {
+        scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~",
+        from: EVALUATE_TARGET.go,
+        to: EVALUATE_TARGET.rust,
+        why: TOY_TARGET_WHY,
+        fires: 9,
+    },
+    Rule {
+        scope: "testdata/hypercase/go/walkthrough~sheets~step03",
+        from: EVALUATE_TARGET.go,
+        to: EVALUATE_TARGET.rust,
+        why: TOY_TARGET_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/hypercase/go/walkthrough~sheets~step04",
+        from: EVALUATE_TARGET.go,
+        to: EVALUATE_TARGET.rust,
+        why: TOY_TARGET_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/hypercase/go/walkthrough~sheets~step",
+        from: CORPUS_TARGET.go,
+        to: CORPUS_TARGET.rust,
+        why: TOY_TARGET_WHY,
+        fires: 24,
+    },
     Rule {
         scope: "testdata/hypercase/go/walkthrough~sheets~",
         from: "\"corpusRoot\": \"walkthrough/sheets/",
@@ -2488,6 +2518,23 @@ const SANDBOX_TEST_FILES_JSON: Fact = Fact {
         CHILD_TARGET,
         "\""
     ),
+};
+
+/// Why a rule names the test target a registry of the toy records.
+const TOY_TARGET_WHY: &str = "Rust's run writes in a registry, after its test files, the test target that ran, the one of its crate that calls hypercase::main, which for the toy's steps 3 and 4 and the tutorial's is evaluate_test, and for the toy's later steps corpus_test, where Go's writes no target";
+
+/// The end of a registry's test files and the start of its update, as Go's
+/// registry has them, and as Rust's has them with the target evaluate_test
+/// between.
+const EVALUATE_TARGET: Fact = Fact {
+    go: "\n  ],\n  \"update\": {",
+    rust: "\n  ],\n  \"target\": \"evaluate_test\",\n  \"update\": {",
+};
+
+/// [`EVALUATE_TARGET`], with the target corpus_test.
+const CORPUS_TARGET: Fact = Fact {
+    go: EVALUATE_TARGET.go,
+    rust: "\n  ],\n  \"target\": \"corpus_test\",\n  \"update\": {",
 };
 
 /// Why a rule names a registry's test file patterns as the files of the

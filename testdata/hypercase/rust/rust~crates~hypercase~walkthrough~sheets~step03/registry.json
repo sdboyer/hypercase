@@ -5,6 +5,7 @@
     "tests/[^.]*.rs",
     "tests/[^.]*/main.rs"
   ],
+  "target": "evaluate_test",
   "update": {
     "dir": "rust/crates/hypercase/walkthrough/sheets",
     "command": "SHEETS_UPDATE_GOLDEN=1 cargo test --workspace"
