@@ -1868,10 +1868,17 @@ pub const RULES: &[Rule] = &[
     // context in which the transcript names only the other language's.
     Rule {
         scope: OTHER_LANGUAGE,
-        from: "sections the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them",
-        to: "sections the Go hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Rust one's, and gaps lines that name them",
+        from: "files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them",
+        to: "files the Go hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Rust one's, and gaps lines that name them",
         why: OTHER_LANGUAGE_WHY,
-        fires: 1,
+        fires: 6,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LANGUAGE_HARNESS.rust,
+        to: OTHER_LANGUAGE_HARNESS.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 7,
     },
     Rule {
         scope: OTHER_LANGUAGE,
@@ -2598,6 +2605,10 @@ const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, a
 /// The transcript whose run has the sections of the other language's
 /// hypercase.
 const OTHER_LANGUAGE: &str = "testdata/transcripts/TestOtherLanguageSections.txt";
+
+/// The root package's harness directory of the other language's hypercase,
+/// in TestOtherLanguageSections, which names only that language's.
+const OTHER_LANGUAGE_HARNESS: Fact = lang!("testdata/hypercase/", "/~");
 
 /// Why a rule names the other language's hypercase as Go's.
 const OTHER_LANGUAGE_WHY: &str = "TestOtherLanguageSections gives an archive the sections of the hypercase of a language other than the one that runs it, Rust's in Go's test and Go's in Rust's";

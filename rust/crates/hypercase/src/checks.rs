@@ -690,8 +690,8 @@ impl Runner {
                         if declined && !v.inputs {
                             continue;
                         }
-                        // A gap that marks the variant the archive records
-                        // keeps its committed inputs, whatever the
+                        // A gap that marks the variant whose files are
+                        // committed keeps its committed inputs, whatever the
                         // perturbation makes now, and the run of the package
                         // that owns it reports a decline.
                         let mark = marks
@@ -707,12 +707,12 @@ impl Runner {
                         (c.flaws, neither) = registry::variant_flaws(&tr.gives, &tr.keeps, &stated);
                         if !neither.is_empty() && mark.is_none() {
                             let unrecorded = if declined {
-                                "The archive's declined section sits beside the variant's inputs, so it records no decline"
+                                "Its declined file sits beside the variant's inputs, so it records no decline"
                             } else {
-                                "The archive doesn't record the decline"
+                                "Its committed files don't record the decline"
                             };
                             return Err(jenny::Error::new(format!(
-                                "{} holds {}, and {tr_name} declines the base: the base states {}, which {tr_name} neither gives nor keeps. {unrecorded}: the update of the package that owns {tr_name} records it",
+                                "{}: {} has committed files, and {tr_name} declines the base: the base states {}, which {tr_name} neither gives nor keeps. {unrecorded}: the update of the package that owns {tr_name} records it",
                                 self.rel(&p),
                                 v.id,
                                 and_list(&neither)
