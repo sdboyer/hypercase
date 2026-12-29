@@ -30,7 +30,15 @@ use crate::toolchain::LANG;
 /// may write them whenever the run lets go of the corpus root's lock: what
 /// it kept would be older than those writes.
 /// [`HarnessFs::forget`] forgets what it kept, once the run writes in its
-/// own directory. Go: harnessFS.
+/// own directory.
+///
+/// It keeps the run's own files for the whole run, though the run lets go
+/// of the lock between its reads, on the assumption that only the
+/// package's own update writes the package's harness directory. A strip,
+/// or a second update of the same package, run at the same time breaks
+/// that assumption: what it kept is then older than the files, and the run
+/// can leave a file missing. The next normal run reports the file, and an
+/// update writes it again. Go: harnessFS.
 pub(crate) struct HarnessFs {
     fsys: Box<dyn Fs + Send + Sync>,
     /// The run's own harness directory, a slash path.
