@@ -61,6 +61,25 @@ func Links(dir string) (links []string, err error) {
 	return walkTestdata(dir, nil, false, func(string, fs.DirEntry) {})
 }
 
+// LinksOutside returns each symbolic link under dir, dir included, as
+// Links does, but passes over skip, a directory under dir, and what is
+// under it: an update walks the repository's testdata/ so, and walks only
+// its own harness directory under testdata/hypercase/, where it writes.
+func LinksOutside(dir, skip string) (links []string, err error) {
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.Type()&fs.ModeSymlink != 0:
+			links = append(links, p)
+		case p == skip && d.IsDir():
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	return links, err
+}
+
 // walkTestdata walks td for Testdata, passing over others, or for Links,
 // where pass is false and it passes over no directory.
 func walkTestdata(td string, others []string, pass bool, file func(p string, d fs.DirEntry)) (links []string, err error) {
