@@ -450,6 +450,65 @@ fn test_harness_touches_only_its_directory() {
     });
 }
 
+/// Drops prices's hand-written variant doubled: each of its hand-written
+/// sections.
+fn drop_doubled(a: &mut archive::Archive) {
+    a.sections.retain(|sec| {
+        !(archive::parse_member(&sec.name).is_ok_and(|m| m.hand_written())
+            && sec.name.starts_with("variant/doubled/"))
+    });
+}
+
+/// prices drops its hand-written variant doubled, whose files of import
+/// the root package's harness directory has until the root package's
+/// update deletes them. ./b reads import's files from there, and leaves
+/// out those of a variant the archive no longer lists, so its update, run
+/// before the root package's, runs no case of doubled and writes none of
+/// its files, and its normal run then runs none either and passes. The
+/// root package's normal run fails on its stale entry, and once its update
+/// deletes it, both normal runs pass.
+#[test]
+fn test_stale_variant_of_owner() {
+    run("TestStaleVariantOfOwner", || {
+        let mut s = sandbox("TestStaleVariantOfOwner", "strip");
+        s.settle(&STRIP_MODULE);
+        s.edit(PRICES, "drop the variant doubled", drop_doubled);
+        let r = s.run("b", "strip-b", true, &[]);
+        s.passes(&r);
+        s.lacks(&r, &["variant/doubled"]);
+        s.none_match(
+            "rust/b/export/prices/variant/doubled/",
+            "./b's update should write nothing of a variant the archive no longer lists",
+        );
+        s.some_match(
+            "rust/~/export/prices/variant/doubled/",
+            "only the root package's update deletes its files",
+        );
+        let nb = s.run("b", "strip-b", false, &[]);
+        s.passes(&nb);
+        s.lacks(&nb, &["variant/doubled"]);
+        let r = s.normal("strip-a", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "{}export/prices/variant/doubled/ is left by an update",
+                rust_harness(".")
+            )],
+        );
+        let r = s.update("strip-a", &[]);
+        s.passes(&r);
+        s.none_match(
+            "/variant/doubled/",
+            "the root package's update should have deleted its files of doubled",
+        );
+        let r = s.normal("strip-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "strip-b", false, &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
 /// What [`stale_entries`] says of each stale entry, after naming it: the
 /// update that deletes it.
 const DELETE_IT: &str = "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.";
@@ -535,12 +594,7 @@ fn stale_change(s: &mut Sandbox, name: &str) -> [ChildRun<'static>; 2] {
             [child("", "strip-a-plain"), child("b", "strip-b-plain")]
         }
         "variant" => {
-            s.edit(PRICES, "drop the variant doubled", |a| {
-                a.sections.retain(|sec| {
-                    !(archive::parse_member(&sec.name).is_ok_and(|m| m.hand_written())
-                        && sec.name.starts_with("variant/doubled/"))
-                });
-            });
+            s.edit(PRICES, "drop the variant doubled", drop_doubled);
             STRIP_MODULE
         }
         "check" => {

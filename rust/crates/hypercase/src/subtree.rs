@@ -340,9 +340,10 @@ impl Runner {
     /// files the run reads of it: those of the package's harness directory
     /// that its update still writes, and those of each file converter and
     /// perturbation it uses, from the harness directory of the package that
-    /// owns it. It returns the package's own files too, by their members'
-    /// names. What else a harness directory has is the business of the
-    /// stale check of the package whose directory it is. Where it reads
+    /// owns it, but for those of a hand-written variant the archive no
+    /// longer lists. It returns the package's own files too, by their
+    /// members' names. What else a harness directory has is the business of
+    /// the stale check of the package whose directory it is. Where it reads
     /// another package's directory, it takes the corpus root's lock shared
     /// around its reads, as [`rootlock`] says. Go: readInput.
     pub(crate) fn read_input(
@@ -374,6 +375,7 @@ impl Runner {
             }
         }
         let mut files = vec![mine];
+        let variants: HashSet<InputId> = archive::variants(a).into_iter().map(|v| v.id).collect();
         for o in owners {
             let f = subtree::read(
                 fsys,
@@ -387,6 +389,10 @@ impl Runner {
                 .into_iter()
                 .filter(|s| {
                     let m = parse_member(&s.name).expect("a member subtree::read named");
+                    let r#in = m.input();
+                    if r#in.kind() == Some(InputKind::Variant) && !variants.contains(r#in) {
+                        return false;
+                    }
                     self.owned_by(corpus, &m, &o)
                 })
                 .collect();

@@ -1545,8 +1545,9 @@ impl Runner {
             // The archive's check passed, and each file merged is a member
             // a harness directory's layout has a place for, of a test, file
             // converter or perturbation the archive's sections don't name,
-            // with a declined file's reason UTF-8, so the merge has no
-            // problem of form either. Go reads the merge unchecked.
+            // and of no hand-written variant the archive doesn't list, with
+            // a declined file's reason UTF-8, so the merge has no problem of
+            // form either. Go reads the merge unchecked.
             let a = merged
                 .check_with_written()
                 .expect("an archive whose check passed, merged with harness directories");
