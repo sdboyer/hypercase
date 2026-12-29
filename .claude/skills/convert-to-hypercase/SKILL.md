@@ -221,8 +221,15 @@ Every tolerance mechanism from the ledger maps to one of:
 - Never applicable to this input: `Probe` declines it, with the same reason
   in each language.
 - Wrong today: a gap naming its issue.
-- Different by design: no mechanism exists yet (hypercase#257); record each
-  one and its reason.
+- Different by design, between two languages' cases of one test: a line in
+  the input's `differences` section (hypercase#257, on a branch), naming
+  the two cases, a document that explains the difference and the reason,
+  as `evaluate/go evaluate/rust docs/cycles.md Rust names every cell on the
+  cycle.` One line covers one test, so a difference that every stage's
+  output shows takes a line per test. A line whose cases agree again fails
+  the run as stale. A tolerance that depends on scheduling (output that
+  varies from run to run) isn't a difference between languages; map it
+  with the execution axes (A9).
 
 Pass-count floors disappear: the matrix shows every case.
 
@@ -250,7 +257,23 @@ Cases × outputs × languages, storage, run time, CI shape, and the effect of
 hypercase's dependencies on the project's build. Dumps of intermediate
 stages can outweigh the outputs people read several times over; measure
 them separately. hypercase runs one input at a time (concurrent inputs are
-hypercase#263), so extrapolate the slice's run time linearly.
+hypercase#263), so extrapolate the slice's run time linearly. Time the
+harness built as the project's CI builds its tests: a Rust harness in a
+workspace of its own doesn't inherit the project's profiles, and an
+unoptimized compiler can run ten times slower than an optimized one. Compare
+the result with what the project's runner costs today on the same inputs,
+asking it for the same outputs (a runner's default can compare fewer), and
+time the harness with its tests registered in groups, so the cost of what
+the runner also does is apart from what it doesn't (dumps, repeated stages). Check what
+the project's runner gives each test that hypercase doesn't: a process of
+its own, a larger stack, a timeout. Find the inputs that depend on it by
+running the project's runner with less (a smaller stack, a shorter timeout)
+and diffing its results, then import those inputs into the slice: one crash
+in a Rust harness ends the whole run, not one case. A Rust harness can run
+`hypercase::main` on a thread with the stack it needs; concurrent inputs
+(hypercase#263) choose their threads' stacks themselves (hypercase#280). With
+concurrent inputs, an archive's cases still run in order, so the largest
+archive bounds the run; time it with and without that archive.
 
 ## Two implementations in two repositories
 
@@ -270,7 +293,11 @@ related discussion):
   `internal/` packages: Go applies its internal-package rule by import path
   (golang/go#23970). Check it with a one-file package that imports one, and
   the same package under an unrelated module path, which must fail with
-  "use of internal package not allowed".
+  "use of internal package not allowed". Put the module's root above the
+  corpus: `go test` doesn't recheck files outside the module before it
+  reuses a cached pass, so archive edits outside it go unseen
+  (hypercase#282). The reference's checkout stays outside it; run with
+  `-count=1` after the pin moves.
 - **A native adapter** that reads upstream's inputs in place, in upstream's
   layout and names, at a pinned revision (not built).
 - **Imported inputs**: a subset copied in as txtar archives, with a
