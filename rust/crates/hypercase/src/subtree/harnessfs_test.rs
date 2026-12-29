@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 use jenny::fs::{DirEntry, FileInfo, Fs, MapFs};
 
 use super::HarnessFs;
-use crate::internal::subtree;
 use crate::toolchain::LANG;
 
 /// A tree that counts each read of each name, by the read's kind and the
@@ -68,19 +67,20 @@ fn tree(h: &str, h2: &str) -> MapFs {
 }
 
 /// What a run's reads of harness directories rest on: a [`HarnessFs`]
-/// reads each name in the run's own harness directory once, and an
-/// archive's directory that isn't there once too, gives each reader its
-/// own copy of what it read, and reads again what forget forgot. It reads
-/// each name in another package's harness directory, here h2, whose name
-/// starts with the same letters, each time, so a read sees what that
-/// package's update wrote since. Go: TestHarnessFS.
+/// reads each archive's files in the run's own harness directory once, and
+/// an archive's directory that isn't there once too, gives each reader its
+/// own list of the files it read, and reads again what forget forgot. It
+/// reads each archive's files in another package's harness directory, here
+/// h2, whose name starts with the same letters, each time, so a read sees
+/// what that package's update wrote since. Go: TestHarnessFS.
 #[test]
 fn test_harness_fs() {
     let counting = CountingFs::default();
     *counting.fsys.lock().unwrap() = tree("ok\n", "other\n");
     let h = HarnessFs::new(Box::new(counting.clone()), "h");
     let outcome = |dir: &str| -> String {
-        let f = subtree::read(&h, dir, LANG.rust, "sheet", "prices")
+        let f = h
+            .read(dir, LANG.rust, "sheet", "prices")
             .unwrap_or_else(|err| panic!("{err}"));
         let names: Vec<&str> = f.sections.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(
@@ -94,7 +94,8 @@ fn test_harness_fs() {
     for _ in 0..3 {
         outcome("h");
         outcome("h2");
-        subtree::read(&h, "h", LANG.rust, "sheet", "gone").unwrap_or_else(|err| panic!("{err}"));
+        h.read("h", LANG.rust, "sheet", "gone")
+            .unwrap_or_else(|err| panic!("{err}"));
     }
     let mut wrong: Vec<String> = counting
         .counts
@@ -104,6 +105,9 @@ fn test_harness_fs() {
         .filter_map(|(name, n)| {
             let want = if format!("{name}/").contains(" h2/") {
                 3
+            } else if name == "lstat h" || name == "lstat h/sheet" {
+                // Above both archives' directories, so read once for each.
+                2
             } else {
                 1
             };
@@ -126,14 +130,14 @@ fn test_harness_fs() {
         "the file of h2 had other than three reads"
     );
 
-    let mut data = h
-        .read_file("h/sheet/prices/out/parse/outcome")
+    let mut f = h
+        .read("h", LANG.rust, "sheet", "prices")
         .unwrap_or_else(|err| panic!("{err}"));
-    data[..2].copy_from_slice(b"XX");
+    f.sections[0].data = b"XX".to_vec();
     assert_eq!(
         outcome("h"),
         "ok\n",
-        "after a reader changed what read_file gave it, the next read gave other bytes"
+        "after a reader changed the list of files a read gave it, the next read gave other bytes"
     );
 
     *counting.fsys.lock().unwrap() = tree("new\n", "new\n");

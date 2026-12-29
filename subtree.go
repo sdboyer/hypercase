@@ -1,7 +1,6 @@
 package hypercase
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,88 +20,71 @@ import (
 	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
-// A harnessFS is the tree at the top of the repository on disk, as a run
-// reads the files of harness directories from it. It reads each
-// directory's entries and each file of the run's own harness directory
-// once, and keeps them: a run reads its own harness directory for its
-// stale step, for its cases' inputs and for its corpus checks, so without
-// it the run would read each file three times. It reads other packages'
-// harness directories afresh each time, as their updates may write them
-// while the run reads: what it kept of them would be older than those
-// writes, and a listing would name files they have since deleted. forget
+// A harnessFS reads the files of archives in the harness directories of
+// the repository on disk, as subtree.Read reads them. It reads an
+// archive's files in the run's own harness directory once, and keeps
+// what it read: a run reads them for the root-package check, its stale
+// step, its cases' inputs and its corpus checks, so without it the run
+// would read each file once for each. It reads an archive's files in
+// another package's harness directory afresh each time, as that package's
+// update may write them whenever the run lets go of the corpus root's
+// lock: what it kept would be older than those writes. forget
 // forgets what it kept, once the run writes in its own directory.
 type harnessFS struct {
-	fsys   fs.FS
-	dir    string // the run's own harness directory, a slash path
-	mu     sync.Mutex
-	stats  map[string]read[fs.FileInfo]
-	lstats map[string]read[fs.FileInfo]
-	dirs   map[string]read[[]fs.DirEntry]
-	files  map[string]read[[]byte]
+	fsys fs.FS
+	dir  string // the run's own harness directory, a slash path
+	mu   sync.Mutex
+	kept map[[2]string]*keptArchive // by corpus and archive
 }
 
-// A read is what reading one name gave: a value, or an error, which a
-// harnessFS keeps too, since most archives have no directory in most
-// harness directories.
-type read[T any] struct {
-	v   T
-	err error
+// A keptArchive is what reading one archive's files in the run's own
+// harness directory gave, once done is closed: its files, or an error,
+// which a harnessFS keeps too, since most archives have no directory in
+// most harness directories.
+type keptArchive struct {
+	done chan struct{}
+	f    *subtree.Files
+	err  error
 }
 
 func newHarnessFS(fsys fs.FS, dir string) *harnessFS {
-	return &harnessFS{fsys: fsys, dir: dir, stats: map[string]read[fs.FileInfo]{}, lstats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
+	return &harnessFS{fsys: fsys, dir: dir, kept: map[[2]string]*keptArchive{}}
 }
 
-// kept returns what reading name gave. For a name in h's directory, it
-// returns it from m where h read it before, or reads it with get, and
-// keeps what that gives, under h's lock, so a forget never comes between
-// a read and its keeping. It reads any other name with get.
-func kept[T any](h *harnessFS, m map[string]read[T], name string, get func() (T, error)) (T, error) {
-	if name != h.dir && !strings.HasPrefix(name, h.dir+"/") {
-		return get()
+// read returns the files of the archive of the given name in the corpus,
+// in the harness directory dir of the language lng, as subtree.Read does.
+// Each caller gets its own Files, whose sections' bytes it may read and
+// not change.
+func (h *harnessFS) read(dir, lng, corpus, name string) (*subtree.Files, error) {
+	if dir != h.dir {
+		return subtree.Read(h.fsys, dir, lng, corpus, name)
 	}
+	k := [2]string{corpus, name}
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if r, ok := m[name]; ok {
-		return r.v, r.err
+	ka, ok := h.kept[k]
+	if !ok {
+		ka = &keptArchive{done: make(chan struct{})}
+		h.kept[k] = ka
 	}
-	v, err := get()
-	m[name] = read[T]{v, err}
-	return v, err
-}
-
-func (h *harnessFS) Open(name string) (fs.File, error) { return h.fsys.Open(name) }
-
-func (h *harnessFS) Stat(name string) (fs.FileInfo, error) {
-	return kept(h, h.stats, name, func() (fs.FileInfo, error) { return fs.Stat(h.fsys, name) })
-}
-
-// Lstat and ReadLink make h an fs.ReadLinkFS, so fs.Lstat finds a link
-// where Stat would follow it.
-func (h *harnessFS) Lstat(name string) (fs.FileInfo, error) {
-	return kept(h, h.lstats, name, func() (fs.FileInfo, error) { return fs.Lstat(h.fsys, name) })
-}
-
-func (h *harnessFS) ReadLink(name string) (string, error) { return fs.ReadLink(h.fsys, name) }
-
-func (h *harnessFS) ReadDir(name string) ([]fs.DirEntry, error) {
-	es, err := kept(h, h.dirs, name, func() ([]fs.DirEntry, error) { return fs.ReadDir(h.fsys, name) })
-	return slices.Clone(es), err
-}
-
-func (h *harnessFS) ReadFile(name string) ([]byte, error) {
-	data, err := kept(h, h.files, name, func() ([]byte, error) { return fs.ReadFile(h.fsys, name) })
-	return bytes.Clone(data), err
+	h.mu.Unlock()
+	if !ok {
+		ka.f, ka.err = subtree.Read(h.fsys, dir, lng, corpus, name)
+		close(ka.done)
+	}
+	<-ka.done
+	if ka.err != nil {
+		return nil, ka.err
+	}
+	f := *ka.f
+	f.Sections, f.Unknown, f.Temps = slices.Clone(f.Sections), slices.Clone(f.Unknown), slices.Clone(f.Temps)
+	return &f, nil
 }
 
 // forget forgets everything h kept.
 func (h *harnessFS) forget() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	clear(h.stats)
-	clear(h.lstats)
-	clear(h.dirs)
-	clear(h.files)
+	clear(h.kept)
 }
 
 // owners are the packages that own the file converters and the
@@ -250,7 +232,7 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		}
 		defer release()
 	}
-	own, err := subtree.Read(fsys, r.harness, lang.Go, corpus, name)
+	own, err := fsys.read(r.harness, lang.Go, corpus, name)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -270,7 +252,7 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		variants[v.ID] = true
 	}
 	for _, o := range owners {
-		f, err := subtree.Read(fsys, registry.DirOf(lang.Go, o), lang.Go, corpus, name)
+		f, err := fsys.read(registry.DirOf(lang.Go, o), lang.Go, corpus, name)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -303,7 +285,9 @@ func (r *runner) readMerged(d *registry.Declared, corpus, name string, a *archiv
 		return nil, fmt.Errorf("taking the lock of %s: %v", r.rootName(), err)
 	}
 	defer release()
-	merged, _, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
+	merged, _, err := subtree.ReadDeclaredWith(func(dir, lng string) (*subtree.Files, error) {
+		return r.harnessFS.read(dir, lng, corpus, name)
+	}, d, corpus, name, a)
 	return merged, err
 }
 
@@ -496,7 +480,7 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 		case ra.a == nil:
 			continue
 		}
-		f, err := subtree.Read(r.harnessFS, r.harness, lang.Go, corpus, name)
+		f, err := r.harnessFS.read(r.harness, lang.Go, corpus, name)
 		if err != nil {
 			return nil, nil, nil, nil, err
 		}

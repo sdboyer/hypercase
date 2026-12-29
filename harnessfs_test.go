@@ -7,7 +7,6 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/internal/lang"
-	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // countingFS is a tree that counts each read of each name, by the read's
@@ -48,12 +47,12 @@ func (c countingFS) ReadFile(name string) ([]byte, error) {
 }
 
 // TestHarnessFS shows what a run's reads of harness directories rest on:
-// a harnessFS reads each name in the run's own harness directory once,
-// and an archive's directory that isn't there once too, gives each reader
-// its own copy of what it read, and reads again what forget forgot. It
-// reads each name in another package's harness directory, here h2, whose
-// name starts with the same letters, each time, so a read sees what that
-// package's update wrote since.
+// a harnessFS reads each archive's files in the run's own harness
+// directory once, and an archive's directory that isn't there once too,
+// gives each reader its own list of the files it read, and reads again
+// what forget forgot. It reads each archive's files in another package's
+// harness directory, here h2, whose name starts with the same letters,
+// each time, so a read sees what that package's update wrote since.
 func TestHarnessFS(t *testing.T) {
 	tree := fstest.MapFS{
 		"h/sheet/prices/out/parse/outcome":  {Data: []byte("ok\n")},
@@ -63,7 +62,7 @@ func TestHarnessFS(t *testing.T) {
 	h := newHarnessFS(countingFS{tree, counts}, "h")
 	outcome := func(dir string) string {
 		t.Helper()
-		f, err := subtree.Read(h, dir, lang.Go, "sheet", "prices")
+		f, err := h.read(dir, lang.Go, "sheet", "prices")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,14 +75,18 @@ func TestHarnessFS(t *testing.T) {
 	for range 3 {
 		outcome("h")
 		outcome("h2")
-		if _, err := subtree.Read(h, "h", lang.Go, "sheet", "gone"); err != nil {
+		if _, err := h.read("h", lang.Go, "sheet", "gone"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for name, n := range counts {
 		want := 1
-		if strings.Contains(name+"/", " h2/") {
+		switch {
+		case strings.Contains(name+"/", " h2/"):
 			want = 3
+		case name == "lstat h" || name == "lstat h/sheet":
+			// Above both archives' directories, so read once for each.
+			want = 2
 		}
 		if n != want {
 			t.Errorf("after three reads of each archive, the tree had %d reads of %s, not %d", n, name, want)
@@ -96,13 +99,13 @@ func TestHarnessFS(t *testing.T) {
 		t.Errorf("the file of h2 had %d reads, not three", counts["readfile h2/sheet/prices/out/parse/outcome"])
 	}
 
-	data, err := h.ReadFile("h/sheet/prices/out/parse/outcome")
+	f, err := h.read("h", lang.Go, "sheet", "prices")
 	if err != nil {
 		t.Fatal(err)
 	}
-	copy(data, "XX")
+	f.Sections[0].Data = []byte("XX")
 	if got := outcome("h"); got != "ok\n" {
-		t.Errorf("after a reader changed what ReadFile gave it, the next read gave %q, not %q", got, "ok\n")
+		t.Errorf("after a reader changed the list of files a read gave it, the next read gave %q, not %q", got, "ok\n")
 	}
 
 	tree["h/sheet/prices/out/parse/outcome"] = &fstest.MapFile{Data: []byte("new\n")}

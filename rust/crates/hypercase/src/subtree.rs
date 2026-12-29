@@ -2,9 +2,9 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
-use jenny::fs::{DirEntry, FileInfo, Fs};
+use jenny::fs::Fs;
 
 use crate::archive::{
     self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, Problem, Section, VIA,
@@ -19,36 +19,30 @@ use crate::stages::CorpusPlan;
 use crate::suite::test_id;
 use crate::toolchain::LANG;
 
-/// The tree at the top of the repository on disk, as a run reads the files
-/// of harness directories from it. It reads each directory's entries and
-/// each file of the run's own harness directory once, and keeps them: a
-/// run reads its own harness directory for its stale step, for its cases'
-/// inputs and for its corpus checks, so without it the run would read each
-/// file three times. It reads other packages' harness directories afresh
-/// each time, as their updates may write them while the run reads: what it
-/// kept of them would be older than those writes, and a listing would name
-/// files they have since deleted. [`HarnessFs::forget`] forgets what it
-/// kept, once the run writes in its own directory. Go: harnessFS.
+/// Reads the files of archives in the harness directories of the
+/// repository on disk, as [`subtree::read`] reads them. It reads an
+/// archive's files in the run's own harness directory once, and keeps what
+/// it read: a run reads them for the root-package check, its stale step,
+/// its cases' inputs and its corpus checks, so without it the run would
+/// read each file once for each. It reads an archive's files in another
+/// package's harness directory afresh each time, as that package's update
+/// may write them whenever the run lets go of the corpus root's lock: what
+/// it kept would be older than those writes.
+/// [`HarnessFs::forget`] forgets what it kept, once the run writes in its
+/// own directory. Go: harnessFS.
 pub(crate) struct HarnessFs {
     fsys: Box<dyn Fs + Send + Sync>,
     /// The run's own harness directory, a slash path.
     dir: String,
-    kept: Mutex<Kept>,
+    /// By corpus and archive. Go: kept.
+    kept: Mutex<HashMap<(String, String), Arc<KeptArchive>>>,
 }
 
-/// What a [`HarnessFs`] read, by name: a value, or an error, which it keeps
-/// too, since most archives have no directory in most harness directories.
-/// Go: read.
-#[derive(Default)]
-struct Kept {
-    stats: HashMap<String, Result<FileInfo, jenny::Error>>,
-    lstats: HashMap<String, Result<FileInfo, jenny::Error>>,
-    dirs: HashMap<String, Result<Vec<DirEntry>, jenny::Error>>,
-    files: HashMap<String, Result<Vec<u8>, jenny::Error>>,
-}
-
-/// The reads of one kind that a [`Kept`] keeps.
-type Reads<T> = HashMap<String, Result<T, jenny::Error>>;
+/// What reading one archive's files in the run's own harness directory
+/// gave, once it is set: its files, or an error, which a [`HarnessFs`]
+/// keeps too, since most archives have no directory in most harness
+/// directories. Go: keptArchive.
+type KeptArchive = OnceLock<Result<subtree::Files, jenny::Error>>;
 
 impl HarnessFs {
     /// The tree `fsys`, whose harness directory `dir`, a slash path, is the
@@ -57,62 +51,37 @@ impl HarnessFs {
         HarnessFs {
             fsys,
             dir: dir.to_owned(),
-            kept: Mutex::new(Kept::default()),
+            kept: Mutex::new(HashMap::new()),
         }
     }
 
-    /// What reading `name` gave, each caller its own copy. For a name in
-    /// its directory, it returns it from the reads `reads` picks where it
-    /// read it before, or reads it with `get`, and keeps what that gives,
-    /// under its lock, so a forget never comes between a read and its
-    /// keeping. It reads any other name with `get`. Go: kept.
-    fn kept<T: Clone>(
+    /// The files of the archive of the given name in the corpus, in the
+    /// harness directory `dir` of the language `lang`, as
+    /// [`subtree::read`] reads them, each caller its own copy. Go: read.
+    pub(crate) fn read(
         &self,
+        dir: &str,
+        lang: &str,
+        corpus: &str,
         name: &str,
-        reads: fn(&mut Kept) -> &mut Reads<T>,
-        get: impl FnOnce() -> Result<T, jenny::Error>,
-    ) -> Result<T, jenny::Error> {
-        if name != self.dir && !name.starts_with(&format!("{}/", self.dir)) {
-            return get();
+    ) -> Result<subtree::Files, jenny::Error> {
+        if dir != self.dir {
+            return subtree::read(&*self.fsys, dir, lang, corpus, name);
         }
-        let mut k = self.kept.lock().expect("what a harness tree kept");
-        reads(&mut k)
-            .entry(name.to_owned())
-            .or_insert_with(get)
+        let ka = Arc::clone(
+            self.kept
+                .lock()
+                .expect("what a harness reader kept")
+                .entry((corpus.to_owned(), name.to_owned()))
+                .or_default(),
+        );
+        ka.get_or_init(|| subtree::read(&*self.fsys, dir, lang, corpus, name))
             .clone()
     }
 
     /// Forgets everything it kept.
     pub(crate) fn forget(&self) {
-        let mut k = self.kept.lock().expect("what a harness tree kept");
-        k.stats.clear();
-        k.lstats.clear();
-        k.dirs.clear();
-        k.files.clear();
-    }
-}
-
-impl Fs for HarnessFs {
-    fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
-        self.kept(path, |k| &mut k.files, || self.fsys.read_file(path))
-    }
-
-    fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, jenny::Error> {
-        self.kept(path, |k| &mut k.dirs, || self.fsys.read_dir(path))
-    }
-
-    fn stat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
-        self.kept(path, |k| &mut k.stats, || self.fsys.stat(path))
-    }
-
-    // lstat and read_link go to the tree underneath, so a reader finds a
-    // link where stat would follow it, as the trait's defaults would.
-    fn lstat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
-        self.kept(path, |k| &mut k.lstats, || self.fsys.lstat(path))
-    }
-
-    fn read_link(&self, path: &str) -> Result<String, jenny::Error> {
-        self.fsys.read_link(path)
+        self.kept.lock().expect("what a harness reader kept").clear();
     }
 }
 
@@ -366,7 +335,7 @@ impl Runner {
                 jenny::Error::new(format!("taking the lock of {}: {err}", self.root_name()))
             })?)
         };
-        let own = subtree::read(fsys, &self.harness, LANG.rust, corpus, name)?;
+        let own = fsys.read(&self.harness, LANG.rust, corpus, name)?;
         let w = self.written_for(p).for_archive(a, form_ok);
         let mut own_files = BTreeMap::new();
         let mut mine = Vec::new();
@@ -380,13 +349,7 @@ impl Runner {
         let mut files = vec![mine];
         let variants: HashSet<InputId> = archive::variants(a).into_iter().map(|v| v.id).collect();
         for o in owners {
-            let f = subtree::read(
-                fsys,
-                &registry::dir_of(LANG.rust, &o),
-                LANG.rust,
-                corpus,
-                name,
-            )?;
+            let f = fsys.read(&registry::dir_of(LANG.rust, &o), LANG.rust, corpus, name)?;
             let theirs: Vec<Section> = f
                 .sections
                 .into_iter()
@@ -419,7 +382,14 @@ impl Runner {
         let _lock = rootlock::shared(&self.lock_path()).map_err(|err| {
             jenny::Error::new(format!("taking the lock of {}: {err}", self.root_name()))
         })?;
-        subtree::read_declared(self.harness_fs(), d, corpus, name, a).map(|(merged, _)| merged)
+        subtree::read_declared_with(
+            &mut |dir, lang| self.harness_fs().read(dir, lang, corpus, name),
+            d,
+            corpus,
+            name,
+            a,
+        )
+        .map(|(merged, _)| merged)
     }
 
     /// The packages whose harness directories the run reads the files of
@@ -660,7 +630,7 @@ impl Runner {
             let Some(a) = &ra.a else {
                 continue;
             };
-            let f = subtree::read(self.harness_fs(), &self.harness, LANG.rust, corpus, name)?;
+            let f = self.harness_fs().read(&self.harness, LANG.rust, corpus, name)?;
             for u in &f.unknown {
                 match f.unportable.get(u) {
                     Some(why) => found.unportable.push(StaleEntry {

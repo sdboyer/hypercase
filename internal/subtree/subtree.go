@@ -212,6 +212,13 @@ func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, er
 // which fails on it, as a stale entry or a file the layout has no place
 // for.
 func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, []string, error) {
+	return ReadDeclaredWith(func(dir, lang string) (*Files, error) { return Read(fsys, dir, lang, corpus, name) }, d, corpus, name, a)
+}
+
+// ReadDeclaredWith is ReadDeclared, reading the archive's files in each
+// harness directory, dir, of the language lang, with read, which returns
+// what Read would.
+func ReadDeclaredWith(read func(dir, lang string) (*Files, error), d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, []string, error) {
 	writes := func(registry.Reg, archive.Member) bool { return false }
 	if c := d.Corpus(corpus); c != nil {
 		writes = declaredWrites(d, c, a)
@@ -220,7 +227,7 @@ func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *arch
 	var left []string
 	for _, g := range d.Regs {
 		dir := path.Join(registry.DirOf(g.Lang, g.Dir), ArchiveDir(corpus, name))
-		f, err := Read(fsys, registry.DirOf(g.Lang, g.Dir), g.Lang, corpus, name)
+		f, err := read(registry.DirOf(g.Lang, g.Dir), g.Lang)
 		if err != nil {
 			return nil, nil, err
 		}

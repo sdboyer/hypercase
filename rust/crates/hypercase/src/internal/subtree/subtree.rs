@@ -258,13 +258,32 @@ pub fn read_declared(
     name: &str,
     a: &Archive,
 ) -> Result<(Archive, Vec<String>), jenny::Error> {
+    read_declared_with(
+        &mut |dir, lang| read(fsys, dir, lang, corpus, name),
+        d,
+        corpus,
+        name,
+        a,
+    )
+}
+
+/// [`read_declared`], reading the archive's files in each harness
+/// directory, `dir`, of the language `lang`, with `read_dir`, which returns
+/// what [`read`] would. Go: ReadDeclaredWith.
+pub fn read_declared_with(
+    read_dir: &mut dyn FnMut(&str, &str) -> Result<Files, jenny::Error>,
+    d: &Declared,
+    corpus: &str,
+    name: &str,
+    a: &Archive,
+) -> Result<(Archive, Vec<String>), jenny::Error> {
     let writes = d.corpus(corpus).map(|c| declared_writes(d, c, a));
     let mut files = Vec::new();
     let mut left = Vec::new();
     for g in &d.regs {
         let harness = registry::dir_of(&g.lang, &g.dir);
         let dir = jenny::fs::join(&[harness.as_str(), &archive_dir(corpus, name)]);
-        let f = read(fsys, &harness, &g.lang, corpus, name)?;
+        let f = read_dir(&harness, &g.lang)?;
         let mut written = Vec::new();
         for s in f.sections {
             let m = parse_member(&s.name).expect("a member read named");
