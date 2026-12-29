@@ -62,7 +62,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cycle-a-l2b
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
-$ edit testdata/top0/base.txtar  # delete l1's cases, which no package writes now
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cycle-a-l2b-no-l1
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:

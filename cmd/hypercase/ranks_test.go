@@ -44,7 +44,7 @@ type rankCase struct {
 // rankCases are the cases of TestRanks.
 func rankCases() []rankCase {
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
-	const noCase = "testdata/sheet/x.txtar, out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noCase = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
 	return []rankCase{
 		{
 			name: "unchanged",
@@ -235,8 +235,8 @@ func unlisted(typ, perturbation string) string {
 func TestProducts(t *testing.T) {
 	t.Parallel()
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
-	const noCaseProduct = "testdata/csv/x.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here."
-	const noCaseFilesProduct = "testdata/csv/x.txtar, out/import/go/ and via/import/go/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noCaseProduct = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noCaseFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here."
 	passed := func(product string) string {
 		return head + "-- via/import/go/sheet/A1 --\n" + product + "\n-- out/import/go/outcome --\npassed\n"
 	}
@@ -301,29 +301,29 @@ func TestProducts(t *testing.T) {
 			name: "a product file's ranges alone",
 			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
 			b:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
-			want: "ranges changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
+			want: "ranges changed\n  csv/x import/go: passed\n    via/import/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
 		},
 		{
 			name: "a product file the map doesn't name",
 			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n",
 			b:    passed("4") + "-- out/import/go/inputs --\n",
 			want: "ranges changed\n  csv/x import/go: passed\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/go/sheet/A1, a file of the case, so the report shows no ranges for it."},
+			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it."},
 		},
 		{
-			// A range into a product is shown as the archive names its
-			// section, in the case's language.
+			// A range into a product is shown as the inputs file names
+			// its section, with no language.
 			name: "a range into a product",
 			a:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1:1-1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
-			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/A1:1-1\n",
+			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/sheet/A1\n      + via/import/sheet/A1:1-1\n",
 		},
 		{
 			name: "a range into a product's file the archive doesn't hold",
 			a:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/A1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("4") + "-- out/calc/go/inputs --\nstdout.txt\n  via/import/sheet/B1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
-			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/B1\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/B1, and the archive holds no section via/import/go/sheet/B1, so the report shows no lines of the range."},
+			want: "ranges changed\n  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/sheet/A1\n      + via/import/sheet/B1\n",
+			text: [2]string{"", "testdata/csv/x.txtar, out/calc/inputs: the inputs file maps stdout.txt to via/import/sheet/B1, and the archive holds no section via/import/sheet/B1, so the report shows no lines of the range."},
 		},
 		{
 			// A case exists where its outcome file does, its product's
@@ -332,7 +332,7 @@ func TestProducts(t *testing.T) {
 			a:       head + "-- via/import/go/sheet/A1 --\n4\n",
 			b:       head + "-- via/import/go/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, via/import/go/</code>: the case has its product and no outcome file.",
+			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
 			text:    [2]string{noCaseProduct, noCaseProduct},
 		},
 		{
@@ -340,7 +340,7 @@ func TestProducts(t *testing.T) {
 			a:       head + "-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n4\n",
 			b:       head + "-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, out/import/go/ and via/import/go/</code>: the case has files and its product, and no outcome file.",
+			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
 			text:    [2]string{noCaseFilesProduct, noCaseFilesProduct},
 		},
 	} {
@@ -360,12 +360,11 @@ func TestProducts(t *testing.T) {
 	}
 }
 
-// TestProductsLeftOut: a revision whose registries declare no file
-// converter of a via/<converter>/<lang>/ section's name leaves the section out,
-// and the report compares no product of its case with the other revision's,
-// either way round, so a product only one revision places is no change of
-// its case. The report says so, as a problem at that revision, on the page
-// and in the plain text.
+// TestProductsLeftOut: at a revision whose registries declare a converter
+// as no file converter, no update writes the converter's product, so its
+// case has none: each file of it in a harness directory is a problem at
+// that revision, on the page and in the plain text, and the report shows
+// the product's files added or removed, as the other revision has them.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
@@ -384,13 +383,16 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at][regPath(".")] = regIn(".", plain)
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/go/sheet/A1: the section is a product of import/go, and no go registry declares a file converter named import over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"
+			const unwritten = "testdata/hypercase/go/~/csv/x/via/import/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it."
+			const unmapped = "testdata/csv/x.txtar, out/import/inputs: the inputs file maps via/import/sheet/A1, and the case has no such file."
+			want := "problems\n  at " + c[tt.at] + "\n    " + unwritten + "\n    " + unmapped + "\n" +
+				"bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 " + []string{"added", "removed"}[tt.at] + "\n"
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
-				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/csv/x.txtar, via/import/go/sheet/A1</code>: the section is a product of import/go, and no go registry declares a file converter named import over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
+				"<code>testdata/hypercase/go/~/csv/x/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

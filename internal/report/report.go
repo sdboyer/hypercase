@@ -505,16 +505,8 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		default:
 			ch.Rank, ch.Before, ch.After = BytesChanged, ca.line, cb.line
 		}
-		leftOut := a.leftOut[k] || b.leftOut[k]
-		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
+		ch.Files = fileChanges([2]*snapshot{a, b}, k)
 		onceDiffs(ch.Files)
-		// An inputs file maps a product's files by revmap.Product's
-		// names, which resolve as products only at a revision that
-		// declares the converter a file converter.
-		var product string
-		if leftOut {
-			product = revmap.Product(archive.InputID{}, k.test.Name(), "")
-		}
 		var ia, ib *inputsFile
 		if ca != nil {
 			ia = ca.inputs
@@ -522,7 +514,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		if cb != nil {
 			ib = cb.inputs
 		}
-		ch.Inputs = inputsChange(ia, ib, product)
+		ch.Inputs = inputsChange(ia, ib)
 		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
 			if ch.Inputs == "" {
 				continue
@@ -547,9 +539,8 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 
 // inputsChange returns how a case's inputs file changed from a to b, as
 // a file's How says, or "" where it didn't: where both are absent, or
-// both present with the same bytes, less the maps of the files under
-// product, where product isn't "".
-func inputsChange(a, b *inputsFile, product string) string {
+// both present with the same bytes.
+func inputsChange(a, b *inputsFile) string {
 	switch {
 	case a == nil && b == nil:
 		return ""
@@ -557,7 +548,7 @@ func inputsChange(a, b *inputsFile, product string) string {
 		return "added"
 	case b == nil:
 		return "removed"
-	case bytes.Equal(a.less(product), b.less(product)):
+	case bytes.Equal(a.data, b.data):
 		return ""
 	}
 	return "changed"
@@ -566,9 +557,9 @@ func inputsChange(a, b *inputsFile, product string) string {
 // fileChanges returns a case's files, other than its outcome and its inputs
 // file, that differ between two revisions, or whose reverse maps alone
 // do, by path, then its product's, by path, each with its diff and its
-// input lines, when products says to compare them. snaps are the
-// revisions, either of which may lack the case.
-func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
+// input lines. snaps are the revisions, either of which may lack the
+// case.
+func fileChanges(snaps [2]*snapshot, k caseKey) []FileChange {
 	cases := [2]*caseAt{snaps[0].cases[k], snaps[1].cases[k]}
 	var files, product [2]map[string][]byte
 	for i, c := range cases {
@@ -576,18 +567,33 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 			files[i], product[i] = c.files, c.product
 		}
 	}
-	if !products {
-		product = [2]map[string][]byte{}
+	return append(changedFiles(snaps, cases, k, files, false), changedFiles(snaps, cases, k, product, true)...)
+}
+
+// productPrefix is what the path of a file of a file converter's product
+// starts with, as the report names it and an inputs file maps it:
+// via/<converter>/, as below its archive's directory in a harness
+// directory.
+func productPrefix(converter archive.TestID) string {
+	return revmap.Product(archive.InputID{}, converter.Name(), "")
+}
+
+// mapKey is the path a case's inputs file maps the changed file fc under,
+// in the case's reverse maps: its path, or for a file of its product, the
+// name of the base's via/<converter>/<lang>/ section that commits it.
+func mapKey(fc FileChange, test archive.TestID) string {
+	if !fc.Product {
+		return fc.Path
 	}
-	return append(changedFiles(snaps, cases, k, files, ""), changedFiles(snaps, cases, k, product, archive.InputID{}.ViaDir(k.test))...)
+	return archive.InputID{}.Via(test, strings.TrimPrefix(fc.Path, productPrefix(test))).String()
 }
 
 // changedFiles returns the files that differ between two revisions' sets
-// of a case's files, or whose reverse maps alone do, by path, each with
-// its diff, what changed in its map and its input lines, and each path
-// after the prefix, which is also the path its map is under. Either case
-// may be nil.
-func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, prefix string) []FileChange {
+// of a case's files, or of its product's, as product says, or whose
+// reverse maps alone do, by path, each with its diff, what changed in its
+// map and its input lines. A product's file's path is under
+// productPrefix. Either case may be nil.
+func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, product bool) []FileChange {
 	ca, cb := cases[0], cases[1]
 	fa, fb := set[0], set[1]
 	paths := map[string]bool{}
@@ -601,9 +607,12 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
-		fc := FileChange{Path: prefix + p, Product: prefix != ""}
+		fc := FileChange{Path: p, Product: product}
+		if product {
+			fc.Path = productPrefix(k.test) + p
+		}
 		if inA && inB {
-			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
+			fc.Ranges = rangeChanges(ca.writtenOf(mapKey(fc, k.test)), cb.writtenOf(mapKey(fc, k.test)))
 		}
 		switch {
 		case !inA:

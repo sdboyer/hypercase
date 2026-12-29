@@ -25,6 +25,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
@@ -143,33 +144,68 @@ func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, er
 // ReadDeclared returns the archive a, which has only what people write,
 // of the given name in the corpus, merged with the files of its cases
 // that the registries d say each package's update writes, read from fsys,
-// rooted at the top of the repository: of each test and file converter,
-// those of the harness directory of the package that owns it, and of each
-// perturbation's variants' inputs, those of the package that owns the
-// perturbation, in every language. What else a harness directory has is
-// the business of its package's run, which fails on it, as a stale entry
-// or a file the layout has no place for.
-func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, error) {
-	c := d.Corpus(corpus)
-	if c == nil {
-		return Merge(a)
+// rooted at the top of the repository: of each test, those of the harness
+// directory of the package that owns it, its via/ only a file converter's,
+// and of each perturbation's variants' inputs, those of the package that
+// owns the perturbation, in every language. It returns too the paths of the files
+// it leaves out of the archive's directory in each registry's harness
+// directory, slash paths from the top, sorted: those no update of the
+// package writes, the files the layout has no place for, and temp files.
+// What else a harness directory has is the business of its package's run,
+// which fails on it, as a stale entry or a file the layout has no place
+// for.
+func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, []string, error) {
+	writes := func(registry.Reg, archive.Member) bool { return false }
+	if c := d.Corpus(corpus); c != nil {
+		writes = declaredWrites(d, c, a)
 	}
+	var files [][]archive.Section
+	var left []string
+	for _, g := range d.Regs {
+		dir := path.Join(registry.DirOf(g.Lang, g.Dir), ArchiveDir(corpus, name))
+		f, err := Read(fsys, registry.DirOf(g.Lang, g.Dir), g.Lang, corpus, name)
+		if err != nil {
+			return nil, nil, err
+		}
+		var written []archive.Section
+		for _, s := range f.Sections {
+			if m, _ := archive.ParseMember(s.Name); writes(g, m) {
+				written = append(written, s)
+			} else {
+				left = append(left, dir+"/"+m.HarnessPath())
+			}
+		}
+		for _, p := range slices.Concat(f.Unknown, f.Temps) {
+			left = append(left, dir+"/"+p)
+		}
+		files = append(files, written)
+	}
+	m, err := Merge(a, files...)
+	if err != nil {
+		return nil, nil, err
+	}
+	slices.Sort(left)
+	return m, left, nil
+}
+
+// declaredWrites returns whether, by the registries d, the update of the
+// package of the registry g writes the file of the member m of an archive
+// a of the corpus c.
+func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive) func(g registry.Reg, m archive.Member) bool {
 	variants := map[archive.InputID]bool{}
 	for _, v := range a.Variants() {
 		variants[v.ID] = true
 	}
 	owners := map[archive.TestID]registry.Reg{}
-	for _, t := range d.Owned(corpus) {
-		if t.Suite != nil || t.Converter.File {
-			owners[t.ID] = *t.Owner
-		}
+	for _, t := range d.Owned(c.Dir) {
+		owners[t.ID] = *t.Owner
 	}
 	perturbations := map[archive.InputID]registry.Reg{}
 	for _, cp := range c.Perturbations {
 		perturbations[cp.ID] = cp.Owner
 	}
 	same := func(x, y registry.Reg) bool { return x.Lang == y.Lang && x.Dir == y.Dir }
-	writes := func(g registry.Reg, m archive.Member) bool {
+	return func(g registry.Reg, m archive.Member) bool {
 		in := m.Input()
 		switch in.Kind() {
 		case archive.Variant:
@@ -186,33 +222,18 @@ func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *arch
 			}
 		}
 		o, ok := owners[m.Test()]
-		if !ok || m.Top() == archive.Via && d.Test(m.Test()).Suite != nil {
+		if !ok || m.Top() == archive.Via && (d.Test(m.Test()).Converter == nil || !d.Test(m.Test()).Converter.File) {
 			return false
 		}
 		return same(o, g)
 	}
-	var files [][]archive.Section
-	for _, g := range d.Regs {
-		f, err := Read(fsys, registry.DirOf(g.Lang, g.Dir), g.Lang, corpus, name)
-		if err != nil {
-			return nil, err
-		}
-		var written []archive.Section
-		for _, s := range f.Sections {
-			if m, _ := archive.ParseMember(s.Name); writes(g, m) {
-				written = append(written, s)
-			}
-		}
-		files = append(files, written)
-	}
-	return Merge(a, files...)
 }
 
 // Write writes, in dir, the directory of an archive in a harness
 // directory on disk, the files of set, by their paths below it, each whose
 // bytes differ from the file there, and removes each file of remove that
 // is there. A file it writes goes through a temp file beside it, renamed
-// over it, as archive.WriteFile writes one. It then removes each
+// over it, unsynced, as tempwrite.Unsynced writes one. It then removes each
 // directory it emptied, up to dir itself, and none above.
 func Write(dir string, set map[string][]byte, remove []string) error {
 	for _, p := range slices.Sorted(maps.Keys(set)) {
@@ -223,7 +244,7 @@ func Write(dir string, set map[string][]byte, remove []string) error {
 		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 			return err
 		}
-		if err := archive.WriteFile(name, set[p]); err != nil {
+		if err := tempwrite.Unsynced(name, set[p]); err != nil {
 			return err
 		}
 	}

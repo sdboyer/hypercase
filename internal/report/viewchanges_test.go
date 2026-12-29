@@ -11,6 +11,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -55,13 +56,13 @@ func TestViewChanges(t *testing.T) {
 	at := func(name, negative, findings string) *snapshot {
 		t.Helper()
 		tree := fstest.MapFS{
-			"testdata/sheet/negative.txtar": {Data: []byte(negative)},
-			"testdata/checks/names.txt":     {Data: []byte(findings)},
+			"testdata/sheet/negative.txtar":                               {Data: []byte(negative)},
+			registry.FindingsOf(lang.Go, introot.TopDir()) + "/names.txt": {Data: []byte(findings)},
 		}
 		if name == "a" {
 			tree["testdata/sheet/stray.txtar"] = &fstest.MapFile{Data: []byte("A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/go/stdout.txt --\n1\n")}
 		}
-		s, err := load(viewCommand, true, Rev{Name: name}, tree, atModuleRoot, regs)
+		s, err := loadHarnessed(t, viewCommand, true, Rev{Name: name}, tree, atModuleRoot, regs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +95,7 @@ func TestViewChanges(t *testing.T) {
 	if !reflect.DeepEqual(m.Files, want) {
 		t.Errorf("negative under parse's files\n got %+v\nwant %+v", m.Files, want)
 	}
-	if len(ch.Problems) != 1 || ch.Problems[0].Where != "testdata/sheet/stray.txtar, out/parse/go/" {
+	if len(ch.Problems) != 1 || ch.Problems[0].Where != "testdata/sheet/stray.txtar, out/parse/" {
 		t.Errorf("the base's problems %+v, want stray's case with no outcome file", ch.Problems)
 	}
 	if want := []view.FindingsChange{{Package: ".", Check: "names", Description: view.Text{{Text: "Checks the names."}}, Disappeared: []string{"sheet/negative is negative"}, Appeared: []string{}}}; !reflect.DeepEqual(ch.Findings, want) {
@@ -104,7 +105,8 @@ func TestViewChanges(t *testing.T) {
 
 // TestViewFile: a changed file's section is under its input's prefix, in
 // its test's out/ directory, or, for a file of a file converter's product,
-// in its via/ directory, an output under a directory named via/ included.
+// whose path is under via/<converter>/, in its via/ directory, an output
+// under a directory named via/ included.
 func TestViewFile(t *testing.T) {
 	for _, tc := range []struct {
 		path          string
@@ -114,7 +116,7 @@ func TestViewFile(t *testing.T) {
 	}{
 		{"error.txt", false, archive.InputID{}, "parse", "out/parse/go/error.txt"},
 		{"tables/a.csv", false, archive.VariantID("two"), "calc", "variant/two/out/calc/go/tables/a.csv"},
-		{"via/import/go/sheet/A1", true, archive.PerturbationID("t", lang.Go), "import", "perturbation/t/go/via/import/go/sheet/A1"},
+		{"via/import/sheet/A1", true, archive.PerturbationID("t", lang.Go), "import", "perturbation/t/go/via/import/go/sheet/A1"},
 		{"via.txt", false, archive.InputID{}, "calc", "out/calc/go/via.txt"},
 		{"via/notes.txt", false, archive.InputID{}, "calc", "out/calc/go/via/notes.txt"},
 		{"via/calc/x", false, archive.InputID{}, "calc", "out/calc/go/via/calc/x"},
@@ -135,8 +137,7 @@ func plainText(t view.Text) string {
 
 // TestViewCompares: the view's problems say what it compares where it
 // compares the revision with a base, as the report's do: no change in a
-// check's findings it can't read, rather than none of them, and no change
-// in a product it leaves out.
+// check's findings it can't read, rather than none of them.
 func TestViewCompares(t *testing.T) {
 	reg := &registry.Registry{
 		Format: registry.Format,
@@ -144,15 +145,15 @@ func TestViewCompares(t *testing.T) {
 		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks: []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n")}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
 	for _, tc := range []struct {
 		compares bool
 		want     []string
 	}{
-		{false, []string{"So the view shows none of its findings here.", "so the view leaves it out."}},
-		{true, []string{"So the view shows no change in its findings here.", "so the view leaves it out, and doesn't compare its case's product."}},
+		{false, []string{"So the view shows none of its findings here."}},
+		{true, []string{"So the view shows no change in its findings here."}},
 	} {
-		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
+		s, err := loadHarnessed(t, viewCommand, tc.compares, Rev{Name: "a"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 		if err != nil {
 			t.Fatal(err)
 		}

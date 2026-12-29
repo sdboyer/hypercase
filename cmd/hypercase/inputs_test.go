@@ -214,8 +214,8 @@ func TestInputLines(t *testing.T) {
 	holds(t, "bad calc's change", bad, excerpt("in/sheet/A1", 0, 1)+`<span class="ctx">     1  w</span></pre></div>`)
 	lacks(t, "bad calc's change", bad, "<code>in/sheet/Z9</code>", `  3  y`)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
-	const x = "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to "
-	const unbornCase = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
+	const x = "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to "
+	const unbornCase = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
 	const unlisted = "    testdata/sheet/unowned.txtar, perturbation/u/go/: no corpus type of testdata/sheet/ in a go registry lists the perturbation u, so the report can't say what its variant states.\n"
 	if want := "problems\n  at " + c[1] + "\n" + unbornCase +
 		"    " + x + "in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n" +
@@ -278,8 +278,8 @@ func TestInputsNamedTwoWays(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, revs[0], revs[1])
 	want := "ranges changed\n" +
-		"  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/go/sheet/A1\n      + via/import/go/go/sheet/A1:1-1\n" +
-		"  csv/x import/go: passed\n    via/import/go/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n"
+		"  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/A1:1-1\n" +
+		"  csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n"
 	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
 	}
@@ -306,7 +306,7 @@ func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, revs[0], revs[1])
-	const problem = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n"
+	const problem = "    testdata/csv/x.txtar, out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1:2-2, and via/import/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n"
 	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problem+"  at "+c[0]+"\n"+problem; got != want {
 		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
 	}
@@ -343,10 +343,10 @@ func TestInputsNamedWithLanguage(t *testing.T) {
 	c := revisions(t, g, revs[0], revs[1])
 	const fix = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the "
 	const x = "    testdata/csv/x.txtar, "
-	problems := x + "out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
-		x + "out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
-		x + "perturbation/t/go/out/import/go/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
-		x + "perturbation/t/go/out/calc/go/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"
+	problems := x + "out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
+		x + "out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
+		x + "perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
+		x + "perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"
 	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problems+"  at "+c[0]+"\n"+problems; got != want {
 		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
 	}

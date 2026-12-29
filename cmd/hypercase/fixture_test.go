@@ -73,7 +73,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 			Suites:     []registry.Suite{evaluate},
 			Checks:     []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}),
-		"step09/testdata/checks/codes.txt": codes,
+		"testdata/hypercase/go/step09/checks/codes.txt": codes,
 		regPath("step09/format"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
@@ -103,7 +103,7 @@ func sheets(t testing.TB) (g *gittest.Repo, a, b string) {
 	} {
 		files[sheetDir+name] = mapped(data)
 	}
-	g.Write(files)
+	write(t, g, files)
 	a = g.Commit("a")
 
 	files = sheetsRegistries(sheetsLink, "S101\nS201\nS202\n")
@@ -115,8 +115,8 @@ func sheets(t testing.TB) (g *gittest.Repo, a, b string) {
 	} {
 		files[sheetDir+name] = mapped(data)
 	}
-	g.Write(files)
-	g.Remove(sheetDir + "blank.txtar")
+	write(t, g, files)
+	removeArchive(t, g, sheetDir+"blank.txtar")
 	b = g.Commit("b")
 	return g, a, b
 }

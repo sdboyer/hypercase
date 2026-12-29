@@ -42,7 +42,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     --- PASS: TestCorpus/script
 PASS
 $ edit testdata/export/faulty.txtar  # an export on which import's test fails
+$ edit testdata/hypercase/go/b/export/faulty/perturbation/louder/declined  # louder declines it
 $ edit testdata/export/stray.txtar  # an export of which import makes an undeclared file
+$ edit testdata/hypercase/go/b/export/stray/perturbation/louder/declined  # louder declines it
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     export/faulty: import errs on the export, which states nothing, so its test fails.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -112,7 +114,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
     export/faulty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/stray: import makes a file its Product doesn't declare.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/go/stray/x is not declared.
+        via/import/stray/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/stray: import makes a file its Product doesn't declare.
         parse: Parses the script, as its parse/ tree says.

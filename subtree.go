@@ -1,14 +1,17 @@
 package hypercase
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -17,6 +20,74 @@ import (
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/subtree"
 )
+
+// A harnessFS is the tree at the top of the repository on disk, as a run
+// reads the files of harness directories from it: it reads each
+// directory's entries and each file once, and keeps them. A run reads its
+// own harness directory for its stale step, for its cases' inputs and for
+// its corpus checks, and its checks read every package's, so without it
+// the run would read each file up to three times. drop forgets what it
+// read under a directory the run then writes in.
+type harnessFS struct {
+	fsys  fs.FS
+	mu    sync.Mutex
+	stats map[string]read[fs.FileInfo]
+	dirs  map[string]read[[]fs.DirEntry]
+	files map[string]read[[]byte]
+}
+
+// A read is what reading one name gave: a value, or an error, which a
+// harnessFS keeps too, since most archives have no directory in most
+// harness directories.
+type read[T any] struct {
+	v   T
+	err error
+}
+
+func newHarnessFS(fsys fs.FS) *harnessFS {
+	return &harnessFS{fsys: fsys, stats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
+}
+
+// kept returns what reading name gave, from m where h read it before, or
+// by reading it with get, and keeping what that gives. It reads under h's
+// lock, so a drop never comes between a read and its keeping.
+func kept[T any](h *harnessFS, m map[string]read[T], name string, get func() (T, error)) (T, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if r, ok := m[name]; ok {
+		return r.v, r.err
+	}
+	v, err := get()
+	m[name] = read[T]{v, err}
+	return v, err
+}
+
+func (h *harnessFS) Open(name string) (fs.File, error) { return h.fsys.Open(name) }
+
+func (h *harnessFS) Stat(name string) (fs.FileInfo, error) {
+	return kept(h, h.stats, name, func() (fs.FileInfo, error) { return fs.Stat(h.fsys, name) })
+}
+
+func (h *harnessFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	es, err := kept(h, h.dirs, name, func() ([]fs.DirEntry, error) { return fs.ReadDir(h.fsys, name) })
+	return slices.Clone(es), err
+}
+
+func (h *harnessFS) ReadFile(name string) ([]byte, error) {
+	data, err := kept(h, h.files, name, func() ([]byte, error) { return fs.ReadFile(h.fsys, name) })
+	return bytes.Clone(data), err
+}
+
+// drop forgets what h read of dir, a slash path, and of everything under
+// it.
+func (h *harnessFS) drop(dir string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	under := func(name string) bool { return name == dir || strings.HasPrefix(name, dir+"/") }
+	maps.DeleteFunc(h.stats, func(name string, _ read[fs.FileInfo]) bool { return under(name) })
+	maps.DeleteFunc(h.dirs, func(name string, _ read[[]fs.DirEntry]) bool { return under(name) })
+	maps.DeleteFunc(h.files, func(name string, _ read[[]byte]) bool { return under(name) })
+}
 
 // owners are the packages that own the file converters and the
 // perturbations a package uses, by their directories from the top of the
@@ -149,7 +220,7 @@ func (w written) stale(m archive.Member) (entry, why string) {
 // their members' names. What else a harness directory has is the
 // business of the stale check of the package whose directory it is.
 func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool) (*archive.Archive, map[string][]byte, error) {
-	fsys := os.DirFS(r.top)
+	fsys := r.harnessFS
 	corpus := p.root.dir
 	own, err := subtree.Read(fsys, r.harness, lang.Go, corpus, name)
 	if err != nil {
@@ -305,6 +376,9 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		}
 		return
 	}
+	if len(stale) > 0 {
+		defer r.harnessFS.drop(r.harness)
+	}
 	emptied := map[string]bool{}
 	for _, e := range stale {
 		if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(e.path))); err != nil {
@@ -356,7 +430,7 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 		case ra.a == nil:
 			continue
 		}
-		f, err := subtree.Read(os.DirFS(dir), ".", lang.Go, corpus, name)
+		f, err := subtree.Read(r.harnessFS, r.harness, lang.Go, corpus, name)
 		if err != nil {
 			return nil, nil, nil, err
 		}

@@ -252,9 +252,25 @@ func TestDocGoldenBroken(t *testing.T) {
 		{"missing region", marked("walkthrough/a/x.go#loop"), docGoSource,
 			`doc.md:1: walkthrough/a/x.go has no region "loop"`},
 		{"outside walkthrough", marked("a/x.go"), docGoSource,
-			"doc.md:1: the marker names a/x.go, which is not under walkthrough/"},
+			"doc.md:1: the marker names a/x.go, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
 		{"out of the tree", marked("walkthrough/../go.mod"), docGoSource,
-			"doc.md:1: the marker names walkthrough/../go.mod, which is not under walkthrough/"},
+			"doc.md:1: the marker names walkthrough/../go.mod, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"the harness directory of a package outside walkthrough", marked("testdata/hypercase/go/cmd/registry.json"), docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go/cmd/registry.json, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"the top's harness directory", "<!-- tree: testdata/hypercase/go/~ -->\n```\n```\n", docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go/~, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"the directory of every harness directory", "<!-- tree: testdata/hypercase/go -->\n```\n```\n", docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"a harness directory's path out of the tree", marked("testdata/hypercase/go/walkthrough~a/../x"), docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go/walkthrough~a/../x, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"sections of a harness directory's file", "<!-- sections: testdata/hypercase/go/walkthrough~a/x.txtar in/ -->\n```\n```\n", docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go/walkthrough~a/x.txtar, which is not under walkthrough/"},
+		{"tree of a file", "<!-- tree: walkthrough/a/x.go -->\n```\n```\n", docGoSource,
+			"doc.md:1: walkthrough/a/x.go is not a directory"},
+		{"tree of nothing", "<!-- tree: walkthrough/b -->\n```\n```\n", docGoSource,
+			"doc.md:1: walkthrough/b doesn't exist"},
+		{"tree with two paths", "<!-- tree: walkthrough/a walkthrough/b -->\n```\n```\n", docGoSource,
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"a corpus root out of the tree", "<!-- matrix: walkthrough/.. evaluate -->\n```\n```\n", docGoSource,
 			"doc.md:1: the marker names walkthrough/.., which is not under walkthrough/"},
 		{"no space", "<!-- source:walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
@@ -317,8 +333,8 @@ func TestDocGoldenBroken(t *testing.T) {
 			"doc.md:1: walkthrough/a/x.go: line 2 of the block would close it; give the block a longer fence"},
 		{"region closes the fence", marked("walkthrough/a/x.go#r"), "a\n// doc:begin r\nb\n```\n// doc:end r\n",
 			"doc.md:1: walkthrough/a/x.go#r: line 2 of the block would close it; give the block a longer fence"},
-		{"no such section", "<!-- sections: walkthrough/a/x.go in/ -->\n```\n```\n", docGoSource,
-			"doc.md:1: walkthrough/a/x.go has no section in/"},
+		{"sections of no archive", "<!-- sections: walkthrough/a/x.go in/ -->\n```\n```\n", docGoSource,
+			"doc.md:1: walkthrough/a/x.go is no archive of a corpus, at <corpus root>/testdata/<corpus>/<name>.txtar"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -416,36 +432,121 @@ func TestDocUpdateMode(t *testing.T) {
 	}
 }
 
+// docRegistry is the registry of the package walkthrough/s, over its own
+// directory as corpus root, which declares the corpus type sheet with the
+// perturbation looped, which it owns, the value converter parse, and the
+// suite evaluate, which parse's product reaches.
+const docRegistry = `{"format": 23, "corpusRoot": "walkthrough/s", "testFiles": ["[^._]*_test.go"],
+  "update": {"dir": ".", "command": "UPDATE=1 go test ./..."},
+  "rootPackage": true, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [],
+  "types": [{"dir": "sheet", "description": "A sheet.", "type": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
+    "perturbations": [{"name": "looped", "description": "A1 refers to itself.", "gives": [], "keeps": [], "probe": false, "owned": true}]}],
+  "converters": [{"name": "parse", "description": "Parses the sheet.", "input": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
+    "product": {"spelling": "s.Parsed", "path": "example.com/s.Parsed"}, "owned": true, "file": false,
+    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "converters": []}], "outputs": [], "productFiles": []}],
+  "suites": [{"name": "evaluate", "description": "Evaluates the sheet.", "consumes": {"spelling": "s.Parsed", "path": "example.com/s.Parsed"},
+    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "converters": ["parse"]}], "probe": false, "outputs": [], "classifier": null}],
+  "checks": []}
+`
+
+// docHarness is the harness directory of walkthrough/s's package.
+const docHarness = "testdata/hypercase/go/walkthrough~s/"
+
+// docCorpusRootFiles returns files with walkthrough/s's test file and
+// registry added.
+func docCorpusRootFiles(files map[string]string) map[string]string {
+	files["walkthrough/s/x_test.go"] = "package s\n"
+	files[docHarness+"registry.json"] = docRegistry
+	return files
+}
+
 // A sections block shows the sections the names match, in the archive's
-// order: a name ending in a slash matches every section under it. A block
-// closes at a longer fence indented less than four spaces, with a tab after
-// it.
+// order: a name ending in a slash matches every section under it. The
+// archive is merged with the files of its cases in its corpus root's
+// harness directories, so a name may be that of an update-written
+// section, a value converter's among them. A block closes at a longer
+// fence indented less than four spaces, with a tab after it. A name that
+// matches no section, and an archive with an update-written section, are
+// each a problem.
 func TestDocGoldenSections(t *testing.T) {
-	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n-- out/evaluate/go/outcome --\npassed\n"
-	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome in/ -->\n```\nstale\n  ````\t\n"
-	root := docFixture(t, map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive})
+	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n"
+	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome out/parse/go/ in/ -->\n```\nstale\n  ````\t\n"
+	root := docFixture(t, docCorpusRootFiles(map[string]string{
+		"doc.md":                                    doc,
+		"walkthrough/s/testdata/sheet/x.txtar":      archive,
+		docHarness + "sheet/x/out/evaluate/outcome": "passed\n",
+		docHarness + "sheet/x/out/parse/outcome":    "passed\n",
+	}))
 	checkDoc(t, root, true)
-	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome in/ -->\n```\n" +
-		"-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- out/evaluate/go/outcome --\npassed\n  ````\t\n"
+	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome out/parse/go/ in/ -->\n```\n" +
+		"-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- out/evaluate/go/outcome --\npassed\n-- out/parse/go/outcome --\npassed\n  ````\t\n"
 	if got := readDoc(t, root); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 	checkDoc(t, root, false)
+
+	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/format/go/ -->\n```\n```\n"
+	root = docFixture(t, docCorpusRootFiles(map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive}))
+	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has no section out/format/go/")
+
+	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar in/ -->\n```\n```\n"
+	root = docFixture(t, docCorpusRootFiles(map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive + "-- out/parse/go/outcome --\npassed\n"}))
+	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has problems of form:\n\tout/parse/go/outcome: its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write")
 }
 
-// A matrix has a row per input and an entry per test. A perturbation's
-// variant that the perturbation declines, one with a declined section and no
-// inputs, has an entry for each test, as every other row does; one whose
-// declined section sits beside its inputs is an input like any other. A case
-// a gap marks says so. An archive that archive.Check refuses, a
-// perturbation's variant with neither inputs nor a declined section, and a
-// test with no case are each a problem.
+// A tree block lists the files under the directory its marker names, a
+// harness directory or one under walkthrough/, one to a line, each by its
+// path from the directory, in the order of the paths, as the update
+// writes it. A source block may show a harness directory's file. A
+// directory with no file under it is a problem.
+func TestDocGoldenTree(t *testing.T) {
+	doc := "<!-- tree: " + strings.TrimSuffix(docHarness, "/") + " -->\n```\nstale\n```\n\n" +
+		"<!-- source: " + docHarness + "sheet/x/out/evaluate/table.txt -->\n```\n```\n\n" +
+		"<!-- tree: walkthrough/s/testdata -->\n```\n```\n"
+	root := docFixture(t, docCorpusRootFiles(map[string]string{
+		"doc.md":                                      doc,
+		"walkthrough/s/testdata/sheet/x.txtar":        "A comment.\n-- in/sheet/A1 --\n1\n",
+		"walkthrough/s/testdata/sheet.txt":            "a file beside the corpus\n",
+		docHarness + "sheet/x/out/evaluate/outcome":   "passed\n",
+		docHarness + "sheet/x/out/evaluate/table.txt": "A1 1\n",
+		docHarness + "sheet/x.y/out/parse/outcome":    "passed\n",
+	}))
+	checkDoc(t, root, true)
+	want := "<!-- tree: " + strings.TrimSuffix(docHarness, "/") + " -->\n```\n" +
+		"registry.json\nsheet/x.y/out/parse/outcome\nsheet/x/out/evaluate/outcome\nsheet/x/out/evaluate/table.txt\n```\n\n" +
+		"<!-- source: " + docHarness + "sheet/x/out/evaluate/table.txt -->\n```\nA1 1\n```\n\n" +
+		"<!-- tree: walkthrough/s/testdata -->\n```\nsheet.txt\nsheet/x.txtar\n```\n"
+	if got := readDoc(t, root); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	checkDoc(t, root, false)
+
+	root = docFixture(t, map[string]string{"doc.md": "<!-- tree: walkthrough/s -->\n```\n```\n", "walkthrough/s/x/.keep": ""})
+	if err := os.Remove(filepath.Join(root, "walkthrough", "s", "x", ".keep")); err != nil {
+		t.Fatal(err)
+	}
+	checkDoc(t, root, false, "doc.md:1: walkthrough/s has no file")
+}
+
+// A matrix has a row per input and an entry per test, of each archive
+// merged with the files of its cases in its corpus root's harness
+// directories: a value converter's, as parse is, among them. A
+// perturbation's variant that the perturbation declines, one with a
+// declined file and no inputs, has an entry for each test, as every other
+// row does; one whose declined file sits beside its inputs is an input like
+// any other. A case a gap marks says so. An archive that archive.Check
+// refuses, an update-written section among its problems, a perturbation's
+// variant with neither inputs nor a declined file, and a test with no case
+// are each a problem.
 func TestDocGoldenMatrix(t *testing.T) {
-	matrix := func(t *testing.T, archives map[string]string, tests ...string) (string, error) {
+	matrix := func(t *testing.T, archives, harness map[string]string, tests ...string) (string, error) {
 		t.Helper()
-		files := map[string]string{}
+		files := docCorpusRootFiles(map[string]string{})
 		for name, data := range archives {
 			files["walkthrough/s/testdata/sheet/"+name] = data
+		}
+		for name, data := range harness {
+			files[docHarness+"sheet/"+name] = data
 		}
 		got, err := docMatrix(os.DirFS(docFixture(t, files)), "walkthrough/s", tests)
 		return string(got), err
@@ -453,17 +554,18 @@ func TestDocGoldenMatrix(t *testing.T) {
 	t.Run("declined", func(t *testing.T) {
 		got, err := matrix(t, map[string]string{
 			"self.txtar": "-- in/sheet/A1 --\n=A1\n" +
-				"-- gaps --\nevaluate/go A1 evaluates to an error. Waits on sheets#1.\n" +
-				"-- out/evaluate/go/outcome --\nfailed\n" +
-				"-- out/parse/go/outcome --\npassed\n" +
-				"-- perturbation/looped/go/declined --\nA1 already refers to itself.\n",
-			"two.txtar": "-- in/sheet/A1 --\n2\n" +
-				"-- out/evaluate/go/outcome --\npassed\n" +
-				"-- out/parse/go/outcome --\npassed\n" +
-				"-- perturbation/looped/go/in/sheet/A1 --\n=A1\n" +
-				"-- perturbation/looped/go/declined --\nA1 already refers to itself.\n" +
-				"-- perturbation/looped/go/out/evaluate/go/outcome --\npassed\n" +
-				"-- perturbation/looped/go/out/parse/go/outcome --\npassed\n",
+				"-- gaps --\nevaluate/go A1 evaluates to an error. Waits on sheets#1.\n",
+			"two.txtar": "-- in/sheet/A1 --\n2\n",
+		}, map[string]string{
+			"self/out/evaluate/outcome":                    "failed\n",
+			"self/out/parse/outcome":                       "passed\n",
+			"self/perturbation/looped/declined":            "A1 already refers to itself.\n",
+			"two/out/evaluate/outcome":                     "passed\n",
+			"two/out/parse/outcome":                        "passed\n",
+			"two/perturbation/looped/in/sheet/A1":          "=A1\n",
+			"two/perturbation/looped/declined":             "A1 already refers to itself.\n",
+			"two/perturbation/looped/out/evaluate/outcome": "passed\n",
+			"two/perturbation/looped/out/parse/outcome":    "passed\n",
 		}, "parse", "evaluate")
 		if err != nil {
 			t.Fatal(err)
@@ -483,23 +585,22 @@ func TestDocGoldenMatrix(t *testing.T) {
 				"-- declined --\nnot a perturbation's\n" +
 				"-- delete --\nA1\n" +
 				"-- out/parse/go/outcome --\npassed\n",
-		}, "parse")
-		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: `).MatchString(err.Error()) {
-			t.Errorf("got error %v, want the archive's problems with its declined and delete sections", err)
+		}, nil, "parse")
+		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: .*\n\tout/parse/go/outcome: its file goes in a harness directory`).MatchString(err.Error()) {
+			t.Errorf("got error %v, want the archive's problems with its declined, delete and update-written sections", err)
 		}
 	})
 	t.Run("unwritten", func(t *testing.T) {
-		_, err := matrix(t, map[string]string{
-			"self.txtar": "-- in/sheet/A1 --\n1\n" +
-				"-- out/parse/go/outcome --\npassed\n" +
-				"-- perturbation/looped/go/out/parse/go/outcome --\npassed\n",
+		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n"}, map[string]string{
+			"self/out/parse/outcome":                     "passed\n",
+			"self/perturbation/looped/out/parse/outcome": "passed\n",
 		}, "parse")
-		if err == nil || !strings.Contains(err.Error(), "perturbation/looped/go has neither inputs nor a declined section") {
+		if err == nil || !strings.Contains(err.Error(), "perturbation/looped/go has neither inputs nor a declined file") {
 			t.Errorf("got error %v, want the unwritten variant named", err)
 		}
 	})
 	t.Run("a test with no case", func(t *testing.T) {
-		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n-- out/parse/go/outcome --\npassed\n"}, "parse", "evalute")
+		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n"}, map[string]string{"self/out/parse/outcome": "passed\n"}, "parse", "evalute")
 		if want := "walkthrough/s's corpus has no case of a test named evalute"; err == nil || err.Error() != want {
 			t.Errorf("got error %v, want %q", err, want)
 		}

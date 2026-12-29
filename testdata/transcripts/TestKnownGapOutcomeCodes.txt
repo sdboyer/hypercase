@@ -1,5 +1,8 @@
 $ rm testdata/script/other-test.txtar  # remove the input whose gap fails every normal run
+$ rm -r testdata/hypercase/go/~/script/other-test  # remove the input whose gap fails every normal run
 $ edit testdata/script/negative.txtar  # give the known gap an error that Codes, once supplied, gives the code S1
+$ edit testdata/hypercase/go/~/script/negative/out/echo/error.txt  # give the known gap an error that Codes, once supplied, gives the code S1
+$ edit testdata/hypercase/go/~/script/negative/out/echo/failure  # give the known gap an error that Codes, once supplied, gives the code S1
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -35,7 +38,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/outcome differs (-committed +got):
+        out/echo/outcome differs (-committed +got):
           failed
         + codes S1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -58,7 +61,7 @@ $ go test  # judged-codes
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/outcome differs (-committed +got):
+        out/echo/outcome differs (-committed +got):
           failed
         + codes S1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -76,7 +79,7 @@ $ go test  # judged-codes
             --- PASS: TestCorpus/script/unwritten/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # drop the known gap's outcome
+$ rm testdata/hypercase/go/~/script/negative/out/echo/outcome  # drop the known gap's outcome
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -107,6 +110,9 @@ $ go test  # judged-codes
             --- PASS: TestCorpus/script/unwritten/echo
 PASS
 $ edit testdata/script/negative.txtar  # restore the known gap, whose error Codes gives no code
+$ edit testdata/hypercase/go/~/script/negative/out/echo/error.txt  # restore the known gap, whose error Codes gives no code
+$ edit testdata/hypercase/go/~/script/negative/out/echo/failure  # restore the known gap, whose error Codes gives no code
+$ edit testdata/hypercase/go/~/script/negative/out/echo/outcome  # restore the known gap, whose error Codes gives no code
 $ go test  # judged-codes
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

@@ -73,6 +73,12 @@ type Registry struct {
 	// one, is stale, as [ReadSet] reads it. Adding a test file changes no
 	// pattern.
 	TestFiles []string `json:"testFiles"`
+	// Target is the name of the test target whose run wrote the registry,
+	// for a Rust package: a crate has one test target that calls
+	// hypercase::main, and the run of another target fails on the
+	// package's harness directory. A Go package has one test binary, so
+	// Go writes none.
+	Target string `json:"target,omitempty"`
 	// Update is the update that writes the registry.
 	Update Update `json:"update"`
 	// RootPackage records that the package runs the root-package check
@@ -256,8 +262,8 @@ type Path struct {
 }
 
 // A Check is a corpus check, a hypothesis or a cross-check the package
-// registers. Their findings share testdata/checks/, so their names are one
-// name space.
+// registers. Their findings share checks/ in the package's harness
+// directory, so their names are one name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
