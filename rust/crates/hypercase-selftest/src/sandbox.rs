@@ -160,6 +160,15 @@ pub fn rust_checks(dir: &str, check: &str) -> String {
     )
 }
 
+/// The path, from the workspace root, of the harness directory of the
+/// Rust package in `dir`, as [`rust_registry`] takes it, with a slash at
+/// its end. Go: harnessDir.
+pub fn rust_harness(dir: &str) -> String {
+    let pkg = parse_package(&jenny::fs::clean(&format!("./{dir}")))
+        .unwrap_or_else(|e| panic!("{dir}: {e}"));
+    format!("{}/", registry::dir_of(toolchain::LANG.rust, &pkg))
+}
+
 /// A harness directory of the sandbox: its slash path from the sandbox's
 /// top, and its language. Go: sandboxHarness.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -892,6 +901,19 @@ impl Sandbox {
                 "{rel} changed (-before +after):\n{}",
                 diff::lines(before, &got)
             ));
+        }
+    }
+
+    /// Checks a file of the sandbox has exactly the bytes `want`. Go:
+    /// bytesAre.
+    pub fn bytes_are(&mut self, rel: &str, want: &str) {
+        match std::fs::read(self.path(rel)) {
+            Err(e) => self.error(format!("{rel} should have been written: {e}")),
+            Ok(got) if got != want.as_bytes() => self.error(format!(
+                "{rel} is {:?}, want {want:?}",
+                String::from_utf8_lossy(&got)
+            )),
+            Ok(_) => {}
         }
     }
 
