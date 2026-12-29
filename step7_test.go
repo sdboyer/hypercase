@@ -537,7 +537,7 @@ func TestVariantForm(t *testing.T) {
 	})
 	before := s.merged(twice)
 	s.fails(s.normal("variants"),
-		"testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
+		"testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
 	s.contains(s.update("variants"), "testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
 	s.sameMerged(twice, before)
 	s.done()

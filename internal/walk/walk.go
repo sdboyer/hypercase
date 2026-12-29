@@ -228,7 +228,7 @@ func notTxtar(file string) string {
 // badName says why a file named <name>.txtar is no archive, and
 // renameArchive is the fix.
 func badName(name string) string {
-	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule)
+	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes its files", name, archive.NameRule)
 }
 
 const renameArchive = "Rename the archive"

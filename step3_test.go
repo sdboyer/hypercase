@@ -303,7 +303,7 @@ func TestProblemsOfForm(t *testing.T) {
 		before[n] = s.read("testdata/script/" + n + ".txtar")
 	}
 	want := []string{
-		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
 		"ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
 		"via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>",
@@ -563,7 +563,7 @@ func TestArchiveNameRule(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.write("testdata/script/Twice.txtar", []byte("An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n"), "an archive whose name breaks the naming rule")
-	const want = `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.` + "\nRename the archive."
+	const want = `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.` + "\nRename the archive."
 	s.fails(s.normal("echo"), want)
 	before := s.snapshot()
 	s.fails(s.update("no-root-check"), want)

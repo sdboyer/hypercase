@@ -221,7 +221,7 @@ func TestRootCheckArchives(t *testing.T) {
 		"testdata/script/nameless.txtar: the archive has no description",
 		"testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/loopy.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
-		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
 		"testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
 		"--- PASS: TestCorpus/script/nameless/echo",

@@ -219,7 +219,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		t.Errorf("%s has problems of form, so none of its cases run, and no update writes it:\n%s\nFix the archive by hand.", rel, problemList(ps))
+		t.Errorf("%s has problems of form, so none of its cases run, and no update writes its files:\n%s\nFix the archive by hand.", rel, problemList(ps))
 		return
 	}
 	if ps := a.Description(); len(ps) > 0 {

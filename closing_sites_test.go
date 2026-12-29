@@ -650,7 +650,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.checkArchive": {
 		{"Errorf", "reading %s: %v", "an archive that can't be read, in the root-package check"},
-		{"Errorf", "%s has problems of form, so none of its cases run, and no update writes it: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
+		{"Errorf", "%s has problems of form, so none of its cases run, and no update writes its files: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
 		{"Errorf", "%s: %s Write the input's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a flaw of that name. Declare the flaw, or correct the line.", "a flaws line naming no registered flaw, in the root-package check"},

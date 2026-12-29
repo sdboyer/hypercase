@@ -503,7 +503,7 @@ func TestParamsReserved(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "params")
 	r := s.normal("calc-only")
-	s.fails(r, "testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes it:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
+	s.fails(r, "testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
 		"--- PASS: TestCorpus/script/fine/calc")
 	s.lacks(r, "TestCorpus/script/params/")
 	s.done()
