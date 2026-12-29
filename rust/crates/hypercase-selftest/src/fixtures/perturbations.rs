@@ -86,6 +86,9 @@ pub fn steered_perturbation(
                 if files.contains_key("tr/flat") {
                     files.insert("flat".to_owned(), b"x\n".to_vec());
                 }
+                if files.contains_key("tr/question") {
+                    files.insert("do/out/a?b".to_owned(), b"x\n".to_vec());
+                }
                 if files.contains_key("tr/marker") {
                     files.insert("do/out/m.txt".to_owned(), b"a\n-- x --\n".to_vec());
                 }
