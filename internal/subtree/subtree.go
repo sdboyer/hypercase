@@ -240,13 +240,33 @@ func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive
 	}
 }
 
-// Write writes, in dir, the directory of an archive in a harness
-// directory on disk, the files of set, by their paths below it, each whose
-// bytes differ from the file there, and removes each file of remove that
-// is there. A file it writes goes through a temp file beside it, renamed
-// over it, unsynced, as tempwrite.Unsynced writes one. It then removes each
-// directory it emptied, up to dir itself, and none above.
+// Write removes, in dir, the directory of an archive in a harness
+// directory on disk, each file of remove that is there, by its path below
+// it, and then each directory that emptied, up to dir itself, and none
+// above. It then writes the files of set, by their paths below dir, each
+// whose bytes differ from the file there. A file it writes goes through a
+// temp file beside it, renamed over it, unsynced, as tempwrite.Unsynced
+// writes one. It removes first, so a file can take the place of a
+// directory whose files it removes, and a directory that of a file, and a
+// file whose name changes only in case is written once its old name is
+// gone, on a disk that ignores case, which would find the old file under
+// the new name.
 func Write(dir string, set map[string][]byte, remove []string) error {
+	emptied := map[string]bool{}
+	for _, p := range remove {
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for d := path.Dir(p); ; d = path.Dir(d) {
+			emptied[d] = true
+			if d == "." {
+				break
+			}
+		}
+	}
+	if err := Prune(dir, emptied); err != nil {
+		return err
+	}
 	// made has each directory a write made, or found there: an archive's
 	// directory has many files in each, and making one costs a system call.
 	made := map[string]bool{}
@@ -265,19 +285,7 @@ func Write(dir string, set map[string][]byte, remove []string) error {
 			return err
 		}
 	}
-	emptied := map[string]bool{}
-	for _, p := range remove {
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		for d := path.Dir(p); ; d = path.Dir(d) {
-			emptied[d] = true
-			if d == "." {
-				break
-			}
-		}
-	}
-	return Prune(dir, emptied)
+	return nil
 }
 
 // Prune removes each directory of dirs, slash paths below dir, that has

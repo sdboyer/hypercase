@@ -297,32 +297,22 @@ impl DeclaredWrites<'_> {
     }
 }
 
-/// Writes, in `dir`, the directory of an archive in a harness directory on
-/// disk, the files of `set`, by their paths below it, each whose bytes
-/// differ from the file there, and removes each file of `remove` that is
-/// there. A file it writes goes through a temp file beside it, renamed
-/// over it, unsynced, as [`tempwrite::unsynced`] writes one. It then removes each
-/// directory it emptied, up to `dir` itself, and none above. Go: Write.
+/// Removes, in `dir`, the directory of an archive in a harness directory on
+/// disk, each file of `remove` that is there, by its path below it, and
+/// then each directory that emptied, up to `dir` itself, and none above. It
+/// then writes the files of `set`, by their paths below `dir`, each whose
+/// bytes differ from the file there. A file it writes goes through a temp
+/// file beside it, renamed over it, unsynced, as [`tempwrite::unsynced`]
+/// writes one. It removes first, so a file can take the place of a
+/// directory whose files it removes, and a directory that of a file, and a
+/// file whose name changes only in case is written once its old name is
+/// gone, on a disk that ignores case, which would find the old file under
+/// the new name. Go: Write.
 pub fn write(
     dir: &str,
     set: &BTreeMap<String, Vec<u8>>,
     remove: &[String],
 ) -> Result<(), jenny::Error> {
-    // Each directory a write made, or found there: an archive's directory
-    // has many files in each, and making one costs a system call.
-    let mut made = BTreeSet::new();
-    for (p, data) in set {
-        let name = jenny::fs::join(&[dir, p]);
-        if osfs::read_file(&name).is_ok_and(|old| old == *data) {
-            continue;
-        }
-        let d = jenny::fs::dir(&name);
-        if !made.contains(&d) {
-            osfs::mkdir_all(&d, FileMode(0o755))?;
-            made.insert(d);
-        }
-        tempwrite::unsynced(&name, data)?;
-    }
     let mut emptied = BTreeSet::new();
     for p in remove {
         match osfs::remove(&jenny::fs::join(&[dir, p])) {
@@ -338,7 +328,23 @@ pub fn write(
             d = jenny::fs::dir(&d);
         }
     }
-    prune(dir, &emptied)
+    prune(dir, &emptied)?;
+    // Each directory a write made, or found there: an archive's directory
+    // has many files in each, and making one costs a system call.
+    let mut made = BTreeSet::new();
+    for (p, data) in set {
+        let name = jenny::fs::join(&[dir, p]);
+        if osfs::read_file(&name).is_ok_and(|old| old == *data) {
+            continue;
+        }
+        let d = jenny::fs::dir(&name);
+        if !made.contains(&d) {
+            osfs::mkdir_all(&d, FileMode(0o755))?;
+            made.insert(d);
+        }
+        tempwrite::unsynced(&name, data)?;
+    }
+    Ok(())
 }
 
 /// Removes each directory of `dirs`, slash paths below `dir`, that has

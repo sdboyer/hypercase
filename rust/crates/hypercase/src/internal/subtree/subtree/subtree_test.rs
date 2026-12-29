@@ -421,3 +421,109 @@ fn test_write() {
         "write removed the corpus's directory, above the archive's"
     );
 }
+
+/// `write` puts a file in the place of a directory whose last file it
+/// removes, and a directory in the place of a file it removes, as an update
+/// does where a case's file becomes a directory, or the reverse. Go:
+/// TestWriteFileAndDirectory.
+#[test]
+fn test_write_file_and_directory() {
+    for (name, was, now) in [
+        (
+            "a file becomes a directory",
+            "out/evaluate/table",
+            "out/evaluate/table/a1.txt",
+        ),
+        (
+            "a directory becomes a file",
+            "out/evaluate/table/a1.txt",
+            "out/evaluate/table",
+        ),
+    ] {
+        let top = TempDir::new();
+        let dir = top.join("sheet/twice");
+        let files = |pairs: &[(&str, &str)]| -> BTreeMap<String, Vec<u8>> {
+            pairs
+                .iter()
+                .map(|(p, data)| ((*p).to_owned(), data.as_bytes().to_vec()))
+                .collect()
+        };
+        write(
+            &dir,
+            &files(&[(was, "A1 6\n"), ("out/evaluate/outcome", "passed\n")]),
+            &[],
+        )
+        .unwrap_or_else(|err| panic!("{name}: {err}"));
+        write(
+            &dir,
+            &files(&[(now, "A1 7\n"), ("out/evaluate/outcome", "passed\n")]),
+            &[was.to_owned()],
+        )
+        .unwrap_or_else(|err| panic!("{name}: {err}"));
+        let want = BTreeMap::from([
+            (now.to_owned(), "A1 7\n".to_owned()),
+            ("out/evaluate/outcome".to_owned(), "passed\n".to_owned()),
+        ]);
+        assert_eq!(files_in(&dir), want, "{name}: the archive's directory");
+    }
+}
+
+/// `write` leaves a file whose name it changes only in case under its new
+/// name, with the bytes it writes, whether they are the old file's or not.
+/// On a disk that ignores case, such as macOS's, the old file is the new
+/// name's: a write that compared the new name with it, and then removed
+/// the old name, would remove the file. Linux's disks keep case, so this
+/// fails only on a disk that ignores it. Go: TestWriteRenameInCase.
+#[test]
+fn test_write_rename_in_case() {
+    for now in ["A1 6\n", "A1 7\n"] {
+        let top = TempDir::new();
+        let dir = top.join("sheet/twice");
+        write(
+            &dir,
+            &BTreeMap::from([(
+                "out/evaluate/values.txt".to_owned(),
+                b"A1 6\n".to_vec(),
+            )]),
+            &[],
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
+        write(
+            &dir,
+            &BTreeMap::from([(
+                "out/evaluate/Values.txt".to_owned(),
+                now.as_bytes().to_vec(),
+            )]),
+            &["out/evaluate/values.txt".to_owned()],
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
+        let want = BTreeMap::from([("out/evaluate/Values.txt".to_owned(), now.to_owned())]);
+        assert_eq!(files_in(&dir), want, "the archive's directory");
+    }
+}
+
+/// The files below `dir`, by their slash paths below it, as the names its
+/// directories list them by, with their bytes. Go: filesIn.
+fn files_in(dir: &str) -> BTreeMap<String, String> {
+    fn walk(dir: &std::path::Path, rel: &str, files: &mut BTreeMap<String, String>) {
+        let entries = std::fs::read_dir(dir).unwrap_or_else(|err| panic!("{err}"));
+        for e in entries {
+            let e = e.unwrap_or_else(|err| panic!("{err}"));
+            let name = e.file_name().into_string().expect("a UTF-8 name");
+            let rel = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            if e.file_type().unwrap_or_else(|err| panic!("{err}")).is_dir() {
+                walk(&e.path(), &rel, files);
+            } else {
+                let data = std::fs::read(e.path()).unwrap_or_else(|err| panic!("{err}"));
+                files.insert(rel, String::from_utf8(data).expect("UTF-8 bytes"));
+            }
+        }
+    }
+    let mut files = BTreeMap::new();
+    walk(std::path::Path::new(dir), "", &mut files);
+    files
+}

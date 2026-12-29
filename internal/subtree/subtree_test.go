@@ -2,6 +2,8 @@ package subtree
 
 import (
 	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -279,4 +281,76 @@ func TestWrite(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(top, "sheet")); err != nil {
 		t.Errorf("Write removed the corpus's directory, above the archive's: %v", err)
 	}
+}
+
+// TestWriteFileAndDirectory: Write puts a file in the place of a directory
+// whose last file it removes, and a directory in the place of a file it
+// removes, as an update does where a case's file becomes a directory, or
+// the reverse.
+func TestWriteFileAndDirectory(t *testing.T) {
+	for _, c := range []struct{ name, was, now string }{
+		{"a file becomes a directory", "out/evaluate/table", "out/evaluate/table/a1.txt"},
+		{"a directory becomes a file", "out/evaluate/table/a1.txt", "out/evaluate/table"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "sheet", "twice")
+			if err := Write(dir, map[string][]byte{c.was: []byte("A1 6\n"), "out/evaluate/outcome": []byte("passed\n")}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := Write(dir, map[string][]byte{c.now: []byte("A1 7\n"), "out/evaluate/outcome": []byte("passed\n")}, []string{c.was}); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{c.now: "A1 7\n", "out/evaluate/outcome": "passed\n"}
+			if got := filesIn(t, dir); !maps.Equal(got, want) {
+				t.Errorf("the archive's directory has %q; want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestWriteRenameInCase: Write leaves a file whose name it changes only in
+// case under its new name, with the bytes it writes, whether they are the
+// old file's or not. On a disk that ignores case, such as macOS's, the old
+// file is the new name's: a write that compared the new name with it, and
+// then removed the old name, would remove the file. Linux's disks keep
+// case, so this fails only on a disk that ignores it.
+func TestWriteRenameInCase(t *testing.T) {
+	for _, now := range []string{"A1 6\n", "A1 7\n"} {
+		t.Run(strings.TrimSpace(now), func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "sheet", "twice")
+			if err := Write(dir, map[string][]byte{"out/evaluate/values.txt": []byte("A1 6\n")}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := Write(dir, map[string][]byte{"out/evaluate/Values.txt": []byte(now)}, []string{"out/evaluate/values.txt"}); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{"out/evaluate/Values.txt": now}
+			if got := filesIn(t, dir); !maps.Equal(got, want) {
+				t.Errorf("the archive's directory has %q; want %q", got, want)
+			}
+		})
+	}
+}
+
+// filesIn returns the files below dir, by their slash paths below it, as
+// the names its directories list them by, with their bytes.
+func filesIn(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		files[filepath.ToSlash(rel)] = string(data)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }
