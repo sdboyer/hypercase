@@ -44,14 +44,14 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/errs.txtar  # edit what upper's case of echo records
+$ edit testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/values.txt  # edit what upper's case of echo records
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/errs/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case: "perturbation/upper/go echo/go partial stays lowercase. Waits on sheets#7."
         Its committed files record today's behavior, and the run now produces different ones:
-        perturbation/upper/go/out/echo/go/values.txt differs (-committed +got):
+        perturbation/upper/out/echo/values.txt differs (-committed +got):
         - partial
         + PARTIAL
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -76,7 +76,7 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/script/errs.txtar  # put it back
+$ edit testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/values.txt  # put it back
 $ edit testdata/script/garbled.txtar  # mark looped's case of echo
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs

@@ -26,7 +26,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
         --- FAIL: TestCorpus/checks/same-values
 FAIL
 [exit 1]
-$ cat testdata/checks/same-files.txt
+$ cat testdata/hypercase/go/~/checks/same-files.txt
 script/agrees#echo/go
 script/differs#echo/go
 script/lacks#echo/go
@@ -122,7 +122,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
         --- PASS: TestCorpus/checks/same-files
         --- PASS: TestCorpus/checks/same-values
 PASS
-$ cat testdata/checks/same-values.txt
+$ cat testdata/hypercase/go/~/checks/same-values.txt
 script/agrees#echo/go
 script/differs#echo/go
 script/lacks#echo/go
@@ -145,15 +145,17 @@ $ go test  # cross-checks
         --- PASS: TestCorpus/checks/same-files
         --- PASS: TestCorpus/checks/same-values
 PASS
-$ edit testdata/script/agrees.txtar  # shout's case of the input is not committed
+$ rm testdata/hypercase/go/~/script/agrees/out/shout/inputs  # shout's case of the input is not committed
+$ rm testdata/hypercase/go/~/script/agrees/out/shout/outcome  # shout's case of the input is not committed
+$ rm testdata/hypercase/go/~/script/agrees/out/shout/values.txt  # shout's case of the input is not committed
 $ go test  # cross-checks
     script/agrees: echo and shout print the same value for A1.
         shout: Does what the input's shout/ tree says.
-        out/shout/go/inputs has no golden.
+        out/shout/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/shout/go/outcome has no golden.
+        out/shout/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/shout/go/values.txt has no golden.
+        out/shout/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.
         script/agrees: echo has a case, and shout has none.
@@ -264,7 +266,7 @@ $ go test  # cross-check-unknown-test
 FAIL
 [exit 1]
 $ go test  # cross-check-no-cases
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
                 "hypothesis": null,
                 "crossCheck": {
                   "tests": [

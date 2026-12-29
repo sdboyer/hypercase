@@ -28,40 +28,40 @@ $ go test  # perturbations
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice: echo prints a1 six.
         echo: Does what the input's do/ tree says.
-        out/echo/go/error.txt has no golden.
+        out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/inputs differs (-golden +got):
+        out/echo/inputs differs (-golden +got):
         + error.txt
           values.txt
             in/do/out/values.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        out/echo/go/outcome differs (-golden +got):
+        out/echo/outcome differs (-golden +got):
           passed
         + reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/in/do/error and perturbation/looped/go/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs
+        perturbation/looped/in/do/error and perturbation/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
-        perturbation/looped/go/declined has no golden, and looped declines the base: the base's do/ tree already errs
+        perturbation/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/go/out/echo/go/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/inputs is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/outcome is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/inputs is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        perturbation/upper/go/out/echo/go/error.txt has no golden.
+        perturbation/upper/out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/upper/go/out/echo/go/inputs differs (-golden +got):
+        perturbation/upper/out/echo/inputs differs (-golden +got):
         + error.txt
           values.txt
             perturbation/upper/in/do/out/values.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        perturbation/upper/go/out/echo/go/outcome differs (-golden +got):
+        perturbation/upper/out/echo/outcome differs (-golden +got):
           passed
         + reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -89,14 +89,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/out/echo/go/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/inputs is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/outcome is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/inputs is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
@@ -120,14 +120,14 @@ $ go test  # perturbations
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/out/echo/go/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/inputs is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/outcome is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/inputs is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
@@ -146,7 +146,10 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/script/twice.txtar  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # delete looped's outputs by hand
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -169,13 +172,13 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/twice.txtar  # edit looped's declined section by hand
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # edit looped's declined section by hand
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/declined differs (-golden +got):
+        perturbation/looped/declined differs (-golden +got):
         - the base errs
         + the base's do/ tree already errs
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -220,13 +223,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/twice.txtar  # remove looped's declined section
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # remove looped's declined section
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/declined has no golden, and looped declines the base: the base's do/ tree already errs
+        perturbation/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -270,25 +273,44 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the base as it was, which looped doesn't decline
-$ edit testdata/script/twice.txtar  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # record that looped declines the base, in place of its variant
+$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # record that looped declines the base, in place of its variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/declined is written, and looped doesn't decline the base: it makes its variant.
+        perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-        looped's variant of the base isn't written: the archive holds none of its inputs.
+        looped's variant of the base isn't written: its owner's harness directory has none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
-        perturbation/looped/go/out/echo/go/error.txt has no golden.
+        perturbation/looped/out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/go/out/echo/go/inputs has no golden.
+        perturbation/looped/out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/go/out/echo/go/outcome has no golden.
+        perturbation/looped/out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/go/out/echo/go/values.txt has no golden.
+        perturbation/looped/out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -361,14 +383,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/out/echo/go/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/inputs is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/outcome is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/looped/go/out/echo/go/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
-        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/inputs is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/echo/values.txt is recorded, and looped declines the base: the base's do/ tree already errs
+        If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
