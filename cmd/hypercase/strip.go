@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/strip"
 )
@@ -69,15 +71,15 @@ type stripCommand struct {
 func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd := &cobra.Command{
 		Use:   "strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]",
-		Short: "Remove update-written sections from a corpus root's archives",
+		Short: "Remove the files updates wrote for a corpus root",
 		Args:  sc.args,
 		RunE:  sc.run,
 	}
 	parent.AddCommand(cmd)
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
-	cmd.Flags().Var(&sc.test, "test", "strip only the sections of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level")
-	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it")
-	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases and variants a gap marks too").NoOptDefVal = "true"
+	cmd.Flags().Var(&sc.test, "test", "remove only the files of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level, in the harness directory of the package that owns it")
+	cmd.Flags().Var(&sc.perturbation, "perturbation", "remove only the files under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it, in every harness directory of that language")
+	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "remove the files of cases and variants a gap marks too").NoOptDefVal = "true"
 }
 
 func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
@@ -117,23 +119,28 @@ func (sc *stripCommand) run(cmd *cobra.Command, _ []string) error {
 	return nil
 }
 
-// A stripped is what strip did to one file: a line of its output, which
-// names the file by its path relative to the corpus root.
+// A stripped is what strip did to one file or directory: a line of its
+// output, which names it by its path relative to the corpus root.
 type stripped struct {
 	path, text string
 	problem    bool
 }
 
-// ownRegistry is a registry of the corpus root being stripped, in the
-// repository's testdata/hypercase/, and its package's findings directory.
-type ownRegistry struct {
-	path, findings string
-	lang           string // the registry's language
-	checked        bool   // whether it records the root-package check
+// A leftArchive is an archive whose files strip leaves as they are, in
+// every harness directory, since it can't tell which of them a gap marks,
+// and why.
+type leftArchive struct {
+	path, why string // its path on disk, and why, ending in its fix
 }
 
 // stripRoot strips the corpus root given, relative to dir, or else the one
 // found from dir, and returns the exit code.
+//
+// It takes no lock. It removes only files of harness directories, and no
+// update takes a lock around its writes there, so a lock of strip's would
+// order it before or after no update. The corpus root's lock orders the
+// writes of archives, which snapshot.Create and snapshot.RewriteInputs
+// make, and strip makes none.
 func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer) int {
 	fail := func(format string, args ...any) int {
 		fmt.Fprintf(stderr, "hypercase strip: "+format+"\n", args...)
@@ -158,14 +165,13 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	rel := func(p string) string { return root.Rel(corpusRoot, p) }
 	// A line that says to run strip again names the root with --root,
 	// unless strip run again from dir with no --root finds the same root.
-	// Strip leaves the registries where it leaves anything else as it was,
-	// so strip run again after a failure finds the same root as this run.
-	// A strip of every section removes the registries, so the commands it
-	// prints for marked cases, run after it, name the root.
+	// Strip leaves every registry of the root while it leaves anything else
+	// in the root's harness directories, so strip run again after a run
+	// that left anything finds the same root as this run.
 	bare, err := findCorpusRoot(dir, "", "")
 	named := err != nil || bare != corpusRoot
 	again := rerun(dir, corpusRoot, named, sel)
-	removesRegistries := sel.Test.IsZero() && sel.Perturbation.IsBase()
+	every := sel.Test.IsZero() && sel.Perturbation.IsBase()
 	if tdInfo.Mode()&fs.ModeSymlink != 0 {
 		reason, it := walk.LinkReason(td, []string{td}, rel)
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
@@ -174,11 +180,11 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// The corpus root's registries, read and merged before anything is
 	// removed, from the top of the git repository the corpus root is in,
 	// as a reader of the repository's tree reads them. A file the set
-	// can't take fails strip, since strip can't tell which of the tests it
-	// registers are file converters, and so do registries that disagree,
-	// and a language none of whose registries records the root-package
-	// check, as every other reader of the corpus root's registries but an
-	// update refuses them.
+	// can't take fails strip, since strip can't tell which package's
+	// update writes which files, and so do registries that disagree, and a
+	// language none of whose registries records the root-package check, as
+	// every other reader of the corpus root's registries but an update
+	// refuses them.
 	top, at, err := repoOf(corpusRoot)
 	if err != nil {
 		return fail("finding the corpus root %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", corpusRoot, err, again)
@@ -201,41 +207,15 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		}
 		return fail("%s\nNothing was removed. Register each check as it says, then run %s again.", strings.Join(each, "\n"), again)
 	}
-	onDisk := func(p string) string { return filepath.Join(corpusRoot, filepath.FromSlash(p)) }
-	// The registries that record no root-package check, then those that
-	// do, as their removal below goes.
-	var own, checked []ownRegistry
-	for _, g := range d.Regs {
-		r := ownRegistry{path: filepath.Join(top, filepath.FromSlash(g.Path())), findings: filepath.Join(top, filepath.FromSlash(registry.FindingsOf(g.Lang, g.Dir))), lang: g.Lang, checked: g.Registry.RootPackage}
-		if r.checked {
-			checked = append(checked, r)
-		} else {
-			own = append(own, r)
-		}
-	}
-	own = append(own, checked...)
+	onTop := func(p string) string { return filepath.Join(top, filepath.FromSlash(p)) }
 
 	// The archives: the inputs of each corpus the registries declare, as
-	// walk.Inputs lists them, and every other *.txtar under the root's
-	// testdata/, as the root-package check walks it, past the registries,
-	// other corpus roots and other repositories' tops, in the walk's
-	// order. A symbolic link under testdata/ fails strip, and so does an
-	// entry of a corpus's directory that is no input.
-	declared := map[string]bool{}
+	// walk.Inputs lists them. An entry of a corpus's directory that is no
+	// input fails strip, as it fails every reader of the corpus.
+	inputs := map[string]map[string]string{} // by corpus, then archive: the archive's path on disk
 	for _, c := range d.Corpora {
-		declared[c.Dir] = true
-	}
-	paths, links, err := walk.ArchivesOutside(td, walk.Others(top, at, d.Roots), declared)
-	if err != nil {
-		return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(td), err, again)
-	}
-	if len(links) > 0 {
-		reason, it := walk.LinkReason(td, links, rel)
-		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
-	}
-	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
-		dir := root.Corpus(corpus)
-		inputs, err := walk.Inputs(os.DirFS(corpusRoot), dir, false)
+		dir := root.Corpus(c.Dir)
+		ins, err := walk.Inputs(os.DirFS(corpusRoot), dir, false)
 		var e *walk.EntryError
 		switch {
 		case errors.As(err, &e):
@@ -243,113 +223,272 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		case err != nil:
 			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", dir, err, again)
 		}
-		for _, in := range inputs {
-			paths = append(paths, onDisk(in.Path))
-		}
-	}
-	slices.SortFunc(paths, func(a, b string) int {
-		return slices.Compare(strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator)))
-	})
-	if !sel.Test.IsZero() || !sel.Perturbation.IsBase() {
-		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
-			return fail("%s matches no section under %s: no archive holds %s.\nName a test or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
-		} else if !ok {
-			var each []string
-			for _, l := range left {
-				each = append(each, l.path+": "+l.text)
-			}
-			return fail("%s matches no section that strip removes under %s. Only archives that it leaves as they are hold %s, or can't be read:\n%s\nFix them, then run %s again.", flags(sel), rootName, what(sel), strings.Join(each, "\n"), again)
+		inputs[c.Dir] = map[string]string{}
+		for _, in := range ins {
+			inputs[c.Dir][in.Name] = filepath.Join(corpusRoot, filepath.FromSlash(in.Path))
 		}
 	}
 
+	// The harness directories, each read whole before anything is
+	// removed. A symbolic link in one fails strip, as it fails every
+	// reader of the directory, since a revision's tree has no files under
+	// one.
+	var links []string
+	for _, g := range d.Regs {
+		err := filepath.WalkDir(onTop(registry.DirOf(g.Lang, g.Dir)), func(p string, e fs.DirEntry, err error) error {
+			if err == nil && e.Type()&fs.ModeSymlink != 0 {
+				links = append(links, p)
+			}
+			return err
+		})
+		if err != nil {
+			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(registry.DirOf(g.Lang, g.Dir))), err, again)
+		}
+	}
+	if len(links) > 0 {
+		reason, it := walk.LinkReason("", links, rel)
+		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
+	}
+
+	// What to remove, as slash paths from the top: with no flag, every
+	// file of a harness directory that is no archive's, and of each
+	// archive's directory, the files no case a gap marks keeps.
+	var remove []string
+	archives := map[[2]string][]registry.Reg{} // by corpus and archive: the registries whose harness directories have its directory
+	for _, g := range d.Regs {
+		hd := registry.DirOf(g.Lang, g.Dir)
+		entries, err := os.ReadDir(onTop(hd))
+		if err != nil {
+			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd)), err, again)
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if name == root.RegistryFile {
+				continue
+			}
+			if name == subtree.ChecksDir || !e.IsDir() || !archive.ValidCorpusDir(name) {
+				if every {
+					ps, err := filesUnder(top, hd+"/"+name)
+					if err != nil {
+						return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd+"/"+name)), err, again)
+					}
+					remove = append(remove, ps...)
+				}
+				continue
+			}
+			archs, err := os.ReadDir(onTop(hd + "/" + name))
+			if err != nil {
+				return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd+"/"+name)), err, again)
+			}
+			for _, a := range archs {
+				p := hd + "/" + name + "/" + a.Name()
+				if a.IsDir() && archive.ValidName(a.Name()) {
+					k := [2]string{name, a.Name()}
+					archives[k] = append(archives[k], g)
+					continue
+				}
+				if every {
+					ps, err := filesUnder(top, p)
+					if err != nil {
+						return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(p)), err, again)
+					}
+					remove = append(remove, ps...)
+				}
+			}
+		}
+	}
+	// --test limits strip to the harness directory of the package that
+	// owns the test.
+	var owner *registry.Reg
+	if !sel.Test.IsZero() {
+		if t := d.Test(sel.Test); t != nil {
+			owner = t.Owner
+		}
+		if owner == nil {
+			return fail("%s matches no file under %s: no registry of it lists %s as its package's own, so no harness directory has its files.\nName a test a package over the corpus root owns.", flags(sel), rootName, sel.Test)
+		}
+	}
 	var lines []stripped
 	add := func(p, text string, problem bool) {
 		lines = append(lines, stripped{path: rel(p), text: text, problem: problem})
 	}
-	// Whether a *.txtar file was left as it was, so that strip must run
-	// again: one that Archive refuses, as no archive of the corpus root by
-	// its path or for problems of form, or one whose write failed.
-	leftArchive := false
-	for _, p := range paths {
-		// What the registries say of the file converters over the corpus.
-		each := sel
-		corpus, _, _ := strings.Cut(root.Rel(td, p), "/")
-		each.FileConverters = d.FileConverters(corpus)
-		r, err := strip.Archive(corpusRoot, p, each)
-		if err != nil {
-			add(p, fmt.Sprintf("left as it was: %v, then run %s again.", err, again), true)
-			leftArchive = true
-			continue
-		}
-		if n := len(r.Removed); n == 1 {
-			add(p, "removed 1 section", false)
-		} else if n > 1 {
-			add(p, fmt.Sprintf("removed %d sections", n), false)
-		}
-		for _, g := range r.Gaps {
-			if g.Test.IsZero() {
-				// A perturbation's variant a gap marks: the command that
-				// strips it strips every section under it, in every
-				// archive, the variants a gap marks among them.
-				gapSel := strip.Selection{Perturbation: g.Input, Gaps: true}
-				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other section under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), g.Input.Prefix(), g.Input.NameAndLang()), false)
+	var left []leftArchive
+	matched := len(remove) > 0
+	for _, k := range slices.SortedFunc(maps.Keys(archives), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+		corpus, name := k[0], k[1]
+		var files []strip.File
+		var others []string // the files the layout has no place for, and temp files
+		for _, g := range archives[k] {
+			if owner != nil && (g.Lang != owner.Lang || g.Dir != owner.Dir) {
 				continue
 			}
-			// The command that strips the case: its test's sections,
-			// under its perturbation for a perturbation's variant's case.
-			// No flag limits strip to one archive or to a hand-written
+			hd := registry.DirOf(g.Lang, g.Dir)
+			f, err := subtree.Read(os.DirFS(top), hd, g.Lang, corpus, name)
+			if err != nil {
+				return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd+"/"+subtree.ArchiveDir(corpus, name))), err, again)
+			}
+			ad := hd + "/" + subtree.ArchiveDir(corpus, name) + "/"
+			for _, s := range f.Sections {
+				m, _ := archive.ParseMember(s.Name)
+				if !sel.Selects(m) {
+					continue
+				}
+				files = append(files, strip.File{Path: ad + m.HarnessPath(), Member: m})
+			}
+			if every {
+				for _, p := range slices.Concat(f.Unknown, f.Temps) {
+					others = append(others, ad+p)
+				}
+			}
+		}
+		if len(files)+len(others) == 0 {
+			continue
+		}
+		matched = true
+		// The archive merged with the files its readers read, whose gaps
+		// say which cases a gap marks, or, for an archive that's gone or
+		// of a corpus no registry declares, none.
+		merged, read := &archive.Archive{}, map[string]bool{}
+		if ap, ok := inputs[corpus][name]; ok {
+			a, why := readHandWritten(ap)
+			if why == "" {
+				var leftOut []string
+				var err error
+				if merged, leftOut, err = subtree.ReadDeclared(os.DirFS(top), d, corpus, name, a); err != nil {
+					why = fmt.Sprintf("reading its files in the harness directories failed: %v. Fix what failed", err)
+				} else {
+					for _, f := range files {
+						read[f.Path] = true
+					}
+					for _, p := range leftOut {
+						delete(read, p)
+					}
+				}
+			}
+			if why != "" {
+				left = append(left, leftArchive{ap, why})
+				continue
+			}
+		}
+		for i := range files {
+			files[i].Read = read[files[i].Path]
+		}
+		r := strip.Plan(merged, files, sel)
+		remove = append(remove, r.Removed...)
+		remove = append(remove, others...)
+		for _, g := range r.Gaps {
+			p := inputs[corpus][name]
+			if g.Test.IsZero() {
+				// A perturbation's variant a gap marks: the command that
+				// strips it strips every file under it, in every
+				// archive's directory, the variants a gap marks among
+				// them.
+				gapSel := strip.Selection{Perturbation: g.Input, Gaps: true}
+				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other file under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), g.Input.HarnessPrefix(), g.Input.NameAndLang()), false)
+				continue
+			}
+			// The command that strips the case: its test's files, under
+			// its perturbation for a perturbation's variant's case. No
+			// flag limits strip to one archive or to a hand-written
 			// variant, so it strips the test's other marked cases too.
-			name := g.Input.Prefix() + g.Test.String()
+			caseName := g.Input.Prefix() + g.Test.String()
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
 			reach := g.Test.String() + "'s other marked cases"
 			if g.Input.Kind() == archive.Perturbation {
 				gapSel.Perturbation = g.Input
 				reach += " under " + g.Input.Prefix()
 			}
-			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named || removesRegistries, gapSel), reach), false)
+			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", caseName, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
-	if removesRegistries {
-		// A registry goes only once its package's findings files have, so
-		// that a strip run again finds those left, and only once no
-		// *.txtar file is left as it was, so that a strip run again, once
-		// it is fixed, moved into a corpus's directory or deleted, reads
-		// the registries as this one did. One that records the
-		// root-package check goes only once each registry of its language
-		// that records none has, so that a strip run again, which refuses
-		// a language none of whose registries records the check, finds the
-		// check this one records.
-		lock := root.LockIn(corpusRoot)
-		leftIn := map[string]bool{} // language → whether this run left a registry of it
-		for _, g := range own {
-			left := false
-			ps, err := findings(g.findings)
-			if err != nil {
-				add(g.findings, fmt.Sprintf("left as it was: reading it failed: %v. Fix what failed, then run %s again.", err, again), true)
-				left = true
-			}
-			for _, p := range ps {
-				if err := archive.RemoveFile(lock, p); err != nil {
-					add(p, fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
-					left = true
+	if !every && !matched {
+		return fail("%s matches no file under %s: no harness directory of it has %s.\nName a test or perturbation whose files a harness directory has.", flags(sel), rootName, what(sel))
+	}
+	for _, l := range left {
+		add(l.path, fmt.Sprintf("left its files in the harness directories as they are: %s, then run %s again.", l.why, again), true)
+	}
+
+	// The removal, and each directory it empties, below each harness
+	// directory: with no flag, each directory below one that is empty
+	// once the removal is done.
+	removed := map[string]int{}             // by harness directory: how many files went
+	emptied := map[string]map[string]bool{} // by harness directory: the directories below it to remove where empty
+	for _, g := range d.Regs {
+		emptied[registry.DirOf(g.Lang, g.Dir)] = map[string]bool{}
+	}
+	for _, p := range remove {
+		hd, rest := harnessOf(d.Regs, p)
+		if err := os.Remove(onTop(p)); err != nil {
+			add(onTop(p), fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
+			continue
+		}
+		removed[hd]++
+		for dir := path.Dir(rest); dir != "."; dir = path.Dir(dir) {
+			emptied[hd][dir] = true
+		}
+	}
+	for _, g := range d.Regs {
+		hd := registry.DirOf(g.Lang, g.Dir)
+		if every {
+			err := filepath.WalkDir(onTop(hd), func(p string, e fs.DirEntry, err error) error {
+				if err == nil && e.IsDir() && p != onTop(hd) {
+					emptied[hd][root.Rel(onTop(hd), p)] = true
 				}
+				return err
+			})
+			if err != nil {
+				add(onTop(hd), fmt.Sprintf("left the directories below it as they are: reading them failed: %v. Fix what failed, then run %s again.", err, again), true)
+				continue
 			}
+		}
+		if err := subtree.Prune(onTop(hd), emptied[hd]); err != nil {
+			add(onTop(hd), fmt.Sprintf("left the directories below it that this run emptied: removing them failed: %v. Fix what failed, then run %s again.", err, again), true)
+		}
+		if n := removed[hd]; n == 1 {
+			lines = append(lines, stripped{path: rel(onTop(hd)) + "/", text: "removed 1 file"})
+		} else if n > 1 {
+			lines = append(lines, stripped{path: rel(onTop(hd)) + "/", text: fmt.Sprintf("removed %d files", n)})
+		}
+	}
+
+	if every {
+		// The registries go last, and only once nothing else is left in
+		// any harness directory of the corpus root, so that strip run
+		// again, as a line says, reads the registries as this run did.
+		// Those that record no root-package check go first, then those
+		// that do, and one that does goes only once each registry of its
+		// language that records none has, so that a strip run again,
+		// which refuses a language none of whose registries records the
+		// check, finds the check this one records.
+		var kept []string
+		for _, g := range d.Regs {
+			entries, err := os.ReadDir(onTop(registry.DirOf(g.Lang, g.Dir)))
+			if err != nil || slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() != root.RegistryFile }) {
+				kept = append(kept, rel(onTop(registry.DirOf(g.Lang, g.Dir)))+"/")
+			}
+		}
+		regs := slices.Clone(d.Regs)
+		slices.SortStableFunc(regs, func(a, b registry.Reg) int {
+			return cmpBool(a.Registry.RootPackage, b.Registry.RootPackage)
+		})
+		leftIn := map[string]bool{} // language → whether this run left a registry of it
+		for _, g := range regs {
+			p := onTop(g.Path())
 			switch {
-			case left:
-				add(g.path, "left in place, so that strip run again finds the findings files of its package that this run left.", false)
-				leftIn[g.lang] = true
+			case len(kept) > 0:
+				add(p, fmt.Sprintf("left in place, since this run left files in %s, so that strip run again reads the registries as this run did.", andList(kept)), false)
 				continue
-			case leftArchive:
-				add(g.path, "left in place, since this run left a *.txtar file as it was, so that strip, run again as that file's line says, reads the registry as this run did.", false)
-				leftIn[g.lang] = true
-				continue
-			case g.checked && leftIn[g.lang]:
-				add(g.path, fmt.Sprintf("left in place, since this run left another %s registry, so that strip run again finds the root-package check this one records.", g.lang), false)
+			case g.Registry.RootPackage && leftIn[g.Lang]:
+				add(p, fmt.Sprintf("left in place, since this run left another %s registry, so that strip run again finds the root-package check this one records.", g.Lang), false)
 				continue
 			}
-			if err := archive.RemoveFile(lock, g.path); err != nil {
-				add(g.path, fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
-				leftIn[g.lang] = true
+			if err := os.Remove(p); err != nil {
+				add(p, fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
+				leftIn[g.Lang] = true
+				continue
+			}
+			if err := subtree.Prune(onTop(registry.DirOf(g.Lang, g.Dir)), map[string]bool{".": true}); err != nil {
+				add(onTop(registry.DirOf(g.Lang, g.Dir)), fmt.Sprintf("left in place, once empty: removing it failed: %v.", err), true)
 			}
 		}
 	}
@@ -368,6 +507,72 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		fmt.Fprintf(stdout, "Next, run the update of each package whose tests run over %s, and again until nothing changes: no registry names %s, so strip can't name the updates.\n", rootName, rootName)
 	}
 	return code
+}
+
+// readHandWritten reads the archive at path, and returns it, or why strip
+// can't read which of its cases a gap marks, ending in the fix: it can't
+// be read, or it has problems of form, so that no update writes its files.
+func readHandWritten(path string) (*archive.Archive, string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Sprintf("reading the archive failed: %v. Fix what failed", err)
+	}
+	a := archive.Parse(data)
+	ps := a.Check()
+	if len(ps) == 0 {
+		return a, ""
+	}
+	var each []string
+	for _, p := range ps {
+		each = append(each, p.String())
+	}
+	return nil, fmt.Sprintf("the archive has problems of form, so no update writes its files: %s. Fix the archive by hand", strings.Join(each, "; "))
+}
+
+// harnessOf returns the harness directory of a registry of regs that has
+// the file at p, both slash paths from the top, and p's path below it.
+func harnessOf(regs []registry.Reg, p string) (string, string) {
+	for _, g := range regs {
+		hd := registry.DirOf(g.Lang, g.Dir)
+		if rest, ok := strings.CutPrefix(p, hd+"/"); ok {
+			return hd, rest
+		}
+	}
+	panic("strip: " + p + " is in no registry's harness directory")
+}
+
+// filesUnder returns the files at p, a slash path from top, a file or a
+// directory on disk, by their slash paths from top: p's for a file, and
+// every file below it for a directory, in lexical order.
+func filesUnder(top, p string) ([]string, error) {
+	var ps []string
+	err := filepath.WalkDir(filepath.Join(top, filepath.FromSlash(p)), func(f string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		ps = append(ps, filepath.ToSlash(root.Rel(top, f)))
+		return nil
+	})
+	return ps, err
+}
+
+// cmpBool orders false before true.
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
+// andList joins names into a list, the last after "and".
+func andList(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // rerun returns the command that strips sel from the corpus root again,
@@ -455,35 +660,6 @@ func refusedLines(refused registry.SetErrors) string {
 	return strings.Join(lines, "\n")
 }
 
-// matches reports whether sel selects a section of an archive of the
-// corpus root that strip strips. When it selects none, it also returns,
-// with why, each archive that strip leaves as it is and that holds a
-// section sel selects, or that it can't read.
-func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []stripped) {
-	var left []stripped
-	for _, p := range paths {
-		rel := root.Rel(corpusRoot, p)
-		data, err := os.ReadFile(p)
-		if err != nil {
-			left = append(left, stripped{path: rel, text: fmt.Sprintf("reading it failed: %v.", err)})
-			continue
-		}
-		a := archive.Parse(data)
-		if !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(s.Name) }) {
-			continue
-		}
-		why := strip.CheckPath(corpusRoot, p)
-		if why == nil {
-			why = strip.CheckForm(a)
-		}
-		if why == nil {
-			return true, nil
-		}
-		left = append(left, stripped{path: rel, text: why.Error() + "."})
-	}
-	return false, left
-}
-
 // flags gives a selection as the flags that limit it.
 func flags(sel strip.Selection) string {
 	var given []string
@@ -496,32 +672,15 @@ func flags(sel strip.Selection) string {
 	return strings.Join(given, " ")
 }
 
-// what says which sections a limited selection selects.
+// what says which files a limited selection selects, below an archive's
+// directory in a harness directory.
 func what(sel strip.Selection) string {
 	in := sel.Perturbation
 	switch {
 	case in.IsBase():
-		return fmt.Sprintf("%s… or %s…, at any level", in.OutDir(sel.Test), in.ViaDir(sel.Test))
+		return fmt.Sprintf("%s%s/%s/… or %s%s/%s/…, at any level", in.HarnessPrefix(), archive.Out, sel.Test.Name(), in.HarnessPrefix(), archive.Via, sel.Test.Name())
 	case sel.Test.IsZero():
-		return in.Prefix() + "…"
+		return in.HarnessPrefix() + "…"
 	}
-	return fmt.Sprintf("%s… or %s…", in.OutDir(sel.Test), in.ViaDir(sel.Test))
-}
-
-// findings returns the findings files in dir, a harness's findings
-// directory, testdata/checks/: each regular file whose name is a check's,
-// under the naming rule, then .txt. A harness with no testdata/checks/ has
-// none.
-func findings(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	var ps []string
-	for _, e := range entries {
-		if name, ok := strings.CutSuffix(e.Name(), ".txt"); ok && e.Type().IsRegular() && archive.ValidName(name) {
-			ps = append(ps, filepath.Join(dir, e.Name()))
-		}
-	}
-	return ps, err
+	return fmt.Sprintf("%s%s/%s/… or %s%s/%s/…", in.HarnessPrefix(), archive.Out, sel.Test.Name(), in.HarnessPrefix(), archive.Via, sel.Test.Name())
 }
