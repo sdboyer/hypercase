@@ -1,10 +1,12 @@
 // Package registry reads and writes a package's registry: everything the
 // package registers with hypercase, each with its description, and its
 // corpus root. It lives at the top of the package's repository, at
-// testdata/hypercase/<lang>/<package>.json, named by the package's path
-// from there, so a package's registry is one file whatever corpus root it
-// names, and the readers of every corpus root of the repository read one
-// directory. Tools read a registry instead of parsing Go.
+// registry.json in the package's harness directory,
+// testdata/hypercase/<lang>/<dir>/, named by the package's path from
+// there, each / written ~, or ~ for the package at the top, so a
+// package's registry is one file whatever corpus root it names, and the
+// readers of every corpus root of the repository read one directory,
+// testdata/hypercase/. Tools read a registry instead of parsing Go.
 //
 // The package doesn't import testing, so a command reads registries the
 // same way a test does.

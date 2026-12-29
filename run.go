@@ -54,14 +54,15 @@ import (
 // flight there.
 //
 // The package's registry is at the top of its git repository, the nearest
-// directory, from the package's upward, with a .git, at
-// testdata/hypercase/go/<file>.json, named by the package's path from the
-// top, each / written ~: testdata/hypercase/go/..json for a package at the
-// top, and testdata/hypercase/go/cmd~sheet.json for one at cmd/sheet. It
+// directory, from the package's upward, with a .git, at registry.json in
+// its harness directory, testdata/hypercase/go/<dir>/, named by the
+// package's path from the top, each / written ~:
+// testdata/hypercase/go/~/registry.json for a package at the top, and
+// testdata/hypercase/go/cmd~sheet/registry.json for one at cmd/sheet. It
 // records the package's corpus root, by its path from the top, and the
 // patterns of the package's test files, so that the report, the view,
 // hypercase strip and the root-package check, in any language, read every
-// registry of the repository from that one directory, take those that name
+// registry of the repository from testdata/hypercase/, take those that name
 // their corpus root, and tell whether each is stale without knowing Go.
 // Test refuses, and writes nothing for, a package in no git repository, as
 // a module download is in none, and a package whose corpus root is outside

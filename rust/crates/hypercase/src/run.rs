@@ -91,15 +91,16 @@ use crate::{Registration, RunResult, records};
 /// write may be in flight there.
 ///
 /// The package's registry is at the top of its git repository, the nearest
-/// directory, from the package's upward, with a `.git`, at
-/// `testdata/hypercase/rust/<file>.json`, named by the package's path from
-/// the top, each `/` written `~`: `testdata/hypercase/rust/..json` for a
-/// package at the top, and `testdata/hypercase/rust/cmd~sheet.json` for one
-/// at `cmd/sheet`. It records the package's corpus root, by its path from
+/// directory, from the package's upward, with a `.git`, at `registry.json`
+/// in its harness directory, `testdata/hypercase/rust/<dir>/`, named by the
+/// package's path from the top, each `/` written `~`:
+/// `testdata/hypercase/rust/~/registry.json` for a package at the top, and
+/// `testdata/hypercase/rust/cmd~sheet/registry.json` for one at
+/// `cmd/sheet`. It records the package's corpus root, by its path from
 /// the top, and the patterns of the package's test files, so that the
 /// report, the view, hypercase strip and the root-package check, in any
-/// language, read every registry of the repository from that one directory,
-/// take those that name their corpus root, and tell whether each is stale
+/// language, read every registry of the repository from
+/// `testdata/hypercase/`, take those that name their corpus root, and tell whether each is stale
 /// without knowing Cargo. It refuses, and writes nothing for, a package in
 /// no git repository, as a package download is in none, and a package
 /// whose corpus root is outside its repository, as in a repository nested
