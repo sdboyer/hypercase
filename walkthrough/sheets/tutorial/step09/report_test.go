@@ -31,8 +31,8 @@ var step = reporttest.Step{
 			Old:  "-- gaps --\nparse/go A negative number is valid, and parses as a number. Waits on sheets#3.\n",
 		},
 		{
-			Path: "tutorial/step09/testdata/sheet/negative.txtar",
-			Old:  "-- out/parse/go/error.txt --\nparse: A1: unexpected \"-\"\n",
+			Path:   "testdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/error.txt",
+			Delete: true,
 		},
 	},
 }
@@ -41,16 +41,18 @@ var step = reporttest.Step{
 // Report describes.
 func TestReport(t *testing.T) { step.Report(t) }
 
-// TestCommit: a commit contains go.mod, the registry, its package's
-// _test.go files and the archives, and none of the rest of the toy: its
-// other Go source and the report's own goldens.
+// TestCommit: a commit contains go.mod, the package's harness directory,
+// with its registry and its cases' files, its _test.go files and the
+// archives, and none of the rest of the toy: its other Go source and the
+// report's own goldens.
 func TestCommit(t *testing.T) {
 	step.Commit(t, []string{
 		"go.mod",
 		"sheet/sheet.go",
 		"tutorial/step09/evaluate_test.go",
-		":(glob)testdata/hypercase/go/tutorial~step09/**",
+		"testdata/hypercase/go/tutorial~step09/registry.json",
+		"testdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/outcome",
 		"tutorial/step09/testdata/report.txt",
 		"tutorial/step09/testdata/sheet/negative.txtar",
-	}, "go.mod\ntestdata/hypercase/go/tutorial~step09.json\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/sheet/negative.txtar\n")
+	}, "go.mod\ntestdata/hypercase/go/tutorial~step09/registry.json\ntestdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/outcome\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/sheet/negative.txtar\n")
 }
