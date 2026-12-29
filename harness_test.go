@@ -97,6 +97,9 @@ func init() {
 		register, ok = subtreeRegistrations[name]
 	}
 	if !ok {
+		register, ok = benchRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {
