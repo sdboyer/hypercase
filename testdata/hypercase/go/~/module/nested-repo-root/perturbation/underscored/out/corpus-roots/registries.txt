@@ -1,4 +1,4 @@
-testdata/hypercase/go/_x~format.json, of the corpus root _x/sub/corp
+testdata/hypercase/go/_x~format/registry.json, of the corpus root _x/sub/corp
   the readers refuse it: its corpus root, _x/sub/corp, is outside the tree it is read from, in the git repository _x/sub nested in it, and no revision of the tree has that repository's files
   the run of the package at _x/format writes none: every reader would refuse its registry: its corpus root, _x/sub/corp, is outside the tree it is read from, in the git repository _x/sub nested in it, and no revision of the tree has that repository's files
   a command run at _x/format finds no corpus root: the readers refuse a registry of the tree

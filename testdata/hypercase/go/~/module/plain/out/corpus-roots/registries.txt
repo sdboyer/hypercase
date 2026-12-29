@@ -1,12 +1,12 @@
-testdata/hypercase/go/..json, of the corpus root .
+testdata/hypercase/go/format/registry.json, of the corpus root .
   the readers take it
-  the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/..json
-  a command run at . finds the corpus root .
-testdata/hypercase/go/format.json, of the corpus root .
-  the readers take it
-  the run of the package at format passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/format.json
+  the run of the package at format passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/format/registry.json
   a command run at format finds the corpus root format
-testdata/hypercase/go/format~csv.json, of the corpus root format
+testdata/hypercase/go/format~csv/registry.json, of the corpus root format
   the readers take it
-  the run of the package at format/csv passes "format" to hypercase.Root, and writes its registry at testdata/hypercase/go/format~csv.json
+  the run of the package at format/csv passes "format" to hypercase.Root, and writes its registry at testdata/hypercase/go/format~csv/registry.json
   a command run at format/csv finds the corpus root format
+testdata/hypercase/go/~/registry.json, of the corpus root .
+  the readers take it
+  the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/~/registry.json
+  a command run at . finds the corpus root .
