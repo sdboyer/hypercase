@@ -21,6 +21,7 @@ use hypercase::decl::{Inputs, Output, Project, UpdateVar};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
 use hypercase::{Check, Registration, Suite, root_package};
+use hypercase_selftest::sandbox::rust_checks;
 
 /// Marks a process this test started to run the registration.
 const CHILD: &str = "HYPERCASE_MAIN_RUNS_CHILD";
@@ -186,13 +187,17 @@ fn minimal_registration_runs() {
         );
     }
     assert_eq!(
-        sb.read("testdata/checks/outcomes.txt"),
+        sb.read(&rust_checks("", "outcomes")),
         "script/hello echo/rust: passed\n"
     );
-    let archive = sb.read("testdata/script/hello.txtar");
-    assert!(
-        archive.contains("-- out/echo/rust/stdout.txt --\nhello\n"),
-        "the update's archive:\n{archive}"
+    assert_eq!(
+        sb.read("testdata/hypercase/rust/~/script/hello/out/echo/stdout.txt"),
+        "hello\n"
+    );
+    assert_eq!(
+        sb.read("testdata/script/hello.txtar"),
+        "Prints a greeting.\n-- in/greeting/msg --\nhello\n",
+        "the update changed the archive, whose sections are all hand-written"
     );
 
     let normal = run(&sb.0, false);

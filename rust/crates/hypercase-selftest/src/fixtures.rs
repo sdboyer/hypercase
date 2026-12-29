@@ -1255,7 +1255,6 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("missing-error", &[pkg(".", "judged")]),
     ("missing-golden", &[pkg(".", "echo")]),
     ("newline", &[pkg(".", "echo")]),
-    ("order", &[pkg(".", "echo")]),
     ("orphans", &[pkg(".", "echo")]),
     ("panic", &[pkg(".", "echo")]),
     ("panic-states", &[pkg(".", "judged")]),

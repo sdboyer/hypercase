@@ -9,7 +9,7 @@ mod common;
 
 use common::*;
 use hypercase::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER};
-use hypercase_selftest::sandbox::{drop_sections, set};
+use hypercase_selftest::sandbox::{drop_sections, rust_checks, set};
 
 /// The close of the note of a cross-check whose tests don't agree. Go:
 /// crossCheckClosing.
@@ -41,7 +41,8 @@ fn later() -> String {
 fn test_cross_checks() {
     run("TestCrossChecks", || {
         let mut s = sandbox("TestCrossChecks", "cross-checks");
-        const VALUES: &str = "testdata/checks/same-values.txt";
+        let values = rust_checks("", "same-values");
+        let values = values.as_str();
         let differ = format!(
             "the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.\nscript/differs: values.txt differs (-echo +shout):\n- A1 6\n+ A1 7\nscript/lacks: echo has values.txt, and shout has none.\n{CROSS_CHECK_CLOSING}"
         );
@@ -60,10 +61,10 @@ fn test_cross_checks() {
             ],
             &[],
         );
-        s.cat("testdata/checks/same-files.txt");
-        if s.exists(VALUES) {
+        s.cat(&rust_checks("", "same-files"));
+        if s.exists(values) {
             s.error(format!(
-                "the update wrote {VALUES}, the findings of a cross-check that fails"
+                "the update wrote {values}, the findings of a cross-check that fails"
             ));
         }
 
@@ -101,7 +102,7 @@ fn test_cross_checks() {
         );
         let r = s.update("cross-checks", &[]);
         s.passes(&r);
-        s.cat(VALUES);
+        s.cat(values);
         let r = s.normal("cross-checks", &[]);
         s.passes(&r);
 
@@ -169,7 +170,8 @@ fn test_cross_checks() {
 fn test_cross_check_unsettled() {
     run("TestCrossCheckUnsettled", || {
         let mut s = sandbox("TestCrossCheckUnsettled", "cross-checks-shared");
-        const FINDINGS: &str = "testdata/checks/same-values.txt";
+        let findings = rust_checks("", "same-values");
+        let findings = findings.as_str();
 
         // ./b's update hasn't written shout's cases yet.
         let no_shout = "it names the test shout, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.";
@@ -183,9 +185,9 @@ fn test_cross_check_unsettled() {
                 later()
             )],
         );
-        if s.exists(FINDINGS) {
+        if s.exists(findings) {
             s.error(format!(
-                "the update wrote {FINDINGS}, though it skipped the cross-check"
+                "the update wrote {findings}, though it skipped the cross-check"
             ));
         }
         let r = s.normal("cross-checks-a", &[]);
@@ -199,7 +201,7 @@ fn test_cross_check_unsettled() {
         s.passes(&r);
         let r = s.update("cross-checks-a", &[]);
         s.passes(&r);
-        s.cat(FINDINGS);
+        s.cat(findings);
         let r = s.normal("cross-checks-a", &[]);
         s.passes(&r);
 
@@ -217,7 +219,7 @@ fn test_cross_check_unsettled() {
             set("in/shout/out/values.txt", "A1 7\n"),
         );
         let differs = "echo and shout don't give the same files for 1 of the 1 inputs they have cases of.\nscript/agrees: values.txt differs (-echo +shout):\n- A1 7\n+ A1 6\nFix the code so that the tests agree, or change the cross-check.";
-        let before = s.read(FINDINGS);
+        let before = s.read(findings);
         let r = s.update("cross-checks-a", &[]);
         s.passes(&r);
         s.result(&r, "checks/same-values", Status::Skip);
@@ -228,10 +230,10 @@ fn test_cross_check_unsettled() {
                 later()
             )],
         );
-        let got = s.read(FINDINGS);
+        let got = s.read(findings);
         if got != before {
             s.error(format!(
-                "the update rewrote {FINDINGS}, though it skipped the cross-check:\n{}",
+                "the update rewrote {findings}, though it skipped the cross-check:\n{}",
                 String::from_utf8_lossy(&got)
             ));
         }
@@ -268,7 +270,7 @@ fn test_cross_check_patterns() {
         let r = s.update("cross-check-patterns", &[]);
         s.passes(&r);
         s.result(&r, "checks/twins", Status::Pass);
-        s.cat("testdata/checks/twins.txt");
+        s.cat(&rust_checks("", "twins"));
         let r = s.normal("cross-check-patterns", &[]);
         s.passes(&r);
 
@@ -379,11 +381,11 @@ fn test_cross_check_refusals() {
             ),
             (
                 "cross-check-and-check",
-                "hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
+                "hypercase: a corpus check and a cross-check are named same-values. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
             ),
             (
                 "check-and-cross-check",
-                "hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
+                "hypercase: a corpus check and a cross-check are named same-values. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
             ),
         ] {
             let r = s.normal(reg, &[]);
