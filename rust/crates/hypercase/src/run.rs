@@ -27,7 +27,7 @@ use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::root::{self as introot, CorpusRoot, Pkg, RepoDir};
-use crate::internal::{cases, diff, osfs, registry, subtree, walk};
+use crate::internal::{cases, diff, osfs, registry, rootlock, subtree, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -867,6 +867,13 @@ impl Runner {
     pub(crate) fn abs(&self, rel: &str) -> String {
         // Go's filepath.FromSlash, the identity on Unix.
         jenny::fs::join(&[self.workspace_root.as_str(), rel])
+    }
+
+    /// The path of the corpus root's lock, on disk, which the run takes
+    /// around the writes and reads of harness directories, as
+    /// [`rootlock`] says. Go: lockPath.
+    pub(crate) fn lock_path(&self) -> String {
+        introot::lock_in(&self.corpus_root)
     }
 
     /// `rel`, a slash path from the corpus root, on disk. Go: underRoot.
@@ -2294,13 +2301,20 @@ impl Runner {
     /// bytes differ from those the plan read, and it removes each the plan
     /// read that it no longer writes.
     ///
+    /// It takes the corpus root's lock exclusively around the write, as
+    /// [`rootlock`] says, so a run that reads the archive's files in the
+    /// package's harness directory reads them before the write or after it.
+    ///
     /// The cases ran on the archive the plan read, and outputs written
     /// beside other inputs would make an update that passed and a normal
-    /// run that fails, so write first reads the archive again, and writes
-    /// nothing where its bytes differ. It takes no lock, so an edit of the
-    /// archive between that read and the writes goes unseen: the files
-    /// written are of the archive before the edit, and the next normal run
-    /// reports each the edit changes. Go: write.
+    /// run that fails, so write first reads the archive again, under the
+    /// lock, and writes nothing where its bytes differ. The files of the
+    /// harness directory need no such check, since only the package's own
+    /// update writes them. snapshot writes archives under the lock, so none
+    /// of its edits comes between that read and the writes. A person's edit
+    /// can, and goes unseen: the files written are of the archive before
+    /// the edit, and the next normal run reports each the edit changes. Go:
+    /// write.
     fn write(&self, t: &mut NodeRun<'_>, pc: &PlannedArchive, w: &ArchiveWrites) {
         let mut next: BTreeMap<String, Vec<u8>> = pc
             .own
@@ -2329,6 +2343,16 @@ impl Runner {
             return;
         }
         let rel = self.rel(&pc.path);
+        let _lock = match rootlock::exclusive(&self.lock_path()) {
+            Ok(lock) => lock,
+            Err(err) => {
+                t.error(format_args!(
+                    "taking the lock of {} to write the files of {rel}: {err}",
+                    self.root_name()
+                ));
+                return;
+            }
+        };
         let data = match osfs::read_file(&pc.path) {
             Ok(data) => data,
             Err(err) => {

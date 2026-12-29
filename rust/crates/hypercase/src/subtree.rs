@@ -11,8 +11,9 @@ use crate::archive::{
     is_temp, is_temp_of, parse_member, valid_corpus_dir, valid_name,
 };
 use crate::harness::NodeRun;
+use crate::internal::registry::Declared;
 use crate::internal::root::{self as introot, RepoDir};
-use crate::internal::{osfs, registry, subtree};
+use crate::internal::{osfs, registry, rootlock, subtree};
 use crate::run::{ReadArchive, ReadCorpora, Runner};
 use crate::stages::CorpusPlan;
 use crate::suite::test_id;
@@ -331,7 +332,9 @@ impl Runner {
     /// perturbation it uses, from the harness directory of the package that
     /// owns it. It returns the package's own files too, by their members'
     /// names. What else a harness directory has is the business of the
-    /// stale check of the package whose directory it is. Go: readInput.
+    /// stale check of the package whose directory it is. Where it reads
+    /// another package's directory, it takes the corpus root's lock shared
+    /// around its reads, as [`rootlock`] says. Go: readInput.
     pub(crate) fn read_input(
         &self,
         p: &CorpusPlan,
@@ -341,6 +344,14 @@ impl Runner {
     ) -> Result<(Archive, BTreeMap<String, Vec<u8>>), jenny::Error> {
         let fsys = self.harness_fs();
         let corpus = &p.root.dir;
+        let owners = self.owners_of(corpus);
+        let _lock = if owners.is_empty() {
+            None
+        } else {
+            Some(rootlock::shared(&self.lock_path()).map_err(|err| {
+                jenny::Error::new(format!("taking the lock of {}: {err}", self.root_name()))
+            })?)
+        };
         let own = subtree::read(fsys, &self.harness, LANG.rust, corpus, name)?;
         let w = self.written_for(p).for_archive(a, form_ok);
         let mut own_files = BTreeMap::new();
@@ -353,7 +364,7 @@ impl Runner {
             }
         }
         let mut files = vec![mine];
-        for o in self.owners_of(corpus) {
+        for o in owners {
             let f = subtree::read(
                 fsys,
                 &registry::dir_of(LANG.rust, &o),
@@ -373,6 +384,23 @@ impl Runner {
         }
         let merged = subtree::merge(a, &files)?;
         Ok((merged, own_files))
+    }
+
+    /// The archive `a`, of the given name in the corpus, merged with the
+    /// files of every package's harness directory that `d` declares, as
+    /// [`subtree::read_declared`] reads them, under the corpus root's lock,
+    /// shared, as [`rootlock`] says. Go: readMerged.
+    pub(crate) fn read_merged(
+        &self,
+        d: &Declared,
+        corpus: &str,
+        name: &str,
+        a: &Archive,
+    ) -> Result<Archive, jenny::Error> {
+        let _lock = rootlock::shared(&self.lock_path()).map_err(|err| {
+            jenny::Error::new(format!("taking the lock of {}: {err}", self.root_name()))
+        })?;
+        subtree::read_declared(self.harness_fs(), d, corpus, name, a)
     }
 
     /// The packages whose harness directories the run reads the files of
@@ -520,7 +548,28 @@ impl Runner {
             }
             return;
         }
+        if found.stale.is_empty() {
+            return;
+        }
         'delete: {
+            // The lock is in the corpus root's testdata/. Where that is
+            // missing, the root has no archive whose files anyone reads, and
+            // the deletions take no lock.
+            let lock = self.lock_path();
+            let _lock = match osfs::stat(&jenny::fs::dir(&lock)) {
+                Err(err) if err.is_not_exist() => None,
+                _ => match rootlock::exclusive(&lock) {
+                    Ok(l) => Some(l),
+                    Err(err) => {
+                        t.error(format_args!(
+                            "taking the lock of {} to delete what no update writes: {}",
+                            self.root_name(),
+                            err
+                        ));
+                        break 'delete;
+                    }
+                },
+            };
             let mut emptied = BTreeSet::new();
             for e in &found.stale {
                 if let Err(err) = osfs::remove_all(&jenny::fs::join(&[dir.as_str(), &e.path])) {
@@ -541,9 +590,7 @@ impl Runner {
                 ));
             }
         }
-        if !found.stale.is_empty() {
-            self.harness_fs().forget();
-        }
+        self.harness_fs().forget();
     }
 
     /// Finds the stale entries, the files the layout has no place for and

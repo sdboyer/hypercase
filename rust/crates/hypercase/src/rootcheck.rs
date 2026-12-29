@@ -7,7 +7,7 @@ use crate::archive::{self, CaseId, FLAWS, GAPS, Gap, InputId, PROPERTIES, Statem
 use crate::harness::NodeRun;
 use crate::internal::crosscheck::langs;
 use crate::internal::root as introot;
-use crate::internal::{cases, diff, osfs, registry, subtree, walk};
+use crate::internal::{cases, diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::run::{Runner, and_list, problem_lines, problem_list};
 
@@ -357,13 +357,7 @@ impl Runner {
             marked(t, &v.id.section(GAPS).to_string(), &v.gaps);
         }
 
-        let merged = match subtree::read_declared(
-            self.harness_fs(),
-            cx.declared,
-            corpus,
-            cx.name,
-            a.archive(),
-        ) {
+        let merged = match self.read_merged(cx.declared, corpus, cx.name, a.archive()) {
             Ok(merged) => merged,
             Err(err) => {
                 t.error(format_args!(

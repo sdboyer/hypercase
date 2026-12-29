@@ -634,15 +634,15 @@ impl Runner {
                         .into());
                     }
                 };
-                let merged =
-                    subtree::read_declared(self.harness_fs(), d, corpus, name, a.archive())
-                        .map_err(|err| {
-                            jenny::Error::new(format!(
-                                "reading the files of {} in the harness directories: {}",
-                                self.rel(&p),
-                                err
-                            ))
-                        })?;
+                let merged = self
+                    .read_merged(d, corpus, name, a.archive())
+                    .map_err(|err| {
+                        jenny::Error::new(format!(
+                            "reading the files of {} in the harness directories: {}",
+                            self.rel(&p),
+                            err
+                        ))
+                    })?;
                 // The archive's check passed, and each file merged is a
                 // member a harness directory's layout has a place for, of a
                 // test or perturbation the archive's sections don't name,

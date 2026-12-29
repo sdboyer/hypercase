@@ -3044,6 +3044,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "taking the lock of {} to delete what no update writes: {}",
+                "the corpus root's lock, which the update can't take to delete the stale entries of the package's harness directory",
+            ),
+            (
+                "error",
                 "deleting {}: {}",
                 "a stale entry of the package's harness directory, which the update can't delete",
             ),
@@ -3072,6 +3077,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     (
         "Runner::write",
         &[
+            (
+                "error",
+                "taking the lock of {} to write the files of {rel}: {err}",
+                "the corpus root's lock, which the update can't take to write the files of an archive's cases",
+            ),
             (
                 "error",
                 "reading {rel} again: {err}",
