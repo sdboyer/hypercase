@@ -1,4 +1,4 @@
-A known gap whose committed sections sit out of their place.
+A known gap: b.txt says b, which its test finds wrong.
 -- in/do/out/b.txt --
 b
 -- in/do/errorf --

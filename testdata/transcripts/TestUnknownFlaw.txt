@@ -3,11 +3,11 @@ $ go test  # judged
         Declare the flaw, or correct the line.
     script/loopy: The input states a flaw nothing declares.
         echo: Does what the input's do/ tree says.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/values.txt has no golden.
+        out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -28,10 +28,10 @@ The input states a flaw nothing declares.
 A1 6
 -- flaws --
 loopy
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/~/script/loopy/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/~/script/loopy/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/~/script/loopy/out/echo/values.txt
 A1 6

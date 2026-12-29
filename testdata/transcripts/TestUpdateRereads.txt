@@ -1,7 +1,8 @@
 $ edit testdata/script/twice.txtar  # echo's run adds a line to in/note/text, as a person's edit during the update would
+$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -17,9 +18,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to comment, as a person's edit during the update would
+$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -35,9 +37,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to flaws, as a person's edit during the update would
+$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -53,9 +56,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to gaps, as a person's edit during the update would
+$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -86,14 +90,7 @@ A1 SIX
 -- in/do/edit --
 gaps
 format/go A1 prints as =6. Waits on sheets#8.
--- out/echo/go/inputs --
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
--- out/echo/go/values.txt --
-A1 6
-$ edit testdata/script/twice.txtar  # echo's run adds a line to b's section
+$ edit testdata/script/twice.txtar  # echo's run adds a line to b's file
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -108,14 +105,19 @@ A1 6
 -- in/shout/out/values.txt --
 A1 SIX
 -- in/do/edit --
-out/shout/go/values.txt
--- out/echo/go/inputs --
+testdata/hypercase/go/b/script/twice/out/shout/values.txt
+$ cat testdata/hypercase/go/b/script/twice/out/shout/inputs
 values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
+  in/shout/out/values.txt
+$ cat testdata/hypercase/go/b/script/twice/out/shout/outcome
 passed
--- out/echo/go/values.txt --
-A1 6
--- out/shout/go/values.txt --
+$ cat testdata/hypercase/go/b/script/twice/out/shout/values.txt
 A1 SIX
 edited
+$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+A1 6
