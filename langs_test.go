@@ -519,13 +519,13 @@ func TestLangsCompared(t *testing.T) {
 	r = s.normal("perturbations")
 	s.passes(r)
 	s.lacks(r, "different variants")
-	s.restore(twice, made, "the other language's looped makes this one's variant again")
+	s.restoreMerged(twice, made, "the other language's looped makes this one's variant again")
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "this language's update hasn't written its looped variant", drop("perturbation/looped/go/"))
 	r = s.normal("perturbations")
 	s.fails(r, "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: its owner's harness directory has none of its inputs.\nRun "+fixtureUpdate+"=1 go test ./... to write them")
 	s.lacks(r, "different variants")
-	s.restore(twice, made, "this language's looped variant, written again")
+	s.restoreMerged(twice, made, "this language's looped variant, written again")
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay", func(a *archive.Archive) {
 		insert("gaps", "perturbation/looped/go * This language's looped adds do/error. Waits on sheets#11.\n", "out/")(a)
@@ -535,7 +535,7 @@ func TestLangsCompared(t *testing.T) {
 	s.fails(r,
 		"testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.\nperturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.\nperturbation/looped/rust/in/resolve/error is committed, and perturbation/looped/go/in/resolve/error isn't.\n",
 		"script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\nlooped's variant of the base isn't written: its owner's harness directory has none of its inputs.\n")
-	s.restore(twice, made, "this language's looped variant, written again, and its gap gone")
+	s.restoreMerged(twice, made, "this language's looped variant, written again, and its gap gone")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }
@@ -613,16 +613,6 @@ func TestLangsMarkedOfThree(t *testing.T) {
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/zig are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-go +zig):\n- A1 SIX\n+ A1 SEVEN\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: "+updates)
 	want(base+" agrees", looped+" agrees", upper+" agrees marked echo/rust by its variant echo/rust")
 	s.done()
-}
-
-// restore makes the archive at rel, and its files in the harness
-// directories, what made records, an archive merged with them, as a
-// person's edit.
-func (s *sandbox) restore(rel string, made *archive.Archive, why string) {
-	s.t.Helper()
-	s.edit(rel, why, func(a *archive.Archive) {
-		a.Comment, a.Sections = made.Comment, slices.Clone(made.Sections)
-	})
 }
 
 // viewed returns the inputs of the cross-check hypercase view shows built in
