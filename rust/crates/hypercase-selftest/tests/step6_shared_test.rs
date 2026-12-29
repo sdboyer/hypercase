@@ -12,10 +12,6 @@
 mod common;
 
 use common::*;
-use hypercase::archive::{InputId, OUTCOME_FILE};
-use hypercase::internal::revmap;
-use hypercase::toolchain::LANG;
-use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::converters::{GRID_SPELLING, GRID_TYPE};
 use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections};
@@ -34,7 +30,7 @@ fn test_use() {
         s.passes(&r);
         let r = s.run("b", "ladder-b", true, &[]);
         s.passes(&r);
-        s.cat("testdata/script/x.txtar");
+        s.cat_input("testdata/script/x.txtar");
         let r = s.normal("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b", false, &[]);
@@ -141,9 +137,9 @@ fn test_root_check_converters() {
 /// evaluate case is built through parse2. The failure states the two ways
 /// the conflict ends, and applying either makes every run pass: ./b reaches
 /// resolve by .'s path, using parse in place of parse2, or . by ./b's,
-/// using parse2 in place of parse, and the cases of the copy given up,
-/// which no package writes then, are deleted. Until they are, the
-/// root-package check fails on them, as sections no registry claims.
+/// using parse2 in place of parse. The update of the package that gives its
+/// copy up deletes the copy's cases, which are files of its own harness
+/// directory only.
 #[test]
 fn test_root_check_used_path() {
     run("TestRootCheckUsedPath", || {
@@ -166,11 +162,11 @@ fn test_root_check_used_path() {
             s.passes(&r);
             let r = s.update("ladder-a-paths", &[]);
             s.passes(&r);
-            s.cat("testdata/checks/paths.txt");
+            s.cat("testdata/hypercase/rust/~/checks/paths.txt");
             // A check that reads the cases sees the break, whatever the
             // root-package check says.
             let built = "script evaluate/rust: resolve/rust's case of script/x is built through parse/rust, and the case through parse2/rust past it\n";
-            if !holds(&s.read("testdata/checks/paths.txt"), built) {
+            if !holds(&s.read("testdata/hypercase/rust/~/checks/paths.txt"), built) {
                 s.error("the paths check finds no case built otherwise than the case past it");
             }
             let r = s.normal("ladder-a-paths", &[]);
@@ -189,25 +185,11 @@ fn test_root_check_used_path() {
             s.passes(&r);
             let r = s.update(a, &[]);
             s.passes(&r);
-            let id = rust_test(test);
-            let r = s.normal(a, &[]);
-            s.fails(
-                &r,
-                &[&format!(
-                    "testdata/script/x.txtar: no registry claims {} and {}: no {} test named {test} runs over the corpus script.",
-                    InputId::BASE.out(&id, revmap::NAME),
-                    InputId::BASE.out(&id, OUTCOME_FILE),
-                    LANG.rust
-                )],
+            s.none_match(
+                &format!("/script/x/out/{test}/"),
+                &format!("no package registers {test} now"),
             );
-            s.edit(
-                "testdata/script/x.txtar",
-                "delete the cases no package writes now",
-                drop_sections(&InputId::BASE.out_dir(&id)),
-            );
-            let r = s.update(a, &[]);
-            s.passes(&r);
-            s.cat("testdata/checks/paths.txt");
+            s.cat("testdata/hypercase/rust/~/checks/paths.txt");
             let r = s.normal(a, &[]);
             s.passes(&r);
             let r = s.run("b", b, false, &[]);
@@ -238,7 +220,7 @@ fn test_root_check_converter_owner_untested() {
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let refused_b = untested_refusal("testdata/hypercase/rust/b.json");
+        let refused_b = untested_refusal("testdata/hypercase/rust/b/registry.json");
         let r = s.normal("ladder-a", &[]);
         s.fails(&r, &[&refused_b]);
         s.lacks(
@@ -247,8 +229,9 @@ fn test_root_check_converter_owner_untested() {
         );
 
         // The root package uses parse, which only b's registry owns.
-        let logged_b =
-            update_refusal(&[&format!("testdata/hypercase/rust/b.json: {UNTESTED_WHY}")]);
+        let logged_b = update_refusal(&[&format!(
+            "testdata/hypercase/rust/b/registry.json: {UNTESTED_WHY}"
+        )]);
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         s.contains(&r, &[&logged_b]);
@@ -270,7 +253,7 @@ fn test_root_check_converter_owner_untested() {
             &r,
             &[
                 &refused_b,
-                &untested_refusal("testdata/hypercase/rust/c.json"),
+                &untested_refusal("testdata/hypercase/rust/c/registry.json"),
             ],
         );
         s.lacks(&r, &["the converter parse/rust is used by"]);
@@ -303,7 +286,10 @@ fn test_root_check_converter_used_untested() {
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
+        s.fails(
+            &r,
+            &[&untested_refusal("testdata/hypercase/rust/b/registry.json")],
+        );
         s.lacks(&r, &["the converter parse", "no registry claims"]);
         s.done();
     });
@@ -359,13 +345,11 @@ fn test_root_check_converter_suite_name() {
         );
         s.lacks(&r, &["all but one", "the converter parse/rust is used by"]);
 
-        // The root package owns parse, and its update fails on what b's suite
-        // wrote under the same name.
+        // The root package owns parse. Its update writes parse's case in its
+        // own harness directory, and reads nothing of what b's suite of the
+        // same name wrote in b's, so it passes, and logs the disagreement.
         let r = s.update("ladder-a", &[]);
-        s.fails(
-            &r,
-            &["out/parse/rust/values.txt is an output the run no longer produces."],
-        );
+        s.passes(&r);
         let r = s.normal("ladder-a", &[]);
         s.fails(
             &r,
@@ -396,13 +380,13 @@ fn test_root_check_converter_suite_name_untested() {
         let r = s.run("c", "ladder-b-owns", true, &[]);
         s.passes(&r);
         s.remove(&tests_of("c"), "remove c's tests, and leave its registry");
-        let refused_c = untested_refusal("testdata/hypercase/rust/c.json");
+        let refused_c = untested_refusal("testdata/hypercase/rust/c/registry.json");
         let r = s.run("b", "ladder-b-suite", true, &[]);
         s.passes(&r);
         s.contains(
             &r,
             &[&update_refusal(&[&format!(
-                "testdata/hypercase/rust/c.json: {UNTESTED_WHY}"
+                "testdata/hypercase/rust/c/registry.json: {UNTESTED_WHY}"
             )])],
         );
         let r = s.normal("ladder-a-useonly", &[]);
@@ -433,14 +417,13 @@ fn test_root_check_converter_suite_name_many() {
         s.passes(&r);
         s.write_package_tests("c", "a package c over the corpus");
 
-        // ./b owns a suite named parse, and . and ./c own the converter.
+        // ./b owns a suite named parse, and . and ./c own the converter. Each
+        // package's update writes only its own harness directory, so none
+        // reads another's files of the name, and each passes.
         let r = s.run("b", "ladder-b-suite", true, &[]);
         s.passes(&r);
         let r = s.run("c", "ladder-b-owns", true, &[]);
-        s.fails(
-            &r,
-            &["out/parse/rust/values.txt is an output the run no longer produces."],
-        );
+        s.passes(&r);
         let r = s.normal("ladder-a", &[]);
         s.fails(
             &r,
@@ -495,15 +478,9 @@ fn test_root_check_converter_suite_name_many() {
         // converter.
         s.write_package_tests("d", "a package d over the corpus");
         let r = s.run("d", "ladder-b-owns", true, &[]);
-        s.fails(
-            &r,
-            &["out/parse/rust/values.txt is an output the run no longer produces."],
-        );
+        s.passes(&r);
         let r = s.update("ladder-a", &[]);
-        s.fails(
-            &r,
-            &["out/parse/rust/values.txt is an output the run no longer produces."],
-        );
+        s.passes(&r);
         let r = s.normal("ladder-a", &[]);
         s.fails(
             &r,
@@ -545,14 +522,18 @@ fn test_root_check_corpus_types() {
         s.fails(&r, &[&two_types]);
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("ladder-a", &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
+        s.fails(
+            &r,
+            &[&untested_refusal("testdata/hypercase/rust/b/registry.json")],
+        );
         s.lacks(&r, &["two different corpus types"]);
         s.write_package_tests("b", "restore b's tests");
         std::fs::create_dir(s.path("other"))
             .unwrap_or_else(|e| panic!("making the directory other: {e}"));
         s.note("other is a directory, the corpus root b's registration names");
         s.run("b", "ladder-b-grid-other", true, &[]);
-        s.names_root("testdata/hypercase/rust/b.json", "other");
+        s.names_root("testdata/hypercase/rust/b/registry.json", "other");
+        s.none_match("/rust/b/script/x/", "b runs over no archive x now");
         let r = s.normal("ladder-a", &[]);
         s.lacks(&r, &["two different corpus types"]);
         s.done();
