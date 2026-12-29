@@ -151,6 +151,7 @@ var staleFiles = map[string]string{
 var leftFiles = map[string]struct{ data, says string }{
 	"testdata/hypercase/go/b/export/prices/out/list/old.txt": {"stale\n", "out/list/old.txt is an output the run no longer produces"},
 	"testdata/hypercase/go/b/export/prices/notes.txt":        {"Notes on prices.\n", "testdata/hypercase/go/b/export/prices/notes.txt is a file a harness directory has no place for"},
+	"testdata/hypercase/go/~/export/prices/.DS_Store":        {"Bud1\n", "testdata/hypercase/go/~/export/prices/.DS_Store is a file a harness directory has no place for"},
 	"testdata/hypercase/go/~/notes.txt":                      {"Notes.\n", "testdata/hypercase/go/~/notes.txt is a file a harness directory has no place for"},
 }
 
@@ -370,6 +371,41 @@ func TestStripDisagree(t *testing.T) {
 		s.passes(r)
 	}
 	s.hasSections(prices, map[string]string{"gaps": viaGaps, "out/parse/go/outcome": "failed\n"}, "via/parse/go/")
+	s.passes(s.normal("strip-a"))
+	s.passes(s.run("b", "strip-b", false))
+	s.done()
+}
+
+// TestUpdateDisagreeingRegistries: the root package's registry gives the
+// flaw circular another description than ./b's, so the registries
+// disagree, and ./b's run finds no package that owns import, the file
+// converter the root package owns, and reads its own harness directory
+// alone. Its update passes, and says the disagreement, which another
+// package's update may yet end. It runs import itself, as every update
+// does, and writes no file of import's in its own directory, nor any
+// other: it changes nothing. It skips the corpus check.
+// The normal run fails on the disagreement, and once the root package's
+// update writes its registry, both normal runs pass.
+func TestUpdateDisagreeingRegistries(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	const reg = "testdata/hypercase/go/~/registry.json"
+	settled := s.read(reg)
+	const was = "Some cell's formula refers back to itself, directly or through other cells."
+	changed := bytes.Replace(settled, []byte(`"description": "`+was+`"`), []byte(`"description": "A formula refers back to itself."`), 1)
+	if bytes.Equal(changed, settled) {
+		t.Fatalf("%s has no description of circular to change", reg)
+	}
+	s.write(reg, changed, "the root package's registry, with another description of circular")
+	before := s.snapshot()
+	r := s.run("b", "strip-b", true)
+	s.passes(r)
+	s.contains(r, "The update fails on none of the disagreements of the registries of the module-root corpus:\n      the flaw circular has two different entries:\n        . in go: \"A formula refers back to itself.\"\n        ./b in go: \""+was+"\"", "import ran", "--- SKIP: TestCorpus/checks/products")
+	s.unchanged(before)
+	s.fails(s.run("b", "strip-b", false), "the flaw circular has two different entries")
+	s.passes(s.update("strip-a"))
+	s.same(reg, settled)
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
 	s.done()
