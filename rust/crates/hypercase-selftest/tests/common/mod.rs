@@ -129,7 +129,10 @@ pub fn holds(data: &[u8], what: &str) -> bool {
 /// workspace root, when its package has no tests. Go: untestedRefusal.
 #[allow(dead_code)]
 pub fn untested_refusal(reg: &str) -> String {
-    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore its package's tests.")
+    let dir = reg.rsplit_once('/').map_or(".", |(d, _)| d);
+    format!(
+        "{reg} is a registry, and {UNTESTED_WHY}.\nDelete its harness directory, {dir}/, or restore its package's tests."
+    )
 }
 
 /// What a normal run says of the workspace-root corpus's registries that
