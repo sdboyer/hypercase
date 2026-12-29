@@ -96,11 +96,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         import: Imports the export as a script, as its import/ tree says.
@@ -109,11 +109,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test. An update writes nothing for this case.
     export/prices/variant/doubled: The prices are doubled.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
@@ -123,11 +123,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test, or louder's jenny, Gives or Keeps. An update writes nothing for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     what ran, in order:
         import ran
@@ -165,27 +165,27 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     what ran, in order:
         import ran
@@ -234,11 +234,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         import: Imports the export as a script, as its import/ tree says.
@@ -247,11 +247,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test. An update writes nothing for this case.
     export/prices/variant/doubled: The prices are doubled.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
@@ -261,11 +261,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
         Fix the code or the test, or louder's jenny, Gives or Keeps. An update writes nothing for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     what ran, in order:
         import ran
@@ -303,27 +303,27 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/variant/doubled: The prices are doubled.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     what ran, in order:
         import ran

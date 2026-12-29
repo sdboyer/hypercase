@@ -1625,7 +1625,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			// this.
 			var ns notes
 			ns.add(aboutFault,
-				fmt.Sprintf("The case of the converter %s, on %s's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for %s, so this case runs nothing.", by.converter.name, test.name, by.converter.name),
+				fmt.Sprintf("The case of the converter %s, on %s's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of %s, so this case runs nothing.", by.converter.name, test.name, by.converter.name),
 				closing{advice: fmt.Sprintf("Fix what %s's case reports.", by.converter.name), claims: claims{Unwritten: by.converter.name}})
 			report(t, header, ns, r.staging(c, test, res.fate, false, cf.markedWithFiles(marked), nil))
 			return

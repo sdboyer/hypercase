@@ -1003,7 +1003,7 @@ func TestChainHeldBack(t *testing.T) {
 	u := s.update("chain-render")
 	s.fails(u, "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.")
 	for _, test := range []string{"evaluate", "parse", "resolve"} {
-		s.fails(u, "The case of the converter import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.")
+		s.fails(u, "The case of the converter import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")
 	}
 	s.unchanged(before)
 	s.done()
@@ -1095,7 +1095,7 @@ func TestChainProductOddNames(t *testing.T) {
 
 // listHeldBack is how an update fails names' list, which it holds back
 // when it writes nothing for import's case.
-const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports."
+const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports."
 
 // TestChainJennyFaults: a file converter's jenny faults where its own check
 // fails, as on two files at one path, or at paths that differ only by
