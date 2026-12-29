@@ -33,6 +33,7 @@ pub mod outcomes;
 pub mod perturbations;
 pub mod raw;
 pub mod strip;
+pub mod subtree;
 pub mod topology;
 
 /// The environment variable the fixtures' project runs an update with.
@@ -1205,6 +1206,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
         raw::REGISTRATIONS,
         converters::REGISTRATIONS,
         strip::REGISTRATIONS,
+        subtree::REGISTRATIONS,
         perturbations::REGISTRATIONS,
         outcomes::REGISTRATIONS,
         chain::REGISTRATIONS,

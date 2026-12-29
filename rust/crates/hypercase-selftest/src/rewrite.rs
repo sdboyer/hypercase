@@ -709,6 +709,20 @@ pub const RULES: &[Rule] = &[
         fires: 2,
     },
     Rule {
+        scope: "testdata/transcripts/TestHarnessTouchesOnlyItsDirectory.txt",
+        from: "#   b/corpus_test.go\n",
+        to: "#   b/tests/corpus.rs\n",
+        why: PACKAGE_TESTS,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestStaleEntries-",
+        from: "--- PASS: TestCorpus\ntesting: warning: no tests to run\nPASS\n",
+        to: "--- PASS: TestCorpus\nPASS\n",
+        why: "Go's testing warns where -run selects no test below the one that runs; the Rust run's harness has no such warning, and its records are what a self-test compares",
+        fires: 14,
+    },
+    Rule {
         scope: "testdata/transcripts/",
         from: "io/fs.FS",
         to: RAW_VIEW_PATH,
@@ -3046,6 +3060,16 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/ghost/",
         rust: &["script/ghost/"],
         why: "the cases of the input script/ghost",
+    },
+    Selection {
+        go: "-run=^TestCorpus$/^script$/^marker$",
+        rust: &["script/marker/"],
+        why: "the cases of the input script/marker, its perturbation's among them",
+    },
+    Selection {
+        go: "-run=^TestCorpus$/^none$",
+        rust: &["none"],
+        why: "no case or check of the fixture strip has none in its name, so none runs, as no corpus is named none",
     },
     Selection {
         go: "-parallel=2",
