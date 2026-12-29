@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -26,6 +27,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
@@ -484,6 +486,55 @@ func TestViewCorpusDirRefused(t *testing.T) {
 		}
 		write(t, g, files)
 		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase/go/~/registry.json at the working tree can't be read: "+tt.want)
+	}
+}
+
+// TestViewLock: the view of the working tree, and find, which reads it as
+// the view does, read each archive's files in the harness directories
+// under the corpus root's lock, shared, so each waits while an update,
+// which takes it exclusively, writes them: while the test has the lock
+// exclusively, each is still running a second later, and finishes once
+// the test releases it. A view of a commit, whose files no update writes,
+// takes no lock, and finishes while the test has it.
+func TestViewLock(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	write(t, g, module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"}))
+	g.Commit("x")
+	lock := root.LockIn(g.Dir)
+	for _, args := range [][]string{{"view", "--json"}, {"find", "sheet/x"}} {
+		release, err := rootlock.Exclusive(lock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan result, 1)
+		go func() { done <- hypercase(t, g, "", args...) }()
+		select {
+		case r := <-done:
+			release()
+			t.Errorf("hypercase %s ran to its end while the test had the lock exclusively: exit %d\n%s", strings.Join(args, " "), r.code, r.stderr)
+			continue
+		case <-time.After(time.Second):
+		}
+		release()
+		if r := <-done; r.code != 0 {
+			t.Errorf("hypercase %s failed once the test released the lock: exit %d\n%s", strings.Join(args, " "), r.code, r.stderr)
+		}
+	}
+	release, err := rootlock.Exclusive(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	done := make(chan result, 1)
+	go func() { done <- hypercase(t, g, "", "view", "--json", "--rev", "HEAD") }()
+	select {
+	case r := <-done:
+		if r.code != 0 {
+			t.Errorf("hypercase view --rev HEAD failed: exit %d\n%s", r.code, r.stderr)
+		}
+	case <-time.After(time.Minute):
+		t.Errorf("hypercase view --rev HEAD waited a minute for the lock the test has")
 	}
 }
 

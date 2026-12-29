@@ -465,6 +465,12 @@ func namesNone(root introot.RepoDir) string {
 // A located corpus root is the corpus root of one revision.
 type located struct {
 	dir introot.RepoDir // the corpus root, as a directory of the repository
+	// lock is the corpus root's lock on disk, which the loader takes
+	// shared around each archive's read of the harness directories, where
+	// the revision is the working tree and the corpus root has a
+	// testdata/ directory; or "", where it takes none, as at a commit,
+	// whose files no update writes.
+	lock string
 }
 
 // locate locates the corpus root root.
