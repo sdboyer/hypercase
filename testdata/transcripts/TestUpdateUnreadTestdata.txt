@@ -85,7 +85,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the update puts it back
+$ edit testdata/hypercase/go/~/export/prices/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
 # testdata/export/old is a directory that can't be read
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     reading testdata: open $SANDBOX/testdata/export/old: permission denied, so the update wrote nothing.

@@ -85,13 +85,26 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-# louder is dropped from the export type
-# the update, run until a pass changes nothing; that pass:
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check cases can't read its cases: testdata/export/prices.txtar holds perturbation/louder/go, and no corpus type of testdata/export/ in a go registry lists a perturbation named louder
-        Fix what the message names. No check runs, and an update writes no findings.
+$ edit testdata/hypercase/go/~/export/prices/via/Old/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/~/export/prices/via/perturbation/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/~/export/prices/out/Old/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/~/export/prices/out/my test/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/~/export/prices/out/variant/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ go test  # strip-a
+    testdata/hypercase/go/~/export/prices/out/Old/ is left by an update, and no update of the package writes it any longer: the package owns no test Old over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/~/export/prices/out/my test/ is left by an update, and no update of the package writes it any longer: the package owns no test my test over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/~/export/prices/out/variant/ is left by an update, and no update of the package writes it any longer: the package owns no test variant over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/~/export/prices/via/Old/ is left by an update, and no update of the package writes it any longer: the package owns no file converter Old over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/~/export/prices/via/perturbation/ is left by an update, and no update of the package writes it any longer: the package owns no file converter perturbation over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
         import ran
         parse ran on prices
         resolve ran on prices
@@ -112,6 +125,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -119,95 +136,33 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
             --- PASS: TestCorpus/script/plain/variant/more
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
-    the corpus check products can't read its cases: testdata/export/prices.txtar holds perturbation/louder/go, and no corpus type of testdata/export/ in a go registry lists a perturbation named louder
-        Fix what the message names. No check runs, and an update writes no findings.
-    what ran, in order:
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        evaluate's probe ran
-        evaluate ran on prices
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        evaluate's probe ran
-        evaluate ran on prices
-        parse ran on plain
-        resolve ran on plain
-        evaluate's probe ran
-        evaluate ran on plain
-        parse ran on plain
-        resolve ran on plain
-        evaluate's probe ran
-        evaluate ran on plain
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/export
-        --- PASS: TestCorpus/export/prices
-            --- PASS: TestCorpus/export/prices/evaluate
-            --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/variant/doubled
-                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
-                --- PASS: TestCorpus/export/prices/variant/doubled/list
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/plain
-            --- PASS: TestCorpus/script/plain/evaluate
-            --- PASS: TestCorpus/script/plain/list
-            --- PASS: TestCorpus/script/plain/variant/more
-                --- PASS: TestCorpus/script/plain/variant/more/evaluate
-                --- PASS: TestCorpus/script/plain/variant/more/list
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/products
-FAIL
-[exit 1]
-$ go test  # strip-a-plain
-    testdata/export/prices.txtar: no registry claims perturbation/louder/go/in/import/out/evaluate/out/values.txt, perturbation/louder/go/via/import/go/evaluate/out/values.txt, perturbation/louder/go/via/import/go/quote/A1, perturbation/louder/go/via/import/go/quote/B1, perturbation/louder/go/out/evaluate/go/inputs, perturbation/louder/go/out/evaluate/go/outcome, perturbation/louder/go/out/evaluate/go/values.txt, perturbation/louder/go/out/import/go/inputs, perturbation/louder/go/out/import/go/outcome, perturbation/louder/go/out/list/go/files.txt, perturbation/louder/go/out/list/go/inputs, perturbation/louder/go/out/list/go/outcome, perturbation/louder/go/out/parse/go/inputs, perturbation/louder/go/out/parse/go/outcome, perturbation/louder/go/out/resolve/go/inputs and perturbation/louder/go/out/resolve/go/outcome: no corpus type of testdata/export/ in a go registry lists a perturbation named louder.
-        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder/go at the module root. It removes the sections under perturbation/louder/go/ from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
-    the corpus check cases can't read its cases: testdata/export/prices.txtar holds perturbation/louder/go, and no corpus type of testdata/export/ in a go registry lists a perturbation named louder
-        Fix what the message names. No check runs, and an update writes no findings.
-    what ran, in order:
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        parse ran on plain
-        resolve ran on plain
-        parse ran on plain
-        resolve ran on plain
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/export
-        --- PASS: TestCorpus/export/prices
-            --- PASS: TestCorpus/export/prices/import
-            --- PASS: TestCorpus/export/prices/parse
-            --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/variant/doubled
-                --- PASS: TestCorpus/export/prices/variant/doubled/import
-                --- PASS: TestCorpus/export/prices/variant/doubled/parse
-                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/plain
-            --- PASS: TestCorpus/script/plain/parse
-            --- PASS: TestCorpus/script/plain/resolve
-            --- PASS: TestCorpus/script/plain/variant/more
-                --- PASS: TestCorpus/script/plain/variant/more/parse
-                --- PASS: TestCorpus/script/plain/variant/more/resolve
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
-FAIL
-[exit 1]
-$ hypercase strip --root . --perturbation louder/go
-testdata/export/prices.txtar: removed 16 sections
-Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
+$ hypercase strip --test Old/go
+hypercase strip: --test "Old/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
+$ hypercase strip --test my test/go
+hypercase strip: --test "my test/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
+$ hypercase strip --test variant/go
+hypercase strip: --test "variant/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
+$ hypercase strip --test perturbation/go
+hypercase strip: --test "perturbation/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
 # the update, run until a pass changes nothing; that pass:
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
         import ran
         parse ran on prices
         resolve ran on prices
@@ -228,6 +183,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -238,8 +197,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/cases
 PASS
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
         import ran
         parse ran on prices
         resolve ran on prices
@@ -266,6 +230,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -276,8 +243,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ go test  # strip-a-plain
+$ go test  # strip-a
     what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
         import ran
         parse ran on prices
         resolve ran on prices
@@ -298,6 +268,10 @@ $ go test  # strip-a-plain
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -308,8 +282,12 @@ $ go test  # strip-a-plain
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/cases
 PASS
-$ go test ./b  # strip-b-plain
+$ go test ./b  # strip-b
     what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
         parse ran on prices
         resolve ran on prices
         evaluate's probe ran
@@ -334,6 +312,9 @@ $ go test ./b  # strip-b-plain
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

@@ -86,13 +86,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # the committed files of list's known gap record an older behavior
+$ edit testdata/hypercase/go/b/export/prices/out/list/files.txt  # the committed files of list's known gap record an older behavior
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/go/files.txt differs (-committed +got):
+        out/list/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -144,9 +144,11 @@ $ go test ./b  # strip-b
 FAIL
 [exit 1]
 $ hypercase strip
-testdata/export/prices.txtar: removed 45 sections
-testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --root . --test list/go --gaps strips it, and list/go's other marked cases
-testdata/script/plain.txtar: removed 20 sections
+testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked cases
+testdata/hypercase/go/b/: removed 29 files
+testdata/hypercase/go/b/registry.json: left in place, since this run left files in testdata/hypercase/go/b/, so that strip run again reads the registries as this run did.
+testdata/hypercase/go/~/: removed 38 files
+testdata/hypercase/go/~/registry.json: left in place, since this run left files in testdata/hypercase/go/b/, so that strip run again reads the registries as this run did.
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
@@ -194,7 +196,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
         list: Lists the files of the script's input view, with their bytes.
         gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/go/files.txt differs (-committed +got):
+        out/list/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -253,7 +255,7 @@ $ go test ./b  # strip-b
         list: Lists the files of the script's input view, with their bytes.
         gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/go/files.txt differs (-committed +got):
+        out/list/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -305,8 +307,8 @@ $ go test ./b  # strip-b
 FAIL
 [exit 1]
 $ hypercase strip --gaps
-testdata/export/prices.txtar: removed 49 sections
-testdata/script/plain.txtar: removed 20 sections
+testdata/hypercase/go/b/: removed 33 files
+testdata/hypercase/go/~/: removed 38 files
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
