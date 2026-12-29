@@ -30,10 +30,14 @@
 //! whose default of 0 disables the timeout.
 //!
 //! Go's sandbox also holds the helpers that other self-test files define on
-//! it: step 6's `has_sections`, step 7's `edit` with its `drop`, `set` and
-//! `insert`, step 8's `test_paths` and `want_paths`, step 10's `under`
-//! and `move`, step 12's `git`, `commit` and `findings_diff`, and strip's
-//! `strip`, `settle`, `printed_strip`, `link` and `unlink`.
+//! it: catfiles_test.go's `harness_files_of`, `files_of`, `same_files`,
+//! `restore` and `files_text`, step 6's `has_sections`, step 7's `edit`
+//! with its `drop`, `set` and `insert`, and its `restore_merged`,
+//! `same_merged`, `harness_file`, `write_merged` and `remove_archive`,
+//! step 8's `test_paths` and `want_paths`, step 10's `under` and `move`,
+//! step 12's `git`, `commit` and `findings_diff`, strip's `strip`,
+//! `settle`, `printed_strip`, `link` and `unlink`, and subtree_test.go's
+//! `files_under` and `remove_all`.
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -43,9 +47,11 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use hypercase::archive::{self, Archive, Section};
-use hypercase::internal::root::{GIT_ENTRY, REGISTRIES, package_of_harness_dir, parse_package};
-use hypercase::internal::{diff, gittest, osfs, registry};
+use hypercase::archive::{self, Archive, Member, Section};
+use hypercase::internal::root::{
+    GIT_ENTRY, REGISTRIES, REGISTRY_FILE, package_of_harness_dir, parse_package, top_dir,
+};
+use hypercase::internal::{diff, gittest, osfs, registry, subtree};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
 use hypercase::toolchain;
@@ -138,6 +144,38 @@ pub fn rust_registry(dir: &str) -> String {
     let pkg = parse_package(&jenny::fs::clean(&format!("./{dir}")))
         .unwrap_or_else(|e| panic!("{dir}: {e}"));
     registry::path_of(toolchain::LANG.rust, &pkg)
+}
+
+/// The path, from the workspace root, of the findings file of the check
+/// `check` of the Rust package in `dir`, a path from the workspace root, as
+/// [`rust_registry`] takes it: in the checks/ of the package's harness
+/// directory.
+pub fn rust_checks(dir: &str, check: &str) -> String {
+    let pkg = parse_package(&jenny::fs::clean(&format!("./{dir}")))
+        .unwrap_or_else(|e| panic!("{dir}: {e}"));
+    format!(
+        "{}/{}/{check}.txt",
+        registry::dir_of(toolchain::LANG.rust, &pkg),
+        subtree::CHECKS_DIR
+    )
+}
+
+/// A harness directory of the sandbox: its slash path from the sandbox's
+/// top, and its language. Go: sandboxHarness.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SandboxHarness {
+    /// Its slash path from the sandbox's top.
+    pub dir: String,
+    /// Its language.
+    pub lang: String,
+}
+
+/// The corpus and the name of the archive at `rel`, a slash path:
+/// `testdata/<corpus>/<name>.txtar`.
+fn corpus_and_name(rel: &str) -> (&str, &str) {
+    let (dir, file) = rel.rsplit_once('/').unwrap_or(("", rel));
+    let corpus = dir.rsplit_once('/').map_or(dir, |(_, c)| c);
+    (corpus, file.strip_suffix(".txtar").unwrap_or(file))
 }
 
 /// The path of `f`, a file of a Go fixture by its slash path from the
@@ -857,21 +895,383 @@ impl Sandbox {
         }
     }
 
-    /// Rewrites an archive in the sandbox, as a person's edit: `f` changes
-    /// its parsed form. Go: step7_test.go's edit.
+    /// Rewrites an archive in the sandbox, and the files of its directory
+    /// in the harness directories, as a person's edit: `f` changes the
+    /// archive merged with those files, as [`Sandbox::merged_from`] merges
+    /// them. The sections people write go back to the archive, and each
+    /// update-written one to its file, in the harness directory it came
+    /// from, or, for one `f` adds, that of the package whose update writes
+    /// it. Go: step7_test.go's edit.
     pub fn edit(&mut self, rel: &str, why: &str, f: impl FnOnce(&mut Archive)) {
-        let mut a = archive::parse(&self.read(rel));
+        let (mut a, from) = self.merged_from(rel);
+        let before: BTreeMap<String, Vec<u8>> = a
+            .sections
+            .iter()
+            .filter(|sec| from.contains_key(&sec.name))
+            .map(|sec| (sec.name.clone(), sec.data.clone()))
+            .collect();
         f(&mut a);
-        let data = a.format();
-        self.write(rel, &data, why);
+        let (corpus, name) = corpus_and_name(rel);
+        let mut hand = Archive {
+            comment: a.comment.clone(),
+            sections: Vec::new(),
+        };
+        let mut after: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        for sec in a.sections {
+            match archive::parse_member(&sec.name) {
+                Ok(m) if !m.hand_written() => {
+                    after.insert(sec.name, sec.data);
+                }
+                _ => hand.sections.push(sec),
+            }
+        }
+        let file_of = |s: &Sandbox, n: &str| {
+            let m = archive::parse_member(n).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let h = from
+                .get(n)
+                .cloned()
+                .unwrap_or_else(|| s.owner_of(corpus, &m));
+            format!("{}/{corpus}/{name}/{}", h.dir, m.harness_path())
+        };
+        let data = hand.format();
+        if data != self.read(rel) {
+            self.write(rel, &data, why);
+        }
+        for n in before.keys() {
+            if !after.contains_key(n) {
+                let p = file_of(self, n);
+                self.remove(&p, why);
+                self.prune_above(&p);
+            }
+        }
+        for (n, data) in &after {
+            if before.get(n) != Some(data) {
+                let p = file_of(self, n);
+                self.write(&p, data, why);
+            }
+        }
     }
 
-    /// Checks an archive holds each section, with its bytes, and lacks each
-    /// section whose name starts with one in `lacking`, but a case's
+    /// Removes each directory above the file `p`, a slash path from the
+    /// sandbox's top, that is empty, up to its harness directory, as an
+    /// update prunes them.
+    fn prune_above(&self, p: &str) {
+        let mut d = jenny::fs::dir(p);
+        while d.matches('/').count() > 3 {
+            if std::fs::remove_dir(self.path(&d)).is_err() {
+                break;
+            }
+            d = jenny::fs::dir(&d);
+        }
+    }
+
+    /// Puts an archive and the files of its directory in the harness
+    /// directories back to what was, an archive merged with them as
+    /// [`Sandbox::merged`] returns it, as a person's edit. Go:
+    /// step7_test.go's restoreMerged.
+    pub fn restore_merged(&mut self, rel: &str, was: &Archive, why: &str) {
+        self.edit(rel, why, |a| {
+            a.comment = was.comment.clone();
+            a.sections = was.sections.clone();
+        });
+    }
+
+    /// Checks an archive merged with the files of its directory in the
+    /// harness directories is what it was. Go: step7_test.go's sameMerged.
+    pub fn same_merged(&mut self, rel: &str, before: &Archive) {
+        let (got, want) = (self.merged(rel).format(), before.format());
+        if got != want {
+            self.error(format!(
+                "{rel}, with the files of its harness directories, changed (-before +after):\n{}",
+                diff::lines(&want, &got)
+            ));
+        }
+    }
+
+    /// The slash path, from the sandbox's top, of the file of `name`, an
+    /// update-written section of the archive at `rel`, in the harness
+    /// directory of the package whose update writes it, as
+    /// [`Sandbox::owner_of`] finds it. Go: step7_test.go's harnessFile.
+    pub fn harness_file(&self, rel: &str, name: &str) -> String {
+        let m = archive::parse_member(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let (corpus, base) = corpus_and_name(rel);
+        format!(
+            "{}/{corpus}/{base}/{}",
+            self.owner_of(corpus, &m).dir,
+            m.harness_path()
+        )
+    }
+
+    /// Writes an archive that `data` gives merged with the files of its
+    /// directory in the harness directories, as a person's edit: the
+    /// sections people write to the archive at `rel`, and each
+    /// update-written one to its file, in the harness directory of the
+    /// package whose update writes it, as [`Sandbox::harness_file`] finds
+    /// it. Go: step7_test.go's writeMerged.
+    pub fn write_merged(&mut self, rel: &str, data: &[u8], why: &str) {
+        let a = archive::parse(data);
+        let mut hand = Archive {
+            comment: a.comment.clone(),
+            sections: Vec::new(),
+        };
+        let mut written = Vec::new();
+        for sec in a.sections {
+            match archive::parse_member(&sec.name) {
+                Ok(m) if !m.hand_written() => written.push(sec),
+                _ => hand.sections.push(sec),
+            }
+        }
+        self.write(rel, &hand.format(), why);
+        for sec in written {
+            let p = self.harness_file(rel, &sec.name);
+            self.write(&p, &sec.data, why);
+        }
+    }
+
+    /// Removes an archive in the sandbox, and its directory in every
+    /// harness directory, as a person's edit that deletes an input and the
+    /// files updates wrote for it. Go: step7_test.go's removeArchive.
+    pub fn remove_archive(&mut self, rel: &str, why: &str) {
+        self.remove(rel, why);
+        let (corpus, name) = corpus_and_name(rel);
+        for h in self.harness_dirs() {
+            let dir = format!("{}/{corpus}/{name}", h.dir);
+            if self.exists(&dir) {
+                self.remove_all(&dir, why);
+            }
+        }
+    }
+
+    /// Removes a directory in the sandbox, as a person does, and notes it.
+    /// Go: subtree_test.go's removeAll.
+    pub fn remove_all(&mut self, rel: &str, why: &str) {
+        std::fs::remove_dir_all(self.path(rel)).unwrap_or_else(|e| panic!("removing {rel}: {e}"));
+        self.steps.push(Step::Remove {
+            path: format!("-r {rel}"),
+            why: why.to_owned(),
+        });
+    }
+
+    /// The harness directories of the sandbox, in order. Go: harnessDirs.
+    pub fn harness_dirs(&self) -> Vec<SandboxHarness> {
+        let mut hs = Vec::new();
+        let Ok(langs) = std::fs::read_dir(self.path(REGISTRIES)) else {
+            return hs;
+        };
+        let mut langs: Vec<String> = langs
+            .map(|e| {
+                e.expect("a directory entry")
+                    .file_name()
+                    .into_string()
+                    .expect("a UTF-8 name")
+            })
+            .collect();
+        langs.sort();
+        for l in langs {
+            let Ok(entries) = std::fs::read_dir(self.path(&format!("{REGISTRIES}/{l}"))) else {
+                continue;
+            };
+            let mut names: Vec<String> = entries
+                .map(|e| e.expect("a directory entry"))
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .map(|e| e.file_name().into_string().expect("a UTF-8 name"))
+                .collect();
+            names.sort();
+            for n in names {
+                hs.push(SandboxHarness {
+                    dir: format!("{REGISTRIES}/{l}/{n}"),
+                    lang: l.clone(),
+                });
+            }
+        }
+        hs
+    }
+
+    /// The archive at `rel` merged with the files of its directory in
+    /// every harness directory of the sandbox, under the names an archive's
+    /// grammar gives them, as a run reads its input, and the harness
+    /// directory each update-written section's file is in. Go: mergedFrom.
+    pub fn merged_from(&self, rel: &str) -> (Archive, BTreeMap<String, SandboxHarness>) {
+        let a = archive::parse(&self.read(rel));
+        let (corpus, name) = corpus_and_name(rel);
+        let fsys = osfs::dir_fs(self.dir.to_str().expect("a UTF-8 sandbox"));
+        let mut from = BTreeMap::new();
+        let mut files = Vec::new();
+        for h in self.harness_dirs() {
+            let f = subtree::read(&fsys, &h.dir, &h.lang, corpus, name)
+                .unwrap_or_else(|e| panic!("{e}"));
+            for sec in &f.sections {
+                from.insert(sec.name.clone(), h.clone());
+            }
+            files.push(f.sections);
+        }
+        let m = subtree::merge(&a, &files).unwrap_or_else(|e| panic!("merging {rel}: {e}"));
+        (m, from)
+    }
+
+    /// The archive at `rel` merged with the files of its directory in
+    /// every harness directory of the sandbox, as [`Sandbox::merged_from`]
+    /// gives it. Go: merged.
+    pub fn merged(&self, rel: &str) -> Archive {
+        self.merged_from(rel).0
+    }
+
+    /// The harness directory of the sandbox whose registry says its
+    /// package's update writes the file of `m`, an update-written section
+    /// of an archive of the corpus, or the root package's of `m`'s
+    /// language where none does. Go: ownerOf.
+    pub fn owner_of(&self, corpus: &str, m: &Member) -> SandboxHarness {
+        let by_test = m.top() == archive::OUT || m.top() == archive::VIA;
+        let l = if by_test {
+            m.test().lang()
+        } else {
+            m.input().lang()
+        };
+        for h in self.harness_dirs() {
+            if h.lang != l {
+                continue;
+            }
+            let Ok(data) = std::fs::read(self.path(&format!("{}/{REGISTRY_FILE}", h.dir))) else {
+                continue;
+            };
+            let Ok(g) = registry::parse(&data) else {
+                continue;
+            };
+            let owns = if by_test {
+                g.suites.iter().any(|su| su.name == m.test().name())
+                    || g.converters
+                        .iter()
+                        .any(|c| c.owned && c.name == m.test().name())
+            } else {
+                g.types.iter().any(|ty| {
+                    ty.dir == corpus
+                        && ty
+                            .perturbations
+                            .iter()
+                            .any(|tr| tr.owned && tr.name == m.input().name())
+                })
+            };
+            if owns {
+                return h;
+            }
+        }
+        SandboxHarness {
+            dir: registry::dir_of(l, &top_dir()),
+            lang: l.to_owned(),
+        }
+    }
+
+    /// Records in the transcript the archive at `rel`, then each file of
+    /// its directory in each harness directory of the sandbox, in path
+    /// order: the archive's hand-written sections, and what the updates
+    /// wrote for its cases. Go: catInput.
+    pub fn cat_input(&mut self, rel: &str) {
+        self.cat(rel);
+        for p in self.harness_files_of(rel) {
+            self.cat(&p);
+        }
+    }
+
+    /// The files of an archive's directory in every harness directory of
+    /// the sandbox, by path from the sandbox's top, in order. Go:
+    /// catfiles_test.go's harnessFilesOf.
+    pub fn harness_files_of(&self, rel: &str) -> Vec<String> {
+        let (corpus, name) = corpus_and_name(rel);
+        self.harness_dirs()
+            .into_iter()
+            .flat_map(|h| self.files_under(&format!("{}/{corpus}/{name}", h.dir)))
+            .collect()
+    }
+
+    /// An archive and the files of its directory in every harness
+    /// directory of the sandbox, by path from the sandbox's top. Go:
+    /// catfiles_test.go's filesOf.
+    pub fn files_of(&self, rel: &str) -> BTreeMap<String, Vec<u8>> {
+        let mut files = BTreeMap::from([(rel.to_owned(), self.read(rel))]);
+        for p in self.harness_files_of(rel) {
+            let data = self.read(&p);
+            files.insert(p, data);
+        }
+        files
+    }
+
+    /// Checks an archive and the files of its directory in the harness
+    /// directories are those [`Sandbox::files_of`] gave before, byte for
+    /// byte, with none added and none gone. Go: catfiles_test.go's
+    /// sameFiles.
+    pub fn same_files(&mut self, rel: &str, before: &BTreeMap<String, Vec<u8>>) {
+        let after = self.files_of(rel);
+        for (p, data) in before {
+            match after.get(p) {
+                None => self.error(format!("{p} is gone")),
+                Some(got) if got != data => {
+                    self.error(format!("{p} changed:\n{}", String::from_utf8_lossy(got)))
+                }
+                Some(_) => {}
+            }
+        }
+        for p in after.keys() {
+            if !before.contains_key(p) {
+                self.error(format!("{p} was written"));
+            }
+        }
+    }
+
+    /// Writes an archive and the files of its directory in the harness
+    /// directories back to those [`Sandbox::files_of`] gave before, as a
+    /// person's edit, and removes each file of its directory that was
+    /// written since, then notes it. Go: catfiles_test.go's restore.
+    pub fn restore(&mut self, rel: &str, before: &BTreeMap<String, Vec<u8>>, why: &str) {
+        for p in self.harness_files_of(rel) {
+            if !before.contains_key(&p) {
+                std::fs::remove_file(self.path(&p)).unwrap_or_else(|e| panic!("removing {p}: {e}"));
+                // The directories it empties go too, up to its harness
+                // directory, as an update prunes them.
+                self.prune_above(&p);
+            }
+        }
+        for (p, data) in before {
+            self.put(".", p, data);
+        }
+        self.steps.push(Step::Edit {
+            path: format!("{rel} and its files"),
+            why: why.to_owned(),
+        });
+    }
+
+    /// An archive and the files of its directory in the harness
+    /// directories as one text to diff: each file under a line that names
+    /// it by its path from the sandbox's top. Go: catfiles_test.go's
+    /// filesText.
+    pub fn files_text(&self, rel: &str) -> Vec<u8> {
+        let mut b = Vec::new();
+        for (p, data) in self.files_of(rel) {
+            b.extend_from_slice(format!("=== {p}\n").as_bytes());
+            b.extend_from_slice(&data);
+        }
+        b
+    }
+
+    /// The sandbox's files below a directory, by slash path from the
+    /// sandbox, sorted. Go: subtree_test.go's filesUnder.
+    pub fn files_under(&self, dir: &str) -> Vec<String> {
+        let p = self.path(dir);
+        if !p.is_dir() {
+            return Vec::new();
+        }
+        let mut files = Vec::new();
+        walk(&p, dir, &mut files);
+        files
+    }
+
+    /// Checks an archive, merged with the files of its directory in the
+    /// harness directories, has each section, with its bytes, and lacks
+    /// each section whose name starts with one in `lacking`, but a case's
     /// outcome, which every case has, and the sections `want` names. Go:
     /// step6_test.go's hasSections.
     pub fn has_sections(&mut self, rel: &str, want: &[(&str, &str)], lacking: &[&str]) {
-        let data = self.read(rel);
+        let a = self.merged(rel);
+        let data = a.format();
         let text = String::from_utf8_lossy(&data).into_owned();
         for (name, body) in want {
             if !text.contains(&format!("-- {name} --\n{body}")) {
@@ -881,7 +1281,6 @@ impl Sandbox {
             }
         }
         for name in lacking {
-            let a = archive::parse(&data);
             if a.sections.iter().any(|sec| {
                 sec.name.starts_with(name)
                     && !is_outcome(&sec.name)
@@ -1096,10 +1495,11 @@ impl Sandbox {
         }
     }
 
-    /// The names of an archive's sections that start with `prefix`. Go:
+    /// The names of an archive's sections, merged with the files of its
+    /// directory in the harness directories, that start with `prefix`. Go:
     /// step10_test.go's under.
     pub fn under(&self, rel: &str, prefix: &str) -> Vec<String> {
-        archive::parse(&self.read(rel))
+        self.merged(rel)
             .sections
             .into_iter()
             .filter(|sec| sec.name.starts_with(prefix))
