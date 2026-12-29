@@ -780,6 +780,27 @@ func TestUpdateLinkInnerRoot(t *testing.T) {
 	s.done()
 }
 
+// TestReadLinkedHarnessDirs: ./b's normal run runs no root-package check,
+// which reports any symbolic link under testdata/. So its reads of its
+// harness directory refuse one: a link in place of prices's directory
+// there, of its corpus's directory, or of the harness directory itself
+// fails the run, naming the link, though what it links to is a copy of
+// what it replaces. With the link replaced, the run passes.
+func TestReadLinkedHarnessDirs(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	for _, rel := range []string{"testdata/hypercase/go/b/export/prices", "testdata/hypercase/go/b/export", "testdata/hypercase/go/b"} {
+		before := s.snapshot()
+		s.link(rel, "")
+		s.fails(s.run("b", "strip-b", false), "reading the files of "+prices+": "+rel+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
+		s.unlink(rel)
+		s.unchanged(before)
+	}
+	s.passes(s.run("b", "strip-b", false))
+	s.done()
+}
+
 // TestUpdateUnreadTestdata: when the walk for symbolic links can't read a
 // directory under the corpus root's testdata/, the update can't tell
 // whether a link is there, and writes nothing, as for a link.
