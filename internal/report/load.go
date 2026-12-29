@@ -115,14 +115,6 @@ func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
 	return c, true
 }
 
-// listed reports whether the registries list, over the corpus, the
-// perturbation that makes the variant in. A package of the variant's
-// language owns each they list.
-func (s *snapshot) listed(corpus string, in archive.InputID) bool {
-	_, ok := s.perturbations[corpus][in]
-	return ok
-}
-
 // An inputKey names an input: its corpus, its archive, and the input
 // within the archive.
 type inputKey struct {

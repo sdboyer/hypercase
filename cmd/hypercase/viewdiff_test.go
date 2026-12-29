@@ -25,7 +25,7 @@ func TestViewRanks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			c := revisions(t, g, module(tt.a), module(tt.b))
+			c := revisions(t, g, rankModule(tt.a), rankModule(tt.b))
 			r, err := report.Build(report.Options{Dir: g.Dir, Env: gittest.Env(), A: c[0], B: c[1]})
 			if err != nil {
 				t.Fatal(err)

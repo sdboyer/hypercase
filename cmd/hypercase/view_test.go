@@ -524,9 +524,9 @@ var (
 func goNode(t registry.TypeName) string { return "go:" + t.Path }
 
 // oddModule makes a repository whose corpus holds what the registries don't
-// account for, and what the model must hold as it is: a test no registry
-// claims; a gap naming a test none has; a section no input or case has; a
-// section that isn't UTF-8; text that would end a script element, or open
+// account for, and what the model must show as it is: a case's files of a
+// test no registry declares, in a harness directory; a gap naming a test
+// none has; a section no input or case has; a section that isn't UTF-8; text that would end a script element, or open
 // an HTML comment, if it weren't escaped; cases whose outcomes contradict
 // what their cases state, both ways, and one a gap marks; an inputs file's
 // range past its section's end; a case with no outcome file, and one its
@@ -548,7 +548,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 	}
 	reg.Converters = []registry.Converter{converter("parse", oddSheet, oddA), converter("ab", oddA, oddB, "parse"), converter("ba", oddB, oddA, "ab", "parse")}
 	files := module(map[string]string{
-		"ghost":      "An input with a test nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
+		"ghost":      "An input with a test nobody declares.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
 		"gaps":       "An input whose gap names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere/go Waits on sheets#9.\n-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\nskipped no formulas\n",
 		"html":       "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- nowhere/x --\n</style><!--\n-- out/calc/go/outcome --\npassed\n",
 		"binary":     "An input that isn't UTF-8.\n-- in/sheet/A1 --\n\xff\xfe\n-- out/calc/go/outcome --\npassed\n",
@@ -570,7 +570,8 @@ func oddModule(t *testing.T) *gittest.Repo {
 // archives hold, as they hold it. On the cycle of converters, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
 // fails a case whose test's verdict says failed, but where a gap
-// marks it, under a test no registry declares as under any other.
+// marks it. A file of a test no registry declares is one no update writes,
+// so the view leaves it out, and the test has no case.
 // A section that isn't UTF-8 is its bytes' base64, and those the loader
 // leaves out are dropped: one it can't place, a case's with no outcome
 // file, and the inputs file of a case that didn't run. A range past its section's end says why it
@@ -596,7 +597,7 @@ func TestViewOdd(t *testing.T) {
 			}
 		}
 	}
-	if want := map[string]bool{fmt.Sprintf("sheet/ghost %s", goTest("ghost")): true, fmt.Sprintf("sheet/loop-taken %s", goTest("calc")): true, fmt.Sprintf("sheet/refused %s", goTest("calc")): true}; !reflect.DeepEqual(fails, want) {
+	if want := map[string]bool{fmt.Sprintf("sheet/loop-taken %s", goTest("calc")): true, fmt.Sprintf("sheet/refused %s", goTest("calc")): true}; !reflect.DeepEqual(fails, want) {
 		t.Errorf("the cases the run fails are %v, want %v", fails, want)
 	}
 	for _, a := range m.Archives {
@@ -640,6 +641,7 @@ func TestViewOdd(t *testing.T) {
 		t.Errorf("the bad ranges are %q, want %q", bad, want)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
+		"testdata/hypercase/go/~/sheet/ghost/out/ghost/outcome: no update writes the file, by what the registries say, so the view leaves it out.",
 		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
 		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
