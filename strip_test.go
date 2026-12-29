@@ -144,11 +144,14 @@ var staleFiles = map[string]string{
 
 // leftFiles are files stale leaves that no update deletes, and what the
 // normal run of the package whose harness directory has each says of it:
-// an output list no longer produces, and two files the layout of a
-// harness directory has no place for.
+// an output list no longer produces, and three files the layout of a
+// harness directory has no place for, one of them a .DS_Store, which a
+// file manager leaves in a directory it shows. A harness directory skips
+// no name that starts with a dot, since a case's output may have one.
 var leftFiles = map[string]struct{ data, says string }{
 	"testdata/hypercase/go/b/export/prices/out/list/old.txt": {"stale\n", "out/list/old.txt is an output the run no longer produces"},
 	"testdata/hypercase/go/b/export/prices/notes.txt":        {"Notes on prices.\n", "testdata/hypercase/go/b/export/prices/notes.txt is a file a harness directory has no place for"},
+	"testdata/hypercase/go/~/export/prices/.DS_Store":        {"Bud1\n", "testdata/hypercase/go/~/export/prices/.DS_Store is a file a harness directory has no place for"},
 	"testdata/hypercase/go/~/notes.txt":                      {"Notes.\n", "testdata/hypercase/go/~/notes.txt is a file a harness directory has no place for"},
 }
 
@@ -368,6 +371,41 @@ func TestStripDisagree(t *testing.T) {
 		s.passes(r)
 	}
 	s.hasSections(prices, map[string]string{"gaps": viaGaps, "out/parse/go/outcome": "failed\n"}, "via/parse/go/")
+	s.passes(s.normal("strip-a"))
+	s.passes(s.run("b", "strip-b", false))
+	s.done()
+}
+
+// TestUpdateDisagreeingRegistries: the root package's registry gives the
+// flaw circular another description than ./b's, so the registries
+// disagree, and ./b's run finds no package that owns import, the file
+// converter the root package owns, and reads its own harness directory
+// alone. Its update passes, and says the disagreement, which another
+// package's update may yet end. It runs import itself, as every update
+// does, and writes no file of import's in its own directory, nor any
+// other: it changes nothing. It skips the corpus check.
+// The normal run fails on the disagreement, and once the root package's
+// update writes its registry, both normal runs pass.
+func TestUpdateDisagreeingRegistries(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	const reg = "testdata/hypercase/go/~/registry.json"
+	settled := s.read(reg)
+	const was = "Some cell's formula refers back to itself, directly or through other cells."
+	changed := bytes.Replace(settled, []byte(`"description": "`+was+`"`), []byte(`"description": "A formula refers back to itself."`), 1)
+	if bytes.Equal(changed, settled) {
+		t.Fatalf("%s has no description of circular to change", reg)
+	}
+	s.write(reg, changed, "the root package's registry, with another description of circular")
+	before := s.snapshot()
+	r := s.run("b", "strip-b", true)
+	s.passes(r)
+	s.contains(r, "The update fails on none of the disagreements of the registries of the module-root corpus:\n      the flaw circular has two different entries:\n        . in go: \"A formula refers back to itself.\"\n        ./b in go: \""+was+"\"", "import ran", "--- SKIP: TestCorpus/checks/products")
+	s.unchanged(before)
+	s.fails(s.run("b", "strip-b", false), "the flaw circular has two different entries")
+	s.passes(s.update("strip-a"))
+	s.same(reg, settled)
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
 	s.done()
@@ -777,6 +815,27 @@ func TestUpdateLinkInnerRoot(t *testing.T) {
 	s.passes(s.run(inner.pkg, inner.registration, false))
 	s.unlink("testdata/inner/README.txt")
 	s.unchanged(before)
+	s.done()
+}
+
+// TestReadLinkedHarnessDirs: ./b's normal run runs no root-package check,
+// which reports any symbolic link under testdata/. So its reads of its
+// harness directory refuse one: a link in place of prices's directory
+// there, of its corpus's directory, or of the harness directory itself
+// fails the run, naming the link, though what it links to is a copy of
+// what it replaces. With the link replaced, the run passes.
+func TestReadLinkedHarnessDirs(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	for _, rel := range []string{"testdata/hypercase/go/b/export/prices", "testdata/hypercase/go/b/export", "testdata/hypercase/go/b"} {
+		before := s.snapshot()
+		s.link(rel, "")
+		s.fails(s.run("b", "strip-b", false), "reading the files of "+prices+": "+rel+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
+		s.unlink(rel)
+		s.unchanged(before)
+	}
+	s.passes(s.run("b", "strip-b", false))
 	s.done()
 }
 

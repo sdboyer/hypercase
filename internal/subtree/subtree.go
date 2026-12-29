@@ -64,12 +64,23 @@ func (e *LinkError) Error() string {
 // Read returns the files the harness directory dir, a slash path in fsys,
 // of the language lang, has for the archive of the given name in the
 // corpus: those under <corpus>/<archive>/. An archive's directory that
-// isn't there has no files. A symbolic link anywhere under it is a
+// isn't there has no files. A symbolic link anywhere under it, or in place
+// of it, of the corpus's directory or of the harness directory, is a
 // *LinkError, and a declined file that isn't UTF-8, which a reason is not,
 // is unknown.
 func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 	top := path.Join(dir, ArchiveDir(corpus, name))
 	f := &Files{}
+	for _, p := range []string{dir, path.Join(dir, corpus), top} {
+		switch fi, err := fs.Lstat(fsys, p); {
+		case errors.Is(err, fs.ErrNotExist):
+			return f, nil
+		case err != nil:
+			return nil, err
+		case fi.Mode()&fs.ModeSymlink != 0:
+			return nil, &LinkError{Path: p}
+		}
+	}
 	err := fs.WalkDir(fsys, top, func(p string, d fs.DirEntry, err error) error {
 		switch {
 		case errors.Is(err, fs.ErrNotExist) && p == top:

@@ -32,12 +32,13 @@ import (
 // writes, and a listing would name files they have since deleted. forget
 // forgets what it kept, once the run writes in its own directory.
 type harnessFS struct {
-	fsys  fs.FS
-	dir   string // the run's own harness directory, a slash path
-	mu    sync.Mutex
-	stats map[string]read[fs.FileInfo]
-	dirs  map[string]read[[]fs.DirEntry]
-	files map[string]read[[]byte]
+	fsys   fs.FS
+	dir    string // the run's own harness directory, a slash path
+	mu     sync.Mutex
+	stats  map[string]read[fs.FileInfo]
+	lstats map[string]read[fs.FileInfo]
+	dirs   map[string]read[[]fs.DirEntry]
+	files  map[string]read[[]byte]
 }
 
 // A read is what reading one name gave: a value, or an error, which a
@@ -49,7 +50,7 @@ type read[T any] struct {
 }
 
 func newHarnessFS(fsys fs.FS, dir string) *harnessFS {
-	return &harnessFS{fsys: fsys, dir: dir, stats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
+	return &harnessFS{fsys: fsys, dir: dir, stats: map[string]read[fs.FileInfo]{}, lstats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
 }
 
 // kept returns what reading name gave. For a name in h's directory, it
@@ -76,6 +77,14 @@ func (h *harnessFS) Stat(name string) (fs.FileInfo, error) {
 	return kept(h, h.stats, name, func() (fs.FileInfo, error) { return fs.Stat(h.fsys, name) })
 }
 
+// Lstat and ReadLink make h an fs.ReadLinkFS, so fs.Lstat finds a link
+// where Stat would follow it.
+func (h *harnessFS) Lstat(name string) (fs.FileInfo, error) {
+	return kept(h, h.lstats, name, func() (fs.FileInfo, error) { return fs.Lstat(h.fsys, name) })
+}
+
+func (h *harnessFS) ReadLink(name string) (string, error) { return fs.ReadLink(h.fsys, name) }
+
 func (h *harnessFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	es, err := kept(h, h.dirs, name, func() ([]fs.DirEntry, error) { return fs.ReadDir(h.fsys, name) })
 	return slices.Clone(es), err
@@ -91,6 +100,7 @@ func (h *harnessFS) forget() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	clear(h.stats)
+	clear(h.lstats)
 	clear(h.dirs)
 	clear(h.files)
 }

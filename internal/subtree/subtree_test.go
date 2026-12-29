@@ -82,6 +82,26 @@ func TestReadLink(t *testing.T) {
 	}
 }
 
+// TestReadLinkAbove: a symbolic link in place of the archive's directory,
+// the corpus's directory or the harness directory fails the read, naming
+// it, though what it leads to is a directory of files.
+func TestReadLinkAbove(t *testing.T) {
+	const dir = "testdata/hypercase/go/~"
+	for _, link := range []string{dir + "/sheet/twice", dir + "/sheet", dir} {
+		fsys := fstest.MapFS{
+			"elsewhere/out/evaluate/table.txt":             {Data: []byte("x\n")},
+			"elsewhere/twice/out/evaluate/table.txt":       {Data: []byte("x\n")},
+			"elsewhere/sheet/twice/out/evaluate/table.txt": {Data: []byte("x\n")},
+		}
+		fsys[link] = &fstest.MapFile{Data: []byte(strings.Repeat("../", strings.Count(link, "/")) + "elsewhere"), Mode: os.ModeSymlink}
+		_, err := Read(fsys, dir, "go", "sheet", "twice")
+		var le *LinkError
+		if !errors.As(err, &le) || le.Path != link {
+			t.Errorf("with %s a link, Read gives %v, want a *LinkError naming it", link, err)
+		}
+	}
+}
+
 // TestMerge: the archive's sections and the harness directories' files
 // merge into one archive with each section in its place, and a member two
 // of them have is a *DuplicateError.

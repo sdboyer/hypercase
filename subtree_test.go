@@ -726,6 +726,54 @@ func TestHarnessLock(t *testing.T) {
 	s.done()
 }
 
+// TestHarnessLockReadOnly: a run that reads another package's harness
+// directory makes the corpus root's lock where it is missing, to take it
+// shared. A checkout has no lock, since git ignores it, so where testdata/
+// can't be written, b's normal run, which reads the root package's files
+// of import, fails, saying it can't take the lock, and changes nothing.
+// Once a run has made the lock, it is there whether testdata/ can be
+// written or not, and b's normal run takes it and passes.
+func TestHarnessLockReadOnly(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	lock := "testdata/" + archive.LockFile
+	if s.exists(lock) {
+		s.remove(lock, "the lock, which a checkout has not, since git ignores it")
+	}
+	testdata := s.path("testdata")
+	writable := func(ok bool) {
+		t.Helper()
+		mode, says := os.FileMode(0o555), "testdata/ can't be written"
+		if ok {
+			mode, says = 0o755, "testdata/ can be written"
+		}
+		if err := os.Chmod(testdata, mode); err != nil {
+			t.Fatal(err)
+		}
+		s.note(says)
+	}
+	t.Cleanup(func() { os.Chmod(testdata, 0o755) })
+	writable(false)
+	if f, err := os.CreateTemp(testdata, "probe"); err == nil {
+		f.Close()
+		os.Remove(f.Name())
+		t.Skip("a directory with no write permission can still be written here")
+	}
+	before := s.snapshot()
+	s.fails(s.run("b", "strip-b", false), "taking the lock of the module-root corpus: ", "permission denied")
+	s.unchanged(before)
+	writable(true)
+	s.passes(s.run("b", "strip-b", false))
+	if !s.exists(lock) {
+		t.Errorf("b's normal run made no lock at %s", lock)
+	}
+	writable(false)
+	s.passes(s.run("b", "strip-b", false))
+	writable(true)
+	s.done()
+}
+
 // plain is the fixture strip's script archive.
 const plain = "testdata/script/plain.txtar"
 

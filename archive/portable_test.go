@@ -36,6 +36,16 @@ func TestUnportable(t *testing.T) {
 		{[]string{"out/a/sub", "out/a/SUB/y"}, []string{"out/a/SUB: it differs from out/a/sub only in case, and a disk that ignores case keeps the two as one"}},
 		{[]string{"out/a/É", "out/a/é"}, []string{"out/a/é: it differs from out/a/É only in case, and a disk that ignores case keeps the two as one"}},
 		{[]string{"out/a/x", "out/b/X"}, nil},
+		// é composed and as e with a combining accent differ only in their
+		// Unicode normal form, and a Go module refuses the accent, which is
+		// no letter.
+		{[]string{"out/a/\u00e9", "out/a/e\u0301"}, []string{"out/a/e\u0301: a Go module can't have a file of that name: it has the character '\u0301'"}},
+		// Names Unportable passes, though a disk may not keep them as they
+		// are: one that ends in a space, and two that differ only in their
+		// Unicode normal form, the Hangul syllable 한 composed and as its
+		// three letters. Whether it refuses them is open in hypercase#248.
+		{[]string{"out/a/x "}, nil},
+		{[]string{"out/a/\ud55c", "out/a/\u1112\u1161\u11ab"}, nil},
 	} {
 		var got []string
 		for _, p := range archive.Unportable(tt.names) {
