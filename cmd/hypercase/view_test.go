@@ -279,19 +279,19 @@ func TestViewBase(t *testing.T) {
 	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
-	const compares = ", and doesn't compare its case's product."
+	const compares = ", and doesn't compare its case's product. "
 	said := func(m *view.Model) bool {
-		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
+		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.Contains(p.Msg, compares) })
 	}
 	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
-		t.Errorf("without --base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
+		t.Errorf("without --base, the model has changes %+v, or a problem says %q: %q", m.Changes, compares, m.Problems)
 	}
 	m := model(t, g, "step11", "--base", "HEAD")
 	if m.Changes == nil {
 		t.Fatal("with --base, the model holds no changes")
 	}
 	if !said(m) {
-		t.Errorf("with --base, no problem ends %q: %q", compares, m.Problems)
+		t.Errorf("with --base, no problem says %q: %q", compares, m.Problems)
 	}
 	if want := (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
@@ -366,11 +366,11 @@ func TestViewOutputUnderVia(t *testing.T) {
 	}
 	write(t, g, map[string]string{fresh: arc("a")})
 	g.Commit("fresh")
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
+	a1 := harnessFile(t, g, prices, "via/import/go/sheet/A1")
+	if data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(a1))); err != nil || string(data) != "4\n" {
+		t.Fatalf("prices × import's product has no A1 of 4: %q, %v", data, err)
 	}
-	write(t, g, map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/go/sheet/A1 --\n4\n", "-- via/import/go/sheet/A1 --\n5\n", 1)})
+	write(t, g, map[string]string{fresh: arc("b"), a1: "5\n"})
 	m := model(t, g, "step11", "--base", "HEAD")
 	sections := func(archive, test, c string) map[string]string {
 		got := map[string]string{}
@@ -388,7 +388,7 @@ func TestViewOutputUnderVia(t *testing.T) {
 	if got, want := sections(fresh, goTest("calc"), "sheet/fresh"), map[string]string{"via/notes.txt": "out/calc/go/via/notes.txt", "via/calc/x": "out/calc/go/via/calc/x"}; !maps.Equal(got, want) {
 		t.Errorf("fresh × calc's changed files, by path, have sections %v, want %v", got, want)
 	}
-	if got, want := sections(prices, goTest("import"), "csv/prices"), map[string]string{"via/import/go/sheet/A1": "via/import/go/sheet/A1"}; !maps.Equal(got, want) {
+	if got, want := sections(prices, goTest("import"), "csv/prices"), map[string]string{"via/import/sheet/A1": "via/import/go/sheet/A1"}; !maps.Equal(got, want) {
 		t.Errorf("prices × import's changed files, by path, have sections %v, want %v", got, want)
 	}
 }
@@ -524,9 +524,9 @@ var (
 func goNode(t registry.TypeName) string { return "go:" + t.Path }
 
 // oddModule makes a repository whose corpus holds what the registries don't
-// account for, and what the model must hold as it is: a test no registry
-// claims; a gap naming a test none has; a section no input or case has; a
-// section that isn't UTF-8; text that would end a script element, or open
+// account for, and what the model must show as it is: a case's files of a
+// test no registry declares, in a harness directory; a gap naming a test
+// none has; a section no input or case has; a section that isn't UTF-8; text that would end a script element, or open
 // an HTML comment, if it weren't escaped; cases whose outcomes contradict
 // what their cases state, both ways, and one a gap marks; an inputs file's
 // range past its section's end; a case with no outcome file, and one its
@@ -548,7 +548,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 	}
 	reg.Converters = []registry.Converter{converter("parse", oddSheet, oddA), converter("ab", oddA, oddB, "parse"), converter("ba", oddB, oddA, "ab", "parse")}
 	files := module(map[string]string{
-		"ghost":      "An input with a test nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
+		"ghost":      "An input with a test nobody declares.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
 		"gaps":       "An input whose gap names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere/go Waits on sheets#9.\n-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\nskipped no formulas\n",
 		"html":       "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- nowhere/x --\n</style><!--\n-- out/calc/go/outcome --\npassed\n",
 		"binary":     "An input that isn't UTF-8.\n-- in/sheet/A1 --\n\xff\xfe\n-- out/calc/go/outcome --\npassed\n",
@@ -570,7 +570,8 @@ func oddModule(t *testing.T) *gittest.Repo {
 // archives hold, as they hold it. On the cycle of converters, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
 // fails a case whose test's verdict says failed, but where a gap
-// marks it, under a test no registry declares as under any other.
+// marks it. A file of a test no registry declares is one no update writes,
+// so the view leaves it out, and the test has no case.
 // A section that isn't UTF-8 is its bytes' base64, and those the loader
 // leaves out are dropped: one it can't place, a case's with no outcome
 // file, and the inputs file of a case that didn't run. A range past its section's end says why it
@@ -596,7 +597,7 @@ func TestViewOdd(t *testing.T) {
 			}
 		}
 	}
-	if want := map[string]bool{fmt.Sprintf("sheet/ghost %s", goTest("ghost")): true, fmt.Sprintf("sheet/loop-taken %s", goTest("calc")): true, fmt.Sprintf("sheet/refused %s", goTest("calc")): true}; !reflect.DeepEqual(fails, want) {
+	if want := map[string]bool{fmt.Sprintf("sheet/loop-taken %s", goTest("calc")): true, fmt.Sprintf("sheet/refused %s", goTest("calc")): true}; !reflect.DeepEqual(fails, want) {
 		t.Errorf("the cases the run fails are %v, want %v", fails, want)
 	}
 	for _, a := range m.Archives {
@@ -640,6 +641,7 @@ func TestViewOdd(t *testing.T) {
 		t.Errorf("the bad ranges are %q, want %q", bad, want)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
+		"testdata/hypercase/go/~/sheet/ghost/out/ghost/outcome: no update writes the file, by what the registries say, so the view leaves it out.",
 		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
 		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
@@ -996,10 +998,11 @@ func TestViewLockFile(t *testing.T) {
 
 // TestViewUsedConverter: a converter no registry owns, which two packages
 // use, each over its own corpus, runs over both, with both packages' paths,
-// so a case stopped at a converter on one package's path is stopped as its
-// test predicts. Its users, in their packages' order, list the rest of its
-// declaration alike. No registry claims the test, as the loader's problem
-// says, since a converter is claimed by the package that owns it.
+// and its users, in their packages' order, list the rest of its
+// declaration alike. A package runs, writes and judges only the tests it
+// owns, so no update writes such a converter's cases: it has none, and the
+// view predicts each end state it could reach with no case of it, stopped
+// at the converter before it on one package's path among them.
 func TestViewUsedConverter(t *testing.T) {
 	t.Parallel()
 	sheet2 := registry.TypeName{Spelling: "m.Sheet2", Path: "example.com/m.Sheet2"}
@@ -1026,11 +1029,11 @@ func TestViewUsedConverter(t *testing.T) {
 		},
 		used("sheet2", "convert"),
 	}
-	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n"})
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files[regPath(".")] = regIn(".", reg)
 	files["b/x_test.go"] = "package b\n"
 	files[regPath("b")] = regIn(".", other)
-	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n")
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n")
 	g := gittest.New(t)
 	write(t, g, files)
 	m := model(t, g, "")
@@ -1052,14 +1055,21 @@ func TestViewUsedConverter(t *testing.T) {
 	if got := plainText(c.Description); got != "Resolves a sheet." {
 		t.Errorf("resolve's description is %q, want its users'", got)
 	}
-	var problems []string
-	for _, p := range m.Problems {
-		problems = append(problems, p.Where+": "+p.Msg)
+	if len(m.Problems) != 0 {
+		t.Errorf("the problems are %+v, want none", m.Problems)
 	}
-	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 case of the test resolve/go, and no go registry claims a test named resolve over it.")
+	for _, corpus := range m.Corpora {
+		for _, row := range corpus.Rows {
+			for _, kase := range row.Cases {
+				if kase.Test == goTest("resolve") && kase.Present {
+					t.Errorf("%s has a case of resolve, which no update writes: %+v", row.Input, kase)
+				}
+			}
+		}
+	}
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Converter == goTest("convert") })
-	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 1 {
-		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one case", c.EndStates)
+	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 0 {
+		t.Errorf("resolve's end states are %+v, want stopped convert possible, with no case", c.EndStates)
 	}
 }
 
@@ -1071,15 +1081,14 @@ func TestViewStrayGap(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const divide = "step11/testdata/sheet/divide.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(divide)))
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(divide)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/calc/go/inputs --", "-- gaps --\nevalute/go Waits on sheets#7.\n-- out/calc/go/inputs --", 1)
-	if edited == string(data) {
-		t.Fatal("divide.txtar has no out/calc/go/inputs section to put the gap before")
+	if strings.Contains(string(data), "-- gaps --") {
+		t.Fatal("divide.txtar has gaps already")
 	}
-	write(t, g, map[string]string{divide: edited})
+	write(t, g, map[string]string{divide: string(data) + "-- gaps --\nevalute/go Waits on sheets#7.\n"})
 	m := model(t, g, "step11")
 	i := slices.IndexFunc(m.Tests, func(c view.Test) bool { return c.Name == goTest("evalute") })
 	if i < 0 || m.Tests[i].Kind != "" || !reflect.DeepEqual(m.Tests[i].Corpora, []string{"sheet"}) {
@@ -1148,15 +1157,10 @@ func TestViewNotRunInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const openQuote = "step11/testdata/csv/open-quote.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(openQuote)))
-	if err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(harnessFile(t, g, openQuote, "out/calc/go/outcome")))); err != nil {
+		t.Fatalf("open-quote × calc has no outcome file to put an inputs file beside: %v", err)
 	}
-	edited := strings.Replace(string(data), "-- out/calc/go/outcome --", "-- out/calc/go/inputs --\n-- out/calc/go/outcome --", 1)
-	if edited == string(data) {
-		t.Fatal("open-quote.txtar has no out/calc/go/outcome section to put an inputs file before")
-	}
-	write(t, g, map[string]string{openQuote: edited})
+	g.Write(map[string]string{harnessFile(t, g, openQuote, "out/calc/go/inputs"): ""})
 	m := model(t, g, "step11")
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
@@ -1189,22 +1193,20 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const loop = "step11/testdata/csv/loop.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(loop)))
+	outcome, inputs := harnessFile(t, g, loop, "out/import/go/outcome"), harnessFile(t, g, loop, "out/import/go/inputs")
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/import/go/outcome --\npassed\n", "-- out/import/go/outcome --\nskipped no formulas\n", 1)
-	a := archive.Parse([]byte(edited))
-	n := len(a.Sections)
-	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/go/inputs" })
-	if edited == string(data) || len(a.Sections) != n-1 {
-		t.Fatal("csv/loop.txtar's import outcome isn't passed, or it has no inputs file")
+	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(inputs))); string(data) != "passed\n" || err != nil {
+		t.Fatal("csv/loop × import's outcome isn't passed, or it has no inputs file")
 	}
-	write(t, g, map[string]string{loop: string(a.Format())})
+	g.Write(map[string]string{outcome: "skipped no formulas\n"})
+	g.Remove(inputs)
 	m := model(t, g, "step11")
 	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
-		if p.Where == fmt.Sprintf("%s, %s", loop, archive.InputID{}.OutDir(archive.NewTestID("import", lang.Go))) && p.Msg == want {
+		if p.Where == loop+", out/import/" && p.Msg == want {
 			return
 		}
 	}
@@ -1225,18 +1227,17 @@ func TestViewNoProbeSkipped(t *testing.T) {
 		t.Run(tt.test, func(t *testing.T) {
 			t.Parallel()
 			g := toy(t)
-			data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(tt.archive)))
+			id := archive.NewTestID(tt.test, lang.Go)
+			outcome := harnessFile(t, g, tt.archive, archive.InputID{}.Out(id, archive.OutcomeFile).String())
+			inputs := archive.InputID{}.Out(id, revmap.Name).String()
+			data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
 			if err != nil {
 				t.Fatal(err)
 			}
-			id := archive.NewTestID(tt.test, lang.Go)
-			head := fmt.Sprintf("-- %s --\n", archive.InputID{}.Out(id, archive.OutcomeFile))
-			inputs := archive.InputID{}.Out(id, revmap.Name).String()
-			edited := strings.Replace(string(data), head+tt.from+"\n", head+"skipped no formulas\n", 1)
-			if edited == string(data) {
+			if string(data) != tt.from+"\n" {
 				t.Fatalf("%s's %s outcome isn't %q", tt.archive, tt.test, tt.from)
 			}
-			write(t, g, map[string]string{tt.archive: edited})
+			g.Write(map[string]string{outcome: "skipped no formulas\n"})
 			m := model(t, g, "step11")
 			found := false
 			for _, c := range m.Corpora {

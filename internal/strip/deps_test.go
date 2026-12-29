@@ -18,11 +18,10 @@ func deps(t *testing.T, pkg string) []string {
 }
 
 // TestNoTesting: neither strip nor the command built on it imports
-// testing, so a project's own command can call strip as hypercase strip
-// does.
+// testing: hypercase strip is a program a person runs, which runs no test.
 func TestNoTesting(t *testing.T) {
 	t.Parallel()
-	for _, pkg := range []string{"github.com/sdboyer/hypercase/strip", "github.com/sdboyer/hypercase/cmd/hypercase"} {
+	for _, pkg := range []string{"github.com/sdboyer/hypercase/internal/strip", "github.com/sdboyer/hypercase/cmd/hypercase"} {
 		if slices.Contains(deps(t, pkg), "testing") {
 			t.Errorf("%s imports testing", pkg)
 		}
@@ -37,7 +36,7 @@ func TestNoUpdateStrips(t *testing.T) {
 	if !slices.Contains(got, "github.com/sdboyer/hypercase/archive") {
 		t.Fatalf("go list -deps of the runner lists no archive package, so it can't show what the runner imports:\n%s", strings.Join(got, "\n"))
 	}
-	for _, pkg := range []string{"github.com/sdboyer/hypercase/strip", "github.com/sdboyer/hypercase/cmd/hypercase"} {
+	for _, pkg := range []string{"github.com/sdboyer/hypercase/internal/strip", "github.com/sdboyer/hypercase/cmd/hypercase"} {
 		if slices.Contains(got, pkg) {
 			t.Errorf("the runner imports %s", pkg)
 		}

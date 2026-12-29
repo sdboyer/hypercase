@@ -820,7 +820,7 @@ outcome changed
   sheet/negative parse/go: failed -> passed
     error.txt removed
     failure removed
-    via/parse/go/cells/A1 added
+    via/parse/cells/A1 added
 ```
 
 Pass `--format markdown` to get a comment for a pull request. The

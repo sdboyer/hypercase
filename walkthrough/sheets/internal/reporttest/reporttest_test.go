@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -220,6 +221,33 @@ func TestCopyTree(t *testing.T) {
 		if want := link + " is not a regular file"; err == nil || !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("copying a symlink to %s: got %v, want an error that starts %q", target, err, want)
 		}
+	}
+}
+
+// TestEditDelete: an Edit that deletes removes the file it names, or the
+// directory and everything below it, and leaves the rest of the module.
+func TestEditDelete(t *testing.T) {
+	repo := t.TempDir()
+	for _, name := range []string{"a/x.txt", "b/c/y.txt", "b/z.txt", "kept.txt"} {
+		if err := writeFile(filepath.Join(repo, filepath.FromSlash(name)), []byte(name+"\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Edit{Path: "a/x.txt", Delete: true}.apply(t, repo)
+	Edit{Path: "b", Delete: true}.apply(t, repo)
+	var left []string
+	err := filepath.WalkDir(repo, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && p != repo {
+			rel, _ := filepath.Rel(repo, p)
+			left = append(left, filepath.ToSlash(rel))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a", "kept.txt"}; !slices.Equal(left, want) {
+		t.Errorf("the module has %q, want %q", left, want)
 	}
 }
 

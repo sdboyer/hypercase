@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -75,6 +76,11 @@ type snapshot struct {
 	// out, each with a problem that says why, by name.
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
+	// leftOut records the cases whose product the report leaves out: those
+	// with a file under via/<converter>/ in a harness directory that no
+	// update writes, as a revision whose registries declare no file
+	// converter of that name over the corpus has.
+	leftOut map[caseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
 	// unread the checks whose findings the report can't read: a listed
@@ -113,14 +119,6 @@ func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
 		return nil, false
 	}
 	return c, true
-}
-
-// listed reports whether the registries list, over the corpus, the
-// perturbation that makes the variant in. A package of the variant's
-// language owns each they list.
-func (s *snapshot) listed(corpus string, in archive.InputID) bool {
-	_, ok := s.perturbations[corpus][in]
-	return ok
 }
 
 // An inputKey names an input: its corpus, its archive, and the input
@@ -213,6 +211,23 @@ type caseAt struct {
 type inputsFile struct {
 	data          []byte
 	maps, written map[string]revmap.File
+}
+
+// less returns the inputs file's bytes less its maps of the files whose
+// paths, as the file writes them, are under prefix, as Format writes what
+// is left, or its bytes where prefix is "" or the report reads no maps
+// from it.
+func (in *inputsFile) less(prefix string) []byte {
+	if prefix == "" || in.maps == nil {
+		return in.data
+	}
+	var files []revmap.File
+	for _, f := range in.written {
+		if !strings.HasPrefix(f.Path, prefix) {
+			files = append(files, f)
+		}
+	}
+	return revmap.Format(files)
 }
 
 // ran reports whether the case ran: whether it is passed, failed or
@@ -485,6 +500,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		sections:       map[archiveKey]map[string][]byte{},
 		archives:       map[archiveKey]*archive.Archive{},
 		dropped:        map[archiveKey]map[string]bool{},
+		leftOut:        map[caseKey]bool{},
 		checks:         map[checkKey]string{},
 		findings:       map[checkKey][]string{},
 		unread:         map[checkKey]bool{},
@@ -620,6 +636,32 @@ func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[st
 // directory that no reader reads.
 const harnessFix = "Delete it, or run hypercase strip, which removes it."
 
+// productOf returns the case whose product the file f of a harness
+// directory, by its path from the top of the repository, would be a file
+// of, if it is one: a file under via/<converter>/ below the directory of
+// the given archive of the corpus.
+func (s *snapshot) productOf(corpus, name, f string) (caseKey, bool) {
+	for _, g := range s.declared.Regs {
+		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.ArchiveDir(corpus, name))+"/")
+		if !ok {
+			continue
+		}
+		if m, err := archive.ParseHarnessPath(g.Lang, rel); err == nil && m.Top() == archive.Via {
+			return caseKey{c: inputKey{corpus: corpus, archive: name, in: m.Input()}, test: m.Test()}, true
+		}
+	}
+	return caseKey{}, false
+}
+
+// also returns what, where the command compares the revision with
+// another, or "".
+func (s *snapshot) also(what string) string {
+	if !s.compares {
+		return ""
+	}
+	return what
+}
+
 // addArchive reads the inputs and cases of the archive at p, whose bytes
 // are data, merged with the files of its cases in harness directories in
 // tree, as subtree.ReadDeclared reads them: those the registries say each
@@ -653,7 +695,12 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		return err
 	}
 	for _, f := range unread {
-		s.problem(f, "no update writes the file, by what the registries say, so the "+s.cmd+" leaves it out. "+harnessFix)
+		also := ""
+		if k, ok := s.productOf(corpus, name, f); ok {
+			s.leftOut[k] = true
+			also = s.also(", and doesn't compare its case's product")
+		}
+		s.problem(f, "no update writes the file, by what the registries say, so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
 	}
 	baseKey := inputKey{corpus: corpus, archive: name}
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}
@@ -989,6 +1036,7 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 		case ok && w.Path != f && files[w.Path] != "":
 			old[w.Path] = true
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the case's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
+		case s.leftOut[ck] && strings.HasPrefix(w.Path, productPrefix(ck.test)):
 		default:
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", w.Path))
 		}
