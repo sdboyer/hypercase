@@ -42,6 +42,46 @@ variant/* evaluate/go A negative number is valid. Waits on sheets#3.
 B1 doubles A1, and evaluate fails on A1 as on the base.
 -- variant/doubled/in/sheet/B1 --
 =A1*2
+$ cat testdata/hypercase/go/~/script/neg/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/out/format/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/out/parse/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/parse/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/outcome
+passed
 $ edit testdata/script/neg.txtar  # parse errs on doubled
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -109,6 +149,50 @@ malformed
 =A1*2
 -- variant/doubled/in/parse/error --
 B1: bad
+$ cat testdata/hypercase/go/~/script/neg/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/out/format/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/out/parse/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/parse/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/error.txt
+B1: bad
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/outcome
+passed
+reads malformed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/outcome
+stopped parse
 $ edit testdata/script/neg.txtar  # put it back
 $ rm testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/error.txt  # put it back
 $ edit testdata/hypercase/go/~/script/neg/variant/doubled/out/format/outcome  # put it back
@@ -202,6 +286,54 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 malformed
 -- variant/doubled/in/sheet/B1 --
 =A1*2
+$ cat testdata/hypercase/go/~/script/neg/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/~/script/neg/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/out/parse/error.txt
+A1: bad
+$ cat testdata/hypercase/go/~/script/neg/out/parse/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/neg/out/parse/outcome
+passed
+reads malformed
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/out/resolve/outcome
+stopped parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/failure
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/evaluate/outcome
+failed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/error.txt
+A1: bad
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/outcome
+passed
+reads malformed
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/neg/variant/doubled/out/resolve/outcome
+stopped parse
 $ edit testdata/script/neg.txtar  # put it back
 $ rm testdata/hypercase/go/~/script/neg/out/parse/error.txt  # put it back
 $ rm testdata/hypercase/go/~/script/neg/variant/doubled/out/parse/error.txt  # put it back

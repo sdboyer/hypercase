@@ -40,7 +40,7 @@ func TestOutcomes(t *testing.T) {
 	}
 	s.hasSections("testdata/script/skipped.txtar", nil, "out/echo/go/")
 	for _, name := range []string{"passed", "codes", "skipped", "error-detail"} {
-		s.cat("testdata/script/" + name + ".txtar")
+		s.catInput("testdata/script/" + name + ".txtar")
 	}
 	// The registry records the classifier, and that the project gives
 	// Codes.

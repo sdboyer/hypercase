@@ -101,7 +101,7 @@ func TestUpdateRereads(t *testing.T) {
 		s.passes(s.update("pkg-a"))
 		s.someMatch("/~/script/twice/out/echo/", "the update after the edit writes echo's files")
 	}
-	s.cat(twice)
+	s.catInput(twice)
 
 	// A change to another package's files doesn't stop the update.
 	s.write(twice, []byte(base+"-- in/do/edit --\n"+shoutValues+"\n"), "echo's run adds a line to b's file")

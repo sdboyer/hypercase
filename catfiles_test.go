@@ -11,18 +11,6 @@ import (
 	"strings"
 )
 
-// catWithFiles records an archive in the transcript, then each file of
-// the archive's directory in every harness directory of the sandbox, by
-// its path from the sandbox's top, in order: the archive's hand-written
-// sections, and what the updates wrote for its cases.
-func (s *sandbox) catWithFiles(rel string) {
-	s.t.Helper()
-	s.cat(rel)
-	for _, p := range s.harnessFilesOf(rel) {
-		s.cat(p)
-	}
-}
-
 // harnessFilesOf returns the files of an archive's directory in every
 // harness directory of the sandbox, by path from the sandbox's top, in
 // order.

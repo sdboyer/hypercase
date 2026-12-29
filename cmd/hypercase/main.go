@@ -253,12 +253,15 @@
 // strips the test's other marked cases too, and the variant's strips every
 // other file under the variant. A line that says to run strip again gives
 // the command, with --root unless strip, run again from the same directory
-// without it, finds the same corpus root, as it doesn't after a strip with
-// no flags, which removes the registries that name the corpus root. A
-// command quotes the root's path where a shell would read it as other than
-// itself. strip takes no lock: no update takes one around what it writes in
-// its harness directory, and the corpus root's lock orders only the writes
-// of archives, which strip doesn't make.
+// without it, finds the same corpus root, as it does unless --root named
+// another: a line says to run strip again only where strip left files in
+// place, and so kept the registries that name the corpus root. A command
+// quotes the root's path where a shell would read it as other than
+// itself. strip takes the corpus root's lock, testdata/.hypercase.lock, as
+// an update does around what it writes in its harness directory: shared
+// while it reads each archive's files, and exclusively while it removes
+// files and registries, so it waits for an update that writes them, and a
+// run that reads them waits for it.
 //
 // strip exits 1 having removed nothing when it can't find the corpus root, or
 // the corpus root has no testdata/; when reading the repository's registries

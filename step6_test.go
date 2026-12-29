@@ -48,7 +48,7 @@ func TestLadder(t *testing.T) {
 	s := newSandbox(t, "ladder")
 	s.passes(s.update("ladder"))
 	for _, a := range []string{"fine", "stray", "loop", "both", "noisy"} {
-		s.catWithFiles("testdata/script/" + a + ".txtar")
+		s.catInput("testdata/script/" + a + ".txtar")
 	}
 	// A converter's case records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{

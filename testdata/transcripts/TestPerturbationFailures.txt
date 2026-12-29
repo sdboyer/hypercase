@@ -130,16 +130,39 @@ poke fails on the base.
 x
 -- in/tr/error --
 the base is too big
+$ cat testdata/hypercase/go/~/script/error/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/error/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/error/out/echo/values.txt
+x
 $ cat testdata/script/same.txtar
 poke makes the base, unchanged.
 -- in/do/out/values.txt --
 x
 -- in/tr/same --
+$ cat testdata/hypercase/go/~/script/same/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/same/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/same/out/echo/values.txt
+x
 $ cat testdata/script/probe-no.txtar
 poke's probe says no, with a reason.
 -- in/do/out/values.txt --
 x
 -- in/tr/probe --
+the base is too small
+$ cat testdata/hypercase/go/~/script/probe-no/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/probe-no/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/probe-no/out/echo/values.txt
+x
+$ cat testdata/hypercase/go/~/script/probe-no/perturbation/poke/declined
 the base is too small
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
     script/error/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.

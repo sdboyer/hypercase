@@ -66,9 +66,9 @@ func TestChain(t *testing.T) {
 		"--- PASS: TestCorpus/script/plain/list",
 		"--- PASS: TestCorpus/export/prices/variant/unclosed/import",
 		"export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.")
-	s.catWithFiles(prices)
-	s.catWithFiles(names)
-	s.catWithFiles("testdata/export/empty.txtar")
+	s.catInput(prices)
+	s.catInput(names)
+	s.catInput("testdata/export/empty.txtar")
 	s.cat("testdata/hypercase/go/~/registry.json")
 
 	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
@@ -282,7 +282,7 @@ func TestChainPastAFailingConverter(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-past")
 	s.passes(s.update("chain-past"))
-	s.catWithFiles("testdata/export/stuck.txtar")
+	s.catInput("testdata/export/stuck.txtar")
 	s.hasSections("testdata/export/stuck.txtar", map[string]string{
 		"out/unpack/go/error.txt": "line 1: unclosed quote\n",
 		"out/unpack/go/outcome":   "passed\nreads unterminated\n",
@@ -347,7 +347,7 @@ func TestChainTwice(t *testing.T) {
 	s := newSandbox(t, "chain-twice")
 	const sheet = "testdata/grid/sheet.txtar"
 	s.passes(s.update("chain-twice"))
-	s.catWithFiles(sheet)
+	s.catInput(sheet)
 	s.hasSections(sheet, map[string]string{
 		"via/export/go/import/out/quote/A1": "3\n",
 		"via/import/go/quote/A1":            "3\n",
@@ -832,7 +832,7 @@ func TestChainConverterNowErrs(t *testing.T) {
 	orphan := "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
 	u := s.update("chain")
 	s.fails(u, orphan+"has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
-	s.catWithFiles(names)
+	s.catInput(names)
 	s.hasSections(names, map[string]string{
 		"out/import/go/error.txt": "import: line 2: unclosed quote\n",
 		"out/list/go/outcome":     "stopped import\n",
@@ -1156,7 +1156,7 @@ func TestChainCodesThroughJenny(t *testing.T) {
 	coded := "testdata/export/coded.txtar"
 	s.write(coded, []byte("import errs on the export with an error that has a code.\n-- flaws --\nunterminated\n-- in/import/coded --\nC101\n"), "an export import errs on with a *codedError")
 	s.passes(s.update("chain-codes"))
-	s.catWithFiles(coded)
+	s.catInput(coded)
 	s.hasSections(coded, map[string]string{
 		"out/import/go/outcome":   "passed\ncodes C101\n",
 		"out/import/go/error.txt": "import: an error with the code C101\n",
@@ -1619,7 +1619,7 @@ func TestChainShared(t *testing.T) {
 		"perturbation/louder/go/in/import/out/evaluate/out/values.txt": "A1 3\n",
 		"out/list/go/files.txt": "3 files\nevaluate/out/values.txt \"a1 3\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
 	})
-	s.catWithFiles(prices)
+	s.catInput(prices)
 	s.passes(s.normal("chain-a"))
 	b = s.run("b", "chain-b", false)
 	s.passes(b)

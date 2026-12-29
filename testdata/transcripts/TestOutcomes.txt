@@ -24,16 +24,33 @@ $ cat testdata/script/passed.txtar
 echo prints a value.
 -- in/do/out/values.txt --
 A1 6
+$ cat testdata/hypercase/go/~/script/passed/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/passed/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/passed/out/echo/values.txt
+A1 6
 $ cat testdata/script/codes.txtar
 echo errs with two codes, one of them twice.
 -- in/do/error --
 codes S2,S1,S2
 -- flaws --
 circular
+$ cat testdata/hypercase/go/~/script/codes/out/echo/error.txt
+codes S2,S1,S2
+$ cat testdata/hypercase/go/~/script/codes/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/codes/out/echo/outcome
+passed
+codes S1 S2
+reads circular
 $ cat testdata/script/skipped.txtar
 echo's probe says the input isn't for it.
 -- in/do/probe --
 the case is for no one
+$ cat testdata/hypercase/go/~/script/skipped/out/echo/outcome
+skipped the case is for no one
 $ cat testdata/script/error-detail.txtar
 The classifier reads the error of a case with a code.
 -- in/cl/err --
@@ -41,6 +58,14 @@ The classifier reads the error of a case with a code.
 codes S1
 -- flaws --
 circular
+$ cat testdata/hypercase/go/~/script/error-detail/out/echo/error.txt
+codes S1
+$ cat testdata/hypercase/go/~/script/error-detail/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/error-detail/out/echo/outcome
+passed saw-error
+codes S1
+reads circular
 $ cat testdata/hypercase/go/~/registry.json
 {
   "format": 23,

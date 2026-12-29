@@ -16,7 +16,7 @@ func TestUse(t *testing.T) {
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b", true))
-	s.catWithFiles("testdata/script/x.txtar")
+	s.catInput("testdata/script/x.txtar")
 	s.passes(s.normal("ladder-a"))
 	s.passes(s.run("b", "ladder-b", false))
 
