@@ -285,6 +285,33 @@ func TestInputsNamedTwoWays(t *testing.T) {
 	}
 }
 
+// TestInputsNamedTwoWaysPastEnd: a range into a product with a top-level
+// directory named as a language, go/, whose section is written as the
+// name of another of the product's files was written before registry
+// format 22, and which runs past the end of the section it names now, is a
+// range past a section's end, as any other is: its problem says so, and
+// not that the inputs file names the section as it did before.
+func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
+	t.Parallel()
+	reg := productRegistry()
+	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	out := [][2]string{{"stdout.txt", "4\n"}}
+	arc := "A CSV.\n-- in/csv/data --\na\n" +
+		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+		"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n" +
+		caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines("via/import/go/sheet/A1", 2, 2)}})
+	var revs [2]map[string]string
+	for i := range revs {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	const problem = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n"
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problem+"  at "+c[0]+"\n"+problem; got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestInputsNamedWithLanguage: a case a gap marks keeps its inputs file,
 // as no update rewrites it, and one written before registry format 22
 // names sections with a language in the name: a file of the case's own

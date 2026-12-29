@@ -747,6 +747,65 @@ fn test_inputs_named_two_ways() {
     assert_eq!(text, want, "the text list");
 }
 
+/// Go: TestInputsNamedTwoWaysPastEnd. A range into a product with a
+/// top-level directory named as a language, go/, whose section is written
+/// as the name of another of the product's files was written before
+/// registry format 22, and which runs past the end of the section it names
+/// now, is a range past a section's end, as any other is: its problem says
+/// so, and not that the inputs file names the section as it did before.
+#[test]
+fn test_inputs_named_two_ways_past_end() {
+    let mut reg = product_registry();
+    reg.converters[0]
+        .product_files
+        .push(hypercase::internal::registry::Output {
+            pattern: "go/sheet/*".to_owned(),
+            description: "One file per cell, under go/.".to_owned(),
+            inputs: hypercase::internal::registry::INPUTS_FUNC.to_owned(),
+        });
+    let out = [("stdout.txt", "4\n")];
+    let arc = format!(
+        "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n{}",
+        case_of(
+            "",
+            "import",
+            "passed",
+            &[],
+            &[
+                file_map("via/import/go/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+                file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+            ]
+        ),
+        case_of(
+            "",
+            "calc",
+            "passed",
+            &out,
+            &[file_map(
+                "stdout.txt",
+                vec![lines("via/import/go/sheet/A1", 2, 2)]
+            )]
+        )
+    );
+    let revs: Vec<BTreeMap<String, String>> = (0..2)
+        .map(|i| {
+            let mut rev = BTreeMap::new();
+            rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+            with_tests(&mut rev, ".");
+            rev.insert("tests/x.rs".to_owned(), format!("// Revision {i}.\n"));
+            rev.insert(reg_path("."), reg_in(".", &reg));
+            rev.insert("testdata/csv/x.txtar".to_owned(), arc.clone());
+            rev
+        })
+        .collect();
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    const PROBLEM: &str = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n";
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!("problems\n  at {}\n{PROBLEM}  at {}\n{PROBLEM}", c[1], c[0]);
+    assert_eq!(text, want, "the text list");
+}
+
 /// Go: TestInputsNamedWithLanguage. A case a gap marks keeps its inputs
 /// file, as no update rewrites it, and one written before registry format
 /// 22 names sections with a language in the name: a file of the case's own

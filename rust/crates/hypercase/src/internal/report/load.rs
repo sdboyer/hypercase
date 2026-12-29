@@ -1526,7 +1526,11 @@ impl Snapshot {
                 }
                 let renamed = std::str::from_utf8(&wr.section)
                     .ok()
-                    .filter(|_| wr.section != r.section && sections.contains_key(&wr.section))
+                    .filter(|_| {
+                        !sections.contains_key(&r.section)
+                            && wr.section != r.section
+                            && sections.contains_key(&wr.section)
+                    })
                     .and_then(|s| archive::parse_member(s).ok());
                 match renamed {
                     Some(m) => msgs.push(format!(

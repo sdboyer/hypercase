@@ -959,7 +959,8 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 			if why == "" {
 				continue
 			}
-			if was := w.Ranges[i]; was.Section != r.Section {
+			_, named := sections[r.Section]
+			if was := w.Ranges[i]; !named && was.Section != r.Section {
 				if _, ok := sections[was.Section]; ok {
 					if m, err := archive.ParseMember(was.Section); err == nil {
 						s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(m)))
