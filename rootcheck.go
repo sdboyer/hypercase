@@ -133,6 +133,11 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		for _, tr := range c.Perturbations {
 			variants[tr.ID] = true
 		}
+		var names []string
+		for _, in := range archives[c.Dir] {
+			names = append(names, in.Name)
+		}
+		r.harnessFS.prefetch(c.Dir, names)
 		for _, in := range archives[c.Dir] {
 			r.checkArchive(t, r.underRoot(in.Path), &c, in.Name, tests, variants, d)
 		}

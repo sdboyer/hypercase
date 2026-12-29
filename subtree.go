@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -78,6 +79,29 @@ func (h *harnessFS) read(dir, lng, corpus, name string) (*subtree.Files, error) 
 	f := *ka.f
 	f.Sections, f.Unknown, f.Temps = slices.Clone(f.Sections), slices.Clone(f.Unknown), slices.Clone(f.Temps)
 	return &f, nil
+}
+
+// prefetch reads the files of each archive of names in the corpus, in the
+// run's own harness directory, as read does, several archives at once,
+// and returns once it has read them all, so the reads of them that follow
+// find them kept. Each file is a system call or more, and an archive has
+// a file for each of its cases' outputs, which reads one after another
+// would wait on in turn.
+func (h *harnessFS) prefetch(corpus string, names []string) {
+	var wg sync.WaitGroup
+	next := make(chan string)
+	for range min(runtime.GOMAXPROCS(0), len(names)) {
+		wg.Go(func() {
+			for name := range next {
+				h.read(h.dir, lang.Go, corpus, name)
+			}
+		})
+	}
+	for _, name := range names {
+		next <- name
+	}
+	close(next)
+	wg.Wait()
 }
 
 // forget forgets everything h kept.
@@ -462,6 +486,13 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 	for _, ra := range read {
 		listed[ra.name] = ra
 	}
+	var names []string
+	for _, e := range entries {
+		if ra, ok := listed[e.Name()]; ok && e.IsDir() && ra.a != nil {
+			names = append(names, e.Name())
+		}
+	}
+	r.harnessFS.prefetch(corpus, names)
 	w := r.writtenFor(p)
 	for _, e := range entries {
 		name := e.Name()

@@ -2,7 +2,9 @@ package hypercase
 
 import (
 	"io/fs"
+	"maps"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 
@@ -10,39 +12,46 @@ import (
 )
 
 // countingFS is a tree that counts each read of each name, by the read's
-// kind and the name.
+// kind and the name, reads at once included.
 type countingFS struct {
 	fsys   fstest.MapFS
+	mu     *sync.Mutex
 	counts map[string]int
 }
 
+func (c countingFS) count(read string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.counts[read]++
+}
+
 func (c countingFS) Open(name string) (fs.File, error) {
-	c.counts["open "+name]++
+	c.count("open " + name)
 	return c.fsys.Open(name)
 }
 
 func (c countingFS) Stat(name string) (fs.FileInfo, error) {
-	c.counts["stat "+name]++
+	c.count("stat " + name)
 	return c.fsys.Stat(name)
 }
 
 func (c countingFS) Lstat(name string) (fs.FileInfo, error) {
-	c.counts["lstat "+name]++
+	c.count("lstat " + name)
 	return c.fsys.Lstat(name)
 }
 
 func (c countingFS) ReadLink(name string) (string, error) {
-	c.counts["readlink "+name]++
+	c.count("readlink " + name)
 	return c.fsys.ReadLink(name)
 }
 
 func (c countingFS) ReadDir(name string) ([]fs.DirEntry, error) {
-	c.counts["readdir "+name]++
+	c.count("readdir " + name)
 	return c.fsys.ReadDir(name)
 }
 
 func (c countingFS) ReadFile(name string) ([]byte, error) {
-	c.counts["readfile "+name]++
+	c.count("readfile " + name)
 	return c.fsys.ReadFile(name)
 }
 
@@ -59,7 +68,7 @@ func TestHarnessFS(t *testing.T) {
 		"h2/sheet/prices/out/parse/outcome": {Data: []byte("other\n")},
 	}
 	counts := map[string]int{}
-	h := newHarnessFS(countingFS{tree, counts}, "h")
+	h := newHarnessFS(countingFS{tree, &sync.Mutex{}, counts}, "h")
 	outcome := func(dir string) string {
 		t.Helper()
 		f, err := h.read(dir, lang.Go, "sheet", "prices")
@@ -119,5 +128,42 @@ func TestHarnessFS(t *testing.T) {
 	h.forget()
 	if got := outcome("h"); got != "new\n" {
 		t.Errorf("after forget, a read of h gave %q, not the file's bytes now, %q", got, "new\n")
+	}
+}
+
+// TestHarnessFSPrefetch: prefetch reads the files of each archive it is
+// given, there or not, in the run's own harness directory, so that the
+// reads of them that follow read nothing more.
+func TestHarnessFSPrefetch(t *testing.T) {
+	tree := fstest.MapFS{}
+	names := []string{"gone"}
+	for _, name := range []string{"a", "b", "c", "d"} {
+		tree["h/sheet/"+name+"/out/parse/outcome"] = &fstest.MapFile{Data: []byte(name + "\n")}
+		names = append(names, name)
+	}
+	counts := map[string]int{}
+	h := newHarnessFS(countingFS{tree, &sync.Mutex{}, counts}, "h")
+	h.prefetch("sheet", names)
+	for _, name := range names[1:] {
+		if counts["readfile h/sheet/"+name+"/out/parse/outcome"] != 1 {
+			t.Errorf("prefetch read the file of %s %d times, not once", name, counts["readfile h/sheet/"+name+"/out/parse/outcome"])
+		}
+	}
+	before := maps.Clone(counts)
+	for _, name := range names {
+		f, err := h.read("h", lang.Go, "sheet", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 1
+		if name == "gone" {
+			want = 0
+		}
+		if len(f.Sections) != want {
+			t.Errorf("reading %s after prefetch gave %d files, not %d", name, len(f.Sections), want)
+		}
+	}
+	if !maps.Equal(counts, before) {
+		t.Errorf("the reads after prefetch read the tree again: %v, then %v", before, counts)
 	}
 }

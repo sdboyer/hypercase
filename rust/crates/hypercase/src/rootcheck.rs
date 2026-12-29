@@ -158,6 +158,8 @@ impl Runner {
             let tests: BTreeSet<TestId> = d.owned(&c.dir).iter().map(|o| o.id.clone()).collect();
             let variants: BTreeSet<InputId> =
                 c.perturbations.iter().map(|tr| tr.id.clone()).collect();
+            let names: Vec<String> = inputs.iter().map(|input| input.name.clone()).collect();
+            self.harness_fs().prefetch(&c.dir, &names);
             for input in inputs {
                 self.check_archive(
                     t,

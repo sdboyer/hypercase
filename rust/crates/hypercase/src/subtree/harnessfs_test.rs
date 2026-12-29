@@ -158,3 +158,44 @@ fn test_harness_fs() {
         "after forget, a read of h gave other bytes than the file's bytes now"
     );
 }
+
+/// prefetch reads the files of each archive it is given, there or not, in
+/// the run's own harness directory, so that the reads of them that follow
+/// read nothing more. Go: TestHarnessFSPrefetch.
+#[test]
+fn test_harness_fs_prefetch() {
+    let counting = CountingFs::default();
+    let names: Vec<String> = ["gone", "a", "b", "c", "d"].map(String::from).to_vec();
+    *counting.fsys.lock().unwrap() = names[1..]
+        .iter()
+        .map(|name| {
+            (
+                format!("h/sheet/{name}/out/parse/outcome"),
+                format!("{name}\n").into_bytes(),
+            )
+        })
+        .collect();
+    let h = HarnessFs::new(Box::new(counting.clone()), "h");
+    h.prefetch("sheet", &names);
+    for name in &names[1..] {
+        assert_eq!(
+            counting.count_of(&format!("readfile h/sheet/{name}/out/parse/outcome")),
+            1,
+            "prefetch read the file of {name} other than once"
+        );
+    }
+    let before = counting.counts.lock().unwrap().clone();
+    for name in &names {
+        let f = h
+            .read("h", LANG.rust, "sheet", name)
+            .unwrap_or_else(|err| panic!("{err}"));
+        let want = if name == "gone" { 0 } else { 1 };
+        assert_eq!(
+            f.sections.len(),
+            want,
+            "reading {name} after prefetch gave other than {want} files"
+        );
+    }
+    let after = counting.counts.lock().unwrap().clone();
+    assert_eq!(after, before, "the reads after prefetch read the tree again");
+}

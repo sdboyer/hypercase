@@ -2,6 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use jenny::fs::Fs;
@@ -77,6 +78,30 @@ impl HarnessFs {
         );
         ka.get_or_init(|| subtree::read(&*self.fsys, dir, lang, corpus, name))
             .clone()
+    }
+
+    /// Reads the files of each archive of `names` in the corpus, in the
+    /// run's own harness directory, as [`HarnessFs::read`] does, several
+    /// archives at once, and returns once it has read them all, so the
+    /// reads of them that follow find them kept. Each file is a system call
+    /// or more, and an archive has a file for each of its cases' outputs,
+    /// which reads one after another would wait on in turn. Go: prefetch.
+    pub(crate) fn prefetch(&self, corpus: &str, names: &[String]) {
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(names.len());
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..workers {
+                s.spawn(|| {
+                    while let Some(name) = names.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        // What it read is kept, error or not, for the read
+                        // that follows.
+                        let _ = self.read(&self.dir, LANG.rust, corpus, name);
+                    }
+                });
+            }
+        });
     }
 
     /// Forgets everything it kept.
@@ -607,6 +632,12 @@ impl Runner {
         let entries = osfs::read_dir(&jenny::fs::join(&[dir, corpus]))?;
         let listed: HashMap<&str, &ReadArchive> =
             read.iter().map(|ra| (ra.name.as_str(), ra)).collect();
+        let names: Vec<String> = entries
+            .iter()
+            .filter(|e| e.is_dir() && listed.get(e.name()).is_some_and(|ra| ra.a.is_some()))
+            .map(|e| e.name().to_owned())
+            .collect();
+        self.harness_fs().prefetch(corpus, &names);
         let w = self.written_for(p);
         let mut found = Found::default();
         for e in entries {
