@@ -48,12 +48,12 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 // viewFile returns a changed file of a case of the input in as the model
 // has it, with the archive section that contains it: the input's
 // out/<test>/<lang>/ member of it, or, for its product's, its
-// via/<test>/<lang>/ member. A product's file's path is the base's via/
-// member's name, as the report's maps have it.
+// via/<test>/<lang>/ member. A product's file's path is under
+// via/<test>/, as an inputs file maps it.
 func viewFile(f FileChange, in archive.InputID, test archive.TestID) view.FileChange {
 	section := in.Out(test, f.Path).String()
 	if f.Product {
-		section = in.Via(test, strings.TrimPrefix(f.Path, archive.InputID{}.ViaDir(test))).String()
+		section = in.Via(test, strings.TrimPrefix(f.Path, productPrefix(test))).String()
 	}
 	vf := view.FileChange{
 		Path: f.Path, Section: section, How: f.How,

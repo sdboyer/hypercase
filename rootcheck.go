@@ -263,7 +263,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 		marked(v.ID.Section(archive.Gaps).String(), v.Gaps)
 	}
 
-	merged, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
+	merged, _, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
 	if err != nil {
 		t.Errorf("reading the files of %s in the harness directories: %v", rel, err)
 		return

@@ -283,7 +283,7 @@ func docMerged(src fs.FS, d *registry.Declared, p string) (*archive.Archive, err
 		return nil, fmt.Errorf("%s has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
 	}
 	corpus, name := path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar")
-	merged, err := subtree.ReadDeclared(src, d, corpus, name, a)
+	merged, _, err := subtree.ReadDeclared(src, d, corpus, name, a)
 	if err != nil {
 		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", p, err)
 	}

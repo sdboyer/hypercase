@@ -72,10 +72,10 @@ func (s *sandbox) edit(rel, why string, fn func(a *archive.Archive)) {
 	}
 }
 
-// restore puts an archive and the files of its directory in the harness
+// restoreMerged puts an archive and the files of its directory in the harness
 // directories back to what was, an archive merged with them as merged
 // returns it, as a person's edit.
-func (s *sandbox) restore(rel string, was *archive.Archive, why string) {
+func (s *sandbox) restoreMerged(rel string, was *archive.Archive, why string) {
 	s.t.Helper()
 	s.edit(rel, why, func(a *archive.Archive) {
 		a.Comment = slices.Clone(was.Comment)
@@ -317,12 +317,12 @@ func TestSharedGaps(t *testing.T) {
 	before := s.merged(negative)
 	s.fails(s.update("variants"), want)
 	s.sameMerged(negative, before)
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// A variant's own line outranks it, whatever the case's failure.
 	s.edit(negative, "edit what kept's case of echo records", set("variant/kept/out/echo/go/b.txt", "b1 5\n"))
 	s.fails(s.normal("variants"), "variant/kept/gaps, line 1, marks the case: \"echo/go A negative number beside another is valid. Waits on sheets#4.\"")
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// A case that fails otherwise isn't marked, and fails as an unmarked
 	// case does, naming the line and the failure it marks.
@@ -333,7 +333,7 @@ func TestSharedGaps(t *testing.T) {
 	before = s.merged(negative)
 	s.fails(s.update("variants"), "Fix the code or the test, or give the variant a gap of its own.")
 	s.sameMerged(negative, before)
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// Removing the line unmarks every case it marked.
 	s.edit(negative, "remove the variant/* line", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\n"))
@@ -341,7 +341,7 @@ func TestSharedGaps(t *testing.T) {
 	s.fails(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo",
 		"script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test.")
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/kept/echo", "--- FAIL: TestCorpus/script/negative/variant/moved/echo")
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// Where the base's case passes, its own line is closed, and the
 	// variant/* line marks no case, which fails too.
@@ -350,7 +350,7 @@ func TestSharedGaps(t *testing.T) {
 	s.fails(r, "gaps, line 1, marks the case, and its test passes.\n    If the gap is closed, remove the line.",
 		"script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go has no failure.\n    If the gap is closed, remove the line.",
 		"gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.")
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// A line that marks no case fails, in every run, updates included.
 	s.edit(negative, "drop the variants the line marks", func(a *archive.Archive) {
@@ -364,7 +364,7 @@ func TestSharedGaps(t *testing.T) {
 	s.passes(s.normal("variants", "-test.run=TestCorpus/script/negative/variant/kept/"))
 	s.edit(negative, "remove the line", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\n"))
 	s.passes(s.normal("variants"))
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// -run can pick a marked case alone: the base's committed failure
 	// stands in for its run's.
@@ -402,7 +402,7 @@ b1 is twice a1
 	r = s.normal("variants", "-test.run=TestCorpus/script/negative/")
 	s.fails(r, "--- FAIL: TestCorpus/script/negative/variant/summed/echo", "echo panicked: boom")
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
-	s.restore(negative, written, "put it back")
+	s.restoreMerged(negative, written, "put it back")
 
 	// Where the base and its one variant each fail and then panic, the
 	// line marks no case, and says the variant's case panicked too.
@@ -773,7 +773,7 @@ func TestPerturbationDeclines(t *testing.T) {
 	// When looped applies again, the update replaces the declined section
 	// with the variant's inputs, and writes its cases. The base doesn't
 	// err, and the archive records that looped declines it, as it did.
-	s.restore(twice, fresh, "the base as it was, which looped doesn't decline")
+	s.restoreMerged(twice, fresh, "the base as it was, which looped doesn't decline")
 	s.edit(twice, "record that looped declines the base, in place of its variant", func(a *archive.Archive) {
 		drop("perturbation/looped/go/")(a)
 		insert("perturbation/looped/go/declined", "the base's do/ tree already errs\n", "perturbation/upper/go/")(a)
@@ -787,7 +787,7 @@ func TestPerturbationDeclines(t *testing.T) {
 
 	// And the reverse, from the archive the update wrote, in one update:
 	// the inputs go, and the declined section comes, beside the orphans.
-	s.restore(twice, erring, "make the base err again")
+	s.restoreMerged(twice, erring, "make the base err again")
 	s.fails(s.update("perturbations"), "perturbation/looped/out/echo/error.txt is recorded, and looped declines the base")
 	s.hasSections(twice, map[string]string{"perturbation/looped/go/declined": "the base's do/ tree already errs\n"}, "perturbation/looped/go/in/", "perturbation/looped/go/delete")
 	s.done()
@@ -889,7 +889,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 	// looped's variant, marked, and a base that errs, which looped
 	// declines. The update fails on the change and leaves the variant's
 	// inputs, which its cases read, in place of a declined section.
-	s.restore(twice, marked, "upper's variant as upper made it")
+	s.restoreMerged(twice, marked, "upper's variant as upper made it")
 	s.edit(twice, "mark looped's variant, and make the base err, so looped declines it", func(a *archive.Archive) {
 		set("gaps", "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
 		insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a)
@@ -921,7 +921,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 	// and a gap marks the variant: looped makes it. The update fails on the
 	// change, and leaves the declined section in place; once the line is
 	// gone, it writes the variant.
-	s.restore(twice, marked, "upper's variant as upper made it, and a base that doesn't err")
+	s.restoreMerged(twice, marked, "upper's variant as upper made it, and a base that doesn't err")
 	s.edit(twice, "mark looped's variant, and record that looped declines the base, in place of the variant", func(a *archive.Archive) {
 		set("gaps", "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
 		drop("perturbation/looped/go/")(a)
@@ -1057,14 +1057,14 @@ func TestPerturbationJennyChanges(t *testing.T) {
 
 	// From before the change, one pass of the module's update settles it
 	// with the owner first too, and with both at once.
-	s.restore(twice, before, "restore the archive from before the jenny changed")
+	s.restoreMerged(twice, before, "restore the archive from before the jenny changed")
 	s.passes(s.update("tr-jenny"))
 	// The owner's update alone rewrites the inputs, so its normal run,
 	// which reads them, passes.
 	s.passes(s.normal("tr-jenny"))
 	s.passes(s.run("b", "tr-b-jenny", true))
 	s.sameMerged(twice, settled)
-	s.restore(twice, before, "restore the archive from before the jenny changed")
+	s.restoreMerged(twice, before, "restore the archive from before the jenny changed")
 	for _, r := range s.parallel(childRun{".", "tr-jenny", true}, childRun{"b", "tr-b-jenny", true}) {
 		s.passes(r)
 	}
@@ -1146,7 +1146,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	s.fails(s.normal("tr-jenny"), echoMissing)
 	s.fails(s.run("b", "tr-b-jenny", true), known("copy", "2"))
 	s.hasSections(twice, nil, "perturbation/upper/go/out/echo/go/")
-	s.restore(twice, bothGaps, "restore echo's known gap")
+	s.restoreMerged(twice, bothGaps, "restore echo's known gap")
 
 	// A person deletes the files of echo's known gap, and fixes copy's
 	// test and removes its gap, so no package's update fails on a
@@ -1174,7 +1174,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	s.passes(s.normal("tr-jenny"))
 	s.passes(s.run("b", "tr-b-jenny", false))
 
-	s.restore(twice, edited, "restore the edited archive, for b's update first")
+	s.restoreMerged(twice, edited, "restore the edited archive, for b's update first")
 	s.passes(s.run("b", "tr-b-jenny", true))
 	s.hasSections(twice, map[string]string{"perturbation/upper/go/out/copy/go/values.txt": "A1 SIX\nA1 SIX\n"}, "perturbation/upper/go/out/echo/go/", "perturbation/upper/go/out/copy/go/failure")
 	s.fails(s.normal("tr-jenny"), echoMissing)
@@ -1206,7 +1206,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.fails(s.run("b", "tr-b", false), "copy failed:\n  stop\n"+restaged,
 		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
-	s.restore(twice, settled, "restore the settled archive")
+	s.restoreMerged(twice, settled, "restore the settled archive")
 	s.passes(s.run("b", "tr-b-probe", true))
 	s.edit(twice, "add an empty probe instruction to upper's input by hand", insert("perturbation/upper/go/in/do/probe", "", "perturbation/upper/go/out/"))
 	s.fails(s.run("b", "tr-b-probe", false), "copy's probe said the input isn't for it, and gave no reason.",
@@ -1214,7 +1214,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 
 	// A known gap's own note says the update runs it on what upper
 	// makes.
-	s.restore(twice, settled, "restore the settled archive")
+	s.restoreMerged(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's case of copy, whose test fails on what upper makes, and delete its files", func(a *archive.Archive) {
 		insert("in/do/fail-on/copy", "A1\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper/go copy/go Waits on sheets#9.\n", "out/")(a)
@@ -1229,7 +1229,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.lacks(r, "known gaps", "copy's")
 
 	// Only the cases that failed are noted: not a known gap that passes.
-	s.restore(twice, settled, "restore the settled archive")
+	s.restoreMerged(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's case of keep, whose test fails on what upper makes", func(a *archive.Archive) {
 		insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper/go keep/go Waits on sheets#10.\n", "out/")(a)
@@ -1567,7 +1567,7 @@ b1 is twice a1
 	r = s.normal("probe", only)
 	s.fails(r, "echo's probe panicked: probe boom", "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.")
 	s.lacks(r, "panicked too")
-	s.restore(negative, before, "put it back")
+	s.restoreMerged(negative, before, "put it back")
 
 	// So does a probe that says no with no reason, which the run fails.
 	s.edit(negative, "doubled's probe now says no with no reason", set("variant/doubled/in/do/probe", ""))
@@ -1655,7 +1655,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.lacks(r, "and it marks none")
 	s.cat(neg)
 	s.hasSections(neg, map[string]string{"variant/doubled/out/evaluate/go/failure": failure})
-	s.restore(neg, written, "put it back")
+	s.restoreMerged(neg, written, "put it back")
 
 	// Converting stops at parse on the base, and so on doubled, which keeps
 	// the base's input.
@@ -1668,7 +1668,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.lacks(r, "and it marks none")
 	s.cat(neg)
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
-	s.restore(neg, written, "put it back")
+	s.restoreMerged(neg, written, "put it back")
 
 	// The base's case passes, while converting stops before doubled's. The
 	// base's closed line keeps its case as committed, with its failure,

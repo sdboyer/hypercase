@@ -163,7 +163,7 @@ func TestOutcomeFailures(t *testing.T) {
 	r = s.normal("outcomes")
 	s.fails(r, "script/cl-panic: The classifier panics.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this case.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this case.")
 	s.lacks(r, "has no golden", "If the change is intended")
-	s.restore("testdata/script/cl-panic.txtar", clPanic, "restore the case")
+	s.restoreMerged("testdata/script/cl-panic.txtar", clPanic, "restore the case")
 
 	// A gap excuses none of these: each case fails the same when
 	// one marks it, and an update writes nothing for it.
@@ -182,7 +182,7 @@ func TestOutcomeFailures(t *testing.T) {
 	for _, name := range failing {
 		p := "testdata/script/" + name + ".txtar"
 		s.hasSections(p, nil, "out/")
-		s.restore(p, unmarked[name], "remove the line")
+		s.restoreMerged(p, unmarked[name], "remove the line")
 	}
 
 	// Such a case has no outcome to judge, so a committed one is no orphan,
@@ -292,7 +292,7 @@ func TestKnownGapOutcome(t *testing.T) {
 
 	// A known gap whose run fails otherwise gains no outcome: an update
 	// writes nothing for it, and no run says to add one.
-	s.restore(negative, before, "restore the known gap")
+	s.restoreMerged(negative, before, "restore the known gap")
 	s.edit(negative, "drop the outcome, and give the run an undeclared output, committed too", func(a *archive.Archive) {
 		drop("out/echo/go/outcome")(a)
 		insert("in/do/out/zz.undeclared", "z\n", "gaps")(a)
@@ -344,7 +344,7 @@ func TestKnownGapOutcomeCodes(t *testing.T) {
 	s.unchanged(files)
 	s.passes(s.normal("judged-codes"))
 
-	s.restore(negative, original, "restore the known gap, whose error Codes gives no code")
+	s.restoreMerged(negative, original, "restore the known gap, whose error Codes gives no code")
 	s.passes(s.normal("judged-codes"))
 	s.done()
 }
@@ -404,7 +404,7 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	s.passes(s.normal("tr-jenny"))
 
 	// The known gap commits what the old inputs gave.
-	s.restore(twice, settled, "restore the settled archive")
+	s.restoreMerged(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give", markGap("A1 SIX\n"))
 	s.fails(s.update("tr-jenny"), "gaps, line 1, marks the case: \"perturbation/upper/go echo/go The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
 	s.hasSections(twice, map[string]string{
@@ -698,7 +698,7 @@ func TestChecks(t *testing.T) {
 	s.fails(r, "perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant.")
 	s.lacks(r, "the corpus check cases's findings, differs")
 	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
-	s.restore(twice, settled, "remove the section")
+	s.restoreMerged(twice, settled, "remove the section")
 
 	// The cases of a perturbation no corpus type lists are a stale entry
 	// of the harness directory they are in: no check reads them, a normal
@@ -725,7 +725,7 @@ func TestChecks(t *testing.T) {
 	beside := "can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+beside, "the corpus check cases "+beside, "the corpus check unsorted "+beside)
 	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
-	s.restore(twice, unrecorded, "remove the section")
+	s.restoreMerged(twice, unrecorded, "remove the section")
 	// The update records each decline, so the checks read the cases, and
 	// a variant whose decline the archive records has none: its cases'
 	// sections are orphans, which the run fails on until a person deletes

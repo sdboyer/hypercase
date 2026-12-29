@@ -20,12 +20,12 @@ const (
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
 	// StageConverter is a converter's case: a file converter's product,
-	// under via/<converter>/<lang>/, which is the input view of the tests
-	// past it, then what its case wrote under out/<converter>/<lang>/, its
+	// under via/<converter>/, which is the input view of the tests past
+	// it, then what its case wrote under out/<converter>/, its
 	// declared outputs, a value converter's rendering of its product and
 	// its error among them. One run writes both, so they are one stage.
 	StageConverter = "converter"
-	// StageTest is a suite's outputs, under out/<suite>/<lang>/.
+	// StageTest is a suite's outputs, under out/<suite>/.
 	StageTest = "test"
 )
 
@@ -80,9 +80,9 @@ type Stage struct {
 
 // A StageFile is one file of a stage: its path in the stage, and the
 // archive section that commits it. Product records a file of a file
-// converter's product, by its path under via/<converter>/<lang>/, which
-// the tests past the converter read; any other file of a converter's stage
-// is its case's own, by its path under out/<converter>/<lang>/. A file is
+// converter's product, by its path under via/<converter>/, which the
+// tests past the converter read; any other file of a converter's stage is
+// its case's own, by its path under out/<converter>/. A file is
 // one stage's by its path and whether it is a product's, so a product's
 // file and a case's own file of one path are two.
 type StageFile struct {
@@ -539,8 +539,8 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	kase, _ := caseAt(*b.row, s.Test)
 	key := f.Path
 	if f.Product {
-		// An inputs file maps a product's files by the base's via/ names.
-		key = archive.InputID{}.Via(b.decls[s.Test].ID, f.Path).String()
+		// An inputs file maps a product's files under via/<converter>/.
+		key = archive.Via + "/" + b.decls[s.Test].ID.Name() + "/" + f.Path
 	}
 	for _, m := range kase.Inputs {
 		if m.Path == key {
