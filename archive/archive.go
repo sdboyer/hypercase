@@ -159,11 +159,22 @@ func (p Problem) String() string {
 }
 
 // Check reports the problems of the archive's form, in section order. An
-// archive with a problem of form runs no cases, and no update writes it.
-// It takes each section's name apart with [ParseMember], whose refusal is
-// the section's problem, and refuses a perturbation's declined section
-// that isn't UTF-8, since a reason, which [CheckDeclined] judges, is text.
-func (a *Archive) Check() []Problem {
+// archive with a problem of form runs no cases, and no update writes its
+// cases' files. It takes each section's name apart with [ParseMember],
+// whose refusal is the section's problem, and refuses a section an update
+// writes, whose file is in a harness directory, under
+// testdata/hypercase/, since an archive is what people write.
+func (a *Archive) Check() []Problem { return a.check(false) }
+
+// CheckWithWritten reports the problems of form of an archive in memory
+// that has sections an update writes, as Check does, but refuses none of
+// those: a perturbation's variant as a run makes it, or an archive merged
+// with the files of harness directories. It refuses a perturbation's
+// declined section that isn't UTF-8, since a reason, which
+// [CheckDeclined] judges, is text.
+func (a *Archive) CheckWithWritten() []Problem { return a.check(true) }
+
+func (a *Archive) check(written bool) []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
 	var names []string
@@ -179,6 +190,10 @@ func (a *Archive) Check() []Problem {
 		}
 		if err != nil {
 			ps = append(ps, Problem{Section: s.Name, Msg: err.Error()})
+			continue
+		}
+		if !written && !m.HandWritten() {
+			ps = append(ps, Problem{Section: s.Name, Msg: "an update writes this file, in a harness directory under testdata/hypercase/, and an archive has only what people write"})
 			continue
 		}
 		switch m.Top() {
@@ -309,14 +324,15 @@ func (a *Archive) HandWrittenSections() []Section {
 	return hs
 }
 
-// Place returns the archive with every update-written section in its place.
-// The base comes first: its hand-written sections in the order written,
-// then via/ and out/, each sorted by name. Each hand-written variant
-// follows, in the order written, laid out the same way. Each perturbation's
-// variant comes last, by the perturbation's name: in/ sorted by name, then
-// delete, then declined, then via/ and out/, each sorted by name. Where a
-// section goes depends only on names and on the hand-written sections,
-// never on where it sat.
+// Place returns the archive with every update-written section in its
+// place, as an archive merged with the files of harness directories orders
+// them. The base comes first: its hand-written sections in the order
+// written, then via/ and out/, each sorted by name. Each hand-written
+// variant follows, in the order written, laid out the same way. Each
+// perturbation's variant comes last, by the perturbation's name: in/
+// sorted by name, then delete, then declined, then via/ and out/, each
+// sorted by name. Where a section goes depends only on names and on the
+// hand-written sections, never on where it sat.
 func (a *Archive) Place() *Archive {
 	type group struct{ hand, in, del, declined, via, out []Section }
 	groups := map[InputID]*group{}
@@ -372,24 +388,6 @@ func (a *Archive) Place() *Archive {
 		}
 	}
 	return p
-}
-
-// Placed reports whether the archive's bytes are what an update writes: its
-// update-written sections in their place, in txtar's canonical form.
-func Placed(data []byte) bool {
-	return bytes.Equal(Parse(data).Place().Format(), data)
-}
-
-// HandWrittenEqual reports whether two archives have the same comment and
-// the same hand-written sections, in the same order, byte for byte.
-func HandWrittenEqual(a, b *Archive) bool {
-	if !bytes.Equal(a.Comment, b.Comment) {
-		return false
-	}
-	ha, hb := a.HandWrittenSections(), b.HandWrittenSections()
-	return slices.EqualFunc(ha, hb, func(x, y Section) bool {
-		return x.Name == y.Name && bytes.Equal(x.Data, y.Data)
-	})
 }
 
 // Holds reports why a section's data can't be held in an archive, or nil

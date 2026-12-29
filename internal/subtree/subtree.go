@@ -1,0 +1,277 @@
+// Package subtree reads and writes what updates write: the files of each
+// package's harness directory, testdata/hypercase/<lang>/<harness>/ at
+// the top of its repository, as a run, the report and every other reader
+// take them. A harness directory has the package's registry,
+// registry.json, its corpus checks' findings, under checks/, and the files
+// of its cases, under <corpus>/<archive>/, laid out as
+// archive.Member.HarnessPath lays each out. A reader merges the files of
+// an archive's directory in each harness directory it reads with the
+// archive's sections, which people write, into one archive in memory, with
+// the names an archive's grammar gives every section, as Merge does.
+package subtree
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/registry"
+)
+
+// ChecksDir is the directory of a harness directory's findings, one file
+// for each corpus check, named <check>.txt.
+const ChecksDir = archive.ChecksDir
+
+// ArchiveDir returns the directory of an archive's files in a harness
+// directory: <corpus>/<archive>, below the harness directory.
+func ArchiveDir(corpus, name string) string { return corpus + "/" + name }
+
+// Files is what a harness directory of one language has for one archive:
+// the files of its members, and what the layout has no place for.
+type Files struct {
+	// Sections are the members' files, each named as the archive's grammar
+	// names its member, by [archive.ParseHarnessPath], in their paths'
+	// order.
+	Sections []archive.Section
+	// Unknown are the paths, below the archive's directory, of the files
+	// the layout has no place for, sorted.
+	Unknown []string
+	// Temps are the paths, below the archive's directory, of the temp files
+	// writes left, as archive.IsTemp tells them, sorted.
+	Temps []string
+}
+
+// A LinkError is a symbolic link in a harness directory, which no reader
+// follows, since a revision's tree has no files under one.
+type LinkError struct {
+	Path string // its slash path in the tree read
+}
+
+func (e *LinkError) Error() string {
+	return fmt.Sprintf("%s is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", e.Path)
+}
+
+// Read returns the files the harness directory dir, a slash path in fsys,
+// of the language lang, has for the archive of the given name in the
+// corpus: those under <corpus>/<archive>/. An archive's directory that
+// isn't there has no files. A symbolic link anywhere under it is a
+// *LinkError, and a declined file that isn't UTF-8, which a reason is not,
+// is unknown.
+func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
+	top := path.Join(dir, ArchiveDir(corpus, name))
+	f := &Files{}
+	err := fs.WalkDir(fsys, top, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p == top:
+			return fs.SkipAll
+		case err != nil:
+			return err
+		case d.Type()&fs.ModeSymlink != 0:
+			return &LinkError{Path: p}
+		case d.IsDir():
+			return nil
+		}
+		rel := strings.TrimPrefix(p, top+"/")
+		if archive.IsTemp(d.Name()) {
+			f.Temps = append(f.Temps, rel)
+			return nil
+		}
+		m, err := archive.ParseHarnessPath(lang, rel)
+		if err != nil || !d.Type().IsRegular() {
+			f.Unknown = append(f.Unknown, rel)
+			return nil
+		}
+		data, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return err
+		}
+		if m.Top() == archive.Declined && !utf8.Valid(data) {
+			f.Unknown = append(f.Unknown, rel)
+			return nil
+		}
+		f.Sections = append(f.Sections, archive.Section{Name: m.String(), Data: data})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(f.Unknown)
+	slices.Sort(f.Temps)
+	return f, nil
+}
+
+// A DuplicateError is a member two harness directories that a reader
+// merges each have a file of.
+type DuplicateError struct {
+	Name string // the member, as the archive's grammar names it
+}
+
+func (e *DuplicateError) Error() string {
+	return fmt.Sprintf("two harness directories each have a file of %s", e.Name)
+}
+
+// Merge returns the archive a, which has only what people write, with the
+// sections of each of files added, in their places, as archive.Place
+// places them. A name two of them have, or a has, is a *DuplicateError.
+func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, error) {
+	m := &archive.Archive{Comment: a.Comment, Sections: slices.Clone(a.Sections)}
+	seen := map[string]bool{}
+	for _, s := range a.Sections {
+		seen[s.Name] = true
+	}
+	for _, ss := range files {
+		for _, s := range ss {
+			if seen[s.Name] {
+				return nil, &DuplicateError{Name: s.Name}
+			}
+			seen[s.Name] = true
+			m.Sections = append(m.Sections, s)
+		}
+	}
+	return m.Place(), nil
+}
+
+// ReadDeclared returns the archive a, which has only what people write,
+// of the given name in the corpus, merged with the files of its cases
+// that the registries d say each package's update writes, read from fsys,
+// rooted at the top of the repository: of each test and file converter,
+// those of the harness directory of the package that owns it, and of each
+// perturbation's variants' inputs, those of the package that owns the
+// perturbation, in every language. What else a harness directory has is
+// the business of its package's run, which fails on it, as a stale entry
+// or a file the layout has no place for.
+func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, error) {
+	c := d.Corpus(corpus)
+	if c == nil {
+		return Merge(a)
+	}
+	variants := map[archive.InputID]bool{}
+	for _, v := range a.Variants() {
+		variants[v.ID] = true
+	}
+	owners := map[archive.TestID]registry.Reg{}
+	for _, t := range d.Owned(corpus) {
+		if t.Suite != nil || t.Converter.File {
+			owners[t.ID] = *t.Owner
+		}
+	}
+	perturbations := map[archive.InputID]registry.Reg{}
+	for _, cp := range c.Perturbations {
+		perturbations[cp.ID] = cp.Owner
+	}
+	same := func(x, y registry.Reg) bool { return x.Lang == y.Lang && x.Dir == y.Dir }
+	writes := func(g registry.Reg, m archive.Member) bool {
+		in := m.Input()
+		switch in.Kind() {
+		case archive.Variant:
+			if !variants[in] {
+				return false
+			}
+		case archive.Perturbation:
+			o, ok := perturbations[in]
+			if !ok {
+				return false
+			}
+			if t := m.Top(); t == archive.In || t == archive.Delete || t == archive.Declined {
+				return same(o, g)
+			}
+		}
+		o, ok := owners[m.Test()]
+		if !ok || m.Top() == archive.Via && d.Test(m.Test()).Suite != nil {
+			return false
+		}
+		return same(o, g)
+	}
+	var files [][]archive.Section
+	for _, g := range d.Regs {
+		f, err := Read(fsys, registry.DirOf(g.Lang, g.Dir), g.Lang, corpus, name)
+		if err != nil {
+			return nil, err
+		}
+		var written []archive.Section
+		for _, s := range f.Sections {
+			if m, _ := archive.ParseMember(s.Name); writes(g, m) {
+				written = append(written, s)
+			}
+		}
+		files = append(files, written)
+	}
+	return Merge(a, files...)
+}
+
+// Write writes, in dir, the directory of an archive in a harness
+// directory on disk, the files of set, by their paths below it, each whose
+// bytes differ from the file there, and removes each file of remove that
+// is there. A file it writes goes through a temp file beside it, renamed
+// over it, as archive.WriteFile writes one. It then removes each
+// directory it emptied, up to dir itself, and none above.
+func Write(dir string, set map[string][]byte, remove []string) error {
+	for _, p := range slices.Sorted(maps.Keys(set)) {
+		name := filepath.Join(dir, filepath.FromSlash(p))
+		if old, err := os.ReadFile(name); err == nil && bytes.Equal(old, set[p]) {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			return err
+		}
+		if err := archive.WriteFile(name, set[p]); err != nil {
+			return err
+		}
+	}
+	emptied := map[string]bool{}
+	for _, p := range remove {
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for d := path.Dir(p); ; d = path.Dir(d) {
+			emptied[d] = true
+			if d == "." {
+				break
+			}
+		}
+	}
+	return Prune(dir, emptied)
+}
+
+// Prune removes each directory of dirs, slash paths below dir, that has
+// nothing in it, the deepest first, and dir itself, ".", where it is among
+// them and empty then. It removes no directory above dir.
+func Prune(dir string, dirs map[string]bool) error {
+	sorted := slices.SortedFunc(maps.Keys(dirs), func(a, b string) int {
+		if n := strings.Count(b, "/") - strings.Count(a, "/"); n != 0 {
+			return n
+		}
+		return strings.Compare(a, b)
+	})
+	// "." has no slash, as a directory one level down has none, so it
+	// goes last of all.
+	sorted = slices.DeleteFunc(sorted, func(d string) bool { return d == "." })
+	if dirs["."] {
+		sorted = append(sorted, ".")
+	}
+	for _, d := range sorted {
+		name := filepath.Join(dir, filepath.FromSlash(d))
+		entries, err := os.ReadDir(name)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			return err
+		case len(entries) > 0:
+			continue
+		}
+		if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}

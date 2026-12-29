@@ -359,6 +359,67 @@ func (m Member) String() string {
 	return m.input.Prefix() + m.top
 }
 
+// HarnessPath is where a harness directory keeps the file of an
+// update-written member: its path below the directory of its archive
+// there, which is its name less each language, since a harness directory
+// is one language's. The base's out/<test>/<lang>/<file> is
+// out/<test>/<file>, a hand-written variant's
+// variant/<name>/via/<converter>/<lang>/<tree>/<file> is
+// variant/<name>/via/<converter>/<tree>/<file>, and a perturbation's
+// perturbation/<name>/<lang>/out/<test>/<lang>/<file> is
+// perturbation/<name>/out/<test>/<file>. [ParseHarnessPath] takes it
+// back.
+func (m Member) HarnessPath() string {
+	switch m.top {
+	case In:
+		return m.input.HarnessPrefix() + In + "/" + m.path
+	case Out, Via:
+		return m.input.HarnessPrefix() + m.top + "/" + m.test.name + "/" + m.path
+	}
+	return m.input.HarnessPrefix() + m.top
+}
+
+// HarnessPrefix is what the paths of the input's files in a harness
+// directory start with, below the directory of its archive there: "" for
+// the base, variant/<name>/, or perturbation/<name>/, as
+// [Member.HarnessPath] gives them.
+func (id InputID) HarnessPrefix() string {
+	if id.IsBase() {
+		return ""
+	}
+	return id.kind + "/" + id.name + "/"
+}
+
+// errNoPlace is [ParseHarnessPath]'s refusal of a path that is no
+// update-written member's.
+var errNoPlace = errors.New("below an archive's directory, a harness directory keeps out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and keeps out/ and via/ under variant/<name>/ too")
+
+// ParseHarnessPath returns the update-written member whose file a harness
+// directory of the language lang keeps at p, a path below the directory of
+// an archive there, as [Member.HarnessPath] gives it. It refuses a path
+// that is no update-written member's.
+func ParseHarnessPath(lang, p string) (Member, error) {
+	prefix, rest := "", p
+	switch top, r, _ := strings.Cut(p, "/"); top {
+	case Variant:
+		n, below, _ := strings.Cut(r, "/")
+		prefix, rest = Variant+"/"+n+"/", below
+	case Perturbation:
+		n, below, _ := strings.Cut(r, "/")
+		prefix, rest = Perturbation+"/"+n+"/"+lang+"/", below
+	}
+	if top, r, _ := strings.Cut(rest, "/"); top == Out || top == Via {
+		if test, file, ok := strings.Cut(r, "/"); ok {
+			rest = top + "/" + test + "/" + lang + "/" + file
+		}
+	}
+	m, err := ParseMember(prefix + rest)
+	if err != nil || m.HandWritten() || m.HarnessPath() != p {
+		return Member{}, errNoPlace
+	}
+	return m, nil
+}
+
 // HandWritten reports whether the member is written by a person and never
 // touched by an update: any member of the base or a hand-written variant
 // but its out/ and via/.

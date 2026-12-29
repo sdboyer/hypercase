@@ -102,10 +102,10 @@ func TestRoundTrip(t *testing.T) {
 	if got := string(a.Format()); got != wellFormed {
 		t.Errorf("formatting a parsed archive changed it:\n%s", got)
 	}
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Errorf("a well-formed archive has problems: %v", ps)
 	}
-	if !Placed([]byte(wellFormed)) {
+	if !placed([]byte(wellFormed)) {
 		t.Error("a well-formed archive isn't placed")
 	}
 }
@@ -328,7 +328,7 @@ b
 	if got := string(a.Place().Format()); got != want {
 		t.Errorf("Place:\n%s", got)
 	}
-	if Placed(a.Format()) {
+	if placed(a.Format()) {
 		t.Error("an archive out of place reads as placed")
 	}
 }
@@ -397,10 +397,10 @@ accepted
 	if got := string(a.Place().Format()); got != want {
 		t.Errorf("Place:\n%s", got)
 	}
-	if Placed(a.Format()) {
+	if placed(a.Format()) {
 		t.Error("an archive out of place reads as placed")
 	}
-	if !Placed([]byte(want)) {
+	if !placed([]byte(want)) {
 		t.Error("the placed archive doesn't read as placed")
 	}
 }
@@ -491,4 +491,10 @@ func TestIsTempOf(t *testing.T) {
 			t.Errorf("IsTempOf(%q, %q) = %t, want %t", tt.name, tt.file, got, tt.want)
 		}
 	}
+}
+
+// placed reports whether the archive's bytes are its sections in their
+// places, as Place places them, in txtar's canonical form.
+func placed(data []byte) bool {
+	return bytes.Equal(Parse(data).Place().Format(), data)
 }
