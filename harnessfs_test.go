@@ -27,6 +27,16 @@ func (c countingFS) Stat(name string) (fs.FileInfo, error) {
 	return c.fsys.Stat(name)
 }
 
+func (c countingFS) Lstat(name string) (fs.FileInfo, error) {
+	c.counts["lstat "+name]++
+	return c.fsys.Lstat(name)
+}
+
+func (c countingFS) ReadLink(name string) (string, error) {
+	c.counts["readlink "+name]++
+	return c.fsys.ReadLink(name)
+}
+
 func (c countingFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	c.counts["readdir "+name]++
 	return c.fsys.ReadDir(name)
@@ -72,15 +82,15 @@ func TestHarnessFS(t *testing.T) {
 	}
 	for name, n := range counts {
 		want := 1
-		if strings.Contains(name, "h2/") {
+		if strings.Contains(name+"/", " h2/") {
 			want = 3
 		}
 		if n != want {
 			t.Errorf("after three reads of each archive, the tree had %d reads of %s, not %d", n, name, want)
 		}
 	}
-	if counts["stat h/sheet/gone"] != 1 {
-		t.Errorf("the archive with no directory had %d stats, not one", counts["stat h/sheet/gone"])
+	if counts["lstat h/sheet/gone"] != 1 {
+		t.Errorf("the archive with no directory had %d lstats, not one", counts["lstat h/sheet/gone"])
 	}
 	if counts["readfile h2/sheet/prices/out/parse/outcome"] != 3 {
 		t.Errorf("the file of h2 had %d reads, not three", counts["readfile h2/sheet/prices/out/parse/outcome"])
