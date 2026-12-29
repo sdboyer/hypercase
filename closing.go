@@ -104,8 +104,9 @@ type closing struct {
 
 // claims are what a closing says the update does with a case, and writes
 // or leaves. TestClosings checks each field against what the update did,
-// and fails on a field it has no check for. A section is named whole, by
-// its name in the merged input.
+// and fails on a field it has no check for. A file is named as a message
+// names it, by its path below the archive's directory in the Go harness
+// directory.
 type claims struct {
 	// Does is what the update does with the case, as fateWords words its
 	// fate there, where it does otherwise than this run. It is "" in the
