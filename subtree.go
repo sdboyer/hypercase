@@ -233,7 +233,8 @@ func (w written) stale(m archive.Member) (entry, why string) {
 // merged with the files the run reads of it: those of the package's
 // harness directory that its update still writes, and those of each
 // file converter and perturbation it uses, from the harness directory of
-// the package that owns it. It returns the package's own files too, by
+// the package that owns it, but for those of a hand-written variant the
+// archive no longer lists. It returns the package's own files too, by
 // their members' names. What else a harness directory has is the
 // business of the stale check of the package whose directory it is.
 // Where it reads another package's directory, it takes the corpus root's
@@ -264,6 +265,10 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		}
 	}
 	files := [][]archive.Section{mine}
+	variants := map[archive.InputID]bool{}
+	for _, v := range a.Variants() {
+		variants[v.ID] = true
+	}
 	for _, o := range owners {
 		f, err := subtree.Read(fsys, registry.DirOf(lang.Go, o), lang.Go, corpus, name)
 		if err != nil {
@@ -272,6 +277,9 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		var theirs []archive.Section
 		for _, s := range f.Sections {
 			m, _ := archive.ParseMember(s.Name)
+			if in := m.Input(); in.Kind() == archive.Variant && !variants[in] {
+				continue
+			}
 			if r.ownedBy(corpus, m, o) {
 				theirs = append(theirs, s)
 			}

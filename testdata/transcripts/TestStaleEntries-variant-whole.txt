@@ -138,22 +138,6 @@ FAIL
 $ go test ./b  # strip-b
     testdata/hypercase/go/b/export/prices/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    export/prices/variant/doubled: 
-        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        variant/doubled/out/evaluate/inputs has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/evaluate/outcome has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/evaluate/values.txt has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-    export/prices/variant/doubled: 
-        list: Lists the files of the script's input view, with their bytes.
-        variant/doubled/out/list/files.txt has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/list/inputs has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/list/outcome has no golden.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     testdata/hypercase/go/b/checks/products.txt, the corpus check products's findings, differs (-golden +got):
           export/prices/perturbation/louder/go import/go evaluate/out/values.txt "A1 3\n"
           export/prices/perturbation/louder/go import/go quote/A1 "3\n"
@@ -171,10 +155,6 @@ $ go test ./b  # strip-b
         resolve ran on prices
         evaluate's probe ran
         evaluate ran on prices
-        parse ran on prices
-        resolve ran on prices
-        evaluate's probe ran
-        evaluate ran on prices
         parse ran on plain
         resolve ran on plain
         evaluate's probe ran
@@ -184,13 +164,10 @@ $ go test ./b  # strip-b
         evaluate's probe ran
         evaluate ran on plain
 --- FAIL: TestCorpus
-    --- FAIL: TestCorpus/export
-        --- FAIL: TestCorpus/export/prices
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- FAIL: TestCorpus/export/prices/variant/doubled
-                --- FAIL: TestCorpus/export/prices/variant/doubled/evaluate
-                --- FAIL: TestCorpus/export/prices/variant/doubled/list
             --- PASS: TestCorpus/export/prices/perturbation/louder/go
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list

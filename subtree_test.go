@@ -398,6 +398,40 @@ func TestHarnessTouchesOnlyItsDirectory(t *testing.T) {
 	s.done()
 }
 
+// TestStaleVariantOfOwner: prices drops its hand-written variant doubled,
+// whose files of import the root package's harness directory has until
+// the root package's update deletes them. ./b reads import's files from
+// there, and leaves out those of a variant the archive no longer lists,
+// so its update, run before the root package's, runs no case of doubled
+// and writes none of its files, and its normal run then runs none either
+// and passes. The root package's normal run fails on its stale entry, and
+// once its update deletes it, both normal runs pass.
+func TestStaleVariantOfOwner(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	s.edit(prices, "drop the variant doubled", func(a *archive.Archive) {
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			return err == nil && m.HandWritten() && strings.HasPrefix(sec.Name, "variant/doubled/")
+		})
+	})
+	r := s.run("b", "strip-b", true)
+	s.passes(r)
+	s.lacks(r, "variant/doubled")
+	s.noneMatch("go/b/export/prices/variant/doubled/", "./b's update should write nothing of a variant the archive no longer lists")
+	s.someMatch(topHarness+"/export/prices/variant/doubled/", "only the root package's update deletes its files")
+	nb := s.run("b", "strip-b", false)
+	s.passes(nb)
+	s.lacks(nb, "variant/doubled")
+	s.fails(s.normal("strip-a"), harnessDir(".")+"export/prices/variant/doubled/ is left by an update")
+	s.passes(s.update("strip-a"))
+	s.noneMatch("/variant/doubled/", "the root package's update should have deleted its files of doubled")
+	s.passes(s.normal("strip-a"))
+	s.passes(s.run("b", "strip-b", false))
+	s.done()
+}
+
 // TestStaleEntries: an update deletes what it wrote that nothing it
 // registers or reads would write again: the files of an input whose
 // archive is gone, of a test or file converter or perturbation the
