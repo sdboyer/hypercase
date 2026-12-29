@@ -144,8 +144,10 @@ var staleFiles = map[string]string{
 
 // leftFiles are files stale leaves that no update deletes, and what the
 // normal run of the package whose harness directory has each says of it:
-// an output list no longer produces, and two files the layout of a
-// harness directory has no place for.
+// an output list no longer produces, and three files the layout of a
+// harness directory has no place for, one of them a .DS_Store, which a
+// file manager leaves in a directory it shows. A harness directory skips
+// no name that starts with a dot, since a case's output may have one.
 var leftFiles = map[string]struct{ data, says string }{
 	"testdata/hypercase/go/b/export/prices/out/list/old.txt": {"stale\n", "out/list/old.txt is an output the run no longer produces"},
 	"testdata/hypercase/go/b/export/prices/notes.txt":        {"Notes on prices.\n", "testdata/hypercase/go/b/export/prices/notes.txt is a file a harness directory has no place for"},
