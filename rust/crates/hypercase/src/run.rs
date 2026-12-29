@@ -428,54 +428,85 @@ impl Runner {
     /// root's testdata/, as the root-package check walks it but into the
     /// directories it passes over too, finds a symbolic link there,
     /// testdata/ itself included, or can't finish, and likewise the
-    /// repository's testdata/hypercase/, where the update writes the
-    /// package's registry, and the testdata/ it is in. Every write the
-    /// update makes there, the lock's included, would go through such a
-    /// link, and the check runs in normal runs alone, so the update walks
-    /// before it writes anything. A link made while the update runs is left
-    /// to the next normal run's check.
+    /// package's harness directory, where the update writes, and each
+    /// directory on the way to it from the repository's top. Every write
+    /// the update makes would go through such a link, and the check runs in
+    /// normal runs alone, so the update walks before it writes anything. A
+    /// link made while the update runs is left to the next normal run's
+    /// check.
     ///
     /// The check passes over the repository's registries, and leaves another
-    /// corpus root to that root's check. The update writes in both: the
-    /// package's registry, and a corpus's directory with another corpus root
-    /// in it. So the update refuses every link under this root's testdata/,
-    /// some that no check reports among them: one in another corpus root's
-    /// directory, outside that root's own testdata/. Go: refuseLinks.
+    /// corpus root to that root's check. The update's walk of testdata/
+    /// passes over the repository's testdata/hypercase/ alone, where it
+    /// walks only the package's harness directory, so it refuses every link
+    /// under this root's testdata/, some that no check reports among them:
+    /// one in another corpus root's directory, outside that root's own
+    /// testdata/. Go: refuseLinks.
     fn refuse_links(&self, t: &mut NodeRun<'_>) -> bool {
         let td = self.abs(&self.root.testdata());
+        // The repository's testdata/hypercase/, by its path under td, where
+        // td is the repository's testdata/, which the walk of td passes
+        // over.
+        let mut registries = String::new();
+        if let Ok((_, a)) = osfs::stat_id(&td)
+            && let Ok((_, b)) = osfs::stat_id(&jenny::fs::join(&[
+                self.top.as_str(),
+                &jenny::fs::dir(introot::REGISTRIES),
+            ]))
+            && osfs::same_file(&a, &b)
+        {
+            registries = jenny::fs::join(&[td.as_str(), &jenny::fs::base(introot::REGISTRIES)]);
+        }
+        let refused = |t: &mut NodeRun<'_>, dir: &str, err: &jenny::Error| {
+            t.error(format_args!(
+                "reading {}: {}, so the update wrote nothing.\nFix what failed, then run {} again.",
+                self.rel(dir),
+                err,
+                self.update_cmd()
+            ));
+            true
+        };
         let mut links = Vec::new();
-        // The directories walked, on disk.
-        let mut walked = BTreeSet::new();
-        for dir in [td.clone(), introot::testdata_in(&self.top)] {
-            if !walked.insert(dir.clone()) {
-                continue;
-            }
-            let mut dir = dir;
-            match osfs::lstat(&dir) {
-                Err(err) if err.is_not_exist() => continue,
-                Ok(fi) if dir != td && (fi.mode() & FileMode::SYMLINK).0 == 0 => {
-                    // Of the repository's testdata/, the update writes only
-                    // in its hypercase/.
-                    dir = jenny::fs::join(&[&self.top, introot::REGISTRIES]);
-                    if osfs::lstat(&dir).is_err_and(|err| err.is_not_exist()) {
-                        continue;
-                    }
+        match osfs::lstat(&td) {
+            Ok(_) => {
+                let (found, err) = walk::links_outside(&td, &registries);
+                if let Some(err) = err {
+                    return refused(t, &td, &err);
                 }
-                _ => {}
+                links.extend(found);
             }
+            Err(err) if err.is_not_exist() => {}
+            Err(err) => return refused(t, &td, &err),
+        }
+        // The harness directory, and each directory on the way to it, but
+        // one the walk of testdata/ found already.
+        let mut dir = Some(self.top.clone());
+        for name in self.harness.split('/') {
+            let d = jenny::fs::join(&[dir.as_deref().expect("a directory on the way"), name]);
+            match osfs::lstat(&d) {
+                Err(err) if err.is_not_exist() => dir = None,
+                Err(err) => return refused(t, &d, &err),
+                Ok(fi) if (fi.mode() & FileMode::SYMLINK).0 != 0 => {
+                    if !links.contains(&d) {
+                        links.push(d);
+                    }
+                    dir = None;
+                }
+                Ok(_) => dir = Some(d),
+            }
+            if dir.is_none() {
+                break;
+            }
+        }
+        if let Some(dir) = dir {
             let (found, err) = walk::links(&dir);
             if let Some(err) = err {
-                t.error(format_args!(
-                    "reading {}: {}, so the update wrote nothing.\nFix what failed, then run {} again.",
-                    self.rel(&dir),
-                    err,
-                    self.update_cmd()
-                ));
-                return true;
+                return refused(t, &dir, &err);
             }
             links.extend(found);
         }
         if !links.is_empty() {
+            links.sort();
             let (reason, it) = walk::link_reason(&td, &links, &|p| self.rel(p));
             t.error(format_args!(
                 "{reason}, so the update wrote nothing.\n{}, then run {} again.",
