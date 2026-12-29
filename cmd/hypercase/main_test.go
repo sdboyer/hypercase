@@ -125,6 +125,26 @@ func removeArchive(t testing.TB, g *gittest.Repo, p string) {
 	removeHarnessed(t, g, path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar"))
 }
 
+// harnessFile returns the path, from the top of g, of the file of the
+// member, as the archive's grammar names it, of the archive at p, a slash
+// path from the top: in the harness directory of the package whose update
+// writes it, as write puts it.
+func harnessFile(t testing.TB, g *gittest.Repo, p, member string) string {
+	t.Helper()
+	m, err := archive.ParseMember(member)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(p, "/")
+	corpus, name := parts[len(parts)-2], strings.TrimSuffix(parts[len(parts)-1], ".txtar")
+	d, err := registry.ReadDeclared(os.DirFS(g.Dir), dirAt(path.Join(append([]string{"."}, parts[:len(parts)-3]...)...)), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := writerOf(t, d, corpus, m)
+	return registry.DirOf(w.Lang, w.Dir) + "/" + corpus + "/" + name + "/" + m.HarnessPath()
+}
+
 // writerOf returns the registry, of d, of the package whose update writes
 // the file of the member m of an archive of the corpus, as write says.
 func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Member) registry.Reg {

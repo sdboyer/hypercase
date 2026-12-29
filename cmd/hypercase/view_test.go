@@ -366,11 +366,11 @@ func TestViewOutputUnderVia(t *testing.T) {
 	}
 	write(t, g, map[string]string{fresh: arc("a")})
 	g.Commit("fresh")
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
+	a1 := harnessFile(t, g, prices, "via/import/go/sheet/A1")
+	if data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(a1))); err != nil || string(data) != "4\n" {
+		t.Fatalf("prices × import's product has no A1 of 4: %q, %v", data, err)
 	}
-	write(t, g, map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/go/sheet/A1 --\n4\n", "-- via/import/go/sheet/A1 --\n5\n", 1)})
+	write(t, g, map[string]string{fresh: arc("b"), a1: "5\n"})
 	m := model(t, g, "step11", "--base", "HEAD")
 	sections := func(archive, test, c string) map[string]string {
 		got := map[string]string{}
@@ -388,7 +388,7 @@ func TestViewOutputUnderVia(t *testing.T) {
 	if got, want := sections(fresh, goTest("calc"), "sheet/fresh"), map[string]string{"via/notes.txt": "out/calc/go/via/notes.txt", "via/calc/x": "out/calc/go/via/calc/x"}; !maps.Equal(got, want) {
 		t.Errorf("fresh × calc's changed files, by path, have sections %v, want %v", got, want)
 	}
-	if got, want := sections(prices, goTest("import"), "csv/prices"), map[string]string{"via/import/go/sheet/A1": "via/import/go/sheet/A1"}; !maps.Equal(got, want) {
+	if got, want := sections(prices, goTest("import"), "csv/prices"), map[string]string{"via/import/sheet/A1": "via/import/go/sheet/A1"}; !maps.Equal(got, want) {
 		t.Errorf("prices × import's changed files, by path, have sections %v, want %v", got, want)
 	}
 }
@@ -1081,15 +1081,14 @@ func TestViewStrayGap(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const divide = "step11/testdata/sheet/divide.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(divide)))
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(divide)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/calc/go/inputs --", "-- gaps --\nevalute/go Waits on sheets#7.\n-- out/calc/go/inputs --", 1)
-	if edited == string(data) {
-		t.Fatal("divide.txtar has no out/calc/go/inputs section to put the gap before")
+	if strings.Contains(string(data), "-- gaps --") {
+		t.Fatal("divide.txtar has gaps already")
 	}
-	write(t, g, map[string]string{divide: edited})
+	write(t, g, map[string]string{divide: string(data) + "-- gaps --\nevalute/go Waits on sheets#7.\n"})
 	m := model(t, g, "step11")
 	i := slices.IndexFunc(m.Tests, func(c view.Test) bool { return c.Name == goTest("evalute") })
 	if i < 0 || m.Tests[i].Kind != "" || !reflect.DeepEqual(m.Tests[i].Corpora, []string{"sheet"}) {
@@ -1158,15 +1157,10 @@ func TestViewNotRunInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const openQuote = "step11/testdata/csv/open-quote.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(openQuote)))
-	if err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(harnessFile(t, g, openQuote, "out/calc/go/outcome")))); err != nil {
+		t.Fatalf("open-quote × calc has no outcome file to put an inputs file beside: %v", err)
 	}
-	edited := strings.Replace(string(data), "-- out/calc/go/outcome --", "-- out/calc/go/inputs --\n-- out/calc/go/outcome --", 1)
-	if edited == string(data) {
-		t.Fatal("open-quote.txtar has no out/calc/go/outcome section to put an inputs file before")
-	}
-	write(t, g, map[string]string{openQuote: edited})
+	g.Write(map[string]string{harnessFile(t, g, openQuote, "out/calc/go/inputs"): ""})
 	m := model(t, g, "step11")
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
@@ -1199,22 +1193,20 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const loop = "step11/testdata/csv/loop.txtar"
-	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(loop)))
+	outcome, inputs := harnessFile(t, g, loop, "out/import/go/outcome"), harnessFile(t, g, loop, "out/import/go/inputs")
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/import/go/outcome --\npassed\n", "-- out/import/go/outcome --\nskipped no formulas\n", 1)
-	a := archive.Parse([]byte(edited))
-	n := len(a.Sections)
-	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/go/inputs" })
-	if edited == string(data) || len(a.Sections) != n-1 {
-		t.Fatal("csv/loop.txtar's import outcome isn't passed, or it has no inputs file")
+	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(inputs))); string(data) != "passed\n" || err != nil {
+		t.Fatal("csv/loop × import's outcome isn't passed, or it has no inputs file")
 	}
-	write(t, g, map[string]string{loop: string(a.Format())})
+	g.Write(map[string]string{outcome: "skipped no formulas\n"})
+	g.Remove(inputs)
 	m := model(t, g, "step11")
 	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
-		if p.Where == fmt.Sprintf("%s, %s", loop, archive.InputID{}.OutDir(archive.NewTestID("import", lang.Go))) && p.Msg == want {
+		if p.Where == loop+", out/import/" && p.Msg == want {
 			return
 		}
 	}
@@ -1235,18 +1227,17 @@ func TestViewNoProbeSkipped(t *testing.T) {
 		t.Run(tt.test, func(t *testing.T) {
 			t.Parallel()
 			g := toy(t)
-			data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(tt.archive)))
+			id := archive.NewTestID(tt.test, lang.Go)
+			outcome := harnessFile(t, g, tt.archive, archive.InputID{}.Out(id, archive.OutcomeFile).String())
+			inputs := archive.InputID{}.Out(id, revmap.Name).String()
+			data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
 			if err != nil {
 				t.Fatal(err)
 			}
-			id := archive.NewTestID(tt.test, lang.Go)
-			head := fmt.Sprintf("-- %s --\n", archive.InputID{}.Out(id, archive.OutcomeFile))
-			inputs := archive.InputID{}.Out(id, revmap.Name).String()
-			edited := strings.Replace(string(data), head+tt.from+"\n", head+"skipped no formulas\n", 1)
-			if edited == string(data) {
+			if string(data) != tt.from+"\n" {
 				t.Fatalf("%s's %s outcome isn't %q", tt.archive, tt.test, tt.from)
 			}
-			write(t, g, map[string]string{tt.archive: edited})
+			g.Write(map[string]string{outcome: "skipped no formulas\n"})
 			m := model(t, g, "step11")
 			found := false
 			for _, c := range m.Corpora {
