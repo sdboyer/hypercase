@@ -126,7 +126,7 @@ fn test_run_autotests_off() {
     );
     let r = s.run("p", "pkg-b", true, &[]);
     s.passes(&r);
-    let reg = s.read("testdata/hypercase/rust/p.json");
+    let reg = s.read("testdata/hypercase/rust/p/registry.json");
     match registry::peek(&reg) {
         Ok(h) if h.test_files == ["tests/corpus.rs", "tests/corpus/main.rs"] => {}
         got => s.error(format!(
@@ -225,7 +225,7 @@ fn test_run_workspace_key() {
     );
     let r = s.run("p", "pkg-b", true, &[]);
     s.passes(&r);
-    let reg = s.read("testdata/hypercase/rust/p.json");
+    let reg = s.read("testdata/hypercase/rust/p/registry.json");
     match registry::peek(&reg) {
         Ok(h) if h.test_files == ["tests/corpus.rs", "tests/corpus/main.rs"] => {}
         got => s.error(format!(
@@ -259,7 +259,10 @@ fn test_run_package_own_module() {
         );
         let r = s.run("testdata/p", "echo", true, &[]);
         s.passes(&r);
-        s.names_root("testdata/hypercase/rust/testdata~p.json", "testdata/p");
+        s.names_root(
+            "testdata/hypercase/rust/testdata~p/registry.json",
+            "testdata/p",
+        );
         s.finish();
     });
 }
@@ -287,7 +290,7 @@ fn test_run_nested_corpus_root() {
         );
         let r = s.update("layout-nested", &[]);
         s.passes(&r);
-        s.names_root("testdata/hypercase/rust/..json", "sub");
+        s.names_root("testdata/hypercase/rust/~/registry.json", "sub");
         let r = s.normal("layout-nested", &[]);
         s.passes(&r);
         s.finish();
@@ -355,7 +358,7 @@ fn test_run_other_repository() {
         s.fails(&r, &[refusal]);
         s.unchanged(&before);
         s.write(
-            "testdata/hypercase/rust/..json",
+            "testdata/hypercase/rust/~/registry.json",
             format!(
                 "{{\"format\": {}, \"corpusRoot\": \"sub\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
                 registry::FORMAT
@@ -396,7 +399,7 @@ fn test_run_nested_repository() {
             "a git repository at sub, nested in the fixture's, as a submodule is",
         );
         s.write_package_tests("sub/pkg", "a package with tests, in sub");
-        let nested = "testdata/hypercase/rust/sub~pkg.json";
+        let nested = "testdata/hypercase/rust/sub~pkg/registry.json";
         let refusal = "the workspace-root corpus is outside the package's repository, whose top is sub, from the workspace root, as where either is in a repository nested in the other's, and the package's registry is at the top of the package's repository, where no reader of the corpus root reads it. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository.";
         let before = s.snapshot();
         let r = s.run("sub/pkg", "pkg-b", true, &[]);
@@ -417,7 +420,7 @@ fn test_run_nested_repository() {
         s.fails(
             &r,
             &[&format!(
-                "{nested} is a registry, and its package's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository."
+                "{nested} is a registry, and its package's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nDelete its harness directory, testdata/hypercase/rust/sub~pkg/, and pass hypercase.Root, in its package, a corpus root in the package's repository."
             )],
         );
         s.remove("sub/.git", "sub is a repository no more");
@@ -565,7 +568,7 @@ fn test_run_update_dir() {
     s.write_package_tests("x/p", "a package with tests, in x");
     let r = s.run("x/p", "layout-deep", true, &[]);
     s.passes(&r);
-    let reg = "x/testdata/hypercase/rust/p.json";
+    let reg = "x/testdata/hypercase/rust/p/registry.json";
     let g = registry::parse(&s.read(reg)).unwrap_or_else(|err| panic!("{reg}: {err}"));
     let want = Update {
         dir: top_dir(),
@@ -603,7 +606,7 @@ fn test_run_update_dir_no_repository() {
     s.write_package_tests("x/p", "a package with tests, in x");
     let r = s.run("x/p", "layout-deep", true, &[]);
     s.passes(&r);
-    let reg = "x/testdata/hypercase/rust/p.json";
+    let reg = "x/testdata/hypercase/rust/p/registry.json";
     let g = registry::parse(&s.read(reg)).unwrap_or_else(|err| panic!("{reg}: {err}"));
     let want = Update {
         dir: top_dir(),
@@ -645,20 +648,20 @@ fn test_run_linked_package() {
         );
         let r = s.run_env("link", "pkg-b", &[&pwd, "FIXTURE_UPDATE_GOLDEN=1"], &[]);
         s.fails(&r, &[&refusal]);
-        if s.exists("testdata/hypercase/rust/link.json") {
+        if s.exists("testdata/hypercase/rust/link/registry.json") {
             s.error("the refused update wrote the registry named by the link's path");
         }
         let r = s.run_env("link", "pkg-b", &[&pwd], &[]);
         s.fails(&r, &[&refusal]);
         let r = s.run("real", "pkg-b", true, &[]);
         s.passes(&r);
-        if !s.exists("testdata/hypercase/rust/real.json") {
+        if !s.exists("testdata/hypercase/rust/real/registry.json") {
             s.error("the update by the package's real path wrote no registry");
         }
         let r = s.run("real", "pkg-b", false, &[]);
         s.passes(&r);
         s.write(
-            "testdata/hypercase/rust/link.json",
+            "testdata/hypercase/rust/link/registry.json",
             format!(
                 "{{\"format\": {}, \"corpusRoot\": \".\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
                 registry::FORMAT
@@ -670,7 +673,7 @@ fn test_run_linked_package() {
         s.fails(
             &r,
             &[&format!(
-                "testdata/hypercase/rust/link.json is a registry, and {why}.\nDelete it, and run its package's tests by the package's real path."
+                "testdata/hypercase/rust/link/registry.json is a registry, and {why}.\nDelete its harness directory, testdata/hypercase/rust/link/, and run its package's tests by the package's real path."
             )],
         );
         s.finish();
@@ -708,13 +711,13 @@ fn test_run_linked_corpus_root() {
         );
         let r = s.run("p", "pkg-b-other", true, &[]);
         s.fails(&r, &[&refusal]);
-        if s.exists("testdata/hypercase/rust/p.json") {
+        if s.exists("testdata/hypercase/rust/p/registry.json") {
             s.error("the refused update wrote the registry that names the link's path");
         }
         let r = s.run("p", "pkg-b-other", false, &[]);
         s.fails(&r, &[&refusal]);
         s.write(
-            "testdata/hypercase/rust/p.json",
+            "testdata/hypercase/rust/p/registry.json",
             format!(
                 "{{\"format\": {}, \"corpusRoot\": \"other\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
                 registry::FORMAT
@@ -726,7 +729,7 @@ fn test_run_linked_corpus_root() {
         s.fails(
             &r,
             &[&format!(
-                "testdata/hypercase/rust/p.json is a registry, and {why}.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
+                "testdata/hypercase/rust/p/registry.json is a registry, and {why}.\nDelete its harness directory, testdata/hypercase/rust/p/, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
             )],
         );
         s.finish();
@@ -764,7 +767,7 @@ fn test_run_no_test_file() {
         s.write_package_tests("p", "the package's test file");
         let r = s.run("p", "pkg-b", true, &[]);
         s.passes(&r);
-        if !s.exists("testdata/hypercase/rust/p.json") {
+        if !s.exists("testdata/hypercase/rust/p/registry.json") {
             s.error("the update wrote no registry for the package with a test file");
         }
         let r = s.run("p", "pkg-b", false, &[]);
@@ -800,7 +803,7 @@ fn test_run_no_corpus_root() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
                 "-   \"corpusRoot\": \".\",",
                 "+   \"corpusRoot\": \"gone\",",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
@@ -808,7 +811,7 @@ fn test_run_no_corpus_root() {
         );
         let r = s.update("layout-gone", &[]);
         s.passes(&r);
-        s.names_root("testdata/hypercase/rust/..json", "gone");
+        s.names_root("testdata/hypercase/rust/~/registry.json", "gone");
         let r = s.normal("layout-gone", &[]);
         s.passes(&r);
         s.finish();
