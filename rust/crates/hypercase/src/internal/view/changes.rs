@@ -97,8 +97,8 @@ pub struct Changes {
     /// The corpus checks whose findings changed, as the report gives them,
     /// by package, then check.
     pub findings: Vec<FindingsChange>,
-    /// What the loader found at the base that it can't show as it is, as
-    /// the model's problems are the head's.
+    /// The problems with the corpus at the base, as the model's problems are
+    /// the head's.
     pub problems: Vec<Problem>,
     /// The report's changes of cases in no hypercase, in the report's
     /// order, so a page can show them apart.

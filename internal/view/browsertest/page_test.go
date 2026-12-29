@@ -5065,10 +5065,10 @@ func TestPerturbationRowNeighboursSince(t *testing.T) {
 
 // TestVariantFoldCounts: given a base, the fold of an input's rows of
 // variants with no change counts the variants it folds, so it and the rows
-// above it add up to the variants the input's handle counts. Here only
-// what evaluate/go wrote of twice's base changes, so twice's fold has
-// cycle's row and looped's, with its variants of both languages: three
-// variants in two rows.
+// above it add up to the variants the input's handle counts, and its
+// handle's title says it folds rows. Here only what evaluate/go wrote of
+// twice's base changes, so twice's fold has cycle's row and looped's, with
+// its variants of both languages: three variants in two rows.
 func TestVariantFoldCounts(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
@@ -5087,6 +5087,9 @@ func TestVariantFoldCounts(t *testing.T) {
 	}
 	if got, want := []string{text(0), text(1), text(2)}, []string{"twice▾ 4 variants", "base", "▸ 3 variants unchanged"}; !slices.Equal(got, want) {
 		t.Errorf("twice's rows read %q, want %q", got, want)
+	}
+	if got, want := eval[string](t, ctx, `(`+x.rowJS(langsTwice, 2)+`).querySelector('th button[data-fold]').title`), "show the rows of variants with no change"; got != want {
+		t.Errorf("twice's fold's handle is titled %q, want %q", got, want)
 	}
 }
 

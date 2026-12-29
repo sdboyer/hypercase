@@ -59,8 +59,8 @@ const (
 	// apart from the perturbations whose variant is missing (StandMissing),
 	// each once, with no test.
 	TodoNoOutcome = "nooutcome"
-	// TodoProblems is what the loader found that it can't show as it is,
-	// at the head, but for the misplaced gaps TodoMisplaced shows.
+	// TodoProblems is the problems with the corpus at the head, but for the
+	// misplaced gaps TodoMisplaced shows.
 	TodoProblems = "problems"
 	// TodoGaps is the known gaps no list before it takes, those that mark
 	// a perturbation's variant itself each with no test, grouped by the

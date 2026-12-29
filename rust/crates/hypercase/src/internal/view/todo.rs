@@ -73,8 +73,8 @@ pub const TODO_MISPLACED: &str = "misplaced";
 /// perturbations whose variant is missing ([`STAND_MISSING`]), each once,
 /// with no test. Go: TodoNoOutcome.
 pub const TODO_NO_OUTCOME: &str = "nooutcome";
-/// What the loader found that it can't show as it is, at the head, but for
-/// the misplaced gaps [`TODO_MISPLACED`] shows. Go: TodoProblems.
+/// The problems with the corpus at the head, but for the misplaced gaps
+/// [`TODO_MISPLACED`] shows. Go: TodoProblems.
 pub const TODO_PROBLEMS: &str = "problems";
 /// The known gaps no list before it takes, those that mark a
 /// perturbation's variant itself each with no test, grouped by the issue

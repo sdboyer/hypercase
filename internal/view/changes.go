@@ -70,8 +70,8 @@ type Changes struct {
 	// Findings are the corpus checks whose findings changed, as the report
 	// gives them, by package, then check.
 	Findings []FindingsChange `json:"findings"`
-	// Problems are what the loader found at the base that it can't show as
-	// it is, as the model's Problems are the head's.
+	// Problems are the problems with the corpus at the base, as the model's
+	// Problems are the head's.
 	Problems []Problem `json:"problems"`
 	// Unplaced are the report's changes of cases in no hypercase, in the
 	// report's order, so a page can show them apart.

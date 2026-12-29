@@ -509,7 +509,7 @@
     if (C) {
       // Given a base, the header says what changed: the hypercases, by
       // mark and by kind, as the model counts them, what folds, the corpus
-      // checks' findings, and what the loader found at the base.
+      // checks' findings, and the problems with the corpus at the base.
       const changed = C.marks.reduce((n, m) => n + m.n, 0);
       const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
@@ -1441,14 +1441,15 @@
   }
 
   // foldHandle is the handle of a fold: the inputs with no change, ui; the
-  // tests, ut; or an input's variants, uv, of the archive k. n counts
-  // those the change reaches, unchanged, and u those it doesn't,
-  // unreached, as the model counts them.
+  // tests, ut; or an input's rows of variants, uv, of the archive k, which
+  // it counts by their variants. n counts those the change reaches,
+  // unchanged, and u those it doesn't, unreached, as the model counts them.
   function foldHandle(f, n, u, one, k) {
     const open = k === undefined ? S[f] : S.uv.has(k);
     const words = n && u ? `${plural(n, one)} unchanged · ${u} unreached` : n ? `${plural(n, one)} unchanged` : `${plural(u, one)} unreached`;
     const why = u ? '; ' + UNREACHED[one] : '';
-    return `<button class="ax${open ? ' open' : ''}" data-fold="${f}"${k === undefined ? '' : ' ' + data('k', k)} title="${esc((open ? `hide the ${one}s with no change` : `show the ${one}s with no change`) + why)}">${open ? '▾' : '▸'} ${words}</button>`;
+    const folds = one === 'variant' ? 'rows of variants' : one + 's';
+    return `<button class="ax${open ? ' open' : ''}" data-fold="${f}"${k === undefined ? '' : ' ' + data('k', k)} title="${esc(`${open ? 'hide' : 'show'} the ${folds} with no change` + why)}">${open ? '▾' : '▸'} ${words}</button>`;
   }
   // UNREACHED says, of each fold, what its unreached members are.
   const UNREACHED = {
