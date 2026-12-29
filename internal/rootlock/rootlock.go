@@ -1,0 +1,43 @@
+// Package rootlock takes a corpus root's lock, the file root.LockIn
+// names, around the writes and reads of harness directories. An update
+// takes it exclusively around each archive's write in its harness
+// directory and around its stale step's deletions, and strip around its
+// removals. A run that reads another package's harness directory takes it
+// shared around each archive's read, so it reads the archive's files as
+// one update left them: an update's write of an archive is many files,
+// and a reader that came between them would read some old and some new,
+// or fail to open a file it listed that the write then removed. An
+// archive's own file is replaced with one rename, so a reader gets all of
+// it, but a harness directory has no one file to rename.
+//
+// The lock is an OS advisory lock on a file of its own, the one
+// archive.Modify takes, which Go and Rust both take. Two takers in one
+// process conflict as two processes do, so the threads of a run that runs
+// its inputs at once take it as separate processes would. Code that has
+// the lock never takes it again before it releases it: a thread with the
+// shared lock that waited for the exclusive one would wait for itself.
+package rootlock
+
+import (
+	"os"
+
+	"github.com/rogpeppe/go-internal/lockedfile"
+)
+
+// Exclusive takes the lock on the file at path for a write, making the
+// file where it is missing, and returns the function that releases it. It
+// waits while anyone else has the lock.
+func Exclusive(path string) (release func(), err error) {
+	return lockedfile.MutexAt(path).Lock()
+}
+
+// Shared takes the lock on the file at path for a read, making the file
+// where it is missing, and returns the function that releases it. Readers
+// share it, and it waits while a writer has it.
+func Shared(path string) (release func(), err error) {
+	f, err := lockedfile.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o666)
+	if err != nil {
+		return nil, err
+	}
+	return func() { f.Close() }, nil
+}

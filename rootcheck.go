@@ -18,7 +18,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
-	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -263,7 +262,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 		marked(v.ID.Section(archive.Gaps).String(), v.Gaps)
 	}
 
-	merged, _, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
+	merged, err := r.readMerged(d, corpus, name, a)
 	if err != nil {
 		t.Errorf("reading the files of %s in the harness directories: %v", rel, err)
 		return

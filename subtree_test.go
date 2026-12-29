@@ -11,10 +11,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 )
 
 // Where an update writes: everything it writes is under
@@ -383,7 +385,9 @@ func TestHarnessTouchesOnlyItsDirectory(t *testing.T) {
 	s.fails(s.normal("pkg-a"), bDir)
 	s.removeAll(bDir, "delete its harness directory, as the run says")
 	s.passes(s.normal("pkg-a"))
-	s.changesOnlyUnder(before, "removing b", "b/corpus_test.go", bDir)
+	// The root package's normal run makes the corpus root's lock file, to
+	// read b's files in its root-package check, before b is gone.
+	s.changesOnlyUnder(before, "removing b", "b/corpus_test.go", bDir, "testdata/.hypercase.lock")
 
 	before = s.snapshot()
 	s.write("b/corpus_test.go", test, "add the package b again")
@@ -643,6 +647,51 @@ func TestNoSharedFiles(t *testing.T) {
 		if _, ok := want[p]; !ok {
 			t.Errorf("%s is left by the packages' updates run at once, and not by each alone", p)
 		}
+	}
+	s.done()
+}
+
+// TestHarnessLock: a run takes the corpus root's lock shared to read
+// another package's harness directory, and an update takes it
+// exclusively to write in its own, so neither comes between the other's
+// files. While the test has the lock exclusively, b's normal run, which
+// reads the root package's files of import, waits for it; while the test
+// has it shared, the root package's update, which has files to write,
+// waits for it. A wait is shown by a run that hasn't exited after a
+// pause: a run that waits passes, however long the pause, and one that
+// took no lock fails, unless it took longer than the pause.
+func TestHarnessLock(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	lock := s.path("testdata/" + archive.LockFile)
+	waits := func(what, how string, take func(string) (func(), error), c childRun) {
+		t.Helper()
+		release, err := take(lock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.note("the test takes the lock " + how)
+		done := make(chan result, 1)
+		go func() { done <- s.exec(c.pkg, c.registration, c.env()) }()
+		select {
+		case r := <-done:
+			release()
+			t.Errorf("%s ran to its end while the test had the lock %s:\n%s", what, how, r.out)
+			return
+		case <-time.After(time.Second):
+		}
+		s.note("a second later, " + what + " is still running; the test releases the lock")
+		release()
+		if r := <-done; !r.ok() {
+			t.Errorf("%s failed once the test released the lock:\n%s", what, r.out)
+		}
+	}
+	waits("b's normal run", "exclusively", rootlock.Exclusive, childRun{"b", "strip-b", false})
+	s.edit(prices, "change an input whose files the root package's update writes", set("in/import/out/quote/A1", "4\n"))
+	waits("the root package's update", "shared", rootlock.Shared, childRun{".", "strip-a", true})
+	if got := string(s.read(harnessDir(".") + "export/prices/via/import/quote/A1")); got != "4\n" {
+		t.Errorf("the root package's update wrote import's product quote/A1 as %q, not %q", got, "4\n")
 	}
 	s.done()
 }

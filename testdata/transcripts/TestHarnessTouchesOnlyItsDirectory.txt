@@ -31,6 +31,7 @@ $ go test  # pkg-a
 PASS
 # removing b changed:
 #   b/corpus_test.go
+#   testdata/.hypercase.lock
 #   testdata/hypercase/go/b/registry.json
 #   testdata/hypercase/go/b/script/twice/out/shout/inputs
 #   testdata/hypercase/go/b/script/twice/out/shout/outcome

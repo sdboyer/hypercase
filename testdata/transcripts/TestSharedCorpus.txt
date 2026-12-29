@@ -10,6 +10,7 @@ $ go test ./b  # pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
+$ rm testdata/.hypercase.lock  # the lock, which the normal runs take to read each other's files
 $ edit testdata/hypercase/go/b/script/twice/out/shout/values.txt  # edit b's file by hand
 $ edit testdata/script/twice.txtar  # change what echo prints
 $ go test ./b  # pkg-b

@@ -839,6 +839,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left in the package's harness directory, before any case runs"},
 		{"Errorf", "%s is a file a harness directory has no place for: %s. Delete it, or run hypercase strip, which removes it.", "an entry of the package's harness directory that the layout has no place for, before any case runs"},
 		{"Errorf", "%s is left by an update, and no update of the package writes it any longer: %s. Run %s to delete it.", "a stale entry of the package's harness directory, in a normal run, before any case runs"},
+		{"Errorf", "taking the lock of %s to delete what no update writes: %v", "the corpus root's lock, which the update can't take to delete the stale entries of the package's harness directory"},
 		{"Errorf", "deleting %s: %v", "a stale entry of the package's harness directory, which the update can't delete"},
 		{"Errorf", "deleting the directories it emptied in %s: %v", "the directories of the package's harness directory that the update emptied, which it can't delete"},
 	},
@@ -847,6 +848,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a converter used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
+		{"Errorf", "taking the lock of %s to write the files of %s: %v", "the corpus root's lock, which the update can't take to write the files of an archive's cases"},
 		{"Errorf", "reading %s again: %v", "an archive the update can't read again before it writes the files of its cases"},
 		{"Errorf", "%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it. Run %s again.", "an archive that changed while the update ran, for which it writes nothing"},
 		{"Errorf", "writing the files of %s: %v", "the files of an archive's cases, which the update can't write in the package's harness directory"},

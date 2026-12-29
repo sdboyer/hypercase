@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
@@ -224,9 +225,19 @@ func (w written) stale(m archive.Member) (entry, why string) {
 // the package that owns it. It returns the package's own files too, by
 // their members' names. What else a harness directory has is the
 // business of the stale check of the package whose directory it is.
+// Where it reads another package's directory, it takes the corpus root's
+// lock shared around its reads, as rootlock says.
 func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool) (*archive.Archive, map[string][]byte, error) {
 	fsys := r.harnessFS
 	corpus := p.root.dir
+	owners := r.ownersOf(corpus)
+	if len(owners) > 0 {
+		release, err := rootlock.Shared(r.lockPath())
+		if err != nil {
+			return nil, nil, fmt.Errorf("taking the lock of %s: %v", r.rootName(), err)
+		}
+		defer release()
+	}
 	own, err := subtree.Read(fsys, r.harness, lang.Go, corpus, name)
 	if err != nil {
 		return nil, nil, err
@@ -242,7 +253,7 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		}
 	}
 	files := [][]archive.Section{mine}
-	for _, o := range r.ownersOf(corpus) {
+	for _, o := range owners {
 		f, err := subtree.Read(fsys, registry.DirOf(lang.Go, o), lang.Go, corpus, name)
 		if err != nil {
 			return nil, nil, err
@@ -261,6 +272,20 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		return nil, nil, err
 	}
 	return merged, ownFiles, nil
+}
+
+// readMerged returns the archive a, of the given name in the corpus,
+// merged with the files of every package's harness directory that d
+// declares, as subtree.ReadDeclared reads them, under the corpus root's
+// lock, shared, as rootlock says.
+func (r *runner) readMerged(d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, error) {
+	release, err := rootlock.Shared(r.lockPath())
+	if err != nil {
+		return nil, fmt.Errorf("taking the lock of %s: %v", r.rootName(), err)
+	}
+	defer release()
+	merged, _, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
+	return merged, err
 }
 
 // ownersOf returns the packages whose harness directories the run reads
@@ -381,8 +406,20 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		}
 		return
 	}
-	if len(stale) > 0 {
-		defer r.harnessFS.forget()
+	if len(stale) == 0 {
+		return
+	}
+	defer r.harnessFS.forget()
+	// The lock is in the corpus root's testdata/. Where that is missing,
+	// the root has no archive whose files anyone reads, and the deletions
+	// take no lock.
+	if _, err := os.Stat(filepath.Dir(r.lockPath())); !errors.Is(err, fs.ErrNotExist) {
+		release, err := rootlock.Exclusive(r.lockPath())
+		if err != nil {
+			t.Errorf("taking the lock of %s to delete what no update writes: %v", r.rootName(), err)
+			return
+		}
+		defer release()
 	}
 	emptied := map[string]bool{}
 	for _, e := range stale {

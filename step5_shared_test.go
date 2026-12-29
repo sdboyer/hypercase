@@ -29,10 +29,16 @@ func stripShared(s *sandbox) {
 func TestSharedCorpus(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	// A normal run only reads: it takes no lock and writes nothing.
+	// A normal run only reads. To read the other package's files, it
+	// takes the corpus root's lock shared, making the lock's file, which
+	// git ignores, and it writes nothing else.
 	before := s.snapshot()
 	s.passes(s.normal("pkg-a"))
 	s.passes(s.run("b", "pkg-b", false))
+	if !s.exists("testdata/.hypercase.lock") {
+		t.Error("the normal runs made no lock file at testdata/.hypercase.lock")
+	}
+	s.remove("testdata/.hypercase.lock", "the lock, which the normal runs take to read each other's files")
 	s.unchanged(before)
 
 	// Each package judges only the files of its own harness directory,
@@ -64,8 +70,8 @@ func TestSharedCorpus(t *testing.T) {
 	s.unchanged(ab)
 	s.same(twice, archive)
 	s.catInput(twice)
-	if s.exists("testdata/.hypercase.lock") {
-		t.Error("the updates left a lock file at testdata/.hypercase.lock, and an update takes no lock")
+	if !s.exists("testdata/.hypercase.lock") {
+		t.Error("the updates left no lock file at testdata/.hypercase.lock")
 	}
 	s.passes(s.normal("pkg-a"))
 	s.passes(s.run("b", "pkg-b", false))
