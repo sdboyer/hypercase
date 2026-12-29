@@ -456,7 +456,7 @@ fn test_refusals() {
     for (path, want) in [
         (
             "sheet/notes.txtar",
-            "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand",
+            "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out. Fix the archive by hand",
         ),
         (
             "sheet/twice.txtar",

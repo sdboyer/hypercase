@@ -6,15 +6,18 @@
 //! commits the same files in every language, and a perturbation of one
 //! name, which makes the same variant of each input in every language. It
 //! is the cross-check hypercase has built in, which no registry lists. The
-//! root-package check fails a normal run on each difference it finds, and
+//! root-package check fails a normal run on each difference it finds that
+//! no line of the input's differences section says is by design, and
 //! hypercase view shows each comparison's standing, both through this
 //! module, so the two agree on what it compares. Nothing here is
 //! harness-related.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::archive::Difference as Line;
 use crate::archive::{
-    Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, TestId, VIA, variants,
+    Archive, DECLINED, DELETE, DIFFERENCES, IN, InputId, InputKind, Member, OUT, TestId, VIA,
+    parse_differences, variants,
 };
 use crate::internal::cases;
 use crate::internal::registry::{Corpus, CorpusPerturbation, Declared, Reg, Test};
@@ -95,6 +98,23 @@ impl Side<'_> {
 #[derive(Clone, Debug)]
 pub struct Comparison<'a> {
     pub sides: Vec<Side<'a>>,
+    /// The lines of the input's differences section that name two of a
+    /// test's comparison's sides, each of which says that their cases
+    /// differ by design. A comparison of a perturbation's variants, or of
+    /// the cases on them, has none: only the base's differences section,
+    /// and each hand-written variant's, mark comparisons, of their own
+    /// input's cases.
+    pub by_design: Vec<Line>,
+}
+
+/// A line of a comparison's `by_design` whose two sides commit the same
+/// files. Go: StaleLine.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StaleLine {
+    pub line: Line,
+    /// The places in the comparison's sides of the line's two cases, in the
+    /// order the line names them.
+    pub sides: [usize; 2],
 }
 
 /// How one side's files differ from another's. Go: Difference.
@@ -107,9 +127,75 @@ pub struct Difference {
     /// Those one of them commits and the other doesn't, and those both
     /// commit whose bytes differ, by top, then path.
     pub files: Vec<File>,
+    /// The line of the input's differences section that says the two
+    /// sides' cases differ by design, where one does, so the difference
+    /// fails no run.
+    pub by_design: Option<Line>,
+}
+
+/// The files one of the sides `x` and `y` commits and the other doesn't,
+/// and those both commit whose bytes differ, by top, then path. Go:
+/// differing.
+fn differing(x: &Side<'_>, y: &Side<'_>) -> Vec<File> {
+    let keys: BTreeSet<&File> = x.files.keys().chain(y.files.keys()).collect();
+    keys.into_iter()
+        .filter(|k| x.files.get(*k) != y.files.get(*k))
+        .cloned()
+        .collect()
 }
 
 impl Comparison<'_> {
+    /// The place in `sides` of the side of the test `id`. Go:
+    /// Comparison.side.
+    fn side(&self, id: &TestId) -> Option<usize> {
+        self.sides.iter().position(|x| &x.test == id)
+    }
+
+    /// The line of `by_design` that says the cases of the sides at `a` and
+    /// `b` differ by design, if one does: a line whose two sides the
+    /// comparison compares, one of which commits the same files as `a`, and
+    /// the other the same files as `b`. With three languages or more, a
+    /// line so accepts the difference between any two sides that commit its
+    /// own two sides' files, whichever side the comparison compares first.
+    /// Go: Comparison.byDesign.
+    pub fn by_design_of(&self, a: usize, b: usize) -> Option<&Line> {
+        let same = |i: usize, j: usize| differing(&self.sides[i], &self.sides[j]).is_empty();
+        self.by_design.iter().find(|l| {
+            let (Some(i), Some(j)) = (self.side(&l.tests[0]), self.side(&l.tests[1])) else {
+                return false;
+            };
+            self.sides[i].compared()
+                && self.sides[j].compared()
+                && ((same(i, a) && same(j, b)) || (same(i, b) && same(j, a)))
+        })
+    }
+
+    /// The lines of `by_design` whose two sides the comparison compares,
+    /// each written and marked by no gap, and commit the same files: the
+    /// difference the line says is by design is gone, so the line fails
+    /// the comparison. A line one of whose sides isn't compared is neither
+    /// stale nor in force: that side's language's normal run reports a side
+    /// not written, and a gap says a marked side's files are wrong. Go:
+    /// Comparison.Stale.
+    pub fn stale(&self) -> Vec<StaleLine> {
+        let mut out = Vec::new();
+        for l in &self.by_design {
+            let (Some(i), Some(j)) = (self.side(&l.tests[0]), self.side(&l.tests[1])) else {
+                continue;
+            };
+            if !self.sides[i].compared() || !self.sides[j].compared() {
+                continue;
+            }
+            if differing(&self.sides[i], &self.sides[j]).is_empty() {
+                out.push(StaleLine {
+                    line: l.clone(),
+                    sides: [i, j],
+                });
+            }
+        }
+        out
+    }
+
     /// Whether gaps leave the comparison none to compare: a gap marks one of
     /// its sides at least, which says that language's files are wrong, so
     /// the comparison leaves the side out, and fewer than two sides written
@@ -124,7 +210,10 @@ impl Comparison<'_> {
     /// marks. A side not written isn't compared, as one whose language's
     /// update hasn't written it yet, which that language's normal run
     /// reports; nor is a side a gap marks, which says its files are wrong.
-    /// An exempt comparison has none. Go: Comparison.Differences.
+    /// An exempt comparison has none. A difference between two sides that a
+    /// line of `by_design` accepts, as [`Comparison::by_design_of`] judges
+    /// it, has that line, which says it is by design. Go:
+    /// Comparison.Differences.
     pub fn differences(&self) -> Vec<Difference> {
         let Some(first) = self.sides.iter().position(Side::compared) else {
             return Vec::new();
@@ -135,17 +224,13 @@ impl Comparison<'_> {
             if !y.compared() {
                 continue;
             }
-            let keys: BTreeSet<&File> = x.files.keys().chain(y.files.keys()).collect();
-            let files: Vec<File> = keys
-                .into_iter()
-                .filter(|k| x.files.get(*k) != y.files.get(*k))
-                .cloned()
-                .collect();
+            let files = differing(x, y);
             if !files.is_empty() {
                 out.push(Difference {
                     against: first,
                     of: i,
                     files,
+                    by_design: self.by_design_of(first, i).cloned(),
                 });
             }
         }
@@ -240,7 +325,11 @@ pub fn tests<'a>(d: &'a Declared, c: &Corpus) -> BTreeMap<&'a str, Vec<&'a Test>
 /// and with it what each of its cases commits; and a variant's where a gap
 /// marks the variant. A gap marks a variant only where the archive records
 /// it, as [`variant_files`] reads it, as a normal run and the loader judge
-/// it. Go: Compare.
+/// it.
+///
+/// A comparison of a test's cases on the base, or on a hand-written
+/// variant, has the lines of that input's differences section that name two
+/// of its sides, as `by_design`. Go: Compare.
 pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Comparison<'a>> {
     let tests = tests(d, c);
     let marks = cases::marks_of(a);
@@ -265,7 +354,9 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
     let mut out = Vec::new();
     // Adds the comparisons of the cases of each test that two languages
     // run, each language's on the input `input_of` gives for it, if any.
-    let cases_of = |out: &mut Vec<Comparison<'a>>, input_of: &dyn Fn(&str) -> Option<InputId>| {
+    let cases_of = |out: &mut Vec<Comparison<'a>>,
+                    input_of: &dyn Fn(&str) -> Option<InputId>,
+                    differences: &[Line]| {
         for ts in tests.values() {
             let mut sides = Vec::new();
             for t in ts {
@@ -292,15 +383,29 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                     files,
                 });
             }
-            if sides.len() > 1 {
-                out.push(Comparison { sides });
+            if sides.len() < 2 {
+                continue;
             }
+            let mut cn = Comparison {
+                sides,
+                by_design: Vec::new(),
+            };
+            for l in differences {
+                if cn.side(&l.tests[0]).is_some() && cn.side(&l.tests[1]).is_some() {
+                    cn.by_design.push(l.clone());
+                }
+            }
+            out.push(cn);
         }
     };
-    cases_of(&mut out, &|_| Some(InputId::BASE));
+    let base = a
+        .section(DIFFERENCES)
+        .map(|data| parse_differences(data).0)
+        .unwrap_or_default();
+    cases_of(&mut out, &|_| Some(InputId::BASE), &base);
     for v in variants(a) {
         if v.id.kind() == Some(InputKind::Variant) {
-            cases_of(&mut out, &|_| Some(v.id.clone()));
+            cases_of(&mut out, &|_| Some(v.id.clone()), &v.differences);
         }
     }
     for ps in d.perturbation_langs(c).values() {
@@ -319,12 +424,19 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                 by_variant: false,
             })
             .collect();
-        out.push(Comparison { sides });
-        cases_of(&mut out, &|lang| {
-            ps.iter()
-                .find(|q| q.id.lang() == lang)
-                .map(|q| q.id.clone())
+        out.push(Comparison {
+            sides,
+            by_design: Vec::new(),
         });
+        cases_of(
+            &mut out,
+            &|lang| {
+                ps.iter()
+                    .find(|q| q.id.lang() == lang)
+                    .map(|q| q.id.clone())
+            },
+            &[],
+        );
     }
     out
 }

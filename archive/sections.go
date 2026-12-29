@@ -3,6 +3,7 @@ package archive
 import (
 	"cmp"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 )
@@ -335,6 +336,137 @@ func gapLead(prefixed bool, head string) string {
 		return "names " + head + ", then"
 	}
 	return "starts with"
+}
+
+// A Difference is one line of a differences section: it says that two
+// languages' cases of one test, on the section's input, differ by design,
+// and cites the document that says why. A test of one name is one test, so
+// its cases commit the same files in every language, and hypercase compares
+// them; the line accepts a difference between the two cases it names, and
+// fails the comparison once they commit the same files again. A gap says
+// one language's case is wrong and names the issue its fix waits on; a
+// difference says neither case is wrong.
+type Difference struct {
+	// Tests are the two cases' tests, in the order written: one test's
+	// name, in two languages.
+	Tests [2]TestID
+	// Doc is the document that says why the cases differ: a URL, or a
+	// slash path from the top of the repository.
+	Doc  string
+	Text string // why the cases differ
+	Line int    // the line's number in the section
+	Raw  string // the line as written
+}
+
+// Pair names the line's two cases in a message: their tests, in the order
+// written, with "and" between them.
+func (d Difference) Pair() string { return d.Tests[0].String() + " and " + d.Tests[1].String() }
+
+// ParseDifferences parses the base's differences section. Each line is
+// <test> <test> <doc> <text>, one space after each of the first three: two
+// tests of one name in two languages, each written <name>/<lang>, as
+// [ParseTestID] takes it; the document that says why their cases differ, a
+// URL, which has :// in it, or a slash path from the top of the repository;
+// and the text, which says why, to the end of the line. A blank line, a
+// line that starts with a space or has more than one between two words
+// before its text, a word that is not a test, two tests of different names
+// or of one language, a line with no document or no text, two lines for
+// one pair of cases, and an empty section are each a problem of form.
+// Nothing checks that the document exists.
+func ParseDifferences(data []byte) ([]Difference, []Problem) {
+	return ParseDifferencesIn(Differences, data)
+}
+
+// ParseDifferencesIn parses the differences section of the given name: the
+// base's, differences, or a hand-written variant's,
+// variant/<name>/differences, each of which marks its own input's cases.
+// Its problems name the section.
+func ParseDifferencesIn(section string, data []byte) ([]Difference, []Problem) {
+	var out []Difference
+	var ps []Problem
+	seen := map[[2]TestID]int{}
+	ls := lines(data)
+	if len(ls) == 0 {
+		return nil, []Problem{{Section: section, Msg: "the section is empty; an input whose languages' cases differ by design in no test has no differences section"}}
+	}
+	for i, l := range ls {
+		n := i + 1
+		problem := func(format string, args ...any) {
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf(format, args...)})
+		}
+		if l == "" {
+			problem("the line is blank")
+			continue
+		}
+		words := strings.SplitN(l, " ", 4)
+		if slices.Contains(words[:len(words)-1], "") || len(words) == 4 && strings.HasPrefix(words[3], " ") {
+			problem("the line starts with a space, or has two in a row before its text: one space separates each two of its words")
+			continue
+		}
+		if len(words) < 2 || words[1] == "" {
+			problem("the line names one case, and a line names two cases: <name>/<lang> <name>/<lang>, one test's name in two languages, then the document that says why their cases differ, then why")
+			continue
+		}
+		var tests [2]TestID
+		bad := false
+		for k := range 2 {
+			id, err := ParseTestID(words[k])
+			if err != nil {
+				problem("the line's word %d is %q, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go", k+1, words[k])
+				bad = true
+				break
+			}
+			tests[k] = id
+		}
+		if bad {
+			continue
+		}
+		d := Difference{Tests: tests, Line: n, Raw: l}
+		switch x, y := tests[0], tests[1]; {
+		case x.Name() != y.Name():
+			problem("the line names %s and %s, cases of two tests: a line says that one test's cases differ in two languages, so both are of one name", x, y)
+			continue
+		case x.Lang() == y.Lang():
+			problem("the line names %s twice: a line says that one test's cases differ in two languages", x)
+			continue
+		}
+		if len(words) < 3 || words[2] == "" {
+			problem("the line names %s and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why", d.Pair())
+			continue
+		}
+		d.Doc = words[2]
+		if !strings.Contains(d.Doc, "://") && !fs.ValidPath(d.Doc) || d.Doc == "." {
+			problem("the line cites %q, which is neither a URL nor a slash path from the top of the repository", d.Doc)
+			continue
+		}
+		if len(words) < 4 || words[3] == "" {
+			problem("the line cites %s and says nothing of why %s differ: say why after the document", d.Doc, d.Pair())
+			continue
+		}
+		d.Text = words[3]
+		key := tests
+		if key[1].Lang() < key[0].Lang() {
+			key[0], key[1] = key[1], key[0]
+		}
+		if seen[key] > 0 {
+			problem("lines %d and %d both say %s differ", seen[key], n, d.Pair())
+			continue
+		}
+		seen[key] = n
+		out = append(out, d)
+	}
+	return out, ps
+}
+
+// Differences returns the lines of the base's differences section, in the
+// order written. It is meant for an archive [Archive.Check] passes.
+func (a *Archive) Differences() []Difference {
+	data, ok := a.Section(Differences)
+	if !ok {
+		return nil
+	}
+	ds, _ := ParseDifferences(data)
+	return ds
 }
 
 // Flaws returns the flaws the base states, in the order written.

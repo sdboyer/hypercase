@@ -38,12 +38,13 @@ type VariantInput struct {
 	// the archive holds its declined section, which records why, or the
 	// outputs it left, or both.
 	Inputs bool
-	// About, Flaws, Properties and Gaps are a hand-written variant's own.
-	// A perturbation's variant has none of them.
-	About      []byte
-	Flaws      []string
-	Properties []Statement
-	Gaps       []Gap
+	// About, Flaws, Properties, Gaps and Differences are a hand-written
+	// variant's own. A perturbation's variant has none of them.
+	About       []byte
+	Flaws       []string
+	Properties  []Statement
+	Gaps        []Gap
+	Differences []Difference
 }
 
 // baseFiles returns the base's input view, as files by path.
@@ -96,6 +97,8 @@ func (a *Archive) Variants() []VariantInput {
 			v.Properties, _ = ParsePropertiesIn(s.Name, s.Data)
 		case Gaps:
 			v.Gaps, _ = ParseGapsIn(s.Name, s.Data)
+		case Differences:
+			v.Differences, _ = ParseDifferencesIn(s.Name, s.Data)
 		}
 	}
 	vs := make([]VariantInput, 0, len(byInput))

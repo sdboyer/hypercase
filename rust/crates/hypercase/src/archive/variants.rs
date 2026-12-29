@@ -9,9 +9,10 @@ use jenny::quote::{quote, quote_bytes};
 use super::archive::{blank, line_strings, problem};
 use super::outcome::one_line;
 use super::{
-    Archive, CheckedArchive, FLAWS, GAPS, Gap, IN, InputId, InputKind, PROPERTIES, Problem,
-    Section, Statement, View, check_description, hand_written, holds, parse_flaws_in,
-    parse_gaps_in, parse_member, parse_properties_in, split_input, valid_name,
+    Archive, CheckedArchive, DIFFERENCES, Difference, FLAWS, GAPS, Gap, IN, InputId, InputKind,
+    PROPERTIES, Problem, Section, Statement, View, check_description, hand_written, holds,
+    parse_differences_in, parse_flaws_in, parse_gaps_in, parse_member, parse_properties_in,
+    split_input, valid_name,
 };
 
 /// The sections of a variant below its name, beside in/ and out/: about
@@ -43,12 +44,13 @@ pub struct VariantInput {
     /// holds its declined section, which records why, or the outputs it
     /// left, or both.
     pub inputs: bool,
-    /// A hand-written variant's own about, flaws, properties and gaps. A
-    /// perturbation's variant has none of them.
+    /// A hand-written variant's own about, flaws, properties, gaps and
+    /// differences. A perturbation's variant has none of them.
     pub about: Vec<u8>,
     pub flaws: Vec<String>,
     pub properties: Vec<Statement>,
     pub gaps: Vec<Gap>,
+    pub differences: Vec<Difference>,
 }
 
 impl VariantInput {
@@ -65,6 +67,7 @@ impl VariantInput {
             flaws: Vec::new(),
             properties: Vec::new(),
             gaps: Vec::new(),
+            differences: Vec::new(),
         }
     }
 }
@@ -118,6 +121,7 @@ pub(crate) fn variants(a: &Archive) -> Vec<VariantInput> {
             FLAWS => v.flaws = parse_flaws_in(&s.name, &s.data).0,
             PROPERTIES => v.properties = parse_properties_in(&s.name, &s.data).0,
             GAPS => v.gaps = parse_gaps_in(&s.name, &s.data).0,
+            DIFFERENCES => v.differences = parse_differences_in(&s.name, &s.data).0,
             _ => {}
         }
     }

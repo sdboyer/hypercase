@@ -21,6 +21,7 @@ perturbation has none of among them.
 "perturbation/looped/go/flaws"
 "perturbation/looped/go/properties"
 "perturbation/looped/go/gaps"
+"perturbation/looped/go/differences"
 "perturbation/looped/go/declined/x"
 "perturbation/looped/go/in/A1"
 "perturbation/looped/go/out/calc/go"
@@ -86,6 +87,8 @@ passed
   refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/gaps"
   refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/differences"
+  refused: differences is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/declined/x"
   refused: declined is one section, with nothing below it
 "perturbation/looped/go/in/A1"
@@ -157,6 +160,8 @@ passed
   refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/gaps"
   refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/differences"
+  refused: differences is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/declined/x"
   refused: declined is one section, with nothing below it
 "perturbation/looped/go/in/A1"

@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1947,
+        1953,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        750,
+        752,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6918,
+        fires: 6965,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2741,
+        fires: 2829,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 2059,
+        fires: 2104,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 424,
+        fires: 444,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1947,7 +1947,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 15,
+        fires: 16,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
@@ -2038,7 +2038,7 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_R.rust,
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
-        fires: 12,
+        fires: 13,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -2164,7 +2164,7 @@ pub const RULES: &[Rule] = &[
         from: "#echo/rust commit different files.",
         to: "#echo/go commit different files.",
         why: COMPARED_WHY,
-        fires: 5,
+        fires: 8,
     },
     Rule {
         scope: LANGS,
@@ -2178,7 +2178,7 @@ pub const RULES: &[Rule] = &[
         from: "out/echo/rust/values.txt differ (-go +rust):",
         to: "out/echo/go/values.txt differ (-rust +go):",
         why: COMPARED_WHY,
-        fires: 4,
+        fires: 7,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2216,21 +2216,21 @@ pub const RULES: &[Rule] = &[
         from: "/upper/rust script/errs/perturbation/upper/zig",
         to: "/upper/go script/errs/perturbation/upper/zig",
         why: COMPARED_WHY,
-        fires: 3,
+        fires: 4,
     },
     Rule {
         scope: MARKED_OF_THREE,
         from: "/looped/rust script/twice/perturbation/looped/zig",
         to: "/looped/go script/twice/perturbation/looped/zig",
         why: COMPARED_WHY,
-        fires: 3,
+        fires: 4,
     },
     Rule {
         scope: MARKED_OF_THREE,
         from: "/upper/rust script/twice/perturbation/upper/zig",
         to: "/upper/go script/twice/perturbation/upper/zig",
         why: COMPARED_WHY,
-        fires: 3,
+        fires: 4,
     },
     Rule {
         scope: MARKED_OF_THREE,
@@ -2251,14 +2251,14 @@ pub const RULES: &[Rule] = &[
         from: "differ (-go +zig):",
         to: "differ (-rust +zig):",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 3,
     },
     Rule {
         scope: MARKED_OF_THREE,
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and zig's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and zig's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 3,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsCompared.txt",
@@ -2296,11 +2296,39 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: "testdata/transcripts/TestLangsComparedProducts.txt",
+        from: " instead: import/rust import/rust <doc> <why>,",
+        to: " instead: import/rust import/go <doc> <why>,",
+        why: COMPARED_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: LANGS,
+        from: " instead: echo/rust echo/rust <doc> <why>,",
+        to: " instead: echo/rust echo/go <doc> <why>,",
+        why: COMPARED_WHY,
+        fires: 8,
+    },
+    Rule {
+        scope: BY_DESIGN,
+        from: "says script/twice#echo/rust and script/twice#echo/rust differ by design,",
+        to: "says script/twice#echo/rust and script/twice#echo/go differ by design,",
+        why: COMPARED_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: BY_DESIGN,
+        from: "the line names echo/rust and echo/rust and cites no document:",
+        to: "the line names echo/rust and echo/go and cites no document:",
+        why: BY_DESIGN_WHY,
+        fires: 1,
+    },
+    Rule {
         scope: LANGS,
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 11,
+        fires: 14,
     },
     Rule {
         scope: VIEWED,
@@ -2620,6 +2648,15 @@ const VIEWED: &str = "testdata/transcripts/TestLangsViewed.txt";
 /// The transcript of TestLangsMarkedOfThree, whose third language, zig,
 /// each language's test gives the other language's update.
 const MARKED_OF_THREE: &str = "testdata/transcripts/TestLangsMarkedOfThree.txt";
+
+/// The transcript of TestLangsByDesign, whose lines of the differences
+/// section each language's test writes with its own language's case first
+/// in the base's line, and the other language's first in doubled's.
+const BY_DESIGN: &str = "testdata/transcripts/TestLangsByDesign.txt";
+
+/// Why a rule of TestLangsByDesign names, in a line of the differences
+/// section, Rust's case first and Go's after.
+const BY_DESIGN_WHY: &str = "TestLangsByDesign writes the base's line of the differences section with the case of the language that runs it first and the other language's after, Go's first in Go's test and Rust's first in Rust's, so where a problem of the line's form names Go's case and then Rust's in Go's text, it names Rust's and then Go's in Rust's";
 
 /// Why a rule of the TestLangsCompared tests, or of TestLangsViewed, names
 /// each language's case or variant, its files and its update in the order
