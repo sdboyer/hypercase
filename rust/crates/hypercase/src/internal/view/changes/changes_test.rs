@@ -10,7 +10,7 @@ use super::super::{
     Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
-    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Test, TestGroupOrder, TestLang, TestLangOrder,
+    STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Stated, Test, TestGroupOrder, TestLang, TestLangOrder,
     TestOrder, Text, Unchanged, Unreached, compare, new_matrix, plain_text,
 };
 use crate::archive::TestId;
@@ -742,6 +742,61 @@ fn test_compare_unreached_variants() {
                 && io.unchanged == unchanged
                 && io.unreached == unreached),
             "{name}: divide {io:?}, want its base, broken and looped changed, {unchanged} unchanged and {unreached} unreached"
+        );
+    }
+}
+
+/// Go: TestCompareVariantRows. An input's variants with no change fold by
+/// the row a page draws them in, and the fold counts the variants it
+/// folds. Here divide's perturbation looped made a variant in Rust too.
+/// Where calc's change in Go is divide's alone, looped's row folds, beside
+/// broken, renamed and spill, and counts its two variants: Go's unchanged,
+/// as the change reaches it, and Rust's unreached, as a perturbation's
+/// variant runs only its language's tests. Where Go's looped changed under
+/// calc too, looped's row shows, Rust's variant with it, and the fold
+/// counts the other three alone.
+#[test]
+fn test_compare_variant_rows() {
+    let model = || {
+        let mut m = sheets();
+        let cp = m
+            .corpora
+            .iter_mut()
+            .find(|c| c.name == "sheet")
+            .expect("sheets has a sheet corpus");
+        cp.rows.push(row(
+            "sheet/divide/perturbation/looped/rust",
+            DIVIDE_A,
+            "perturbation/looped/rust/",
+            PERTURBATION_VARIANT,
+            "looped",
+            vec![Stated {
+                name: "circular".to_owned(),
+                how: "given".to_owned(),
+            }],
+            vec![],
+        ));
+        m
+    };
+    let divide = ranked(KIND_BYTES, "sheet/divide", &["calc"]);
+    let looped = ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]);
+    for (name, cases, variants, unchanged, unreached) in [
+        ("divide alone", divide.clone(), vec!["sheet/divide"], 4, 1),
+        (
+            "divide and Go's looped",
+            [divide, looped].concat(),
+            vec!["sheet/divide", "sheet/divide/perturbation/looped/go"],
+            3,
+            0,
+        ),
+    ] {
+        let ch = compare(&model(), &model(), &cases);
+        let (io, _) = laid_out(&ch, DIVIDE_A, "");
+        let io = io.unwrap_or_else(|| panic!("{name}: the layout has no input of {DIVIDE_A}"));
+        assert_eq!(
+            (io.variants.clone(), io.unchanged, io.unreached),
+            (strs(&variants), unchanged, unreached),
+            "{name}: divide's variants that changed, with those unchanged and unreached in its folded rows"
         );
     }
 }

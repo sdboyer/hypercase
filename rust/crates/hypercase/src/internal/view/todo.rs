@@ -7,13 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CaseChange, FileChange, FindingsChange, HypercaseChange, Input, KIND_APPEARED, KIND_BYTES,
-    KIND_DECLINED, KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Member,
-    MemberChange, Model, Problem, Row, STAND_MISSING, STAND_NO_OUTCOME, STAND_NONE,
-    STAND_UNREACHED, Segment, Text, case_address, case_at, no_variant, own_stage, product_stage,
-    rows_by_input, test_ids,
+    CaseChange, FindingsChange, HypercaseChange, Input, KIND_APPEARED, KIND_BYTES, KIND_DECLINED,
+    KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Member, MemberChange,
+    Model, Problem, Row, STAND_MISSING, STAND_NO_OUTCOME, STAND_NONE, STAND_UNREACHED, Segment,
+    Text, case_address, case_at, no_variant, own_stage, rows_by_input, test_ids,
 };
-use crate::archive::{CaseId, FAILED, InputId, PANICKED, SKIPPED, TestId};
+use crate::archive::{CaseId, FAILED, PANICKED, SKIPPED, TestId};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -74,8 +73,8 @@ pub const TODO_MISPLACED: &str = "misplaced";
 /// perturbations whose variant is missing ([`STAND_MISSING`]), each once,
 /// with no test. Go: TodoNoOutcome.
 pub const TODO_NO_OUTCOME: &str = "nooutcome";
-/// What the loader found that it can't show as it is, at the head, but for
-/// the misplaced gaps [`TODO_MISPLACED`] shows. Go: TodoProblems.
+/// The problems with the corpus at the head, but for the misplaced gaps
+/// [`TODO_MISPLACED`] shows. Go: TodoProblems.
 pub const TODO_PROBLEMS: &str = "problems";
 /// The known gaps no list before it takes, those that mark a
 /// perturbation's variant itself each with no test, grouped by the issue
@@ -165,6 +164,10 @@ pub struct TodoCase {
     /// The variant's name, from whichever revision has it, the head first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
+    /// The variant's language, a perturbation's, from whichever revision
+    /// has it, the head first.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lang: String,
     /// Its test, or empty for a missing variant, a variant a gap marks, and
     /// a change of a perturbation that made no variant at either revision,
     /// whose `tests` are the tests whose hypercases it changed in with its
@@ -187,14 +190,12 @@ pub struct TodoCase {
     pub key: String,
     /// The stage, by ID, a page's handle opens the case at on the left: its
     /// test's immediate input, what its test received, the stage just
-    /// before the test's first on the case's first path. Empty where the
-    /// head has no stages of the case.
+    /// before the test's on the case's first path. Empty where the head has
+    /// no stages of the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub l: String,
     /// The stage, by ID, a page's handle opens the case at on the right:
-    /// its output, the test's stage that has the first of its files that
-    /// changed since the base, or else the test's last: a file converter's
-    /// own files, after its product. Empty where the head has no stages of
+    /// its output, the test's stage. Empty where the head has no stages of
     /// the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub r: String,
@@ -253,7 +254,7 @@ impl Model {
                                 ..Member::default()
                             };
                             let tc = t.new_case(input, vi, "", &missing);
-                            t.add(TODO_NO_OUTCOME, TODO_GROUP_MISSING, None, &[], tc);
+                            t.add(TODO_NO_OUTCOME, TODO_GROUP_MISSING, None, tc);
                             t.missing.insert(&v.input);
                         }
                         // A gap that marks a perturbation's variant itself is
@@ -273,7 +274,7 @@ impl Model {
                             let mut tc = t.new_case(input, vi, "", &none);
                             if row.gap_closed {
                                 tc.issue = issue_of(&row.gap);
-                                t.add(TODO_CLOSED, "", None, &[], tc);
+                                t.add(TODO_CLOSED, "", None, tc);
                             } else if !row.gap_unrecorded {
                                 gaps.push(tc);
                             }
@@ -289,7 +290,7 @@ impl Model {
                                 continue;
                             }
                             if mb.standing == STAND_NO_OUTCOME {
-                                t.add(TODO_NO_OUTCOME, TODO_GROUP_NO_OUTCOME, None, &[], tc);
+                                t.add(TODO_NO_OUTCOME, TODO_GROUP_NO_OUTCOME, None, tc);
                                 continue;
                             }
                             let Some(kase) = kase.filter(|k| k.present) else {
@@ -299,12 +300,12 @@ impl Model {
                                 tc.r#where = t.where_of(&kase.address);
                                 tc.issue = issue_of(&kase.gap);
                                 t.misplaced.insert(&kase.address);
-                                t.add(TODO_MISPLACED, "", None, &[], tc);
+                                t.add(TODO_MISPLACED, "", None, tc);
                             } else if kase.closed {
                                 tc.issue = issue_of(&kase.gap);
-                                t.add(TODO_CLOSED, "", None, &[], tc);
+                                t.add(TODO_CLOSED, "", None, tc);
                             } else if kase.fails {
-                                t.add(TODO_FAILED, &kase.state, None, &[], tc);
+                                t.add(TODO_FAILED, &kase.state, None, tc);
                             } else if kase.known_gap {
                                 gaps.push(tc);
                             }
@@ -341,7 +342,7 @@ impl Model {
                             (tc.test, tc.tests, tc.address) =
                                 (String::new(), under[&k].clone(), String::new());
                         }
-                        t.add(TODO_APPROVE, &mc.kinds[0], None, &mc.files, tc);
+                        t.add(TODO_APPROVE, &mc.kinds[0], None, tc);
                     }
                 }
                 if !ch.unplaced.is_empty() {
@@ -362,7 +363,7 @@ impl Model {
                     let kase = row.and_then(|r| case_at(r, &tc.test));
                     kase.and_then(|k| issue_of(&k.gap))
                 };
-                t.add(TODO_GAPS, "", issue, &[], tc);
+                t.add(TODO_GAPS, "", issue, tc);
             }
             for p in &m.problems {
                 if !t.misplaced.contains(p.case.as_str()) {
@@ -424,16 +425,9 @@ impl<'m> Todoer<'m> {
     }
 
     /// Adds a case to a list, in its group of a kind and an issue, with its
-    /// handles, from its files that changed since the base. Go: todoer.add.
-    fn add(
-        &mut self,
-        kind: &'static str,
-        group: &str,
-        issue: Option<Segment>,
-        files: &[FileChange],
-        mut tc: TodoCase,
-    ) {
-        (tc.l, tc.r) = self.judge(&tc, files);
+    /// handles. Go: todoer.add.
+    fn add(&mut self, kind: &'static str, group: &str, issue: Option<Segment>, mut tc: TodoCase) {
+        (tc.l, tc.r) = self.judge(&tc);
         tc.key = tc.address.clone();
         if tc.key.is_empty() {
             tc.key = format!(
@@ -475,6 +469,7 @@ impl<'m> Todoer<'m> {
             case_id: v.case_id.clone(),
             kind: v.kind.clone(),
             variant: v.name.clone(),
+            lang: v.lang.clone(),
             test: test.to_owned(),
             standing: mb.standing.clone(),
             ..TodoCase::default()
@@ -503,6 +498,7 @@ impl<'m> Todoer<'m> {
             case_id: mc.case_id.clone(),
             kind: mc.kind.clone(),
             variant: mc.name.clone(),
+            lang: mc.lang.clone(),
             test: hc.test.clone(),
             standing: mc.to.clone(),
             // A page opens a change whether the head has its case or only
@@ -520,9 +516,9 @@ impl<'m> Todoer<'m> {
     }
 
     /// The stages a case opens at, as [`TodoCase::l`] and [`TodoCase::r`]
-    /// say, from its files that changed since the base, or empty for each
-    /// where the head has no stages of it. Go: todoer.judge.
-    fn judge(&self, tc: &TodoCase, files: &[FileChange]) -> (String, String) {
+    /// say, or empty for each where the head has no stages of it. Go:
+    /// todoer.judge.
+    fn judge(&self, tc: &TodoCase) -> (String, String) {
         let none = (String::new(), String::new());
         let Some(&row) = self.rows.get(tc.input.as_str()) else {
             return none;
@@ -533,25 +529,11 @@ impl<'m> Todoer<'m> {
         let Some(p) = case_at(row, &tc.test).and_then(|k| k.paths.first()) else {
             return none;
         };
-        let test = self.test_id(&tc.test);
-        let (product, own) = (product_stage(&test), own_stage(&test));
-        let first = p
-            .iter()
-            .position(|id| *id == product)
-            .or_else(|| p.iter().position(|id| *id == own));
-        let Some(first) = first.filter(|&i| i >= 1) else {
+        let own = own_stage(&self.test_id(&tc.test));
+        let Some(at) = p.iter().position(|id| *id == own).filter(|&i| i >= 1) else {
             return none;
         };
-        let mut r = p[p.len() - 1].clone();
-        if files
-            .first()
-            // A product's changed files are named by the base's via/ names.
-            .is_some_and(|f| f.path.starts_with(&InputId::BASE.via_dir(&test)))
-            && p.contains(&product)
-        {
-            r = product;
-        }
-        (p[first - 1].clone(), r)
+        (p[at - 1].clone(), p[at].clone())
     }
 
     /// The to-do lists, in the order a page shows them, with each list's

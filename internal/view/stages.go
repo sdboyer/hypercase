@@ -19,11 +19,11 @@ const (
 	// StageVariant is a variant's input view: the base's with the
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
-	// StageProduct is a file converter's product, under via/<converter>/<lang>/.
-	StageProduct = "product"
-	// StageConverter is a converter's own files, under
-	// out/<converter>/<lang>/: what its case wrote, a value converter's
-	// rendering of its product among them, and its error.
+	// StageConverter is a converter's case: a file converter's product,
+	// under via/<converter>/<lang>/, which is the input view of the tests
+	// past it, then what its case wrote under out/<converter>/<lang>/, its
+	// declared outputs, a value converter's rendering of its product and
+	// its error among them. One run writes both, so they are one stage.
 	StageConverter = "converter"
 	// StageTest is a suite's outputs, under out/<suite>/<lang>/.
 	StageTest = "test"
@@ -37,8 +37,7 @@ const (
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
 	// prefix less its slash (variant/<name> or perturbation/<name>/<lang>),
-	// via/<converter>/<lang> for a file converter's product, and out/<test>/<lang> for a
-	// test's own files.
+	// and out/<test>/<lang> for a converter's or a suite's case.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	// Name is the variant's name, or the test's, or "" for the input.
@@ -59,14 +58,18 @@ type Stage struct {
 	// its own: none but its error.txt, its stderr.txt or its failure. A
 	// value converter's product is a Go value no archive commits, so its
 	// stage shows what its case wrote with WriteFile, or, where it wrote
-	// nothing, the converter alone. A file converter's product is its own
-	// stage's, so the stage of its own files is never opaque.
+	// nothing, the converter alone. A file converter's product is its
+	// stage's, so its stage is never opaque.
 	Opaque bool `json:"opaque,omitempty"`
 	// Layout is what a stage's files are laid out as: "input" for an
 	// input view, the archive's or a variant's, which share the corpus's
-	// layout; and otherwise "files:", then the stage's paths, a line
-	// each, so no other stage's is an input view's. Stages with one
-	// Layout can be diffed file by file.
+	// layout; and otherwise "files:", then a line for each file of its
+	// product's, where it has a product's, each as "via " and its path,
+	// as the tests past the converter read them, or else for each of its
+	// files, by its path, so no other stage's is an input view's. Stages
+	// with one Layout can be diffed file by file, each file of either: a
+	// file converter's case's own files then differ as they may, as one
+	// that only one stage has is added or removed.
 	Layout string `json:"layout"`
 	// Same are, for each stage before this one on some path of the row
 	// with the same Layout, by the order of the paths, how this stage's
@@ -76,10 +79,16 @@ type Stage struct {
 }
 
 // A StageFile is one file of a stage: its path in the stage, and the
-// archive section that commits it.
+// archive section that commits it. Product records a file of a file
+// converter's product, by its path under via/<converter>/<lang>/, which
+// the tests past the converter read; any other file of a converter's stage
+// is its case's own, by its path under out/<converter>/<lang>/. A file is
+// one stage's by its path and whether it is a product's, so a product's
+// file and a case's own file of one path are two.
 type StageFile struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`
+	Product bool   `json:"product,omitempty"`
 	// Description is the description of the output declaration of the
 	// file's test that its path matches, a converter's product declaration
 	// for a file of its product, or nil where the file is an input view's,
@@ -122,15 +131,17 @@ type StageDiff struct {
 	Files []FileDiff `json:"files"`
 }
 
-// A FileDiff is one path's diff between two stages: How is added, for a
-// path only the later stage has, removed, for one only the earlier has,
-// or changed. Diff is the later file's lines' diff from the earlier's,
-// where both are text, and empty where either isn't, as no line diff
-// shows such a file.
+// A FileDiff is one file's diff between two stages, by its path and
+// whether it is a product's, as a StageFile is: How is added, for a file
+// only the later stage has, removed, for one only the earlier has, or
+// changed. Diff is the later file's lines' diff from the earlier's, where
+// both are text, and empty where either isn't, as no line diff shows such
+// a file.
 type FileDiff struct {
-	Path string   `json:"path"`
-	How  string   `json:"how"`
-	Diff LineDiff `json:"diff"`
+	Path    string   `json:"path"`
+	Product bool     `json:"product,omitempty"`
+	How     string   `json:"how"`
+	Diff    LineDiff `json:"diff"`
 }
 
 // A LineDiff is how a file's lines differ from an earlier file's, as a
@@ -234,27 +245,27 @@ func (m *Model) AddSince(base *Model) {
 			br, inBase := rows[r.Input]
 			for si := range r.Stages {
 				s := &r.Stages[si]
-				was := map[string]Section{}
+				was := map[fileKey]Section{}
 				var before []StageFile
 				if i := slices.IndexFunc(br.Stages, func(x Stage) bool { return x.ID == s.ID }); inBase && i >= 0 {
 					before = br.Stages[i].Files
 					for _, f := range before {
-						was[f.Path] = bsecs[br.Archive][f.Section]
+						was[keyOf(f)] = bsecs[br.Archive][f.Section]
 					}
 				}
-				now := map[string]bool{}
+				now := map[fileKey]bool{}
 				for fi := range s.Files {
 					f := &s.Files[fi]
-					now[f.Path] = true
-					a, inA := was[f.Path]
+					now[keyOf(*f)] = true
+					a, inA := was[keyOf(*f)]
 					c := hsecs[r.Archive][f.Section]
-					if fd, ok := diffFile(f.Path, a, inA, c, true); ok {
+					if fd, ok := diffFile(keyOf(*f), a, inA, c, true); ok {
 						f.Since = &fd
 					}
 				}
 				for _, f := range before {
-					if !now[f.Path] {
-						fd, _ := diffFile(f.Path, was[f.Path], true, Section{}, false)
+					if !now[keyOf(f)] {
+						fd, _ := diffFile(keyOf(f), was[keyOf(f)], true, Section{}, false)
 						s.Gone = append(s.Gone, fd)
 					}
 				}
@@ -263,11 +274,34 @@ func (m *Model) AddSince(base *Model) {
 	}
 }
 
-// diffFile returns how a path's file differs between two stages, from a,
-// the earlier's section, to c, the later's, where inA and inC say each
-// stage has the path; and false where both have it with the same bytes.
-func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, bool) {
-	fd := FileDiff{Path: path, How: "changed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{}}}
+// A fileKey is what makes a file one stage's: its path, and whether it is
+// a file converter's product's.
+type fileKey struct {
+	path    string
+	product bool
+}
+
+func keyOf(f StageFile) fileKey { return fileKey{f.Path, f.Product} }
+
+// compare orders keys by path, then a case's own file before a product's.
+func (k fileKey) compare(o fileKey) int {
+	if c := strings.Compare(k.path, o.path); c != 0 {
+		return c
+	}
+	switch {
+	case k.product == o.product:
+		return 0
+	case o.product:
+		return -1
+	}
+	return 1
+}
+
+// diffFile returns how a file differs between two stages, from a, the
+// earlier's section, to c, the later's, where inA and inC say each stage
+// has the file; and false where both have it with the same bytes.
+func diffFile(k fileKey, a Section, inA bool, c Section, inC bool) (FileDiff, bool) {
+	fd := FileDiff{Path: k.path, Product: k.product, How: "changed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{}}}
 	switch {
 	case !inA:
 		fd.How = "added"
@@ -319,14 +353,7 @@ func (b *stager) path(converters []string, test string) []string {
 		ids = append(ids, b.variant())
 	}
 	for i := len(converters) - 1; i >= 0; i-- {
-		if b.decls[converters[i]].File {
-			ids = append(ids, b.product(converters[i]))
-		} else {
-			ids = append(ids, b.own(converters[i]))
-		}
-	}
-	if b.decls[test].Kind == Converter && b.decls[test].File {
-		ids = append(ids, b.product(test))
+		ids = append(ids, b.own(converters[i]))
 	}
 	return append(ids, b.own(test))
 }
@@ -341,8 +368,14 @@ func (b *stager) add(id string, newStage func() Stage) string {
 		}
 		if s.Layout == "" {
 			s.Layout = "files:"
+			product := slices.ContainsFunc(s.Files, func(f StageFile) bool { return f.Product })
 			for _, f := range s.Files {
-				s.Layout += "\n" + f.Path
+				switch {
+				case f.Product:
+					s.Layout += "\nvia " + f.Path
+				case !product:
+					s.Layout += "\n" + f.Path
+				}
 			}
 		}
 		b.at[id] = len(b.stages)
@@ -365,36 +398,17 @@ func (b *stager) variant() string {
 	})
 }
 
-// The IDs of an input's stage, a file converter's product's and a test's
-// own files': in, via/<converter>/<lang> and out/<test>/<lang>. A
-// variant's stage's is its input's name in the archive.
+// The IDs of an input's stage and a test's case's: in and
+// out/<test>/<lang>. A variant's stage's is its input's name in the
+// archive.
 const inputStage = archive.In
-
-func productStage(converter archive.TestID) string {
-	return strings.TrimSuffix(archive.InputID{}.ViaDir(converter), "/")
-}
 
 func ownStage(test archive.TestID) string {
 	return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/")
 }
 
-// product is a file converter's product's stage.
-func (b *stager) product(converter string) string {
-	id := b.decls[converter].ID
-	return b.add(productStage(id), func() Stage {
-		s := Stage{Kind: StageProduct, Name: converter, Test: converter}
-		kase, _ := caseAt(*b.row, converter)
-		for _, p := range kase.Product {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(id, p).String(), Description: describe(b.decls[converter].ProductFiles, p)})
-		}
-		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.in.Out(id, "error.txt").String()
-		}
-		return s
-	})
-}
-
-// own is a test's own files' stage: a converter's or a suite's.
+// own is a test's case's stage: a converter's or a suite's, a file
+// converter's product's files first.
 func (b *stager) own(test string) string {
 	id := b.decls[test].ID
 	return b.add(ownStage(id), func() Stage {
@@ -403,6 +417,11 @@ func (b *stager) own(test string) string {
 			s.Kind, s.Opaque = StageConverter, !b.decls[test].File
 		}
 		kase, _ := caseAt(*b.row, test)
+		if b.decls[test].File {
+			for _, p := range kase.Product {
+				s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(id, p).String(), Product: true, Description: describe(b.decls[test].ProductFiles, p)})
+			}
+		}
 		for _, p := range kase.Files {
 			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Out(id, p).String(), Description: describe(b.decls[test].Outputs, p)})
 			if !framework[p] {
@@ -439,24 +458,31 @@ func viewFiles(in []InputFile) []StageFile {
 	return out
 }
 
-// onDisk reports whether a stage's files are an input view a test
-// reads: an input, a variant's or a file converter's product.
-func onDisk(s *Stage) bool {
-	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageProduct
+// onDisk reports whether a stage has an input view a test reads: an
+// input's, a variant's or a file converter's, its product.
+func (b *stager) onDisk(s *Stage) bool {
+	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageConverter && b.decls[s.Test].File
 }
 
-// inputOf returns the index on a path of the input view that the test
-// of the stage at k reads, or -1 for the input, which reads none: the
-// nearest stage on disk before the test's first, which for a file
-// converter's own files is its product's.
-func (b *stager) inputOf(p []string, k int) int {
-	s := b.stage(p[k])
-	first := k
-	if s.Kind == StageConverter && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Test == s.Test {
-		first = k - 1
+// view returns the indexes of a stage's files of the input view a test
+// past it reads: each of an input's or a variant's, and a file
+// converter's product's.
+func view(s *Stage) []int {
+	var out []int
+	for i, f := range s.Files {
+		if s.Kind != StageConverter || f.Product {
+			out = append(out, i)
+		}
 	}
-	for i := first - 1; i >= 0; i-- {
-		if onDisk(b.stage(p[i])) {
+	return out
+}
+
+// inputOf returns the index on a path of the stage whose input view the
+// test of the stage at k reads, or -1 for the input, which reads none: the
+// nearest stage on disk before it.
+func (b *stager) inputOf(p []string, k int) int {
+	for i := k - 1; i >= 0; i-- {
+		if b.onDisk(b.stage(p[i])) {
 			return i
 		}
 	}
@@ -477,8 +503,12 @@ func (b *stager) compose(p []string) {
 			ranges, all := b.mapOf(s, f)
 			for e := range k {
 				src := b.sources(p, e, k, in, ranges, all)
-				if len(src) == 0 && b.stage(p[e]).Kind == StageConverter {
-					src = b.meet(p, e, f)
+				// A file pairs with a converter's own files by meeting
+				// them, where it comes from none of them, whichever of
+				// the converter's product's files it comes from.
+				E := b.stage(p[e])
+				if E.Kind == StageConverter && !slices.ContainsFunc(src, func(s Source) bool { return !E.Files[s.File].Product }) {
+					src = append(src, b.meet(p, e, f)...)
 				}
 				if len(src) > 0 {
 					f.From[p[e]] = merge(append(f.From[p[e]], src...))
@@ -508,7 +538,7 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	}
 	kase, _ := caseAt(*b.row, s.Test)
 	key := f.Path
-	if s.Kind == StageProduct {
+	if f.Product {
 		// An inputs file maps a product's files by the base's via/ names.
 		key = archive.InputID{}.Via(b.decls[s.Test].ID, f.Path).String()
 	}
@@ -545,12 +575,13 @@ func (b *stager) sources(p []string, e, k, in int, ranges []Range, all bool) []S
 	if all && in >= 0 {
 		switch {
 		case in == e:
-			for i := range E.Files {
+			for _, i := range view(E) {
 				out = append(out, Source{File: i})
 			}
 		case in > e:
-			for _, g := range b.stage(p[in]).Files {
-				out = append(out, g.From[p[e]]...)
+			I := b.stage(p[in])
+			for _, i := range view(I) {
+				out = append(out, I.Files[i].From[p[e]]...)
 			}
 		}
 	}
@@ -558,9 +589,9 @@ func (b *stager) sources(p []string, e, k, in int, ranges []Range, all bool) []S
 }
 
 // meet returns the files of the converter's stage at e on a path that a
-// later file meets: whose sources at the converter's input view overlap the
-// later file's there. No inputs map names a value converter's files, so
-// this is how a later file pairs with them.
+// later file meets, but its product's: whose sources at the converter's
+// input view overlap the later file's there. No inputs map names a
+// converter's own files, so this is how a later file pairs with them.
 func (b *stager) meet(p []string, e int, f *StageFile) []Source {
 	in := b.inputOf(p, e)
 	if in < 0 {
@@ -569,7 +600,7 @@ func (b *stager) meet(p []string, e int, f *StageFile) []Source {
 	at := p[in]
 	var out []Source
 	for i, v := range b.stage(p[e]).Files {
-		if overlap(v.From[at], f.From[at]) {
+		if !v.Product && overlap(v.From[at], f.From[at]) {
 			out = append(out, Source{File: i, At: at})
 		}
 	}
@@ -674,25 +705,25 @@ func (b *stager) same(p []string, k int) {
 			continue
 		}
 		d := StageDiff{Stage: E.ID, Files: []FileDiff{}}
-		was := map[string]string{}
+		was := map[fileKey]string{}
 		for _, f := range E.Files {
-			was[f.Path] = f.Section
+			was[keyOf(f)] = f.Section
 		}
-		now := map[string]string{}
+		now := map[fileKey]string{}
 		for _, f := range s.Files {
-			now[f.Path] = f.Section
+			now[keyOf(f)] = f.Section
 		}
-		paths := map[string]bool{}
-		for p := range was {
-			paths[p] = true
+		keys := map[fileKey]bool{}
+		for k := range was {
+			keys[k] = true
 		}
-		for p := range now {
-			paths[p] = true
+		for k := range now {
+			keys[k] = true
 		}
-		for _, path := range slices.Sorted(maps.Keys(paths)) {
-			a, inA := was[path]
-			c, inC := now[path]
-			if fd, ok := diffFile(path, b.all[a], inA, b.all[c], inC); ok {
+		for _, k := range slices.SortedFunc(maps.Keys(keys), fileKey.compare) {
+			a, inA := was[k]
+			c, inC := now[k]
+			if fd, ok := diffFile(k, b.all[a], inA, b.all[c], inC); ok {
 				d.Files = append(d.Files, fd)
 			}
 		}
@@ -700,25 +731,28 @@ func (b *stager) same(p []string, k int) {
 	}
 }
 
-// Navigate gives each case a page opens its neighbours: the nearest cases
-// a page opens above it, below it, before it and after it, in the matrix
-// with every axis open, a row for each variant of each input and a place
-// across for each test, as a page lays them out. Given Changes, that is the
-// inputs, the variants and the tests that changed first, as Changes
-// orders them, then the rest; otherwise the matrix's order. A page opens a
-// member's case where Member.Opens says it does, or, given Changes, where
-// its change is recorded and the head has its case. Given Changes, the
-// neighbours are only cases that changed, the page's first purpose then:
-// a case that didn't change has them too, but is none of them, and where
-// no case changed, no case has any. A variant or a test only the base has
-// is in no row and no place across.
+// Navigate gives each case a page opens its neighbours: the nearest cases a
+// page opens above it, below it, before it and after it, in the matrix with
+// every axis open, a row for each row of each input's variants, as rowKey
+// groups them, and a place across for each test, as a page lays them out: a
+// test's case in the row of a perturbation's variants is its language's
+// variant's. Given Changes, that is the inputs, the rows with a variant that
+// changed and the tests that changed first, as Changes orders them, then the
+// rest, a row placed by its first variant that changed, one only the base has
+// included; otherwise the matrix's order. A page opens a member's case where
+// Member.Opens says it does, or, given Changes, where its change is recorded
+// and the head has its case. Given Changes, the neighbours are only cases that
+// changed, the page's first purpose then: a case that didn't change has them
+// too, but is none of them, and where no case changed, no case has any. A
+// variant or a test only the base has is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
 	}
+	// A row is an input's row of variants, by their indexes.
 	type row struct {
 		in *Input
-		v  int
+		vs []int
 	}
 	inputs := map[string]*Input{}
 	for gi := range m.Matrix.Rows {
@@ -740,22 +774,37 @@ func (m *Model) Navigate() {
 				changed[[3]string{h.Archive, h.Test, mc.Input}] = true
 			}
 		}
+		// A variant only the base has places its row as the head's do.
+		gone := map[[2]string]string{}
+		for _, v := range ch.Gone {
+			gone[[2]string{v.Archive, v.Input}] = rowKey(v.Kind, v.Name)
+		}
 		for _, ro := range ch.Rows {
 			for _, io := range ro.Inputs {
 				in := inputs[io.Archive]
 				if in == nil {
 					continue
 				}
+				vrs := variantRows(in)
+				rowAt := map[string]int{}
+				for r, vs := range vrs {
+					v := in.Variants[vs[0]]
+					rowAt[rowKey(v.Kind, v.Name)] = r
+				}
 				first := map[int]bool{}
 				for _, c := range io.Variants {
+					k, ok := gone[[2]string{io.Archive, c}]
 					if v := variantOf(in, c); v >= 0 {
-						rows = append(rows, row{in, v})
-						first[v] = true
+						k, ok = rowKey(in.Variants[v].Kind, in.Variants[v].Name), true
+					}
+					if r, has := rowAt[k]; ok && has && !first[r] {
+						rows = append(rows, row{in, vrs[r]})
+						first[r] = true
 					}
 				}
-				for v := range in.Variants {
-					if !first[v] {
-						rows = append(rows, row{in, v})
+				for r, vs := range vrs {
+					if !first[r] {
+						rows = append(rows, row{in, vs})
 					}
 				}
 			}
@@ -773,8 +822,8 @@ func (m *Model) Navigate() {
 		for gi := range m.Matrix.Rows {
 			for ii := range m.Matrix.Rows[gi].Inputs {
 				in := &m.Matrix.Rows[gi].Inputs[ii]
-				for v := range in.Variants {
-					rows = append(rows, row{in, v})
+				for _, vs := range variantRows(in) {
+					rows = append(rows, row{in, vs})
 				}
 			}
 		}
@@ -790,17 +839,22 @@ func (m *Model) Navigate() {
 		}
 	}
 	// at is the case a page opens at a row and a test, or nil, and
-	// whether its change is recorded.
+	// whether its change is recorded: the case of the row's one variant
+	// that has a case of the test, as only its language's perturbation's
+	// variant does in a row of a perturbation's variants.
 	at := func(i, j int) (*Case, bool) {
 		r, t := rows[i], tests[j]
-		c := r.in.Variants[r.v].Input
-		kase := cases[[2]string{c, t}]
-		if kase == nil {
+		for _, v := range r.vs {
+			c := r.in.Variants[v].Input
+			kase := cases[[2]string{c, t}]
+			if kase == nil {
+				continue
+			}
+			ch := changed[[3]string{r.in.Archive, t, c}]
+			if r.in.Hypercases[testAt[t]].Members[v].Opens || ch {
+				return kase, ch
+			}
 			return nil, false
-		}
-		ch := changed[[3]string{r.in.Archive, t, c}]
-		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || ch {
-			return kase, ch
 		}
 		return nil, false
 	}

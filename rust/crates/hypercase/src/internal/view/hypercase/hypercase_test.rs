@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::changes::changes_test::member_of;
+use super::super::changes::rows_by_input;
 use super::super::{
     AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, CONVERTER, Case,
     CaseChange, Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant,
@@ -2558,6 +2559,85 @@ fn test_new_matrix_raw_path() {
         [("rust:x::Grid", false), ("rust:x::Sheet", true)],
         "reached by type"
     );
+}
+
+/// Go: TestNewMatrixVariantRows. Each variant of the matrix's inputs is
+/// made, as a perturbation that declined the base, whose variant is missing
+/// or that has no recorded decline isn't, exactly where the model has a row
+/// of it, and each row of the model is a variant of the matrix. A page reads
+/// a variant's cases and its input view from its row, and opens a variant it
+/// finds made by that alone. Here the sheets model has a base, a
+/// hand-written variant, a perturbation's variant, one that declined the
+/// base and one whose variant is missing; then one with no recorded
+/// decline; then a made one beside a declined section.
+#[test]
+fn test_new_matrix_variant_rows() {
+    let mut unowned = sheets();
+    unowned.corpora[2].perturbations[2].owner = String::new();
+    let mut beside = sheets();
+    beside.archives[0].sections.push(section(
+        "perturbation/looped/go/declined",
+        "the sheet divides\n",
+    ));
+    for (name, model, want) in [
+        (
+            "sheets",
+            sheets(),
+            &["base", "declined", "hand", "made", "missing"][..],
+        ),
+        (
+            "spill owned by no package",
+            unowned,
+            &["base", "declined", "hand", "made", "missing", "unrecorded"][..],
+        ),
+        (
+            "looped beside a declined section",
+            beside,
+            &["base", "declined", "hand", "made", "missing"][..],
+        ),
+    ] {
+        let rows = rows_by_input(&model);
+        let mut seen = BTreeSet::new();
+        let mut kinds = BTreeSet::new();
+        for g in &new_matrix(&model).rows {
+            for i in &g.inputs {
+                for v in &i.variants {
+                    let made = v.declined.is_none() && !v.missing && !v.unrecorded;
+                    let row = rows.contains_key(v.input.as_str());
+                    assert_eq!(
+                        made, row,
+                        "{name}: {} is made {made}, and has a row {row}",
+                        v.input
+                    );
+                    seen.insert(v.input.clone());
+                    kinds.insert(if v.declined.is_some() {
+                        "declined"
+                    } else if v.missing {
+                        "missing"
+                    } else if v.unrecorded {
+                        "unrecorded"
+                    } else if v.kind == PERTURBATION_VARIANT {
+                        "made"
+                    } else if v.kind == HAND_VARIANT {
+                        "hand"
+                    } else {
+                        "base"
+                    });
+                }
+            }
+        }
+        for input in rows.keys() {
+            assert!(
+                seen.contains(*input),
+                "{name}: the model has a row of {input}, and the matrix no variant of it"
+            );
+        }
+        assert_eq!(
+            kinds.into_iter().collect::<Vec<_>>(),
+            want,
+            "{name}: the matrix's variants, and those the test needs"
+        );
+    }
 }
 
 /// Go: TestNewMatrixNoOwner. A perturbation with no variant that no package
