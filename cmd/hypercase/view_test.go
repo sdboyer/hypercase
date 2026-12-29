@@ -73,7 +73,7 @@ func toy(t *testing.T) *gittest.Repo {
 	}
 	maps.Copy(files, toyRegistries(t, "step11"))
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	return g
 }
 
@@ -250,7 +250,7 @@ func TestViewWorkingTree(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
+	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	has := func(m *view.Model) bool {
 		for _, c := range m.Corpora {
 			if slices.ContainsFunc(c.Rows, func(r view.Row) bool { return r.Input == "sheet/fresh" }) {
@@ -276,7 +276,7 @@ func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n"})
+	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
 	const compares = ", and doesn't compare its case's product."
@@ -364,13 +364,13 @@ func TestViewOutputUnderVia(t *testing.T) {
 	arc := func(v string) string {
 		return "A fresh sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/via/notes.txt --\n" + v + "\n-- out/calc/go/via/calc/x --\n" + v + "\n"
 	}
-	g.Write(map[string]string{fresh: arc("a")})
+	write(t, g, map[string]string{fresh: arc("a")})
 	g.Commit("fresh")
 	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(prices)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Write(map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/go/sheet/A1 --\n4\n", "-- via/import/go/sheet/A1 --\n5\n", 1)})
+	write(t, g, map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/go/sheet/A1 --\n4\n", "-- via/import/go/sheet/A1 --\n5\n", 1)})
 	m := model(t, g, "step11", "--base", "HEAD")
 	sections := func(archive, test, c string) map[string]string {
 		got := map[string]string{}
@@ -433,11 +433,11 @@ func TestViewUsage(t *testing.T) {
 	}
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
-	g.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "corpusRoot": "step11"}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
+	write(t, g, map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "corpusRoot": "step11"}`+"\n", registry.Format+1)})
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
 	older := toy(t)
 	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
-	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
+	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
 	bad := gittest.New(t)
 	bad.Write(module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/go/outcome: an outcome starts with its state")
@@ -482,8 +482,8 @@ func TestViewCorpusDirRefused(t *testing.T) {
 		if tt.dir != archive.RegistriesDir {
 			files["testdata/"+tt.dir+"/x.txtar"] = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"
 		}
-		g.Write(files)
-		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase/go/..json at the working tree can't be read: "+tt.want)
+		write(t, g, files)
+		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase/go/~/registry.json at the working tree can't be read: "+tt.want)
 	}
 }
 
@@ -562,7 +562,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 	})
 	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	return g
 }
 
@@ -665,7 +665,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	files[regPath("b")] = regIn(".", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n")
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	m := model(t, g, "")
 	var types, corpora []string
 	for _, ty := range m.Types {
@@ -693,7 +693,7 @@ func TestViewFlawTwoLanguages(t *testing.T) {
 	files["tests/corpus.rs"] = "// A rust package.\n"
 	files[registry.PathOf("rust", dirAt("."))] = string(other.Marshal())
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	m := model(t, g, "")
 	if len(m.Flaws) != 1 || m.Flaws[0].Name != "circular" || !reflect.DeepEqual(m.Flaws[0].Packages, []string{"."}) {
 		t.Errorf("the flaws are %+v, want circular, of the package . alone", m.Flaws)
@@ -947,7 +947,7 @@ func checkElements(t *testing.T, page string) {
 func TestViewChecks(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	g.Write(findingsModule(
+	write(t, g, findingsModule(
 		[]registry.Check{{Name: "codes", Description: "Counts codes."}, {Name: "loops", Description: "Counts loops."}},
 		map[string]string{"codes": "X1\nX2\n", "loops": "X2\nX1\n"}))
 	m := model(t, g, "")
@@ -967,7 +967,7 @@ func TestViewChecks(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the package's checks are %#v, want %#v", got, want)
 	}
-	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
+	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/hypercase/go/~/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
 		t.Errorf("the problems are %+v", m.Problems)
 	}
 }
@@ -979,11 +979,11 @@ func TestViewChecks(t *testing.T) {
 func TestViewLockFile(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	g.Write(module(map[string]string{"loop": "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/go/outcome --\npassed\n"}))
+	write(t, g, module(map[string]string{"loop": "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/go/outcome --\npassed\n"}))
 	if err := os.Symlink("someone@host.1234:1700000000", filepath.Join(g.Dir, "testdata", "sheet", ".#loop.txtar")); err != nil {
 		t.Fatal(err)
 	}
-	g.Write(map[string]string{"testdata/sheet/._loop.txtar": "Metadata.\n-- out/calc/go/outcome --\nfailed\n"})
+	write(t, g, map[string]string{"testdata/sheet/._loop.txtar": "Metadata.\n-- out/calc/go/outcome --\nfailed\n"})
 	m := model(t, g, "")
 	var paths []string
 	for _, a := range m.Archives {
@@ -1032,7 +1032,7 @@ func TestViewUsedConverter(t *testing.T) {
 	files[regPath("b")] = regIn(".", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n")
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	m := model(t, g, "")
 	checkReferences(t, m)
 	i := slices.IndexFunc(m.Tests, func(c view.Test) bool { return c.Name == goTest("resolve") })
@@ -1079,7 +1079,7 @@ func TestViewStrayGap(t *testing.T) {
 	if edited == string(data) {
 		t.Fatal("divide.txtar has no out/calc/go/inputs section to put the gap before")
 	}
-	g.Write(map[string]string{divide: edited})
+	write(t, g, map[string]string{divide: edited})
 	m := model(t, g, "step11")
 	i := slices.IndexFunc(m.Tests, func(c view.Test) bool { return c.Name == goTest("evalute") })
 	if i < 0 || m.Tests[i].Kind != "" || !reflect.DeepEqual(m.Tests[i].Corpora, []string{"sheet"}) {
@@ -1133,7 +1133,7 @@ func TestViewUnownedConverterNoCorpus(t *testing.T) {
 		}
 		edits[p] = string(out)
 	}
-	g.Write(edits)
+	write(t, g, edits)
 	m := model(t, g, "step11")
 	i := slices.IndexFunc(m.Tests, func(c view.Test) bool { return c.Name == goTest("import") })
 	if i < 0 || m.Tests[i].Owner != "" || m.Tests[i].Corpora == nil || len(m.Tests[i].Corpora) != 0 {
@@ -1156,7 +1156,7 @@ func TestViewNotRunInputs(t *testing.T) {
 	if edited == string(data) {
 		t.Fatal("open-quote.txtar has no out/calc/go/outcome section to put an inputs file before")
 	}
-	g.Write(map[string]string{openQuote: edited})
+	write(t, g, map[string]string{openQuote: edited})
 	m := model(t, g, "step11")
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
@@ -1200,7 +1200,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	if edited == string(data) || len(a.Sections) != n-1 {
 		t.Fatal("csv/loop.txtar's import outcome isn't passed, or it has no inputs file")
 	}
-	g.Write(map[string]string{loop: string(a.Format())})
+	write(t, g, map[string]string{loop: string(a.Format())})
 	m := model(t, g, "step11")
 	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
@@ -1236,7 +1236,7 @@ func TestViewNoProbeSkipped(t *testing.T) {
 			if edited == string(data) {
 				t.Fatalf("%s's %s outcome isn't %q", tt.archive, tt.test, tt.from)
 			}
-			g.Write(map[string]string{tt.archive: edited})
+			write(t, g, map[string]string{tt.archive: edited})
 			m := model(t, g, "step11")
 			found := false
 			for _, c := range m.Corpora {
@@ -1324,7 +1324,7 @@ func TestViewSharedGaps(t *testing.T) {
 		"owned": strings.Replace(filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/go/outcome$"), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc/go A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1),
 	})
 	g := gittest.New(t)
-	g.Write(files)
+	write(t, g, files)
 	m := model(t, g, "")
 	got := map[string]string{}
 	for _, r := range m.Corpora[0].Rows {
@@ -1380,11 +1380,11 @@ func TestSharedGapMove(t *testing.T) {
 	// moved fails otherwise, and no line marks it, so it is left out.
 	negative := filtered(sharedNegative, "^variant/moved/")
 	own := strings.Replace(strings.Replace(negative, shared, "", 1), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
-	g.Write(module(map[string]string{"negative": own}))
+	write(t, g, module(map[string]string{"negative": own}))
 	a := g.Commit("doubled's own line marks its case")
-	g.Write(module(map[string]string{"negative": negative}))
+	write(t, g, module(map[string]string{"negative": negative}))
 	b := g.Commit("the base's variant/* line marks it")
-	g.Write(module(map[string]string{"negative": strings.Replace(negative, shared, "variant/* calc/go A negative number is valid. Waits on sheets#4.\n", 1)}))
+	write(t, g, module(map[string]string{"negative": strings.Replace(negative, shared, "variant/* calc/go A negative number is valid. Waits on sheets#4.\n", 1)}))
 	c := g.Commit("the variant/* line's text changes")
 	doubled := func(base, rev string) *view.MemberChange {
 		t.Helper()
@@ -1434,10 +1434,10 @@ func TestReportSharedGap(t *testing.T) {
 	g := gittest.New(t)
 	without := strings.Replace(sharedNegative, "-- variant/doubled/about --", "-- variant/moved/gaps --\ncalc/go A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
 	without = filtered(without, "^variant/doubled/")
-	g.Write(module(map[string]string{"negative": without}))
+	write(t, g, module(map[string]string{"negative": without}))
 	a := g.Commit("a")
 	marked := strings.Replace(sharedNegative, "-- variant/doubled/about --", "-- variant/moved/gaps --\ncalc/go A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
-	g.Write(module(map[string]string{"negative": marked}))
+	write(t, g, module(map[string]string{"negative": marked}))
 	b := g.Commit("b")
 	md := ok(t, g, "", "report", "--format", "markdown", a, b)
 	if want := "- `sheet/negative/variant/doubled` `calc/go`: `failed`, known gap (the base's `variant/*` line): A negative number is valid\\. Waits on [sheets\\#3](<" + strings.Replace(sheetsLink, "$1", "3", 1) + ">)\\."; !strings.Contains(md, want) {
@@ -1461,7 +1461,7 @@ func TestReportSharedGap(t *testing.T) {
 	// At c, doubled's case passes, so the base's line no longer marks it.
 	passes := filtered(marked, "^variant/doubled/out/calc/")
 	passes = strings.Replace(passes, "-- variant/doubled/in/sheet/B1 --", "-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n-- variant/doubled/in/sheet/B1 --", 1)
-	g.Write(module(map[string]string{"negative": passes}))
+	write(t, g, module(map[string]string{"negative": passes}))
 	c := g.Commit("c")
 	md = ok(t, g, "", "report", "--format", "markdown", b, c)
 	for _, want := range []string{
@@ -1480,7 +1480,7 @@ func TestReportSharedGap(t *testing.T) {
 
 	// At d, doubled's outcome says passed beside the base's failure, so
 	// the line marks a case whose test passed, which fails.
-	g.Write(module(map[string]string{"negative": strings.Replace(marked, "-- variant/doubled/out/calc/go/outcome --\nfailed\n", "-- variant/doubled/out/calc/go/outcome --\npassed\n", 1)}))
+	write(t, g, module(map[string]string{"negative": strings.Replace(marked, "-- variant/doubled/out/calc/go/outcome --\nfailed\n", "-- variant/doubled/out/calc/go/outcome --\npassed\n", 1)}))
 	d := g.Commit("d")
 	md = ok(t, g, "", "report", "--format", "markdown", b, d)
 	if want := "- `sheet/negative/variant/doubled` `calc/go`: `passed`, closed gap (the base's `variant/*` line): A negative number is valid\\."; !strings.Contains(md, want) {

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -42,10 +43,111 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 				g.Remove(e.Name())
 			}
 		}
-		g.Write(files)
+		write(t, g, files)
 		commits = append(commits, g.Commit(fmt.Sprint("revision ", i)))
 	}
 	return commits
+}
+
+// write writes files to the repository as g.Write does, then moves each
+// file an update writes out of each archive among them, into the harness
+// directory of the package whose update writes it, by the registries in
+// the repository, as an update leaves it: a perturbation's variant's
+// input in its owner's, a case's files in its test's owner's, and the
+// rest in the first registry's of the file's language. So a fixture can
+// give a case's files in its archive, and gives all of them: an archive
+// with any such file loses what its directory in each harness directory
+// had. An archive that doesn't end with a newline stays as it is, as one
+// under a corpus root whose registries can't be read does: no command
+// reads an archive there.
+func write(t testing.TB, g *gittest.Repo, files map[string]string) {
+	t.Helper()
+	g.Write(files)
+	declared := map[string]*registry.Declared{}
+	moved := map[string]string{}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		parts := strings.Split(p, "/")
+		i := len(parts) - 3
+		name, isArchive := strings.CutSuffix(parts[len(parts)-1], ".txtar")
+		if i < 0 || parts[i] != "testdata" || !isArchive || !archive.ValidCorpusDir(parts[i+1]) || !strings.HasSuffix(files[p], "\n") {
+			continue
+		}
+		c, corpus := path.Join(append([]string{"."}, parts[:i]...)...), parts[i+1]
+		d, read := declared[c]
+		if !read {
+			d, _ = registry.ReadDeclared(os.DirFS(g.Dir), dirAt(c), false)
+			declared[c] = d
+		}
+		if d == nil || len(d.Regs) == 0 {
+			continue
+		}
+		a := archive.Parse([]byte(files[p]))
+		hand := &archive.Archive{Comment: a.Comment}
+		for _, sec := range a.Sections {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil || m.HandWritten() {
+				hand.Sections = append(hand.Sections, sec)
+				continue
+			}
+			w := writerOf(t, d, corpus, m)
+			moved[registry.DirOf(w.Lang, w.Dir)+"/"+corpus+"/"+name+"/"+m.HarnessPath()] = string(sec.Data)
+		}
+		if len(hand.Sections) < len(a.Sections) {
+			removeHarnessed(t, g, corpus, name)
+		}
+		moved[p] = string(hand.Format())
+	}
+	g.Write(moved)
+}
+
+// removeHarnessed removes the directory of the archive of the given name
+// in the corpus from every harness directory in the repository.
+func removeHarnessed(t testing.TB, g *gittest.Repo, corpus, name string) {
+	t.Helper()
+	dirs, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(root.Registries), "*", "*", corpus, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		if err := os.RemoveAll(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// removeArchive removes the archive at p, a slash path from the top, and
+// its directory in every harness directory, as removing the archive and
+// running the updates leaves the tree.
+func removeArchive(t testing.TB, g *gittest.Repo, p string) {
+	t.Helper()
+	g.Remove(p)
+	removeHarnessed(t, g, path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar"))
+}
+
+// writerOf returns the registry, of d, of the package whose update writes
+// the file of the member m of an archive of the corpus, as write says.
+func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Member) registry.Reg {
+	t.Helper()
+	in, l := m.Input(), m.Test().Lang()
+	if top := m.Top(); in.Kind() == archive.Perturbation && (top == archive.In || top == archive.Delete || top == archive.Declined) {
+		l = in.Lang()
+		if c := d.Corpus(corpus); c != nil {
+			for _, cp := range c.Perturbations {
+				if cp.ID == in {
+					return cp.Owner
+				}
+			}
+		}
+	} else if test := d.Test(m.Test()); test != nil && test.Owner != nil {
+		return *test.Owner
+	}
+	for _, g := range d.Regs {
+		if g.Lang == l {
+			return g
+		}
+	}
+	t.Fatalf("no %s registry for the harness directory of %s", l, m)
+	return registry.Reg{}
 }
 
 // module returns a module whose corpus root is its root, with one
