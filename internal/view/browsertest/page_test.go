@@ -407,15 +407,12 @@ func TestNeighboursChanged(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	changed := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
 	type compass struct {
@@ -773,15 +770,12 @@ func TestDiffSinceBefore(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\nsum\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\nsum\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	r := rowOf(t, m, "csv/prices")
 	c := caseOf(t, r, "calc")
@@ -1098,17 +1092,13 @@ func TestTodoApproveHandles(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := txtar.Parse(data)
+	a := txtar.Parse(merged(t, g, archive))
 	i := slices.IndexFunc(a.Files, func(f txtar.File) bool { return f.Name == importA1 })
 	if i < 0 {
 		t.Fatalf("%s has no %s, which the test changes", archive, importA1)
 	}
 	a.Files[i].Data = append(a.Files[i].Data, "2\n"...)
-	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	write(t, g, map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "HEAD")
 	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
@@ -1851,10 +1841,7 @@ func TestLegendWords(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
@@ -1877,7 +1864,7 @@ func TestLegendWords(t *testing.T) {
 	}
 	untitledDots(t, ctx, "one revision")
 
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	if m.Changes == nil {
 		t.Fatal("the view of the change has no changes")
@@ -2638,19 +2625,16 @@ func TestStageKinds(t *testing.T) {
 	t.Parallel()
 	const prices = "step11/testdata/csv/prices.txtar"
 	g := toy(t)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	d1 := strings.Replace(strings.Replace(wrote, "-- out/calc/go/inputs --\n", "-- via/import/go/sheet/D1 --\n7\n-- out/calc/go/inputs --\n", 1),
 		"-- out/import/go/outcome --\n", "via/import/go/sheet/D1\n  in/csv/prices.csv:1-1\n-- out/import/go/outcome --\n", 1)
 	if wrote == string(data) || d1 == wrote {
 		t.Fatalf("%s has no inputs of import's case, or no section after its product, to change", prices)
 	}
-	g.Write(map[string]string{prices: d1})
+	write(t, g, map[string]string{prices: d1})
 	g.Commit("import's product has D1")
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	page, m := serve(t, g, "HEAD")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2681,17 +2665,14 @@ func TestStageKindsLost(t *testing.T) {
 	t.Parallel()
 	const prices = "step11/testdata/csv/prices.txtar"
 	g := toy(t)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	if wrote == string(data) {
 		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
 	}
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	g.Commit("import wrote error.txt")
-	g.Write(map[string]string{prices: string(data)})
+	write(t, g, map[string]string{prices: string(data)})
 	page, m := serve(t, g, "HEAD")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2748,15 +2729,12 @@ func TestStageWords(t *testing.T) {
 	// declares.
 	g := toy(t)
 	const prices = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	if wrote == string(data) {
 		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
 	}
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	page, m = serve(t, g, "")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2770,7 +2748,7 @@ func TestStageWords(t *testing.T) {
 	// panel shows it.
 	g = toy(t)
 	const wrapped = "step11/testdata/csv/wrapped.txtar"
-	data, err = os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2829,17 +2807,14 @@ const (
 	langsTwice    = langsAt + "/testdata/sheet/twice.txtar"
 )
 
-// rewrite sets sections of the archive at p, a slash path in g, each to
-// its data. It fails where the archive has no such section, so a toy that
-// changes fails the test that edits it, and doesn't pass by editing
-// nothing.
+// rewrite sets sections of the archive at p, a slash path in g, merged
+// with its files in every harness directory, each to its data, and writes
+// the archive back as write does. It fails where the archive has no such
+// section, so a toy that changes fails the test that edits it, and doesn't
+// pass by editing nothing.
 func rewrite(t *testing.T, g *gittest.Repo, p string, sections map[string]string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
+	a := archive.Parse(merged(t, g, p))
 	for name, d := range sections {
 		i := slices.IndexFunc(a.Sections, func(s archive.Section) bool { return s.Name == name })
 		if i < 0 {
@@ -2847,7 +2822,7 @@ func rewrite(t *testing.T, g *gittest.Repo, p string, sections map[string]string
 		}
 		a.Sections[i].Data = []byte(d)
 	}
-	g.Write(map[string]string{p: string(a.Format())})
+	write(t, g, map[string]string{p: string(a.Format())})
 }
 
 // withMatrix is a page's URL with a hash that gives the matrix's state,
@@ -3512,11 +3487,7 @@ func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 // withUnwrittenAs gives g.
 func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
+	a := archive.Parse(merged(t, g, p))
 	for _, sec := range slices.Clone(a.Sections) {
 		m, err := archive.ParseMember(sec.Name)
 		if err != nil {
@@ -3538,7 +3509,7 @@ func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
 			a.Sections = append(a.Sections, archive.Section{Name: in.Section(m.Top()).String(), Data: sec.Data})
 		}
 	}
-	g.Write(map[string]string{p: string(a.Place().Format())})
+	write(t, g, map[string]string{p: string(a.Place().Format())})
 }
 
 // TestBuiltInCrossCheckMarked: where three languages, Go, Rust and zig,
@@ -4256,12 +4227,8 @@ func TestTestLanguagesSince(t *testing.T) {
 	zigFiles := withUnwritten(t, g)
 	g.Commit("go, rust and zig")
 	g.Remove(zigFiles...)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	costs := langsAt + "/testdata/sheet/costs.txtar"
-	g.Write(map[string]string{costs: string(data)})
+	write(t, g, map[string]string{costs: string(merged(t, g, langsPrices))})
 	page, _ = serveAt(t, g, langsAt, "HEAD")
 	x.load(page)
 	if got, want := chips(), []string{"go", "rust", "zig removed: only HEAD"}; !slices.Equal(got, want) {
@@ -4789,15 +4756,12 @@ func TestProblemsWords(t *testing.T) {
 	unmapped := func(archive string) {
 		t.Helper()
 		p := "step11/testdata/csv/" + archive + ".txtar"
-		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-		if err != nil {
-			t.Fatal(err)
-		}
+		data := merged(t, g, p)
 		wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
 		if wrote == string(data) {
 			t.Fatalf("%s has no inputs of import's case to put error.txt before", p)
 		}
-		g.Write(map[string]string{p: wrote})
+		write(t, g, map[string]string{p: wrote})
 	}
 	unmapped("prices")
 	commit := g.Commit("one problem")
