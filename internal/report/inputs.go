@@ -116,7 +116,7 @@ func inputsOf(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, fc FileChange, at
 	for i := range 2 {
 		var m *revmap.File
 		if shown[i] {
-			m = cases[i].mapOf(fc.Path)
+			m = cases[i].mapOf(mapKey(fc, k.test))
 		}
 		if m == nil {
 			continue
@@ -361,7 +361,7 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 	}
 	files := slices.Sorted(maps.Keys(c.files))
 	for _, f := range slices.Sorted(maps.Keys(c.product)) {
-		files = append(files, archive.InputID{}.Via(k.test, f).String())
+		files = append(files, productPrefix(k.test)+f)
 	}
 	patterns := make([]string, len(test.outputs))
 	for i, o := range test.outputs {

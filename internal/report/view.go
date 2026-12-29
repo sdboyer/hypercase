@@ -296,7 +296,7 @@ func viewPackages(s *snapshot, d *registry.Declared, text func(string) view.Text
 // viewCrossChecks returns each cross-check the registries list, by package,
 // in the packages' order, then by name, with the groups of tests it pairs among the tests that have cases,
 // and the standing of each input that some test of a group has a case of.
-// A case's files are those it commits under out/<test>/<lang>/, its outcome and
+// A case's files are those it commits under out/<test>/, its outcome and
 // its inputs file among them, as the run compares them.
 func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.Text) []view.CrossCheck {
 	out := []view.CrossCheck{}
@@ -672,7 +672,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
 		if c.File {
-			c.ProductDir = archive.InputID{}.ViaDir(t.ID)
+			c.ProductDir = productPrefix(t.ID)
 		}
 	}
 	for id, corpora := range named {
@@ -906,7 +906,7 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 				kase.Inputs = []view.Map{}
 				for _, p := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 					f := c.inputs.maps[p]
-					mp := view.Map{Path: f.Path, All: f.All, Ranges: []view.Range{}}
+					mp := view.Map{Path: c.inputs.written[p].Path, All: f.All, Ranges: []view.Range{}}
 					for _, r := range f.Ranges {
 						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, sections)})
 					}
