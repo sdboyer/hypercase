@@ -370,17 +370,17 @@ $ go test  # strip-a
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
         out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
         out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/prices/variant/doubled: The prices are doubled.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
@@ -391,17 +391,17 @@ $ go test  # strip-a
         variant/doubled/out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
         variant/doubled/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/prices/variant/doubled: The prices are doubled.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         variant/doubled/out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
         variant/doubled/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
@@ -413,17 +413,17 @@ $ go test  # strip-a
         perturbation/louder/out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports.
         perturbation/louder/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         perturbation/louder/out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports.
         perturbation/louder/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     what ran, in order:
         import ran
         import ran
@@ -463,61 +463,61 @@ $ go test ./b  # strip-b
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/variant/doubled: The prices are doubled.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         variant/doubled/out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         variant/doubled/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         variant/doubled/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/variant/doubled: The prices are doubled.
         list: Lists the files of the script's input view, with their bytes.
         variant/doubled/out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         variant/doubled/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         variant/doubled/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         perturbation/louder/out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
         perturbation/louder/out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
         perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
         perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     what ran, in order:
         parse ran on plain
         resolve ran on plain

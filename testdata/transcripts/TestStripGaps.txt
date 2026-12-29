@@ -99,7 +99,7 @@ $ go test ./b  # strip-b
         + list/fail-on "a1 3\n"
         + quote/A1 "3\n"
         + quote/B1 "=A1*2\n"
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     what ran, in order:
         parse ran on prices
         resolve ran on prices
@@ -262,7 +262,7 @@ $ go test ./b  # strip-b
         + list/fail-on "a1 3\n"
         + quote/A1 "3\n"
         + quote/B1 "=A1*2\n"
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     what ran, in order:
         parse ran on prices
         resolve ran on prices

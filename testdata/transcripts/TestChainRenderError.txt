@@ -44,7 +44,7 @@ $ go test  # chain-render
           rendered: A1 -> A1: cycle
         -   quote: the product's text
         +   quote: the committed text
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
     what ran, in order:
         parse ran on quoted
         resolve ran on quoted

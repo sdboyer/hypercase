@@ -41,13 +41,13 @@ $ go test  # perturbations
             perturbation/upper/in/do/out/values.txt
         + z.txt
         +   perturbation/upper/in/do/out/z.txt
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
         perturbation/upper/out/echo/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
         perturbation/upper/out/echo/z.txt has no golden.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
