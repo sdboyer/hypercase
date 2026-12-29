@@ -635,7 +635,7 @@ impl Runner {
                     }
                 };
                 let merged =
-                    subtree::read_declared(&osfs::dir_fs(&self.top), d, corpus, name, a.archive())
+                    subtree::read_declared(self.harness_fs(), d, corpus, name, a.archive())
                         .map_err(|err| {
                             jenny::Error::new(format!(
                                 "reading the files of {} in the harness directories: {}",

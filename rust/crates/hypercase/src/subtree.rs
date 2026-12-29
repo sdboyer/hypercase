@@ -2,6 +2,9 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Mutex;
+
+use jenny::fs::{DirEntry, FileInfo, Fs};
 
 use crate::archive::{
     self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, Problem, Section, VIA,
@@ -14,6 +17,76 @@ use crate::run::{ReadArchive, ReadCorpora, Runner};
 use crate::stages::CorpusPlan;
 use crate::suite::test_id;
 use crate::toolchain::LANG;
+
+/// The tree at the top of the repository on disk, as a run reads the files
+/// of harness directories from it: it reads each directory's entries and
+/// each file once, and keeps them. A run reads its own harness directory
+/// for its stale step, for its cases' inputs and for its corpus checks,
+/// and its checks read every package's, so without it the run would read
+/// each file up to three times. [`HarnessFs::drop`] forgets what it read
+/// under a directory the run then writes in. Go: harnessFS.
+pub(crate) struct HarnessFs {
+    fsys: Box<dyn Fs + Send + Sync>,
+    kept: Mutex<Kept>,
+}
+
+/// What a [`HarnessFs`] read, by name: a value, or an error, which it keeps
+/// too, since most archives have no directory in most harness directories.
+/// Go: read.
+#[derive(Default)]
+struct Kept {
+    stats: HashMap<String, Result<FileInfo, jenny::Error>>,
+    dirs: HashMap<String, Result<Vec<DirEntry>, jenny::Error>>,
+    files: HashMap<String, Result<Vec<u8>, jenny::Error>>,
+}
+
+/// What reading `name` gave, from `m` where it was read before, or by
+/// reading it with `get`, and keeping what that gives. Each caller gets its
+/// own copy. The caller reads under the [`HarnessFs`]'s lock, so a drop
+/// never comes between a read and its keeping. Go: kept.
+fn kept<T: Clone>(
+    m: &mut HashMap<String, Result<T, jenny::Error>>,
+    name: &str,
+    get: impl FnOnce() -> Result<T, jenny::Error>,
+) -> Result<T, jenny::Error> {
+    m.entry(name.to_owned()).or_insert_with(get).clone()
+}
+
+impl HarnessFs {
+    pub(crate) fn new(fsys: Box<dyn Fs + Send + Sync>) -> HarnessFs {
+        HarnessFs {
+            fsys,
+            kept: Mutex::new(Kept::default()),
+        }
+    }
+
+    /// Forgets what it read of `dir`, a slash path, and of everything under
+    /// it.
+    pub(crate) fn drop(&self, dir: &str) {
+        let under = |name: &String| name == dir || name.starts_with(&format!("{dir}/"));
+        let mut k = self.kept.lock().expect("what a harness tree read");
+        k.stats.retain(|name, _| !under(name));
+        k.dirs.retain(|name, _| !under(name));
+        k.files.retain(|name, _| !under(name));
+    }
+}
+
+impl Fs for HarnessFs {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
+        let mut k = self.kept.lock().expect("what a harness tree read");
+        kept(&mut k.files, path, || self.fsys.read_file(path))
+    }
+
+    fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, jenny::Error> {
+        let mut k = self.kept.lock().expect("what a harness tree read");
+        kept(&mut k.dirs, path, || self.fsys.read_dir(path))
+    }
+
+    fn stat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
+        let mut k = self.kept.lock().expect("what a harness tree read");
+        kept(&mut k.stats, path, || self.fsys.stat(path))
+    }
+}
 
 /// The packages that own the file converters and the perturbations a
 /// package uses, by their directories from the top of the repository: a run
@@ -229,6 +302,14 @@ impl Runner {
         w
     }
 
+    /// The tree the run reads harness directories from, which
+    /// [`Runner::find_repo`] makes.
+    pub(crate) fn harness_fs(&self) -> &HarnessFs {
+        self.harness_fs
+            .as_ref()
+            .expect("a run that found its repository")
+    }
+
     /// The archive `a`, of the given name in the corpus, merged with the
     /// files the run reads of it: those of the package's harness directory
     /// that its update still writes, and those of each file converter and
@@ -243,9 +324,9 @@ impl Runner {
         a: &Archive,
         form_ok: bool,
     ) -> Result<(Archive, BTreeMap<String, Vec<u8>>), jenny::Error> {
-        let fsys = osfs::dir_fs(&self.top);
+        let fsys = self.harness_fs();
         let corpus = &p.root.dir;
-        let own = subtree::read(&fsys, &self.harness, LANG.rust, corpus, name)?;
+        let own = subtree::read(fsys, &self.harness, LANG.rust, corpus, name)?;
         let w = self.written_for(p).for_archive(a, form_ok);
         let mut own_files = BTreeMap::new();
         let mut mine = Vec::new();
@@ -259,7 +340,7 @@ impl Runner {
         let mut files = vec![mine];
         for o in self.owners_of(corpus) {
             let f = subtree::read(
-                &fsys,
+                fsys,
                 &registry::dir_of(LANG.rust, &o),
                 LANG.rust,
                 corpus,
@@ -424,24 +505,29 @@ impl Runner {
             }
             return;
         }
-        let mut emptied = BTreeSet::new();
-        for e in &found.stale {
-            if let Err(err) = osfs::remove_all(&jenny::fs::join(&[dir.as_str(), &e.path])) {
-                t.error(format_args!("deleting {}: {}", shown(&e.path), err));
-                return;
+        'delete: {
+            let mut emptied = BTreeSet::new();
+            for e in &found.stale {
+                if let Err(err) = osfs::remove_all(&jenny::fs::join(&[dir.as_str(), &e.path])) {
+                    t.error(format_args!("deleting {}: {}", shown(&e.path), err));
+                    break 'delete;
+                }
+                let mut d = jenny::fs::dir(e.path.trim_end_matches('/'));
+                while d != "." {
+                    emptied.insert(d.clone());
+                    d = jenny::fs::dir(&d);
+                }
             }
-            let mut d = jenny::fs::dir(e.path.trim_end_matches('/'));
-            while d != "." {
-                emptied.insert(d.clone());
-                d = jenny::fs::dir(&d);
+            if let Err(err) = subtree::prune(&dir, &emptied) {
+                t.error(format_args!(
+                    "deleting the directories it emptied in {}: {}",
+                    self.in_top(&self.harness),
+                    err
+                ));
             }
         }
-        if let Err(err) = subtree::prune(&dir, &emptied) {
-            t.error(format_args!(
-                "deleting the directories it emptied in {}: {}",
-                self.in_top(&self.harness),
-                err
-            ));
+        if !found.stale.is_empty() {
+            self.harness_fs().drop(&self.harness);
         }
     }
 
@@ -483,7 +569,7 @@ impl Runner {
             let Some(a) = &ra.a else {
                 continue;
             };
-            let f = subtree::read(&osfs::dir_fs(dir), ".", LANG.rust, corpus, name)?;
+            let f = subtree::read(self.harness_fs(), &self.harness, LANG.rust, corpus, name)?;
             found
                 .unknown
                 .extend(f.unknown.iter().map(|u| format!("{rel}/{u}")));
@@ -564,3 +650,6 @@ pub(crate) fn shown_problems(ps: &[Problem]) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[cfg(test)]
+mod harnessfs_test;

@@ -358,7 +358,7 @@ impl Runner {
         }
 
         let merged = match subtree::read_declared(
-            &osfs::dir_fs(&self.top),
+            self.harness_fs(),
             cx.declared,
             corpus,
             cx.name,
