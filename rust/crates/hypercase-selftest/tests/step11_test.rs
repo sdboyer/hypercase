@@ -228,7 +228,7 @@ fn test_inputs_required_product() {
                 ("out/list/rust/files.txt", "3 files\n"),
                 (
                     "out/list/rust/inputs",
-                    "files.txt\n  via/import/rust/evaluate/out/values.txt\n  via/import/rust/quote/A1\n",
+                    "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n",
                 ),
             ],
             &[],

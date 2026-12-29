@@ -83,17 +83,18 @@ fn made() -> InputId {
 }
 
 /// Where a case of each kind commits a file of each status, with no bytes
-/// converter on the path: the base's in/, or the input's own in/. A deleted
-/// file has none.
+/// converter on the path, as an inputs file names it: the base's in/, or
+/// the input's own in/, a perturbation's variant's without its language. A
+/// deleted file has none.
 fn own_section(kind: &str, status: &str) -> String {
     match (kind, status) {
         (KIND_BASE, INHERITED) => "in/".to_owned(),
         (KIND_VARIANT, INHERITED) => "in/".to_owned(),
         (KIND_VARIANT, REPLACED | SAME | ADDED) => "variant/v/in/".to_owned(),
         (KIND_MADE, INHERITED | SAME) => "in/".to_owned(),
-        (KIND_MADE, REPLACED | ADDED) => made().in_dir(),
+        (KIND_MADE, REPLACED | ADDED) => "perturbation/t/in/".to_owned(),
         (KIND_COMMITTED, INHERITED) => "in/".to_owned(),
-        (KIND_COMMITTED, REPLACED | SAME | ADDED) => made().in_dir(),
+        (KIND_COMMITTED, REPLACED | SAME | ADDED) => "perturbation/t/in/".to_owned(),
         _ => String::new(),
     }
 }
@@ -147,7 +148,10 @@ fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
 /// generated over every kind of input, every status of a path against the
 /// base, zero, one and two file converters on the path, and both runs, and
 /// checked against own_section: past a file converter, every file is the
-/// last one's product's, under <prefix>via/<converter>/<lang>/.
+/// last one's product's, under <prefix>via/<converter>/<lang>/, which the
+/// origin names without the language, <prefix>via/<converter>/<path>, as an
+/// inputs file does, and without a perturbation's variant's language in the
+/// prefix.
 #[test]
 fn test_origins() {
     let (t_in, t_a, t_b) = (
@@ -180,6 +184,11 @@ fn test_origins() {
             KIND_BASE => String::new(),
             KIND_VARIANT => "variant/v/".to_owned(),
             _ => made().prefix(),
+        };
+        let named = match kind {
+            KIND_BASE => "",
+            KIND_VARIANT => "variant/v/",
+            _ => "perturbation/t/",
         };
         for status in [INHERITED, REPLACED, SAME, ADDED, DELETED] {
             if kind == KIND_BASE && status != INHERITED {
@@ -245,8 +254,8 @@ fn test_origins() {
                     assert_eq!(paths, want, "{name}: the view's paths");
                     for (path, st) in &status_of {
                         let mut want = format!(
-                            "{prefix}{}{path}",
-                            InputId::BASE.via_dir(&test_id(last_converter[n]))
+                            "{named}{}",
+                            revmap::product(&InputId::BASE, last_converter[n], path)
                         );
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));

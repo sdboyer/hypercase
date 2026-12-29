@@ -658,6 +658,12 @@ var registrations = map[string]func(){
 	"bad-pattern-path": func() {
 		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "../values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
+	"via-pattern": func() {
+		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "via/echo/values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+	},
+	"via-class": func() {
+		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "[v]ia/echo/*", Description: "The values.", Inputs: steeredInputs("do")})))
+	},
 	"corpus-set":        func() { hypercase.Register(project, scriptType, own(withCorpus(echo, "script"))) },
 	"bad-dir":           func() { hypercase.Register(project, decl.Type[Script]{Dir: "Script", Description: "A script."}) },
 	"two-roots":         func() { hypercase.Register(project, hypercase.Root("a"), hypercase.Root("b")) },

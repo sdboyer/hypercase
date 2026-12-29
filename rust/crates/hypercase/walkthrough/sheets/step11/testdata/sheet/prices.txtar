@@ -59,7 +59,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/calc/rust/outcome --
 passed
 codes S201
@@ -72,14 +72,14 @@ C1 =A1 + B1
 -- perturbation/looped/rust/out/format/rust/inputs --
 formulas.txt
   in/sheet/C1
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/format/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/inputs --
 parsed.txt
   in/sheet/B1
   in/sheet/C1
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/parse/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/parsed.txt --
@@ -91,7 +91,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/resolve/rust/outcome --
 passed
 codes S201
@@ -116,9 +116,9 @@ passed
 4,6,10
 -- perturbation/renamed/rust/out/evaluate/rust/inputs --
 values.txt
-  perturbation/renamed/rust/in/sheet/A2
-  perturbation/renamed/rust/in/sheet/B2
-  perturbation/renamed/rust/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/rust/out/evaluate/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/evaluate/rust/values.txt --
@@ -129,14 +129,14 @@ C2 10
 C2 =A2 + B2
 -- perturbation/renamed/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/renamed/rust/in/sheet/C2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/rust/out/format/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/inputs --
 parsed.txt
-  perturbation/renamed/rust/in/sheet/A2
-  perturbation/renamed/rust/in/sheet/B2
-  perturbation/renamed/rust/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/rust/out/parse/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/parsed.txt --
@@ -145,9 +145,9 @@ B2 6
 C2 =A2 + B2
 -- perturbation/renamed/rust/out/resolve/rust/inputs --
 order.txt
-  perturbation/renamed/rust/in/sheet/A2
-  perturbation/renamed/rust/in/sheet/B2
-  perturbation/renamed/rust/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/rust/out/resolve/rust/order.txt --
 A2
 B2

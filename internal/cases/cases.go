@@ -49,10 +49,14 @@ func Of(m archive.Member) (Case, bool) {
 // doesn't hold may be a file converter, so a via/ of one is part of its
 // case; nil knows no test.
 func Part(m archive.Member, fileConverters map[archive.TestID]bool) bool {
-	if m.Top() != archive.Via {
-		return true
-	}
-	file, known := fileConverters[m.Test()]
+	return m.Top() != archive.Via || Product(m.Test(), fileConverters)
+}
+
+// Product reports whether a case of test may have a product, its
+// via/<test>/<lang>/… sections, as Part takes them: unless fileConverters
+// gives test false.
+func Product(test archive.TestID, fileConverters map[archive.TestID]bool) bool {
+	file, known := fileConverters[test]
 	return file || !known
 }
 

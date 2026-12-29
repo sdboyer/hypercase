@@ -57,17 +57,17 @@ a1 3
 =A1*2
 -- out/evaluate/go/inputs --
 values.txt
-  via/import/go/evaluate/out/values.txt
+  via/import/evaluate/out/values.txt
 -- out/evaluate/go/outcome --
 passed
 -- out/evaluate/go/values.txt --
 a1 3
 -- out/import/go/inputs --
-via/import/go/evaluate/out/values.txt
+via/import/evaluate/out/values.txt
   in/import/out/evaluate/out/values.txt
-via/import/go/quote/A1
+via/import/quote/A1
   in/import/out/quote/A1
-via/import/go/quote/B1
+via/import/quote/B1
   in/import/out/quote/B1
 -- out/import/go/outcome --
 passed
@@ -78,9 +78,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- out/list/go/inputs --
 files.txt
-  via/import/go/evaluate/out/values.txt
-  via/import/go/quote/A1
-  via/import/go/quote/B1
+  via/import/evaluate/out/values.txt
+  via/import/quote/A1
+  via/import/quote/B1
 -- out/list/go/outcome --
 passed
 -- out/parse/go/inputs --
@@ -99,17 +99,17 @@ A1 3
 =A1*2
 -- perturbation/louder/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/louder/go/via/import/go/evaluate/out/values.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
 -- perturbation/louder/go/out/evaluate/go/outcome --
 passed
 -- perturbation/louder/go/out/evaluate/go/values.txt --
 A1 3
 -- perturbation/louder/go/out/import/go/inputs --
-via/import/go/evaluate/out/values.txt
-  perturbation/louder/go/in/import/out/evaluate/out/values.txt
-via/import/go/quote/A1
+via/import/evaluate/out/values.txt
+  perturbation/louder/in/import/out/evaluate/out/values.txt
+via/import/quote/A1
   in/import/out/quote/A1
-via/import/go/quote/B1
+via/import/quote/B1
   in/import/out/quote/B1
 -- perturbation/louder/go/out/import/go/outcome --
 passed
@@ -120,9 +120,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- perturbation/louder/go/out/list/go/inputs --
 files.txt
-  perturbation/louder/go/via/import/go/evaluate/out/values.txt
-  perturbation/louder/go/via/import/go/quote/A1
-  perturbation/louder/go/via/import/go/quote/B1
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
 -- perturbation/louder/go/out/list/go/outcome --
 passed
 -- perturbation/louder/go/out/parse/go/inputs --
@@ -275,9 +275,9 @@ $ go test  # chain-a
         import: Imports the export as a script, as its import/ tree says.
         out/import/go/inputs differs (-golden +got):
             in/import/out/evaluate/out/values.txt
-          via/import/go/quote/A1
+          via/import/quote/A1
             in/import/out/quote/A1
-        - via/import/go/quote/B1
+        - via/import/quote/B1
         -   in/import/out/quote/B1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/go/quote/B1 is a file of import's committed product, which this run of import doesn't make.
@@ -285,10 +285,10 @@ $ go test  # chain-a
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
-          via/import/go/quote/A1
+            perturbation/louder/in/import/out/evaluate/out/values.txt
+          via/import/quote/A1
             in/import/out/quote/A1
-        - via/import/go/quote/B1
+        - via/import/quote/B1
         -   in/import/out/quote/B1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         perturbation/louder/go/via/import/go/quote/B1 is a file of import's committed product, which this run of import doesn't make.
@@ -364,12 +364,12 @@ PASS
 - =A1*2
   -- out/evaluate/go/inputs --
   values.txt
-    via/import/go/evaluate/out/values.txt
+    via/import/evaluate/out/values.txt
   ...
     in/import/out/evaluate/out/values.txt
-  via/import/go/quote/A1
+  via/import/quote/A1
     in/import/out/quote/A1
-- via/import/go/quote/B1
+- via/import/quote/B1
 -   in/import/out/quote/B1
   -- out/import/go/outcome --
   passed
@@ -381,9 +381,9 @@ PASS
 - quote/B1 "=A1*2\n"
   -- out/list/go/inputs --
   files.txt
-    via/import/go/evaluate/out/values.txt
-    via/import/go/quote/A1
--   via/import/go/quote/B1
+    via/import/evaluate/out/values.txt
+    via/import/quote/A1
+-   via/import/quote/B1
   -- out/list/go/outcome --
   passed
   -- out/parse/go/inputs --
@@ -395,12 +395,12 @@ PASS
 - =A1*2
   -- perturbation/louder/go/out/evaluate/go/inputs --
   values.txt
-    perturbation/louder/go/via/import/go/evaluate/out/values.txt
+    perturbation/louder/via/import/evaluate/out/values.txt
   ...
-    perturbation/louder/go/in/import/out/evaluate/out/values.txt
-  via/import/go/quote/A1
+    perturbation/louder/in/import/out/evaluate/out/values.txt
+  via/import/quote/A1
     in/import/out/quote/A1
-- via/import/go/quote/B1
+- via/import/quote/B1
 -   in/import/out/quote/B1
   -- perturbation/louder/go/out/import/go/outcome --
   passed
@@ -412,9 +412,9 @@ PASS
 - quote/B1 "=A1*2\n"
   -- perturbation/louder/go/out/list/go/inputs --
   files.txt
-    perturbation/louder/go/via/import/go/evaluate/out/values.txt
-    perturbation/louder/go/via/import/go/quote/A1
--   perturbation/louder/go/via/import/go/quote/B1
+    perturbation/louder/via/import/evaluate/out/values.txt
+    perturbation/louder/via/import/quote/A1
+-   perturbation/louder/via/import/quote/B1
   -- perturbation/louder/go/out/list/go/outcome --
   passed
   -- perturbation/louder/go/out/parse/go/inputs --

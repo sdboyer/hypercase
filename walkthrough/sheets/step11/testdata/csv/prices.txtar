@@ -16,9 +16,9 @@ passed
 4,6,10
 -- out/evaluate/go/inputs --
 values.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
-  via/import/go/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/evaluate/go/outcome --
 passed
 -- out/evaluate/go/values.txt --
@@ -29,23 +29,23 @@ C1 10
 C1 =A1 + B1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/C1
+  via/import/sheet/C1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/prices.csv:1-1
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/prices.csv:1-1
-via/import/go/sheet/C1
+via/import/sheet/C1
   in/csv/prices.csv:1-1
 -- out/import/go/outcome --
 passed
 -- out/parse/go/inputs --
 parsed.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
-  via/import/go/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/parse/go/outcome --
 passed
 -- out/parse/go/parsed.txt --
@@ -54,9 +54,9 @@ B1 6
 C1 =A1 + B1
 -- out/resolve/go/inputs --
 order.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
-  via/import/go/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/resolve/go/order.txt --
 A1
 B1

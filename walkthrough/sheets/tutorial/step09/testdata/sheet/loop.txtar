@@ -19,9 +19,9 @@ error.txt
 passed
 reads circular
 -- out/parse/go/inputs --
-via/parse/go/cells/A1
+via/parse/cells/A1
   all inputs
-via/parse/go/cells/B1
+via/parse/cells/B1
   all inputs
 -- out/parse/go/outcome --
 passed
@@ -43,9 +43,9 @@ error.txt
 passed
 reads circular
 -- perturbation/looped/go/out/parse/go/inputs --
-via/parse/go/cells/A1
+via/parse/cells/A1
   all inputs
-via/parse/go/cells/B1
+via/parse/cells/B1
   all inputs
 -- perturbation/looped/go/out/parse/go/outcome --
 passed

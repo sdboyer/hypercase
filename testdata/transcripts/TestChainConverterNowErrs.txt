@@ -239,9 +239,9 @@ names/error.txt "not an error\n"
 names/outcome "not an outcome\n"
 -- out/list/go/inputs --
 files.txt
-  via/import/go/inputs/x
-  via/import/go/names/error.txt
-  via/import/go/names/outcome
+  via/import/inputs/x
+  via/import/names/error.txt
+  via/import/names/outcome
 -- out/list/go/outcome --
 stopped import
 -- out/parse/go/inputs --

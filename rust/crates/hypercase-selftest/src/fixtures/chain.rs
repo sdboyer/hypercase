@@ -766,6 +766,23 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             ],
         )
     }),
+    // chain-via-writes's import declares an output whose pattern matches
+    // paths under via/ and elsewhere, which registration leaves to the run.
+    ("chain-via-writes", || {
+        let mut l = import_converter();
+        l.outputs.push(Output {
+            pattern: "*/import/quote/*".to_owned(),
+            description: "A quote, again.".to_owned(),
+            inputs: Some(Inputs::All),
+        });
+        chain(
+            project(),
+            [
+                export_type().into(),
+                own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
+            ],
+        )
+    }),
     // chain-uncalled's import returns its pipeline's files and records no
     // call of it.
     ("chain-uncalled", || {

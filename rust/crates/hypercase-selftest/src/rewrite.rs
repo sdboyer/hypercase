@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1917,
+        1922,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        744,
+        746,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1104,21 +1104,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6ac2663465afaccb0433450e22a1e24201e4617f",
+        from: "85f290f5180313f193ec52a873224bb243b14b36",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6ac2663465af",
+        from: "85f290f51803",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "720dee296d61",
+        from: "7b1845631cda",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1157,21 +1157,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 10's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "480689214ced070b3d439288f311d0c0abf5fc12",
+        from: "b38440823bce4854c4e5189fb260896466bcddc5",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "480689214ced",
+        from: "b38440823bce",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "554dd97482b7",
+        from: "6c42995a4b49",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1207,21 +1207,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 11's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c76481aad0afd405b2a18160a212a27a97389e5f",
+        from: "5ebaa7ed013fd739f0410880dda8840053cb789f",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c76481aad0af",
+        from: "5ebaa7ed013f",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c05b08e6179e",
+        from: "fb3d3816fcf8",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1261,21 +1261,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 12's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "31a818a8bb3c16c7440c41634e16439cfed4f88a",
+        from: "8d25f7e6a8af40db5b55cd4cc512159e039bb2ac",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "31a818a8bb3c",
+        from: "8d25f7e6a8af",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "c5900b81c610",
+        from: "85dd921f37fe",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1577,21 +1577,21 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "5aa44914494b3bdf5d21b5d0fad842428d8ec1ca",
+        from: "daee778e432bf365c381dce8b20612618656fc19",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "5aa44914494b",
+        from: "daee778e432b",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "c72307a8a284",
+        from: "4be38da5491f",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1670,21 +1670,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 7056,
+        fires: 6881,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2729,
+        fires: 2741,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 2044,
+        fires: 2059,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1796,7 +1796,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 450,
+        fires: 446,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1824,7 +1824,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 4387,
+        fires: 3964,
     },
     Rule {
         scope: "walkthrough/sheets/",

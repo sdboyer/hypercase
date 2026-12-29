@@ -3655,6 +3655,20 @@ impl Runner {
                         Closing::new("Rename the file.", nothing()),
                     );
                     writable = false;
+                } else if f
+                    .path
+                    .strip_prefix(VIA)
+                    .is_some_and(|rest| rest.starts_with('/'))
+                {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "The test wrote a file at {}, under via/, where an inputs file names a file converter's product.",
+                            f.path
+                        ),
+                        Closing::new("Write the file outside via/.", nothing()),
+                    );
+                    writable = false;
                 } else if files.contains_key(&f.path) {
                     ns.add(
                         NoteKind::Fault,

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use jenny::fs::valid_path;
 use jenny::quote::quote;
 
-use crate::archive::{PARAMS_TREE, reserved_for, valid_corpus_dir, valid_test_name};
+use crate::archive::{PARAMS_TREE, VIA, reserved_for, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
@@ -743,7 +743,78 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
                 quote(&o.pattern)
             ));
         }
+        // A pattern that may match a path under via/, as */x may, and
+        // other paths too, is left to the run, which fails a case on an
+        // output there.
+        if o.pattern
+            .split_once('/')
+            .is_some_and(|(first, _)| matches_only(first, VIA))
+        {
+            refuse(&format!(
+                "the {kind} {name} declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                quote(&o.pattern)
+            ));
+        }
     }
+}
+
+/// Whether the path.Match pattern of one path segment, `pattern`, matches
+/// `name` and nothing else: whether each of its terms matches one
+/// character, `name`'s, as a character, an escaped one, or a class that
+/// admits only it does. A pattern it can't read, which path.Match refuses,
+/// matches nothing only. Go: matchesOnly.
+pub(crate) fn matches_only(pattern: &str, name: &str) -> bool {
+    let mut got = String::new();
+    let mut rest = pattern;
+    while let Some(first) = rest.chars().next() {
+        let read = match first {
+            '*' | '?' => return false,
+            '[' => only_in_class(&rest[1..]),
+            _ => pattern_char(rest),
+        };
+        let Some((c, after)) = read else {
+            return false;
+        };
+        got.push(c);
+        rest = after;
+    }
+    got == name
+}
+
+/// The one character a character class admits, read after its `[`, and the
+/// pattern after its `]`; or none, for a class that admits more than one
+/// character, or none, as a negated one does, and for one it can't read.
+/// Go: onlyInClass.
+fn only_in_class(pattern: &str) -> Option<(char, &str)> {
+    if pattern.starts_with('^') {
+        return None;
+    }
+    let (mut c, mut rest, mut n) = ('\0', pattern, 0);
+    loop {
+        if rest.is_empty() {
+            return None;
+        }
+        if n > 0 && rest.starts_with(']') {
+            return Some((c, &rest[1..]));
+        }
+        let (lo, mut after) = pattern_char(rest)?;
+        let mut hi = lo;
+        if let Some(range) = after.strip_prefix('-') {
+            (hi, after) = pattern_char(range)?;
+        }
+        if lo != hi || n > 0 && lo != c {
+            return None;
+        }
+        (c, rest, n) = (lo, after, n + 1);
+    }
+}
+
+/// One character of a pattern, or an escaped one, and the pattern after
+/// it; or none, at a `\` that ends the pattern. Go: patternChar.
+fn pattern_char(pattern: &str) -> Option<(char, &str)> {
+    let pattern = pattern.strip_prefix('\\').unwrap_or(pattern);
+    let c = pattern.chars().next()?;
+    Some((c, &pattern[c.len_utf8()..]))
 }
 
 fn check_product_patterns(l: &RegisteredConverter) {

@@ -59,7 +59,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
@@ -72,14 +72,14 @@ C1 =A1 + B1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
   in/sheet/C1
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
 parsed.txt
   in/sheet/B1
   in/sheet/C1
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/parse/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/parsed.txt --
@@ -91,7 +91,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
@@ -116,9 +116,9 @@ passed
 4,6,10
 -- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
-  perturbation/renamed/go/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
 -- perturbation/renamed/go/out/evaluate/go/values.txt --
@@ -129,14 +129,14 @@ C2 10
 C2 =A2 + B2
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/C2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --
 parsed.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
-  perturbation/renamed/go/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/go/out/parse/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/parsed.txt --
@@ -145,9 +145,9 @@ B2 6
 C2 =A2 + B2
 -- perturbation/renamed/go/out/resolve/go/inputs --
 order.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
-  perturbation/renamed/go/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/go/out/resolve/go/order.txt --
 A2
 B2
