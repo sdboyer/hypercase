@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/subtree"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -342,7 +343,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 			return
 		}
-		if err := archive.WriteFile(golden, data); err != nil {
+		if err := tempwrite.Unsynced(golden, data); err != nil {
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 		}
 		return

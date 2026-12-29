@@ -25,6 +25,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
@@ -212,7 +213,7 @@ func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *arch
 // directory on disk, the files of set, by their paths below it, each whose
 // bytes differ from the file there, and removes each file of remove that
 // is there. A file it writes goes through a temp file beside it, renamed
-// over it, as archive.WriteFile writes one. It then removes each
+// over it, unsynced, as tempwrite.Unsynced writes one. It then removes each
 // directory it emptied, up to dir itself, and none above.
 func Write(dir string, set map[string][]byte, remove []string) error {
 	for _, p := range slices.Sorted(maps.Keys(set)) {
@@ -223,7 +224,7 @@ func Write(dir string, set map[string][]byte, remove []string) error {
 		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 			return err
 		}
-		if err := archive.WriteFile(name, set[p]); err != nil {
+		if err := tempwrite.Unsynced(name, set[p]); err != nil {
 			return err
 		}
 	}

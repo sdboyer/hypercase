@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // ownRegistry is what the package registered, as its registry records it.
@@ -270,7 +271,7 @@ func (r *runner) checkRegistry(t *testing.T) {
 			t.Errorf("writing %s: %v", r.rel(p), err)
 			return
 		}
-		if err := archive.WriteFile(p, want); err != nil {
+		if err := tempwrite.Unsynced(p, want); err != nil {
 			t.Errorf("writing %s: %v", r.rel(p), err)
 		}
 		return
