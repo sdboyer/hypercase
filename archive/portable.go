@@ -8,19 +8,24 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // Unportable reports each of names, the paths of files an update writes,
-// that one of three checks refuses: one with a path element git refuses,
+// that one of four checks refuses: one with a path element git refuses,
 // .git or its Windows short name git~1, in any case and with any trailing
 // spaces or dots; one a Go module can't have, by the rule of
 // golang.org/x/mod/module.CheckFilePath, such as a name Windows reserves
-// or one with a character like ':'; and one that differs only in case from
-// another, or from another's directory, which a disk that ignores case
-// keeps as one file. It checks nothing else: a name that ends in a space
-// passes, and so do two names that differ only in their Unicode normal
-// form, where neither has a character a Go module refuses. A name that isn't UTF-8, or has a character that isn't printable,
-// is quoted.
+// or one with a character like ':'; one whose name starts with
+// .hypercase-tmp-, the prefix of a temp file a write makes beside the file
+// it writes, which a reader takes for one left by a write cut short; and
+// one that differs only in case from another, or from another's directory,
+// which a disk that ignores case keeps as one file. It checks nothing
+// else: a name that ends in a space passes, and so do two names that
+// differ only in their Unicode normal form, where neither has a character
+// a Go module refuses. A name that isn't UTF-8, or has a character that
+// isn't printable, is quoted.
 func Unportable(names []string) []Problem {
 	var ps []Problem
 	seen := map[string]string{} // a path or a directory, by its folded form
@@ -35,6 +40,10 @@ func Unportable(names []string) []Problem {
 		}
 		if why := goModuleRefuses(n); why != "" {
 			ps = append(ps, Problem{Section: shown, Msg: "a Go module can't have a file of that name: " + why})
+			continue
+		}
+		if strings.HasPrefix(path.Base(n), tempwrite.Prefix) {
+			ps = append(ps, Problem{Section: shown, Msg: "its name starts with " + tempwrite.Prefix + ", a prefix hypercase reserves for the temp files of its writes"})
 			continue
 		}
 		var prefixes []string

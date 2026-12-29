@@ -8,19 +8,23 @@ use jenny::quote::{is_print, quote};
 
 use super::archive::problem;
 use super::Problem;
+use crate::internal::tempwrite;
 
-/// Each of names, the paths of files an update writes, that one of three
+/// Each of names, the paths of files an update writes, that one of four
 /// checks refuses: one with a path element git refuses, .git or its Windows
 /// short name git~1, in any case and with any trailing spaces or dots; one
 /// a Go module can't have, by the rule of
 /// golang.org/x/mod/module.CheckFilePath, such as a name Windows reserves
-/// or one with a character like ':'; and one that differs only in case
-/// from another, or from another's directory, which a disk that ignores
-/// case keeps as one file. It checks nothing else: a name that ends in a
-/// space passes, and so do two names that differ only in their Unicode
-/// normal form, where neither has a character a Go module refuses. A name
-/// that has a character that isn't printable is quoted. Go: Unportable, which also refuses a name that
-/// isn't UTF-8, where a Rust string is always UTF-8.
+/// or one with a character like ':'; one whose name starts with
+/// .hypercase-tmp-, the prefix of a temp file a write makes beside the file
+/// it writes, which a reader takes for one left by a write cut short; and
+/// one that differs only in case from another, or from another's directory,
+/// which a disk that ignores case keeps as one file. It checks nothing
+/// else: a name that ends in a space passes, and so do two names that
+/// differ only in their Unicode normal form, where neither has a character
+/// a Go module refuses. A name that has a character that isn't printable is
+/// quoted. Go: Unportable, which also refuses a name that isn't UTF-8,
+/// where a Rust string is always UTF-8.
 pub fn unportable(names: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut seen: HashMap<String, String> = HashMap::new(); // a path or a directory, by its folded form
@@ -44,6 +48,16 @@ pub fn unportable(names: &[String]) -> Vec<Problem> {
             ps.push(problem(
                 &shown,
                 format!("a Go module can't have a file of that name: {why}"),
+            ));
+            continue;
+        }
+        if jenny::fs::base(n).starts_with(tempwrite::PREFIX) {
+            ps.push(problem(
+                &shown,
+                format!(
+                    "its name starts with {}, a prefix hypercase reserves for the temp files of its writes",
+                    tempwrite::PREFIX
+                ),
             ));
             continue;
         }

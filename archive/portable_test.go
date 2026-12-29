@@ -31,6 +31,11 @@ func TestUnportable(t *testing.T) {
 		{[]string{"out/a//x"}, []string{`out/a//x: a Go module can't have a file of that name: an element of its path is empty`}},
 		{[]string{"out/a/Con.txt"}, []string{`out/a/Con.txt: a Go module can't have a file of that name: Windows reserves the name Con`}},
 		{[]string{"out/a/lpt9/x"}, []string{`out/a/lpt9/x: a Go module can't have a file of that name: Windows reserves the name lpt9`}},
+		{[]string{"out/a/.hypercase-tmp-x"}, []string{"out/a/.hypercase-tmp-x: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes"}},
+		{[]string{"perturbation/p/go/in/do/.hypercase-tmp-values.txt-123"}, []string{"perturbation/p/go/in/do/.hypercase-tmp-values.txt-123: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes"}},
+		// A reader takes a file for a temp file by its name alone, so a
+		// directory may have the prefix, and a name may have it later on.
+		{[]string{"out/a/.hypercase-tmp-x/y", "out/a/x.hypercase-tmp-"}, nil},
 		{[]string{"out/a/A1", "out/a/a1"}, []string{"out/a/a1: it differs from out/a/A1 only in case, and a disk that ignores case keeps the two as one"}},
 		{[]string{"out/a/Sub/x", "out/a/sub/y"}, []string{"out/a/sub: it differs from out/a/Sub only in case, and a disk that ignores case keeps the two as one"}},
 		{[]string{"out/a/sub", "out/a/SUB/y"}, []string{"out/a/SUB: it differs from out/a/sub only in case, and a disk that ignores case keeps the two as one"}},

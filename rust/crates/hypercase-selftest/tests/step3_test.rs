@@ -280,6 +280,12 @@ fn test_unwritable_case() {
                 "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\".",
             ),
             (
+                "temp",
+                "The run returns an output whose name starts with .hypercase-tmp-, which */* declares.",
+                "-- in/do/out/sub/.hypercase-tmp-x --\nx\n",
+                "out/echo/sub/.hypercase-tmp-x can't be written: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes.",
+            ),
+            (
                 "undeclared",
                 "The run returns an output no declaration matches.",
                 "-- in/do/out/notes.txt --\nx\n",

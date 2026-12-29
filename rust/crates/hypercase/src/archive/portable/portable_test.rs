@@ -91,6 +91,21 @@ fn test_unportable() {
             ],
         ),
         (
+            &["out/a/.hypercase-tmp-x"],
+            &[
+                "out/a/.hypercase-tmp-x: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes",
+            ],
+        ),
+        (
+            &["perturbation/p/go/in/do/.hypercase-tmp-values.txt-123"],
+            &[
+                "perturbation/p/go/in/do/.hypercase-tmp-values.txt-123: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes",
+            ],
+        ),
+        // A reader takes a file for a temp file by its name alone, so a
+        // directory may have the prefix, and a name may have it later on.
+        (&["out/a/.hypercase-tmp-x/y", "out/a/x.hypercase-tmp-"], &[]),
+        (
             &["out/a/A1", "out/a/a1"],
             &[
                 "out/a/a1: it differs from out/a/A1 only in case, and a disk that ignores case keeps the two as one",

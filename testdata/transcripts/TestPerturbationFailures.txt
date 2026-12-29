@@ -31,6 +31,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
     script/same/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view equal to the base's. A variant changes the base.
         Make its probe decline such a base.
+    script/temp/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          perturbation/poke/in/do/out/.hypercase-tmp-p: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error
@@ -67,6 +71,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
+        --- FAIL: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/echo
+            --- FAIL: TestCorpus/script/temp/perturbation/poke/go
 FAIL
 [exit 1]
 $ go test  # poke
@@ -100,6 +107,10 @@ $ go test  # poke
     script/same/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view equal to the base's. A variant changes the base.
         Make its probe decline such a base.
+    script/temp/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          perturbation/poke/in/do/out/.hypercase-tmp-p: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error
@@ -136,6 +147,9 @@ $ go test  # poke
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
+        --- FAIL: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/echo
+            --- FAIL: TestCorpus/script/temp/perturbation/poke/go
 FAIL
 [exit 1]
 $ cat testdata/script/error.txtar
@@ -189,6 +203,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
     script/probe-panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/question/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/same/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/temp/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/error
@@ -225,6 +240,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/copy
+            --- SKIP: TestCorpus/script/temp/perturbation/poke/go
 PASS
 $ go test ./b  # poke-b
     script/error/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
@@ -237,6 +255,7 @@ $ go test ./b  # poke-b
     script/probe-panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/question/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/same/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/temp/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/error
@@ -273,4 +292,7 @@ $ go test ./b  # poke-b
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/copy
+            --- SKIP: TestCorpus/script/temp/perturbation/poke/go
 PASS

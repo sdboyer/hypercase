@@ -134,6 +134,7 @@ func TestUnwritableCase(t *testing.T) {
 		{"case", "The run returns B.txt and b.txt, whose names differ only in case.", "-- in/do/out/B.txt --\nx\n-- in/do/out/b.txt --\nx\n", "out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one."},
 		{"colon", "The run returns an output whose name has a colon.", "-- in/do/out/:.txt --\nx\n", "out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'."},
 		{"git", "The run returns an output in a directory named .git.", "-- in/do/out/.git/x --\nx\n", "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\"."},
+		{"temp", "The run returns an output whose name starts with .hypercase-tmp-, which */* declares.", "-- in/do/out/sub/.hypercase-tmp-x --\nx\n", "out/echo/sub/.hypercase-tmp-x can't be written: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes."},
 		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/notes.txt is not declared."},
 		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
 	}
