@@ -954,7 +954,7 @@ func TestStripCorpusEntries(t *testing.T) {
 	for _, tt := range []struct{ entry, data, want string }{
 		{"testdata/sheet/notes.md", "Notes.\n", "hypercase strip: testdata/sheet/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. Nothing was removed.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
 		{"testdata/sheet/old/twice.txtar", twiceHand, "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
-		{"testdata/csv/Prices.txtar", pricesHand, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
+		{"testdata/csv/Prices.txtar", pricesHand, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
 	} {
 		files := with(files, map[string]string{tt.entry: tt.data})
 		top := writeTree(t, files)

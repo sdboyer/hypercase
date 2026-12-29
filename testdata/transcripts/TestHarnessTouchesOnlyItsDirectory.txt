@@ -15,7 +15,7 @@ PASS
 $ rm b/corpus_test.go  # remove the package b
 $ go test  # pkg-a
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

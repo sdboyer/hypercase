@@ -554,6 +554,36 @@ func TestStaleEntries(t *testing.T) {
 	})
 }
 
+// TestStaleUnderCorpusRoot: under a corpus root below the module root,
+// corp, a normal run's reasons for each stale entry name the corpus and
+// the archive by their paths from the module root, where a person finds
+// them, and the update deletes the entries.
+func TestStaleUnderCorpusRoot(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "shared")
+	a := harnessDir(".")
+	s.write("corp/testdata/script/twice.txtar", s.read(twice), "a corpus under the root corp")
+	s.write("corp/testdata/script/again.txtar", s.read(twice), "a second archive")
+	s.passes(s.update("corp-a"))
+	s.remove("corp/testdata/script/again.txtar", "delete the second archive")
+	s.write(a+"script/twice/out/gone/outcome", []byte("passed\n"), "a dropped test's outcome")
+	s.write(a+"script/twice/perturbation/gone/out/echo/outcome", []byte("passed\n"), "the outcome of a perturbation no corpus type lists")
+	s.write(a+"grid/x/out/echo/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
+	update := "\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it."
+	s.fails(s.normal("corp-a"),
+		a+"script/again/ is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone."+update,
+		a+"script/twice/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/."+update,
+		a+"script/twice/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone."+update,
+		a+"grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/."+update)
+	s.passes(s.update("corp-a"))
+	s.noneMatch("/script/again/", "the update deletes the files of an archive that is gone")
+	s.noneMatch("/out/gone/", "the update deletes a dropped test's files")
+	s.noneMatch("/perturbation/gone/", "the update deletes the files of a perturbation no corpus type lists")
+	s.noneMatch("/grid/", "the update deletes the files of a corpus no type is of")
+	s.passes(s.normal("corp-a"))
+	s.done()
+}
+
 // TestDiffSeparatesInputs: after a person changes an input and runs the
 // update, the archive's diff is the input's change alone, everything else
 // that changed is under testdata/hypercase/, and the one line of

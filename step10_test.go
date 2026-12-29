@@ -1056,9 +1056,9 @@ func TestChainProductProblems(t *testing.T) {
 	clean := s.filesOf(names)
 	for _, tt := range []struct{ why, section, want string }{
 		{"an undeclared file", "in/import/out/stray/x", "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case."},
-		{"a file in the tree params", "in/import/out/params/x", "via/import/go/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case."},
-		{"a file outside any tree", "in/import/out/x", "via/import/go/x: a product's file belongs in a tree, as via/import/go/<tree>/<file>.\nFix import's jenny"},
-		{"a file below a file", "in/import/nest/quote/x", "via/import/quote/x: the section is also the directory of via/import/go/quote/x/below.\nFix import's jenny"},
+		{"a file in the tree params", "in/import/out/params/x", "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case."},
+		{"a file outside any tree", "in/import/out/x", "via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.\nFix import's jenny"},
+		{"a file below a file", "in/import/nest/quote/x", "via/import/quote/x: it is also the directory of via/import/quote/x/below.\nFix import's jenny"},
 	} {
 		s.edit(names, "import makes "+tt.why, insert(tt.section, "x\n", "via/"))
 		n := s.normal("chain")
@@ -1499,9 +1499,7 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 		s.passes(up)
 		s.contains(up, updateRefusal("testdata/hypercase/go/b/registry.json: "+untestedWhy), skippedCheck("paths"))
 	}
-	s.remove("testdata/hypercase/go/b/registry.json", "delete b's registry, which no update writes")
-	s.fails(s.normal("ladder-a-paths"), "testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
-	s.removeAll("testdata/hypercase/go/b", "delete b's harness directory, which no update writes")
+	s.removeAll("testdata/hypercase/go/b", "delete b's harness directory, as the message says")
 	s.passes(s.update("ladder-a-paths"))
 	s.passes(s.normal("ladder-a-paths"))
 	s.done()

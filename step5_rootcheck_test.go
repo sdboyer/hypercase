@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"fmt"
+	"path"
 	"strings"
 	"testing"
 
@@ -84,9 +85,9 @@ func disagree(fact, fix string) string {
 const staleRegistry = " If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top."
 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
-// from the module root, when its package holds no _test.go file.
+// from the module root, when its package has no _test.go file.
 func untestedRefusal(reg string) string {
-	return reg + " is a registry, and " + untestedWhy + ".\nDelete it, or restore its package's tests."
+	return reg + " is a registry, and " + untestedWhy + ".\nDelete its harness directory, " + path.Dir(reg) + "/, or restore its package's tests."
 }
 
 // untestedWhy is why the run refuses a registry in a package with no
@@ -220,7 +221,7 @@ func TestRootCheckArchives(t *testing.T) {
 		"testdata/script/nameless.txtar: the archive has no description",
 		"testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/loopy.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
-		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
 		"testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
 		"--- PASS: TestCorpus/script/nameless/echo",

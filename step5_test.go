@@ -201,7 +201,9 @@ func TestRegistry(t *testing.T) {
 	full := s.read("testdata/hypercase/go/~/registry.json")
 
 	s.remove("testdata/hypercase/go/~/registry.json", "the registry is lost")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	lost := s.normal("echo-shout")
+	s.fails(lost, "testdata/hypercase/go/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	s.lacks(lost, "testdata/hypercase/go/~ can't be read")
 	// The registry holds what was registered, whichever cases -run selects.
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
 	s.same("testdata/hypercase/go/~/registry.json", full)
@@ -211,7 +213,7 @@ func TestRegistry(t *testing.T) {
 	// runs. An update passes over it, since it may be another package's
 	// write still running.
 	s.write("testdata/hypercase/go/b/.hypercase-tmp-registry.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, only a temp file a write of it left, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json.")
 	s.passes(s.update("echo-shout"))
 	s.removeAll("testdata/hypercase/go/b", "b's directory is deleted")
 	// A temp file beside the package's own registry fails every run.

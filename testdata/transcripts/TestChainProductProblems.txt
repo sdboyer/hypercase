@@ -322,7 +322,7 @@ $ go test  # chain
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/go/params/x: the tree name params is reserved in every input view, a product's included.
+        via/import/params/x: the tree name params is reserved in every input view, a product's included.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/params/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
@@ -431,7 +431,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/go/params/x: the tree name params is reserved in every input view, a product's included.
+        via/import/params/x: the tree name params is reserved in every input view, a product's included.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/params/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
@@ -545,7 +545,7 @@ $ go test  # chain
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/go/x: a product's file belongs in a tree, as via/import/go/<tree>/<file>.
+        via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
@@ -654,7 +654,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/go/x: a product's file belongs in a tree, as via/import/go/<tree>/<file>.
+        via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
@@ -768,7 +768,7 @@ $ go test  # chain
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/quote/x: the section is also the directory of via/import/go/quote/x/below.
+        via/import/quote/x: it is also the directory of via/import/quote/x/below.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/quote/x/below is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
@@ -877,7 +877,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/quote/x: the section is also the directory of via/import/go/quote/x/below.
+        via/import/quote/x: it is also the directory of via/import/quote/x/below.
         Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/quote/x/below is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.

@@ -1115,6 +1115,18 @@ type TempError struct{}
 
 func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
 
+// A NoRegistryError is why a [Set] refuses a harness directory with no
+// registry.json. Temp says the directory has a temp file a write of one
+// left, as where a package's first update was cut short.
+type NoRegistryError struct{ Temp bool }
+
+func (e *NoRegistryError) Error() string {
+	if e.Temp {
+		return "it has no " + root.RegistryFile + ", the package's registry, only a temp file a write of it left"
+	}
+	return "it has no " + root.RegistryFile + ", the package's registry"
+}
+
 // A FlatError is why a [Set] refuses a regular file in a language's
 // directory under testdata/hypercase/, where each package's registry is
 // the registry.json of its harness directory. Err is the [*FormatError] of
@@ -1332,7 +1344,13 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			rp := path.Join(fp, root.RegistryFile)
 			switch fi, err := fs.Lstat(fsys, rp); {
 			case errors.Is(err, fs.ErrNotExist):
-				unowned(fp, fmt.Errorf("it has no %s, the package's registry", root.RegistryFile))
+				es, err := fs.ReadDir(fsys, fp)
+				if err != nil {
+					return nil, nil, readErr(fp, err)
+				}
+				unowned(fp, &NoRegistryError{Temp: slices.ContainsFunc(es, func(e fs.DirEntry) bool {
+					return archive.IsTempOf(e.Name(), root.RegistryFile)
+				})})
 				continue
 			case err != nil:
 				return nil, nil, readErr(rp, err)

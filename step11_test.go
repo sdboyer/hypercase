@@ -569,7 +569,7 @@ func TestInputsClash(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a case whose output is inputs/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

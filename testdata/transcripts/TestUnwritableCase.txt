@@ -12,7 +12,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
     script/doubled: The run returns two outputs at one path.
         echo: Does what the input's do/ tree says.
@@ -71,7 +71,7 @@ FAIL
 $ go test  # unwritable
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
     script/doubled: The run returns two outputs at one path.
         echo: Does what the input's do/ tree says.
@@ -139,7 +139,7 @@ $ edit testdata/hypercase/go/~/script/matched/out/echo/values.txt  # commit a va
 $ go test  # unwritable
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
         out/echo/values.txt differs (-golden +got):
         - A1 7
@@ -235,7 +235,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
     script/doubled: The run returns two outputs at one path.
         echo: Does what the input's do/ tree says.
@@ -303,7 +303,7 @@ $ edit testdata/hypercase/go/~/script/matched/out/echo/g.txt  # commit a file th
 $ go test  # unwritable
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
         out/echo/values.txt differs (-golden +got):
         - A1 7
@@ -417,7 +417,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
-        out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d.
+        out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
         Fix the code. An update writes nothing for this case.
         out/echo/g.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.

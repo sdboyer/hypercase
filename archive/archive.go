@@ -257,7 +257,7 @@ func Conflicts(names []string) []Problem {
 	for _, n := range names {
 		for d := path.Dir(n); d != "."; d = path.Dir(d) {
 			if set[d] {
-				ps = append(ps, Problem{Section: d, Msg: fmt.Sprintf("the section is also the directory of %s", n)})
+				ps = append(ps, Problem{Section: d, Msg: fmt.Sprintf("it is also the directory of %s", n)})
 				break
 			}
 		}

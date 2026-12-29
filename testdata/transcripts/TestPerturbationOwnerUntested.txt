@@ -94,7 +94,7 @@ PASS
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # tr-owns-looped
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -173,9 +173,9 @@ PASS
 $ rm c/corpus_test.go  # remove c's tests, and leave its registry
 $ go test  # tr-owns-looped
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     testdata/hypercase/go/c/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/c/, or restore its package's tests.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps

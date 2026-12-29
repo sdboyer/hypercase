@@ -31,7 +31,7 @@ $ rm -r testdata/hypercase/rust/q  # remove the second, and its harness director
 $ rm testdata/hypercase/rust/r/registry.json  # remove the first's registry
 $ go test  # raw-pkg-a
     testdata/hypercase/rust/r can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
+        Delete it, or run the update that writes its registry.json.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

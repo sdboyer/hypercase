@@ -44,7 +44,7 @@ FAIL
 [exit 1]
 $ go test  # check-gaps
     testdata/hypercase/rust/~ can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
+        Delete it, or run the update that writes its registry.json.
     script/negative/variant/doubled: B1 doubles A1, and the code errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo failed:

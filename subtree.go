@@ -148,6 +148,7 @@ func (r *runner) setOwners(d *registry.Declared) {
 // its tests' files, and those it owns, whose variants' inputs it writes.
 type written struct {
 	dir              string // the corpus's directory
+	shown            string // the corpus's directory from the module root, with a final slash, as a message names it
 	tests, files     map[string]bool
 	listed, perturbs map[string]bool
 	variants         map[string]bool // the archive's hand-written variants, or nil to judge none
@@ -156,7 +157,7 @@ type written struct {
 // writtenFor returns what the package's update writes for the corpus of
 // the plan p.
 func (r *runner) writtenFor(p *plan) written {
-	w := written{dir: p.root.dir, tests: map[string]bool{}, files: map[string]bool{}, listed: map[string]bool{}, perturbs: map[string]bool{}}
+	w := written{dir: p.root.dir, shown: r.root.Corpus(p.root.dir) + "/", tests: map[string]bool{}, files: map[string]bool{}, listed: map[string]bool{}, perturbs: map[string]bool{}}
 	for _, test := range p.tests {
 		w.tests[test.name] = true
 		if test.converter != nil && test.converter.file {
@@ -202,18 +203,18 @@ func (w written) stale(m archive.Member) (entry, why string) {
 	case archive.Perturbation:
 		switch {
 		case !w.listed[in.Name()]:
-			return prefix, fmt.Sprintf("the corpus type of testdata/%s/ lists no perturbation %s", w.dir, in.Name())
+			return prefix, fmt.Sprintf("the corpus type of %s lists no perturbation %s", w.shown, in.Name())
 		case m.Top() == archive.In && !w.perturbs[in.Name()]:
-			return prefix + archive.In + "/", fmt.Sprintf("the package doesn't own the perturbation %s, so another package writes its variants' inputs", in.Name())
+			return prefix + archive.In + "/", fmt.Sprintf("the package doesn't own the perturbation %s, so its update writes none of its variants' inputs", in.Name())
 		case (m.Top() == archive.Delete || m.Top() == archive.Declined) && !w.perturbs[in.Name()]:
-			return m.HarnessPath(), fmt.Sprintf("the package doesn't own the perturbation %s, so another package writes its variants' inputs", in.Name())
+			return m.HarnessPath(), fmt.Sprintf("the package doesn't own the perturbation %s, so its update writes none of its variants' inputs", in.Name())
 		}
 	}
 	switch name := m.Test().Name(); {
 	case m.Top() == archive.Out && !w.tests[name]:
-		return prefix + archive.Out + "/" + name + "/", fmt.Sprintf("the package owns no test %s over testdata/%s/", name, w.dir)
+		return prefix + archive.Out + "/" + name + "/", fmt.Sprintf("the package owns no test %s over %s", name, w.shown)
 	case m.Top() == archive.Via && !w.files[name]:
-		return prefix + archive.Via + "/" + name + "/", fmt.Sprintf("the package owns no file converter %s over testdata/%s/", name, w.dir)
+		return prefix + archive.Via + "/" + name + "/", fmt.Sprintf("the package owns no file converter %s over %s", name, w.shown)
 	}
 	return "", ""
 }
@@ -377,7 +378,7 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		case !e.IsDir() || !archive.ValidCorpusDir(name):
 			unknown = append(unknown, name)
 		case corpora[name] == nil:
-			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of testdata/%s/", name)})
+			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name))})
 		default:
 			s, u, tp, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
 			if err != nil {
@@ -467,7 +468,7 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 			unknown = append(unknown, rel)
 			continue
 		case !ok:
-			stale = append(stale, staleEntry{rel + "/", fmt.Sprintf("testdata/%s/%s is gone", corpus, introot.ArchiveFile(name))})
+			stale = append(stale, staleEntry{rel + "/", fmt.Sprintf("%s is gone", r.root.Archive(corpus, name))})
 			continue
 		case ra.a == nil:
 			continue

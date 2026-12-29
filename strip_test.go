@@ -463,14 +463,14 @@ func TestStripRefusedArchive(t *testing.T) {
 	s.write(bad, s.read(prices), "a copy of prices, under a name that breaks the naming rule")
 	const refused = `testdata/export/Bad.txtar is no archive a run reads: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter`
 	r := s.normal("strip-a")
-	s.fails(r, refused+", so none of its cases run, and no update writes it.\nRename the archive.")
+	s.fails(r, refused+", so none of its cases run, and no update writes its files.\nRename the archive.")
 	s.lacks(r, "hypercase strip")
 	before := s.snapshot()
 	r = s.strip()
 	if r.code != 1 {
 		t.Errorf("hypercase strip exited %d, not 1, where a corpus has an archive it refuses:\n%s", r.code, r.out)
 	}
-	s.contains(r, "hypercase strip: "+refused+", so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.")
+	s.contains(r, "hypercase strip: "+refused+", so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")
 	s.unchanged(before)
 
 	s.write(renamed, s.read(bad), "the archive renamed, as the message says")

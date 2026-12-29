@@ -6,7 +6,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         Fix its jenny, or make its probe decline such a base.
     script/flat/perturbation/poke/go: Adds do/out/p.txt.
         poke made a variant with problems of form:
-          perturbation/poke/go/in/flat: an input belongs in a tree, as perturbation/poke/go/in/<tree>/<file>
+          perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>
         Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/nest/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.
@@ -68,7 +68,7 @@ $ go test  # poke
         Fix its jenny, or make its probe decline such a base.
     script/flat/perturbation/poke/go: Adds do/out/p.txt.
         poke made a variant with problems of form:
-          perturbation/poke/go/in/flat: an input belongs in a tree, as perturbation/poke/go/in/<tree>/<file>
+          perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>
         Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/nest/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.

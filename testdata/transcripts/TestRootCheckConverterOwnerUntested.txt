@@ -45,7 +45,7 @@ FAIL
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # ladder-a
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -77,7 +77,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-useonly
 PASS
 $ go test  # ladder-a-useonly
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -108,9 +108,9 @@ PASS
 $ rm c/corpus_test.go  # remove c's tests, and leave its registry
 $ go test  # ladder-a-useonly
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     testdata/hypercase/go/c/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/c/, or restore its package's tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
