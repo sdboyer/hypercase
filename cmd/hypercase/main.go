@@ -257,9 +257,11 @@
 // another: a line says to run strip again only where strip left files in
 // place, and so kept the registries that name the corpus root. A command
 // quotes the root's path where a shell would read it as other than
-// itself. strip takes no lock: no update takes one around what it writes in
-// its harness directory, and the corpus root's lock orders only the writes
-// of archives, which strip doesn't make.
+// itself. strip takes the corpus root's lock, testdata/.hypercase.lock, as
+// an update does around what it writes in its harness directory: shared
+// while it reads each archive's files, and exclusively while it removes
+// files and registries, so it waits for an update that writes them, and a
+// run that reads them waits for it.
 //
 // strip exits 1 having removed nothing when it can't find the corpus root, or
 // the corpus root has no testdata/; when reading the repository's registries

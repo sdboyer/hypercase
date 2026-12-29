@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
@@ -22,6 +23,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -1422,6 +1424,34 @@ func TestStripStaleEntries(t *testing.T) {
 		t.Fatalf("strip exited %d:\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	sameTree(t, top, kept(files, gapsLeft...))
+}
+
+// TestStripLock: strip takes the corpus root's lock exclusively to remove
+// files, so it waits for a run that has the lock shared, as a run that
+// reads the harness directories has it, and finishes once the run releases
+// it. With the test in place of the run, strip, with files to remove, is
+// still running a second after it starts.
+func TestStripLock(t *testing.T) {
+	t.Parallel()
+	files := stripModule(t)
+	top := writeTree(t, files)
+	release, err := rootlock.Shared(root.LockIn(top))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan result, 1)
+	go func() { done <- stripIn(t, top, "") }()
+	select {
+	case r := <-done:
+		release()
+		t.Fatalf("strip finished while the test had the lock shared, exiting %d:\n%s%s", r.code, r.stdout, r.stderr)
+	case <-time.After(time.Second):
+	}
+	release()
+	if r := <-done; r.code != 0 || r.stderr != "" || r.stdout != stripAllOut {
+		t.Errorf("strip exited %d, with stderr %q, and printed (-want +got):\n%s", r.code, r.stderr, diff.Lines([]byte(stripAllOut), []byte(r.stdout)))
+	}
+	sameTree(t, top, strippedModule(files))
 }
 
 // linkIn puts a symbolic link in place of rel, under top, moving what it
