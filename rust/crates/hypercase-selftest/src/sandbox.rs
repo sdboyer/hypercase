@@ -37,7 +37,7 @@
 //! step 8's `test_paths` and `want_paths`, step 10's `under` and `move`,
 //! step 12's `git`, `commit` and `findings_diff`, strip's `strip`,
 //! `settle`, `printed_strip`, `link` and `unlink`, and subtree_test.go's
-//! `files_under` and `remove_all`.
+//! `files_under`, `remove_all`, `none_match` and `some_match`.
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -1262,6 +1262,31 @@ impl Sandbox {
         let mut files = Vec::new();
         walk(&p, dir, &mut files);
         files
+    }
+
+    /// Checks no file under the sandbox's testdata/hypercase/ has a path
+    /// with `part` in it, saying `why` of each that does. Go:
+    /// subtree_test.go's noneMatch.
+    pub fn none_match(&mut self, part: &str, why: &str) {
+        for p in self.files_under("testdata/hypercase") {
+            if p.contains(part) {
+                self.error(format!("{p} is left, and {why}"));
+            }
+        }
+    }
+
+    /// Checks some file under the sandbox's testdata/hypercase/ has a path
+    /// with `part` in it. Go: subtree_test.go's someMatch.
+    pub fn some_match(&mut self, part: &str, why: &str) {
+        if !self
+            .files_under("testdata/hypercase")
+            .iter()
+            .any(|p| p.contains(part))
+        {
+            self.error(format!(
+                "no file under testdata/hypercase/ has {part} in its path, and {why}"
+            ));
+        }
     }
 
     /// Checks an archive, merged with the files of its directory in the
