@@ -95,12 +95,12 @@ func TestProbes(t *testing.T) {
 func TestProbeRegistry(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "probes")
-	if !bytes.Contains(s.read("testdata/hypercase/go/..json"), []byte("\n      \"probe\": true,\n")) {
+	if !bytes.Contains(s.read("testdata/hypercase/go/~/registry.json"), []byte("\n      \"probe\": true,\n")) {
 		t.Error("the registry of a suite with a probe should record probe true")
 	}
-	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `-       "probe": true,`, `+       "probe": false,`)
+	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"), "testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):", `-       "probe": true,`, `+       "probe": false,`)
 	s.passes(s.update("probe-none", "-test.run=TestCorpus/script/yes$/"))
-	if !bytes.Contains(s.read("testdata/hypercase/go/..json"), []byte("\n      \"probe\": false,\n")) {
+	if !bytes.Contains(s.read("testdata/hypercase/go/~/registry.json"), []byte("\n      \"probe\": false,\n")) {
 		t.Error("the update should record probe false for a suite without a probe")
 	}
 	s.passes(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"))
@@ -197,39 +197,39 @@ func TestRegistry(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.passes(s.normal("echo"))
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/~/registry.json")
 	// A new suite changes what the package registers.
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `+       "name": "shout",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):", `+       "name": "shout",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.")
 	s.passes(s.update("echo-shout"))
 	s.passes(s.normal("echo-shout"))
-	full := s.read("testdata/hypercase/go/..json")
+	full := s.read("testdata/hypercase/go/~/registry.json")
 
-	s.remove("testdata/hypercase/go/..json", "the registry is lost")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/..json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	s.remove("testdata/hypercase/go/~/registry.json", "the registry is lost")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
 	// The registry holds what was registered, whichever cases -run selects.
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
-	s.same("testdata/hypercase/go/..json", full)
+	s.same("testdata/hypercase/go/~/registry.json", full)
 
 	// A temp file beside the registry, of a harness that is gone, fails a
 	// normal run, where no write runs. An update passes over it, since it
 	// may be another harness's write still running.
-	s.write("testdata/hypercase/go/.hypercase-tmp-b.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.\nDelete it.")
+	s.write("testdata/hypercase/go/.hypercase-tmp-b/registry.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/.hypercase-tmp-b/registry.json-99 is a temp file left by a write that was cut short.\nDelete it.")
 	s.passes(s.update("echo-shout"))
-	s.write("testdata/hypercase/go/.hypercase-tmp-..json-99", []byte("{\n"), "a write of the registry was killed")
-	want := "testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.\nDelete it."
+	s.write("testdata/hypercase/go/.hypercase-tmp-./registry.json-99", []byte("{\n"), "a write of the registry was killed")
+	want := "testdata/hypercase/go/.hypercase-tmp-./registry.json-99 is a temp file left by a write that was cut short.\nDelete it."
 	s.fails(s.normal("echo-shout"), want)
 	s.fails(s.update("echo-shout"), want)
-	s.remove("testdata/hypercase/go/.hypercase-tmp-..json-99", "the temp file is deleted")
-	s.remove("testdata/hypercase/go/.hypercase-tmp-b.json-99", "and b's")
+	s.remove("testdata/hypercase/go/.hypercase-tmp-./registry.json-99", "the temp file is deleted")
+	s.remove("testdata/hypercase/go/.hypercase-tmp-b/registry.json-99", "and b's")
 
 	// A corpus check changes what the package registers too: the registry
 	// lists each by name, with its description, sorted by name.
-	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):",
+	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):",
 		"+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
 	s.passes(s.update("echo-shout-checks"))
 	s.passes(s.normal("echo-shout-checks"))
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/~/registry.json")
 	s.done()
 }
 

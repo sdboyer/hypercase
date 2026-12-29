@@ -193,7 +193,7 @@ func (a *Archive) check(written bool) []Problem {
 			continue
 		}
 		if !written && !m.HandWritten() {
-			ps = append(ps, Problem{Section: s.Name, Msg: "an update writes this file, in a harness directory under testdata/hypercase/, and an archive has only what people write"})
+			ps = append(ps, Problem{Section: s.Name, Msg: "its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write"})
 			continue
 		}
 		switch m.Top() {

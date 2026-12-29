@@ -211,7 +211,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*co
 		}
 	}
 	a := &archive.Archive{Sections: sections}
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Fatalf("%s: the archive has problems: %v", name, ps)
 	}
 	b := a.Base()

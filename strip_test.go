@@ -306,7 +306,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
 	s.settle(stripModule...)
-	const b = "testdata/hypercase/go/b.json"
+	const b = "testdata/hypercase/go/b/registry.json"
 	g, err := registry.Parse(s.read(b))
 	if err != nil {
 		t.Fatal(err)
@@ -360,7 +360,7 @@ var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", la
 // in gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "testdata/hypercase/go/b.json", false)
+	s := viaDisputed(t, "testdata/hypercase/go/b/registry.json", false)
 	const claims = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
 	const disagree = "disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
 	r := s.normal("strip-a")
@@ -401,7 +401,7 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 // leaves the check passing.
 func TestStripRootCheckViaUntested(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "testdata/hypercase/go/c.json", true)
+	s := viaDisputed(t, "testdata/hypercase/go/c/registry.json", true)
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/go/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
 		claims      = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
@@ -409,13 +409,13 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	)
 	gaps := map[string]string{"gaps": viaGaps, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/c.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/c/registry.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
+	s.fails(r, "testdata/hypercase/go/c/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
 	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
-	s.remove("testdata/hypercase/go/c.json", "delete c's registry, as its failure says")
+	s.remove("testdata/hypercase/go/c/registry.json", "delete c's registry, as its failure says")
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
 	s.lacks(r, "remove the gap")
@@ -708,7 +708,7 @@ func TestUpdateLinks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const reg = "testdata/hypercase/go/..json"
+	const reg = "testdata/hypercase/go/~/registry.json"
 	settled, settledReg := s.read(prices), s.read(reg)
 	staleA, staleB := archive.Parse(settled), archive.Parse(settled)
 	move("out/parse/go/outcome", "out/import/go/")(staleA)
@@ -782,7 +782,7 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("testdata/export/testdata/hypercase/go/..json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
+	s.write("testdata/export/testdata/hypercase/go/~/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
 	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()

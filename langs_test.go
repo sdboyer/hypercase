@@ -118,12 +118,12 @@ func TestLangsTestFiles(t *testing.T) {
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove("r/tests/more/main.rs", "remove the second")
 	s.write("r/tests/.more.rs", []byte("// No test of the harness.\n"), "a file that no pattern of the harness's registry matches")
-	const otherStale = "testdata/hypercase/rust/r.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore its package's tests."
+	const otherStale = "testdata/hypercase/rust/r/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore its package's tests."
 	s.fails(s.normal("raw-pkg-a"), otherStale)
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b of the root package's language")
 	s.passes(s.run("b", "raw-pkg-b", true))
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
-	s.fails(s.normal("raw-pkg-a"), otherStale, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(s.normal("raw-pkg-a"), otherStale, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.done()
 }
 
@@ -159,12 +159,12 @@ func TestLangsNames(t *testing.T) {
 	s.passes(s.normal("raw-pkg-a"))
 	root := s.read(s.registryOf(lang.Go, "."))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "tests in c")
-	s.write("testdata/hypercase/go/c.json", root, "a copy of the root package's registry, as c's")
+	s.write("testdata/hypercase/go/c/registry.json", root, "a copy of the root package's registry, as c's")
 	s.fails(s.normal("raw-pkg-a"), "the registries of the module-root corpus disagree: the test echo/go is owned by . and ./c, each as a suite.")
-	s.remove("testdata/hypercase/go/c.json", "remove the copy")
+	s.remove("testdata/hypercase/go/c/registry.json", "remove the copy")
 	s.write("c/testdata/hypercase.json", root, "the copy, in c's own testdata/")
 	s.write("n/r/"+otherTestFile, []byte("// The nested repository's package.\n"), "the test file of the other language's package r of a repository whose top is n")
-	s.write("n/testdata/hypercase/rust/r.json", s.read(s.registryOf(otherLang, "r")), "its registry, under n")
+	s.write("n/testdata/hypercase/rust/r/registry.json", s.read(s.registryOf(otherLang, "r")), "its registry, under n")
 	s.passes(s.normal("raw-pkg-a"))
 	s.done()
 }
@@ -212,11 +212,11 @@ func TestLangsOneDirectory(t *testing.T) {
 	}
 	s.passes(s.run("r", "raw-pkg-b", false))
 	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry of the other language's harness in r, from a later hypercase")
-	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
+	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r/registry.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
 	s.write(s.registryOf(otherLang, "r"), []byte("{}\n"), "a damaged registry of the other language's harness in r")
-	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
 	s.remove(s.registryOf(lang.Go, "r"), "remove r's registry")
-	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r.json: it is not a registry: it holds no format version"))
+	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r/registry.json: it is not a registry: it holds no format version"))
 	if !s.exists(s.registryOf(lang.Go, "r")) {
 		s.t.Fatal("the update in r wrote no registry")
 	}

@@ -135,13 +135,13 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.fails(s.normal("ladder-a"), "the registries of the module-root corpus disagree: the test parse/go is owned by . and ./b, each as a converter.")
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
-	refusedB := untestedRefusal("testdata/hypercase/go/b.json")
+	refusedB := untestedRefusal("testdata/hypercase/go/b/registry.json")
 	r := s.normal("ladder-a")
 	s.fails(r, refusedB)
 	s.lacks(r, "the test parse/go is owned by", "no registry claims")
 
 	// The root package uses parse, which only b's registry owns.
-	loggedB := updateRefusal("testdata/hypercase/go/b.json: " + untestedWhy)
+	loggedB := updateRefusal("testdata/hypercase/go/b/registry.json: " + untestedWhy)
 	r = s.update("ladder-a-useonly")
 	s.passes(r)
 	s.contains(r, loggedB)
@@ -156,7 +156,7 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.contains(r, loggedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("ladder-a-useonly")
-	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c.json"))
+	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c/registry.json"))
 	s.lacks(r, "the converter parse/go is used by")
 	s.done()
 }
@@ -176,7 +176,7 @@ func TestRootCheckConverterUsedUntested(t *testing.T) {
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("root-only")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, "the converter parse", "no registry claims")
 	s.done()
 }
@@ -230,10 +230,10 @@ func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.passes(s.run("c", "ladder-b-owns", true))
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
-	refusedC := untestedRefusal("testdata/hypercase/go/c.json")
+	refusedC := untestedRefusal("testdata/hypercase/go/c/registry.json")
 	r := s.run("b", "ladder-b-suite", true)
 	s.passes(r)
-	s.contains(r, updateRefusal("testdata/hypercase/go/c.json: "+untestedWhy))
+	s.contains(r, updateRefusal("testdata/hypercase/go/c/registry.json: "+untestedWhy))
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedC)
 	s.lacks(r, "Converters share the suites' test names", "the converter parse/go is used by")
@@ -297,7 +297,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	s.fails(s.normal("ladder-a"), twoTypes)
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("ladder-a")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, "two different corpus types")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
 	if err := os.Mkdir(s.path("other"), 0o755); err != nil {
@@ -305,7 +305,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	}
 	s.note("other is a directory, the corpus root b's registration names")
 	s.run("b", "ladder-b-grid-other", true)
-	s.namesRoot("testdata/hypercase/go/b.json", "other")
+	s.namesRoot("testdata/hypercase/go/b/registry.json", "other")
 	s.lacks(s.normal("ladder-a"), "two different corpus types")
 	s.done()
 }

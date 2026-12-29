@@ -102,7 +102,7 @@ func TestRawRegistry(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.passes(s.update("raw-echo"))
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/~/registry.json")
 	s.passes(s.normal("raw-echo"))
 	s.write("testdata/stray/a.txtar", []byte("A stray.\n-- in/do/out/values.txt --\nA1 1\n"), "add archives in a directory nothing declares")
 	s.fails(s.normal("raw-echo"), "testdata/stray/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.")
