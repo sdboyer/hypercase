@@ -58,16 +58,17 @@ fn tree(h: &str, h2: &str) -> MapFs {
 }
 
 /// What a run's reads of harness directories rest on: a [`HarnessFs`]
-/// reads each name once, and an archive's directory that isn't there once
-/// too, gives each reader its own copy of what it read, and reads again
-/// what drop forgot, which is a directory and what is under it, and not
-/// another directory whose name starts with the same letters. Go:
-/// TestHarnessFS.
+/// reads each name in the run's own harness directory once, and an
+/// archive's directory that isn't there once too, gives each reader its
+/// own copy of what it read, and reads again what forget forgot. It reads
+/// each name in another package's harness directory, here h2, whose name
+/// starts with the same letters, each time, so a read sees what that
+/// package's update wrote since. Go: TestHarnessFS.
 #[test]
 fn test_harness_fs() {
     let counting = CountingFs::default();
     *counting.fsys.lock().unwrap() = tree("ok\n", "other\n");
-    let h = HarnessFs::new(Box::new(counting.clone()));
+    let h = HarnessFs::new(Box::new(counting.clone()), "h");
     let outcome = |dir: &str| -> String {
         let f = subtree::read(&h, dir, LANG.rust, "sheet", "prices")
             .unwrap_or_else(|err| panic!("{err}"));
@@ -79,29 +80,36 @@ fn test_harness_fs() {
         );
         String::from_utf8(f.sections[0].data.clone()).unwrap()
     };
-    let once = |when: &str| {
-        let mut more: Vec<String> = counting
-            .counts
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(_, n)| **n != 1)
-            .map(|(name, n)| format!("{n} reads of {name}"))
-            .collect();
-        more.sort();
-        assert!(more.is_empty(), "{when}, the tree had {more:?}, not one");
-    };
 
     for _ in 0..3 {
         outcome("h");
         outcome("h2");
         subtree::read(&h, "h", LANG.rust, "sheet", "gone").unwrap_or_else(|err| panic!("{err}"));
     }
-    once("after three reads of each archive");
+    let mut wrong: Vec<String> = counting
+        .counts
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|(name, n)| {
+            let want = if name.contains("h2/") { 3 } else { 1 };
+            (*n != want).then(|| format!("{n} reads of {name}, not {want}"))
+        })
+        .collect();
+    wrong.sort();
+    assert!(
+        wrong.is_empty(),
+        "after three reads of each archive, the tree had {wrong:?}"
+    );
     assert_eq!(
         counting.count_of("stat h/sheet/gone"),
         1,
         "the archive with no directory had other than one stat"
+    );
+    assert_eq!(
+        counting.count_of("readfile h2/sheet/prices/out/parse/outcome"),
+        3,
+        "the file of h2 had other than three reads"
     );
 
     let mut data = h
@@ -118,17 +126,17 @@ fn test_harness_fs() {
     assert_eq!(
         outcome("h"),
         "ok\n",
-        "before drop, a read gave other bytes than the first read gave"
-    );
-    h.drop("h");
-    assert_eq!(
-        outcome("h"),
-        "new\n",
-        "after drop of h, a read of h gave other bytes than the file's bytes now"
+        "before forget, a read of h gave other bytes than the first read gave"
     );
     assert_eq!(
         outcome("h2"),
-        "other\n",
-        "after drop of h, a read of h2 gave other bytes than its first read gave"
+        "new\n",
+        "before forget, a read of h2 gave other bytes than the file's bytes now"
+    );
+    h.forget();
+    assert_eq!(
+        outcome("h"),
+        "new\n",
+        "after forget, a read of h gave other bytes than the file's bytes now"
     );
 }

@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
-use jenny::fs::{FileMode, Step, valid_path};
+use jenny::fs::{FileMode, valid_path};
 use jenny::quote::{quote, quote_bytes};
 
 use crate::archive::{
@@ -500,24 +500,12 @@ impl Runner {
                 break;
             }
         }
-        // The walk of the harness directory reads it through harness_fs,
-        // which keeps what it reads for the stale step and the cases'
-        // inputs.
         if let Some(dir) = dir {
-            let walked = jenny::fs::walk_dir(self.harness_fs(), &self.harness, &mut |p, d, err| {
-                if let Some(err) = err {
-                    return Err(err);
-                }
-                if let Some(d) = d
-                    && (d.type_bits() & FileMode::SYMLINK).0 != 0
-                {
-                    links.push(jenny::fs::join(&[self.top.as_str(), p]));
-                }
-                Ok(Step::Continue)
-            });
-            if let Err(err) = walked {
+            let (found, err) = walk::links(&dir);
+            if let Some(err) = err {
                 return refused(t, &dir, &err);
             }
+            links.extend(found);
         }
         if !links.is_empty() {
             links.sort();
@@ -903,9 +891,10 @@ impl Runner {
         };
         self.top = top;
         self.harness = registry::dir_of(LANG.rust, &self.pkg_at);
-        self.harness_fs = Some(crate::subtree::HarnessFs::new(Box::new(osfs::dir_fs(
-            &self.top,
-        ))));
+        self.harness_fs = Some(crate::subtree::HarnessFs::new(
+            Box::new(osfs::dir_fs(&self.top)),
+            &self.harness,
+        ));
         let (ctop, crel) = match introot::repo_on_disk(&self.corpus_root) {
             Ok(found) => (Some(found.0), found.1),
             Err(err) if err.find::<introot::NoRepoError>().is_some() => (None, String::new()),
@@ -2325,7 +2314,7 @@ impl Runner {
         if let Err(err) = subtree::write(&dir, &set, &remove) {
             t.error(format_args!("writing the files of {rel}: {err}"));
         }
-        self.harness_fs().drop(&self.harness);
+        self.harness_fs().forget();
     }
 }
 

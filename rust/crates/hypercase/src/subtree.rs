@@ -19,14 +19,19 @@ use crate::suite::test_id;
 use crate::toolchain::LANG;
 
 /// The tree at the top of the repository on disk, as a run reads the files
-/// of harness directories from it: it reads each directory's entries and
-/// each file once, and keeps them. A run reads its own harness directory
-/// for its stale step, for its cases' inputs and for its corpus checks,
-/// and its checks read every package's, so without it the run would read
-/// each file up to three times. [`HarnessFs::drop`] forgets what it read
-/// under a directory the run then writes in. Go: harnessFS.
+/// of harness directories from it. It reads each directory's entries and
+/// each file of the run's own harness directory once, and keeps them: a
+/// run reads its own harness directory for its stale step, for its cases'
+/// inputs and for its corpus checks, so without it the run would read each
+/// file three times. It reads other packages' harness directories afresh
+/// each time, as their updates may write them while the run reads: what it
+/// kept of them would be older than those writes, and a listing would name
+/// files they have since deleted. [`HarnessFs::forget`] forgets what it
+/// kept, once the run writes in its own directory. Go: harnessFS.
 pub(crate) struct HarnessFs {
     fsys: Box<dyn Fs + Send + Sync>,
+    /// The run's own harness directory, a slash path.
+    dir: String,
     kept: Mutex<Kept>,
 }
 
@@ -40,51 +45,61 @@ struct Kept {
     files: HashMap<String, Result<Vec<u8>, jenny::Error>>,
 }
 
-/// What reading `name` gave, from `m` where it was read before, or by
-/// reading it with `get`, and keeping what that gives. Each caller gets its
-/// own copy. The caller reads under the [`HarnessFs`]'s lock, so a drop
-/// never comes between a read and its keeping. Go: kept.
-fn kept<T: Clone>(
-    m: &mut HashMap<String, Result<T, jenny::Error>>,
-    name: &str,
-    get: impl FnOnce() -> Result<T, jenny::Error>,
-) -> Result<T, jenny::Error> {
-    m.entry(name.to_owned()).or_insert_with(get).clone()
-}
+/// The reads of one kind that a [`Kept`] keeps.
+type Reads<T> = HashMap<String, Result<T, jenny::Error>>;
 
 impl HarnessFs {
-    pub(crate) fn new(fsys: Box<dyn Fs + Send + Sync>) -> HarnessFs {
+    /// The tree `fsys`, whose harness directory `dir`, a slash path, is the
+    /// run's own.
+    pub(crate) fn new(fsys: Box<dyn Fs + Send + Sync>, dir: &str) -> HarnessFs {
         HarnessFs {
             fsys,
+            dir: dir.to_owned(),
             kept: Mutex::new(Kept::default()),
         }
     }
 
-    /// Forgets what it read of `dir`, a slash path, and of everything under
-    /// it.
-    pub(crate) fn drop(&self, dir: &str) {
-        let under = |name: &String| name == dir || name.starts_with(&format!("{dir}/"));
-        let mut k = self.kept.lock().expect("what a harness tree read");
-        k.stats.retain(|name, _| !under(name));
-        k.dirs.retain(|name, _| !under(name));
-        k.files.retain(|name, _| !under(name));
+    /// What reading `name` gave, each caller its own copy. For a name in
+    /// its directory, it returns it from the reads `reads` picks where it
+    /// read it before, or reads it with `get`, and keeps what that gives,
+    /// under its lock, so a forget never comes between a read and its
+    /// keeping. It reads any other name with `get`. Go: kept.
+    fn kept<T: Clone>(
+        &self,
+        name: &str,
+        reads: fn(&mut Kept) -> &mut Reads<T>,
+        get: impl FnOnce() -> Result<T, jenny::Error>,
+    ) -> Result<T, jenny::Error> {
+        if name != self.dir && !name.starts_with(&format!("{}/", self.dir)) {
+            return get();
+        }
+        let mut k = self.kept.lock().expect("what a harness tree kept");
+        reads(&mut k)
+            .entry(name.to_owned())
+            .or_insert_with(get)
+            .clone()
+    }
+
+    /// Forgets everything it kept.
+    pub(crate) fn forget(&self) {
+        let mut k = self.kept.lock().expect("what a harness tree kept");
+        k.stats.clear();
+        k.dirs.clear();
+        k.files.clear();
     }
 }
 
 impl Fs for HarnessFs {
     fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
-        let mut k = self.kept.lock().expect("what a harness tree read");
-        kept(&mut k.files, path, || self.fsys.read_file(path))
+        self.kept(path, |k| &mut k.files, || self.fsys.read_file(path))
     }
 
     fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, jenny::Error> {
-        let mut k = self.kept.lock().expect("what a harness tree read");
-        kept(&mut k.dirs, path, || self.fsys.read_dir(path))
+        self.kept(path, |k| &mut k.dirs, || self.fsys.read_dir(path))
     }
 
     fn stat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
-        let mut k = self.kept.lock().expect("what a harness tree read");
-        kept(&mut k.stats, path, || self.fsys.stat(path))
+        self.kept(path, |k| &mut k.stats, || self.fsys.stat(path))
     }
 }
 
@@ -527,7 +542,7 @@ impl Runner {
             }
         }
         if !found.stale.is_empty() {
-            self.harness_fs().drop(&self.harness);
+            self.harness_fs().forget();
         }
     }
 
