@@ -1,5 +1,5 @@
 $ go test -run=TestCorpus/script/yes$/  # probe-none
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
                     "converters": []
                   }
                 ],

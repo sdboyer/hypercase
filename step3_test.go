@@ -1,7 +1,7 @@
 package hypercase_test
 
 import (
-	"bytes"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -30,10 +30,11 @@ func TestMissingGolden(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "missing-golden")
 	before := s.read("testdata/script/twice.txtar")
-	s.fails(s.normal("echo"), "out/echo/go/values.txt has no golden.", "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it")
+	s.fails(s.normal("echo"), "out/echo/values.txt has no golden.", "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it")
 	s.same("testdata/script/twice.txtar", before)
 	s.passes(s.update("echo"))
-	s.cat("testdata/script/twice.txtar")
+	s.same("testdata/script/twice.txtar", before)
+	s.catInput("testdata/script/twice.txtar")
 	s.passes(s.normal("echo"))
 	s.done()
 }
@@ -43,7 +44,7 @@ func TestChangedOutput(t *testing.T) {
 	s := newSandbox(t, "changed")
 	before := s.read("testdata/script/twice.txtar")
 	r := s.normal("echo")
-	s.fails(r, "out/echo/go/values.txt differs (-golden +got):", "- B1 3\n", "+ B1 3.0\n",
+	s.fails(r, "out/echo/values.txt differs (-golden +got):", "- B1 3\n", "+ B1 3.0\n",
 		"If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
 	// The message names the input and the test, with both descriptions.
 	s.contains(r, "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n", "echo: Does what the input's do/ tree says.\n")
@@ -52,12 +53,8 @@ func TestChangedOutput(t *testing.T) {
 		t.Errorf("a second process printed another message:\n%s\nthen:\n%s", r.out, again.out)
 	}
 	s.passes(s.update("echo"))
-	after := s.read("testdata/script/twice.txtar")
-	wantPrefix := before[:bytes.Index(before, []byte("-- out/"))]
-	if !bytes.HasPrefix(after, wantPrefix) {
-		t.Errorf("the update changed the comment or the inputs:\n%s", after)
-	}
-	s.cat("testdata/script/twice.txtar")
+	s.same("testdata/script/twice.txtar", before)
+	s.catInput("testdata/script/twice.txtar")
 	s.passes(s.normal("echo"))
 	s.done()
 }
@@ -68,12 +65,10 @@ func TestChangedOutput(t *testing.T) {
 func TestErrorIsWritten(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "error")
-	s.fails(s.normal("echo"), "out/echo/go/values.txt differs", "out/echo/go/error.txt has no golden.")
+	s.fails(s.normal("echo"), "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
 	s.passes(s.update("echo"))
-	s.cat("testdata/script/negative.txtar")
-	if !bytes.Contains(s.read("testdata/script/negative.txtar"), []byte("-- out/echo/go/error.txt --\nA1: unexpected \"-\"\n")) {
-		t.Error("the update didn't write error.txt with the error's text and a final newline")
-	}
+	s.catInput("testdata/script/negative.txtar")
+	s.bytesAre(harnessDir(".")+"script/negative/out/echo/error.txt", "A1: unexpected \"-\"\n")
 	s.passes(s.normal("echo"))
 	s.done()
 }
@@ -91,16 +86,14 @@ func TestPanicFailsItsCase(t *testing.T) {
 	marked := []byte(string(boom) + "-- gaps --\necho/go Panics on a panic tree. Waits on sheets#9.\n")
 	s.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
 	s.passes(s.update("echo"))
-	s.cat("testdata/script/boom.txtar")
-	got := s.read("testdata/script/boom.txtar")
-	if !bytes.Contains(got, []byte("-- out/echo/go/error.txt --\nindex out of range\n")) || bytes.Contains(got, []byte("goroutine")) {
-		t.Error("error.txt should hold the panic value and no stack")
-	}
+	s.catInput("testdata/script/boom.txtar")
+	boomDir := harnessDir(".") + "script/boom"
+	s.bytesAre(boomDir+"/out/echo/error.txt", "index out of range\n")
 	again := newSandbox(t, "panic")
 	again.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
 	again.update("echo")
-	if a, b := got, again.read("testdata/script/boom.txtar"); !bytes.Equal(a, b) {
-		t.Errorf("two processes wrote different archives:\n%s\nand:\n%s", a, b)
+	if a, b := filesOf(s, boomDir), filesOf(again, boomDir); !maps.Equal(a, b) {
+		t.Errorf("two processes wrote different files:\n%q\nand:\n%q", a, b)
 	}
 	s.passes(s.normal("echo"))
 	s.done()
@@ -112,7 +105,7 @@ func TestFrameworkNamesFail(t *testing.T) {
 	before := s.read("testdata/script/names.txtar")
 	r := s.normal("echo")
 	for _, name := range []string{"error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"} {
-		s.contains(r, "The test wrote a file at "+name+", a name the framework owns under out/echo/go/.")
+		s.contains(r, "The test wrote a file at "+name+", a name the framework owns under out/echo/.")
 	}
 	// No update writes the case, so no file of it is one to write.
 	s.lacks(r, "has no golden")
@@ -131,16 +124,15 @@ func TestUnwritableCase(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.remove("testdata/script/twice.txtar", "leave only the unwritable cases")
 	causes := []struct{ name, comment, input, want string }{
-		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/go/."},
+		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/."},
 		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
-		{"up", "The run returns an output outside its case's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/go/.`},
+		{"up", "The run returns an output outside its case's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
 		{"via", "The run returns an output under via/.", "-- in/do/out/via/echo/b.txt --\nx\n", "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product."},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
-		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/go/c.txt can't be held in an archive: the section is also the directory of out/echo/go/c.txt/d."},
-		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/go/notes.txt is not declared."},
-		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/go/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
-		{"unheld", "The run returns an output with no final newline.", "-- in/do/nonl/b.txt --\nx\n", "out/echo/go/b.txt can't be held in an archive: it has no final newline, which an archive adds."},
+		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d."},
+		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/notes.txt is not declared."},
+		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
 	}
 	var want []string
 	for _, c := range causes {
@@ -164,7 +156,7 @@ func TestUnwritableCase(t *testing.T) {
 		s.edit("testdata/script/"+c.name+".txtar", "commit a values.txt the run no longer gives", set("out/echo/go/values.txt", "A1 7\n"))
 		committed[c.name] = s.read("testdata/script/" + c.name + ".txtar")
 	}
-	differs := "out/echo/go/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case."
+	differs := "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case."
 	r = s.normal("unwritable")
 	s.fails(r, want...)
 	if n := strings.Count(flat(r.out), flat(differs)); n != len(causes) {
@@ -181,7 +173,7 @@ func TestUnwritableCase(t *testing.T) {
 		s.edit("testdata/script/"+c.name+".txtar", "commit a file the run doesn't give", insert("out/echo/go/g.txt", "x\n", "out/echo/go/values.txt"))
 		committed[c.name] = s.read("testdata/script/" + c.name + ".txtar")
 	}
-	orphan := "out/echo/go/g.txt is an output the run no longer produces."
+	orphan := "out/echo/g.txt is an output the run no longer produces."
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "unwritable", update)
 		s.fails(r, want...)
@@ -209,7 +201,7 @@ func TestNothingScrubsOutput(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "tempdir")
 	s.passes(s.update("echo"))
-	s.fails(s.normal("echo"), "out/echo/go/dir.txt differs")
+	s.fails(s.normal("echo"), "out/echo/dir.txt differs")
 	// The transcript can't hold the temp paths, which change on every run.
 	s.transcript.Reset()
 	s.note("an update, then a normal run that fails on dir.txt")
@@ -221,63 +213,58 @@ func TestOrphans(t *testing.T) {
 	s := newSandbox(t, "orphans")
 	gone, quiet := s.read("testdata/script/gone.txtar"), s.read("testdata/script/quiet.txtar")
 	want := []string{
-		"out/echo/go/old.txt is an output the run no longer produces.",
-		"out/echo/go/error.txt records an error, but the run has none.",
-		"out/echo/go/stdout.txt records output, but the run wrote nothing to stdout.",
-		"out/echo/go/stderr.txt records output, but the run wrote nothing to stderr.",
-		"If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
+		"out/echo/old.txt is an output the run no longer produces.",
+		"out/echo/error.txt records an error, but the run has none.",
+		"out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
+		"out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
+		"If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
 	}
-	// A section under a test nothing registers is the root-package
-	// check's to report, in a normal run.
-	unclaimed := "testdata/script/gone.txtar: no registry claims out/other/go/values.txt: no go test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other/go at the module root."
-	s.fails(s.normal("echo"), append(want, unclaimed)...)
-	s.fails(s.update("echo"), want...)
+	// The files of a test the package doesn't own are a stale entry of
+	// its harness directory: a normal run fails on them, and the update
+	// deletes them. It leaves each orphan of a test the package owns.
+	other := harnessDir(".") + "script/gone/out/other/"
+	stale := other + " is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it."
+	s.fails(s.normal("echo"), append(want, stale)...)
+	r := s.update("echo")
+	s.fails(r, want...)
+	s.lacks(r, stale)
+	if s.exists(other) {
+		t.Errorf("the update left %s, a stale entry", other)
+	}
+	for _, p := range []string{"gone/out/echo/old.txt", "quiet/out/echo/error.txt", "quiet/out/echo/stdout.txt", "quiet/out/echo/stderr.txt"} {
+		if !s.exists(harnessDir(".") + "script/" + p) {
+			t.Errorf("the update deleted %s, an orphan of a test the package owns", p)
+		}
+	}
 	s.same("testdata/script/gone.txtar", gone)
 	s.same("testdata/script/quiet.txtar", quiet)
+	s.fails(s.normal("echo"), want...)
 	s.done()
 }
 
-func TestSectionOrder(t *testing.T) {
-	t.Parallel()
-	s := newSandbox(t, "order")
-	inputs := func(rel string) []string {
-		var ins []string
-		for _, line := range strings.Split(string(s.read(rel)), "\n") {
-			if strings.HasPrefix(line, "-- in/") {
-				ins = append(ins, line)
-			}
-		}
-		return ins
-	}
-	betweenIn := inputs("testdata/script/between.txtar")
-	r := s.normal("echo")
-	s.fails(r,
-		"testdata/script/unsorted.txtar has update-written sections out of their place.\n",
-		"testdata/script/between.txtar has update-written sections out of their place.\n",
-		"Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.")
-	s.passes(s.update("echo"))
-	s.cat("testdata/script/unsorted.txtar")
-	s.cat("testdata/script/between.txtar")
-	if got := inputs("testdata/script/between.txtar"); strings.Join(got, "\n") != strings.Join(betweenIn, "\n") {
-		t.Errorf("the update moved inputs: %q, then %q", betweenIn, got)
-	}
-	unsorted, between := s.read("testdata/script/unsorted.txtar"), s.read("testdata/script/between.txtar")
-	s.passes(s.update("echo"))
-	s.same("testdata/script/unsorted.txtar", unsorted)
-	s.same("testdata/script/between.txtar", between)
-	s.passes(s.normal("echo"))
-	s.done()
-}
-
+// TestRegeneration: an update over stale files writes the same files as
+// one over none: stale.txtar and stripped.txtar have the same inputs, and
+// only stale's files are there before the update.
 func TestRegeneration(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "regen")
 	s.passes(s.update("echo"))
-	s.cat("testdata/script/stale.txtar")
-	if a, b := s.read("testdata/script/stale.txtar"), s.read("testdata/script/stripped.txtar"); !bytes.Equal(a, b) {
-		t.Errorf("updating stale goldens and updating none gave two archives:\n%s\nand:\n%s", a, b)
+	s.catInput("testdata/script/stale.txtar")
+	if a, b := filesOf(s, harnessDir(".")+"script/stale"), filesOf(s, harnessDir(".")+"script/stripped"); !maps.Equal(a, b) {
+		t.Errorf("updating stale goldens and updating none wrote different files:\n%q\nand:\n%q", a, b)
 	}
 	s.done()
+}
+
+// filesOf returns the files of the sandbox below dir, by their paths below
+// it.
+func filesOf(s *sandbox, dir string) map[string]string {
+	s.t.Helper()
+	files := map[string]string{}
+	for _, p := range s.filesUnder(dir) {
+		files[strings.TrimPrefix(p, dir+"/")] = string(s.read(p))
+	}
+	return files
 }
 
 func TestDescriptions(t *testing.T) {
@@ -293,9 +280,7 @@ func TestDescriptions(t *testing.T) {
 	// the descriptions, runs in the normal run after it.
 	s.passes(s.update("echo"))
 	for _, name := range []string{"empty", "blank", "key-value"} {
-		if !bytes.Contains(s.read("testdata/script/"+name+".txtar"), []byte("-- out/echo/go/values.txt --\nA1 6\n")) {
-			t.Errorf("the update didn't write %s's outputs", name)
-		}
+		s.bytesAre(harnessDir(".")+"script/"+name+"/out/echo/values.txt", "A1 6\n")
 	}
 	s.done()
 }
@@ -304,7 +289,7 @@ func TestSuiteWithoutDescription(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "missing-golden")
 	s.fails(s.update("echo-nodesc"), "the suite echo has no description.")
-	s.cat("testdata/script/twice.txtar")
+	s.catInput("testdata/script/twice.txtar")
 	s.fails(s.normal("echo-nodesc"), "the suite echo has no description.")
 	s.done()
 }
@@ -337,27 +322,10 @@ func TestProblemsOfForm(t *testing.T) {
 	// leaves the report to the root-package check.
 	u := s.update("echo")
 	s.passes(u)
-	s.contains(u, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
+	s.contains(u, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
 	for _, n := range names {
 		s.same("testdata/script/"+n+".txtar", before[n])
 	}
-	s.done()
-}
-
-func TestOutputsAnArchiveCantHold(t *testing.T) {
-	t.Parallel()
-	s := newSandbox(t, "cant-hold")
-	before := map[string][]byte{"no-newline": s.read("testdata/script/no-newline.txtar"), "marker": s.read("testdata/script/marker.txtar")}
-	want := []string{
-		"out/echo/go/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
-		"out/echo/go/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
-	}
-	r := s.normal("echo")
-	s.fails(r, want...)
-	s.lacks(r, "has no golden")
-	s.fails(s.update("echo"), want...)
-	s.same("testdata/script/no-newline.txtar", before["no-newline"])
-	s.same("testdata/script/marker.txtar", before["marker"])
 	s.done()
 }
 
@@ -369,8 +337,8 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	before := map[string][]byte{"stream": s.read("testdata/script/stream.txtar"), "outputs": s.read("testdata/script/outputs.txtar")}
 	want := []string{
-		"out/echo/go/stdout.txt can't be held in an archive: the section is also the directory of out/echo/go/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
-		"out/echo/go/a.txt can't be held in an archive: the section is also the directory of out/echo/go/a.txt/b.\nFix the code. An update writes nothing for this case.",
+		"out/echo/stdout.txt can't be written: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+		"out/echo/a.txt can't be written: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
 	}
 	r := s.normal("nested")
 	s.fails(r, want...)
@@ -505,7 +473,7 @@ func TestTCleanup(t *testing.T) {
 	// though a test can't skip one, and the run's panic past the
 	// testing.TB's end is called a cleanup's (#116).
 	s.contains(r, "--- SKIP: TestCorpus/script/tbskipped/echo", "A cleanup of echo's run panicked: run broke")
-	if bytes.Contains(s.read("testdata/script/tbexit.txtar"), []byte("-- out/echo/go/outcome --")) {
+	if s.exists(harnessDir(".") + "script/tbexit/out/echo/outcome") {
 		t.Error("the update wrote an outcome for tbexit, whose Go test failed through the testing.TB's FailNow")
 	}
 	s.hasSections("testdata/script/ordered.txtar", map[string]string{"out/echo/go/stderr.txt": "cleanup 3\ncleanup 2\ncleanup 1\n", "out/echo/go/outcome": "passed\n"})

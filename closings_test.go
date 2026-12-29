@@ -505,7 +505,7 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 			a.Sections = append(a.Sections, of[prefix]...)
 		}
 		*a = *a.Place()
-		if ps := a.Check(); len(ps) > 0 {
+		if ps := a.CheckWithWritten(); len(ps) > 0 {
 			t.Fatalf("the scenarios make an archive with problems of form: %v", ps)
 		}
 	})
@@ -766,7 +766,7 @@ func (j *judge) judge() {
 		}
 		key := caseKey{n.Pkg, n.Input, n.Prefix, n.Test}
 		u := *j.u
-		c := &noteCheck{g: j.g, n: n, cl: *n.Claims, kind: j.kinds[n.Kind], before: j.before}
+		c := &noteCheck{g: j.g, n: n, cl: inMergedNames(*n.Claims), kind: j.kinds[n.Kind], before: j.before}
 		var nr hypercase.Observed
 		bad := func(format string, args ...any) {
 			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's case: %+v\nthe update's: %+v", n.Input, n.Test, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.kase)
@@ -919,6 +919,27 @@ type noteCheck struct {
 // staged reports whether the closing says what the update does, or that
 // the package can't tell.
 func (c *noteCheck) staged() bool { return c.cl.Does != "" || c.cl.CantTell != "" }
+
+// inMergedNames returns cl, what a closing says, with each file it says
+// the update writes, adds, leaves or removes named as an archive merged
+// with the files of harness directories names it, as the judge reads
+// archives: a closing names a file by its path below the archive's
+// directory in the Go harness directory. MayWrite stays as the note names
+// its file.
+func inMergedNames(cl hypercase.Claims) hypercase.Claims {
+	merged := func(p string) string {
+		if m, err := archive.ParseHarnessPath(lang.Go, p); err == nil {
+			return m.String()
+		}
+		return p
+	}
+	cl.Writes, cl.Leaves, cl.Removes = merged(cl.Writes), merged(cl.Leaves), merged(cl.Removes)
+	cl.OnlyAdds = slices.Clone(cl.OnlyAdds)
+	for i, p := range cl.OnlyAdds {
+		cl.OnlyAdds[i] = merged(p)
+	}
+	return cl
+}
 
 // section returns a section of an archive, and whether it has it.
 func section(x *indexed, name string) (string, bool) {

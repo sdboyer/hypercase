@@ -4,9 +4,9 @@ $ go test  # echo
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/~/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -94,7 +94,7 @@ $ cat testdata/hypercase/go/..json
   "checks": []
 }
 $ go test  # echo-shout
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
                   }
                 ],
                 "classifier": null
@@ -160,9 +160,9 @@ $ go test  # echo-shout
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/twice: A1 is twice B1.
         shout: Does what the input's shout/ tree says.
-        out/shout/go/inputs has no golden.
+        out/shout/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/shout/go/outcome has no golden.
+        out/shout/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -186,12 +186,12 @@ $ go test  # echo-shout
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ rm testdata/hypercase/go/..json  # the registry is lost
+$ rm testdata/hypercase/go/~/registry.json  # the registry is lost
 $ go test  # echo-shout
-    testdata/hypercase/go/..json is missing. It records what the package registers, for tools and for the root-package check.
+    testdata/hypercase/go/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    testdata/script/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
-        Declare a decl.Type with that Dir, or move or delete the archives.
+    testdata/hypercase/go/~ can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
+        Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -206,10 +206,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/twice/shout  # echo-sho
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ edit testdata/hypercase/go/.hypercase-tmp-b.json-99  # a write of b's registry, killed after b was removed
+$ edit testdata/hypercase/go/b/.hypercase-tmp-registry.json-99  # a write of b's registry, killed after b was removed
 $ go test  # echo-shout
-    testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.
-        Delete it.
+    testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
+        Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -218,6 +218,9 @@ $ go test  # echo-shout
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
+    The update fails on none of the registries the run refuses:
+          testdata/hypercase/go/b: it has no registry.json, the package's registry
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -225,11 +228,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ edit testdata/hypercase/go/.hypercase-tmp-..json-99  # a write of the registry was killed
+$ rm -r testdata/hypercase/go/b  # b's directory is deleted
+$ edit testdata/hypercase/go/~/.hypercase-tmp-registry.json-99  # a write of the registry was killed
 $ go test  # echo-shout
-    testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.
-        Delete it.
-    testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.
+    testdata/hypercase/go/~/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.
         Delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -239,7 +241,7 @@ $ go test  # echo-shout
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
-    testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.
+    testdata/hypercase/go/~/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.
         Delete it.
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- FAIL: TestCorpus
@@ -249,10 +251,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
             --- PASS: TestCorpus/script/twice/shout
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/.hypercase-tmp-..json-99  # the temp file is deleted
-$ rm testdata/hypercase/go/.hypercase-tmp-b.json-99  # and b's
+$ rm testdata/hypercase/go/~/.hypercase-tmp-registry.json-99  # the temp file is deleted
 $ go test  # echo-shout-checks
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
                 "classifier": null
               }
             ],
@@ -273,9 +274,9 @@ $ go test  # echo-shout-checks
         +   ]
           }
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/checks/cases.txt, the corpus check cases's findings, has no golden.
+    testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    testdata/checks/none.txt, the corpus check none's findings, has no golden.
+    testdata/hypercase/go/~/checks/none.txt, the corpus check none's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -308,9 +309,9 @@ $ go test  # echo-shout-checks
         --- PASS: TestCorpus/checks/cases
         --- PASS: TestCorpus/checks/none
 PASS
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/~/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

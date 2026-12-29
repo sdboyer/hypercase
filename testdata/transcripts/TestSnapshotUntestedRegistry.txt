@@ -20,11 +20,11 @@ PASS
 $ edit testdata/grid/six.txtar  # a person describes the input
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 # snapshot.Create into testdata/grid/ is refused:
-testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
 Create writes nothing until each is fixed. Each path is from the module root, $SANDBOX.
 Delete each registry whose test file patterns match no file, or restore its package's tests.
 $ go test  # ladder
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+    testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
         Delete it, or restore its package's tests.
     the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
@@ -36,7 +36,7 @@ $ go test  # ladder
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/b.json  # delete b's registry
+$ rm -r testdata/hypercase/go/b/  # delete b's harness directory, with its registry
 $ go test  # ladder
     testdata/grid/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.

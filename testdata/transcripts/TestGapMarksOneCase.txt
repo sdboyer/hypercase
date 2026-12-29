@@ -2,7 +2,7 @@ $ edit testdata/script/gap.txtar  # both tests now print something else
 $ go test  # echo-shout
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         echo: Does what the input's do/ tree says.
-        out/echo/go/values.txt differs (-golden +got):
+        out/echo/values.txt differs (-golden +got):
         - A1 6
         + A1 7
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -10,7 +10,7 @@ $ go test  # echo-shout
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/go/values.txt differs (-committed +got):
+        out/shout/values.txt differs (-committed +got):
         - A1 SIX!
         + A1 SEVEN!
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -30,7 +30,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/go/values.txt differs (-committed +got):
+        out/shout/values.txt differs (-committed +got):
         - A1 SIX!
         + A1 SEVEN!
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -54,28 +54,28 @@ A1 is SIX!, and should be SIX.
 A1 SEVEN!
 -- gaps --
 shout/go A1 is SIX, not SIX!. Waits on sheets#11.
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/~/script/gap/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/~/script/gap/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/~/script/gap/out/echo/values.txt
 A1 7
--- out/shout/go/failure --
+$ cat testdata/hypercase/go/~/script/gap/out/shout/failure
 A1 is SIX!, and should be SIX.
--- out/shout/go/inputs --
+$ cat testdata/hypercase/go/~/script/gap/out/shout/inputs
 values.txt
   in/shout/out/values.txt
--- out/shout/go/outcome --
+$ cat testdata/hypercase/go/~/script/gap/out/shout/outcome
 failed
--- out/shout/go/values.txt --
+$ cat testdata/hypercase/go/~/script/gap/out/shout/values.txt
 A1 SIX!
 $ go test  # echo-shout
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/go/values.txt differs (-committed +got):
+        out/shout/values.txt differs (-committed +got):
         - A1 SIX!
         + A1 SEVEN!
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.

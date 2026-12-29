@@ -27,12 +27,12 @@ $ cat corp/testdata/script/six.txtar
 The script gives 6.
 -- in/do/out/values.txt --
 A1 6
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/~/script/six/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/~/script/six/out/echo/values.txt
 A1 6
 $ go test  # corp-a
 --- PASS: TestCorpus
