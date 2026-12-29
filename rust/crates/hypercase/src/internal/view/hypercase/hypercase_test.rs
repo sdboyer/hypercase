@@ -17,7 +17,7 @@ use super::super::{
 };
 use super::merge_key;
 use crate::archive::{CaseId, InputId, TestId, parse_case_id};
-use crate::internal::registry::RAW_INPUT;
+use crate::internal::registry::{RAW_INPUT, raw_id};
 use crate::internal::{base64, json};
 use crate::toolchain::LANG;
 
@@ -789,39 +789,38 @@ pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
 }
 
 /// Gives the sheets model `m` a test of count's name in each of `languages`,
-/// with a case on each base and hand-written variant of the corpora it runs
-/// over, a suite over the raw input view of the grid and sheet corpora, so of
-/// more than one corpus, where Go's count is over the raw input view of the
-/// grid corpus alone. Go: rawViews.
+/// with a case on each base and hand-written variant of the grid corpus, a
+/// suite over the raw input view of the grid corpus, as Go's count is:
+/// registries in which suites of one name run over the raw input views of
+/// different corpora are refused. Go: rawViews.
 pub(crate) fn raw_views(m: &mut Model, languages: &[&str]) {
-    m.types.push(type_node(RAW_INPUT, "", false));
     for l in languages {
         let id = TestId::new("count", l);
         m.tests.push(Test {
             name: id.to_string(),
             id: id.clone(),
             kind: SUITE.to_owned(),
-            consumes: RAW_INPUT.to_owned(),
-            corpora: strs(&["grid", "sheet"]),
-            paths: Some(vec![path("grid", &[]), path("sheet", &[])]),
+            consumes: raw_id("grid"),
+            corpora: strs(&["grid"]),
+            paths: Some(vec![path("grid", &[])]),
             ..Test::default()
         });
-        for cp in &mut m.corpora {
-            if cp.name != "grid" && cp.name != "sheet" {
-                continue;
-            }
-            cp.tests.push(id.to_string());
-            for r in &mut cp.rows {
-                if r.kind != PERTURBATION_VARIANT {
-                    r.cases.push(Case {
-                        test: id.to_string(),
-                        test_id: id.clone(),
-                        present: true,
-                        outcome: "passed".to_owned(),
-                        state: "passed".to_owned(),
-                        ..Case::default()
-                    });
-                }
+        let cp = m
+            .corpora
+            .iter_mut()
+            .find(|c| c.name == "grid")
+            .expect("a corpus grid");
+        cp.tests.push(id.to_string());
+        for r in &mut cp.rows {
+            if r.kind != PERTURBATION_VARIANT {
+                r.cases.push(Case {
+                    test: id.to_string(),
+                    test_id: id.clone(),
+                    present: true,
+                    outcome: "passed".to_owned(),
+                    state: "passed".to_owned(),
+                    ..Case::default()
+                });
             }
         }
     }
@@ -863,28 +862,52 @@ fn groups_of(mx: &Matrix) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// Go: TestNewMatrixRawViews. A test's name relates no raw input views, so
-/// where Go's count is over the raw input view of the grid corpus, and Rust's
-/// over that of the grid and sheet corpora, each is a test of the matrix in a
-/// group of its own. A test of the name no registry lists, as zig's, stands as
-/// one whose name no registry lists does, in the last group, rather than beside
-/// one of them.
+/// Go: TestNewMatrixRawViews. A test's name relates no raw input views, and
+/// registries in which suites of one name run over the raw input views of
+/// different corpora are refused, as the view refuses them in
+/// test_registries_disagree_raw_views, so every language's suite of one name
+/// over raw input views is over those of the same corpora, in one group: Go's,
+/// Rust's and zig's count over the raw input view of the grid corpus are one
+/// test of the matrix. A test no registry lists, which only archives have,
+/// stands as the listed tests of its name do, in their group, as zig's count
+/// does; and the tests of a name no registry lists in any language are one test
+/// of the matrix in the last group, as Go's and Rust's count are where only
+/// archives have them.
 #[test]
 fn test_new_matrix_raw_views() {
-    let mut m = sheets();
-    raw_views(&mut m, &["rust", "zig"]);
-    unlisted(&mut m, "count", "zig");
-    let want = vec![
+    let head = vec![
         strs(&["CSV", "import: go import/go"]),
         strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
         strs(&["Parsed", "format: go format/go", "resolve: go resolve/go"]),
-        strs(&["raw:grid", "count: go count/go"]),
+    ];
+    let tail = vec![
         strs(&["Grid", "gridparse: go gridparse/go"]),
         strs(&["Graph", "evaluate: go evaluate/go"]),
-        strs(&[RAW_INPUT, "count: rust count/rust"]),
-        strs(&["", "count: zig count/zig"]),
     ];
-    assert_eq!(groups_of(&new_matrix(&m)), want, "test groups");
+    let count = "count: go count/go, rust count/rust, zig count/zig";
+    for (what, unlisted_in, want) in [
+        (
+            "zig's count only archives have",
+            &["zig"][..],
+            [head.clone(), vec![strs(&["raw:grid", count])], tail.clone()].concat(),
+        ),
+        (
+            "every count only archives have",
+            &[LANG.go, LANG.rust, "zig"],
+            [head.clone(), tail.clone(), vec![strs(&["", count])]].concat(),
+        ),
+    ] {
+        let mut m = sheets();
+        raw_views(&mut m, &[LANG.rust, "zig"]);
+        for l in unlisted_in {
+            unlisted(&mut m, "count", l);
+        }
+        assert_eq!(
+            groups_of(&new_matrix(&m)),
+            want,
+            "with {what}, the test groups"
+        );
+    }
 }
 
 /// Go: TestNewMatrixLanguages. A test group's tests of one name, one in
@@ -1203,6 +1226,32 @@ fn test_new_matrix_refuses_path_through_no_test() {
     let mut m = sheets();
     test_of(&mut m, "format").paths.as_mut().expect("its paths")[0].converters =
         strs(&["reparse/go"]);
+    new_matrix(&m);
+}
+
+/// Go: TestNewMatrixRefuses, of a model whose tests of one name consume two
+/// types, as Go's count over the raw input view of grid and Rust's over those
+/// of grid and sheet, which the registries' check refuses (registry's
+/// test_declare_disagreements).
+#[test]
+#[should_panic(
+    expected = "view: count/go consumes raw:grid and count/rust raw, though a test of one name consumes one type"
+)]
+fn test_new_matrix_refuses_two_types() {
+    let mut m = sheets();
+    raw_views(&mut m, &["rust"]);
+    m.types.push(type_node(RAW_INPUT, "", false));
+    let c = m
+        .tests
+        .iter_mut()
+        .find(|c| c.id == TestId::new("count", "rust"))
+        .expect("count/rust");
+    c.consumes = RAW_INPUT.to_owned();
+    c.corpora = strs(&["grid", "sheet"]);
+    c.paths
+        .as_mut()
+        .expect("its paths")
+        .push(path("sheet", &[]));
     new_matrix(&m);
 }
 
