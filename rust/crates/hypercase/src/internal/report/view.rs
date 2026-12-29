@@ -19,7 +19,8 @@ use crate::archive::{
 use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry;
-use crate::internal::{base64, crosscheck, revmap, utf8, view};
+use crate::internal::root::{self as introot, RepoDir};
+use crate::internal::{base64, crosscheck, osfs, revmap, utf8, view};
 
 #[cfg(test)]
 mod view_test;
@@ -100,6 +101,18 @@ pub fn build_view(opts: &ViewOptions) -> Result<view::Model, jenny::Error> {
     r
 }
 
+/// The lock of the corpus root `root` in the working tree whose top is
+/// `top`, on disk, or empty where the corpus root has no testdata/
+/// directory, whose lock file is in it: there, no update writes, and the
+/// view takes no lock. Go: workingLock.
+fn working_lock(top: &str, root: &RepoDir) -> String {
+    let dir = jenny::fs::join(&[top, root.dir()]);
+    match osfs::lstat(&introot::testdata_in(&dir)) {
+        Ok(fi) if fi.is_dir() => introot::lock_in(&dir),
+        _ => String::new(),
+    }
+}
+
 /// [`build_view`], in the repository it opened. Go: the rest of
 /// BuildView.
 fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::Error> {
@@ -119,13 +132,14 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         revs.push(rev);
         trees.push(tree);
     }
+    let mut work_top = String::new(); // the working tree's top on disk, where the view shows it
     let (rev, tree) = if opts.rev.is_empty() {
-        let top = repo.top()?;
+        work_top = repo.top()?;
         let rev = Rev {
             name: WORKING_TREE.to_owned(),
             commit: String::new(),
         };
-        (rev, RevTree::Work(work_tree(&top)))
+        (rev, RevTree::Work(work_tree(&work_top)))
     } else {
         commit_of(&opts.rev)?
     };
@@ -140,6 +154,9 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut unread: Option<UnreadSet> = None;
     for i in 0..revs.len() {
         locs[i] = locate(&root);
+        if i == head && opts.rev.is_empty() {
+            locs[i].lock = working_lock(&work_top, &root);
+        }
         match read_registries(VIEW_COMMAND, &revs[i], fss[i], &locs[i]) {
             Ok(d) => regs[i] = d,
             Err(err) if i < head && err.find::<UnreadSet>().is_some() => {

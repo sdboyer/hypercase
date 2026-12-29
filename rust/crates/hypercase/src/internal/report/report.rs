@@ -568,11 +568,20 @@ pub(super) fn names_none(root: &RepoDir) -> String {
 pub(super) struct Located {
     /// The corpus root, as a directory of the repository.
     pub(super) dir: RepoDir,
+    /// The corpus root's lock on disk, which the loader takes shared
+    /// around each archive's read of the harness directories, where the
+    /// revision is the working tree and the corpus root has a testdata/
+    /// directory; or empty, where it takes none, as at a commit, whose
+    /// files no update writes.
+    pub(super) lock: String,
 }
 
 /// Locates the corpus root `root`. Go: locate.
 pub(super) fn locate(root: &RepoDir) -> Located {
-    Located { dir: root.clone() }
+    Located {
+        dir: root.clone(),
+        lock: String::new(),
+    }
 }
 
 impl Located {

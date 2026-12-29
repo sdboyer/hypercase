@@ -22,8 +22,8 @@ use crate::internal::registry::{
 };
 use crate::internal::revmap;
 use crate::internal::root as introot;
-use crate::internal::subtree;
 use crate::internal::walk::{self, Entry, EntryError, Listing};
+use crate::internal::{rootlock, subtree};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
 /// A corpus root as one revision commits it: its registries, and the inputs
@@ -1088,7 +1088,26 @@ impl Snapshot {
             }
             hand.sections.push(sec);
         }
-        let (a, unread) = subtree::read_declared(tree.fs(), d, corpus, name, &hand)?;
+        // An update writes an archive's files in a harness directory as
+        // many files, under the corpus root's lock, so a read of the
+        // working tree takes it shared, to read them as one update left
+        // them.
+        let lock = if self.loc.lock.is_empty() {
+            None
+        } else {
+            Some(rootlock::shared(&self.loc.lock).map_err(|err| {
+                jenny::Error::wrap(
+                    format!(
+                        "taking the lock {} to read the files of {p}: {err}",
+                        self.loc.lock
+                    ),
+                    err,
+                )
+            })?)
+        };
+        let read = subtree::read_declared(tree.fs(), d, corpus, name, &hand);
+        drop(lock);
+        let (a, unread) = read?;
         for f in unread {
             let mut also = "";
             if let Some(k) = self.product_of(d, corpus, name, &f) {
