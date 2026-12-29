@@ -634,11 +634,11 @@ pub(super) fn changes(
         let left_out = a.left_out.contains(k) || b.left_out.contains(k);
         ch.files = file_changes([a, b], k, !left_out);
         once_diffs(&mut ch.files);
-        // An inputs file maps a product's files by revmap::product's
-        // names, which resolve as products only at a revision that
-        // declares the converter a file converter.
+        // An inputs file maps a product's files under product_prefix,
+        // which a revision that leaves the product out reads as no file of
+        // the case.
         let product = if left_out {
-            revmap::product(&InputId::BASE, k.test.name(), "")
+            product_prefix(&k.test)
         } else {
             String::new()
         };
@@ -709,28 +709,43 @@ fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileC
     if !products {
         product = [&none, &none];
     }
-    let mut out = changed_files(snaps, cases, k, files, "");
-    out.extend(changed_files(
-        snaps,
-        cases,
-        k,
-        product,
-        &InputId::BASE.via_dir(&k.test),
-    ));
+    let mut out = changed_files(snaps, cases, k, files, false);
+    out.extend(changed_files(snaps, cases, k, product, true));
     out
 }
 
+/// What the path of a file of a file converter's product starts with, as
+/// the report names it and an inputs file maps it: `via/<converter>/`, as
+/// below its archive's directory in a harness directory. Go: productPrefix.
+pub(super) fn product_prefix(converter: &TestId) -> String {
+    revmap::product(&InputId::BASE, converter.name(), "")
+}
+
+/// The path a case's inputs file maps the changed file `fc` under, in the
+/// case's reverse maps: its path, or for a file of its product, the name
+/// of the base's `via/<converter>/<lang>/` section that commits it. Go:
+/// mapKey.
+pub(super) fn map_key(fc: &FileChange, test: &TestId) -> String {
+    if !fc.product {
+        return fc.path.clone();
+    }
+    let prefix = product_prefix(test);
+    InputId::BASE
+        .via(test, fc.path.strip_prefix(&prefix).unwrap_or(&fc.path))
+        .to_string()
+}
+
 /// The files that differ between two revisions' sets of a case's files, or
-/// whose reverse maps alone do, by path, each with its diff, what changed
-/// in its map and its input lines, and each path after the prefix, which is
-/// also the path its map is under. Either case may be `None`. Go:
-/// changedFiles.
+/// of its product's, as `product` says, or whose reverse maps alone do, by
+/// path, each with its diff, what changed in its map and its input lines.
+/// A product's file's path is under [`product_prefix`]. Either case may be
+/// `None`. Go: changedFiles.
 fn changed_files(
     snaps: [&Snapshot; 2],
     cases: [Option<&CaseAt>; 2],
     k: &CaseKey,
     set: [&BTreeMap<String, Vec<u8>>; 2],
-    prefix: &str,
+    product: bool,
 ) -> Vec<FileChange> {
     let (ca, cb) = (cases[0], cases[1]);
     let (fa, fb) = (set[0], set[1]);
@@ -741,14 +756,18 @@ fn changed_files(
     for p in paths {
         let (da, db) = (fa.get(p), fb.get(p));
         let mut fc = FileChange {
-            path: format!("{prefix}{p}"),
-            product: !prefix.is_empty(),
+            path: p.clone(),
+            product,
             ..FileChange::default()
         };
+        if product {
+            fc.path = format!("{}{p}", product_prefix(&k.test));
+        }
         if da.is_some() && db.is_some() {
+            let key = map_key(&fc, &k.test);
             fc.ranges = range_changes(
-                super::load::case_map_of(ca, &fc.path),
-                super::load::case_map_of(cb, &fc.path),
+                super::load::case_written_of(ca, &key),
+                super::load::case_written_of(cb, &key),
             );
         }
         fc.how = match (da, db) {

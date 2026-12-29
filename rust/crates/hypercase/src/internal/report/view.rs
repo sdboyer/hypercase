@@ -10,7 +10,7 @@ use super::load::{
     CaseKey, InputKey, RefusedEntry, Revision, Snapshot, UnreadSet, load, read_registries,
     registered, unlisted_base, unread_base,
 };
-use super::report::{Located, corpus_root, locate, names_none};
+use super::report::{Located, corpus_root, locate, names_none, product_prefix};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{
     FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
@@ -397,7 +397,7 @@ fn view_packages(
 /// order, then by name, with the groups of tests it pairs among the tests
 /// that have cases, and the standing of each input that some test of a
 /// group has a case of. A case's files are those it commits under
-/// `out/<test>/<lang>/`, its outcome and its inputs file among them, as the
+/// `out/<test>/`, its outcome and its inputs file among them, as the
 /// run compares them. Go: viewCrossChecks.
 fn view_cross_checks(
     s: &Snapshot,
@@ -838,7 +838,7 @@ fn view_tests(
                 c.outputs = outputs(&l.outputs);
                 c.product_files = outputs(&l.product_files);
                 if c.file {
-                    c.product_dir = InputId::BASE.via_dir(&t.id);
+                    c.product_dir = product_prefix(&t.id);
                 }
             }
         }
@@ -1150,20 +1150,25 @@ fn view_row(
                 kase.files.sort();
             }
             kase.product = c.product.keys().cloned().collect();
-            if let Some(maps) = c.inputs.as_ref().and_then(|i| i.maps.as_ref()) {
+            if let Some((maps, written)) = c
+                .inputs
+                .as_ref()
+                .and_then(|i| i.maps.as_ref().zip(i.written.as_ref()))
+            {
                 let mut inputs = Vec::new();
-                for f in maps.values() {
+                for (p, f) in maps {
+                    let w = &written[p];
                     let mut mp = view::Map {
-                        path: utf8::to_string(&f.path),
+                        path: utf8::to_string(&w.path),
                         all: f.all,
                         ranges: Vec::new(),
                     };
-                    for r in &f.ranges {
+                    for (r, wr) in f.ranges.iter().zip(&w.ranges) {
                         mp.ranges.push(view::Range {
                             section: utf8::to_string(&r.section),
                             start: r.start,
                             end: r.end,
-                            bad: bad_range(r, sections),
+                            bad: bad_range(r, &utf8::to_string(&wr.section), sections),
                         });
                     }
                     inputs.push(mp);

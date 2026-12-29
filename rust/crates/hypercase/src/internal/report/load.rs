@@ -22,6 +22,7 @@ use crate::internal::registry::{
 };
 use crate::internal::revmap;
 use crate::internal::root as introot;
+use crate::internal::subtree;
 use crate::internal::walk::{self, Entry, EntryError, Listing};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
@@ -91,9 +92,10 @@ pub(super) struct Snapshot {
     /// problem that says why, by name.
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
-    /// The cases whose product the report leaves out: those with a
-    /// `via/<converter>/<lang>/` section whose converter no registry
-    /// declares as a file converter over the corpus.
+    /// The cases whose product the report leaves out: those with a file
+    /// under `via/<converter>/` in a harness directory that no update
+    /// writes, as a revision whose registries declare no file converter of
+    /// that name over the corpus has.
     pub(super) left_out: BTreeSet<CaseKey>,
     /// The description of each corpus check a registry lists; `findings`
     /// each check's findings, as its findings file has them; and `unread`
@@ -115,7 +117,7 @@ pub(super) struct ArchiveKey {
 pub(super) struct OwnedTest {
     pub(super) description: String,
     /// Its output declarations, and a file converter's product
-    /// declarations, each as `via/<converter>/<lang>/<pattern>`.
+    /// declarations, each as `via/<converter>/<pattern>`.
     pub(super) outputs: Vec<registry::Output>,
     pub(super) classifier: Option<registry::Classifier>,
     pub(super) corpora: BTreeSet<String>,
@@ -132,15 +134,6 @@ impl Snapshot {
     /// snapshot.test.
     pub(super) fn test(&self, corpus: &str, id: &TestId) -> Option<&OwnedTest> {
         self.tests.get(id).filter(|c| c.corpora.contains(corpus))
-    }
-
-    /// Whether the registries list, over the corpus, the perturbation that
-    /// makes the variant `in_`. A package of the variant's language owns
-    /// each they list. Go: snapshot.listed.
-    pub(super) fn listed(&self, corpus: &str, in_: &InputId) -> bool {
-        self.perturbations
-            .get(corpus)
-            .is_some_and(|trs| trs.contains_key(in_))
     }
 }
 
@@ -322,6 +315,14 @@ pub(super) fn case_map_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a r
     c?.map_of(path)
 }
 
+/// The reverse map of a case's file as [`case_map_of`] gives it, but as
+/// the inputs file writes it, with no language in its names. Go:
+/// caseAt.writtenOf, of a case that may be nil.
+pub(super) fn case_written_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a revmap::File> {
+    c?.map_of(path)?;
+    c?.inputs.as_ref()?.written.as_ref()?.get(path.as_bytes())
+}
+
 impl Snapshot {
     /// Whether a test skips nothing: a package owns it, as a converter or
     /// as a suite whose registry records no probe, or it is a converter
@@ -408,11 +409,18 @@ pub(super) struct Verdict {
 pub(super) trait Revision: Listing {
     /// Go: fs.ReadFile.
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error>;
+    /// The tree as [`subtree::read_declared`] reads it. Go: the fs.FS
+    /// itself.
+    fn fs(&self) -> &dyn Fs;
 }
 
 impl Revision for Tree {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
+    }
+
+    fn fs(&self) -> &dyn Fs {
+        self
     }
 }
 
@@ -442,6 +450,10 @@ impl Revision for WorkTree {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
     }
+
+    fn fs(&self) -> &dyn Fs {
+        self
+    }
 }
 
 /// Go: fs.Lstat of the working tree, which has no Lstat method, is its
@@ -469,6 +481,10 @@ impl Listing for WorkTree {
 impl Revision for crate::archive::View {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
+    }
+
+    fn fs(&self) -> &dyn Fs {
+        self
     }
 }
 
@@ -550,6 +566,104 @@ pub(super) fn reg_at(lang: &str, dir: &str, g: registry::Registry) -> registry::
         dir: pkg,
         registry: std::rc::Rc::new(g),
     }
+}
+
+/// Loads a tree of the files given, by path, as [`load`] does, once
+/// [`harnessed`] moves each file an update writes out of the archives that
+/// have it. Go: loadHarnessed, of view_test.go, whose tree is an
+/// fstest.MapFS.
+#[cfg(test)]
+pub(super) fn load_harnessed(
+    cmd: &'static str,
+    compares: bool,
+    rev: &Rev,
+    files: BTreeMap<String, Vec<u8>>,
+    loc: &Located,
+    d: registry::Declared,
+) -> Result<Snapshot, jenny::Error> {
+    let tree = crate::archive::View::new(harnessed(files, &d));
+    load(cmd, compares, rev, &tree, loc, d)
+}
+
+/// `files`, a corpus root at the top of the repository, with each
+/// update-written section of each archive of a corpus's directory moved to
+/// the file an update writes of it, in the harness directory of the
+/// package that `d` says writes it: the package that owns the test, for a
+/// case's file, and the one that owns the perturbation, for a
+/// perturbation's variant's in/, delete and declined. A section of a test
+/// or perturbation no package owns goes to the harness directory of the
+/// first registry of its language, where no update writes it. Go:
+/// harnessed, of view_test.go.
+#[cfg(test)]
+pub(super) fn harnessed(
+    files: BTreeMap<String, Vec<u8>>,
+    d: &registry::Declared,
+) -> BTreeMap<String, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    for (p, data) in files {
+        let found = p
+            .strip_prefix("testdata/")
+            .and_then(|rest| rest.split_once('/'))
+            .and_then(|(corpus, file)| Some((corpus, file.strip_suffix(".txtar")?)))
+            .filter(|(_, name)| !name.contains('/') && data.ends_with(b"\n"));
+        let Some((corpus, name)) = found else {
+            out.insert(p, data);
+            continue;
+        };
+        let a = archive::parse(&data);
+        let mut hand = Archive {
+            comment: a.comment,
+            sections: Vec::new(),
+        };
+        for sec in a.sections {
+            let m = match archive::parse_member(&sec.name) {
+                Ok(m) if !m.hand_written() => m,
+                _ => {
+                    hand.sections.push(sec);
+                    continue;
+                }
+            };
+            let g = writer_of(d, corpus, &m);
+            out.insert(
+                format!(
+                    "{}/{corpus}/{name}/{}",
+                    registry::dir_of(&g.lang, &g.dir),
+                    m.harness_path()
+                ),
+                sec.data,
+            );
+        }
+        out.insert(p.clone(), hand.format());
+    }
+    out
+}
+
+/// The registry, of `d`, of the package whose update writes the file of the
+/// member `m` of an archive of the corpus, as [`harnessed`] says. Go:
+/// writerOf, of view_test.go.
+#[cfg(test)]
+fn writer_of<'d>(
+    d: &'d registry::Declared,
+    corpus: &str,
+    m: &archive::Member,
+) -> &'d registry::Reg {
+    let (r#in, top) = (m.input(), m.top());
+    let mut lang = m.test().lang();
+    if r#in.kind() == Some(InputKind::Perturbation) && [IN, DELETE, DECLINED].contains(&top) {
+        lang = r#in.lang();
+        if let Some(cp) = d
+            .corpus(corpus)
+            .and_then(|c| c.perturbations.iter().find(|cp| cp.id == *r#in))
+        {
+            return &cp.owner;
+        }
+    } else if let Some(owner) = d.test(m.test()).and_then(|t| t.owner.as_ref()) {
+        return owner;
+    }
+    d.regs
+        .iter()
+        .find(|g| g.lang == lang)
+        .unwrap_or_else(|| panic!("no {lang} registry for the harness directory of {m}"))
 }
 
 /// Whether `d`, a revision's registries merged, has a registry, which
@@ -831,14 +945,13 @@ pub(super) fn load(
             }
             registry::TestEntry::Converter(l) => {
                 // A file converter's product declarations are described
-                // with its outputs, each named
-                // via/<converter>/<lang>/<pattern>, as its product's files
-                // are shown, and its map names them.
+                // with its outputs, each named via/<converter>/<pattern>,
+                // as its product's files are shown, and its map names them.
                 c.description = l.description.clone();
                 c.outputs = l.outputs.clone();
                 for o in &l.product_files {
                     c.outputs.push(registry::Output {
-                        pattern: InputId::BASE.via(&t.id, &o.pattern).to_string(),
+                        pattern: revmap::product(&InputId::BASE, t.id.name(), &o.pattern),
                         description: o.description.clone(),
                         inputs: o.inputs.clone(),
                     });
@@ -847,6 +960,7 @@ pub(super) fn load(
         }
         s.tests.insert(t.id.clone(), c);
     }
+    let mut read: BTreeMap<String, BTreeSet<String>> = BTreeMap::new(); // by corpus: the archives read
     for c in &d.corpora {
         let corpus = &c.dir;
         let dir = loc.at(&introot::corpus(corpus));
@@ -858,20 +972,22 @@ pub(super) fn load(
                 }),
                 None => jenny::Error::wrap(format!("reading {dir} at {}: {err}", rev.name), err),
             })?;
+        let names = read.entry(corpus.clone()).or_default();
         for input in inputs {
+            names.insert(input.name.clone());
             let data = tree.read_file(&input.path).map_err(|err| {
                 jenny::Error::wrap(
                     format!("reading {} at {}: {err}", input.path, rev.name),
                     err,
                 )
             })?;
-            s.add_archive(&d, corpus, &input.name, &input.path, &data)
+            s.add_archive(tree, &d, corpus, &input.name, &input.path, &data)
                 .map_err(|err| {
                     jenny::Error::wrap(format!("{} at {}: {err}", input.path, rev.name), err)
                 })?;
         }
     }
-    s.unclaimed_tests();
+    s.read_harness_dirs(tree, &d, &read)?;
     s.read_findings(tree, &d)?;
     s.declared = d;
     Ok(s)
@@ -885,10 +1001,6 @@ struct ArchiveState {
     path: String,
     /// The archive's perturbations' variants.
     perturbations: Vec<InputKey>,
-    /// The variants whose declined section the archive has.
-    declined: Vec<InputKey>,
-    /// The inputs a section is placed in.
-    with_sections: BTreeSet<InputKey>,
     /// The archive's cases, in the order found. Go: inArchive.
     in_archive: Vec<CaseKey>,
     /// The variants a gap marks.
@@ -915,27 +1027,14 @@ impl Snapshot {
         })
     }
 
-    /// The input of the key, which a section is placed in. Go: addArchive's
-    /// place.
-    fn place(&mut self, st: &mut ArchiveState, k: &InputKey) -> &mut InputAt {
-        st.with_sections.insert(k.clone());
-        self.input_of(st, k)
-    }
-
-    /// Leaves a section out, with a problem that says why. Go: addArchive's
-    /// drop.
-    fn drop_section(&mut self, st: &mut ArchiveState, p: &str, section: &str, msg: String) {
-        st.dropped.insert(section.to_owned());
-        self.problem(&format!("{p}, {section}"), msg);
-    }
-
     /// Go: addArchive's cantPlace.
     fn cant_place(&mut self, st: &mut ArchiveState, p: &str, section: &str) {
+        st.dropped.insert(section.to_owned());
         let msg = format!(
             "the {} can't place the section in an input or a case, and leaves it out.",
             self.cmd
         );
-        self.drop_section(st, p, section, msg);
+        self.problem(&format!("{p}, {section}"), msg);
     }
 
     /// The case of the key, made where the archive has none yet. Go:
@@ -947,29 +1046,61 @@ impl Snapshot {
         self.cases.entry(ck.clone()).or_insert_with(CaseAt::empty)
     }
 
-    /// Reads the inputs and cases of the archive at `p`. It places each section
-    /// by its name: an input's in/ sections and its other hand-written
-    /// sections, and a perturbation's in/ and delete, belong to the input, its
-    /// `out/<test>/<lang>/` sections to its cases, and its
-    /// `via/<converter>/<lang>/` sections, a file converter's product, to the
-    /// converter's case. A perturbation's declined section says why the
-    /// perturbation declines the base, and it places it in no input: the report
-    /// doesn't show it, and the section is a problem only where no corpus type
-    /// lists the perturbation and the archive has no other section of its
-    /// variant. A section it can't place is a problem, and so is a case with no
-    /// outcome file, which doesn't exist. It reads what an input states and
-    /// what a case's outcome is with the archive module's parsers, and fails on
-    /// a section of those it can't read. It judges the gaps that mark its
-    /// perturbations' variants by the registries `d`. Go: snapshot.addArchive.
+    /// Reads the inputs and cases of the archive at `p`, whose bytes are
+    /// `data`, merged with the files of its cases in harness directories in
+    /// `tree`, as [`subtree::read_declared`] reads them: those the
+    /// registries `d` say each package's update writes. A section of the
+    /// archive an update writes is a problem, since an archive has only
+    /// what people write, and so is each file of a harness directory it
+    /// leaves out. It places each section by its name: an input's in/
+    /// sections and its other hand-written sections, and a perturbation's
+    /// in/ and delete, belong to the input, its `out/<test>/<lang>/`
+    /// sections to its cases, and its `via/<converter>/<lang>/` sections, a
+    /// file converter's product, to the converter's case. A perturbation's
+    /// declined section says why the perturbation declines the base, and it
+    /// places it in no input: the report doesn't show it. A section it
+    /// can't place is a problem, and so is a case with no outcome file,
+    /// which doesn't exist. It reads what an input states and what a case's
+    /// outcome is with the archive module's parsers, and fails on a section
+    /// of those it can't read. A problem names a case's file by its path
+    /// below the archive's directory in a harness directory. It judges the
+    /// gaps that mark its perturbations' variants by `d`. Go:
+    /// snapshot.addArchive.
     fn add_archive(
         &mut self,
+        tree: &dyn Revision,
         d: &registry::Declared,
         corpus: &str,
         name: &str,
         p: &str,
         data: &[u8],
     ) -> Result<(), jenny::Error> {
-        let a = archive::parse(data);
+        let parsed = archive::parse(data);
+        let mut hand = Archive {
+            comment: parsed.comment,
+            sections: Vec::new(),
+        };
+        let mut written = Vec::new(); // the archive's sections an update writes
+        for sec in parsed.sections {
+            if archive::parse_member(&sec.name).is_ok_and(|m| !m.hand_written()) {
+                written.push(sec.name);
+                continue;
+            }
+            hand.sections.push(sec);
+        }
+        let (a, unread) = subtree::read_declared(tree.fs(), d, corpus, name, &hand)?;
+        for f in unread {
+            let mut also = "";
+            if let Some(k) = self.product_of(d, corpus, name, &f) {
+                self.left_out.insert(k);
+                also = self.also(", and doesn't compare its case's product");
+            }
+            let msg = format!(
+                "no update writes the file, by what the registries say, so the {} leaves it out{also}. {HARNESS_FIX}",
+                self.cmd
+            );
+            self.problem(&f, msg);
+        }
         let base_key = InputKey::base(corpus, name);
         self.inputs.insert(
             base_key.clone(),
@@ -986,6 +1117,13 @@ impl Snapshot {
             path: p.to_owned(),
             ..ArchiveState::default()
         };
+        for sec in &written {
+            let msg = format!(
+                "an update writes this file, in a harness directory under testdata/hypercase/, and an archive has only what people write, so the {} leaves it out.",
+                self.cmd
+            );
+            self.problem(&format!("{p}, {sec}"), msg);
+        }
         let mut sections: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
         for sec in &a.sections {
             if sections.contains_key(sec.name.as_bytes()) {
@@ -1003,7 +1141,7 @@ impl Snapshot {
             };
             let top = m.top();
             if top == OUT {
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
                 let ck = CaseKey {
                     c: k.clone(),
                     test: m.test().clone(),
@@ -1026,7 +1164,7 @@ impl Snapshot {
                                 "the inputs file can't be read: {err}. So the {} shows no ranges for the case's files.",
                                 self.cmd
                             );
-                            self.problem(&format!("{p}, {}", sec.name), msg);
+                            self.problem(&format!("{p}, {}", m.harness_path()), msg);
                         }
                         Ok(parsed) => {
                             let (mut maps, mut written) = (BTreeMap::new(), BTreeMap::new());
@@ -1054,44 +1192,27 @@ impl Snapshot {
                 c.outcome = Some(o);
             } else if top == VIA {
                 // A file of a file converter's product, which belongs to
-                // the converter's case. A via/ of a test the registries
-                // don't name over the corpus may be one, as cases::part has
-                // it.
-                let converter = m.test();
+                // the converter's case.
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: converter.clone(),
+                    test: m.test().clone(),
                 };
-                let none = BTreeMap::new();
-                if !cases::part(&m, self.file_converters.get(corpus).unwrap_or(&none)) {
-                    let msg = format!(
-                        "the section is a product of {converter}, and no {} registry declares a file converter named {} over testdata/{corpus}/, so the {} leaves it out{}.",
-                        converter.lang(),
-                        converter.name(),
-                        self.cmd,
-                        self.also(", and doesn't compare its case's product")
-                    );
-                    self.drop_section(&mut st, p, &sec.name, msg);
-                    self.left_out.insert(ck);
-                    continue;
-                }
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
                 self.case_of(&mut st, &ck)
                     .product
                     .insert(m.path().to_owned(), sec.data.clone());
             } else if top == IN || top == DELETE {
                 // An input, or a variant's deleted inputs.
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
             } else if top == DECLINED {
-                st.declined.push(k);
             } else if top == ABOUT {
-                self.place(&mut st, &k).description = trim_space(&sec.data).to_vec();
+                self.input_of(&mut st, &k).description = trim_space(&sec.data).to_vec();
             } else if top == FLAWS {
                 let (names, ps) = archive::parse_flaws_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
                 }
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
                 for (i, n) in names.iter().enumerate() {
                     if !self.flaws.contains_key(n) {
                         let msg = format!(
@@ -1109,7 +1230,7 @@ impl Snapshot {
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
                 }
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
                 for (i, stmt) in stmts.iter().enumerate() {
                     if !self.properties.contains(&stmt.property) {
                         let msg = format!(
@@ -1123,7 +1244,7 @@ impl Snapshot {
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
                 }
-                self.place(&mut st, &k);
+                self.input_of(&mut st, &k);
                 for g in gaps {
                     if g.variants {
                         // The line marks hand-written variants' cases by
@@ -1215,10 +1336,10 @@ impl Snapshot {
             let mut dirs = Vec::new();
             let mut has = "files";
             if !c.files.is_empty() || c.inputs.is_some() {
-                dirs.push(ck.c.input.out_dir(&ck.test));
+                dirs.push(out_dir(ck));
             }
             if !c.product.is_empty() {
-                dirs.push(ck.c.input.via_dir(&ck.test));
+                dirs.push(via_dir(ck));
                 has = "files and its product,";
                 if c.files.is_empty() && c.inputs.is_none() {
                     has = "its product";
@@ -1254,31 +1375,8 @@ impl Snapshot {
             .iter()
             .map(|st| st.name.clone())
             .collect();
-        for k in &st.declined {
-            let listed = self
-                .perturbations
-                .get(corpus)
-                .is_some_and(|t| t.contains_key(&k.input));
-            if !listed && !st.with_sections.contains(k) {
-                let msg = format!(
-                    "no corpus type of testdata/{corpus}/ in a {} registry lists the perturbation {}, and the archive records that it declines the base.",
-                    k.input.lang(),
-                    k.input.name()
-                );
-                self.problem(&format!("{p}, {}", k.input.prefix()), msg);
-            }
-        }
         for k in &st.perturbations {
             let Some(tr) = self.perturbations.get(corpus).and_then(|t| t.get(&k.input)) else {
-                if st.with_sections.contains(k) {
-                    let msg = format!(
-                        "no corpus type of testdata/{corpus}/ in a {} registry lists the perturbation {}, so the {} can't say what its variant states.",
-                        k.input.lang(),
-                        k.input.name(),
-                        self.cmd
-                    );
-                    self.problem(&format!("{p}, {}", k.input.prefix()), msg);
-                }
                 continue;
             };
             let (names, _) = registry::variant_flaws(&tr.gives, &tr.keeps, &base_states);
@@ -1420,16 +1518,16 @@ impl Snapshot {
     /// each of the case's files it doesn't map but its failure file, which
     /// no inputs file maps, and each range that names a section the archive
     /// doesn't have, or lines past its last. A product's files are mapped as
-    /// [`revmap::product`] names them, except where the report leaves the
-    /// product out, whose files it doesn't compare. Each problem names a
-    /// file and a section as the archive does, as each resolves in the
-    /// case's language, but one an inputs file names as it did before
-    /// registry format 22, with a language in the name, which resolves to no
-    /// file or section: its problem says how to name it, as a case a gap
+    /// [`revmap::product`] names them. Each problem names a file and a
+    /// section as the inputs file names them, with no language in the name,
+    /// and a file of the case it doesn't map as [`revmap::product`] names a
+    /// product's; one an inputs file names as it did before registry format
+    /// 22, with a language in the name, which resolves to no file or
+    /// section, has a problem that says how to name it, as a case a gap
     /// marks keeps such a file, which no update rewrites. `p` is the
     /// archive's path. Go: snapshot.checkInputs.
     fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
-        let dir = format!("{p}, {}", ck.c.input.out_dir(&ck.test));
+        let dir = format!("{p}, {}", out_dir(ck));
         let inputs_path = format!("{dir}{}", revmap::NAME);
         let c = &self.cases[ck];
         let state = c.state();
@@ -1480,23 +1578,27 @@ impl Snapshot {
             return; // it doesn't parse, which is a problem already
         };
         // An inputs file maps a product's files by the base's via/ names,
-        // which resolve to the base's sections. A product the report
-        // leaves out is no file converter's, so its names stay as written.
+        // which resolve to the base's sections. files names each file of
+        // the case by the section it resolves to, as the inputs file names
+        // it.
         let via = InputId::BASE.via_dir(&ck.test);
-        let mut files: BTreeSet<Vec<u8>> = BTreeSet::new();
+        let mut files: BTreeMap<Vec<u8>, String> = BTreeMap::new();
         for f in c.files.keys() {
             if f != FAILURE_FILE {
-                files.insert(f.as_bytes().to_vec());
+                files.insert(f.as_bytes().to_vec(), f.clone());
             }
         }
         for f in c.product.keys() {
-            files.insert(InputId::BASE.via(&ck.test, f).to_string().into_bytes());
+            files.insert(
+                InputId::BASE.via(&ck.test, f).to_string().into_bytes(),
+                revmap::product(&InputId::BASE, ck.test.name(), f),
+            );
         }
         let sections = &self.sections[&ArchiveKey {
             corpus: ck.c.corpus.clone(),
             archive: ck.c.archive.clone(),
         }];
-        let own = revmap::product(&InputId::BASE, ck.test.name(), "");
+        let own = product_prefix(&ck.test);
         // old holds the files the inputs file maps by their names before
         // format 22.
         let mut old: BTreeSet<Vec<u8>> = BTreeSet::new();
@@ -1505,8 +1607,8 @@ impl Snapshot {
             let w = &written[f];
             let name = String::from_utf8_lossy(f);
             let was = w.path.strip_prefix(via.as_bytes());
-            if files.contains(f) || self.left_out.contains(ck) && f.starts_with(own.as_bytes()) {
-            } else if let Some(p) = was.filter(|_| w.path != *f && files.contains(&w.path)) {
+            if files.contains_key(f) {
+            } else if let Some(p) = was.filter(|_| w.path != *f && files.contains_key(&w.path)) {
                 old.insert(w.path.clone());
                 msgs.push(format!(
                     "the inputs file maps {}, which names the case's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
@@ -1514,13 +1616,15 @@ impl Snapshot {
                     self.cmd,
                     revmap::product(&InputId::BASE, ck.test.name(), &String::from_utf8_lossy(p))
                 ));
+            } else if self.left_out.contains(ck) && w.path.starts_with(own.as_bytes()) {
             } else {
                 msgs.push(format!(
-                    "the inputs file maps {name}, and the case has no such file."
+                    "the inputs file maps {}, and the case has no such file.",
+                    String::from_utf8_lossy(&w.path)
                 ));
             }
             for (r, wr) in m.ranges.iter().zip(&w.ranges) {
-                let why = bad_range(r, sections);
+                let why = bad_range(r, &String::from_utf8_lossy(&wr.section), sections);
                 if why.is_empty() {
                     continue;
                 }
@@ -1539,17 +1643,17 @@ impl Snapshot {
                         revmap::written(&m)
                     )),
                     None => msgs.push(format!(
-                        "the inputs file maps {name} to {r}, and {why}, so the {} shows no lines of the range.",
+                        "the inputs file maps {} to {wr}, and {why}, so the {} shows no lines of the range.",
+                        String::from_utf8_lossy(&w.path),
                         self.cmd
                     )),
                 }
             }
         }
-        for f in &files {
+        for (f, named) in &files {
             if !maps.contains_key(f) && !old.contains(f) {
                 msgs.push(format!(
-                    "the inputs file doesn't map {}, a file of the case, so the {} shows no ranges for it.",
-                    String::from_utf8_lossy(f),
+                    "the inputs file doesn't map {named}, a file of the case, so the {} shows no ranges for it.",
                     self.cmd
                 ));
             }
@@ -1559,32 +1663,109 @@ impl Snapshot {
         }
     }
 
-    /// Records a problem for each test that has committed cases over a
-    /// corpus, and that no registry claims over it. Go:
-    /// snapshot.unclaimedTests.
-    fn unclaimed_tests(&mut self) {
-        let mut count: BTreeMap<(String, TestId), usize> = BTreeMap::new(); // corpus, test → cases
-        for k in self.cases.keys() {
-            if self.test(&k.c.corpus, &k.test).is_none() {
-                *count
-                    .entry((k.c.corpus.clone(), k.test.clone()))
-                    .or_default() += 1;
+    /// Lists as a problem each file and directory of the harness directory
+    /// of each registry `d` has that belongs to no archive `read` names,
+    /// whose files no reader reads, by its path from the top of the
+    /// repository: a corpus's directory no registry declares, an archive's
+    /// directory whose archive isn't among those read, and anything the
+    /// layout has no place for. A harness directory's registry.json is its
+    /// registry, and its checks/ [`Snapshot::read_findings`] reads. Go:
+    /// snapshot.readHarnessDirs.
+    fn read_harness_dirs(
+        &mut self,
+        tree: &dyn Revision,
+        d: &registry::Declared,
+        read: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Result<(), jenny::Error> {
+        let no_place = format!(
+            "a harness directory has no place for it, so the {} leaves it out. {HARNESS_FIX}",
+            self.cmd
+        );
+        for g in &d.regs {
+            let hd = registry::dir_of(&g.lang, &g.dir);
+            let entries = match tree.read_dir(&hd) {
+                Ok(entries) => entries,
+                Err(err) if err.is_not_exist() => Vec::new(),
+                Err(err) => {
+                    return Err(jenny::Error::wrap(
+                        format!("reading {hd} at {}: {err}", self.rev.name),
+                        err,
+                    ));
+                }
+            };
+            for e in entries {
+                let name = String::from_utf8_lossy(&e.name).into_owned();
+                let p = format!("{hd}/{name}");
+                if name == introot::REGISTRY_FILE || name == subtree::CHECKS_DIR && e.is_dir {
+                    continue;
+                }
+                if !e.is_dir || !archive::valid_corpus_dir(&name) {
+                    self.problem(&p, no_place.clone());
+                    continue;
+                }
+                let Some(archives) = read.get(&name) else {
+                    let msg = format!(
+                        "no registry declares a corpus of testdata/{name}/, so the {} reads no archive's files here. {HARNESS_FIX}",
+                        self.cmd
+                    );
+                    self.problem(&format!("{p}/"), msg);
+                    continue;
+                };
+                let entries = tree.read_dir(&p).map_err(|err| {
+                    jenny::Error::wrap(format!("reading {p} at {}: {err}", self.rev.name), err)
+                })?;
+                for a in entries {
+                    let an = String::from_utf8_lossy(&a.name).into_owned();
+                    if !a.is_dir || !archive::valid_name(&an) {
+                        self.problem(&format!("{p}/{an}"), no_place.clone());
+                    } else if !archives.contains(&an) {
+                        let msg = format!(
+                            "testdata/{name}/{} is no archive the {} reads, so it reads no file here. {HARNESS_FIX}",
+                            introot::archive_file(&an),
+                            self.cmd
+                        );
+                        self.problem(&format!("{p}/{an}/"), msg);
+                    }
+                }
             }
         }
-        for ((corpus, test), n) in count {
-            let cases = if n > 1 {
-                format!("{n} cases")
-            } else {
-                "1 case".to_owned()
+        Ok(())
+    }
+
+    /// The case whose product the file `f` of a harness directory, by its
+    /// path from the top of the repository, would be a file of, if it is
+    /// one: a file under `via/<converter>/` below the directory of the
+    /// given archive of the corpus, in a harness directory of one of the
+    /// registries `d`. Go: snapshot.productOf.
+    fn product_of(
+        &self,
+        d: &registry::Declared,
+        corpus: &str,
+        name: &str,
+        f: &str,
+    ) -> Option<CaseKey> {
+        for g in &d.regs {
+            let dir = path_join(&[
+                &registry::dir_of(&g.lang, &g.dir),
+                &subtree::archive_dir(corpus, name),
+            ]);
+            let Some(rel) = f.strip_prefix(&format!("{dir}/")) else {
+                continue;
             };
-            let dir = self.loc.at(&introot::corpus(&corpus));
-            let msg = format!(
-                "the directory holds {cases} of the test {test}, and no {} registry claims a test named {} over it.",
-                test.lang(),
-                test.name()
-            );
-            self.problem(&format!("{dir}/"), msg);
+            if let Ok(m) = archive::parse_harness_path(&g.lang, rel)
+                && m.top() == VIA
+            {
+                return Some(CaseKey {
+                    c: InputKey {
+                        corpus: corpus.to_owned(),
+                        archive: name.to_owned(),
+                        input: m.input().clone(),
+                    },
+                    test: m.test().clone(),
+                });
+            }
         }
+        None
     }
 
     /// What follows, for a command that compares two revisions, and empty
@@ -1625,6 +1806,24 @@ pub(super) fn and_list(names: &[String]) -> String {
     }
 }
 
+/// How a problem with a file or directory of a harness directory that no
+/// reader reads ends. Go: harnessFix.
+const HARNESS_FIX: &str = "Delete it, or run hypercase strip, which removes it.";
+
+/// The directory of a case's files, below its archive's directory in a
+/// harness directory, as a problem names it: `<prefix>out/<test>/`. Go:
+/// outDir.
+fn out_dir(ck: &CaseKey) -> String {
+    format!("{}{OUT}/{}/", ck.c.input.harness_prefix(), ck.test.name())
+}
+
+/// The directory of a case's product, below its archive's directory in a
+/// harness directory, as a problem names it: `<prefix>via/<test>/`. Go:
+/// viaDir.
+fn via_dir(ck: &CaseKey) -> String {
+    format!("{}{VIA}/{}/", ck.c.input.harness_prefix(), ck.test.name())
+}
+
 /// How the fix of a problem of a name an inputs file writes as it did
 /// before registry format 22 starts. Go: keptInputs.
 const KEPT_INPUTS: &str =
@@ -1632,3 +1831,5 @@ const KEPT_INPUTS: &str =
 
 /// The bad range, as [`super::inputs`] reads it.
 use super::inputs::bad_range;
+/// The prefix of a product's files, as [`super::report`] names them.
+use super::report::product_prefix;

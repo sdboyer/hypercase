@@ -3,14 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use super::super::load::{CaseKey, InputKey, Snapshot, declare, load};
+use super::super::load::{CaseKey, InputKey, Snapshot, declare, load_harnessed};
 use super::super::{
     DEFAULT_MAX_BYTES, Inputs, Map, MarkdownOptions, Segment, Text, describe, matrices, new_linker,
 };
 use super::{
     COMMAND, Change, FileChange, Located, Rank, Report, Rev, changes, variant_gap_changes,
 };
-use crate::archive::{TestId, View};
+use crate::archive::TestId;
 use crate::internal::diff;
 use crate::internal::registry::{
     self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName, Update,
@@ -197,16 +197,16 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
         ..Registry::default()
     };
     // Go's tree is an fstest.MapFS; a View is a tree of the files given.
-    let tree = View::new(BTreeMap::from([(
+    let tree = BTreeMap::from([(
         "testdata/sheet/negative.txtar".to_owned(),
         negative.as_bytes().to_vec(),
-    )]));
+    )]);
     let d = declare(vec![(".", reg)]);
     let rev = Rev {
         name: name.to_owned(),
         ..Rev::default()
     };
-    let s = load(COMMAND, true, &rev, &tree, &Located::at_workspace_root(), d)
+    let s = load_harnessed(COMMAND, true, &rev, tree, &Located::at_workspace_root(), d)
         .unwrap_or_else(|err| panic!("{err}"));
     assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
     s
@@ -256,19 +256,16 @@ fn test_report_variant_gap() {
         "{WITHOUT}-- gaps --\nperturbation/looped/go * looped should make a cycle of two. Waits on sheets#4.\n"
     );
     let at = |name: &str, x: &str| {
-        let tree = View::new(BTreeMap::from([(
-            "testdata/sheet/x.txtar".to_owned(),
-            x.as_bytes().to_vec(),
-        )]));
+        let tree = BTreeMap::from([("testdata/sheet/x.txtar".to_owned(), x.as_bytes().to_vec())]);
         let rev = Rev {
             name: name.to_owned(),
             commit: format!("{name}0000000000"),
         };
-        let s = load(
+        let s = load_harnessed(
             COMMAND,
             true,
             &rev,
-            &tree,
+            tree,
             &Located::at_workspace_root(),
             declare(vec![(".", reg.clone())]),
         )
@@ -431,11 +428,11 @@ fn test_describe_outputs_of_one_pattern() {
             name: name.to_owned(),
             ..Rev::default()
         };
-        let s = load(
+        let s = load_harnessed(
             COMMAND,
             true,
             &rev,
-            &View::new(BTreeMap::new()),
+            BTreeMap::new(),
             &Located::at_workspace_root(),
             d.clone(),
         )
