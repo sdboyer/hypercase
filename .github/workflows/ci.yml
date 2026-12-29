@@ -50,7 +50,11 @@ jobs:
           fi
 
       - name: Test
-        run: go test ./...
+        # -timeout 30m: on a slow runner the root package has run past go
+        # test's default of ten minutes (#285). The timeout is there to stop
+        # a test that hangs; if it's reached again with no test hanging,
+        # raise it.
+        run: go test -timeout 30m ./...
 
       # The tutorial's site is a module of its own, which ./... doesn't
       # reach from the root.
