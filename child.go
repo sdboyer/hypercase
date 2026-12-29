@@ -49,10 +49,11 @@ import (
 // hypercase subtest does: where a case's T.Testing failed and a gap marks
 // the case, the child's test fails, and Test doesn't. Where the child ends
 // before its hypercase subtest does, as through os.Exit, a crash, or a
-// panic in a goroutine or a subtest the code under test starts, Test fails
-// and says so, and so it does where the child fails after its cases, as
-// through a cleanup or TestMain, while no test T.Testing gave failed. Where
-// one did, Test can't tell such a failure from that test's, and passes.
+// panic in a goroutine or a subtest the code under test starts, or before
+// it has written that subtest's verdict whole, Test fails and says so, and
+// so it does where the child fails after its cases, as through a cleanup
+// or TestMain, while no test T.Testing gave failed. Where one did, Test
+// can't tell such a failure from that test's, and passes.
 func ChildProcess() Option {
 	return Option{apply: func(r *registrations) {
 		if r.childProcess {
@@ -64,7 +65,8 @@ func ChildProcess() Option {
 
 // childVerdictEnv names, in the child [ChildProcess] runs, the file where
 // it writes its verdict: pass or fail, then how many of the tests T.Testing
-// gave failed. The child unsets it, so no process it starts reads it.
+// gave failed. The child unsets it as [Test] starts, so no process its
+// cases start reads it.
 const childVerdictEnv = "HYPERCASE_CHILD_VERDICT"
 
 // The names of the child's subtests of its test: the run's, and those of
@@ -149,17 +151,26 @@ func runChild(t *testing.T) {
 		replayTestLog(testlog)
 	}
 	data, readErr := os.ReadFile(verdict)
-	v, n, _ := strings.Cut(string(data), " ")
+	v, n, ok := readVerdict(data)
 	switch {
-	case readErr != nil:
+	case readErr != nil || !ok:
 		t.Errorf("The child process that runs the package's cases ended before its run did: %s. Its output is above. Code that exits, as os.Exit does, or crashes, or panics in a goroutine or a subtest it starts, ends the child.", childEnd(runErr))
 	case v == "fail":
 		t.Error("The package's cases ran in a child process, and failed. Its output is above.")
-	case runErr != nil && n == "0":
+	case runErr != nil && n == 0:
 		t.Errorf("The package's cases passed in a child process, which then failed: %s. Its output is above. A failure after the cases, as a cleanup's or TestMain's, fails the child.", childEnd(runErr))
 	case runErr != nil:
 		t.Log("The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.")
 	}
+}
+
+// readVerdict reads the verdict the child wrote: pass or fail, and how
+// many of the tests T.Testing gave failed. It is false for anything else,
+// as the part of a verdict a crash during its write leaves.
+func readVerdict(data []byte) (verdict string, failed int, ok bool) {
+	v, n, found := strings.Cut(string(data), " ")
+	failed, err := strconv.Atoi(n)
+	return v, failed, found && (v == "pass" || v == "fail") && err == nil && failed >= 0
 }
 
 // childEnd says how the child ended, from what running it returned.

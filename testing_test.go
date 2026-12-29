@@ -24,7 +24,8 @@ import (
 // the cases the test binary's -run and -skip pick, under its -short, -cpu
 // -timeout, -parallel and -fullpath, and not its -failfast; the cases' code doesn't see the
 // variable that names the child's verdict file; a failure after the
-// cases fails the parent, where no test T.Testing gave failed; and the
+// cases fails the parent, where no test T.Testing gave failed; a verdict
+// the child left torn fails the parent as no verdict does; and the
 // parent's test log holds what the child read. Without the option,
 // Testing is a misuse, and the option is registered once.
 func TestTesting(t *testing.T) {
@@ -147,6 +148,10 @@ func TestTesting(t *testing.T) {
 	r = s.normal("testing-after")
 	s.passes(r)
 	s.contains(r, "a check after the cases failed", "The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.")
+
+	// A verdict the child left torn, as a crash while it wrote the verdict
+	// would leave it, is no verdict.
+	s.fails(s.normal("testing-torn", "-test.run=^TestCorpus$/script/passes"), "The child process that runs the package's cases ended before its run did: it ended, exit status 2.")
 
 	// The parent's test log, which go test caches its result by, holds
 	// what the child read: the update variable, and the corpus's files.

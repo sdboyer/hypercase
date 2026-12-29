@@ -1008,3 +1008,19 @@ $ go test  # testing-after
     The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.
 --- PASS: TestCorpus
 PASS
+$ go test -run=^TestCorpus$/script/passes  # testing-torn
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/passes
+    === RUN   TestCorpus/hypercase/script/passes/after
+    === RUN   TestCorpus/testing/script/passes/tested
+    === RUN   TestCorpus/testing/script/passes/tested/f
+    === RUN   TestCorpus/hypercase/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real/f
+    === RUN   TestCorpus/hypercase/script/passes/tested
+    The child process that runs the package's cases ended before its run did: it ended, exit status 2. Its output is above. Code that exits, as os.Exit does, or crashes, or panics in a goroutine or a subtest it starts, ends the child.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]

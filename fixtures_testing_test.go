@@ -147,6 +147,10 @@ var testingRegistrations = map[string]func(){
 	// testing, where the child's test fails once its cases have run,
 	// as a TestMain's check could fail it.
 	"testing-after": registerTesting,
+	// testing, where the child leaves its verdict file empty once its
+	// cases have run, then exits, as a crash while it wrote the verdict
+	// would leave it.
+	"testing-torn": registerTesting,
 	// testing, with ConcurrentInputs too, so the child runs a corpus's
 	// archives at once.
 	"testing-concurrent": func() {
@@ -165,5 +169,20 @@ var testingRegistrations = map[string]func(){
 func failAfterCases(t *testing.T) {
 	if os.Getenv(verdictEnv) != "" {
 		t.Cleanup(func() { t.Error("a check after the cases failed") })
+	}
+}
+
+// tearVerdict empties the child's verdict file once its cases have run,
+// then exits with a crash's status, through a cleanup the child's test
+// registers before them: what a crash while the child wrote its verdict
+// would leave.
+func tearVerdict(t *testing.T) {
+	if path := os.Getenv(verdictEnv); path != "" {
+		t.Cleanup(func() {
+			if err := os.WriteFile(path, nil, 0o666); err != nil {
+				t.Error(err)
+			}
+			os.Exit(2)
+		})
 	}
 }
