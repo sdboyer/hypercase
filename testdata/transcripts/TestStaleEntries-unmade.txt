@@ -141,7 +141,7 @@ $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         out/list/old.txt is an output the run no longer produces.
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     what ran, in order:
         parse ran on prices
         resolve ran on prices

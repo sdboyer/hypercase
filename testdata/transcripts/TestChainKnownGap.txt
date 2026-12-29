@@ -529,7 +529,7 @@ $ go test  # chain
         + inputs/x "a tree named inputs\n"
           names/error.txt "not an error\n"
           names/outcome "not an outcome\n"
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.

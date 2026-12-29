@@ -1200,7 +1200,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.passes(s.update("perturbations"))
 	s.passes(s.run("b", "tr-b", true))
 	settled := s.merged(twice)
-	const restaged = "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing."
+	const restaged = "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing."
 
 	s.edit(twice, "add a fatal instruction to upper's input by hand", insert("perturbation/upper/go/in/do/fatal", "stop\n", "perturbation/upper/go/in/do/out/"))
 	s.fails(s.run("b", "tr-b", false), "copy failed:\n  stop\n"+restaged,

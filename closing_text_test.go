@@ -126,7 +126,7 @@ func TestBrokenClaims(t *testing.T) {
 	t.Parallel()
 	st := textStaging("FIXTURE_UPDATE_GOLDEN")
 	got := st.does(claims{Does: fateBroken + " l2", Reruns: "l2", Unwritten: "l2"})
-	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter l2, on echo's path."
+	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter l2, on echo's path."
 	if got != want {
 		t.Errorf("a broken fate's sentence is\n%q\nwant\n%q", got, want)
 	}

@@ -530,7 +530,7 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.merged(twice)
 	s.edit(twice, "upper's committed inputs hold a resolve/error upper doesn't make", insert("perturbation/upper/go/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/go/out/"))
-	why := "it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds"
+	why := "it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs"
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
@@ -559,7 +559,7 @@ func TestOrphanStalePerturbationVariant(t *testing.T) {
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
-		"perturbation/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
+		"perturbation/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "delete the file by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.sameMerged(twice, clean)
@@ -609,7 +609,7 @@ func TestSkippedStalePerturbationVariant(t *testing.T) {
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.merged(twice)
 	s.edit(twice, "upper's committed inputs hold an evaluate/probe upper doesn't make", insert("perturbation/upper/go/in/evaluate/probe", "a stale reason\n", "perturbation/upper/go/out/"))
-	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds."
+	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs."
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/evaluate/probe is no longer made",
