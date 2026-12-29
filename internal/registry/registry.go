@@ -256,8 +256,8 @@ type Path struct {
 }
 
 // A Check is a corpus check, a hypothesis or a cross-check the package
-// registers. Their findings share testdata/checks/, so their names are one
-// name space.
+// registers. Their findings share checks/ in the package's harness
+// directory, so their names are one name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
