@@ -242,18 +242,12 @@ func (r *runner) refuseLinks(t *testing.T) bool {
 			break
 		}
 	}
-	// The walk of the harness directory reads it through harnessFS, which
-	// keeps what it reads for the stale step and the cases' inputs.
 	if dir != "" {
-		err := fs.WalkDir(r.harnessFS, r.harness, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type()&fs.ModeSymlink != 0 {
-				links = append(links, filepath.Join(r.top, filepath.FromSlash(p)))
-			}
-			return err
-		})
+		found, err := walk.Links(dir)
 		if err != nil {
 			return refused(dir, err)
 		}
+		links = append(links, found...)
 	}
 	if len(links) > 0 {
 		slices.Sort(links)
@@ -579,7 +573,7 @@ func (r *runner) findRepo(t *testing.T) bool {
 	}
 	r.top = top
 	r.harness = registry.DirOf(lang.Go, r.pkgAt)
-	r.harnessFS = newHarnessFS(os.DirFS(top))
+	r.harnessFS = newHarnessFS(os.DirFS(top), r.harness)
 	ctop, crel, err := introot.RepoOnDisk(r.corpusRoot)
 	if err != nil && !errors.As(err, new(*introot.NoRepoError)) {
 		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
@@ -1362,7 +1356,7 @@ func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	}
 	dir := filepath.Join(r.top, filepath.FromSlash(r.harness), pc.corpus, pc.name)
 	slices.Sort(remove)
-	defer r.harnessFS.drop(r.harness)
+	defer r.harnessFS.forget()
 	if err := subtree.Write(dir, set, remove); err != nil {
 		t.Errorf("writing the files of %s: %v", rel, err)
 	}
