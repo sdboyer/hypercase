@@ -290,17 +290,17 @@ fn test_inputs_faults_suite() {
             (
                 "range",
                 "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-                "The Inputs of echo's output values.txt gave out/echo/rust/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "failing",
                 "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-                "The Inputs of echo's output values.txt failed on out/echo/rust/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "panicking",
                 "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-                "The Inputs of echo's output ?.txt panicked on out/echo/rust/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "finder",
@@ -310,7 +310,7 @@ fn test_inputs_faults_suite() {
             (
                 "pointing",
                 "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-                "The project's Positions, on echo's error, gave out/echo/rust/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
+                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
             ),
         ];
         let mut want = Vec::new();
@@ -393,7 +393,7 @@ fn test_inputs_faults_product() {
             ),
         );
         let before = s.read(prices);
-        let want = "The Inputs of import's product file quote/* gave via/import/rust/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
+        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
         let r = s.update("chain", &[]);
         s.fails(&r, &[want]);
         s.same(prices, &before);
@@ -427,7 +427,7 @@ fn test_known_gap_inputs() {
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/rust/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -444,7 +444,7 @@ fn test_known_gap_inputs() {
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/rust/outcome or out/echo/rust/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -461,7 +461,7 @@ fn test_known_gap_inputs() {
         );
         let edited = s.read(r#loop);
         let want = format!(
-            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/rust/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
         );
         let r = s.normal("judged", &[]);
         s.fails(&r, &[&want]);
@@ -503,10 +503,10 @@ fn test_inputs_two_packages() {
             drop_sections("out/shout/rust/inputs")(a);
         });
         let r = s.normal("pkg-a", &[]);
-        s.fails(&r, &["out/echo/rust/inputs has no golden."]);
+        s.fails(&r, &["out/echo/inputs has no golden."]);
         s.lacks(&r, &["out/shout/rust/inputs"]);
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(&r, &["out/shout/rust/inputs has no golden."]);
+        s.fails(&r, &["out/shout/inputs has no golden."]);
         s.lacks(&r, &["out/echo/rust/inputs"]);
         let r = s.update("pkg-a", &[]);
         s.passes(&r);
@@ -615,7 +615,7 @@ fn test_inputs_positions_of_another_package() {
         let r = s.run("b", "chain-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
         );
         s.has_sections(
             prices,
@@ -968,9 +968,9 @@ fn read_observed(path: &Path) -> Vec<Observed> {
         .collect()
 }
 
-/// A test's output under inputs/ is one no archive can hold beside the
-/// case's inputs file, as one under outcome/ is beside its outcome
-/// (TestOutcomeClash).
+/// A test's output under inputs/ is one no harness directory can keep
+/// beside the case's inputs file, as one under outcome/ is beside its
+/// outcome (TestOutcomeClash).
 #[test]
 fn test_inputs_clash() {
     run("TestInputsClash", || {
@@ -984,7 +984,7 @@ fn test_inputs_clash() {
         let r = s.update("nested", &[]);
         s.fails(
             &r,
-            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/rust/inputs can't be held in an archive: the section is also the directory of out/echo/rust/inputs/x.\n    Fix the code. An update writes nothing for this case."],
+            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case."],
         );
         s.has_sections(clash, &[], &["out/"]);
         s.done();
