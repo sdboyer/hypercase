@@ -455,7 +455,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "0bfac0d292627fcfeb94e994fc1c0d7216541e14636e53f2a98bcaa779f0381c"
+const keysSum = "394ee01a18cbe599c1f0ed7eb98a20f548f4f7372e777b233befa64974731342"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum

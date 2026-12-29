@@ -73,6 +73,12 @@ type Registry struct {
 	// one, is stale, as [ReadSet] reads it. Adding a test file changes no
 	// pattern.
 	TestFiles []string `json:"testFiles"`
+	// Target is the name of the test target whose run wrote the registry,
+	// for a Rust package: a crate has one test target that calls
+	// hypercase::main, and the run of another target fails on the
+	// package's harness directory. A Go package has one test binary, so
+	// Go writes none.
+	Target string `json:"target,omitempty"`
 	// Update is the update that writes the registry.
 	Update Update `json:"update"`
 	// RootPackage records that the package runs the root-package check

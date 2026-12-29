@@ -75,6 +75,7 @@ suites[].paths
 suites[].paths[].converters
 suites[].paths[].corpus
 suites[].probe
+target
 testFiles
 types
 types[].description
