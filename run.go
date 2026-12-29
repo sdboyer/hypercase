@@ -1007,7 +1007,7 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	}
 	if out == nil || out.t == nil {
 		c.byPanic[test] = false
-		want, ok := c.a.Section(c.base.out(test, failureFile))
+		want, ok := c.a.Section(c.base.outName(test, failureFile))
 		return g, ok && casemarks.CommitsFailure(c.a, c.id, testID(test), want)
 	}
 	want, ok := c.base.failure(test)
