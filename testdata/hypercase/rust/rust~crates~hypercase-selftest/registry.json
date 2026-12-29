@@ -6,6 +6,7 @@
     "tests/[^.]*/main.rs",
     "tests/corpus/main.rs"
   ],
+  "target": "corpus",
   "update": {
     "dir": ".",
     "command": "HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace"
