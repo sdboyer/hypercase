@@ -5094,8 +5094,8 @@ func TestVariantFoldCounts(t *testing.T) {
 // the base has in one language, and both revisions in another, has one
 // row, whose header shades the language only the base has, and whose
 // entries show the head's case in the one language and the base's change
-// in the other. The input's fold of its variants with no change counts
-// rows of variants: here the base's. Here the head takes Rust's looped
+// in the other. The input's fold of its rows of variants with no change
+// counts their variants: here the base. Here the head takes Rust's looped
 // out.
 func TestPerturbationRowSince(t *testing.T) {
 	t.Parallel()
