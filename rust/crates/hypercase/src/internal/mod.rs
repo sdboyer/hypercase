@@ -26,6 +26,7 @@ pub mod revmap;
 pub mod root;
 pub mod shell;
 pub mod subtree;
+pub mod tempwrite;
 #[cfg(test)]
 pub(crate) mod testutil;
 pub mod txtar;

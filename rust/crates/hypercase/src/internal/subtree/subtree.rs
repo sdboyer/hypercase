@@ -11,8 +11,8 @@ use crate::archive::{
     self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Section, TestId, VIA, is_temp,
     parse_harness_path, parse_member,
 };
-use crate::internal::osfs;
 use crate::internal::registry::{self, Declared, Reg};
+use crate::internal::{osfs, tempwrite};
 
 /// The directory of a harness directory's findings, one file for each
 /// corpus check, named `<check>.txt`. Go: ChecksDir.
@@ -250,7 +250,7 @@ pub fn read_declared(
 /// disk, the files of `set`, by their paths below it, each whose bytes
 /// differ from the file there, and removes each file of `remove` that is
 /// there. A file it writes goes through a temp file beside it, renamed
-/// over it, as [`archive::write_file`] writes one. It then removes each
+/// over it, unsynced, as [`tempwrite::unsynced`] writes one. It then removes each
 /// directory it emptied, up to `dir` itself, and none above. Go: Write.
 pub fn write(
     dir: &str,
@@ -263,7 +263,7 @@ pub fn write(
             continue;
         }
         osfs::mkdir_all(&jenny::fs::dir(&name), FileMode(0o755))?;
-        archive::write_file(&name, data)?;
+        tempwrite::unsynced(&name, data)?;
     }
     let mut emptied = BTreeSet::new();
     for p in remove {

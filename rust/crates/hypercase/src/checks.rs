@@ -19,7 +19,7 @@ use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered, UncoveredInput};
 use crate::internal::cases as casemarks;
 use crate::internal::root as introot;
-use crate::internal::{diff, osfs, registry, subtree, walk};
+use crate::internal::{diff, osfs, registry, subtree, tempwrite, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
@@ -523,7 +523,7 @@ impl Runner {
                 t.error(format_args!("writing {}: {}", self.rel(&golden), err));
                 return;
             }
-            if let Err(err) = archive::write_file(&golden, &data) {
+            if let Err(err) = tempwrite::unsynced(&golden, &data) {
                 t.error(format_args!("writing {}: {}", self.rel(&golden), err));
             }
             return;

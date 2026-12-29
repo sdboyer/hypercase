@@ -7,7 +7,7 @@ use crate::archive;
 use crate::decl::{Flaw, Output};
 use crate::harness::NodeRun;
 use crate::inputs::{Statement, stated};
-use crate::internal::{diff, osfs, registry};
+use crate::internal::{diff, osfs, registry, tempwrite};
 use crate::perturbations::trim_newline;
 use crate::run::Runner;
 use crate::suite::Ty;
@@ -257,7 +257,7 @@ impl Runner {
                 t.error(format_args!("writing {}: {}", self.rel(&p), err));
                 return;
             }
-            if let Err(err) = archive::write_file(&p, &want) {
+            if let Err(err) = tempwrite::unsynced(&p, &want) {
                 t.error(format_args!("writing {}: {}", self.rel(&p), err));
             }
             return;
