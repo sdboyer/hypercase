@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
@@ -690,7 +691,19 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		}
 		hand.Sections = append(hand.Sections, sec)
 	}
+	// An update writes an archive's files in a harness directory as many
+	// files, under the corpus root's lock, so a read of the working tree
+	// takes it shared, to read them as one update left them.
+	release := func() {}
+	if s.loc.lock != "" {
+		r, err := rootlock.Shared(s.loc.lock)
+		if err != nil {
+			return fmt.Errorf("taking the lock %s to read the files of %s: %w", s.loc.lock, p, err)
+		}
+		release = r
+	}
 	a, unread, err := subtree.ReadDeclared(tree, s.declared, corpus, name, hand)
+	release()
 	if err != nil {
 		return err
 	}

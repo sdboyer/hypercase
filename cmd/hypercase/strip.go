@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/shell"
 	"github.com/sdboyer/hypercase/internal/strip"
 	"github.com/sdboyer/hypercase/internal/subtree"
@@ -136,11 +137,12 @@ type leftArchive struct {
 // stripRoot strips the corpus root given, relative to dir, or else the one
 // found from dir, and returns the exit code.
 //
-// It takes no lock. It removes only files of harness directories, and no
-// update takes a lock around its writes there, so a lock of strip's would
-// order it before or after no update. The corpus root's lock orders the
-// writes of archives, which snapshot.Create and snapshot.RewriteInputs
-// make, and strip makes none.
+// It takes the corpus root's lock, as an update does around its writes of
+// harness directories: shared around each archive's read of them, as it
+// decides what to remove, so it reads an archive's files as one update
+// left them, and exclusively around its removals, so a run that reads an
+// archive's files reads them before strip removes any or after it removed
+// them all. It never takes the lock while it has it.
 func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer) int {
 	fail := func(format string, args ...any) int {
 		fmt.Fprintf(stderr, "hypercase strip: "+format+"\n", args...)
@@ -319,8 +321,15 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 	var left []leftArchive
 	matched := len(remove) > 0
+	lock := root.LockIn(corpusRoot)
 	for _, k := range slices.SortedFunc(maps.Keys(archives), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
 		corpus, name := k[0], k[1]
+		// The archive's files are read under the lock, shared, released
+		// on each way out of the read.
+		release, err := rootlock.Shared(lock)
+		if err != nil {
+			return fail("taking the lock %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(lock), err, again)
+		}
 		var files []strip.File
 		var others []string // the files the layout has no place for, and temp files
 		for _, g := range archives[k] {
@@ -330,6 +339,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			hd := registry.DirOf(g.Lang, g.Dir)
 			f, err := subtree.Read(os.DirFS(top), hd, g.Lang, corpus, name)
 			if err != nil {
+				release()
 				return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd+"/"+subtree.ArchiveDir(corpus, name))), err, again)
 			}
 			ad := hd + "/" + subtree.ArchiveDir(corpus, name) + "/"
@@ -347,6 +357,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			}
 		}
 		if len(files)+len(others) == 0 {
+			release()
 			continue
 		}
 		matched = true
@@ -371,10 +382,12 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 				}
 			}
 			if why != "" {
+				release()
 				left = append(left, leftArchive{ap, why})
 				continue
 			}
 		}
+		release()
 		for i := range files {
 			files[i].Read = read[files[i].Path]
 		}
@@ -415,7 +428,12 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 
 	// The removal, and each directory it empties, below each harness
 	// directory: with no flag, each directory below one that is empty
-	// once the removal is done.
+	// once the removal is done. It goes under the lock, exclusive, to the
+	// last registry strip removes.
+	release, err := rootlock.Exclusive(lock)
+	if err != nil {
+		return fail("taking the lock %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(lock), err, again)
+	}
 	removed := map[string]int{}             // by harness directory: how many files went
 	emptied := map[string]map[string]bool{} // by harness directory: the directories below it to remove where empty
 	for _, g := range d.Regs {
@@ -497,6 +515,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			}
 		}
 	}
+
+	release()
 
 	slices.SortStableFunc(lines, func(a, b stripped) int { return strings.Compare(a.path, b.path) })
 	code := 0

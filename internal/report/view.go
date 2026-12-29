@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -18,8 +20,21 @@ import (
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
+
+// workingLock returns the lock of the corpus root root in the working tree
+// whose top is top, on disk, or "" where the corpus root has no testdata/
+// directory, whose lock file is in it: there, no update writes, and the
+// view takes no lock.
+func workingLock(top string, root introot.RepoDir) string {
+	dir := filepath.Join(top, filepath.FromSlash(root.Dir()))
+	if fi, err := os.Lstat(introot.TestdataIn(dir)); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return introot.LockIn(dir)
+}
 
 // WorkingTree is the name a view gives the working tree, its revision when
 // it is given none.
@@ -87,12 +102,12 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	}
 	rev := Rev{Name: WorkingTree}
 	var tree fs.FS
+	var workTop string // the working tree's top on disk, where the view shows it
 	if opts.Rev == "" {
-		top, err := repo.Top()
-		if err != nil {
+		if workTop, err = repo.Top(); err != nil {
 			return nil, err
 		}
-		tree = gitfs.WorkTree(top)
+		tree = gitfs.WorkTree(workTop)
 	} else if rev, tree, err = commitOf(opts.Rev); err != nil {
 		return nil, err
 	}
@@ -107,6 +122,9 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	var unread *unreadSet
 	for i := range revs {
 		locs[i] = locate(root)
+		if i == head && opts.Rev == "" {
+			locs[i].lock = workingLock(workTop, root)
+		}
 		if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
 			continue
 		} else if err != nil {
