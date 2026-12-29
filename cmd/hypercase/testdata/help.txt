@@ -1,4 +1,4 @@
-Report and view what changed in a corpus root, find its gaps and inputs, and strip its update-written sections
+Report and view what changed in a corpus root, find its gaps and inputs, and remove what its updates wrote
 
 Usage:
   hypercase [command]
@@ -7,7 +7,7 @@ Available Commands:
   find        List the gaps and inputs of a corpus root that match codes, issues, tests or words
   help        Help about any command
   report      Report what changed in a corpus root from one git revision to another
-  strip       Remove update-written sections from a corpus root's archives
+  strip       Remove the files updates wrote for a corpus root
   view        Write a page of what changed in a corpus root, or of one revision of it
 
 Flags:
