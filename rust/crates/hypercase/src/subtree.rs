@@ -42,6 +42,7 @@ pub(crate) struct HarnessFs {
 #[derive(Default)]
 struct Kept {
     stats: HashMap<String, Result<FileInfo, jenny::Error>>,
+    lstats: HashMap<String, Result<FileInfo, jenny::Error>>,
     dirs: HashMap<String, Result<Vec<DirEntry>, jenny::Error>>,
     files: HashMap<String, Result<Vec<u8>, jenny::Error>>,
 }
@@ -85,6 +86,7 @@ impl HarnessFs {
     pub(crate) fn forget(&self) {
         let mut k = self.kept.lock().expect("what a harness tree kept");
         k.stats.clear();
+        k.lstats.clear();
         k.dirs.clear();
         k.files.clear();
     }
@@ -101,6 +103,16 @@ impl Fs for HarnessFs {
 
     fn stat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
         self.kept(path, |k| &mut k.stats, || self.fsys.stat(path))
+    }
+
+    // lstat and read_link go to the tree underneath, so a reader finds a
+    // link where stat would follow it, as the trait's defaults would.
+    fn lstat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
+        self.kept(path, |k| &mut k.lstats, || self.fsys.lstat(path))
+    }
+
+    fn read_link(&self, path: &str) -> Result<String, jenny::Error> {
+        self.fsys.read_link(path)
     }
 }
 

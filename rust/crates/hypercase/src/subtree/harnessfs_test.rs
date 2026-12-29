@@ -43,6 +43,16 @@ impl Fs for CountingFs {
         self.count(format!("stat {path}"));
         self.fsys.lock().unwrap().stat(path)
     }
+
+    fn lstat(&self, path: &str) -> Result<FileInfo, jenny::Error> {
+        self.count(format!("lstat {path}"));
+        self.fsys.lock().unwrap().lstat(path)
+    }
+
+    fn read_link(&self, path: &str) -> Result<String, jenny::Error> {
+        self.count(format!("readlink {path}"));
+        self.fsys.lock().unwrap().read_link(path)
+    }
 }
 
 /// The tree of two harness directories, h and h2, each with one file for
@@ -92,7 +102,11 @@ fn test_harness_fs() {
         .unwrap()
         .iter()
         .filter_map(|(name, n)| {
-            let want = if name.contains("h2/") { 3 } else { 1 };
+            let want = if format!("{name}/").contains(" h2/") {
+                3
+            } else {
+                1
+            };
             (*n != want).then(|| format!("{n} reads of {name}, not {want}"))
         })
         .collect();
@@ -102,9 +116,9 @@ fn test_harness_fs() {
         "after three reads of each archive, the tree had {wrong:?}"
     );
     assert_eq!(
-        counting.count_of("stat h/sheet/gone"),
+        counting.count_of("lstat h/sheet/gone"),
         1,
-        "the archive with no directory had other than one stat"
+        "the archive with no directory had other than one lstat"
     );
     assert_eq!(
         counting.count_of("readfile h2/sheet/prices/out/parse/outcome"),
