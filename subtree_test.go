@@ -585,8 +585,11 @@ func TestDiffSeparatesInputs(t *testing.T) {
 
 // TestNoSharedFiles: no two updates write one file. Each of the fixture
 // strip's packages, running its inputs at once, changes only files under
-// its own harness directory, and none the other does; the two run at once
-// leave both packages' files, as each alone does.
+// its own harness directory, and none the other does; the two run at once,
+// and then again until a pass changes nothing, leave the files each alone
+// leaves. The passes after the first are there because b's check reads
+// a's files: run at once with a, it can find them as they were before a's
+// update wrote them.
 func TestNoSharedFiles(t *testing.T) {
 	t.Parallel()
 	a, b := childRun{".", "strip-a-concurrent", true}, childRun{"b", "strip-b-concurrent", true}
@@ -608,6 +611,17 @@ func TestNoSharedFiles(t *testing.T) {
 			t.Errorf("both packages' updates wrote %s", p)
 		}
 	}
+	for pass := 1; ; pass++ {
+		before := alone.snapshot()
+		alone.quiet(a)
+		alone.quiet(b)
+		if maps.EqualFunc(before, alone.snapshot(), bytes.Equal) {
+			break
+		}
+		if pass == 5 {
+			t.Fatalf("the updates one after the other still change files after %d passes", pass)
+		}
+	}
 	want := alone.snapshot()
 
 	s := newSandbox(t, "strip")
@@ -618,6 +632,7 @@ func TestNoSharedFiles(t *testing.T) {
 		}
 	}
 	s.note("the two packages' updates, run at once")
+	s.settleQuiet(a, b)
 	got := s.snapshot()
 	for _, p := range slices.Sorted(maps.Keys(want)) {
 		if !bytes.Equal(got[p], want[p]) {
