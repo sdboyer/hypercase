@@ -44,8 +44,12 @@ type Files struct {
 	// order.
 	Sections []archive.Section
 	// Unknown are the paths, below the archive's directory, of the files
-	// the layout has no place for, sorted.
+	// the layout has no place for, sorted, those of Unportable among them.
 	Unknown []string
+	// Unportable says why a checkout can't keep each file of Unknown whose
+	// path, below the archive's directory, archive.Unportable refuses, by
+	// that path: no update writes such a file, since an update refuses to.
+	Unportable map[string]string
 	// Temps are the paths, below the archive's directory, of the temp files
 	// writes left, as archive.IsTemp tells them, sorted.
 	Temps []string
@@ -66,8 +70,10 @@ func (e *LinkError) Error() string {
 // corpus: those under <corpus>/<archive>/. An archive's directory that
 // isn't there has no files. A symbolic link anywhere under it, or in place
 // of it, of the corpus's directory or of the harness directory, is a
-// *LinkError, and a declined file that isn't UTF-8, which a reason is not,
-// is unknown.
+// *LinkError. A declined file that isn't UTF-8, which a reason is not, is
+// unknown, and so is a file whose path below the archive's directory a
+// checkout can't keep, as archive.Unportable judges it, which no update
+// wrote, since an update refuses to.
 func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 	top := path.Join(dir, ArchiveDir(corpus, name))
 	f := &Files{}
@@ -116,9 +122,49 @@ func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 	if err != nil {
 		return nil, err
 	}
+	f.leaveUnportable()
 	slices.Sort(f.Unknown)
 	slices.Sort(f.Temps)
 	return f, nil
+}
+
+// leaveUnportable moves each section whose file's path, below the archive's
+// directory, archive.Unportable refuses, to Unknown, and records why in
+// Unportable: first those it refuses alone, then each that differs only in
+// case from one before it, by path, or whose directory does.
+func (f *Files) leaveUnportable() {
+	why := map[string]string{}
+	var rest []string
+	for _, s := range f.Sections {
+		m, _ := archive.ParseMember(s.Name)
+		p := m.HarnessPath()
+		if ps := archive.Unportable([]string{p}); len(ps) > 0 {
+			why[p] = ps[0].Msg
+			continue
+		}
+		rest = append(rest, p)
+	}
+	// A path that differs only in case from another's, or whose directory
+	// does, is the problem's section, or below it.
+	for _, pr := range archive.Unportable(rest) {
+		for _, p := range rest {
+			if p == pr.Section || strings.HasPrefix(p, pr.Section+"/") {
+				why[p] = pr.Msg
+			}
+		}
+	}
+	if len(why) == 0 {
+		return
+	}
+	f.Unportable = why
+	f.Sections = slices.DeleteFunc(f.Sections, func(s archive.Section) bool {
+		m, _ := archive.ParseMember(s.Name)
+		if _, ok := why[m.HarnessPath()]; ok {
+			f.Unknown = append(f.Unknown, m.HarnessPath())
+			return true
+		}
+		return false
+	})
 }
 
 // A DuplicateError is a member two harness directories that a reader

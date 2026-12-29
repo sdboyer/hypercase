@@ -81,6 +81,71 @@ fn test_read() {
     }
 }
 
+/// A file whose path, below the archive's directory, a checkout can't keep
+/// is unknown, and read records why: one archive::unportable refuses alone,
+/// and one that differs only in case from one before it, by path, or whose
+/// directory does. Go: TestReadUnportable.
+#[test]
+fn test_read_unportable() {
+    const DIR: &str = "testdata/hypercase/rust/~";
+    let files: [(&str, &[u8]); 8] = [
+        ("/sheet/twice/out/evaluate/table.txt", b"A1 6\n"),
+        ("/sheet/twice/out/evaluate/con.txt", b"x\n"),
+        ("/sheet/twice/out/evaluate/.git/x", b"x\n"),
+        ("/sheet/twice/out/evaluate/Values.txt", b"x\n"),
+        ("/sheet/twice/out/evaluate/values.txt", b"x\n"),
+        ("/sheet/twice/via/parse/Sheet/A1", b"6\n"),
+        ("/sheet/twice/via/parse/sheet/A1", b"6\n"),
+        ("/sheet/twice/via/parse/sheet/B1", b"7\n"),
+    ];
+    let fsys: MapFs = files
+        .iter()
+        .map(|(p, data)| (format!("{DIR}{p}"), data.to_vec()))
+        .collect();
+    let f = read(&fsys, DIR, "rust", "sheet", "twice").unwrap_or_else(|err| panic!("{err}"));
+    let names: Vec<&str> = f.sections.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "out/evaluate/rust/Values.txt",
+            "out/evaluate/rust/table.txt",
+            "via/parse/rust/Sheet/A1",
+        ],
+        "sections"
+    );
+    assert_eq!(
+        f.unknown,
+        [
+            "out/evaluate/.git/x",
+            "out/evaluate/con.txt",
+            "out/evaluate/values.txt",
+            "via/parse/sheet/A1",
+            "via/parse/sheet/B1",
+        ],
+        "unknown"
+    );
+    let case = |other: &str| {
+        format!("it differs from {other} only in case, and a disk that ignores case keeps the two as one")
+    };
+    let want: BTreeMap<String, String> = [
+        (
+            "out/evaluate/.git/x",
+            r#"git commits no file whose path has an element named ".git""#.to_string(),
+        ),
+        (
+            "out/evaluate/con.txt",
+            "a Go module can't have a file of that name: Windows reserves the name con".to_string(),
+        ),
+        ("out/evaluate/values.txt", case("out/evaluate/Values.txt")),
+        ("via/parse/sheet/A1", case("via/parse/Sheet")),
+        ("via/parse/sheet/B1", case("via/parse/Sheet")),
+    ]
+    .into_iter()
+    .map(|(p, why)| (p.to_string(), why))
+    .collect();
+    assert_eq!(f.unportable, want, "unportable");
+}
+
 /// A symbolic link under an archive's directory fails the read, naming it.
 /// Go: TestReadLink, on disk, as a MapFs has no symbolic link.
 #[test]

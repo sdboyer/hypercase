@@ -609,6 +609,46 @@ fn test_stale_refused_names() {
     });
 }
 
+/// A file of the root package's harness directory, in import's product,
+/// whose name a checkout can't keep, which no update writes, fails the root
+/// package's runs, normal and update, on a problem that names it and says
+/// to delete it. No run reads it: not the root package's, and not b's,
+/// which reads import's product from the root package's harness directory.
+/// hypercase strip removes it. Go: TestUnportableHarnessFile.
+#[test]
+fn test_unportable_harness_file() {
+    run("TestUnportableHarnessFile", || {
+        let mut s = sandbox("TestUnportableHarnessFile", "strip");
+        s.settle(&STRIP_MODULE);
+        let p = format!("{}export/prices/via/import/quote/con.txt", rust_harness("."));
+        s.write(
+            &p,
+            b"3\n",
+            "a file in import's product whose name Windows reserves",
+        );
+        let says = format!("{p} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: a Go module can't have a file of that name: Windows reserves the name con.\nDelete it, or run hypercase strip, which removes it.");
+        let r = s.normal("strip-a", &[]);
+        s.fails(&r, &[&says]);
+        s.lacks(&r, &["con.txt is a file of import's committed product"]);
+        let r = s.run("b", "strip-b", false, &[]);
+        s.passes(&r);
+        let r = s.update("strip-a", &[]);
+        s.fails(&r, &[&says]);
+        if !s.exists(&p) {
+            s.error(format!("the update removed {p}"));
+        }
+        let r = s.strip(&[]);
+        s.passes(&r);
+        if s.exists(&p) {
+            s.error(format!("hypercase strip left {p}"));
+        }
+        for r in s.settle(&STRIP_MODULE) {
+            s.passes(&r);
+        }
+        s.done();
+    });
+}
+
 /// An archive whose name breaks the naming rule, Bad.txtar, fails the run
 /// before any case runs, and hypercase strip refuses it in the same words,
 /// and removes nothing. Renamed, it is an archive, whose cases the update

@@ -3049,6 +3049,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: {}. Delete it, or run hypercase strip, which removes it.",
+                "a file of the package's harness directory whose name a checkout can't keep, before any case runs",
+            ),
+            (
+                "error",
                 "{} is left by an update, and no update of the package writes it any longer: {}. Run {} to delete it.",
                 "a stale entry of the package's harness directory, in a normal run, before any case runs",
             ),

@@ -357,8 +357,9 @@ type staleEntry struct{ path, why string }
 // test, file converter or perturbation the package no longer registers or
 // owns, and a corpus check it no longer registers. An update deletes each
 // such stale entry, and a normal run fails on each, naming the update.
-// Both fail on a file the layout has no place for, which only a person
-// deletes, as hypercase strip does, and on a temp file a write left.
+// Both fail on a file the layout has no place for, or whose name a
+// checkout can't keep, which only a person deletes, as hypercase strip
+// does, and on a temp file a write left.
 //
 // It runs before any case does, so no write of the update is in flight in
 // the harness directory while it deletes.
@@ -377,7 +378,7 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	for p := range read {
 		corpora[p.root.dir] = p
 	}
-	var stale []staleEntry
+	var stale, unportable []staleEntry
 	var unknown, temps []string
 	for _, e := range entries {
 		name := e.Name()
@@ -398,12 +399,12 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		case corpora[name] == nil:
 			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name))})
 		default:
-			s, u, tp, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
+			s, u, tp, up, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
 			if err != nil {
 				t.Errorf("reading %s: %v", r.inTop(path.Join(r.harness, name)), err)
 				return
 			}
-			stale, unknown, temps = append(stale, s...), append(unknown, u...), append(temps, tp...)
+			stale, unknown, temps, unportable = append(stale, s...), append(unknown, u...), append(temps, tp...), append(unportable, up...)
 		}
 	}
 	shown := func(p string) string {
@@ -418,6 +419,9 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	}
 	for _, p := range unknown {
 		t.Errorf("%s is a file a harness directory has no place for: %s.\nDelete it, or run hypercase strip, which removes it.", shown(p), noPlace)
+	}
+	for _, e := range unportable {
+		t.Errorf("%s is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: %s.\nDelete it, or run hypercase strip, which removes it.", shown(e.path), e.why)
 	}
 	if !r.update {
 		for _, e := range stale {
@@ -460,14 +464,15 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the files of each archive's cases under <corpus>/<archive>/"
 
 // staleArchives finds the stale entries, the files the layout has no place
-// for and the temp files under the directory of one corpus, that of the
-// plan p, in the harness directory dir, on disk, as staleFiles says, where
-// read are the corpus's archives.
-func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, temps []string, err error) {
+// for, the temp files, and the files whose names a checkout can't keep,
+// each with why, under the directory of one corpus, that of the plan p, in
+// the harness directory dir, on disk, as staleFiles says, where read are
+// the corpus's archives.
+func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, temps []string, unportable []staleEntry, err error) {
 	corpus := p.root.dir
 	entries, err := os.ReadDir(filepath.Join(dir, corpus))
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	listed := map[string]readArchive{}
 	for _, ra := range read {
@@ -493,9 +498,13 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 		}
 		f, err := subtree.Read(r.harnessFS, r.harness, lang.Go, corpus, name)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		for _, u := range f.Unknown {
+			if why, ok := f.Unportable[u]; ok {
+				unportable = append(unportable, staleEntry{rel + "/" + u, why})
+				continue
+			}
 			unknown = append(unknown, rel+"/"+u)
 		}
 		for _, tp := range f.Temps {
@@ -513,7 +522,7 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 			stale = append(stale, staleEntry{rel + "/" + entry, why})
 		}
 	}
-	return stale, unknown, temps, nil
+	return stale, unknown, temps, unportable, nil
 }
 
 // staleFindings finds the stale entries, the files the layout has no

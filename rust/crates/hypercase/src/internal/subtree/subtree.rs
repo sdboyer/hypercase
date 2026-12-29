@@ -32,8 +32,12 @@ pub struct Files {
     /// member, by [`parse_harness_path`], in their paths' order.
     pub sections: Vec<Section>,
     /// The paths, below the archive's directory, of the files the layout
-    /// has no place for, sorted.
+    /// has no place for, sorted, those of `unportable` among them.
     pub unknown: Vec<String>,
+    /// Why a checkout can't keep each file of `unknown` whose path, below
+    /// the archive's directory, [`archive::unportable`] refuses, by that
+    /// path: no update writes such a file, since an update refuses to.
+    pub unportable: BTreeMap<String, String>,
     /// The paths, below the archive's directory, of the temp files writes
     /// left, as [`is_temp`] tells them, sorted.
     pub temps: Vec<String>,
@@ -71,8 +75,10 @@ impl From<LinkError> for jenny::Error {
 /// those under `<corpus>/<archive>/`. An archive's directory that isn't
 /// there has no files. A symbolic link anywhere under it, or in place of
 /// it, of the corpus's directory or of the harness directory, is a
-/// [`LinkError`], and a declined file that isn't UTF-8, which a reason is
-/// not, is unknown. Go: Read.
+/// [`LinkError`]. A declined file that isn't UTF-8, which a reason is not,
+/// is unknown, and so is a file whose path below the archive's directory a
+/// checkout can't keep, as [`archive::unportable`] judges it, which no
+/// update wrote, since an update refuses to. Go: Read.
 pub fn read(
     fsys: &dyn Fs,
     dir: &str,
@@ -128,9 +134,57 @@ pub fn read(
         });
         Ok(Step::Continue)
     })?;
+    f.leave_unportable();
     f.unknown.sort();
     f.temps.sort();
     Ok(f)
+}
+
+impl Files {
+    /// Moves each section whose file's path, below the archive's
+    /// directory, [`archive::unportable`] refuses, to `unknown`, and records
+    /// why in `unportable`: first those it refuses alone, then each that
+    /// differs only in case from one before it, by path, or whose directory
+    /// does. Go: Files.leaveUnportable.
+    fn leave_unportable(&mut self) {
+        let path_of = |s: &Section| {
+            parse_member(&s.name)
+                .map(|m| m.harness_path())
+                .unwrap_or_default()
+        };
+        let mut why = BTreeMap::new();
+        let mut rest = Vec::new();
+        for s in &self.sections {
+            let p = path_of(s);
+            if let Some(pr) = archive::unportable(std::slice::from_ref(&p)).into_iter().next() {
+                why.insert(p, pr.msg);
+                continue;
+            }
+            rest.push(p);
+        }
+        // A path that differs only in case from another's, or whose
+        // directory does, is the problem's section, or below it.
+        for pr in archive::unportable(&rest) {
+            for p in &rest {
+                if *p == pr.section || p.starts_with(&format!("{}/", pr.section)) {
+                    why.insert(p.clone(), pr.msg.clone());
+                }
+            }
+        }
+        if why.is_empty() {
+            return;
+        }
+        let unknown = &mut self.unknown;
+        self.sections.retain(|s| {
+            let p = path_of(s);
+            if why.contains_key(&p) {
+                unknown.push(p);
+                return false;
+            }
+            true
+        });
+        self.unportable = why;
+    }
 }
 
 /// A member two harness directories that a reader merges each have a file

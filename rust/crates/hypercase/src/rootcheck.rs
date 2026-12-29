@@ -367,7 +367,8 @@ impl Runner {
             }
         };
         // The archive's check passed, and each file merged is a member a
-        // harness directory's layout has a place for, of a test or
+        // harness directory's layout has a place for, whose path a checkout
+        // can keep, as subtree::read reads none other, of a test or
         // perturbation the archive's sections don't name, each read from the
         // one package that owns it, so the merge has no problem of form
         // either. Go compares the merge unchecked.

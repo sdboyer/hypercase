@@ -239,12 +239,14 @@ struct StaleEntry {
 
 /// What a walk of a harness directory finds, as
 /// [`Runner::stale_files`] says: the stale entries, the files the layout
-/// has no place for, and the temp files writes left.
+/// has no place for, the temp files writes left, and the files whose names
+/// a checkout can't keep, each with why.
 #[derive(Default)]
 struct Found {
     stale: Vec<StaleEntry>,
     unknown: Vec<String>,
     temps: Vec<String>,
+    unportable: Vec<StaleEntry>,
 }
 
 impl Found {
@@ -252,6 +254,7 @@ impl Found {
         self.stale.extend(f.stale);
         self.unknown.extend(f.unknown);
         self.temps.extend(f.temps);
+        self.unportable.extend(f.unportable);
     }
 }
 
@@ -470,8 +473,8 @@ impl Runner {
     /// registers or owns, and a corpus check it no longer registers. An
     /// update deletes each such stale entry, and a normal run fails on
     /// each, naming the update. Both fail on a file the layout has no place
-    /// for, which only a person deletes, as hypercase strip does, and on a
-    /// temp file a write left.
+    /// for, or whose name a checkout can't keep, which only a person
+    /// deletes, as hypercase strip does, and on a temp file a write left.
     ///
     /// It runs before any case does, so no write of the update is in flight
     /// in the harness directory while it deletes. Go: staleFiles.
@@ -556,6 +559,13 @@ impl Runner {
                 shown(p)
             ));
         }
+        for e in &found.unportable {
+            t.error(format_args!(
+                "{} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: {}.\nDelete it, or run hypercase strip, which removes it.",
+                shown(&e.path),
+                e.why
+            ));
+        }
         if !self.update {
             for e in &found.stale {
                 t.error(format_args!(
@@ -612,11 +622,11 @@ impl Runner {
         self.harness_fs().forget();
     }
 
-    /// Finds the stale entries, the files the layout has no place for and
-    /// the temp files under the directory of one corpus, that of the plan
-    /// `p`, in the harness directory `dir`, on disk, as
-    /// [`Runner::stale_files`] says, where `read` are the corpus's archives.
-    /// Go: staleArchives.
+    /// Finds the stale entries, the files the layout has no place for, the
+    /// temp files, and the files whose names a checkout can't keep, each
+    /// with why, under the directory of one corpus, that of the plan `p`, in
+    /// the harness directory `dir`, on disk, as [`Runner::stale_files`]
+    /// says, where `read` are the corpus's archives. Go: staleArchives.
     fn stale_archives(
         &self,
         dir: &str,
@@ -651,9 +661,15 @@ impl Runner {
                 continue;
             };
             let f = subtree::read(self.harness_fs(), &self.harness, LANG.rust, corpus, name)?;
-            found
-                .unknown
-                .extend(f.unknown.iter().map(|u| format!("{rel}/{u}")));
+            for u in &f.unknown {
+                match f.unportable.get(u) {
+                    Some(why) => found.unportable.push(StaleEntry {
+                        path: format!("{rel}/{u}"),
+                        why: why.clone(),
+                    }),
+                    None => found.unknown.push(format!("{rel}/{u}")),
+                }
+            }
             found
                 .temps
                 .extend(f.temps.iter().map(|tp| format!("{rel}/{tp}")));

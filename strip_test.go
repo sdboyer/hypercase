@@ -490,6 +490,37 @@ func TestStaleRefusedNames(t *testing.T) {
 	s.done()
 }
 
+// TestUnportableHarnessFile: a file of the root package's harness
+// directory, in import's product, whose name a checkout can't keep, which
+// no update writes, fails the root package's runs, normal and update, on a
+// problem that names it and says to delete it. No run reads it: not the
+// root package's, and not b's, which reads import's product from the root
+// package's harness directory. hypercase strip removes it.
+func TestUnportableHarnessFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "strip")
+	s.settle(stripModule...)
+	const p = "testdata/hypercase/go/~/export/prices/via/import/quote/con.txt"
+	s.write(p, []byte("3\n"), "a file in import's product whose name Windows reserves")
+	says := p + " is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: a Go module can't have a file of that name: Windows reserves the name con.\nDelete it, or run hypercase strip, which removes it."
+	r := s.normal("strip-a")
+	s.fails(r, says)
+	s.lacks(r, "con.txt is a file of import's committed product")
+	s.passes(s.run("b", "strip-b", false))
+	s.fails(s.update("strip-a"), says)
+	if !s.exists(p) {
+		t.Errorf("the update removed %s", p)
+	}
+	s.passes(s.strip())
+	if s.exists(p) {
+		t.Errorf("hypercase strip left %s", p)
+	}
+	for _, r := range s.settle(stripModule...) {
+		s.passes(r)
+	}
+	s.done()
+}
+
 // TestStripRefusedArchive: an archive whose name breaks the naming rule,
 // Bad.txtar, fails the run before any case runs, and hypercase strip
 // refuses it in the same words, and removes nothing. Renamed, it is an

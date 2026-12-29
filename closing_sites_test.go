@@ -840,6 +840,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading %s: %v", "a corpus's directory in the package's harness directory, which can't be read, before any case runs"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left in the package's harness directory, before any case runs"},
 		{"Errorf", "%s is a file a harness directory has no place for: %s. Delete it, or run hypercase strip, which removes it.", "an entry of the package's harness directory that the layout has no place for, before any case runs"},
+		{"Errorf", "%s is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: %s. Delete it, or run hypercase strip, which removes it.", "a file of the package's harness directory whose name a checkout can't keep, before any case runs"},
 		{"Errorf", "%s is left by an update, and no update of the package writes it any longer: %s. Run %s to delete it.", "a stale entry of the package's harness directory, in a normal run, before any case runs"},
 		{"Errorf", "taking the lock of %s to delete what no update writes: %v", "the corpus root's lock, which the update can't take to delete the stale entries of the package's harness directory"},
 		{"Errorf", "deleting %s: %v", "a stale entry of the package's harness directory, which the update can't delete"},

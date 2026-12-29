@@ -70,6 +70,49 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// TestReadUnportable: a file whose path below the archive's directory a
+// checkout can't keep, as archive.Unportable judges it, is unknown, with
+// why: one Unportable refuses alone, and one that differs only in case
+// from a file before it, or whose directory does. A disk that keeps case
+// can have such files, though no update writes them.
+func TestReadUnportable(t *testing.T) {
+	const dir = "testdata/hypercase/go/~"
+	fsys := fstest.MapFS{
+		dir + "/sheet/twice/out/evaluate/table.txt":  {Data: []byte("A1 6\n")},
+		dir + "/sheet/twice/out/evaluate/con.txt":    {Data: []byte("x\n")},
+		dir + "/sheet/twice/out/evaluate/.git/x":     {Data: []byte("x\n")},
+		dir + "/sheet/twice/out/evaluate/Values.txt": {Data: []byte("x\n")},
+		dir + "/sheet/twice/out/evaluate/values.txt": {Data: []byte("x\n")},
+		dir + "/sheet/twice/via/parse/Sheet/A1":      {Data: []byte("6\n")},
+		dir + "/sheet/twice/via/parse/sheet/A1":      {Data: []byte("6\n")},
+		dir + "/sheet/twice/via/parse/sheet/B1":      {Data: []byte("7\n")},
+	}
+	f, err := Read(fsys, dir, "go", "sheet", "twice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range f.Sections {
+		names = append(names, s.Name)
+	}
+	if want := []string{"out/evaluate/go/Values.txt", "out/evaluate/go/table.txt", "via/parse/go/Sheet/A1"}; !slices.Equal(names, want) {
+		t.Errorf("sections:\n%s\nwant:\n%s", strings.Join(names, "\n"), strings.Join(want, "\n"))
+	}
+	if want := []string{"out/evaluate/.git/x", "out/evaluate/con.txt", "out/evaluate/values.txt", "via/parse/sheet/A1", "via/parse/sheet/B1"}; !slices.Equal(f.Unknown, want) {
+		t.Errorf("unknown: %v, want %v", f.Unknown, want)
+	}
+	want := map[string]string{
+		"out/evaluate/.git/x":     `git commits no file whose path has an element named ".git"`,
+		"out/evaluate/con.txt":    "a Go module can't have a file of that name: Windows reserves the name con",
+		"out/evaluate/values.txt": "it differs from out/evaluate/Values.txt only in case, and a disk that ignores case keeps the two as one",
+		"via/parse/sheet/A1":      "it differs from via/parse/Sheet only in case, and a disk that ignores case keeps the two as one",
+		"via/parse/sheet/B1":      "it differs from via/parse/Sheet only in case, and a disk that ignores case keeps the two as one",
+	}
+	if !maps.Equal(f.Unportable, want) {
+		t.Errorf("unportable: %q, want %q", f.Unportable, want)
+	}
+}
+
 // TestReadLink: a symbolic link under an archive's directory fails the
 // read, naming it.
 func TestReadLink(t *testing.T) {
