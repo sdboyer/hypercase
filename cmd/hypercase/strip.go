@@ -209,6 +209,32 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 	onTop := func(p string) string { return filepath.Join(top, filepath.FromSlash(p)) }
 
+	// Symbolic links, refused before anything else is read: under the
+	// corpus root's testdata/, as the root-package check walks it, passing
+	// over the repository's testdata/hypercase/, other corpus roots and
+	// nested repositories, so strip refuses each link the check refuses,
+	// with its reason; and in each harness directory, as every reader of
+	// one refuses a link, since a revision's tree has no files under one.
+	links, err := walk.Testdata(td, walk.Others(top, at, d.Roots), func(string, fs.DirEntry) {})
+	if err != nil {
+		return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(td), err, again)
+	}
+	for _, g := range d.Regs {
+		err := filepath.WalkDir(onTop(registry.DirOf(g.Lang, g.Dir)), func(p string, e fs.DirEntry, err error) error {
+			if err == nil && e.Type()&fs.ModeSymlink != 0 {
+				links = append(links, p)
+			}
+			return err
+		})
+		if err != nil {
+			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(registry.DirOf(g.Lang, g.Dir))), err, again)
+		}
+	}
+	if len(links) > 0 {
+		reason, it := walk.LinkReason(td, links, rel)
+		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
+	}
+
 	// The archives: the inputs of each corpus the registries declare, as
 	// walk.Inputs lists them. An entry of a corpus's directory that is no
 	// input fails strip, as it fails every reader of the corpus.
@@ -227,27 +253,6 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		for _, in := range ins {
 			inputs[c.Dir][in.Name] = filepath.Join(corpusRoot, filepath.FromSlash(in.Path))
 		}
-	}
-
-	// The harness directories, each read whole before anything is
-	// removed. A symbolic link in one fails strip, as it fails every
-	// reader of the directory, since a revision's tree has no files under
-	// one.
-	var links []string
-	for _, g := range d.Regs {
-		err := filepath.WalkDir(onTop(registry.DirOf(g.Lang, g.Dir)), func(p string, e fs.DirEntry, err error) error {
-			if err == nil && e.Type()&fs.ModeSymlink != 0 {
-				links = append(links, p)
-			}
-			return err
-		})
-		if err != nil {
-			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(registry.DirOf(g.Lang, g.Dir))), err, again)
-		}
-	}
-	if len(links) > 0 {
-		reason, it := walk.LinkReason("", links, rel)
-		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
 	}
 
 	// What to remove, as slash paths from the top: with no flag, every
