@@ -1,0 +1,104 @@
+package hypercase
+
+import (
+	"io/fs"
+	"testing"
+	"testing/fstest"
+
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/subtree"
+)
+
+// countingFS is a tree that counts each read of each name, by the read's
+// kind and the name.
+type countingFS struct {
+	fsys   fstest.MapFS
+	counts map[string]int
+}
+
+func (c countingFS) Open(name string) (fs.File, error) {
+	c.counts["open "+name]++
+	return c.fsys.Open(name)
+}
+
+func (c countingFS) Stat(name string) (fs.FileInfo, error) {
+	c.counts["stat "+name]++
+	return c.fsys.Stat(name)
+}
+
+func (c countingFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	c.counts["readdir "+name]++
+	return c.fsys.ReadDir(name)
+}
+
+func (c countingFS) ReadFile(name string) ([]byte, error) {
+	c.counts["readfile "+name]++
+	return c.fsys.ReadFile(name)
+}
+
+// TestHarnessFS shows what a run's reads of harness directories rest on:
+// a harnessFS reads each name once, and an archive's directory that
+// isn't there once too, gives each reader its own copy of what it read,
+// and reads again what drop forgot, which is a directory and what is under
+// it, and not another directory whose name starts with the same letters.
+func TestHarnessFS(t *testing.T) {
+	tree := fstest.MapFS{
+		"h/sheet/prices/out/parse/outcome":  {Data: []byte("ok\n")},
+		"h2/sheet/prices/out/parse/outcome": {Data: []byte("other\n")},
+	}
+	counts := map[string]int{}
+	h := newHarnessFS(countingFS{tree, counts})
+	outcome := func(dir string) string {
+		t.Helper()
+		f, err := subtree.Read(h, dir, lang.Go, "sheet", "prices")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(f.Sections) != 1 || f.Sections[0].Name != "out/parse/go/outcome" {
+			t.Fatalf("reading %s gave %v, not the one file out/parse/go/outcome", dir, f.Sections)
+		}
+		return string(f.Sections[0].Data)
+	}
+	once := func(when string) {
+		t.Helper()
+		for name, n := range counts {
+			if n != 1 {
+				t.Errorf("%s, the tree had %d reads of %s, not one", when, n, name)
+			}
+		}
+	}
+
+	for range 3 {
+		outcome("h")
+		outcome("h2")
+		if _, err := subtree.Read(h, "h", lang.Go, "sheet", "gone"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	once("after three reads of each archive")
+	if counts["stat h/sheet/gone"] != 1 {
+		t.Errorf("the archive with no directory had %d stats, not one", counts["stat h/sheet/gone"])
+	}
+
+	data, err := h.ReadFile("h/sheet/prices/out/parse/outcome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(data, "XX")
+	if got := outcome("h"); got != "ok\n" {
+		t.Errorf("after a reader changed what ReadFile gave it, the next read gave %q, not %q", got, "ok\n")
+	}
+
+	tree["h/sheet/prices/out/parse/outcome"] = &fstest.MapFile{Data: []byte("new\n")}
+	tree["h2/sheet/prices/out/parse/outcome"] = &fstest.MapFile{Data: []byte("new\n")}
+	if got := outcome("h"); got != "ok\n" {
+		t.Errorf("before drop, a read gave %q, not what the first read gave, %q", got, "ok\n")
+	}
+	h.drop("h")
+	if got := outcome("h"); got != "new\n" {
+		t.Errorf("after drop of h, a read of h gave %q, not the file's bytes now, %q", got, "new\n")
+	}
+	if got := outcome("h2"); got != "other\n" {
+		t.Errorf("after drop of h, a read of h2 gave %q, not what its first read gave, %q", got, "other\n")
+	}
+}

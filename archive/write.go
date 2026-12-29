@@ -2,25 +2,17 @@ package archive
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
-
-// tempPrefix starts the name of every temp file a write creates. A temp file
-// sits beside the file it writes, and its name never ends in .txtar, so no
-// run reads one as an archive.
-const tempPrefix = ".hypercase-tmp-"
 
 // IsTemp reports whether a file name is that of a temp file a write
 // creates. One that is still there was left by a write that was cut short.
 func IsTemp(name string) bool {
-	return strings.HasPrefix(filepath.Base(name), tempPrefix)
+	return strings.HasPrefix(filepath.Base(name), tempwrite.Prefix)
 }
 
 // IsTempOf reports whether a file name is that of a temp file a write of
@@ -28,53 +20,16 @@ func IsTemp(name string) bool {
 // temp prefix before and a random number after. A temp file of another
 // file in the same directory is none of file's, whatever its name.
 func IsTempOf(name, file string) bool {
-	rest, ok := strings.CutPrefix(filepath.Base(name), tempPrefix+file+"-")
+	rest, ok := strings.CutPrefix(filepath.Base(name), tempwrite.Prefix+file+"-")
 	return ok && rest != "" && strings.Trim(rest, "0123456789") == ""
 }
 
 // WriteFile writes data to the named file through a temp file in the same
 // directory, synced and renamed over it, so a reader sees the old file or
-// the new one, never part of one. The file keeps its mode; a new one is
-// 0644. A failed write leaves the file as it was and removes the temp file.
-func WriteFile(name string, data []byte) (err error) {
-	mode := fs.FileMode(0o644)
-	if fi, err := os.Stat(name); err == nil {
-		mode = fi.Mode().Perm()
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(name), tempPrefix+filepath.Base(name)+"-*")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	defer func() {
-		if err != nil {
-			os.Remove(tmp)
-		}
-	}()
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Chmod(mode); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if hooks.AfterTemp != nil {
-		if err := hooks.AfterTemp(tmp); err != nil {
-			return err
-		}
-	}
-	return os.Rename(tmp, name)
-}
+// the new one, never part of one, as tempwrite.Synced writes one. The file
+// keeps its mode; a new one is 0644. A failed write leaves the file as it
+// was and removes the temp file.
+func WriteFile(name string, data []byte) error { return tempwrite.Synced(name, data) }
 
 // Write formats the archive and writes it to the named file with
 // [WriteFile]. Before anything is written, it reads the bytes back and

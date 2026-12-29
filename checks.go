@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/subtree"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -342,7 +343,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 			return
 		}
-		if err := archive.WriteFile(golden, data); err != nil {
+		if err := tempwrite.Unsynced(golden, data); err != nil {
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 		}
 		return
@@ -482,7 +483,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			if ps := a.Check(); len(ps) > 0 {
 				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
-			if a, err = subtree.ReadDeclared(os.DirFS(r.top), d, corpus, name, a); err != nil {
+			if a, err = subtree.ReadDeclared(r.harnessFS, d, corpus, name, a); err != nil {
 				return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", r.rel(p), err)
 			}
 			type checkedInput struct {

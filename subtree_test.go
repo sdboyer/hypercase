@@ -450,7 +450,12 @@ func TestStaleEntries(t *testing.T) {
 		{
 			name: "variant", why: "prices no longer lists the variant doubled",
 			change: func(s *sandbox) []childRun {
-				s.edit(prices, "drop the variant doubled", drop("variant/doubled/"))
+				s.edit(prices, "drop the variant doubled", func(a *archive.Archive) {
+					a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+						m, err := archive.ParseMember(sec.Name)
+						return err == nil && m.HandWritten() && strings.HasPrefix(sec.Name, "variant/doubled/")
+					})
+				})
 				return stripModule
 			},
 			gone: []string{"/variant/doubled/"},
