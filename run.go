@@ -23,6 +23,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
 )
@@ -99,6 +100,7 @@ func Test(t *testing.T) {
 	if regErr != nil {
 		r.refuseRegistries(t, regErr)
 	}
+	r.setOwners(declared)
 	if !r.update && declared != nil {
 		r.requireRootCheck(t, declared)
 	}
@@ -248,6 +250,7 @@ type runner struct {
 	// the corpus root's, from there. updateAt is the directory, from
 	// there, that the package's registry records its update is run in.
 	top      string
+	harness  string // the package's harness directory, a slash path from top
 	pkgAt    introot.RepoDir
 	rootAt   introot.RepoDir
 	updateAt introot.RepoDir
@@ -259,15 +262,19 @@ type runner struct {
 	flaws       []decl.Flaw
 	properties  []decl.Property
 	types       []*corpusType
-	converters  []*converter               // owned and used
-	tests       []*aTest                   // sorted by name
-	plans       []*plan                    // one per corpus type and per suite's Corpus, by directory
-	corpora     map[string][]string        // each converter's and suite's corpus directories, sorted
-	paths       map[string][]registry.Path // each converter's and suite's path from each of its corpora, in their order
-	stats       map[string]*testStats
-	owned       map[*perturbation]bool     // the types' perturbations the package owns
-	products    map[*converter]*corpusType // each file converter's product's corpus type
-	checks      []Check                    // corpus checks, hypotheses and cross-checks, sorted by name
+	converters  []*converter // owned and used
+	// owners are the packages that own the file converters and the
+	// perturbations the package uses, as the corpus root's registries
+	// record them, whose harness directories a run reads those files from.
+	owners   owners
+	tests    []*aTest                   // sorted by name
+	plans    []*plan                    // one per corpus type and per suite's Corpus, by directory
+	corpora  map[string][]string        // each converter's and suite's corpus directories, sorted
+	paths    map[string][]registry.Path // each converter's and suite's path from each of its corpora, in their order
+	stats    map[string]*testStats
+	owned    map[*perturbation]bool     // the types' perturbations the package owns
+	products map[*converter]*corpusType // each file converter's product's corpus type
+	checks   []Check                    // corpus checks, hypotheses and cross-checks, sorted by name
 	// predicateCorpora and predicatePaths are each hypothesis's
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
@@ -536,6 +543,7 @@ func (r *runner) findRepo(t *testing.T) bool {
 		return false
 	}
 	r.top = top
+	r.harness = registry.DirOf(lang.Go, r.pkgAt)
 	ctop, crel, err := introot.RepoOnDisk(r.corpusRoot)
 	if err != nil && !errors.As(err, new(*introot.NoRepoError)) {
 		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
@@ -608,10 +616,6 @@ func (r *runner) rootName() string {
 		return "the module-root corpus"
 	}
 	return "the corpus root " + r.root.String()
-}
-
-func (r *runner) lockPath() string {
-	return r.abs(r.root.Lock())
 }
 
 func (r *runner) checkDescriptions(t *testing.T) {
@@ -697,10 +701,17 @@ func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 
 // A plannedArchive is an archive whose cases run, with its variants.
 type plannedArchive struct {
-	name     string // the archive's name
-	path     string
-	data     []byte
+	name   string // the archive's name
+	corpus string // its corpus's directory
+	path   string
+	data   []byte
+	// a is the archive merged with the files of the package's harness
+	// directory, and of those of the packages that own the file
+	// converters and perturbations it uses, as readInput merges them; own
+	// are the files of the package's own, by their members' names, as the
+	// update found them before it wrote.
 	a        *archive.Archive
+	own      map[string][]byte
 	base     archive.Base // read once, for the base's cases and the variants'
 	variants []*plannedVariant
 }
@@ -793,15 +804,24 @@ func (r *runner) listCorpora(t *testing.T) bool {
 // runCorpora runs the inputs of each corpus the package reads, one corpus
 // after another, and, in a package that registers ConcurrentInputs, a
 // corpus's archives at once. It reads every archive first, outside the
-// subtests, and makes each perturbation's variants, so the count of each
-// suite's cases doesn't depend on -run.
+// subtests, then finds the stale files of the package's harness
+// directory, as staleFiles does, before any case runs, then makes each
+// perturbation's variants, so the count of each suite's cases doesn't
+// depend on -run.
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
+	read := map[*plan][]readArchive{}
+	for _, p := range r.plans {
+		if r.reads(p) {
+			read[p] = r.readArchives(t, p)
+		}
+	}
+	r.staleFiles(t, read)
 	for _, p := range r.plans {
 		if !r.reads(p) {
 			continue
 		}
-		archives := r.planCorpus(t, p)
+		archives := r.planCorpus(t, p, read[p])
 		for _, test := range p.tests {
 			if test.converter == nil {
 				for _, pc := range archives {
@@ -822,26 +842,58 @@ func (r *runner) runCorpora(t *testing.T) {
 	}
 }
 
-// planCorpus reads the archives listCorpora listed in a corpus. One with
-// problems of form is left out, with a line in the log: the root-package
-// check reports it.
-func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
+// A readArchive is an archive listCorpora listed, as readArchives read
+// it: a, with formOK saying whether its check passed, or none where it
+// couldn't be read.
+type readArchive struct {
+	name, path string
+	data       []byte
+	a          *archive.Archive
+	formOK     bool
+}
+
+// readArchives reads the archives listCorpora listed in a corpus. One that
+// can't be read fails the run.
+func (r *runner) readArchives(t *testing.T, p *plan) []readArchive {
 	t.Helper()
-	var archives []plannedArchive
+	var read []readArchive
 	for _, in := range p.inputs {
-		path, name := r.underRoot(in.Path), in.Name
+		path := r.underRoot(in.Path)
+		ra := readArchive{name: in.Name, path: path}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(path), err)
+		} else {
+			ra.data, ra.a = data, archive.Parse(data)
+			ra.formOK = len(ra.a.Check()) == 0
+		}
+		read = append(read, ra)
+	}
+	return read
+}
+
+// planCorpus plans the archives of a corpus readArchives read, each merged
+// with the files of the harness directories the package reads, as
+// readInput merges them. One with problems of form is left out, with a
+// line in the log: the root-package check reports it.
+func (r *runner) planCorpus(t *testing.T, p *plan, read []readArchive) []plannedArchive {
+	t.Helper()
+	var archives []plannedArchive
+	for _, ra := range read {
+		switch {
+		case ra.a == nil:
+			continue
+		case !ra.formOK:
+			t.Logf("%s has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.", r.rel(ra.path))
 			continue
 		}
-		a := archive.Parse(data)
-		if len(a.Check()) > 0 {
-			t.Logf("%s has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.", r.rel(path))
+		a, own, err := r.readInput(p, ra.name, ra.a, ra.formOK)
+		if err != nil {
+			t.Errorf("reading the files of %s: %v", r.rel(ra.path), err)
 			continue
 		}
 		base := a.Base()
-		archives = append(archives, plannedArchive{name: name, path: path, data: data, a: a, base: base, variants: r.planVariants(p, a, base)})
+		archives = append(archives, plannedArchive{name: ra.name, corpus: p.root.dir, path: ra.path, data: ra.data, a: a, own: own, base: base, variants: r.planVariants(p, a, base)})
 	}
 	return archives
 }
@@ -978,7 +1030,7 @@ func (c *anInput) failure(test string) ([]byte, bool) {
 		f, ok := c.failures[test]
 		return f, ok
 	}
-	return c.a.Section(c.out(test, failureFile))
+	return c.a.Section(c.outName(test, failureFile))
 }
 
 // gapsOf names the section that holds a gap that marks the input's
@@ -999,15 +1051,30 @@ func (c *anInput) gapAt(g archive.Gap) string {
 // baseGaps is the section of the base's gaps.
 var baseGaps = archive.InputID{}.Section(archive.Gaps).String()
 
-// outDir is the prefix of a test's files in the input, which a message
-// names them under.
-func (c *anInput) outDir(test string) string { return c.id.OutDir(testID(test)) }
+// outDir is the directory of a test's files in the input, which a
+// message names them under: its path below the archive's directory in a
+// harness directory, as out/<test>/ or perturbation/<name>/out/<test>/.
+func (c *anInput) outDir(test string) string {
+	return c.id.HarnessPrefix() + archive.Out + "/" + test + "/"
+}
 
-// out names one of a test's files in the input.
-func (c *anInput) out(test, p string) string { return c.id.Out(testID(test), p).String() }
+// out names one of a test's files in the input, in a message, by its path
+// below the archive's directory in a harness directory.
+func (c *anInput) out(test, p string) string { return c.outDir(test) + p }
 
-// via names one of a file converter's product's files in the input.
-func (c *anInput) via(l *converter, p string) string { return c.id.Via(testID(l.name), p).String() }
+// outName is the name of one of a test's files in the input, the merged
+// input's section of it.
+func (c *anInput) outName(test, p string) string { return c.id.Out(testID(test), p).String() }
+
+// viaDir is the directory of a file converter's product in the input, in
+// a message, as outDir names a test's.
+func (c *anInput) viaDir(converter string) string {
+	return c.id.HarnessPrefix() + archive.Via + "/" + converter + "/"
+}
+
+// via names one of a file converter's product's files in the input, in a
+// message, as out names a test's.
+func (c *anInput) via(l *converter, p string) string { return c.viaDir(l.name) + p }
 
 // goldens returns a test's committed files, by path under its directory.
 func (c *anInput) goldens(test string) map[string][]byte {
@@ -1137,10 +1204,10 @@ func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWr
 		}
 		if res := results[i]; res.ran && res.writable {
 			for p, data := range res.files {
-				w.set[c.out(test.name, p)] = data
+				w.set[c.outName(test.name, p)] = data
 			}
 			if _, ok := res.files[failureFile]; !ok && !res.upgrade {
-				w.verdicts = append(w.verdicts, c.out(test.name, failureFile))
+				w.verdicts = append(w.verdicts, c.outName(test.name, failureFile))
 			}
 			if res.via {
 				w.replaceProduct(c.id, testID(test.converter.name), res.product)
@@ -1211,58 +1278,68 @@ func (w *archiveWrites) replaced(section string) bool {
 	return m.Top() == archive.In || m.Top() == archive.Delete || m.Top() == archive.Declined
 }
 
-var errChanged = errors.New("the archive's hand-written sections changed")
-
-// write writes the package's own sections of one archive: a
-// read-modify-write under the corpus root's lock. The bytes of every
-// section the package doesn't own come back as they were, though a
-// section may move to its place.
+// write writes the files of one archive's cases that w gives in the
+// package's harness directory, under <corpus>/<archive>/: each whose
+// bytes differ from those the plan read, and it removes each the plan read
+// that it no longer writes.
+//
+// The cases ran on the archive the plan read, and outputs written beside
+// other inputs would make an update that passed and a normal run that
+// fails, so write first reads the archive again, and writes nothing where
+// its bytes differ. It takes no lock, so an edit of the
+// archive between that read and the writes goes unseen: the files
+// written are of the archive before the edit, and the next normal run
+// reports each the edit changes.
 func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	t.Helper()
-	apply := func(a *archive.Archive) *archive.Archive {
-		next := &archive.Archive{Comment: bytes.Clone(a.Comment)}
-		for _, s := range a.Sections {
-			if !w.replaced(s.Name) {
-				next.Sections = append(next.Sections, archive.Section{Name: s.Name, Data: bytes.Clone(s.Data)})
-			}
+	next := map[string][]byte{}
+	for name, data := range pc.own {
+		if !w.replaced(name) {
+			next[name] = data
 		}
-		for _, name := range slices.Sorted(maps.Keys(w.set)) {
-			setSection(next, name, w.set[name])
-		}
-		return next.Place()
 	}
-	if bytes.Equal(apply(pc.a).Format(), pc.data) {
+	maps.Copy(next, w.set)
+	set := map[string][]byte{}
+	var remove []string
+	for name, data := range next {
+		if old, ok := pc.own[name]; !ok || !bytes.Equal(old, data) {
+			set[harnessPath(name)] = data
+		}
+	}
+	for name := range pc.own {
+		if _, ok := next[name]; !ok {
+			remove = append(remove, harnessPath(name))
+		}
+	}
+	if len(set) == 0 && len(remove) == 0 {
 		return
 	}
 	rel := r.rel(pc.path)
-	err := archive.Modify(r.lockPath(), pc.path, func(current *archive.Archive, _ []byte) (*archive.Archive, error) {
-		// The cases ran on the hand-written sections first read. Outputs
-		// written beside other inputs would make an update that passed and
-		// a normal run that fails.
-		if !archive.HandWrittenEqual(pc.a, current) {
-			return nil, errChanged
-		}
-		if ps := current.Check(); len(ps) > 0 {
-			return nil, fmt.Errorf("it gained problems of form while the update ran:\n%s", problemList(ps))
-		}
-		return apply(current), nil
-	})
-	switch {
-	case errors.Is(err, errChanged):
-		t.Errorf("%s changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.\nRun %s again.", rel, r.updateCmd())
-	case err != nil:
-		t.Errorf("writing %s: %v", rel, err)
+	data, err := os.ReadFile(pc.path)
+	if err != nil {
+		t.Errorf("reading %s again: %v", rel, err)
+		return
+	}
+	if !bytes.Equal(data, pc.data) {
+		t.Errorf("%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun %s again.", rel, r.updateCmd())
+		return
+	}
+	dir := filepath.Join(r.top, filepath.FromSlash(r.harness), pc.corpus, pc.name)
+	slices.Sort(remove)
+	if err := subtree.Write(dir, set, remove); err != nil {
+		t.Errorf("writing the files of %s: %v", rel, err)
 	}
 }
 
-func setSection(a *archive.Archive, name string, data []byte) {
-	for i := range a.Sections {
-		if a.Sections[i].Name == name {
-			a.Sections[i].Data = data
-			return
-		}
+// harnessPath is where a harness directory keeps the file of the
+// update-written section of the given name, below its archive's
+// directory there.
+func harnessPath(name string) string {
+	m, err := archive.ParseMember(name)
+	if err != nil {
+		panic(fmt.Sprintf("hypercase: the update writes %s, which the grammar refuses: %v", name, err))
 	}
-	a.Sections = append(a.Sections, archive.Section{Name: name, Data: data})
+	return m.HarnessPath()
 }
 
 // caseResult is what a case leaves for its input's update.
@@ -1615,7 +1692,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			var cl closing
 			cl.advice = "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 			if fileConverter {
-				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under %s and %s.", c.outDir(test.name), c.id.ViaDir(testID(test.converter.name)))
+				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under %s and %s.", c.outDir(test.name), c.viaDir(test.converter.name))
 			}
 			if !couldWrite {
 				cl = closing{"Fix the problems above.", claims{Nothing: true, MarkedWithFiles: true}}
@@ -1928,7 +2005,7 @@ func (r *runner) skipped(t *testing.T, c *anInput, header string, test *aTest, w
 		default:
 			ns.addFile(aboutOrphan, c.out(test.name, p),
 				fmt.Sprintf("%s is recorded, and %s's probe says the input isn't for it: %s", c.out(test.name, p), test.name, why),
-				closing{"If the suite should run on the input, fix the probe. If not, delete the section by hand;", claims{Leaves: c.out(test.name, p)}})
+				closing{"If the suite should run on the input, fix the probe. If not, delete the file by hand;", claims{Leaves: c.out(test.name, p)}})
 		}
 	}
 	if len(ns) > 0 {
@@ -1992,7 +2069,7 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 		default:
 			ns.addFile(aboutOrphan, c.out(test.name, p),
 				fmt.Sprintf("%s is recorded, and %s.", c.out(test.name, p), why),
-				closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the section by hand;", c.inputsAt()), claims{Leaves: c.out(test.name, p)}})
+				closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the file by hand;", c.inputsAt()), claims{Leaves: c.out(test.name, p)}})
 		}
 	}
 	if test.converter != nil && test.converter.file && !markedWithFiles {
@@ -2025,7 +2102,7 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 		t.Skipf("%s: converting stopped at %s, on %s's path, where the converter has no product for the input: its run ended before it returned.", c.name, b.failed, test.name)
 	case c.state.runs[b.converter].out.panicked || c.state.runs[b.converter].out.misused:
 		t.Skipf("%s: converting stopped at %s, on %s's path, where the converter panicked on the input.", c.name, b.failed, test.name)
-	case !r.update && hasSection(c.a, c.out(b.failed, errorFile)):
+	case !r.update && hasSection(c.a, c.outName(b.failed, errorFile)):
 		// An update's archive may be another package's to write, in its
 		// own update, which go test ./... runs at once: only a normal run
 		// reads what it commits.
@@ -2262,7 +2339,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 		names = append(names, c.out(test.name, p))
 	}
 	for _, p := range archive.Conflicts(names) {
-		ns.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s can't be written: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
 		writable = false
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -2277,13 +2354,6 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 		case 1:
 		default:
 			ns.add(aboutFault, fmt.Sprintf("%s matches two of %s's output declarations, %s and %s.", c.out(test.name, p), test.name, hit[0], hit[1]), closing{"Change the patterns so that one declaration matches each file.", claims{Nothing: true}})
-			writable = false
-			unjudged[p] = true
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := archive.Holds(files[p]); err != nil && !unjudged[p] {
-			ns.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", c.out(test.name, p), err), closing{"Fix the code so the output can be held.", claims{Nothing: true}})
 			writable = false
 			unjudged[p] = true
 		}
@@ -2368,7 +2438,7 @@ func (r *runner) compare(ns *notes, c *anInput, test *aTest, files, goldens map[
 		default:
 			what = "is an output the run no longer produces"
 		}
-		ns.addFile(aboutOrphan, c.out(test.name, p), fmt.Sprintf("%s %s.", c.out(test.name, p), what), closing{"If the run should still write it, fix the code. If not, delete the section by hand;", claims{Leaves: c.out(test.name, p)}})
+		ns.addFile(aboutOrphan, c.out(test.name, p), fmt.Sprintf("%s %s.", c.out(test.name, p), what), closing{"If the run should still write it, fix the code. If not, delete the file by hand;", claims{Leaves: c.out(test.name, p)}})
 	}
 }
 

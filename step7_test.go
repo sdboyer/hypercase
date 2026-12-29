@@ -1,7 +1,12 @@
 package hypercase_test
 
 import (
+	"bytes"
 	"fmt"
+	"maps"
+	"os"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,13 +16,59 @@ import (
 
 // Step 7: variants and perturbations.
 
-// edit rewrites an archive in the sandbox, as a person's edit: fn changes
-// its parsed form.
+// edit rewrites an archive in the sandbox, and the files of its
+// directory in the harness directories, as a person's edit: fn changes
+// the archive merged with those files, as mergedFrom merges them. The
+// sections people write go back to the archive, and each update-written
+// one to its file, in the harness directory it came from, or, for one
+// fn adds, that of the package whose update writes it.
 func (s *sandbox) edit(rel, why string, fn func(a *archive.Archive)) {
 	s.t.Helper()
-	a := archive.Parse(s.read(rel))
+	a, from := s.mergedFrom(rel)
+	before := map[string][]byte{}
+	for _, sec := range a.Sections {
+		if _, ok := from[sec.Name]; ok {
+			before[sec.Name] = sec.Data
+		}
+	}
 	fn(a)
-	s.write(rel, a.Format(), why)
+	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
+	hand := &archive.Archive{Comment: a.Comment}
+	after := map[string][]byte{}
+	for _, sec := range a.Sections {
+		if m, err := archive.ParseMember(sec.Name); err == nil && !m.HandWritten() {
+			after[sec.Name] = sec.Data
+			continue
+		}
+		hand.Sections = append(hand.Sections, sec)
+	}
+	fileOf := func(n string) string {
+		m, _ := archive.ParseMember(n)
+		h, ok := from[n]
+		if !ok {
+			h = s.ownerOf(corpus, m)
+		}
+		return path.Join(h.dir, corpus, name, m.HarnessPath())
+	}
+	if data := hand.Format(); !bytes.Equal(data, s.read(rel)) {
+		s.write(rel, data, why)
+	}
+	for _, n := range slices.Sorted(maps.Keys(before)) {
+		if _, ok := after[n]; !ok {
+			p := fileOf(n)
+			s.remove(p, why)
+			for d := path.Dir(p); strings.Count(d, "/") > 3; d = path.Dir(d) {
+				if os.Remove(s.path(d)) != nil {
+					break
+				}
+			}
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(after)) {
+		if old, ok := before[n]; !ok || !bytes.Equal(old, after[n]) {
+			s.write(fileOf(n), after[n], why)
+		}
+	}
 }
 
 // drop removes the sections whose names start with prefix.

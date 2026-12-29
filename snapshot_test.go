@@ -96,7 +96,7 @@ func TestSnapshotFlaws(t *testing.T) {
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
 	s.cat(rel)
-	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/go/outcome"); ok {
+	if _, ok := s.merged(rel).Section("out/resolve/go/outcome"); ok {
 		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
 	}
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {

@@ -15,7 +15,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"golang.org/x/mod/module"
 )
 
@@ -532,6 +536,113 @@ func (s *sandbox) remove(rel, why string) {
 func (s *sandbox) exists(rel string) bool {
 	_, err := os.Stat(s.path(rel))
 	return err == nil
+}
+
+// A sandboxHarness is a harness directory of the sandbox: its slash path
+// from the sandbox's top, and its language.
+type sandboxHarness struct{ dir, lang string }
+
+// harnessDirs returns the harness directories of the sandbox, in order.
+func (s *sandbox) harnessDirs() []sandboxHarness {
+	s.t.Helper()
+	var hs []sandboxHarness
+	langs, err := os.ReadDir(s.path(introot.Registries))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, l := range langs {
+		entries, err := os.ReadDir(s.path(path.Join(introot.Registries, l.Name())))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				hs = append(hs, sandboxHarness{path.Join(introot.Registries, l.Name(), e.Name()), l.Name()})
+			}
+		}
+	}
+	return hs
+}
+
+// mergedFrom returns the archive at rel merged with the files of its
+// directory in every harness directory of the sandbox, under the names an
+// archive's grammar gives them, as a run reads its input, and the harness
+// directory each update-written section's file is in.
+func (s *sandbox) mergedFrom(rel string) (*archive.Archive, map[string]sandboxHarness) {
+	s.t.Helper()
+	a := archive.Parse(s.read(rel))
+	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
+	from := map[string]sandboxHarness{}
+	var files [][]archive.Section
+	for _, h := range s.harnessDirs() {
+		f, err := subtree.Read(os.DirFS(s.dir), h.dir, h.lang, corpus, name)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, sec := range f.Sections {
+			from[sec.Name] = h
+		}
+		files = append(files, f.Sections)
+	}
+	m, err := subtree.Merge(a, files...)
+	if err != nil {
+		s.t.Fatalf("merging %s: %v", rel, err)
+	}
+	return m, from
+}
+
+// merged returns the archive at rel merged with the files of its
+// directory in every harness directory of the sandbox, as mergedFrom does.
+func (s *sandbox) merged(rel string) *archive.Archive {
+	s.t.Helper()
+	a, _ := s.mergedFrom(rel)
+	return a
+}
+
+// ownerOf returns the harness directory of the sandbox whose registry
+// says its package's update writes the file of m, an update-written
+// section of an archive of the corpus, or the root package's of m's
+// language where none does.
+func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
+	s.t.Helper()
+	l := m.Input().Lang()
+	if m.Top() == archive.Out || m.Top() == archive.Via {
+		l = m.Test().Lang()
+	}
+	for _, h := range s.harnessDirs() {
+		data, err := os.ReadFile(s.path(path.Join(h.dir, introot.RegistryFile)))
+		if err != nil || h.lang != l {
+			continue
+		}
+		g, err := registry.Parse(data)
+		if err != nil {
+			continue
+		}
+		switch m.Top() {
+		case archive.Out, archive.Via:
+			for _, su := range g.Suites {
+				if su.Name == m.Test().Name() {
+					return h
+				}
+			}
+			for _, c := range g.Converters {
+				if c.Owned && c.Name == m.Test().Name() {
+					return h
+				}
+			}
+		default:
+			for _, ty := range g.Types {
+				for _, tr := range ty.Perturbations {
+					if ty.Dir == corpus && tr.Owned && tr.Name == m.Input().Name() {
+						return h
+					}
+				}
+			}
+		}
+	}
+	return sandboxHarness{registry.DirOf(l, introot.TopDir()), l}
 }
 
 // snapshot returns every file in the sandbox, by slash path.

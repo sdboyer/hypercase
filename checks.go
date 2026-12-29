@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -196,17 +197,16 @@ func (r *registrations) checkCheckName(name, kind string) {
 	}
 }
 
-// findingsDir is the directory of the package's findings.
+// findingsDir is the directory of the package's findings, checks/ in its
+// harness directory.
 func (r *runner) findingsDir() string {
-	return r.abs(r.pkg.Findings())
+	return filepath.Join(r.top, filepath.FromSlash(r.harness), subtree.ChecksDir)
 }
 
 // runChecks runs the package's corpus checks, each the subtest
-// checks/<name>, over the cases as the files on disk commit them, and
-// fails each findings file no check of the package owns.
+// checks/<name>, over the cases as the files on disk commit them.
 func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 	t.Helper()
-	r.orphanFindings(t)
 	if len(r.checks) == 0 {
 		return
 	}
@@ -355,30 +355,6 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 	}
 }
 
-// orphanFindings fails each file under the package's testdata/checks/
-// that is no check's findings, in a normal run. An update leaves it.
-func (r *runner) orphanFindings(t *testing.T) {
-	t.Helper()
-	entries, err := os.ReadDir(r.findingsDir())
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("reading %s: %v", r.rel(r.findingsDir()), err)
-		}
-		return
-	}
-	for _, e := range entries {
-		p := filepath.Join(r.findingsDir(), e.Name())
-		name, ok := strings.CutSuffix(e.Name(), ".txt")
-		switch {
-		case archive.IsTemp(e.Name()):
-			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(p))
-		case r.update:
-		case !ok || e.IsDir() || !slices.ContainsFunc(r.checks, func(c Check) bool { return c.Name == name }):
-			t.Errorf("%s is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", r.rel(p), r.updateCmd())
-		}
-	}
-}
-
 // An uncoveredInput is an input no test of this language runs over: its
 // corpus's directory under testdata/, and its name, as a case's name gives
 // it.
@@ -506,6 +482,9 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			if ps := a.Check(); len(ps) > 0 {
 				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
+			if a, err = subtree.ReadDeclared(os.DirFS(r.top), d, corpus, name, a); err != nil {
+				return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", r.rel(p), err)
+			}
 			type checkedInput struct {
 				id         archive.InputID
 				flaws      []string
@@ -517,10 +496,9 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			for _, v := range a.Variants() {
 				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
 				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
-					tr, ok := perturbations[corpus][v.ID]
-					if !ok {
-						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s", r.rel(p), v.ID, corpus, v.ID.Lang(), name)
-					}
+					// ReadDeclared reads the variants of the perturbations
+					// the corpus type lists alone.
+					tr := perturbations[corpus][v.ID]
 					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
 						continue

@@ -419,7 +419,7 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	for _, e := range sc.edits {
 		s.edit(g.archive, e.name, e.fn)
 	}
-	before := index(archive.Parse(s.read(g.archive)))
+	before := index(s.merged(g.archive))
 	dir := t.TempDir()
 	var logs childLogs
 	runs := func(name string, update bool) []hypercase.Observed {
@@ -434,7 +434,7 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	j := &judge{g: g, t: t, kinds: kinds, before: before}
 	j.normal = runs("normal", false)
 	j.update = runs("update", true)
-	j.u = &updated{after: index(archive.Parse(s.read(g.archive))), cases: cases(j.update), converters: converterRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalConverters: converterRuns(j.normal, true)}
+	j.u = &updated{after: index(s.merged(g.archive)), cases: cases(j.update), converters: converterRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalConverters: converterRuns(j.normal, true)}
 	if j.needsPost() {
 		j.u.post = cases(runs("post", false))
 	}
@@ -509,7 +509,7 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 			t.Fatalf("the scenarios make an archive with problems of form: %v", ps)
 		}
 	})
-	before := index(archive.Parse(s.read(g.archive)))
+	before := index(s.merged(g.archive))
 	dir := t.TempDir()
 	var logs childLogs
 	runs := func(name string, update bool) map[string][]hypercase.Observed {
@@ -525,7 +525,7 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 		return byInput(obs)
 	}
 	normal, update := runs("normal", false), runs("update", true)
-	u := updated{after: index(archive.Parse(s.read(g.archive))), owners: g.owners(t, s)}
+	u := updated{after: index(s.merged(g.archive)), owners: g.owners(t, s)}
 	// The inputs judged: the base, and each scenario's variant. Every record
 	// is of one of them.
 	base := strings.TrimSuffix(strings.TrimPrefix(g.archive, "testdata/"), ".txtar")

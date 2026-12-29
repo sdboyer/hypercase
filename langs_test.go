@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -77,12 +78,25 @@ func (s *sandbox) harnessRegistry(testFiles []string, root bool) *registry.Regis
 	return g
 }
 
+// otherFiles are the files of the other language's case of shout on the
+// fixture's input, as its update writes them, by their paths below the
+// archive's directory in its harness directory.
+var otherFiles = map[string]string{
+	"out/shout/inputs":     "values.txt\n  in/shout/out/values.txt\n",
+	"out/shout/outcome":    "passed\n",
+	"out/shout/values.txt": "A1 SIX\n",
+}
+
 // otherHarness gives dir the other language's harness of shout, its test
-// file and its registry, with its root-package check registered or not.
+// file, its registry, with its root-package check registered or not, and
+// the files of its case.
 func (s *sandbox) otherHarness(dir string, root bool) {
 	s.t.Helper()
 	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
 	s.write(s.registryOf(otherLang, dir), s.harnessRegistry(otherTestFiles, root).Marshal(), "the registry the other language's update writes for its harness")
+	for _, p := range slices.Sorted(maps.Keys(otherFiles)) {
+		s.write(path.Join(registry.DirOf(otherLang, s.pkgOf(dir)), "script", "twice", p), []byte(otherFiles[p]), "a file of the other language's case")
+	}
 }
 
 // TestLangsTestFiles: a registry records its harness's test files as
@@ -490,7 +504,7 @@ func TestLangsCompared(t *testing.T) {
 		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
 	})
 	s.passes(s.normal("perturbations"))
-	made := archive.Parse(s.read(twice))
+	made := s.merged(twice)
 	s.edit(twice, "the other language's update hasn't written its looped variant", drop("perturbation/looped/rust/"))
 	r = s.normal("perturbations")
 	s.passes(r)

@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -123,24 +124,18 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		t.Errorf("%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.", rel)
 	}
 	for _, c := range d.Corpora {
-		// The tests packages own over the corpus, the file converters
-		// among them, what the registries say of the file converters over
-		// it, as strip reads them, to say which gaps keep it from removing
-		// a section, and the variants of its perturbations.
-		tests, products := map[archive.TestID]bool{}, map[archive.TestID]bool{}
+		// The tests packages own over the corpus and the variants of its
+		// perturbations, which an archive's gaps may name.
+		tests := map[archive.TestID]bool{}
 		for _, o := range d.Owned(c.Dir) {
 			tests[o.ID] = true
-			if o.Converter != nil && o.Converter.File {
-				products[o.ID] = true
-			}
 		}
 		variants := map[archive.InputID]bool{}
 		for _, tr := range c.Perturbations {
 			variants[tr.ID] = true
 		}
-		fileConverters := d.FileConverters(c.Dir)
 		for _, in := range archives[c.Dir] {
-			r.checkArchive(t, r.underRoot(in.Path), &c, in.Name, tests, products, fileConverters, variants, d)
+			r.checkArchive(t, r.underRoot(in.Path), &c, in.Name, tests, variants, d)
 		}
 	}
 }
@@ -211,13 +206,11 @@ func reversed(s []string) []string {
 // checkArchive reports the problems of one archive as a whole, at p, of
 // the given name in the corpus c. tests are the tests packages own over
 // the corpus, each in the language of the registry that records it,
-// products the file converters among them, fileConverters what the
-// registries say of the tests over it as strip reads them (see
-// [registry.Declared.FileConverters]), variants the variants of its corpus
-// type's perturbations, one per perturbation in the language of each
-// registry that lists it, and d the corpus root's registries, whose flaws
-// and properties the archive may state.
-func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name string, tests, products, fileConverters map[archive.TestID]bool, variants map[archive.InputID]bool, d *registry.Declared) {
+// variants the variants of its corpus type's perturbations, one per
+// perturbation in the language of each registry that lists it, and d the
+// corpus root's registries, whose flaws and properties the archive may
+// state.
+func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name string, tests map[archive.TestID]bool, variants map[archive.InputID]bool, d *registry.Declared) {
 	t.Helper()
 	rel, corpus := r.rel(p), c.Dir
 	data, err := os.ReadFile(p)
@@ -235,9 +228,6 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	}
 	if ps := a.VariantDescriptions(); len(ps) > 0 {
 		t.Errorf("%s: %s\nWrite each variant's description, in prose, in its about section.", rel, problemLines(ps))
-	}
-	if !archive.Placed(data) {
-		t.Errorf("%s has update-written sections out of their place.\nRun %s to put them in place.", rel, r.updateCmd())
 	}
 	stated := func(section string, names []string) {
 		for _, name := range names {
@@ -273,84 +263,12 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 		marked(v.ID.Section(archive.Gaps).String(), v.Gaps)
 	}
 
-	// Sections no registry claims: a test's outputs and a file converter's
-	// product, in any case, and a perturbation's variant, whole, when no
-	// corpus type lists the perturbation. A claim's why says why no registry
-	// claims them, and its strip is the flag that limits hypercase strip
-	// to them, or "" where strip would refuse the flag; whose names them.
-	type claim struct{ what, why, strip, whose string }
-	unclaimed := map[claim][]string{}
-	// testClaim builds a claim of the sections of test, of which fact
-	// says why no registry claims them, and register what to do if one
-	// should. A test archive.ParseTestID refuses no test or converter can
-	// be, and hypercase strip refuses it as --test, so such a claim has no
-	// register and no strip.
-	testClaim := func(what, fact, register string, test archive.TestID, whose string) claim {
-		if !test.Valid() {
-			why := "the name breaks the naming rule: " + nameRule
-			// The archive's check refuses a language that breaks the
-			// naming rule, so a name the rule accepts is a reserved one.
-			if archive.ValidName(test.Name()) {
-				why = fmt.Sprintf("the name %s is reserved: an input's subtests name its variants %s/<name> and %s/<name>/<lang>", test.Name(), archive.Variant, archive.Perturbation)
-			}
-			return claim{what, fact + ", and none can, since " + why, "", whose}
-		}
-		return claim{what, fact + ".\n" + register, "--test " + test.String(), whose}
+	merged, err := subtree.ReadDeclared(os.DirFS(r.top), d, corpus, name, a)
+	if err != nil {
+		t.Errorf("reading the files of %s in the harness directories: %v", rel, err)
+		return
 	}
-	// The gaps that keep strip from removing a claim's sections, as
-	// strip reads the archive's cases, knowing what the registries say of
-	// the tests over the corpus.
-	kept := map[claim][]string{}
-	marks := cases.Marks(a)
-	r.compareLangs(t, rel, a, c, name, d)
-	keep := func(c claim, m archive.Member) {
-		if l, ok := stripKeeps(marks, m, fileConverters); ok && !slices.Contains(kept[c], l) {
-			kept[c] = append(kept[c], l)
-		}
-	}
-	for _, s := range a.Sections {
-		// The archive's check passed, so every section's name parses.
-		m, _ := archive.ParseMember(s.Name)
-		if in := m.Input(); in.Kind() == archive.Perturbation && !variants[in] {
-			// archive.Check refuses a perturbation's name, or language,
-			// that breaks the naming rule, so strip takes this one as
-			// --perturbation.
-			c := claim{in.String(), fmt.Sprintf("no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, in.Lang(), in.Name()), "--perturbation " + in.NameAndLang(), "the sections under " + in.Prefix()}
-			unclaimed[c] = append(unclaimed[c], s.Name)
-			keep(c, m)
-			continue
-		}
-		switch test := m.Test(); {
-		case m.Top() == archive.Out && !tests[test]:
-			c := testClaim(test.String(), fmt.Sprintf("no %s test named %s runs over the corpus %s", test.Lang(), test.Name(), corpus), "If a test should write them, register the test", test, test.String()+"'s sections")
-			unclaimed[c] = append(unclaimed[c], s.Name)
-			keep(c, m)
-		case m.Top() == archive.Via && !products[test]:
-			// A claim of a converter's product sorts by via/<converter>/<lang>.
-			what := strings.TrimSuffix(archive.InputID{}.ViaDir(test), "/")
-			c := testClaim(what, fmt.Sprintf("no %s file converter named %s runs over the corpus %s", test.Lang(), test.Name(), corpus), "If a file converter should write them, register it", test, test.String()+"'s sections")
-			unclaimed[c] = append(unclaimed[c], s.Name)
-			keep(c, m)
-		}
-	}
-	claims := make([]claim, 0, len(unclaimed))
-	for c := range unclaimed {
-		claims = append(claims, c)
-	}
-	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
-	for _, c := range claims {
-		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.rootUpdates(d))
-			continue
-		}
-		first := ""
-		if ls := kept[c]; len(ls) == 1 {
-			first = fmt.Sprintf("remove %s, which marks a case or a variant of theirs, so that strip removes them; then ", ls[0])
-		} else if len(ls) > 1 {
-			first = fmt.Sprintf("remove %s, which mark cases or variants of theirs, so that strip removes them; then ", andList(ls))
-		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases and variants a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.rootUpdates(d))
-	}
+	r.compareLangs(t, rel, merged, c, name, d)
 }
 
 // compareLangs fails where two languages commit different files, in the archive
@@ -430,23 +348,6 @@ func (r *runner) rootUpdates(d *registry.Declared) string {
 		}
 	}
 	return registry.RunUpdates(us)
-}
-
-// stripKeeps returns the gap that keeps hypercase strip, run without
-// --gaps, from removing an archive's section, as strip reads the
-// archive's cases, and whether one does: the gap that marks the case the
-// section is part of. marks are the cases the archive's gaps mark,
-// and fileConverters says which tests over its corpus are file converters.
-func stripKeeps(marks map[cases.Case]cases.Mark, m archive.Member, fileConverters map[archive.TestID]bool) (string, bool) {
-	c, ok := cases.Of(m)
-	if !ok || !cases.Part(m, fileConverters) {
-		return "", false
-	}
-	mark, ok := marks[c]
-	if !ok {
-		return "", false
-	}
-	return fmt.Sprintf("the gap on line %d of %s", mark.Line, mark.Gaps), true
 }
 
 // pkgName names a package by its directory, as go test does: ., ./format,

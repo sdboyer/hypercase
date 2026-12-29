@@ -286,7 +286,7 @@ func TestStripRootCheckVia(t *testing.T) {
 		s.passes(r)
 	}
 	s.hasSections(prices, nil, "via/nobody/go/", "via/parse/go/", "variant/doubled/via/nobody/go/")
-	if _, ok := archive.Parse(s.read(prices)).Section("out/parse/go/outcome"); !ok {
+	if _, ok := s.merged(prices).Section("out/parse/go/outcome"); !ok {
 		t.Errorf("strip removed parse's known gap:\n%s", s.read(prices))
 	}
 	s.passes(s.normal("strip-a"))
@@ -506,7 +506,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 					s.passes(r)
 				}
 				for _, sec := range []string{"via/Old/go/quote/A1", "via/perturbation/go/quote/A1", "out/Old/go/outcome", "out/my test/go/outcome", "out/variant/go/outcome"} {
-					if _, ok := archive.Parse(s.read(prices)).Section(sec); ok {
+					if _, ok := s.merged(prices).Section(sec); ok {
 						t.Errorf("the strip with no flags, then the update, left %s in %s", sec, prices)
 					}
 				}
@@ -575,7 +575,7 @@ func TestStripFailingConverter(t *testing.T) {
 
 	s.passes(s.strip("--test", archive.NewTestID("import", lang.Go).String()))
 	rs := s.settle(stripModule...)
-	a := archive.Parse(s.read(prices))
+	a := s.merged(prices)
 	for _, name := range []string{"out/import/go/outcome", "via/import/go/quote/A1"} {
 		if _, ok := a.Section(name); ok {
 			t.Errorf("the update wrote %s for import's failing case:\n%s", name, s.read(prices))

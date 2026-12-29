@@ -436,7 +436,7 @@ func TestStaleEntries(t *testing.T) {
 				return []childRun{{"", "strip-a-list", true}, {"b", "strip-b-nolist", true}}
 			},
 			gone: []string{"go/b/export/prices/out/list/", "go/b/script/plain/out/list/"},
-			kept: []string{"go/" + topHarness + "/export/prices/out/list/", "go/" + topHarness + "/script/plain/out/list/"},
+			kept: []string{"go/b/export/prices/out/evaluate/"},
 		},
 		{
 			name: "perturbation", why: "both packages drop louder from the export type",

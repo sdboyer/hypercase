@@ -27,7 +27,7 @@ const (
 func (s *sandbox) under(rel, prefix string) []string {
 	s.t.Helper()
 	var got []string
-	for _, sec := range archive.Parse(s.read(rel)).Sections {
+	for _, sec := range s.merged(rel).Sections {
 		if strings.HasPrefix(sec.Name, prefix) {
 			got = append(got, sec.Name)
 		}
@@ -145,7 +145,7 @@ func TestFileConverterWriteFile(t *testing.T) {
 	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("the base's via/ sections are %q, want %q", got, want)
 	}
-	if data, _ := archive.Parse(s.read(prices)).Section("out/import/go/inputs"); !strings.Contains(string(data), "render/trail\n  in/import/write/render/trail\n") {
+	if data, _ := s.merged(prices).Section("out/import/go/inputs"); !strings.Contains(string(data), "render/trail\n  in/import/write/render/trail\n") {
 		t.Errorf("import's inputs file doesn't map render/trail to in/import/write/render/trail:\n%s", data)
 	}
 	s.passes(s.normal("chain-writes"))
@@ -186,7 +186,7 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.fails(s.normal("chain"), "export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this case.")
 	// chain-unjudged's import reads no flaw, and fails on no error.
 	s.passes(s.update("chain-unjudged"))
-	if got, _ := archive.Parse(s.read(prices)).Section("variant/unclosed/out/import/go/outcome"); string(got) != "passed\n" {
+	if got, _ := s.merged(prices).Section("variant/unclosed/out/import/go/outcome"); string(got) != "passed\n" {
 		t.Errorf("chain-unjudged's update writes unclosed's import outcome %q, want %q", got, "passed\n")
 	}
 	s.write(prices, clean, "restore it")
@@ -1944,7 +1944,7 @@ func TestFileConverterUncalled(t *testing.T) {
 	// import's case of the base: its outcome and its product.
 	importCase := func() map[string]string {
 		m := map[string]string{}
-		for _, sec := range archive.Parse(s.read(prices)).Sections {
+		for _, sec := range s.merged(prices).Sections {
 			if strings.HasPrefix(sec.Name, "out/import/go/") || strings.HasPrefix(sec.Name, "via/import/go/") {
 				m[sec.Name] = string(sec.Data)
 			}

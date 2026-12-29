@@ -11,21 +11,23 @@ import (
 // Step 6: corpus types and converters, over the ladder of
 // fixtures_converters_test.go.
 
-// hasSections checks an archive holds each section, with its bytes, and
+// hasSections checks an archive, merged with the files of its directory
+// in the harness directories, has each section, with its bytes, and
 // lacks each section whose name starts with one in lacking, but a case's
 // outcome, which every case has, and the sections it holds: lacking
 // out/evaluate/go/ says the case has nothing but its outcome and what want
 // names in it.
 func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...string) {
 	s.t.Helper()
-	data := s.read(rel)
+	a := s.merged(rel)
+	data := a.Format()
 	for name, body := range want {
 		if !bytes.Contains(data, []byte("-- "+name+" --\n"+body)) {
 			s.t.Errorf("%s lacks the section %s holding %q:\n%s", rel, name, body, data)
 		}
 	}
 	for _, name := range lacking {
-		for _, sec := range archive.Parse(data).Sections {
+		for _, sec := range a.Sections {
 			if _, wanted := want[sec.Name]; strings.HasPrefix(sec.Name, name) && !isOutcome(sec.Name) && !wanted {
 				s.t.Errorf("%s holds %s, and shouldn't:\n%s", rel, name, data)
 				break
@@ -420,7 +422,7 @@ func TestConverterTMisuse(t *testing.T) {
 	s.fails(s.update("ladder"), want...)
 	for _, m := range misuses {
 		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/go/")
-		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/go/outcome"); ok {
+		if _, ok := s.merged("testdata/script/" + m.name + ".txtar").Section("out/parse/go/outcome"); ok {
 			t.Errorf("the update wrote parse's outcome for %s, whose converter misuses T", m.name)
 		}
 	}

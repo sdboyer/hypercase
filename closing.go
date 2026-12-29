@@ -362,9 +362,9 @@ func (st *staging) tail(n note) closing {
 		case f.fault != "":
 			return closing{advice: "Fix the probe."}
 		case f.skip != "":
-			return closing{"If the suite should run on the input, fix the probe. If not, delete the section by hand;", claims{Leaves: n.file}}
+			return closing{"If the suite should run on the input, fix the probe. If not, delete the file by hand;", claims{Leaves: n.file}}
 		}
-		return closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the section by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
+		return closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the file by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
 	case aboutProductOrphan:
 		switch {
 		case f.runs() && st.ran:
