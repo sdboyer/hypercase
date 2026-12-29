@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/sdboyer/hypercase"
@@ -33,8 +34,9 @@ const meetBound = time.Minute
 
 // meet waits at the meeting the instruction names, "<name> <count>", until
 // count cases have come, which only cases that run at once can do. Past
-// meetBound, it fails the case, and the run goes on.
-func meet(t *hypercase.T, instruction string) {
+// meetBound, it fails t, a case's T or the *testing.T that T.Testing gives
+// one, and so the case, and the run goes on.
+func meet(t testing.TB, instruction string) {
 	name, count, _ := strings.Cut(instruction, " ")
 	n, err := strconv.Atoi(count)
 	if name == "" || err != nil || n < 1 {

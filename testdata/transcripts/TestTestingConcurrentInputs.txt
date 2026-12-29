@@ -1,0 +1,49 @@
+$ edit testdata/script/a.txtar  # an input whose f meets b's
+$ edit testdata/script/b.txtar  # an input whose f meets a's
+# FIXTURE_UPDATE_GOLDEN=1 go test -parallel=2, with testing-concurrent, passes: the f's of a and b met. Its output isn't recorded: the child's lines come in the order its tests ran.
+$ cat testdata/script/a.txtar
+f waits at a meeting until the f of b has come.
+-- in/real/meet --
+ab 2
+-- out/after/go/inputs --
+values.txt
+  all inputs
+-- out/after/go/outcome --
+passed
+-- out/after/go/values.txt --
+reached
+-- out/real/go/inputs --
+values.txt
+  all inputs
+-- out/real/go/outcome --
+passed
+-- out/real/go/values.txt --
+passed: true
+subtests ended: 0
+-- out/tested/go/inputs --
+-- out/tested/go/outcome --
+passed
+$ cat testdata/script/b.txtar
+f waits at a meeting until the f of a has come.
+-- in/real/meet --
+ab 2
+-- out/after/go/inputs --
+values.txt
+  all inputs
+-- out/after/go/outcome --
+passed
+-- out/after/go/values.txt --
+reached
+-- out/real/go/inputs --
+values.txt
+  all inputs
+-- out/real/go/outcome --
+passed
+-- out/real/go/values.txt --
+passed: true
+subtests ended: 0
+-- out/tested/go/inputs --
+-- out/tested/go/outcome --
+passed
+# Under -parallel=1, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.
+# Under -parallel=4, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.

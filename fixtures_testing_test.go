@@ -32,6 +32,8 @@ func readReal(in fs.FS, name string) (string, bool) {
 // test T.Testing gives, and writes values.txt with whether that test
 // passed, and how many of its subtests ended before Testing returned:
 //
+//	real/meet           the meeting f waits at, as meet's instruction
+//	                    names it, before the instructions below
 //	real/fail           given to the test's Error
 //	real/skip           given to the test's Skip
 //	real/panic          panicked with, in f
@@ -55,6 +57,9 @@ var real = hypercase.Suite[Script]{
 		var ended atomic.Int64
 		var env, flags string
 		passed := t.Testing(func(tt *testing.T) {
+			if instruction, ok := readReal(in, "meet"); ok {
+				meet(tt, instruction)
+			}
 			if msg, ok := readReal(in, "fail"); ok {
 				tt.Error(msg)
 			}
@@ -142,6 +147,11 @@ var testingRegistrations = map[string]func(){
 	// testing, where the child's test fails once its cases have run,
 	// as a TestMain's check could fail it.
 	"testing-after": registerTesting,
+	// testing, with ConcurrentInputs too, so the child runs a corpus's
+	// archives at once.
+	"testing-concurrent": func() {
+		hypercase.Register(project, rootPkg, scriptType, own(real, tested, after), hypercase.ChildProcess(), hypercase.ConcurrentInputs())
+	},
 	// real, with its cases in the test binary's own process.
 	"testing-in-process": func() { hypercase.Register(project, rootPkg, scriptType, own(real)) },
 	// real, with ChildProcess given twice.
