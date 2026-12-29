@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"fmt"
+	"path"
 	"strings"
 	"testing"
 
@@ -84,9 +85,9 @@ func disagree(fact, fix string) string {
 const staleRegistry = " If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top."
 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
-// from the module root, when its package holds no _test.go file.
+// from the module root, when its package has no _test.go file.
 func untestedRefusal(reg string) string {
-	return reg + " is a registry, and " + untestedWhy + ".\nDelete it, or restore its package's tests."
+	return reg + " is a registry, and " + untestedWhy + ".\nDelete its harness directory, " + path.Dir(reg) + "/, or restore its package's tests."
 }
 
 // untestedWhy is why the run refuses a registry in a package with no

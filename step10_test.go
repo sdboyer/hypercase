@@ -1499,9 +1499,7 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 		s.passes(up)
 		s.contains(up, updateRefusal("testdata/hypercase/go/b/registry.json: "+untestedWhy), skippedCheck("paths"))
 	}
-	s.remove("testdata/hypercase/go/b/registry.json", "delete b's registry, which no update writes")
-	s.fails(s.normal("ladder-a-paths"), "testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
-	s.removeAll("testdata/hypercase/go/b", "delete b's harness directory, which no update writes")
+	s.removeAll("testdata/hypercase/go/b", "delete b's harness directory, as the message says")
 	s.passes(s.update("ladder-a-paths"))
 	s.passes(s.normal("ladder-a-paths"))
 	s.done()

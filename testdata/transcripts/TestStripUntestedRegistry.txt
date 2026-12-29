@@ -91,7 +91,7 @@ $ edit testdata/hypercase/go/~/export/prices/via/parse/quote/A1  # a product par
 $ edit testdata/hypercase/go/~/export/prices/variant/doubled/via/parse/quote/A1  # a product parse doesn't make, in the variant's parse case, which its gap marks
 $ go test  # strip-a
     testdata/hypercase/go/c/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/c/, or restore its package's tests.
     testdata/hypercase/go/~/export/prices/variant/doubled/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/~/export/prices/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.

@@ -22,6 +22,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // olderData is a registry of an older format, of which Peek reads only
@@ -792,17 +793,19 @@ func TestReadSet(t *testing.T) {
 		"testdata/hypercase/go/a~~b/registry.json": at(".", goTests),
 		"testdata/hypercase/go/x~/registry.json":   at(".", goTests),
 		"testdata/hypercase/go/h/checks/x.txt":     test,
-		"testdata/hypercase/go/k":                  {Mode: fs.ModeSymlink, Data: []byte("~")},
-		"testdata/hypercase/go/old.json":           {Data: old},
-		"testdata/hypercase/go/d/registry.json/x":  test,
-		"testdata/hypercase/go/l/registry.json":    {Mode: fs.ModeSymlink, Data: []byte("..json")},
-		"testdata/hypercase/go/n/registry.json":    {Data: []byte("not json\n")},
-		"testdata/hypercase/go/f/registry.json":    {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
-		"o/x_test.go":                              test,
-		"testdata/hypercase/go/o/registry.json":    {Data: outside},
-		"testdata/hypercase/go/s/registry.json":    at(".", goTests),
-		"t":                                        test,
-		"testdata/hypercase/go/t/registry.json":    at(".", goTests),
+		// A write of i's registry, its first, was cut short.
+		"testdata/hypercase/go/i/" + tempwrite.Prefix + "registry.json-123": test,
+		"testdata/hypercase/go/k":                 {Mode: fs.ModeSymlink, Data: []byte("~")},
+		"testdata/hypercase/go/old.json":          {Data: old},
+		"testdata/hypercase/go/d/registry.json/x": test,
+		"testdata/hypercase/go/l/registry.json":   {Mode: fs.ModeSymlink, Data: []byte("..json")},
+		"testdata/hypercase/go/n/registry.json":   {Data: []byte("not json\n")},
+		"testdata/hypercase/go/f/registry.json":   {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
+		"o/x_test.go":                             test,
+		"testdata/hypercase/go/o/registry.json":   {Data: outside},
+		"testdata/hypercase/go/s/registry.json":   at(".", goTests),
+		"t":                                       test,
+		"testdata/hypercase/go/t/registry.json":   at(".", goTests),
 		// Rust's test file is a directory, which matches no pattern.
 		"r/tests/a.rs/x": test,
 		"testdata/hypercase/rust/r/registry.json": at(".", rustTests...),
@@ -842,7 +845,10 @@ func TestReadSet(t *testing.T) {
 		{"testdata/hypercase/go/e/registry.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
 		{"testdata/hypercase/go/f/registry.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
 		{"testdata/hypercase/go/g/registry.json", stale("x"), false},
-		{"testdata/hypercase/go/h", is("it has no registry.json, the package's registry"), true},
+		{"testdata/hypercase/go/h", func(err error) bool {
+			return errors.As(err, new(*NoRegistryError)) && err.Error() == "it has no registry.json, the package's registry"
+		}, true},
+		{"testdata/hypercase/go/i", is("it has no registry.json, the package's registry, only a temp file a write of it left"), true},
 		{"testdata/hypercase/go/k", notDir, true},
 		{"testdata/hypercase/go/l/registry.json", notFile, true},
 		{"testdata/hypercase/go/n/registry.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry: ") }, true},
