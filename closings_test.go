@@ -135,13 +135,14 @@ func TestClosings(t *testing.T) {
 			total += len(g.scenarios)
 			t.Run(g.name, func(t *testing.T) {
 				t.Parallel()
-				clean := g.clean(t)
+				s := g.clean(t)
 				if g.packed {
-					for name, got := range g.runPacked(t, clean, kinds) {
+					for name, got := range g.runPacked(t, s, kinds) {
 						record(g.name+"/"+name, got)
 					}
 					return
 				}
+				clean := s.snapshot()
 				for _, sc := range g.scenarios {
 					t.Run(sc.name, func(t *testing.T) {
 						t.Parallel()
@@ -356,8 +357,8 @@ type closingGrid struct {
 	packed        bool
 }
 
-// clean is the fixture, written by one update, by path.
-func (g closingGrid) clean(t *testing.T) map[string][]byte {
+// clean is the fixture, written by one update, in a sandbox of its own.
+func (g closingGrid) clean(t *testing.T) *sandbox {
 	s := newSandbox(t, g.fixture)
 	for _, p := range g.remove {
 		s.remove(p, "leave the grid's archive")
@@ -370,7 +371,7 @@ func (g closingGrid) clean(t *testing.T) map[string][]byte {
 			t.Fatalf("the first update of %s failed:\n%s", g.pkgs[i].pkg, s.shown(r))
 		}
 	}
-	return s.snapshot()
+	return s
 }
 
 // runAll runs each package at once, as go test ./... runs them, each
@@ -465,12 +466,12 @@ func (ls childLogs) log(t *testing.T, s *sandbox) {
 // runPacked runs a packed grid's scenarios, and the runs after them that
 // their closings' claims need, judges each scenario on the records of its
 // variant, as run judges its one, and returns what the notes of each that
-// ran reach, by its name.
-func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[int]string) map[string]reach {
-	s := newSandbox(t, "empty")
-	for _, p := range slices.Sorted(maps.Keys(clean)) {
-		s.write(p, clean[p], "the clean fixture")
-	}
+// ran reach, by its name. It runs them in s, the clean fixture's sandbox,
+// which no other scenario uses: a packed grid's archive has a file in its
+// harness directories for each case of every scenario, thousands in the
+// largest grids, so the grid runs where its first update wrote them,
+// rather than in a copy.
+func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) map[string]reach {
 	s.edit(g.archive, "the scenarios", func(a *archive.Archive) {
 		// Each scenario edits its variant's sections alone, so its edits
 		// read those, and not every section of the archive.
