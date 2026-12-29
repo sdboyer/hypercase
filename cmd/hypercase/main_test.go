@@ -126,16 +126,25 @@ func mapped(data string) string {
 // under returns files, those of a module whose corpus root is its root
 // and the top of its repository, as they are with the module in dir, a
 // slash path from the top, below a module at the top: each file under dir,
-// and each registry at the top, named by its package's path from there,
-// recording its corpus root's.
+// and each harness directory's at the top, named by its package's path
+// from there, its registry recording its corpus root's.
 func under(t *testing.T, dir string, files map[string]string) map[string]string {
 	t.Helper()
 	out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
 	for p, data := range files {
-		l, file, ok := strings.Cut(strings.TrimPrefix(p, root.Registries+"/"), "/")
-		pkg, named := root.PackageOfFile(file)
-		if !strings.HasPrefix(p, root.Registries+"/") || !ok || !named {
+		parts := strings.SplitN(strings.TrimPrefix(p, root.Registries+"/"), "/", 3)
+		if !strings.HasPrefix(p, root.Registries+"/") || len(parts) != 3 {
 			out[dir+"/"+p] = data
+			continue
+		}
+		l, rest := parts[0], parts[2]
+		pkg, named := root.PackageOfHarnessDir(parts[1])
+		if !named {
+			t.Fatalf("%s is in no package's harness directory", p)
+		}
+		moved := registry.DirOf(l, dirAt(path.Join(dir, pkg.Dir())))
+		if rest != root.RegistryFile {
+			out[moved+"/"+rest] = data
 			continue
 		}
 		g, err := registry.Parse([]byte(data))
@@ -143,7 +152,7 @@ func under(t *testing.T, dir string, files map[string]string) map[string]string 
 			t.Fatalf("the registry %s: %v", p, err)
 		}
 		g.CorpusRoot = dirAt(path.Join(dir, g.CorpusRoot.Dir()))
-		out[registry.PathOf(l, dirAt(path.Join(dir, pkg.Dir())))] = string(g.Marshal())
+		out[moved+"/"+rest] = string(g.Marshal())
 	}
 	return out
 }

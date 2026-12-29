@@ -325,18 +325,19 @@ func TestSkippedError(t *testing.T) {
 // TestParseRepoDir: a directory of a repository is a clean slash path from
 // its top that doesn't start with .., and nothing else is, whether parsed
 // or decoded. It encodes as its path, and reads back as itself. A
-// package's is one with no ~ too, and its registry's file is named by its
-// path, each / written ~, then .json, and the name reads back as the
-// package; a name that is no package's file reads as none.
+// package's is one with no ~ too, and its harness directory is named by
+// its path, each / written ~, or ~ for the top's, and the name reads back
+// as the package; a name that is no package's harness directory reads as
+// none.
 func TestParseRepoDir(t *testing.T) {
 	for _, tt := range []struct{ dir, file string }{
-		{".", "..json"},
-		{"a", "a.json"},
-		{"cmd/sheet", "cmd~sheet.json"},
-		{"walkthrough/sheets/step05", "walkthrough~sheets~step05.json"},
-		{"_x/.y/testdata", "_x~.y~testdata.json"},
-		{"a.json", "a.json.json"},
-		{"a..b", "a..b.json"},
+		{".", "~"},
+		{"a", "a"},
+		{"cmd/sheet", "cmd~sheet"},
+		{"walkthrough/sheets/step05", "walkthrough~sheets~step05"},
+		{"_x/.y/testdata", "_x~.y~testdata"},
+		{"a.json", "a.json"},
+		{"a..b", "a..b"},
 	} {
 		d, err := ParseRepoDir(tt.dir)
 		if err != nil || d.Dir() != tt.dir || d.String() != tt.dir {
@@ -353,11 +354,11 @@ func TestParseRepoDir(t *testing.T) {
 		if err := json.Unmarshal(data, &back); err != nil || back != d {
 			t.Errorf("the directory %s reads back as %q, %v", tt.dir, back.Dir(), err)
 		}
-		if got := d.File(); got != tt.file {
-			t.Errorf("the package %s's registry is named %s, want %s", tt.dir, got, tt.file)
+		if got := d.HarnessDir(); got != tt.file {
+			t.Errorf("the package %s's harness directory is named %s, want %s", tt.dir, got, tt.file)
 		}
-		if back, ok := PackageOfFile(tt.file); !ok || back != d {
-			t.Errorf("PackageOfFile(%s) = %q, %v; want %s", tt.file, back.Dir(), ok, tt.dir)
+		if back, ok := PackageOfHarnessDir(tt.file); !ok || back != d {
+			t.Errorf("PackageOfHarnessDir(%s) = %q, %v; want %s", tt.file, back.Dir(), ok, tt.dir)
 		}
 	}
 	if TopDir().Dir() != "." {
@@ -379,19 +380,18 @@ func TestParseRepoDir(t *testing.T) {
 	if d, err := ParseRepoDir("a~b/c"); err != nil || d.Dir() != "a~b/c" {
 		t.Errorf("ParseRepoDir(a~b/c) = %q, %v; want it accepted, as a corpus root may have a ~", d.Dir(), err)
 	}
-	if _, err := ParsePackage("a~b/c"); err == nil || err.Error() != `"a~b/c" has a ~, which the name of a registry's file writes for each /` {
+	if _, err := ParsePackage("a~b/c"); err == nil || err.Error() != `"a~b/c" has a ~, which the name of a harness directory writes for each /` {
 		t.Errorf("ParsePackage(a~b/c) = %v, want it refused for its ~", err)
 	}
-	for _, name := range []string{"a", "a.txt", ".json", "~a.json", "a~~b.json", "a~.json", "a~..~b.json", "..~.json", "...json", "..~go.json", "README.md"} {
-		if d, ok := PackageOfFile(name); ok {
-			t.Errorf("PackageOfFile(%s) = %q, want none", name, d.Dir())
+	for _, name := range []string{"", ".", "..", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b"} {
+		if d, ok := PackageOfHarnessDir(name); ok {
+			t.Errorf("PackageOfHarnessDir(%s) = %q, want none", name, d.Dir())
 		}
 	}
 }
 
 // TestHarnessOf: a package's harness is its path from its corpus root,
-// which starts with .. where the package is outside it, and its findings
-// are in its testdata/checks/, from the corpus root.
+// which starts with .. where the package is outside it.
 func TestHarnessOf(t *testing.T) {
 	for _, tt := range []struct {
 		root, pkg, harness string
@@ -420,13 +420,6 @@ func TestHarnessOf(t *testing.T) {
 			t.Errorf("HarnessOf(%s, %s) = %q, %d up; want %q, %d up", tt.root, tt.pkg, h.Dir(), h.Up(), tt.harness, tt.up)
 		}
 	}
-	if got := HarnessOf(TopDir(), TopDir()).Findings(); got != "testdata/checks" {
-		t.Errorf("the corpus root's own harness's findings are in %s, want testdata/checks", got)
-	}
-	a, _ := ParseRepoDir("a")
-	if got := HarnessOf(a, TopDir()).Findings(); got != "../testdata/checks" {
-		t.Errorf("the harness ..'s findings are in %s, want ../testdata/checks", got)
-	}
 }
 
 // TestCompareHarness: harnesses are ordered by their paths, a name at a
@@ -454,20 +447,19 @@ func TestCompareHarness(t *testing.T) {
 	}
 }
 
-// TestPkgPaths: a package's testdata/ and findings directory, from the
-// module root.
+// TestPkgPaths: a package's testdata/, from the module root.
 func TestPkgPaths(t *testing.T) {
 	fsys := fstest.MapFS{"go.mod": {Data: []byte("module x\n")}}
-	for _, tt := range []struct{ dir, testdata, findings string }{
-		{".", "testdata", "testdata/checks"},
-		{"a/b", "a/b/testdata", "a/b/testdata/checks"},
+	for _, tt := range []struct{ dir, testdata string }{
+		{".", "testdata"},
+		{"a/b", "a/b/testdata"},
 	} {
 		p, err := PackageOf(fsys, tt.dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p.Testdata() != tt.testdata || p.Findings() != tt.findings {
-			t.Errorf("the package %s: Testdata() = %s, Findings() = %s; want %s and %s", tt.dir, p.Testdata(), p.Findings(), tt.testdata, tt.findings)
+		if p.Testdata() != tt.testdata {
+			t.Errorf("the package %s: Testdata() = %s; want %s", tt.dir, p.Testdata(), tt.testdata)
 		}
 	}
 }

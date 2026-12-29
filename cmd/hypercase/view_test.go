@@ -77,11 +77,12 @@ func toy(t *testing.T) *gittest.Repo {
 	return g
 }
 
-// toyRegistries returns the registries, in this repository's working
-// tree, of the toy's packages in dir or below it, a slash path from the
-// toy's module root, each as it is in a repository whose top is the toy's
-// module root: at the path that names its package from there, recording
-// its corpus root's path from there.
+// toyRegistries returns the files of the harness directories, in this
+// repository's working tree, of the toy's packages in dir or below it, a
+// slash path from the toy's module root, each as it is in a repository
+// whose top is the toy's module root: in the harness directory that names
+// its package from there, a registry recording its corpus root's path
+// from there.
 func toyRegistries(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	// fromToy returns p, a slash path from this repository's top, from the
@@ -104,7 +105,7 @@ func toyRegistries(t *testing.T, dir string) map[string]string {
 			t.Fatal(err)
 		}
 		for _, e := range entries {
-			pkg, ok := root.PackageOfFile(e.Name())
+			pkg, ok := root.PackageOfHarnessDir(e.Name())
 			if !ok {
 				continue
 			}
@@ -112,20 +113,36 @@ func toyRegistries(t *testing.T, dir string) map[string]string {
 			if !ok || rel != dir && !strings.HasPrefix(rel, dir+"/") {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(regs, l.Name(), e.Name()))
+			from := path.Join(root.Registries, l.Name(), e.Name())
+			to := registry.DirOf(l.Name(), dirAt(rel))
+			err := fs.WalkDir(os.DirFS(hcTop), from, func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				data, err := os.ReadFile(filepath.Join(hcTop, filepath.FromSlash(p)))
+				if err != nil {
+					return err
+				}
+				rest := strings.TrimPrefix(p, from+"/")
+				if rest != root.RegistryFile {
+					files[to+"/"+rest] = string(data)
+					return nil
+				}
+				g, err := registry.Parse(data)
+				if err != nil {
+					return fmt.Errorf("the registry %s: %v", p, err)
+				}
+				c, ok := fromToy(g.CorpusRoot.Dir())
+				if !ok {
+					return fmt.Errorf("the registry %s names the corpus root %s, outside the toy", p, g.CorpusRoot)
+				}
+				g.CorpusRoot = dirAt(c)
+				files[to+"/"+rest] = string(g.Marshal())
+				return nil
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			g, err := registry.Parse(data)
-			if err != nil {
-				t.Fatalf("the registry %s: %v", e.Name(), err)
-			}
-			c, ok := fromToy(g.CorpusRoot.Dir())
-			if !ok {
-				t.Fatalf("the registry %s names the corpus root %s, outside the toy", e.Name(), g.CorpusRoot)
-			}
-			g.CorpusRoot = dirAt(c)
-			files[registry.PathOf(l.Name(), dirAt(rel))] = string(g.Marshal())
 		}
 	}
 	if len(files) == 0 {

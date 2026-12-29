@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -2033,8 +2034,9 @@ func toyCopy(t *testing.T) (top, dir string, goCmd func(extra []string, args ...
 	return top, dir, goCmd
 }
 
-// toyRegistriesAt returns the registries of the toy's packages in the
-// repository whose top is hc, by their slash paths from there.
+// toyRegistriesAt returns the files of the harness directories of the
+// toy's packages in the repository whose top is hc, their registries
+// among them, by their slash paths from there.
 func toyRegistriesAt(t *testing.T, hc string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
@@ -2049,14 +2051,21 @@ func toyRegistriesAt(t *testing.T, hc string) map[string]string {
 			t.Fatal(err)
 		}
 		for _, e := range entries {
-			if pkg, ok := root.PackageOfFile(e.Name()); !ok || !strings.HasPrefix(pkg.Dir()+"/", toyAt+"/") {
+			if pkg, ok := root.PackageOfHarnessDir(e.Name()); !ok || !strings.HasPrefix(pkg.Dir()+"/", toyAt+"/") {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(regs, l.Name(), e.Name()))
+			dir := path.Join(root.Registries, l.Name(), e.Name())
+			err := fs.WalkDir(os.DirFS(hc), dir, func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				data, err := os.ReadFile(filepath.Join(hc, filepath.FromSlash(p)))
+				files[p] = string(data)
+				return err
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			files[path.Join(root.Registries, l.Name(), e.Name())] = string(data)
 		}
 	}
 	return files

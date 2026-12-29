@@ -206,7 +206,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// do, as their removal below goes.
 	var own, checked []ownRegistry
 	for _, g := range d.Regs {
-		r := ownRegistry{path: filepath.Join(top, filepath.FromSlash(g.Path())), findings: onDisk(g.Package.Findings()), lang: g.Lang, checked: g.Registry.RootPackage}
+		r := ownRegistry{path: filepath.Join(top, filepath.FromSlash(g.Path())), findings: filepath.Join(top, filepath.FromSlash(registry.FindingsOf(g.Lang, g.Dir))), lang: g.Lang, checked: g.Registry.RootPackage}
 		if r.checked {
 			checked = append(checked, r)
 		} else {

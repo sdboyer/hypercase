@@ -27,15 +27,32 @@ import (
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// Format is the version of what a registry holds and of what an update
-// writes in an archive. It changes on any change to either.
-const Format = 22
+// Format is the version of what a registry records and of what an update
+// writes, in its harness directory, and where. It changes on any change to
+// either.
+const Format = 23
+
+// DirOf returns the harness directory of the package in pkg, of the
+// language lang, where its update writes everything it writes, a slash
+// path from the repository's top: testdata/hypercase/<lang>/<harness>,
+// named as pkg.HarnessDir names it.
+func DirOf(lang string, pkg root.RepoDir) string {
+	return path.Join(root.Registries, lang, pkg.HarnessDir())
+}
 
 // PathOf returns the path of the registry of the package in pkg, of the
-// language lang, a slash path from the repository's top:
-// testdata/hypercase/<lang>/<file>, its file named as pkg.File names it.
+// language lang, a slash path from the repository's top: the
+// registry.json of its harness directory, as DirOf names it.
 func PathOf(lang string, pkg root.RepoDir) string {
-	return path.Join(root.Registries, lang, pkg.File())
+	return path.Join(DirOf(lang, pkg), root.RegistryFile)
+}
+
+// FindingsOf returns the directory of the findings of the corpus checks of
+// the package in pkg, of the language lang, a slash path from the
+// repository's top: the checks/ of its harness directory, as DirOf names
+// it.
+func FindingsOf(lang string, pkg root.RepoDir) string {
+	return path.Join(DirOf(lang, pkg), archive.ChecksDir)
 }
 
 // A Registry is what one package registers. Its path gives its language,
@@ -1092,6 +1109,32 @@ type TempError struct{}
 
 func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
 
+// A FlatError is why a [Set] refuses a regular file in a language's
+// directory under testdata/hypercase/, where each package's registry is
+// the registry.json of its harness directory. Err is the [*FormatError] of
+// a registry of another format, or nil for a file that is no registry.
+type FlatError struct{ Err error }
+
+func (e *FlatError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("it is a registry, of another format: %v, and a language's directory has only a harness directory for each package, with the package's registry, %s, in it", e.Err, root.RegistryFile)
+	}
+	return fmt.Sprintf("it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, %s, in it", root.RegistryFile)
+}
+
+func (e *FlatError) Unwrap() error { return e.Err }
+
+// flat returns why a regular file in a language's directory, of the given
+// bytes, is no registry, as a [*FlatError]: of another format, as Peek
+// finds it, or no registry at all.
+func flat(data []byte) error {
+	var fe *FormatError
+	if _, err := Peek(data); errors.As(err, &fe) {
+		return &FlatError{Err: fe}
+	}
+	return &FlatError{}
+}
+
 // A LinkError is why a [Set] refuses a registry whose package's path from
 // the repository's top goes through a symbolic link, as [PackageLink]
 // finds one: a reader of the files on disk follows the link to the
@@ -1255,11 +1298,11 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			unowned(lp, fmt.Errorf("its name, %q, breaks the naming rule, %s, which a language's directory of registries follows", l.Name(), archive.NameRule))
 			continue
 		}
-		files, err := fs.ReadDir(fsys, lp)
+		entries, err := fs.ReadDir(fsys, lp)
 		if err != nil {
 			return nil, nil, readErr(lp, err)
 		}
-		for _, f := range files {
+		for _, f := range entries {
 			fp := path.Join(lp, f.Name())
 			switch {
 			case archive.IsTemp(f.Name()) && inFlight:
@@ -1267,23 +1310,50 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			case archive.IsTemp(f.Name()):
 				unowned(fp, &TempError{})
 				continue
-			}
-			pkg, ok := root.PackageOfFile(f.Name())
-			if !ok || !f.Type().IsRegular() {
-				unowned(fp, fmt.Errorf("it is no registry's file: a registry is a regular file, named by %s", root.FileRule))
+			case f.Type().IsRegular():
+				data, err := fs.ReadFile(fsys, fp)
+				if err != nil {
+					return nil, nil, readErr(fp, err)
+				}
+				unowned(fp, flat(data))
 				continue
 			}
-			data, err := fs.ReadFile(fsys, fp)
+			pkg, ok := root.PackageOfHarnessDir(f.Name())
+			if !ok || !f.IsDir() {
+				unowned(fp, fmt.Errorf("it is no harness directory: a package's harness directory is a directory, named by %s", root.HarnessDirRule))
+				continue
+			}
+			rp := path.Join(fp, root.RegistryFile)
+			switch fi, err := fs.Lstat(fsys, rp); {
+			case errors.Is(err, fs.ErrNotExist):
+				unowned(fp, fmt.Errorf("it has no %s, the package's registry", root.RegistryFile))
+				continue
+			case err != nil:
+				return nil, nil, readErr(rp, err)
+			case !fi.Mode().IsRegular():
+				unowned(rp, fmt.Errorf("it is no registry: a registry is a regular file"))
+				continue
+			}
+			temps, err := fs.ReadDir(fsys, fp)
 			if err != nil {
 				return nil, nil, readErr(fp, err)
+			}
+			for _, e := range temps {
+				if archive.IsTempOf(e.Name(), root.RegistryFile) && !inFlight {
+					unowned(path.Join(fp, e.Name()), &TempError{})
+				}
+			}
+			data, err := fs.ReadFile(fsys, rp)
+			if err != nil {
+				return nil, nil, readErr(rp, err)
 			}
 			h, err := Peek(data)
 			switch {
 			case errors.As(err, new(*FormatError)):
-				errs = append(errs, &SetError{Path: fp, Err: err, Lang: l.Name(), Package: pkg})
+				errs = append(errs, &SetError{Path: rp, Err: err, Lang: l.Name(), Package: pkg})
 				continue
 			case err != nil:
-				unowned(fp, err)
+				unowned(rp, err)
 				continue
 			}
 			heads = append(heads, head{lang: l.Name(), pkg: pkg, h: h, data: data})
@@ -1321,8 +1391,8 @@ func rootsOf(heads []head) []root.RepoDir {
 // ReadSet reads the registries of the corpus root c, a directory of the
 // repository whose top is fsys's root, from the repository's
 // testdata/hypercase/: every language's, in a directory there named by the
-// language, each in a file named by its package, as root.PackageOfFile
-// reads the name. It walks no tree, and knows no language: what it needs
+// language, each the registry.json of a harness directory named by its
+// package, as root.PackageOfHarnessDir reads the name. It walks no tree, and knows no language: what it needs
 // of a registry, the registry and its path record. It reads and checks
 // every registry there, whatever corpus root it names, and takes those
 // that name c, so a file it can't take fails every reader of every corpus

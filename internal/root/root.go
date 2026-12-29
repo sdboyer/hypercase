@@ -120,10 +120,12 @@ func (e *NoRepoError) Error() string {
 	return fmt.Sprintf("no directory, from %s upward, has a .git, so it is in no git repository", e.Dir)
 }
 
-// Registries is the directory of a repository's registries, relative to
-// its top: testdata/hypercase/. It has a directory for each language,
-// named by it, of the registries of that language's packages in the
-// repository, each named by its package, as [RepoDir.File] names it.
+// Registries is the directory of everything the updates of a
+// repository's packages write, relative to its top: testdata/hypercase/.
+// It has a directory for each language, named by it, with a harness
+// directory for each of that language's packages in the repository, named
+// as [RepoDir.HarnessDir] names it, which has the package's registry,
+// [RegistryFile], and everything else its update writes.
 const Registries = testdata + "/" + archive.RegistriesDir
 
 // HasRegistries reports whether dir, on disk, has a testdata/hypercase/ of
@@ -192,18 +194,25 @@ func up(s string) int {
 	return n
 }
 
-// fileSep is what the name of a registry's file writes for each / of its
-// package's path, and registryExt ends the name.
-const (
-	fileSep     = "~"
-	registryExt = ".json"
-)
+// fileSep is what the name of a harness directory writes for each / of its
+// package's path.
+const fileSep = "~"
+
+// TopHarness is the name of the harness directory of the package at the
+// repository's top. No package's path has a ~ in it, as [ParsePackage]
+// says, so no other package's harness directory has this name.
+const TopHarness = "~"
+
+// RegistryFile is the name of a package's registry in its harness
+// directory.
+const RegistryFile = "registry.json"
 
 // A RepoDir is a directory of a repository, as a slash path from the
 // repository's top: "." for the top itself, and never one that starts with
 // .., since nothing above the top is the repository's. A registry records
-// its corpus root as one, and its file is named by its package's. Only
-// [ParseRepoDir], [ParsePackage], [PackageOfFile] and decoding make one.
+// its corpus root as one, and its harness directory is named by its
+// package's. Only [ParseRepoDir], [ParsePackage], [PackageOfHarnessDir]
+// and decoding make one.
 // The zero RepoDir is none.
 type RepoDir struct {
 	dir string
@@ -223,35 +232,37 @@ func ParseRepoDir(s string) (RepoDir, error) {
 }
 
 // ParsePackage returns the package directory s, a slash path from the
-// repository's top, or why no registry's file can be named by it: s is a
-// directory ParseRepoDir accepts, with no ~, which the name of a
-// registry's file writes for each /.
+// repository's top, or why no harness directory can be named by it: s is a
+// directory ParseRepoDir accepts, with no ~, which the name of a harness
+// directory writes for each /.
 func ParsePackage(s string) (RepoDir, error) {
 	d, err := ParseRepoDir(s)
 	switch {
 	case err != nil:
 		return RepoDir{}, err
 	case strings.Contains(s, fileSep):
-		return RepoDir{}, fmt.Errorf("%q has a %s, which the name of a registry's file writes for each /", s, fileSep)
+		return RepoDir{}, fmt.Errorf("%q has a %s, which the name of a harness directory writes for each /", s, fileSep)
 	}
 	return d, nil
 }
 
-// PackageOfFile returns the package whose registry's file is named name,
-// as [RepoDir.File] names it, and reports false where name is the file of
-// none.
-func PackageOfFile(name string) (RepoDir, bool) {
-	stem, ok := strings.CutSuffix(name, registryExt)
-	if !ok {
+// PackageOfHarnessDir returns the package whose harness directory is named
+// name, as [RepoDir.HarnessDir] names it, and reports false where name is
+// the harness directory of none.
+func PackageOfHarnessDir(name string) (RepoDir, bool) {
+	if name == TopHarness {
+		return TopDir(), true
+	}
+	if strings.Contains(name, "/") {
 		return RepoDir{}, false
 	}
-	d, err := ParsePackage(strings.ReplaceAll(stem, fileSep, "/"))
-	return d, err == nil
+	d, err := ParsePackage(strings.ReplaceAll(name, fileSep, "/"))
+	return d, err == nil && d != TopDir()
 }
 
-// FileRule says how a registry's file is named, as [RepoDir.File] names
-// it.
-const FileRule = "its package's path from the repository's top, each / written " + fileSep + ", then " + registryExt
+// HarnessDirRule says how a harness directory is named, as
+// [RepoDir.HarnessDir] names it.
+const HarnessDirRule = "its package's path from the repository's top, each / written " + fileSep + ", or " + TopHarness + " for the package at the top"
 
 // Dir returns the directory, a slash path from the repository's top.
 func (d RepoDir) Dir() string { return d.dir }
@@ -259,10 +270,16 @@ func (d RepoDir) Dir() string { return d.dir }
 // String returns the directory, as Dir does.
 func (d RepoDir) String() string { return d.dir }
 
-// File returns the name of the registry's file of the package in d: its
-// path from the repository's top, each / written ~, then .json, as ..json
-// for the top's own package and cmd~sheet.json for cmd/sheet.
-func (d RepoDir) File() string { return strings.ReplaceAll(d.dir, "/", fileSep) + registryExt }
+// HarnessDir returns the name of the harness directory of the package in
+// d, in its language's directory under testdata/hypercase/: its path from
+// the repository's top, each / written ~, as cmd~sheet for cmd/sheet, or
+// [TopHarness] for the top's own package.
+func (d RepoDir) HarnessDir() string {
+	if d.dir == "." {
+		return TopHarness
+	}
+	return strings.ReplaceAll(d.dir, "/", fileSep)
+}
 
 // MarshalText returns the directory, a slash path from the repository's
 // top.
@@ -325,10 +342,6 @@ func names(p string) []string {
 	}
 	return strings.Split(p, "/")
 }
-
-// Findings returns the directory of the harness's findings, its
-// testdata/checks/, a slash path from the corpus root.
-func (h Harness) Findings() string { return path.Join(h.dir, testdata, archive.ChecksDir) }
 
 // Rel returns target relative to base, with slashes.
 func Rel(base, target string) string {
@@ -402,10 +415,6 @@ func (p Pkg) Dir() string { return p.dir }
 // Testdata returns the package's testdata/, a slash path from the module
 // root.
 func (p Pkg) Testdata() string { return path.Join(p.dir, testdata) }
-
-// Findings returns the directory of the package's findings, its
-// testdata/checks/, a slash path from the module root.
-func (p Pkg) Findings() string { return path.Join(p.dir, testdata, archive.ChecksDir) }
 
 // A SkippedError is a directory that go test ./..., run at the module
 // root, doesn't look in, so [PackageOf] refuses it as a package's.
