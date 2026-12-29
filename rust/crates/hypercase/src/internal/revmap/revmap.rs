@@ -6,6 +6,7 @@ use std::fmt;
 
 use jenny::quote::{quote_bytes, unquote_char};
 
+use crate::archive::{InputId, InputKind, Member, PERTURBATION, TestId, VARIANT, VIA, split_input};
 use crate::internal::utf8;
 
 /// The inputs file's name in its case's test's directory, as in
@@ -21,8 +22,8 @@ pub(crate) const ALL_LINE: &str = "all inputs";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
     /// The output file: its path under its test's directory, or, for a
-    /// file converter's product file, its section below the input's prefix,
-    /// `via/<converter>/<lang>/<path>`.
+    /// file converter's product file, `via/<converter>/<path>`, as
+    /// [`product`] writes it of the base.
     pub path: Vec<u8>,
     /// The file depends on all of the case's inputs, as its declaration's
     /// AllInputs states. Such a file has no ranges.
@@ -34,7 +35,9 @@ pub struct File {
 /// Lines of one archive section.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
-    /// The section's whole name, as `in/sheet/A1`.
+    /// The section's whole name, as `in/sheet/A1`, or, for a file of a
+    /// file converter's product, its name as [`product`] writes it, as
+    /// `via/parse/cells/A1`.
     pub section: Vec<u8>,
     /// The first line, counted from 1; 0 with `end` 0 is the whole
     /// section.
@@ -75,6 +78,110 @@ impl File {
         }
         self.ranges.iter().map(Range::to_string).collect()
     }
+
+    /// The reverse map, of a file of a case of `test`, with each name the
+    /// inputs file writes as [`written`] does resolved to the name of the
+    /// section it names, in `test`'s language: its path, where `product`
+    /// says that `test` is a file converter and the path is a file of its
+    /// product, `via/<test>/<p>`; and each range's section, the language of
+    /// a perturbation's variant after `perturbation/<name>/`, and that of a
+    /// file converter's case after `via/<converter>/` in an input. Any
+    /// other name is left as it is, and so is one that isn't UTF-8, as no
+    /// section's name is. A name of a section the archive doesn't commit in
+    /// that language resolves to a section the archive doesn't have. A name
+    /// an inputs file wrote with the languages in it resolves with them
+    /// twice, which no section's name has but where a product has a
+    /// top-level directory of a language's name. It takes no two paths to
+    /// one. Go: File.Resolve.
+    pub fn resolve(&self, test: &TestId, product: bool) -> File {
+        let mut out = File {
+            path: self.path.clone(),
+            all: self.all,
+            ranges: Vec::new(),
+        };
+        let own = self::product(&InputId::BASE, test.name(), "");
+        if let Some(p) = std::str::from_utf8(&self.path)
+            .ok()
+            .filter(|_| product)
+            .and_then(|s| s.strip_prefix(own.as_str()))
+            .filter(|p| !p.is_empty())
+        {
+            out.path = InputId::BASE.via(test, p).to_string().into_bytes();
+        }
+        for r in &self.ranges {
+            out.ranges.push(Range {
+                section: section(&r.section, test.lang()),
+                ..r.clone()
+            });
+        }
+        out
+    }
+}
+
+/// How an inputs file names the file at `p`, a path in the product of the
+/// file converter named `converter`, in the input `input`:
+/// `via/<converter>/<p>`, after the input's prefix as [`written`] writes
+/// it. It is the name of the section that commits the file, less the
+/// languages [`written`] leaves out. Go: Product.
+pub fn product(input: &InputId, converter: &str, p: &str) -> String {
+    format!("{}{VIA}/{converter}/{p}", prefix(input))
+}
+
+/// How an inputs file names the section `m`: `m`'s name, less the language
+/// of a file converter's case, `via/<converter>/<p>` for
+/// `via/<converter>/<lang>/<p>`, and less the language of a perturbation's
+/// variant, `perturbation/<name>/` for the prefix
+/// `perturbation/<name>/<lang>/`. Each is the language of a case that reads
+/// the section. Go: Written.
+pub fn written(m: &Member) -> String {
+    if m.top() == VIA {
+        return product(m.input(), m.test().name(), m.path());
+    }
+    let name = m.to_string();
+    let (_, rest) = split_input(&name);
+    format!("{}{rest}", prefix(m.input()))
+}
+
+/// How an inputs file writes the prefix of the input `input`'s sections:
+/// its prefix, less the language of a perturbation's variant. Go: prefix.
+fn prefix(input: &InputId) -> String {
+    if input.kind() == Some(InputKind::Perturbation) {
+        return format!("{PERTURBATION}/{}/", input.name());
+    }
+    input.prefix()
+}
+
+/// The name of the section that a range's section, as an inputs file of a
+/// case of the language `lang` writes it, names: `lang` after
+/// `perturbation/<name>/`, and, after the input's prefix, `lang` after
+/// `via/<converter>/` where a path follows. Any other name is the section
+/// of that name. Go: section.
+fn section(name: &[u8], lang: &str) -> Vec<u8> {
+    let Ok(s) = std::str::from_utf8(name) else {
+        return name.to_vec();
+    };
+    let (mut pre, mut rest) = (String::new(), s);
+    if let Some((top, r)) = s.split_once('/') {
+        if top == VARIANT {
+            if let Some((n, below)) = r.split_once('/') {
+                (pre, rest) = (format!("{top}/{n}/"), below);
+            }
+        } else if top == PERTURBATION {
+            if let Some((n, below)) = r.split_once('/').filter(|(n, _)| !n.is_empty()) {
+                (pre, rest) = (format!("{top}/{n}/{lang}/"), below);
+            }
+        }
+    }
+    let rest = match rest
+        .strip_prefix(VIA)
+        .and_then(|r| r.strip_prefix('/'))
+        .and_then(|below| below.split_once('/'))
+        .filter(|(converter, p)| !converter.is_empty() && !p.is_empty())
+    {
+        Some((converter, p)) => format!("{VIA}/{converter}/{lang}/{p}"),
+        None => rest.to_owned(),
+    };
+    format!("{pre}{rest}").into_bytes()
 }
 
 /// The reverse maps as [`format`](fn@format) writes them: the files by path,

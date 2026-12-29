@@ -2158,7 +2158,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 reads circular
@@ -2168,7 +2168,7 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
@@ -2179,7 +2179,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 reads circular
@@ -2200,8 +2200,8 @@ passed
 6,3
 -- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
 -- perturbation/renamed/go/out/evaluate/go/values.txt --
@@ -2211,7 +2211,7 @@ B2 3
 A2 =B2 * 2
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --
@@ -2495,7 +2495,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 reads circular
@@ -2505,7 +2505,7 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
@@ -2516,7 +2516,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 reads circular
@@ -2531,7 +2531,7 @@ A2: unexpected "-"
 calc failed: A2: unexpected "-"
 -- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/calc/go/outcome --
 failed
 -- perturbation/renamed/go/out/evaluate/go/outcome --
@@ -2545,7 +2545,7 @@ A2: unexpected "-"
 can't parse the sheet: A2: unexpected "-"
 -- perturbation/renamed/go/out/parse/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/parse/go/outcome --
 failed
 -- perturbation/renamed/go/out/resolve/go/outcome --
@@ -2842,7 +2842,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
@@ -2853,7 +2853,7 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
@@ -2864,7 +2864,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
@@ -2893,9 +2893,9 @@ A2: divides by zero
 #DIV/0!,1,0
 -- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
-  perturbation/renamed/go/in/sheet/C2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/go/out/evaluate/go/outcome --
 passed div-zero
 -- perturbation/renamed/go/out/evaluate/go/values.txt --
@@ -2906,7 +2906,7 @@ C2 0
 A2 =B2 / C2
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --
@@ -3649,9 +3649,9 @@ passed
 4,6,10
 -- out/evaluate/go/inputs --
 values.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
-  via/import/go/sheet/C1
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/evaluate/go/outcome --
 passed
 -- out/evaluate/go/values.txt --
@@ -3662,15 +3662,15 @@ C1 10
 C1 =A1 + B1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/C1
+  via/import/sheet/C1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/prices.csv
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/prices.csv
-via/import/go/sheet/C1
+via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/go/outcome --
 passed
@@ -3759,8 +3759,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/calc/go/outcome --
 passed
 codes S201
@@ -3772,14 +3772,14 @@ A1 =B1
 B1 =A1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/loop.csv
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/loop.csv
 -- out/import/go/outcome --
 passed
@@ -3792,8 +3792,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/resolve/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/resolve/go/outcome --
 passed
 codes S201
@@ -4231,7 +4231,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/calc/go/outcome --
 passed
 codes S101
@@ -4241,9 +4241,9 @@ stopped parse
 -- out/format/go/outcome --
 stopped parse
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/wrapped.csv:1-1
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/go/outcome --
 passed
@@ -4252,7 +4252,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/parse/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/parse/go/outcome --
 passed
 codes S101

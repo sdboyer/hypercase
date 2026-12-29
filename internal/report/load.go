@@ -206,26 +206,29 @@ type caseAt struct {
 	inputs *inputsFile
 }
 
-// An inputsFile is a case's inputs file: its bytes, and the reverse maps it
-// holds, by the file each maps, a product's file as
-// via/<test>/<lang>/<path>.
-// maps is nil where the report shows none of them: where the file doesn't
-// parse, or the case didn't run.
+// An inputsFile is a case's inputs file: its bytes, and its reverse maps,
+// by the file each maps, a product's file as via/<test>/<lang>/<path>:
+// in maps, each as revmap.File.Resolve resolves it in the case's language,
+// naming the sections the archive commits, which the report shows, and in
+// written, each as the file writes it, its ranges in the same order. maps
+// and written are nil where the report shows none of them: where the file
+// doesn't parse, or the case didn't run.
 type inputsFile struct {
-	data []byte
-	maps map[string]revmap.File
+	data          []byte
+	maps, written map[string]revmap.File
 }
 
-// less returns the inputs file's bytes less its maps of the files under
-// prefix, as Format writes what is left, or its bytes where prefix is ""
-// or the report reads no maps from it.
+// less returns the inputs file's bytes less its maps of the files whose
+// paths, as the file writes them, are under prefix, as Format writes what
+// is left, or its bytes where prefix is "" or the report reads no maps
+// from it.
 func (in *inputsFile) less(prefix string) []byte {
 	if prefix == "" || in.maps == nil {
 		return in.data
 	}
 	var files []revmap.File
-	for p, f := range in.maps {
-		if !strings.HasPrefix(p, prefix) {
+	for _, f := range in.written {
+		if !strings.HasPrefix(f.Path, prefix) {
 			files = append(files, f)
 		}
 	}
@@ -309,7 +312,7 @@ func (s *snapshot) judge(ck caseKey) verdict {
 // product's, or nil
 // where the case's inputs file gives none: where the case has none, the
 // report shows none of its maps, or it doesn't map the file. The case may
-// be nil.
+// be nil. Its ranges name the sections the archive commits them in.
 func (c *caseAt) mapOf(path string) *revmap.File {
 	if c == nil || c.inputs == nil {
 		return nil
@@ -656,9 +659,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the case's files.", err))
 					continue
 				}
-				c.inputs.maps = map[string]revmap.File{}
+				c.inputs.maps, c.inputs.written = map[string]revmap.File{}, map[string]revmap.File{}
+				product := cases.Product(m.Test(), s.fileConverters[corpus])
 				for _, f := range parsed {
-					c.inputs.maps[f.Path] = f
+					r := f.Resolve(m.Test(), product)
+					c.inputs.maps[r.Path], c.inputs.written[r.Path] = r, f
 				}
 				continue
 			case archive.OutcomeFile:
@@ -895,8 +900,13 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 // each of the case's files it doesn't map but its failure file, which no
 // inputs file maps, and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
-// via/<test>/<lang>/<path>, except where the report leaves the product out,
-// whose files it doesn't compare. p is the archive's path.
+// revmap.Product names them, except where the report leaves the product
+// out, whose files it doesn't compare. Each problem names a file and a
+// section as the archive does, as each resolves in the case's language,
+// but one an inputs file names as it did before registry format 22, with
+// a language in the name, which resolves to no file or section: its
+// problem says how to name it, as a case a gap marks keeps such a file,
+// which no update rewrites. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	dir := p + ", " + ck.c.in.OutDir(ck.test)
 	switch {
@@ -912,12 +922,14 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	case !s.runs(ck, c):
 		s.problem(dir+revmap.Name, fmt.Sprintf("the case is %s, and a case that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
 		s.dropped[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}][ck.c.in.Out(ck.test, revmap.Name).String()] = true
-		c.inputs.maps = nil
+		c.inputs.maps, c.inputs.written = nil, nil
 		return
 	case c.inputs.maps == nil:
 		return // it doesn't parse, which is a problem already
 	}
-	// An inputs file maps a product's files by the base's via/ names.
+	// An inputs file maps a product's files by the base's via/ names,
+	// which resolve to the base's sections. A product the report leaves
+	// out is no file converter's, so its names stay as written.
 	via := archive.InputID{}.ViaDir(ck.test)
 	files := map[string]bool{}
 	for f := range c.files {
@@ -929,22 +941,46 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 		files[archive.InputID{}.Via(ck.test, f).String()] = true
 	}
 	sections := s.sections[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}]
+	// old holds the files the inputs file maps by their names before
+	// format 22.
+	old := map[string]bool{}
 	for _, f := range slices.Sorted(maps.Keys(c.inputs.maps)) {
-		if !files[f] && !(s.leftOut[ck] && strings.HasPrefix(f, via)) {
+		w := c.inputs.written[f]
+		switch p, ok := strings.CutPrefix(w.Path, via); {
+		case files[f], s.leftOut[ck] && strings.HasPrefix(f, revmap.Product(archive.InputID{}, ck.test.Name(), "")):
+		case ok && w.Path != f && files[w.Path]:
+			old[w.Path] = true
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the case's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
+		default:
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", f))
 		}
-		for _, r := range c.inputs.maps[f].Ranges {
-			if why := badRange(r, sections); why != "" {
-				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
+		for i, r := range c.inputs.maps[f].Ranges {
+			why := badRange(r, sections)
+			if why == "" {
+				continue
 			}
+			_, named := sections[r.Section]
+			if was := w.Ranges[i]; !named && was.Section != r.Section {
+				if _, ok := sections[was.Section]; ok {
+					if m, err := archive.ParseMember(was.Section); err == nil {
+						s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(m)))
+						continue
+					}
+				}
+			}
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if _, ok := c.inputs.maps[f]; !ok {
+		if _, ok := c.inputs.maps[f]; !ok && !old[f] {
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the case, so the "+s.cmd+" shows no ranges for it.", f))
 		}
 	}
 }
+
+// keptInputs starts the fix of a problem of a name an inputs file writes
+// as it did before registry format 22.
+const keptInputs = "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file"
 
 // unclaimedTests records a problem for each test that has committed
 // cases over a corpus, and that no registry claims over it.

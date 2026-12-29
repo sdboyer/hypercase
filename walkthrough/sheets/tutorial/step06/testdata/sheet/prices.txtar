@@ -21,11 +21,11 @@ passed
 1 | 4       | 6       |
 2 | 10      |         |
 -- out/parse/go/inputs --
-via/parse/go/cells/A1
+via/parse/cells/A1
   all inputs
-via/parse/go/cells/A2
+via/parse/cells/A2
   all inputs
-via/parse/go/cells/B1
+via/parse/cells/B1
   all inputs
 -- out/parse/go/outcome --
 passed

@@ -50,7 +50,7 @@ A2: B2 doesn't exist
   sheet/A2:1: =B2+1
 -- perturbation/renamed/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/rust/out/calc/rust/outcome --
 passed
 codes S202
@@ -61,12 +61,12 @@ stopped resolve
 A2 =B2 + 1
 -- perturbation/renamed/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/renamed/rust/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/rust/out/format/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/inputs --
 parsed.txt
-  perturbation/renamed/rust/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/rust/out/parse/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/parsed.txt --
@@ -76,7 +76,7 @@ A2: B2 doesn't exist
   sheet/A2:1: =B2+1
 -- perturbation/renamed/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/rust/out/resolve/rust/outcome --
 passed
 codes S202

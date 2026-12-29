@@ -158,7 +158,7 @@ func TestInputLinesKept(t *testing.T) {
 			regPath("."):  regIn(".", consuming(supplied, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})),
 			regPath("p"):  regIn(".", consuming(unsupplied, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})),
 			regPath("q"):  regIn(".", converter),
-			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
+			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
 				"-- via/import/go/sheet/A1 --\n" + v,
 		}
 		for name, data := range archives(v) {

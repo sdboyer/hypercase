@@ -244,28 +244,32 @@ pub(super) struct CaseAt {
     pub(super) inputs: Option<InputsFile>,
 }
 
-/// A case's inputs file: its bytes, and the reverse maps it has, by the
-/// file each maps, a product's file as `via/<test>/<lang>/<path>`. `maps`
-/// is `None` where the report shows none of them: where the file doesn't
-/// parse, or the case didn't run. Go: inputsFile.
+/// A case's inputs file: its bytes, and its reverse maps, by the file each
+/// maps, a product's file as `via/<test>/<lang>/<path>`: in `maps`, each
+/// as [`revmap::File::resolve`] resolves it in the case's language, naming
+/// the sections the archive commits, which the report shows, and in
+/// `written`, each as the file writes it, its ranges in the same order.
+/// `maps` and `written` are `None` where the report shows none of them:
+/// where the file doesn't parse, or the case didn't run. Go: inputsFile.
 pub(super) struct InputsFile {
     pub(super) data: Vec<u8>,
     pub(super) maps: Option<BTreeMap<Vec<u8>, revmap::File>>,
+    pub(super) written: Option<BTreeMap<Vec<u8>, revmap::File>>,
 }
 
 impl InputsFile {
-    /// The inputs file's bytes less its maps of the files under `prefix`,
-    /// as [`revmap::format`] writes what is left, or its bytes where
-    /// `prefix` is empty or the report reads no maps from it. Go:
-    /// inputsFile.less.
+    /// The inputs file's bytes less its maps of the files whose paths, as
+    /// the file writes them, are under `prefix`, as [`revmap::format`]
+    /// writes what is left, or its bytes where `prefix` is empty or the
+    /// report reads no maps from it. Go: inputsFile.less.
     pub(super) fn less(&self, prefix: &str) -> Vec<u8> {
-        let Some(maps) = self.maps.as_ref().filter(|_| !prefix.is_empty()) else {
+        let Some(written) = self.written.as_ref().filter(|_| !prefix.is_empty()) else {
             return self.data.clone();
         };
-        let files: Vec<revmap::File> = maps
-            .iter()
-            .filter(|(p, _)| !p.starts_with(prefix.as_bytes()))
-            .map(|(_, f)| f.clone())
+        let files: Vec<revmap::File> = written
+            .values()
+            .filter(|f| !f.path.starts_with(prefix.as_bytes()))
+            .cloned()
             .collect();
         revmap::format(&files)
     }
@@ -305,8 +309,8 @@ impl CaseAt {
     /// `out/<test>/<lang>/`, or as `via/<test>/<lang>/<path>` for its
     /// product's, or `None` where the case's inputs file gives none: where
     /// the case has none, the report shows none of its maps, or it doesn't
-    /// map the file. Go: caseAt.mapOf, whose nil case is `case_map_of`'s
-    /// `None`.
+    /// map the file. Its ranges name the sections the archive commits them
+    /// in. Go: caseAt.mapOf, whose nil case is `case_map_of`'s `None`.
     pub(super) fn map_of(&self, path: &str) -> Option<&revmap::File> {
         self.inputs.as_ref()?.maps.as_ref()?.get(path.as_bytes())
     }
@@ -1007,10 +1011,14 @@ impl Snapshot {
                 let file = m.path();
                 if file == revmap::NAME {
                     let parsed = revmap::parse(&sec.data);
+                    let none = BTreeMap::new();
+                    let product =
+                        cases::product(m.test(), self.file_converters.get(corpus).unwrap_or(&none));
                     let c = self.case_of(&mut st, &ck);
                     c.inputs = Some(InputsFile {
                         data: sec.data.clone(),
                         maps: None,
+                        written: None,
                     });
                     match parsed {
                         Err(err) => {
@@ -1021,8 +1029,15 @@ impl Snapshot {
                             self.problem(&format!("{p}, {}", sec.name), msg);
                         }
                         Ok(parsed) => {
-                            let maps = parsed.into_iter().map(|f| (f.path.clone(), f)).collect();
-                            c.inputs.as_mut().expect("set above").maps = Some(maps);
+                            let (mut maps, mut written) = (BTreeMap::new(), BTreeMap::new());
+                            for f in parsed {
+                                let r = f.resolve(m.test(), product);
+                                written.insert(r.path.clone(), f);
+                                maps.insert(r.path.clone(), r);
+                            }
+                            let inputs = c.inputs.as_mut().expect("set above");
+                            inputs.maps = Some(maps);
+                            inputs.written = Some(written);
                         }
                     }
                     continue;
@@ -1405,9 +1420,14 @@ impl Snapshot {
     /// each of the case's files it doesn't map but its failure file, which
     /// no inputs file maps, and each range that names a section the archive
     /// doesn't have, or lines past its last. A product's files are mapped as
-    /// `via/<test>/<lang>/<path>`, except where the report leaves the
-    /// product out, whose files it doesn't compare. `p` is the archive's
-    /// path. Go: snapshot.checkInputs.
+    /// [`revmap::product`] names them, except where the report leaves the
+    /// product out, whose files it doesn't compare. Each problem names a
+    /// file and a section as the archive does, as each resolves in the
+    /// case's language, but one an inputs file names as it did before
+    /// registry format 22, with a language in the name, which resolves to no
+    /// file or section: its problem says how to name it, as a case a gap
+    /// marks keeps such a file, which no update rewrites. `p` is the
+    /// archive's path. Go: snapshot.checkInputs.
     fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
         let dir = format!("{p}, {}", ck.c.input.out_dir(&ck.test));
         let inputs_path = format!("{dir}{}", revmap::NAME);
@@ -1445,19 +1465,23 @@ impl Snapshot {
                 })
                 .expect("add_archive made the archive's set")
                 .insert(ck.c.input.out(&ck.test, revmap::NAME).to_string());
-            self.cases
+            let inputs = self
+                .cases
                 .get_mut(ck)
                 .expect("the case checked")
                 .inputs
                 .as_mut()
-                .expect("its inputs file")
-                .maps = None;
+                .expect("its inputs file");
+            inputs.maps = None;
+            inputs.written = None;
             return;
         }
-        let Some(maps) = &inputs.maps else {
+        let (Some(maps), Some(written)) = (&inputs.maps, &inputs.written) else {
             return; // it doesn't parse, which is a problem already
         };
-        // An inputs file maps a product's files by the base's via/ names.
+        // An inputs file maps a product's files by the base's via/ names,
+        // which resolve to the base's sections. A product the report
+        // leaves out is no file converter's, so its names stay as written.
         let via = InputId::BASE.via_dir(&ck.test);
         let mut files: BTreeSet<Vec<u8>> = BTreeSet::new();
         for f in c.files.keys() {
@@ -1472,27 +1496,57 @@ impl Snapshot {
             corpus: ck.c.corpus.clone(),
             archive: ck.c.archive.clone(),
         }];
+        let own = revmap::product(&InputId::BASE, ck.test.name(), "");
+        // old holds the files the inputs file maps by their names before
+        // format 22.
+        let mut old: BTreeSet<Vec<u8>> = BTreeSet::new();
         let mut msgs = Vec::new();
         for (f, m) in maps {
+            let w = &written[f];
             let name = String::from_utf8_lossy(f);
-            if !files.contains(f) && !(self.left_out.contains(ck) && f.starts_with(via.as_bytes()))
-            {
+            let was = w.path.strip_prefix(via.as_bytes());
+            if files.contains(f) || self.left_out.contains(ck) && f.starts_with(own.as_bytes()) {
+            } else if let Some(p) = was.filter(|_| w.path != *f && files.contains(&w.path)) {
+                old.insert(w.path.clone());
+                msgs.push(format!(
+                    "the inputs file maps {}, which names the case's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
+                    String::from_utf8_lossy(&w.path),
+                    self.cmd,
+                    revmap::product(&InputId::BASE, ck.test.name(), &String::from_utf8_lossy(p))
+                ));
+            } else {
                 msgs.push(format!(
                     "the inputs file maps {name}, and the case has no such file."
                 ));
             }
-            for r in &m.ranges {
+            for (r, wr) in m.ranges.iter().zip(&w.ranges) {
                 let why = bad_range(r, sections);
-                if !why.is_empty() {
-                    msgs.push(format!(
+                if why.is_empty() {
+                    continue;
+                }
+                let renamed = std::str::from_utf8(&wr.section)
+                    .ok()
+                    .filter(|_| {
+                        !sections.contains_key(&r.section)
+                            && wr.section != r.section
+                            && sections.contains_key(&wr.section)
+                    })
+                    .and_then(|s| archive::parse_member(s).ok());
+                match renamed {
+                    Some(m) => msgs.push(format!(
+                        "the inputs file maps {name} to {wr}, which names its section as inputs files did before registry format 22, with a language in the name, so the {} shows no lines of the range. {KEPT_INPUTS}, name the section {}.",
+                        self.cmd,
+                        revmap::written(&m)
+                    )),
+                    None => msgs.push(format!(
                         "the inputs file maps {name} to {r}, and {why}, so the {} shows no lines of the range.",
                         self.cmd
-                    ));
+                    )),
                 }
             }
         }
         for f in &files {
-            if !maps.contains_key(f) {
+            if !maps.contains_key(f) && !old.contains(f) {
                 msgs.push(format!(
                     "the inputs file doesn't map {}, a file of the case, so the {} shows no ranges for it.",
                     String::from_utf8_lossy(f),
@@ -1570,6 +1624,11 @@ pub(super) fn and_list(names: &[String]) -> String {
         [head @ .., last] => format!("{} and {last}", head.join(", ")),
     }
 }
+
+/// How the fix of a problem of a name an inputs file writes as it did
+/// before registry format 22 starts. Go: keptInputs.
+const KEPT_INPUTS: &str =
+    "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file";
 
 /// The bad range, as [`super::inputs`] reads it.
 use super::inputs::bad_range;

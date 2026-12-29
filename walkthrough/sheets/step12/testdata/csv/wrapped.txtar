@@ -14,7 +14,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/calc/go/outcome --
 passed
 codes S101
@@ -24,9 +24,9 @@ stopped parse
 -- out/format/go/outcome --
 stopped parse
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/wrapped.csv:1-1
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/go/outcome --
 passed
@@ -35,7 +35,7 @@ B1: more than one line
   sheet/B1:2: 2
 -- out/parse/go/inputs --
 error.txt
-  via/import/go/sheet/B1:2-2
+  via/import/sheet/B1:2-2
 -- out/parse/go/outcome --
 passed
 codes S101

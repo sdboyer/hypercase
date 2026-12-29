@@ -31,8 +31,9 @@ use super::declared::and_list;
 // default, as Go leaves a field at its zero value, and a key no field
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
-/// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 21;
+/// The version of what a registry holds and of what an update writes in an
+/// archive. It changes on any change to either.
+pub const FORMAT: i64 = 22;
 
 /// The path of the registry of the package in `pkg`, of the language
 /// `lang`, a slash path from the repository's top:

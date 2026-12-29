@@ -2,6 +2,7 @@ $ rm testdata/script/twice.txtar  # leave only the unwritable cases
 $ edit testdata/script/framework.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/doubled.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/up.txtar  # a case the run can't write, which also gives values.txt
+$ edit testdata/script/via.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/render.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/render-nonl.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/conflict.txtar  # a case the run can't write, which also gives values.txt
@@ -46,6 +47,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/go/.
         Fix the test. An update writes nothing for this case.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -66,6 +71,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]
 $ go test  # unwritable
@@ -105,6 +112,10 @@ $ go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/go/.
         Fix the test. An update writes nothing for this case.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -125,11 +136,14 @@ $ go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]
 $ edit testdata/script/framework.txtar  # commit a values.txt the run no longer gives
 $ edit testdata/script/doubled.txtar  # commit a values.txt the run no longer gives
 $ edit testdata/script/up.txtar  # commit a values.txt the run no longer gives
+$ edit testdata/script/via.txtar  # commit a values.txt the run no longer gives
 $ edit testdata/script/render.txtar  # commit a values.txt the run no longer gives
 $ edit testdata/script/render-nonl.txtar  # commit a values.txt the run no longer gives
 $ edit testdata/script/conflict.txtar  # commit a values.txt the run no longer gives
@@ -209,6 +223,14 @@ $ go test  # unwritable
         - A1 7
         + A1 6
         Fix the problems above first. An update writes nothing for this case.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
+        out/echo/go/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -229,6 +251,8 @@ $ go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
@@ -269,6 +293,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/go/.
         Fix the test. An update writes nothing for this case.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -289,11 +317,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]
 $ edit testdata/script/framework.txtar  # commit a file the run doesn't give
 $ edit testdata/script/doubled.txtar  # commit a file the run doesn't give
 $ edit testdata/script/up.txtar  # commit a file the run doesn't give
+$ edit testdata/script/via.txtar  # commit a file the run doesn't give
 $ edit testdata/script/render.txtar  # commit a file the run doesn't give
 $ edit testdata/script/render-nonl.txtar  # commit a file the run doesn't give
 $ edit testdata/script/conflict.txtar  # commit a file the run doesn't give
@@ -391,6 +422,16 @@ $ go test  # unwritable
         Fix the problems above first. An update writes nothing for this case.
         out/echo/go/g.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
+        out/echo/go/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+        out/echo/go/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -411,6 +452,8 @@ $ go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
@@ -469,6 +512,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         Fix the test. An update writes nothing for this case.
         out/echo/go/g.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/via: The run returns an output under via/.
+        echo: Does what the input's do/ tree says.
+        The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.
+        Write the file outside via/. An update writes nothing for this case.
+        out/echo/go/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/conflict
@@ -489,5 +538,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
             --- FAIL: TestCorpus/script/unheld/echo
         --- FAIL: TestCorpus/script/up
             --- FAIL: TestCorpus/script/up/echo
+        --- FAIL: TestCorpus/script/via
+            --- FAIL: TestCorpus/script/via/echo
 FAIL
 [exit 1]

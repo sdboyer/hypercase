@@ -75,7 +75,7 @@ fn test_chain() {
                 ("out/import/rust/outcome", "passed\n"),
                 (
                     "out/import/rust/inputs",
-                    "via/import/rust/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/rust/quote/A1\n  in/import/out/quote/A1\nvia/import/rust/quote/B1\n  in/import/out/quote/B1\n",
+                    "via/import/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/quote/A1\n  in/import/out/quote/A1\nvia/import/quote/B1\n  in/import/out/quote/B1\n",
                 ),
                 ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
                 (
@@ -149,11 +149,11 @@ fn test_chain() {
                 // maps it.
                 (
                     "out/import/rust/inputs",
-                    "via/import/rust/inputs/x\n  in/import/out/inputs/x\nvia/import/rust/names/error.txt\n  in/import/out/names/error.txt\nvia/import/rust/names/outcome\n  in/import/out/names/outcome\n",
+                    "via/import/inputs/x\n  in/import/out/inputs/x\nvia/import/names/error.txt\n  in/import/out/names/error.txt\nvia/import/names/outcome\n  in/import/out/names/outcome\n",
                 ),
                 (
                     "out/list/rust/inputs",
-                    "files.txt\n  via/import/rust/inputs/x\n  via/import/rust/names/error.txt\n  via/import/rust/names/outcome\n",
+                    "files.txt\n  via/import/inputs/x\n  via/import/names/error.txt\n  via/import/names/outcome\n",
                 ),
             ],
             &[],
@@ -241,6 +241,33 @@ fn test_file_converter_write_file() {
         }
         let r = s.normal("chain-writes", &[]);
         s.passes(&r);
+        s.done();
+    });
+}
+
+/// A file converter that writes a file under via/, as a pattern that
+/// matches paths there and elsewhere lets it, at the name an inputs file
+/// gives a file of its product, via/import/quote/A1, fails its case on that
+/// file, before the case's inputs are mapped. The update writes nothing for
+/// the case. Go: TestFileConverterWriteUnderVia.
+#[test]
+fn test_file_converter_write_under_via() {
+    run("TestFileConverterWriteUnderVia", || {
+        let mut s = sandbox("TestFileConverterWriteUnderVia", "chain");
+        let r = s.update("chain", &[]);
+        s.passes(&r);
+        s.edit(
+            PRICES,
+            "import writes a file at the name of one of its product's",
+            insert("in/import/write/via/import/quote/A1", "3\n", "via/"),
+        );
+        let before = s.read(PRICES);
+        const WROTE: &str = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file converter's product.";
+        let r = s.normal("chain-via-writes", &[]);
+        s.fails(&r, &[WROTE]);
+        let r = s.update("chain-via-writes", &[]);
+        s.fails(&r, &[WROTE]);
+        s.same(PRICES, &before);
         s.done();
     });
 }

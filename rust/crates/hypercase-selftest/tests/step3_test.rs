@@ -251,6 +251,12 @@ fn test_unwritable_case() {
                 r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/rust/."#,
             ),
             (
+                "via",
+                "The run returns an output under via/.",
+                "-- in/do/out/via/echo/b.txt --\nx\n",
+                "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.",
+            ),
+            (
                 "render",
                 "RenderError panics on the run's error.",
                 "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n",

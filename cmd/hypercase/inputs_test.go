@@ -92,21 +92,23 @@ func TestInputLines(t *testing.T) {
 			caseOf("variant/v/", "calc", "passed", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
 		"owned": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- perturbation/t/go/in/sheet/A1 --\n=A1\n" +
-			caseOf("perturbation/t/go/", "calc", "passed", out("V\n"), std(lines("perturbation/t/go/in/sheet/A1", 0, 0)))),
+			caseOf("perturbation/t/go/", "calc", "passed", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
 		"unowned": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- perturbation/u/go/in/sheet/A1 --\n=A1\n" +
-			caseOf("perturbation/u/go/", "calc", "passed", out("V\n"), std(lines("perturbation/u/go/in/sheet/A1", 0, 0)))),
+			caseOf("perturbation/u/go/", "calc", "passed", out("V\n"), std(lines("perturbation/u/in/sheet/A1", 0, 0)))),
 		"bad": {
 			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std(a1(1, 1))),
 			"An input.\n" + w4 + caseOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
 		},
 	}
-	// A CSV's case past its import reads the product import makes.
+	// A CSV's case past its import reads the product import makes, which
+	// its inputs file names without the language.
 	csv := func(prefix, gap string) string {
+		in, _ := archive.SplitInput(prefix)
 		via := prefix + "via/import/go/sheet/A1"
 		return "-- " + prefix + "in/csv/data --\na\n" + gap +
-			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- " + via + " --\n4\n" +
-			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(via, 0, 0)))
+			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
+			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(revmap.Product(in, "import", "sheet/A1"), 0, 0)))
 	}
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
@@ -119,11 +121,11 @@ func TestInputLines(t *testing.T) {
 		// A gap marks import's case, and the archive holds its
 		// product but no outcome, so no such case.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n" +
-			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/go/sheet/A1", 0, 0)))),
+			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
 		// A gap marks import at B alone, and calc's map changes.
 		"newgap": {
 			both("A CSV.\n" + csv("", ""))[0],
-			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n"))[1], "  via/import/go/sheet/A1\n", "  via/import/go/sheet/A1:1-1\n", 1),
+			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n"))[1], "  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
 		},
 	}
 	var revs [2]map[string]string
@@ -222,4 +224,130 @@ func TestInputLines(t *testing.T) {
 		t.Errorf("the text list is\n%s\nwant it to start with\n%s", text, want)
 	}
 	lacks(t, "the text list", text, "   1  w", "input lines")
+}
+
+// TestInputsOutputUnderVia: an output of a test that is no file converter,
+// at a path under via/ and its test's name, as a file of a product is, is
+// the case's output, and its inputs file maps it by that path: the report
+// finds no problem in the map, and shows the output's ranges. No test
+// registers such an output, but an archive may commit one from before
+// hypercase refused it.
+func TestInputsOutputUnderVia(t *testing.T) {
+	t.Parallel()
+	arc := func(v string) string {
+		return "A sheet.\n-- in/sheet/A1 --\nw\nx\n" +
+			caseOf("", "calc", "passed", [][2]string{{"via/calc/x", v + "\n"}}, revmap.File{Path: "via/calc/x", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}})
+	}
+	var revs [2]map[string]string
+	for i, v := range []string{"1", "2"} {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", regPath("."): regIn(".", productRegistry()), "testdata/sheet/x.txtar": arc(v)}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "bytes changed\n  sheet/x calc/go: passed\n    via/calc/x changed\n"; got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
+	holds(t, "x calc's change", change(t, ok(t, g, "", "report", c[0], c[1]), "sheet/x", "calc"),
+		`<code>via/calc/x</code> changed`, `<div class="excerpt"><code>in/sheet/A1</code> at <span class="rev">`+c[1]+`</span>`+"\n"+`<pre class="lines"><span class="ctx">   1  w</span></pre></div>`)
+}
+
+// TestInputsNamedTwoWays: a product with a top-level directory named as a
+// language, go/, has files whose names an inputs file writes as names of
+// other files of the product were written before registry format 22:
+// via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1 then.
+// The report reads such a name only as it is written now, as a file of the
+// case and as a range's section alike, and finds no problem in it.
+func TestInputsNamedTwoWays(t *testing.T) {
+	t.Parallel()
+	reg := productRegistry()
+	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	out := [][2]string{{"stdout.txt", "4\n"}}
+	arc := func(product, calc revmap.Range) string {
+		return "A CSV.\n-- in/csv/data --\na\n" +
+			caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{product}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+			"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n" +
+			caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{calc}})
+	}
+	var revs [2]map[string]string
+	for i, a := range []string{
+		arc(lines("in/csv/data", 1, 1), lines("via/import/go/sheet/A1", 0, 0)),
+		arc(lines("in/csv/data", 0, 0), lines("via/import/go/sheet/A1", 1, 1)),
+	} {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", regPath("."): regIn(".", reg), "testdata/csv/x.txtar": a}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	want := "ranges changed\n" +
+		"  csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/go/sheet/A1\n      + via/import/go/go/sheet/A1:1-1\n" +
+		"  csv/x import/go: passed\n    via/import/go/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n"
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestInputsNamedTwoWaysPastEnd: a range into a product with a top-level
+// directory named as a language, go/, whose section is written as the
+// name of another of the product's files was written before registry
+// format 22, and which runs past the end of the section it names now, is a
+// range past a section's end, as any other is: its problem says so, and
+// not that the inputs file names the section as it did before.
+func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
+	t.Parallel()
+	reg := productRegistry()
+	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	out := [][2]string{{"stdout.txt", "4\n"}}
+	arc := "A CSV.\n-- in/csv/data --\na\n" +
+		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+		"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n" +
+		caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines("via/import/go/sheet/A1", 2, 2)}})
+	var revs [2]map[string]string
+	for i := range revs {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	const problem = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n"
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problem+"  at "+c[0]+"\n"+problem; got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestInputsNamedWithLanguage: a case a gap marks keeps its inputs file,
+// as no update rewrites it, and one written before registry format 22
+// names sections with a language in the name: a file of the case's own
+// product, a range into a product, in the base and in a perturbation's
+// variant, and a range into a perturbation's variant's own inputs. Each
+// such name is a problem at its revision, which says so, and how to name
+// it, and the case's file it names is no second problem.
+func TestInputsNamedWithLanguage(t *testing.T) {
+	t.Parallel()
+	reg := productRegistry()
+	reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Types[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	out := [][2]string{{"stdout.txt", "4\n"}}
+	std := func(section string) revmap.File {
+		return revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines(section, 0, 0)}}
+	}
+	arc := "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\ncalc/go Waits on sheets#5.\nperturbation/t/go import/go Waits on sheets#4.\nperturbation/t/go calc/go Waits on sheets#5.\n" +
+		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- via/import/go/sheet/A1 --\n4\n" +
+		caseOf("", "calc", "passed", out, std("via/import/go/sheet/A1")) +
+		"-- perturbation/t/go/in/csv/data --\nb\n" +
+		caseOf("perturbation/t/go/", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("perturbation/t/go/in/csv/data", 1, 1)}}) +
+		"-- perturbation/t/go/via/import/go/sheet/A1 --\n4\n" +
+		caseOf("perturbation/t/go/", "calc", "passed", out, std("perturbation/t/go/via/import/go/sheet/A1"))
+	var revs [2]map[string]string
+	for i := range revs {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	const fix = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the "
+	const x = "    testdata/csv/x.txtar, "
+	problems := x + "out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
+		x + "out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
+		x + "perturbation/t/go/out/import/go/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
+		x + "perturbation/t/go/out/calc/go/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problems+"  at "+c[0]+"\n"+problems; got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
 }

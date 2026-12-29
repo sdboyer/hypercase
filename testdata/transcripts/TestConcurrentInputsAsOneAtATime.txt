@@ -328,7 +328,7 @@ A1 NEW
 A1 NEW
 -- perturbation/upper/go/out/echo/go/inputs --
 values.txt
-  perturbation/upper/go/in/do/out/values.txt
+  perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/go/out/echo/go/outcome --
 passed
 -- perturbation/upper/go/out/echo/go/values.txt --

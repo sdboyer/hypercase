@@ -10,6 +10,10 @@ $ go test  # converter-stdout
 panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.
 [stack]
 [exit 2]
+$ go test  # converter-via
+panic: hypercase: the converter import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/.
+[stack]
+[exit 2]
 $ go test  # converter-bad-name
 panic: hypercase: the converter name "Parse" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the converter.
 [stack]

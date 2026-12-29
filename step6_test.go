@@ -435,6 +435,7 @@ func TestConverterRefusals(t *testing.T) {
 		{"fs-product", "panic: hypercase: the converter copy is a hypercase.Converter, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"converter-no-run", "panic: hypercase: the converter parse has no Run. Give it the function that makes its product."},
 		{"converter-stdout", "panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
+		{"converter-via", `panic: hypercase: the converter import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/.`},
 		{"converter-bad-name", `panic: hypercase: the converter name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory."},
 		{"hypercase-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory."},

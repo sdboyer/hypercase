@@ -48,13 +48,14 @@ const (
 var made = archive.PerturbationID("t", lang.Go)
 
 // ownSection is where an input of each kind commits a file of each status,
-// with no file converter on the path: the base's in/, or the input's own
-// in/. A deleted file has none.
+// with no file converter on the path, as an inputs file names it: the
+// base's in/, or the input's own in/, a perturbation's variant's without
+// its language. A deleted file has none.
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
 	kindVariant:   {inherited: "in/", replaced: "variant/v/in/", same: "variant/v/in/", added: "variant/v/in/"},
-	kindMade:      {inherited: "in/", replaced: made.InDir(), same: "in/", added: made.InDir()},
-	kindCommitted: {inherited: "in/", replaced: made.InDir(), same: made.InDir(), added: made.InDir()},
+	kindMade:      {inherited: "in/", replaced: "perturbation/t/in/", same: "in/", added: "perturbation/t/in/"},
+	kindCommitted: {inherited: "in/", replaced: "perturbation/t/in/", same: "perturbation/t/in/", added: "perturbation/t/in/"},
 }
 
 // TestOrigins: the origin of the value a case reads names, for each file
@@ -63,7 +64,10 @@ var ownSection = map[string]map[string]string{
 // generated over every kind of input, every status of a path against the
 // base, zero, one and two file converters on the path, and both runs, and
 // checked against ownSection: past a file converter, every file is the last
-// one's product's, under <prefix>via/<converter>/<lang>/.
+// one's product's, under <prefix>via/<converter>/<lang>/, which the origin
+// names without the language, <prefix>via/<converter>/<path>, as an inputs
+// file does, and without a perturbation's variant's language in the
+// prefix.
 func TestOrigins(t *testing.T) {
 	tIn, tA, tB := reflect.TypeFor[originIn](), reflect.TypeFor[originA](), reflect.TypeFor[originB]()
 	copies := func(view fs.FS) (jenny.Files, error) {
@@ -103,6 +107,7 @@ func TestOrigins(t *testing.T) {
 	cases := 0
 	for _, kind := range []string{kindBase, kindVariant, kindMade, kindCommitted} {
 		prefix := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: made.Prefix(), kindCommitted: made.Prefix()}[kind]
+		named := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: "perturbation/t/", kindCommitted: "perturbation/t/"}[kind]
 		for _, status := range []string{inherited, replaced, same, added, deleted} {
 			if kind == kindBase && status != inherited {
 				continue
@@ -150,7 +155,7 @@ func TestOrigins(t *testing.T) {
 						t.Errorf("%s: the view holds %q, want %q", name, paths, want)
 					}
 					for path, st := range statusOf {
-						want := prefix + archive.InputID{}.ViaDir(testID(lastConverter[n])) + path
+						want := named + revmap.Product(archive.InputID{}, lastConverter[n], path)
 						if n == 0 {
 							want = ownSection[kind][st] + path
 						}

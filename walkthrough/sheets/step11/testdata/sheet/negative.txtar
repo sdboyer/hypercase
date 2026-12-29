@@ -109,7 +109,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
@@ -120,12 +120,12 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
 parsed.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/parse/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/parsed.txt --
@@ -135,7 +135,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
@@ -151,7 +151,7 @@ A2: unexpected "-"
 calc failed: A2: unexpected "-"
 -- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/calc/go/outcome --
 failed
 codes S101
@@ -166,7 +166,7 @@ A2: unexpected "-"
 can't parse the sheet: A2: unexpected "-"
 -- perturbation/renamed/go/out/parse/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/parse/go/outcome --
 failed
 codes S101

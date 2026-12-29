@@ -68,7 +68,7 @@ codes S1
 reads circular
 $ cat testdata/hypercase/go/..json
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

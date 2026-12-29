@@ -61,7 +61,7 @@ fn test_ranges_rank() {
     const LEFT_OUT: &str = "testdata/sheet/x.txtar, via/calc/go/sheet/A1: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product.";
     let product_map = |stdout: &str, via: &str| {
         inputs(&format!(
-            "stdout.txt\n  {stdout}\nvia/calc/go/sheet/A1\n  {via}\n"
+            "stdout.txt\n  {stdout}\nvia/calc/sheet/A1\n  {via}\n"
         ))
     };
     struct Case {

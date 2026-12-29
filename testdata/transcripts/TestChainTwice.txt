@@ -21,13 +21,13 @@ A grid that export makes an export of, whose import makes a script of one quoted
 -- via/import/go/quote/A1 --
 3
 -- out/export/go/inputs --
-via/export/go/import/out/quote/A1
+via/export/import/out/quote/A1
   in/export/out/import/out/quote/A1
 -- out/export/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/quote/A1
-  via/export/go/import/out/quote/A1
+via/import/quote/A1
+  via/export/import/out/quote/A1
 -- out/import/go/outcome --
 passed
 -- out/list/go/files.txt --
@@ -35,7 +35,7 @@ passed
 quote/A1 "3\n"
 -- out/list/go/inputs --
 files.txt
-  via/import/go/quote/A1
+  via/import/quote/A1
 -- out/list/go/outcome --
 passed
 $ go test  # chain-twice
@@ -150,7 +150,7 @@ $ go test  # chain-twice
         export: Exports the grid, as its export/ tree says.
         out/export/go/inputs differs (-golden +got):
         - error.txt
-        + via/export/go/import/out/quote/A1
+        + via/export/import/out/quote/A1
         +   in/export/out/import/out/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         out/export/go/outcome differs (-golden +got):

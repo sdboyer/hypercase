@@ -19,9 +19,9 @@ error.txt
 passed
 reads circular
 -- out/parse/rust/inputs --
-via/parse/rust/cells/A1
+via/parse/cells/A1
   all inputs
-via/parse/rust/cells/B1
+via/parse/cells/B1
   all inputs
 -- out/parse/rust/outcome --
 passed
@@ -43,9 +43,9 @@ error.txt
 passed
 reads circular
 -- perturbation/looped/rust/out/parse/rust/inputs --
-via/parse/rust/cells/A1
+via/parse/cells/A1
   all inputs
-via/parse/rust/cells/B1
+via/parse/cells/B1
   all inputs
 -- perturbation/looped/rust/out/parse/rust/outcome --
 passed
