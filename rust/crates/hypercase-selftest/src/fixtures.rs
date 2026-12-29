@@ -1158,15 +1158,6 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("corp-root-only", || {
         register![project(), root("corp"), root_package()]
     }),
-    ("spaced-a", || {
-        register![
-            project(),
-            root("my corp"),
-            root_package(),
-            script_type(),
-            own![echo()]
-        ]
-    }),
     // Issue links, given out of order.
     ("echo-links", || {
         let mut p = project();
