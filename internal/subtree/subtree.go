@@ -143,12 +143,12 @@ func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, er
 // ReadDeclared returns the archive a, which has only what people write,
 // of the given name in the corpus, merged with the files of its cases
 // that the registries d say each package's update writes, read from fsys,
-// rooted at the top of the repository: of each test and file converter,
-// those of the harness directory of the package that owns it, and of each
-// perturbation's variants' inputs, those of the package that owns the
-// perturbation, in every language. What else a harness directory has is
-// the business of its package's run, which fails on it, as a stale entry
-// or a file the layout has no place for.
+// rooted at the top of the repository: of each suite and converter, those
+// of the harness directory of the package that owns it, a file converter's
+// products among them, and of each perturbation's variants' inputs, those
+// of the package that owns the perturbation, in every language. What else
+// a harness directory has is the business of its package's run, which
+// fails on it, as a stale entry or a file the layout has no place for.
 func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, error) {
 	c := d.Corpus(corpus)
 	if c == nil {
@@ -159,10 +159,10 @@ func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *arch
 		variants[v.ID] = true
 	}
 	owners := map[archive.TestID]registry.Reg{}
+	fileConverters := map[archive.TestID]bool{}
 	for _, t := range d.Owned(corpus) {
-		if t.Suite != nil || t.Converter.File {
-			owners[t.ID] = *t.Owner
-		}
+		owners[t.ID] = *t.Owner
+		fileConverters[t.ID] = t.Converter != nil && t.Converter.File
 	}
 	perturbations := map[archive.InputID]registry.Reg{}
 	for _, cp := range c.Perturbations {
@@ -186,7 +186,7 @@ func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *arch
 			}
 		}
 		o, ok := owners[m.Test()]
-		if !ok || m.Top() == archive.Via && d.Test(m.Test()).Suite != nil {
+		if !ok || m.Top() == archive.Via && !fileConverters[m.Test()] {
 			return false
 		}
 		return same(o, g)
