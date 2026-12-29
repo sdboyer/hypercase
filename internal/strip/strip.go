@@ -1,10 +1,10 @@
 // Package strip decides which of an archive's files hypercase strip
-// removes: the files updates write for the archive's cases, in the harness
-// directories of the corpus root's packages,
-// testdata/hypercase/<lang>/<harness>/<corpus>/<archive>/ at the top of
-// the repository. The command hypercase strip is built on it. A person
-// runs it; no update does, and no package's tests run it as hypercase.Test
-// runs them.
+// removes: the files updates write for the archive's cases, the members of
+// its packed file in each harness directory of the corpus root's
+// packages, testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase
+// at the top of the repository. The command hypercase strip is built on
+// it. A person runs it; no update does, and no package's tests run it as
+// hypercase.Test runs them.
 //
 // The files of a case a gap marks, and the in/, delete and declined files
 // of a perturbation's variant a gap marks, are left in place unless the
@@ -56,9 +56,11 @@ func (sel Selection) Selects(m archive.Member) bool {
 	return true
 }
 
-// A File is a file of an archive's cases in a harness directory.
+// A File is a file of an archive's cases in a harness directory: a member
+// of the archive's packed file there.
 type File struct {
-	// Path is its slash path from the top of the repository.
+	// Path is its packed file's slash path from the top of the repository,
+	// a slash and its name.
 	Path string
 	// Member is the member it is the file of, as
 	// [archive.ParseHarnessPath] gives it for the language of its harness

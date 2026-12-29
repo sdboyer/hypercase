@@ -148,13 +148,11 @@ func (t *T) fault(body, advice string) {
 }
 
 // WriteFile writes a file of the case, at a slash path under the test's
-// directory, out/<test>/ in the archive's directory of the package's
+// directory, out/<test>/ in the archive's packed file in the package's
 // harness directory. The test's Outputs declare it, and an update writes
-// it as the case's golden. An update refuses a path some checkout
-// couldn't keep, which [github.com/sdboyer/hypercase/archive.Unportable]
-// reports. A converter writes its files as a suite's test does, a
-// rendering of its product among them: they are its own case's, and never
-// part of its product, which is what its Run returns.
+// it as the case's golden. A converter writes its files as a suite's test
+// does, a rendering of its product among them: they are its own case's,
+// and never part of its product, which is what its Run returns.
 func (t *T) WriteFile(path string, data []byte) {
 	t.lock("a call of WriteFile")
 	defer t.mu.Unlock()

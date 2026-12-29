@@ -1,0 +1,14 @@
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+passed
+
+== out/echo/values.txt 27 ==
+A1 6
+B1 3
+C1 9
+D1 12
+E1 15
+

@@ -42,9 +42,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     --- PASS: TestCorpus/script
 PASS
 $ edit testdata/export/faulty.txtar  # an export on which import's test fails
-$ edit testdata/hypercase/go/b/export/faulty/perturbation/louder/declined  # louder declines it
+$ edit testdata/hypercase/go/b/export/faulty.hypercase/perturbation/louder/declined  # louder declines it
 $ edit testdata/export/stray.txtar  # an export of which import makes an undeclared file
-$ edit testdata/hypercase/go/b/export/stray/perturbation/louder/declined  # louder declines it
+$ edit testdata/hypercase/go/b/export/stray.hypercase/perturbation/louder/declined  # louder declines it
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     export/faulty: import errs on the export, which states nothing, so its test fails.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.

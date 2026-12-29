@@ -1,7 +1,7 @@
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
 $ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness: tally, over testdata/grid/
 $ edit testdata/grid/one.txtar  # a corpus only the other language's tally runs over
-$ edit testdata/hypercase/rust/r/grid/one/out/tally/outcome  # a corpus only the other language's tally runs over
+$ edit testdata/hypercase/rust/r/grid/one.hypercase/out/tally/outcome  # a corpus only the other language's tally runs over
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-classifies-none
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.

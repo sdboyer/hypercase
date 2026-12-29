@@ -174,8 +174,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
         --- PASS: TestCorpus/checks/products
 PASS
 # the module's update changed:
+#   testdata/hypercase/go/_top/export/prices.hypercase
 #   testdata/hypercase/go/b/checks/products.txt
-#   testdata/hypercase/go/b/export/prices/out/list/files.txt
-#   testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/files.txt
-#   testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/A1
-#   testdata/hypercase/go/~/export/prices/via/import/quote/A1
+#   testdata/hypercase/go/b/export/prices.hypercase

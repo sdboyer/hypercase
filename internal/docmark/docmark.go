@@ -12,7 +12,7 @@
 //
 //	<!-- source: walkthrough/sheets/step01/evaluate_test.go -->
 //	<!-- source: walkthrough/sheets/step02/evaluate_test.go#loop -->
-//	<!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop/out/evaluate/error.txt -->
+//	<!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop.hypercase -->
 //	<!-- tree: testdata/hypercase/go/walkthrough~sheets~tutorial~step03 -->
 //	<!-- sections: walkthrough/sheets/tutorial/step07/testdata/sheet/twice.txtar variant/cycle/ -->
 //	<!-- matrix: walkthrough/sheets/tutorial/step06 parse evaluate -->
@@ -22,7 +22,11 @@
 // "// doc:end loop", less the blank lines at the region's start and end, so
 // that a delimiter can stand apart from the code beside it, as gofmt sets a
 // comment after a declaration. A block never shows a delimiter line, its own
-// or another region's. Any other file is shown whole, with nothing taken out.
+// or another region's. The second form also names members of a packed file,
+// as in <!-- source: <packed file>#out/evaluate/ -->: the member of that
+// name, or, for a name ending in a slash, each member under it, each as it
+// is in the file, its header, its bytes and the newline after them. Any
+// other file is shown whole, with nothing taken out.
 // A Go file shown whole that starts with a comment naming a path under
 // walkthrough/ must name itself.
 //
@@ -33,8 +37,8 @@
 // match, in the archive's order, as txtar writes them: a name ending in a
 // slash matches every section under it, and any other name the section of
 // that name. Each name matches at least one section. The archive is read
-// merged with the files of its cases in the harness directories of its
-// corpus root's registries, as a run reads it, so a name may be that of a
+// merged with the members of its packed files in the harness directories
+// of its corpus root's registries, as a run reads it, so a name may be that of a
 // section an update writes.
 //
 // A matrix block shows the outcome of each case of the corpus root named,
@@ -53,7 +57,9 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // The kinds of marker.
@@ -81,7 +87,7 @@ var (
 	// than read as prose.
 	markerStart = regexp.MustCompile(`(?i)^[ \t]*<!--\s*(?:source|tree|sections|matrix)\b`)
 	marker      = regexp.MustCompile(`^ *<!-- (source|tree|sections|matrix): (\S+(?: \S+)*) -->$`)
-	sourceArg   = regexp.MustCompile(`^([^#]+)(?:#([A-Za-z0-9_.-]+))?$`)
+	sourceArg   = regexp.MustCompile(`^([^#]+)(?:#([A-Za-z0-9_./-]+))?$`)
 	delimStart  = regexp.MustCompile(`^//\s*doc:(?:begin|end)\b`)
 	delim       = regexp.MustCompile(`^// doc:(begin|end) ([A-Za-z0-9_.-]+)$`)
 	header      = regexp.MustCompile(`^// (walkthrough/[^\s:]+)`)
@@ -96,7 +102,8 @@ type Marker struct {
 	// the repository's root, under walkthrough/ or, for a source or a tree
 	// marker, under a harness directory, as Harnesses says.
 	Path string
-	// Region is the region a source marker names, or "".
+	// Region is the region of a Go file, or the members of a packed file,
+	// that a source marker names, or "".
 	Region string
 	// Names are the sections a sections marker names, or the tests a
 	// matrix marker names.
@@ -282,12 +289,16 @@ func Shown(name string, data []byte, region string) (lines []Line, shown []int, 
 	if bytes.IndexByte(data, '\r') >= 0 {
 		return nil, nil, fmt.Errorf("%s has a carriage return; %s", name, CRNote)
 	}
-	isGo := strings.HasSuffix(name, ".go")
-	if region != "" && !isGo {
-		return nil, nil, fmt.Errorf("%s is not a Go file, so it has no regions", name)
+	isGo, isPacked := strings.HasSuffix(name, ".go"), strings.HasSuffix(name, subtree.Ext)
+	if region != "" && !isGo && !isPacked {
+		return nil, nil, fmt.Errorf("%s is neither a Go file nor a packed file, so it has no regions", name)
 	}
 	lines = Lines(data)
 	lines = lines[:len(lines)-1]
+	if isPacked && region != "" {
+		shown, err := membersShown(name, data, lines, region)
+		return lines, shown, err
+	}
 	if isGo && region == "" && len(lines) > 0 {
 		if m := header.FindStringSubmatch(lines[0].Trimmed()); m != nil && m[1] != name {
 			return nil, nil, fmt.Errorf("%s:1 names %s; the file is %s", name, m[1], name)
@@ -356,6 +367,46 @@ func Shown(name string, data []byte, region string) (lines []Line, shown []int, 
 		}
 	}
 	return lines, shown, nil
+}
+
+// membersShown returns the index of each of lines, those of the packed
+// file at the slash path name, whose bytes are data, that the members
+// region names span: the member named region, or, for a region ending in a
+// slash, each member under it. A packed file's members are sorted by name,
+// so those are one run of the file.
+func membersShown(name string, data []byte, lines []Line, region string) ([]int, error) {
+	ms, err := subtree.Unpack(data)
+	if fe := (*subtree.FormatError)(nil); errors.As(err, &fe) {
+		fe.Path = name
+	}
+	if ce := (*conflict.Error)(nil); errors.As(err, &ce) {
+		ce.Path = name
+	}
+	if err != nil {
+		return nil, err
+	}
+	from, to := -1, -1
+	for i, m := range ms {
+		if m.Name == region || strings.HasSuffix(region, "/") && strings.HasPrefix(m.Name, region) {
+			if from < 0 {
+				from = m.Off
+			}
+			to = len(data)
+			if i+1 < len(ms) {
+				to = ms[i+1].Off
+			}
+		}
+	}
+	if from < 0 {
+		return nil, fmt.Errorf("%s has no member %s", name, region)
+	}
+	var shown []int
+	for j, l := range lines {
+		if l.Off >= from && l.Off < to {
+			shown = append(shown, j)
+		}
+	}
+	return shown, nil
 }
 
 // MatchSections returns the index of each of sections, those of the

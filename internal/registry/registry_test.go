@@ -17,6 +17,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/gittest"
@@ -708,26 +709,26 @@ var rustTests = []string{"tests/[^.]*.rs", "tests/[^.]*/main.rs"}
 func TestReadSet(t *testing.T) {
 	test := &fstest.MapFile{Data: []byte("package x\n")}
 	fsys := fstest.MapFS{
-		"c/x_test.go":                               test,
-		"testdata/hypercase/go/c/registry.json":     at("c", goTests),
-		"c/a/x_test.go":                             test,
-		"testdata/hypercase/go/c~a/registry.json":   at("c", goTests),
-		"c/a/b/x_test.go":                           test,
-		"testdata/hypercase/go/c~a~b/registry.json": at("c", goTests),
-		"c/a/tests/t/main.rs":                       test,
-		"testdata/hypercase/rust/c~a/registry.json": at("c", rustTests...),
-		"c/py/test_x.py":                            test,
-		"testdata/hypercase/py/c~py/registry.json":  at("c", "test_*.py"),
-		"go/x_test.go":                              test,
-		"testdata/hypercase/go/go/registry.json":    at("c", goTests),
-		"x_test.go":                                 test,
-		"testdata/hypercase/go/~/registry.json":     at("c", goTests),
-		"d/x_test.go":                               test,
-		"testdata/hypercase/go/d/registry.json":     at("d", goTests),
-		"testdata/hypercase/go/.hypercase-tmp-1":    {Data: []byte("{")},
-		"c/testdata/hypercase/go/~/registry.json":   {Data: []byte("not json\n")},
-		"n/testdata/hypercase/go/~/registry.json":   {Data: []byte("not json\n")},
-		"testdata/hypercase.json":                   {Data: []byte("not json\n")},
+		"c/x_test.go":                                test,
+		"testdata/hypercase/go/c/registry.json":      at("c", goTests),
+		"c/a/x_test.go":                              test,
+		"testdata/hypercase/go/c~a/registry.json":    at("c", goTests),
+		"c/a/b/x_test.go":                            test,
+		"testdata/hypercase/go/c~a~b/registry.json":  at("c", goTests),
+		"c/a/tests/t/main.rs":                        test,
+		"testdata/hypercase/rust/c~a/registry.json":  at("c", rustTests...),
+		"c/py/test_x.py":                             test,
+		"testdata/hypercase/py/c~py/registry.json":   at("c", "test_*.py"),
+		"go/x_test.go":                               test,
+		"testdata/hypercase/go/go/registry.json":     at("c", goTests),
+		"x_test.go":                                  test,
+		"testdata/hypercase/go/_top/registry.json":   at("c", goTests),
+		"d/x_test.go":                                test,
+		"testdata/hypercase/go/d/registry.json":      at("d", goTests),
+		"testdata/hypercase/go/.hypercase-tmp-1":     {Data: []byte("{")},
+		"c/testdata/hypercase/go/_top/registry.json": {Data: []byte("not json\n")},
+		"n/testdata/hypercase/go/_top/registry.json": {Data: []byte("not json\n")},
+		"testdata/hypercase.json":                    {Data: []byte("not json\n")},
 	}
 	s, err := ReadSet(fsys, dirAt("c"), true)
 	if err != nil {
@@ -742,7 +743,7 @@ func TestReadSet(t *testing.T) {
 	}
 	want := []string{
 		"go . testdata/hypercase/go/c/registry.json",
-		"go .. testdata/hypercase/go/~/registry.json",
+		"go .. testdata/hypercase/go/_top/registry.json",
 		"go ../go testdata/hypercase/go/go/registry.json",
 		"go a testdata/hypercase/go/c~a/registry.json",
 		"rust a testdata/hypercase/rust/c~a/registry.json",
@@ -785,8 +786,8 @@ func TestReadSet(t *testing.T) {
 		t.Fatal("the registry records no format to edit")
 	}
 	s, err = ReadSet(fstest.MapFS{
-		"x_test.go":                                test,
-		"testdata/hypercase/go/~/registry.json":    at(".", goTests),
+		"x_test.go": test,
+		"testdata/hypercase/go/_top/registry.json": at(".", goTests),
 		"testdata/hypercase/notes.txt":             test,
 		"testdata/hypercase/Go/..json":             at(".", goTests),
 		"testdata/hypercase/go/x.txt":              test,
@@ -795,7 +796,7 @@ func TestReadSet(t *testing.T) {
 		"testdata/hypercase/go/h/checks/x.txt":     test,
 		// A write of i's registry, its first, was cut short.
 		"testdata/hypercase/go/i/" + tempwrite.Prefix + "registry.json-123": test,
-		"testdata/hypercase/go/k":                 {Mode: fs.ModeSymlink, Data: []byte("~")},
+		"testdata/hypercase/go/k":                 {Mode: fs.ModeSymlink, Data: []byte("_top")},
 		"testdata/hypercase/go/old.json":          {Data: old},
 		"testdata/hypercase/go/d/registry.json/x": test,
 		"testdata/hypercase/go/l/registry.json":   {Mode: fs.ModeSymlink, Data: []byte("..json")},
@@ -824,7 +825,7 @@ func TestReadSet(t *testing.T) {
 	is := func(want string) func(error) bool {
 		return func(err error) bool { return err.Error() == want }
 	}
-	notDir := is("it is no harness directory: a package's harness directory is a directory, named by its package's path from the repository's top, each / written ~, or ~ for the package at the top")
+	notDir := is("it is no harness directory: a package's harness directory is a directory, named by its package's path from the repository's top, each / written ~, or _top for the package at the top")
 	notFile := is("it is no registry: a registry is a regular file")
 	flat := is("it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it")
 	stale := func(patterns ...string) func(error) bool {
@@ -938,7 +939,7 @@ func TestReadRoots(t *testing.T) {
 		"testdata/hypercase/go/b/registry.json":    at("b", goTests),
 		"testdata/hypercase/rust/b/registry.json":  at("b", rustTests...),
 		"testdata/hypercase/go/a~x/registry.json":  at("a/x", goTests),
-		"testdata/hypercase/go/~/registry.json":    at("a", goTests),
+		"testdata/hypercase/go/_top/registry.json": at("a", goTests),
 		"testdata/hypercase/py/c~py/registry.json": at(".", "test_*.py"),
 	}
 	roots, err := ReadRoots(fsys)
@@ -957,6 +958,34 @@ func TestReadRoots(t *testing.T) {
 	}
 	if roots, err := ReadRoots(fstest.MapFS{"x_test.go": test}); roots != nil || err != nil {
 		t.Errorf("ReadRoots of a repository with no testdata/hypercase/ = %v, %v; want none", roots, err)
+	}
+}
+
+// TestReadSetConflict: a registry a merge left git's conflict markers in
+// is refused, by Peek and so by ReadSet, with a message that names it, the
+// byte of the first marker and how to end the conflict, and is the
+// registry of its package, which its update writes.
+func TestReadSetConflict(t *testing.T) {
+	data := string(at("c", goTests).Data)
+	i := strings.Index(data, "  \"corpusRoot\"")
+	if i < 0 {
+		t.Fatalf("the registry records no corpusRoot:\n%s", data)
+	}
+	line := data[i : i+strings.IndexByte(data[i:], '\n')+1]
+	conflicted := data[:i] + "<<<<<<< HEAD\n" + line + "=======\n" + strings.Replace(line, `"c"`, `"d"`, 1) + ">>>>>>> main\n" + data[i+len(line):]
+	var ce *conflict.Error
+	if _, err := Peek([]byte(conflicted)); !errors.As(err, &ce) || ce.Offset != i || ce.Path != "" {
+		t.Errorf("Peek of a registry with conflict markers gives %v; want a *conflict.Error at byte %d, with no path", err, i)
+	}
+	fsys := fstest.MapFS{
+		"c/x_test.go":                           {Data: []byte("package x\n")},
+		"testdata/hypercase/go/c/registry.json": {Data: []byte(conflicted)},
+	}
+	_, err := ReadSet(fsys, dirAt("c"), false)
+	want := fmt.Sprintf("testdata/hypercase/go/c/registry.json has git's conflict markers at byte %d. %s", i, conflict.Procedure)
+	var errs SetErrors
+	if !errors.As(err, &errs) || err.Error() != want || errs[0].Unowned || errs[0].Lang != "go" || errs[0].Package != dirAt("c") {
+		t.Errorf("ReadSet of a registry with conflict markers gives %#v; want it refused as go's registry of c:\n%s", err, want)
 	}
 }
 
@@ -1091,10 +1120,10 @@ func TestReadSetNestedRepository(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	g.Write(map[string]string{
-		"x_test.go":                                    "package x\n",
-		"sub/x_test.go":                                "package x\n",
-		"sub/pkg/x_test.go":                            "package x\n",
-		"testdata/hypercase/go/~/registry.json":        string(at(".", goTests).Data),
+		"x_test.go":         "package x\n",
+		"sub/x_test.go":     "package x\n",
+		"sub/pkg/x_test.go": "package x\n",
+		"testdata/hypercase/go/_top/registry.json":     string(at(".", goTests).Data),
 		"testdata/hypercase/go/sub/registry.json":      string(at("sub", goTests).Data),
 		"testdata/hypercase/go/sub~pkg/registry.json":  string(at("sub/pkg", goTests).Data),
 		"testdata/hypercase/go/sub~link/registry.json": string(at("sub/link", goTests).Data),
@@ -1223,7 +1252,7 @@ func TestReadSetFinderFiles(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []struct{ name, data string }{
 		{"x_test.go", "package x\n"},
-		{"testdata/hypercase/go/~/registry.json", string(at(".", goTests).Data)},
+		{"testdata/hypercase/go/_top/registry.json", string(at(".", goTests).Data)},
 		{"testdata/hypercase/.DS_Store", ""},
 		{"testdata/hypercase/go/.DS_Store", ""},
 	} {

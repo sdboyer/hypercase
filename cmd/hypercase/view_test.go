@@ -369,7 +369,7 @@ func TestViewOutputUnderVia(t *testing.T) {
 	write(t, g, map[string]string{fresh: arc("a")})
 	g.Commit("fresh")
 	a1 := harnessFile(t, g, prices, "via/import/go/sheet/A1")
-	if data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(a1))); err != nil || string(data) != "4\n" {
+	if data, err := readMember(t, g, a1); err != nil || string(data) != "4\n" {
 		t.Fatalf("prices × import's product has no A1 of 4: %q, %v", data, err)
 	}
 	write(t, g, map[string]string{fresh: arc("b"), a1: "5\n"})
@@ -485,7 +485,7 @@ func TestViewCorpusDirRefused(t *testing.T) {
 			files["testdata/"+tt.dir+"/x.txtar"] = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"
 		}
 		write(t, g, files)
-		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase/go/~/registry.json at the working tree can't be read: "+tt.want)
+		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase/go/_top/registry.json at the working tree can't be read: "+tt.want)
 	}
 }
 
@@ -692,7 +692,7 @@ func TestViewOdd(t *testing.T) {
 		t.Errorf("the bad ranges are %q, want %q", bad, want)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
-		"testdata/hypercase/go/~/sheet/ghost/out/ghost/outcome: no update writes the file, by what the registries say, so the view leaves it out.",
+		"testdata/hypercase/go/_top/sheet/ghost.hypercase/out/ghost/outcome: no update writes the member, by what the registries say, so the view leaves it out.",
 		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
 		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
@@ -1020,7 +1020,7 @@ func TestViewChecks(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the package's checks are %#v, want %#v", got, want)
 	}
-	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/hypercase/go/~/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
+	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/hypercase/go/_top/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
 		t.Errorf("the problems are %+v", m.Problems)
 	}
 }
@@ -1208,10 +1208,10 @@ func TestViewNotRunInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const openQuote = "step11/testdata/csv/open-quote.txtar"
-	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(harnessFile(t, g, openQuote, "out/calc/go/outcome")))); err != nil {
+	if _, err := readMember(t, g, harnessFile(t, g, openQuote, "out/calc/go/outcome")); err != nil {
 		t.Fatalf("open-quote × calc has no outcome file to put an inputs file beside: %v", err)
 	}
-	g.Write(map[string]string{harnessFile(t, g, openQuote, "out/calc/go/inputs"): ""})
+	write(t, g, map[string]string{harnessFile(t, g, openQuote, "out/calc/go/inputs"): ""})
 	m := model(t, g, "step11")
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
@@ -1245,15 +1245,15 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	g := toy(t)
 	const loop = "step11/testdata/csv/loop.txtar"
 	outcome, inputs := harnessFile(t, g, loop, "out/import/go/outcome"), harnessFile(t, g, loop, "out/import/go/inputs")
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
+	data, err := readMember(t, g, outcome)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(g.Dir, filepath.FromSlash(inputs))); string(data) != "passed\n" || err != nil {
+	if _, err := readMember(t, g, inputs); string(data) != "passed\n" || err != nil {
 		t.Fatal("csv/loop × import's outcome isn't passed, or it has no inputs file")
 	}
-	g.Write(map[string]string{outcome: "skipped no formulas\n"})
-	g.Remove(inputs)
+	write(t, g, map[string]string{outcome: "skipped no formulas\n"})
+	removeMember(t, g, inputs)
 	m := model(t, g, "step11")
 	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
@@ -1281,14 +1281,14 @@ func TestViewNoProbeSkipped(t *testing.T) {
 			id := archive.NewTestID(tt.test, lang.Go)
 			outcome := harnessFile(t, g, tt.archive, archive.InputID{}.Out(id, archive.OutcomeFile).String())
 			inputs := archive.InputID{}.Out(id, revmap.Name).String()
-			data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(outcome)))
+			data, err := readMember(t, g, outcome)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if string(data) != tt.from+"\n" {
 				t.Fatalf("%s's %s outcome isn't %q", tt.archive, tt.test, tt.from)
 			}
-			g.Write(map[string]string{outcome: "skipped no formulas\n"})
+			write(t, g, map[string]string{outcome: "skipped no formulas\n"})
 			m := model(t, g, "step11")
 			found := false
 			for _, c := range m.Corpora {

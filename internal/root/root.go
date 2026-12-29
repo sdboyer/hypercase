@@ -199,9 +199,9 @@ func up(s string) int {
 const fileSep = "~"
 
 // TopHarness is the name of the harness directory of the package at the
-// repository's top. No package's path has a ~ in it, as [ParsePackage]
-// says, so no other package's harness directory has this name.
-const TopHarness = "~"
+// repository's top. [ParsePackage] refuses a package at the top-level
+// directory of this name, so no other package's harness directory has it.
+const TopHarness = "_top"
 
 // RegistryFile is the name of a package's registry in its harness
 // directory.
@@ -234,7 +234,9 @@ func ParseRepoDir(s string) (RepoDir, error) {
 // ParsePackage returns the package directory s, a slash path from the
 // repository's top, or why no harness directory can be named by it: s is a
 // directory ParseRepoDir accepts, with no ~, which the name of a harness
-// directory writes for each /.
+// directory writes for each /, and is not the top-level directory
+// [TopHarness], whose name is the harness directory of the package at the
+// top.
 func ParsePackage(s string) (RepoDir, error) {
 	d, err := ParseRepoDir(s)
 	switch {
@@ -242,6 +244,8 @@ func ParsePackage(s string) (RepoDir, error) {
 		return RepoDir{}, err
 	case strings.Contains(s, fileSep):
 		return RepoDir{}, fmt.Errorf("%q has a %s, which the name of a harness directory writes for each /", s, fileSep)
+	case s == TopHarness:
+		return RepoDir{}, fmt.Errorf("%q, the name of the harness directory of the package at the repository's top", s)
 	}
 	return d, nil
 }

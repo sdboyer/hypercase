@@ -116,23 +116,23 @@ import errs on the export with an error that has a code.
 unterminated
 -- in/import/coded --
 C101
-$ cat testdata/hypercase/go/~/export/coded/out/evaluate/outcome
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/evaluate/outcome
 stopped import
-$ cat testdata/hypercase/go/~/export/coded/out/import/error.txt
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/import/error.txt
 import: an error with the code C101
-$ cat testdata/hypercase/go/~/export/coded/out/import/inputs
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/import/inputs
 error.txt
-$ cat testdata/hypercase/go/~/export/coded/out/import/outcome
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/import/outcome
 passed
 codes C101
 reads unterminated
-$ cat testdata/hypercase/go/~/export/coded/out/list/outcome
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/list/outcome
 stopped import
-$ cat testdata/hypercase/go/~/export/coded/out/parse/outcome
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/parse/outcome
 stopped import
-$ cat testdata/hypercase/go/~/export/coded/out/resolve/outcome
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/out/resolve/outcome
 stopped import
-$ cat testdata/hypercase/go/~/export/coded/perturbation/louder/declined
+$ cat testdata/hypercase/go/_top/export/coded.hypercase/perturbation/louder/declined
 the export makes no output of evaluate
 $ go test  # chain-codes
     export/coded: converting stopped at import, on evaluate's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.

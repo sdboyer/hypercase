@@ -1,4 +1,0 @@
-outside an update:
-  no input
-during an update:
-  no input

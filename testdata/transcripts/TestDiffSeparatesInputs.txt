@@ -181,11 +181,9 @@ $ git add -A
 $ git commit -q -m the change
 $ git diff --name-only HEAD~1 HEAD
 testdata/export/prices.txtar
+testdata/hypercase/go/_top/export/prices.hypercase
 testdata/hypercase/go/b/checks/products.txt
-testdata/hypercase/go/b/export/prices/out/list/files.txt
-testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/files.txt
-testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/A1
-testdata/hypercase/go/~/export/prices/via/import/quote/A1
+testdata/hypercase/go/b/export/prices.hypercase
 $ git diff -U0 HEAD~1 HEAD -- testdata/export/prices.txtar
 diff --git a/testdata/export/prices.txtar b/testdata/export/prices.txtar
 index a9c347c..f7014e0 100644
@@ -194,6 +192,7 @@ index a9c347c..f7014e0 100644
 @@ -5 +5 @@ a1 3
 -3
 +4
-$ git check-attr linguist-generated text -- testdata/hypercase/go/~/checks/cases.txt
-testdata/hypercase/go/~/checks/cases.txt: linguist-generated: set
-testdata/hypercase/go/~/checks/cases.txt: text: unset
+$ git check-attr linguist-generated merge text -- testdata/hypercase/go/_top/checks/cases.txt
+testdata/hypercase/go/_top/checks/cases.txt: linguist-generated: set
+testdata/hypercase/go/_top/checks/cases.txt: merge: unset
+testdata/hypercase/go/_top/checks/cases.txt: text: unset

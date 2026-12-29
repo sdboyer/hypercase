@@ -135,7 +135,7 @@ fn test_check_refuses_written() {
             Err(ps)
                 if ps.len() == 1
                     && ps[0].section == *name
-                    && ps[0].msg.contains("its file goes in a harness directory") => {}
+                    && ps[0].msg.contains("it goes in a packed file in a harness directory") => {}
             got => panic!(
                 "check of an archive with {name} gives {got:?}, want one problem of that section"
             ),

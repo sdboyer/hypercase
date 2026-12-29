@@ -1,0 +1,22 @@
+== out/evaluate/inputs 39 ==
+values.txt
+  in/sheet/A1
+  in/sheet/B1
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/values.txt 10 ==
+A1 6
+B1 3
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/inputs 0 ==
+
+== out/resolve/outcome 7 ==
+passed
+

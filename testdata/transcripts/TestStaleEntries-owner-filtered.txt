@@ -88,7 +88,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 # list moves from b to the root package
 $ go test  # strip-a-list
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "productFiles": []
               }
             ],
@@ -258,15 +258,15 @@ $ go test ./b  # strip-b-nolist
             ],
             "checks": [
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/b/export/prices/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+    testdata/hypercase/go/b/export/prices.hypercase/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+    testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/export/prices/variant/doubled/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+    testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/script/plain/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
+    testdata/hypercase/go/b/script/plain.hypercase/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/script/plain/variant/more/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
+    testdata/hypercase/go/b/script/plain.hypercase/variant/more/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         parse ran on prices

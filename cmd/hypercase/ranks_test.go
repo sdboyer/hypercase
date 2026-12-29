@@ -386,20 +386,21 @@ func TestProductsOwnerMoved(t *testing.T) {
 	// before the root package took it.
 	other := productRegistry()
 	other.RootPackage, other.Converters, other.Suites = false, nil, nil
-	const left = "testdata/hypercase/go/b/csv/x/via/import/sheet/A1"
+	const left = "testdata/hypercase/go/b/csv/x.hypercase/via/import/sheet/A1"
 	g := gittest.New(t)
 	var c []string
 	for i, v := range []string{"4", "5"} {
 		files := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", v)})
 		files["b/b_test.go"] = "package b\n"
 		files[regPath("b")] = regIn(".", other)
-		// write empties the archive's directory in each harness directory
-		// before it moves the archive's files, so b's file goes in after.
+		// write removes the archive's packed file in each harness
+		// directory before it moves the archive's files, so b's member goes
+		// in after.
 		write(t, g, files)
-		g.Write(map[string]string{left: "9\n"})
+		write(t, g, map[string]string{left: "9\n"})
 		c = append(c, g.Commit(fmt.Sprint("revision ", i)))
 	}
-	problem := left + ": no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it."
+	problem := left + ": no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it."
 	want := problemsText(c, [2]string{problem, problem}) + "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n"
 	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -431,13 +432,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at][regPath(".")] = regIn(".", plain)
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/hypercase/go/~/csv/x/via/import/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n"
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/hypercase/go/~/csv/x/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>")
+				"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

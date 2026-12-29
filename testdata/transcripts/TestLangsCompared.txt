@@ -27,37 +27,37 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
 $ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness
-$ edit testdata/hypercase/rust/r/script/errs/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/upper/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/errs/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/garbled/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/garbled/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/garbled/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/garbled/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/garbled/perturbation/upper/declined  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/in/do/error  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/in/resolve/error  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/variant/doubled/out/echo/inputs  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/variant/doubled/out/echo/outcome  # the other language's sections, a copy of the root package's language's
-$ edit testdata/hypercase/rust/r/script/twice/variant/doubled/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/upper/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/do/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/resolve/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -115,8 +115,8 @@ $ go test  # perturbations
 FAIL
 [exit 1]
 $ edit testdata/hypercase/rust/r/registry.json  # the other language's echo, described alike
-$ edit testdata/hypercase/rust/r/script/twice/out/echo/values.txt  # the other language's echo prints other values
-$ edit testdata/hypercase/rust/r/script/twice/variant/doubled/out/echo/values.txt  # the other language's echo prints other values
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's echo prints other values
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/values.txt  # the other language's echo prints other values
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.
         out/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):
@@ -178,9 +178,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/~/script/twice/variant/doubled/out/echo/inputs  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/~/script/twice/variant/doubled/out/echo/outcome  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/~/script/twice/variant/doubled/out/echo/values.txt  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/inputs  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/outcome  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/values.txt  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -230,7 +230,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/values.txt  # the other language's upper's variant prints another value
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's upper's variant prints another value
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.
         perturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):
@@ -287,8 +287,8 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt
-$ rm testdata/hypercase/rust/r/script/twice/out/echo/values.txt  # the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/values.txt  # the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.
         out/echo/go/values.txt is committed, and out/echo/rust/values.txt isn't.
@@ -317,7 +317,7 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/rust/r/script/twice/out/echo/values.txt  # the other language's case of the base commits values.txt again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's case of the base commits values.txt again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -342,7 +342,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/in/do/out/values.txt  # the other language's upper makes another do/out/values.txt
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's upper makes another do/out/values.txt
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/rust are different variants.
         perturbation/upper/go/in/do/out/values.txt and perturbation/upper/rust/in/do/out/values.txt differ (-go +rust):
@@ -373,7 +373,7 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/in/do/out/values.txt  # the other language's upper makes this one's do/out/values.txt again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's upper makes this one's do/out/values.txt again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -399,8 +399,8 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/in/do/out/values.txt  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/values.txt  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's upper makes another do/out/values.txt, its echo prints it, and a gap marks its variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -425,7 +425,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/in/do/out/values.txt  # the other language's upper makes this one's do/out/values.txt again, and the gap stays
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's upper makes this one's do/out/values.txt again, and the gap stays
 $ go test  # perturbations
     testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/rust, which is the same variant as script/twice/perturbation/upper/go: the gap is closed.
         Remove the line.
@@ -479,7 +479,7 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the gap is gone, and the other language's echo prints A1 SIX again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/upper/out/echo/values.txt  # the gap is gone, and the other language's echo prints A1 SIX again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the gap is gone, and the other language's echo prints A1 SIX again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -504,12 +504,12 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/in/do/error  # the other language's update hasn't written its looped variant
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/in/resolve/error  # the other language's update hasn't written its looped variant
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/error.txt  # the other language's update hasn't written its looped variant
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/inputs  # the other language's update hasn't written its looped variant
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/outcome  # the other language's update hasn't written its looped variant
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/values.txt  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/do/error  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/resolve/error  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the other language's update hasn't written its looped variant
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the other language's update hasn't written its looped variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -534,7 +534,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/declined  # the other language's looped declines the base
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/declined  # the other language's looped declines the base
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.
         perturbation/looped/rust/declined is committed, and perturbation/looped/go/declined isn't.
@@ -591,13 +591,13 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the other language's looped makes this one's variant again
-$ rm testdata/hypercase/rust/r/script/twice/perturbation/looped/declined  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/in/do/error  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/in/resolve/error  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/error.txt  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/inputs  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/outcome  # the other language's looped makes this one's variant again
-$ edit testdata/hypercase/rust/r/script/twice/perturbation/looped/out/echo/values.txt  # the other language's looped makes this one's variant again
+$ rm testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/declined  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/do/error  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/resolve/error  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the other language's looped makes this one's variant again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the other language's looped makes this one's variant again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -622,12 +622,12 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # this language's update hasn't written its looped variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # this language's update hasn't written its looped variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # this language's update hasn't written its looped variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # this language's update hasn't written its looped variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # this language's update hasn't written its looped variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # this language's update hasn't written its looped variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # this language's update hasn't written its looped variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -666,12 +666,12 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # this language's looped variant, written again
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # this language's looped variant, written again
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # this language's looped variant, written again
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # this language's looped variant, written again
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # this language's looped variant, written again
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # this language's looped variant, written again
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # this language's looped variant, written again
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -697,8 +697,8 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice/perturbation/looped/go and script/twice/perturbation/looped/rust are different variants.
         perturbation/looped/rust/in/do/error is committed, and perturbation/looped/go/in/do/error isn't.
@@ -732,8 +732,8 @@ $ go test  # perturbations
 FAIL
 [exit 1]
 $ edit testdata/script/twice.txtar  # this language's looped variant, written again, and its gap gone
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # this language's looped variant, written again, and its gap gone
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # this language's looped variant, written again, and its gap gone
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # this language's looped variant, written again, and its gap gone
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # this language's looped variant, written again, and its gap gone
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

@@ -3,7 +3,7 @@
 // corpus root. It lives at the top of the package's repository, at
 // registry.json in the package's harness directory,
 // testdata/hypercase/<lang>/<dir>/, named by the package's path from
-// there, each / written ~, or ~ for the package at the top, so a
+// there, each / written ~, or _top for the package at the top, so a
 // package's registry is one file whatever corpus root it names, and the
 // readers of every corpus root of the repository read one directory,
 // testdata/hypercase/. Tools read a registry instead of parsing Go.
@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/root"
@@ -1056,12 +1057,17 @@ type Head struct {
 // the update couldn't have written: a pattern that isn't a slash path
 // relative to the package's directory, fs.ValidPath's, other than ., one
 // of whose elements isn't a pattern in the syntax of path.Match, one listed
-// twice, and none.
+// twice, and none. A file that isn't JSON and has git's conflict markers,
+// as conflict.Find finds them, is a *conflict.Error, with no path, which
+// says how to end the conflict.
 func Peek(data []byte) (Head, error) {
 	var f struct {
 		Format int `json:"format"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
+		if off, ok := conflict.Find(data); ok {
+			return Head{}, &conflict.Error{Offset: off}
+		}
 		return Head{}, fmt.Errorf("it is not a registry: %w", err)
 	}
 	switch {
@@ -1216,12 +1222,14 @@ func (e *RootError) Error() string {
 type SetError struct {
 	Path string // the file, by its slash path from the repository's top
 	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
-	// [*LinkError], an [*OutsideError], a [*RootError], why the file is no
+	// [*LinkError], an [*OutsideError], a [*RootError], a
+	// [*conflict.Error], with the file's path, why the file is no
 	// registry's, or why Peek or Parse refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
-	// it, so a reader can't tell what corpus root it names, or which update
+	// it, but for git's conflict markers in a registry, which its update
+	// writes, so a reader can't tell what corpus root it names, or which update
 	// writes it, or its package's path goes through a symbolic link, or
 	// into another repository nested in this one, or its corpus root is
 	// one a [*RootError] refuses.
@@ -1233,7 +1241,14 @@ type SetError struct {
 	Package root.RepoDir
 }
 
-func (e *SetError) Error() string { return e.Path + ": " + e.Err.Error() }
+// Error is the file's path and why, or, for a [*conflict.Error], which
+// names the file, why alone.
+func (e *SetError) Error() string {
+	if errors.As(e.Err, new(*conflict.Error)) {
+		return e.Err.Error()
+	}
+	return e.Path + ": " + e.Err.Error()
+}
 
 func (e *SetError) Unwrap() error { return e.Err }
 
@@ -1374,7 +1389,11 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 				return nil, nil, readErr(rp, err)
 			}
 			h, err := Peek(data)
+			ce := (*conflict.Error)(nil)
 			switch {
+			case errors.As(err, &ce):
+				ce.Path = rp
+				fallthrough
 			case errors.As(err, new(*FormatError)):
 				errs = append(errs, &SetError{Path: rp, Err: err, Lang: l.Name(), Package: pkg})
 				continue

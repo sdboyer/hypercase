@@ -162,11 +162,11 @@ fn test_root_check_used_path() {
             s.passes(&r);
             let r = s.update("ladder-a-paths", &[]);
             s.passes(&r);
-            s.cat("testdata/hypercase/rust/~/checks/paths.txt");
+            s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
             // A check that reads the cases sees the break, whatever the
             // root-package check says.
             let built = "script evaluate/rust: resolve/rust's case of script/x is built through parse/rust, and the case through parse2/rust past it\n";
-            if !holds(&s.read("testdata/hypercase/rust/~/checks/paths.txt"), built) {
+            if !holds(&s.read("testdata/hypercase/rust/_top/checks/paths.txt"), built) {
                 s.error("the paths check finds no case built otherwise than the case past it");
             }
             let r = s.normal("ladder-a-paths", &[]);
@@ -186,10 +186,10 @@ fn test_root_check_used_path() {
             let r = s.update(a, &[]);
             s.passes(&r);
             s.none_match(
-                &format!("/script/x/out/{test}/"),
+                &format!("/script/x.hypercase/out/{test}/"),
                 &format!("no package registers {test} now"),
             );
-            s.cat("testdata/hypercase/rust/~/checks/paths.txt");
+            s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
             let r = s.normal(a, &[]);
             s.passes(&r);
             let r = s.run("b", b, false, &[]);
@@ -533,7 +533,7 @@ fn test_root_check_corpus_types() {
         s.note("other is a directory, the corpus root b's registration names");
         s.run("b", "ladder-b-grid-other", true, &[]);
         s.names_root("testdata/hypercase/rust/b/registry.json", "other");
-        s.none_match("/rust/b/script/x/", "b runs over no archive x now");
+        s.none_match("/rust/b/script/x.hypercase/", "b runs over no archive x now");
         let r = s.normal("ladder-a", &[]);
         s.lacks(&r, &["two different corpus types"]);
         s.done();

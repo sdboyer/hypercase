@@ -29,6 +29,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use hypercase::archive;
 use hypercase::internal::osfs;
+use hypercase::internal::subtree;
 use hypercase::records::{self, Record, Status};
 use jenny::fs::{FileMode, Step as Walk, dir, is_abs, join};
 use jenny::quote::quote_bytes;
@@ -83,7 +84,9 @@ pub const KEEP: &str = "REPORTTEST_KEEP";
 /// One change to a file of the scratch workspace, by slash path from its
 /// root: the file, or a directory and everything below it, deleted where
 /// `delete` says so, the file renamed to `to`, or else `old` replaced by
-/// `new`, once.
+/// `new`, once. A path may be a member of a packed file in a harness
+/// directory, by its location, as [`subtree::split_member`] splits it,
+/// which is deleted, or has `old` replaced, as a file is.
 #[derive(Clone, Debug, Default)]
 pub struct Edit {
     pub path: &'static str,
@@ -516,6 +519,18 @@ fn note_process(records: &[Record], b: &mut Vec<u8>) {
     }
 }
 
+/// Writes `data` as the member of a packed file at `p`, a member's location
+/// from the scratch workspace's root `repo`, as [`subtree::split_member`]
+/// splits it, as a run before can leave a member. Go: WriteMember.
+pub fn write_member(repo: &str, p: &str, data: &[u8]) {
+    let (file, name) =
+        subtree::split_member(p).unwrap_or_else(|| panic!("{p} is no member's location"));
+    subtree::rewrite(&join(&[repo, file]), |m| {
+        m.insert(name.to_owned(), data.to_vec());
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+}
+
 /// The directory a report makes its scratch repository in: `keep`, made
 /// new, where it is set, or else a new directory `temp` returns.
 fn scratch_repo(keep: &str, temp: impl FnOnce() -> String) -> Result<String, String> {
@@ -531,6 +546,21 @@ fn scratch_repo(keep: &str, temp: impl FnOnce() -> String) -> Result<String, Str
 
 impl Edit {
     fn apply(&self, repo: &str) {
+        if let Some((file, name)) = subtree::split_member(self.path).filter(|_| self.to.is_empty())
+        {
+            subtree::rewrite(&join(&[repo, file]), |m| match m.get(name) {
+                None => panic!("{file} has no member {name}"),
+                Some(_) if self.delete => {
+                    m.remove(name);
+                }
+                Some(data) => {
+                    let data = self.replaced(data);
+                    m.insert(name.to_owned(), data);
+                }
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
+            return;
+        }
         let p = join(&[repo, self.path]);
         if self.delete {
             osfs::lstat(&p).unwrap_or_else(|err| panic!("{err}"));
@@ -542,17 +572,23 @@ impl Edit {
             return;
         }
         let data = osfs::read_file(&p).unwrap_or_else(|err| panic!("{err}"));
+        let data = self.replaced(&data);
+        osfs::write_file(&p, &data, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
+    }
+
+    /// `data` with `old` replaced by `new`, which fails unless `data`
+    /// contains `old` once.
+    fn replaced(&self, data: &[u8]) -> Vec<u8> {
         let old = self.old.as_bytes();
-        let n = count(&data, old);
+        let n = count(data, old);
         assert!(
             n == 1,
             "{} contains {} {n} times, and the change replaces it once",
             self.path,
             quote_bytes(old)
         );
-        let at = find(&data, old).expect("the text, counted once");
-        let data = [&data[..at], self.new.as_bytes(), &data[at + old.len()..]].concat();
-        osfs::write_file(&p, &data, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
+        let at = find(data, old).expect("the text, counted once");
+        [&data[..at], self.new.as_bytes(), &data[at + old.len()..]].concat()
     }
 }
 

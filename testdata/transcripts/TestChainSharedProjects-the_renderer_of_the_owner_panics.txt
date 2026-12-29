@@ -169,18 +169,18 @@ $ go test ./b  # chain-b
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/~/export/prices/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/~/export/prices/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/~/export/prices/perturbation/louder/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/~/export/prices/perturbation/louder/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/prices: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.

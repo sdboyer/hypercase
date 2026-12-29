@@ -1,7 +1,7 @@
-$ rm testdata/hypercase/go/~/script/x/out/parse/inputs  # remove the outcomes of the root package's converters, which it owns no longer
-$ rm testdata/hypercase/go/~/script/x/out/parse/outcome  # remove the outcomes of the root package's converters, which it owns no longer
-$ rm testdata/hypercase/go/~/script/x/out/resolve/inputs  # remove the outcomes of the root package's converters, which it owns no longer
-$ rm testdata/hypercase/go/~/script/x/out/resolve/outcome  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/parse/inputs  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/parse/outcome  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/resolve/inputs  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/resolve/outcome  # remove the outcomes of the root package's converters, which it owns no longer
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # root-only
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

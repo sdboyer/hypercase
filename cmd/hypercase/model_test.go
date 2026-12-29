@@ -210,7 +210,7 @@ func TestProblems(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	ps := section(t, page, `<section id="problems">`, "</section>")
 	const x = "<code>testdata/sheet/x.txtar"
-	const h, unwritten = "<code>testdata/hypercase/go/~/sheet/x/", "</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>"
+	const h, unwritten = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/", "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>"
 	want := []string{
 		`<h2>Problems <span class="count">17</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
@@ -219,7 +219,7 @@ func TestProblems(t *testing.T) {
 		h + "perturbation/t/in/sheet/A1" + unwritten,
 		h + "perturbation/t/out/calc/inputs" + unwritten,
 		h + "perturbation/t/out/calc/outcome" + unwritten,
-		h + "via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		h + "via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
@@ -468,7 +468,7 @@ func TestPageProducts(t *testing.T) {
 			fmt.Sprintf(`<li><code>%s</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`, revmap.Product(archive.InputID{}, "import", "sheet/*")))
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"<code>testdata/hypercase/go/~/csv/x/via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-		"<code>testdata/hypercase/go/~/sheet/y/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		"<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
 }

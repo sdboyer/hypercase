@@ -316,7 +316,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-errs
 FAIL
 [exit 1]
 $ go test  # hyp-predicate-panics
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -356,7 +356,7 @@ $ go test  # hyp-predicate-panics
                     {
                       "test": "resolve",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/~/checks/circular-stated.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular-stated.
+    testdata/hypercase/go/_top/checks/circular-stated.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular-stated.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -533,7 +533,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-panics
 FAIL
 [exit 1]
 $ go test  # hyp-predicate-no-polarity
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -718,7 +718,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity
 FAIL
 [exit 1]
 $ go test  # hyp-stopped-off-path
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -909,7 +909,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-stopped-off-path
 FAIL
 [exit 1]
 $ go test  # hyp-own-unknown
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                   }
                 ],
                 "classifier": null
@@ -1113,7 +1113,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-own-unknown
 FAIL
 [exit 1]
 $ go test  # hyp-mixed
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                   }
                 ],
                 "classifier": null
@@ -1314,7 +1314,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-mixed
 FAIL
 [exit 1]
 $ go test  # hyp-classifies-none
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
               {
                 "name": "circular",
                 "description": "Some cell refers back to itself, directly or through other cells."
@@ -1374,7 +1374,7 @@ $ go test  # hyp-classifies-none
                   ]
                 },
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/~/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.
+    testdata/hypercase/go/_top/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -1610,7 +1610,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
         --- PASS: TestCorpus/checks/circular-stated
 PASS
 $ go test  # hyp-unknown-test
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                   },
                   "predictions": [
                     {
@@ -1658,7 +1658,7 @@ $ go test  # hyp-unknown-test
                     }
                   ]
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/~/checks/circular-stated.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular-stated.
+    testdata/hypercase/go/_top/checks/circular-stated.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular-stated.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -1905,7 +1905,7 @@ FAIL
 [exit 1]
 $ edit testdata/cells/missing.txtar  # state circular of a sheet whose formulas make no cycle
 $ go test  # hyp
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "hypothesis": {
                   "property": "circular",
                   "predicate": {
@@ -1980,7 +1980,7 @@ $ go test  # hyp
           cells/missing states circular, and the predicate through parse says neither
         A statement and the predicate are two ways of knowing one fact about an input. Fix the code on the predicate's path, the predicate, or the statement.
         An update writes no findings.
-    testdata/hypercase/go/~/checks/circular-stated.txt, the hypothesis circular-stated's findings, has no golden.
+    testdata/hypercase/go/_top/checks/circular-stated.txt, the hypothesis circular-stated's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -2128,7 +2128,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-cells
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
 PASS
-$ cat testdata/hypercase/go/~/checks/circular.txt
+$ cat testdata/hypercase/go/_top/checks/circular.txt
 polarity cells/interest/perturbation/looped/go: P, by the predicate
 polarity cells/interest: P, by the predicate
 polarity cells/loop/perturbation/looped/go: P, by the predicate

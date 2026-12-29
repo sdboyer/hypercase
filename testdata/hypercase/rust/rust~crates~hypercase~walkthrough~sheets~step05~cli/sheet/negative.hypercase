@@ -1,0 +1,13 @@
+== out/calc/error.txt 19 ==
+A1: unexpected "-"
+
+== out/calc/failure 32 ==
+calc failed: A1: unexpected "-"
+
+== out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/calc/outcome 7 ==
+failed
+

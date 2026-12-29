@@ -119,8 +119,9 @@ pub fn find(data: &[u8], what: &[u8]) -> Option<usize> {
     data.windows(what.len()).position(|w| w == what)
 }
 
-/// The files under `dir`, a directory of the sandbox, each by its path
-/// below `dir`, with its text. Go: step3_test.go's filesOf.
+/// The files under `dir`, a directory of the sandbox, or the members of
+/// the packed file `dir`, each by its path below `dir`, with its text. Go:
+/// step3_test.go's filesOf.
 #[allow(dead_code)]
 pub fn files_in(s: &Sandbox, dir: &str) -> std::collections::BTreeMap<String, String> {
     s.files_under(dir)

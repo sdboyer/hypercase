@@ -42,9 +42,6 @@ const otherTestFile = "tests/corpus.rs"
 // registries record.
 const otherUpdate = fixtureUpdate + "=1 cargo test --workspace"
 
-// langsArchive is the fixture's one input.
-const langsArchive = "testdata/script/twice.txtar"
-
 // pkgOf returns the package in dir, a slash path from the module root,
 // which is the top of the repository and the corpus root.
 func (s *sandbox) pkgOf(dir string) introot.RepoDir {

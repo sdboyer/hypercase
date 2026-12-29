@@ -23,7 +23,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-patterns
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/twins
 PASS
-$ cat testdata/hypercase/go/~/checks/twins.txt
+$ cat testdata/hypercase/go/_top/checks/twins.txt
 script/agrees#echo-again/go
 script/agrees#shout-again/go
 script/differs#echo-again/go

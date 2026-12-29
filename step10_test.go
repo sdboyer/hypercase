@@ -69,7 +69,7 @@ func TestChain(t *testing.T) {
 	s.catInput(prices)
 	s.catInput(names)
 	s.catInput("testdata/export/empty.txtar")
-	s.cat("testdata/hypercase/go/~/registry.json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 
 	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("the base's via/ sections are %q, want %q", got, want)
@@ -111,8 +111,8 @@ func TestChain(t *testing.T) {
 		"out/import/go/outcome": "passed\n",
 		"out/list/go/files.txt": "0 files\n",
 	}, "via/")
-	s.hasSections("testdata/hypercase/go/~/registry.json", map[string]string{})
-	reg := string(s.read("testdata/hypercase/go/~/registry.json"))
+	s.hasSections("testdata/hypercase/go/_top/registry.json", map[string]string{})
+	reg := string(s.read("testdata/hypercase/go/_top/registry.json"))
 	for _, want := range []string{
 		fmt.Sprintf(`"format": %d,`, registry.Format),
 		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {\n        \"spelling\": \"hypercase_test.Export\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Export\"\n      },\n      \"product\": {\n        \"spelling\": \"hypercase_test.Script\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Script\"\n      },\n      \"owned\": true,\n      \"file\": true,",
@@ -1073,10 +1073,10 @@ func TestChainProductProblems(t *testing.T) {
 }
 
 // TestChainProductOddNames: an update writes a product file whose name
-// ends in a space, which a Go module may have, and a normal run passes
-// then. It refuses one with a newline in its name, which a Go module
-// can't have, naming the file quoted, and writes nothing for import's
-// case, nor for the cases past it.
+// ends in a space, and a normal run passes then. It refuses one with a
+// newline in its name, which no packed file can have as a member's name,
+// naming the file quoted, and writes nothing for import's case, nor for
+// the cases past it.
 func TestChainProductOddNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -1084,12 +1084,12 @@ func TestChainProductOddNames(t *testing.T) {
 	clean := s.filesOf(names)
 	s.edit(names, "import makes a name with a space after it", insert("in/import/space/quote/x", "x\n", "via/"))
 	s.passes(s.update("chain"))
-	s.bytesAre(harnessDir(".")+"export/names/via/import/quote/x ", "x\n")
+	s.bytesAre(harnessDir(".")+"export/names.hypercase/via/import/quote/x ", "x\n")
 	s.passes(s.normal("chain"))
 	s.restore(names, clean, "restore it")
 	s.edit(names, "import makes a name with a newline", insert("in/import/newline/quote/x", "x\n", "via/"))
 	before := s.snapshot()
-	s.fails(s.update("chain"), `"via/import/quote/x\nx": a Go module can't have a file of that name: it has the character '\n'.`+"\nFix import's jenny", listHeldBack)
+	s.fails(s.update("chain"), `"via/import/quote/x\nx": a packed file can't have a member of that name: it has a newline, which would end the member's header.`+"\nFix import's jenny", listHeldBack)
 	s.unchanged(before)
 	s.done()
 }
@@ -1183,7 +1183,7 @@ func TestChainCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain-check"))
-	findings := "testdata/hypercase/go/~/checks/products.txt"
+	findings := "testdata/hypercase/go/_top/checks/products.txt"
 	s.cat(findings)
 	committed := s.read(findings)
 	for _, want := range []string{
@@ -1254,12 +1254,12 @@ func TestChainCheckPaths(t *testing.T) {
 			s := newSandbox(t, tt.fixture)
 			s.passes(s.update(tt.registration))
 			s.passes(s.normal(tt.registration))
-			const findings = "testdata/hypercase/go/~/checks/paths.txt"
+			const findings = "testdata/hypercase/go/_top/checks/paths.txt"
 			s.cat(findings)
 			if got := string(s.read(findings)); got != tt.findings {
 				t.Errorf("the cases' paths are\n%s\nwant\n%s", got, tt.findings)
 			}
-			s.wantPaths("testdata/hypercase/go/~/registry.json", tt.paths)
+			s.wantPaths("testdata/hypercase/go/_top/registry.json", tt.paths)
 			s.done()
 		})
 	}
@@ -1287,7 +1287,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	s.passes(s.run("b", "chain-b", true))
 	s.passes(s.normal("chain-a-paths"))
 	s.passes(s.run("b", "chain-b", false))
-	const findings, reg = "testdata/hypercase/go/~/checks/paths.txt", "testdata/hypercase/go/b/registry.json"
+	const findings, reg = "testdata/hypercase/go/_top/checks/paths.txt", "testdata/hypercase/go/b/registry.json"
 	s.cat(findings)
 	const want = "export evaluate/go: through resolve/go, parse/go, import/go\n" +
 		"export import/go: through no converter\n" +
@@ -1395,7 +1395,7 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 	s := newSandbox(t, "chain-shared")
 	s.passes(s.run("b", "used-fewer-b", true))
 	s.passes(s.update("used-fewer-a"))
-	s.cat("testdata/hypercase/go/~/checks/paths.txt")
+	s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 	failures := []string{
 		"the converter parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
 		"the converter resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
@@ -1410,14 +1410,14 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 	// . registers export and uses import, so it runs parse and resolve over
 	// export by ./b's path.
 	s.passes(s.update("used-fewer-a-fixed"))
-	s.cat("testdata/hypercase/go/~/checks/paths.txt")
+	s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 	s.passes(s.normal("used-fewer-a-fixed"))
 	s.passes(s.run("b", "used-fewer-b", false))
 
 	// .'s registry, edited by hand so that . runs parse and resolve over
 	// script alone, though it registers what it takes to reach them from
 	// export as ./b does: the failures are back, and the update ends them.
-	clean := s.read("testdata/hypercase/go/~/registry.json")
+	clean := s.read("testdata/hypercase/go/_top/registry.json")
 	g, err := registry.Parse(clean)
 	if err != nil {
 		t.Fatal(err)
@@ -1428,10 +1428,10 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 			g.Converters[i].Paths = slices.DeleteFunc(l.Paths, func(p registry.Path) bool { return p.Corpus == "export" })
 		}
 	}
-	s.write("testdata/hypercase/go/~/registry.json", g.Marshal(), "drop export from the corpora and paths of parse and resolve in .'s registry, by hand")
+	s.write("testdata/hypercase/go/_top/registry.json", g.Marshal(), "drop export from the corpora and paths of parse and resolve in .'s registry, by hand")
 	s.fails(s.normal("used-fewer-a-fixed"), failures...)
 	s.passes(s.update("used-fewer-a-fixed"))
-	s.same("testdata/hypercase/go/~/registry.json", clean)
+	s.same("testdata/hypercase/go/_top/registry.json", clean)
 	s.passes(s.normal("used-fewer-a-fixed"))
 	s.passes(s.run("b", "used-fewer-b", false))
 	s.done()
@@ -1522,7 +1522,7 @@ func TestUpdateMalformedPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const regA, regB = "testdata/hypercase/go/~/registry.json", "testdata/hypercase/go/b/registry.json"
+	const regA, regB = "testdata/hypercase/go/_top/registry.json", "testdata/hypercase/go/b/registry.json"
 	cleanA, cleanB := s.read(regA), s.read(regB)
 	for _, reg := range []string{regA, regB} {
 		g, err := registry.Parse(s.read(reg))
@@ -1568,9 +1568,9 @@ func TestChainRootCheck(t *testing.T) {
 	})
 	r := s.normal("chain")
 	s.fails(r,
-		"testdata/hypercase/go/~/export/prices/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
-		"testdata/hypercase/go/~/export/prices/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
-		"testdata/hypercase/go/~/export/prices/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.")
+		"testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
+		"testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
+		"testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/import")
 	s.done()
 }
@@ -1769,9 +1769,9 @@ func TestChainSharedProjects(t *testing.T) {
 		// it.
 		const declined = "the export makes no output of evaluate\n"
 		s.write("testdata/export/faulty.txtar", []byte("import errs on the export, which states nothing, so its test fails.\n-- in/import/fail --\nthe generator's error\n"), "an export on which import's test fails")
-		s.write("testdata/hypercase/go/b/export/faulty/perturbation/louder/declined", []byte(declined), "louder declines it")
+		s.write("testdata/hypercase/go/b/export/faulty.hypercase/perturbation/louder/declined", []byte(declined), "louder declines it")
 		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"), "an export of which import makes an undeclared file")
-		s.write("testdata/hypercase/go/b/export/stray/perturbation/louder/declined", []byte(declined), "louder declines it")
+		s.write("testdata/hypercase/go/b/export/stray.hypercase/perturbation/louder/declined", []byte(declined), "louder declines it")
 		before := s.snapshot()
 		heldBack := func(name, about, test, desc string) string {
 			return "export/" + name + ": " + about + "\n" + test + ": " + desc + "\nThe case of the converter import, on " + test + "'s path, has a problem, which that case reports, in the package that owns it."

@@ -1,0 +1,13 @@
+== out/calc/error.txt 58 ==
+A1048576 -> A1048576: cycle
+  sheet/A1048576:1: =A1048576
+
+== out/calc/inputs 34 ==
+error.txt
+  in/sheet/A1048576:1-1
+
+== out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+

@@ -35,14 +35,15 @@ $ git add -A
 $ git commit -q -m main
 $ git checkout -q branch
 $ git merge -q main
-Auto-merging testdata/hypercase/go/~/script/twice/out/echo/values.txt
-CONFLICT (content): Merge conflict in testdata/hypercase/go/~/script/twice/out/echo/values.txt
+warning: Cannot merge binary files: testdata/hypercase/go/_top/script/twice.hypercase (HEAD vs. main)
+Auto-merging testdata/hypercase/go/_top/script/twice.hypercase
+CONFLICT (content): Merge conflict in testdata/hypercase/go/_top/script/twice.hypercase
 Auto-merging testdata/script/twice.txtar
 CONFLICT (content): Merge conflict in testdata/script/twice.txtar
 Automatic merge failed; fix conflicts and then commit the result.
 [exit 1]
 $ git diff --name-only --diff-filter=U
-testdata/hypercase/go/~/script/twice/out/echo/values.txt
+testdata/hypercase/go/_top/script/twice.hypercase
 testdata/script/twice.txtar
 $ git checkout --ours -- testdata/script/twice.txtar
 $ git checkout --theirs -- testdata/hypercase

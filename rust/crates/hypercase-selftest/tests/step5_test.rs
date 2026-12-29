@@ -68,8 +68,8 @@ fn test_gap_marks_one_case() {
         s.fails(&r, &[gap]);
         s.cat_input("testdata/script/gap.txtar");
         let h = rust_harness(".");
-        s.bytes_are(&format!("{h}script/gap/out/echo/values.txt"), "A1 7\n");
-        s.bytes_are(&format!("{h}script/gap/out/shout/values.txt"), "A1 SIX!\n");
+        s.bytes_are(&format!("{h}script/gap.hypercase/out/echo/values.txt"), "A1 7\n");
+        s.bytes_are(&format!("{h}script/gap.hypercase/out/shout/values.txt"), "A1 SIX!\n");
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &[]);
         s.result(&r, "script/gap/echo", Status::Pass);
@@ -138,7 +138,7 @@ fn test_probes() {
         s.result(&r, "script/panics/echo", Status::Pass);
         s.cat_input("testdata/script/panics.txtar");
         s.bytes_are(
-            &format!("{}script/panics/out/echo/error.txt", rust_harness(".")),
+            &format!("{}script/panics.hypercase/out/echo/error.txt", rust_harness(".")),
             "probe overflow\n",
         );
         let r = s.normal("probe", &[]);
@@ -154,7 +154,7 @@ fn test_probe_registry() {
     run("TestProbeRegistry", || {
         let mut s = sandbox("TestProbeRegistry", "probes");
         if !holds(
-            &s.read("testdata/hypercase/rust/~/registry.json"),
+            &s.read("testdata/hypercase/rust/_top/registry.json"),
             "\n      \"probe\": true,\n",
         ) {
             s.error("the registry of a suite with a probe should record probe true");
@@ -163,7 +163,7 @@ fn test_probe_registry() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 r#"-       "probe": true,"#,
                 r#"+       "probe": false,"#,
             ],
@@ -171,7 +171,7 @@ fn test_probe_registry() {
         let r = s.update("probe-none", &["script/yes/"]);
         s.passes(&r);
         if !holds(
-            &s.read("testdata/hypercase/rust/~/registry.json"),
+            &s.read("testdata/hypercase/rust/_top/registry.json"),
             "\n      \"probe\": false,\n",
         ) {
             s.error("the update should record probe false for a suite without a probe");
@@ -265,7 +265,7 @@ fn test_output_without_description() {
         s.fails(&r, &[want]);
         s.cat_input("testdata/script/twice.txtar");
         if !s.exists(&format!(
-            "{}script/twice/out/echo/values.txt",
+            "{}script/twice.hypercase/out/echo/values.txt",
             rust_harness(".")
         )) {
             s.error("the update didn't write outputs");
@@ -328,13 +328,13 @@ fn test_registry() {
         let mut s = sandbox("TestRegistry", "basic");
         let r = s.normal("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         // A new suite changes what the package registers.
         let r = s.normal("echo-shout", &[]);
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 r#"+       "name": "shout","#,
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.",
             ],
@@ -343,23 +343,23 @@ fn test_registry() {
         s.passes(&r);
         let r = s.normal("echo-shout", &[]);
         s.passes(&r);
-        let full = s.read("testdata/hypercase/rust/~/registry.json");
+        let full = s.read("testdata/hypercase/rust/_top/registry.json");
 
         s.remove(
-            "testdata/hypercase/rust/~/registry.json",
+            "testdata/hypercase/rust/_top/registry.json",
             "the registry is lost",
         );
         let lost = s.normal("echo-shout", &[]);
         s.fails(
             &lost,
-            &["testdata/hypercase/rust/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
+            &["testdata/hypercase/rust/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
         );
-        s.lacks(&lost, &["testdata/hypercase/rust/~ can't be read"]);
+        s.lacks(&lost, &["testdata/hypercase/rust/_top can't be read"]);
         // The registry holds what was registered, whichever cases the
         // harness's filter selects.
         let r = s.update("echo-shout", &["script/twice/shout"]);
         s.passes(&r);
-        s.same("testdata/hypercase/rust/~/registry.json", &full);
+        s.same("testdata/hypercase/rust/_top/registry.json", &full);
 
         // A harness directory with no registry, such as one whose first
         // registry write was cut short, fails a normal run, where no write
@@ -380,17 +380,17 @@ fn test_registry() {
         s.remove_all("testdata/hypercase/rust/b", "b's directory is deleted");
         // A temp file beside the package's own registry fails every run.
         s.write(
-            "testdata/hypercase/rust/~/.hypercase-tmp-registry.json-99",
+            "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99",
             b"{\n",
             "a write of the registry was killed",
         );
-        let want = "testdata/hypercase/rust/~/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.\nDelete it.";
+        let want = "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.\nDelete it.";
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &[want]);
         let r = s.update("echo-shout", &[]);
         s.fails(&r, &[want]);
         s.remove(
-            "testdata/hypercase/rust/~/.hypercase-tmp-registry.json-99",
+            "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99",
             "the temp file is deleted",
         );
 
@@ -400,7 +400,7 @@ fn test_registry() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 "+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,",
                 "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"",
             ],
@@ -409,7 +409,7 @@ fn test_registry() {
         s.passes(&r);
         let r = s.normal("echo-shout-checks", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         s.done();
     });
 }

@@ -30,7 +30,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/delete  # a stale delete hides evaluate/out/values.txt from upper's variant
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/delete  # a stale delete hides evaluate/out/values.txt from upper's variant
 $ go test  # tr-ladder-eval
     script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.

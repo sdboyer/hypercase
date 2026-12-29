@@ -31,7 +31,7 @@ var step = reporttest.Step{
 			Old:  "-- gaps --\nparse/go A negative number is valid, and parses as a number. Waits on sheets#3.\n",
 		},
 		{
-			Path:   "testdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/error.txt",
+			Path:   "testdata/hypercase/go/tutorial~step09/sheet/negative.hypercase/out/parse/error.txt",
 			Delete: true,
 		},
 	},
@@ -51,8 +51,8 @@ func TestCommit(t *testing.T) {
 		"sheet/sheet.go",
 		"tutorial/step09/evaluate_test.go",
 		"testdata/hypercase/go/tutorial~step09/registry.json",
-		"testdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/outcome",
+		"testdata/hypercase/go/tutorial~step09/sheet/negative.hypercase",
 		"tutorial/step09/testdata/report.txt",
 		"tutorial/step09/testdata/sheet/negative.txtar",
-	}, "go.mod\ntestdata/hypercase/go/tutorial~step09/registry.json\ntestdata/hypercase/go/tutorial~step09/sheet/negative/out/parse/outcome\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/sheet/negative.txtar\n")
+	}, "go.mod\ntestdata/hypercase/go/tutorial~step09/registry.json\ntestdata/hypercase/go/tutorial~step09/sheet/negative.hypercase\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/sheet/negative.txtar\n")
 }

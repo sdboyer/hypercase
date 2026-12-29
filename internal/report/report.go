@@ -590,7 +590,7 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 
 // productPrefix is what the path of a file of a file converter's product
 // starts with, as the report names it and an inputs file maps it:
-// via/<converter>/, as below its archive's directory in a harness
+// via/<converter>/, as in its archive's packed file in a harness
 // directory.
 func productPrefix(converter archive.TestID) string {
 	return revmap.Product(archive.InputID{}, converter.Name(), "")

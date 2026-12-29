@@ -681,10 +681,11 @@ pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Flaw]) {
 }
 
 /// Adds a line to a section of the archive, or to its comment, or to a
-/// file under testdata/hypercase/, named by its path from the corpus root,
-/// unless it already ends with that line. The instruction is the section's
-/// name, or the file's path, then optionally the line, which is "edited"
-/// when it is left out. Go: editArchive.
+/// member of a packed file under testdata/hypercase/, named by its location
+/// from the corpus root, as [`hypercase::internal::subtree::split_member`]
+/// splits it, unless it already ends with that line. The instruction is the
+/// section's name, or the member's location, then optionally the line,
+/// which is "edited" when it is left out. Go: editArchive.
 fn edit_archive(archive_name: &str, instruction: &str) -> Result<(), Error> {
     let (section, line) = instruction.split_once('\n').unwrap_or((instruction, ""));
     let line = format!("{}\n", if line.is_empty() { "edited" } else { line });
@@ -695,12 +696,18 @@ fn edit_archive(archive_name: &str, instruction: &str) -> Result<(), Error> {
         }
     };
     if section.starts_with("testdata/hypercase/") {
-        let p = jenny::fs::join(&[corpus.dir().as_str(), section]);
-        let data = osfs::read_file(&p)?;
-        let mut edited = data.clone();
-        edit(&mut edited);
-        if edited != data {
-            osfs::write_file(&p, &edited, jenny::fs::FileMode(0o644))?;
+        let Some((file, name)) = hypercase::internal::subtree::split_member(section) else {
+            return Err(format!("{section} is no member of a packed file").into());
+        };
+        let mut found = false;
+        hypercase::internal::subtree::rewrite(&jenny::fs::join(&[corpus.dir().as_str(), file]), |m| {
+            if let Some(data) = m.get_mut(name) {
+                found = true;
+                edit(data);
+            }
+        })?;
+        if !found {
+            return Err(format!("{file} has no member {name}").into());
         }
         return Ok(());
     }

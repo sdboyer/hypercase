@@ -15,8 +15,10 @@ import (
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/rootlock"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // Where an update writes: everything it writes is under
@@ -26,7 +28,7 @@ import (
 
 // topHarness is the name of the harness directory of the package at the
 // top of the repository.
-const topHarness = "~"
+const topHarness = "_top"
 
 // harnessDir is the harness directory of the Go package at dir, from the
 // top of the repository, with a final slash.
@@ -105,8 +107,9 @@ func (s *sandbox) changesOnlyUnder(before map[string][]byte, what string, prefix
 	return changed
 }
 
-// filesUnder returns the sandbox's files below a directory, by slash path
-// from the sandbox, sorted.
+// filesUnder returns the sandbox's files below a directory, or in a
+// packed file, by slash path from the sandbox, sorted. A packed file under
+// testdata/hypercase/ is given as the locations of its members.
 func (s *sandbox) filesUnder(dir string) []string {
 	s.t.Helper()
 	var files []string
@@ -115,7 +118,14 @@ func (s *sandbox) filesUnder(dir string) []string {
 			return err
 		}
 		rel, _ := filepath.Rel(s.dir, p)
-		files = append(files, filepath.ToSlash(rel))
+		rel = filepath.ToSlash(rel)
+		if strings.HasPrefix(rel, "testdata/hypercase/") && strings.HasSuffix(rel, subtree.Ext) {
+			for _, name := range slices.Sorted(maps.Keys(s.packed(rel))) {
+				files = append(files, rel+"/"+name)
+			}
+			return nil
+		}
+		files = append(files, rel)
 		return nil
 	})
 	if err != nil && !os.IsNotExist(err) {
@@ -144,14 +154,15 @@ func (s *sandbox) someMatch(part, why string) {
 	}
 }
 
-// bytesAre checks a file in the sandbox has exactly the bytes want.
+// bytesAre checks a file in the sandbox, or a member of a packed file,
+// has exactly the bytes want.
 func (s *sandbox) bytesAre(rel string, want string) {
 	s.t.Helper()
-	got, err := os.ReadFile(s.path(rel))
-	if err != nil {
-		s.t.Errorf("%s should have been written: %v", rel, err)
+	if !s.exists(rel) {
+		s.t.Errorf("%s should have been written", rel)
 		return
 	}
+	got := s.read(rel)
 	if string(got) != want {
 		s.t.Errorf("%s is %q, want %q", rel, got, want)
 	}
@@ -187,8 +198,9 @@ func (s *sandbox) gitMay(args ...string) (string, bool) {
 
 // attributes is the .gitattributes of a repository that runs hypercase:
 // neither an archive nor what an update writes is text whose line ends git
-// changes, and what an update writes is generated.
-const attributes = "* text=auto eol=lf\n*.txtar -text\ntestdata/hypercase/** -text linguist-generated\n"
+// changes, a merge of what an update writes keeps one side, with no
+// conflict markers, and what an update writes is generated.
+const attributes = "* text=auto eol=lf\n*.txtar -text\ntestdata/hypercase/** -text -merge linguist-generated\n"
 
 // mergeArchive is the input of the merge tests: three trees of
 // instructions, which echo follows one at a time, at each revision of the
@@ -235,23 +247,34 @@ func conflictedSections(data []byte) []string {
 // running the update; a conflict in an archive is over an input. A branch
 // is one revision of the code under test or of the input, and the update
 // at it; main is merged into the branch, as a person brings a branch up to
-// date.
+// date. With the attributes a repository gives testdata/hypercase/, the
+// merge keeps the branch's side of each file there that conflicts, with no
+// conflict markers, and marks it conflicted. Where a repository's
+// attributes leave merge set for testdata/hypercase/, the merge leaves its
+// markers in those files, and the run, which can't read them, fails on
+// each, saying how to end the conflict.
 func TestMergeConflictsSortByPath(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name, why             string
 		mainCode, branchCode  string // the registrations at main's and the branch's tips
 		mainInput, branchEdit string // the input's do/ line at each tip, or "" for the base's
+		markers               bool   // whether the repository's attributes leave merge set for testdata/hypercase/, so a merge writes conflict markers there
 	}{
-		{"outputs", "main and the branch each change the code, and so the outputs", "merge-alt", "merge-other", "", ""},
-		{"input-on-branch", "main changes the code; the branch changes the input", "merge-alt", "merge-do", "", "A1 7\n"},
-		{"input-on-both", "main and the branch each change the input", "merge-do", "merge-do", "A1 8\n", "A1 7\n"},
+		{"outputs", "main and the branch each change the code, and so the outputs", "merge-alt", "merge-other", "", "", false},
+		{"input-on-branch", "main changes the code; the branch changes the input", "merge-alt", "merge-do", "", "A1 7\n", false},
+		{"input-on-both", "main and the branch each change the input", "merge-do", "merge-do", "A1 8\n", "A1 7\n", false},
+		{"markers", "main and the branch each change the code, and the repository's attributes leave merge set for testdata/hypercase/", "merge-alt", "merge-other", "", "", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			s := newSandbox(t, "empty")
 			s.note(tt.why)
-			s.write(".gitattributes", []byte(attributes), "what the repository says of its files")
+			attrs := attributes
+			if tt.markers {
+				attrs = strings.Replace(attrs, " -merge", "", 1)
+			}
+			s.write(".gitattributes", []byte(attrs), "what the repository says of its files")
 			s.write(mergeArchive, []byte(mergeInput), "an input")
 			s.passes(s.update("merge-do"))
 			s.commit("the base")
@@ -269,14 +292,23 @@ func TestMergeConflictsSortByPath(t *testing.T) {
 			s.commit("main")
 			s.git("checkout", "-q", "branch")
 
+			ours := s.snapshot()
 			if _, ok := s.gitMay("merge", "-q", "main"); ok {
 				t.Fatal("main merged into the branch with no conflict")
 			}
 			conflicts := s.conflicts()
-			var inArchives []string
+			var inArchives, inSubtree []string
 			for _, p := range conflicts {
 				switch {
 				case strings.HasPrefix(p, "testdata/hypercase/"):
+					inSubtree = append(inSubtree, p)
+					_, marked := conflict.Find(s.read(p))
+					switch {
+					case tt.markers && !marked:
+						t.Errorf("%s has no conflict markers, though the repository's attributes leave merge set for it", p)
+					case !tt.markers && (marked || !bytes.Equal(s.read(p), ours[p])):
+						t.Errorf("%s isn't the branch's side, with no conflict markers:\n%s", p, s.read(p))
+					}
 				case strings.HasSuffix(p, ".txtar"):
 					inArchives = append(inArchives, p)
 					for _, name := range conflictedSections(s.read(p)) {
@@ -290,6 +322,16 @@ func TestMergeConflictsSortByPath(t *testing.T) {
 			}
 			if wantArchive := tt.mainInput != ""; (len(inArchives) > 0) != wantArchive {
 				t.Errorf("the archives with a conflict are %v; want a conflict in an archive only where both sides changed the input", inArchives)
+			}
+			if len(inSubtree) == 0 {
+				t.Errorf("no file under testdata/hypercase/ has a conflict")
+			}
+			if tt.markers {
+				r := s.normal(tt.mainCode)
+				for _, p := range inSubtree {
+					s.fails(r, p+" has git's conflict markers at byte ")
+				}
+				s.contains(r, conflict.Procedure)
 			}
 
 			// A person resolves the input, takes main's side of everything an
@@ -336,9 +378,9 @@ func TestOutputsByteForByte(t *testing.T) {
 		s.write("testdata/script/crlf.txtar", []byte("The output has CRLF line ends.\n-- in/do/crlf/values.txt --\nA1 6\nB1 3\n"), "an output with CRLF line ends")
 		s.passes(s.update("echo"))
 		dir := harnessDir(".") + "script/"
-		s.bytesAre(dir+"no-newline/out/echo/values.txt", "A1 6")
-		s.bytesAre(dir+"marker/out/echo/values.txt", "A1 6\n-- x --\n")
-		s.bytesAre(dir+"crlf/out/echo/values.txt", "A1 6\r\nB1 3\r\n")
+		s.bytesAre(dir+"no-newline.hypercase/out/echo/values.txt", "A1 6")
+		s.bytesAre(dir+"marker.hypercase/out/echo/values.txt", "A1 6\n-- x --\n")
+		s.bytesAre(dir+"crlf.hypercase/out/echo/values.txt", "A1 6\r\nB1 3\r\n")
 		s.passes(s.normal("echo"))
 		s.done()
 	})
@@ -349,7 +391,7 @@ func TestOutputsByteForByte(t *testing.T) {
 		s.edit(names, "import makes a file with no final newline", insert("in/import/nonl/quote/x", "x\n", "via/"))
 		s.edit(names, "import makes a file with a line shaped like a section marker", insert("in/import/marker/quote/y", "y\n", "via/"))
 		s.passes(s.update("chain"))
-		dir := harnessDir(".") + "export/names/via/import/quote/"
+		dir := harnessDir(".") + "export/names.hypercase/via/import/quote/"
 		s.bytesAre(dir+"x", "x")
 		s.bytesAre(dir+"y", "y\n-- x --\n")
 		s.passes(s.normal("chain"))
@@ -360,12 +402,126 @@ func TestOutputsByteForByte(t *testing.T) {
 		s := newSandbox(t, "perturbation-failures")
 		only := "-test.run=^TestCorpus$/^script$/^marker$"
 		s.passes(s.update("poke", only))
-		dir := harnessDir(".") + "script/marker/perturbation/poke/"
+		dir := harnessDir(".") + "script/marker.hypercase/perturbation/poke/"
 		s.bytesAre(dir+"in/do/out/m.txt", "a\n-- x --\n")
 		s.bytesAre(dir+"out/echo/m.txt", "a\n-- x --\n")
 		s.passes(s.normal("poke", only))
 		s.done()
 	})
+}
+
+// TestOutputNames: an update writes what a run makes under any name a
+// test gives it, since it is a member of a packed file and not a file on
+// disk, and a normal run reads it back. Among a case's outputs: two names
+// that differ only in case, a name with a colon, one with an element
+// named .git, and one that starts with the prefix of hypercase's temp
+// files. A case whose output c.txt becomes c.txt/d, then c.txt again,
+// then C.txt, has the new one written at each update beside the old, which
+// the update leaves in place as an output the run no longer produces, and
+// the variant a perturbation makes of it has its inputs replaced.
+func TestOutputNames(t *testing.T) {
+	t.Parallel()
+	t.Run("outputs", func(t *testing.T) {
+		t.Parallel()
+		s := newSandbox(t, "basic")
+		outputs := []struct{ name, data string }{
+			{"B.txt", "upper\n"},
+			{"b.txt", "lower\n"},
+			{":.txt", "colon\n"},
+			{".git/x", "git\n"},
+			{"sub/.hypercase-tmp-x", "temp\n"},
+		}
+		in := "The run returns outputs whose names a disk, a Go module or git can't have as a file's.\n"
+		for _, o := range outputs {
+			in += "-- in/do/out/" + o.name + " --\n" + o.data
+		}
+		s.write("testdata/script/names.txtar", []byte(in), "a case whose outputs have names no file on disk could have")
+		s.passes(s.update("nested"))
+		file := harnessDir(".") + "script/names.hypercase/out/echo/"
+		for _, o := range outputs {
+			s.bytesAre(file+o.name, o.data)
+		}
+		s.passes(s.normal("nested"))
+		s.done()
+	})
+	t.Run("replaced", func(t *testing.T) {
+		t.Parallel()
+		s := newSandbox(t, "perturbations")
+		const moved = "testdata/script/moved.txtar"
+		only := "-test.run=^TestCorpus$/^script$/^moved$"
+		s.write(moved, []byte("echo's output c.txt becomes the directory of c.txt/d, then a file again, and so does upper's variant's input c.txt.\n-- in/do/out/c.txt --\na file\n"), "an input whose output c.txt upper's variant changes")
+		file := harnessDir(".") + "script/moved.hypercase/"
+		// replaced checks that the update wrote name in echo's outputs and in
+		// upper's variant, its inputs and outputs, with the bytes data, or
+		// their upper case in the variant. It replaced the variant's input
+		// gone, and left the outputs named gone in place, as outputs the run
+		// no longer produces, which are removed by hand.
+		replaced := func(name, data, gone string) {
+			t.Helper()
+			u := s.update("tr-nested", only)
+			outs := []string{"out/echo/", "perturbation/looped/out/echo/", "perturbation/upper/out/echo/"}
+			if gone == "" {
+				s.passes(u)
+			} else {
+				for _, d := range outs {
+					s.fails(u, d+gone+" is an output the run no longer produces.")
+				}
+			}
+			s.bytesAre(file+"out/echo/"+name, data)
+			s.bytesAre(file+"perturbation/upper/in/do/out/"+name, strings.ToUpper(data))
+			s.bytesAre(file+"perturbation/upper/out/echo/"+name, strings.ToUpper(data))
+			if gone != "" {
+				if in := file + "perturbation/upper/in/do/out/" + gone; s.exists(in) {
+					t.Errorf("the update left %s, which upper no longer makes", in)
+				}
+				for _, d := range outs {
+					s.remove(file+d+gone, "an output the run no longer produces")
+				}
+			}
+			s.passes(s.normal("tr-nested", only))
+		}
+		replaced("c.txt", "a file\n", "")
+		s.edit(moved, "c.txt/d in place of c.txt", func(a *archive.Archive) {
+			drop("in/do/out/c.txt")(a)
+			set("in/do/out/c.txt/d", "a file below c.txt\n")(a)
+		})
+		replaced("c.txt/d", "a file below c.txt\n", "c.txt")
+		s.edit(moved, "c.txt again, in place of c.txt/d", func(a *archive.Archive) {
+			drop("in/do/out/c.txt/")(a)
+			set("in/do/out/c.txt", "a file again\n")(a)
+		})
+		replaced("c.txt", "a file again\n", "c.txt/d")
+		s.edit(moved, "C.txt in place of c.txt", func(a *archive.Archive) {
+			drop("in/do/out/c.txt")(a)
+			set("in/do/out/C.txt", "a file in upper case\n")(a)
+		})
+		replaced("C.txt", "a file in upper case\n", "c.txt")
+		s.done()
+	})
+}
+
+// TestUnreadablePackedFile: a packed file whose member a person edited
+// without its header's length, as an edit by hand or a merge can leave
+// one, fails the package's runs, normal and update, naming the file and
+// the byte where reading it failed, and the update writes nothing.
+func TestUnreadablePackedFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	file := harnessDir(".") + "script/twice.hypercase"
+	data := s.read(file)
+	edited := bytes.Replace(data, []byte("A1 6\n"), []byte("A1 66\n"), 1)
+	if bytes.Equal(edited, data) {
+		t.Fatalf("%s has no line A1 6:\n%s", file, data)
+	}
+	s.write(file, edited, "a value edited by hand, its member's length not")
+	// The member's 10 bytes end a byte early, so the line after them is
+	// the blank line that ended the member.
+	want := file + ", at byte 133: the line is no header: a header is == <name> <length in bytes> =="
+	s.fails(s.normal("echo"), want)
+	before := s.snapshot()
+	s.fails(s.update("echo"), want)
+	s.unchanged(before)
+	s.done()
 }
 
 // TestHarnessTouchesOnlyItsDirectory: removing a package that registers
@@ -419,12 +575,12 @@ func TestStaleVariantOfOwner(t *testing.T) {
 	r := s.run("b", "strip-b", true)
 	s.passes(r)
 	s.lacks(r, "variant/doubled")
-	s.noneMatch("go/b/export/prices/variant/doubled/", "./b's update should write nothing of a variant the archive no longer lists")
-	s.someMatch(topHarness+"/export/prices/variant/doubled/", "only the root package's update deletes its files")
+	s.noneMatch("go/b/export/prices.hypercase/variant/doubled/", "./b's update should write nothing of a variant the archive no longer lists")
+	s.someMatch(topHarness+"/export/prices.hypercase/variant/doubled/", "only the root package's update deletes its files")
 	nb := s.run("b", "strip-b", false)
 	s.passes(nb)
 	s.lacks(nb, "variant/doubled")
-	s.fails(s.normal("strip-a"), harnessDir(".")+"export/prices/variant/doubled/ is left by an update")
+	s.fails(s.normal("strip-a"), harnessDir(".")+"export/prices.hypercase/variant/doubled/ is left by an update")
 	s.passes(s.update("strip-a"))
 	s.noneMatch("/variant/doubled/", "the root package's update should have deleted its files of doubled")
 	s.passes(s.normal("strip-a"))
@@ -455,8 +611,8 @@ func TestStaleEntries(t *testing.T) {
 		{
 			name: "archive", why: "the archive plain is deleted",
 			change: func(s *sandbox) []childRun { s.remove(plain, "delete an archive"); return stripModule },
-			gone:   []string{"/script/plain/"},
-			kept:   []string{"/export/prices/"},
+			gone:   []string{"/script/plain.hypercase/"},
+			kept:   []string{"/export/prices.hypercase/"},
 		},
 		{
 			name: "test", why: "./b no longer registers list",
@@ -473,8 +629,8 @@ func TestStaleEntries(t *testing.T) {
 				s.note("list moves from b to the root package")
 				return []childRun{{"", "strip-a-list", true}, {"b", "strip-b-nolist", true}}
 			},
-			gone: []string{"go/b/export/prices/out/list/", "go/b/script/plain/out/list/"},
-			kept: []string{"go/b/export/prices/out/evaluate/"},
+			gone: []string{"go/b/export/prices.hypercase/out/list/", "go/b/script/plain.hypercase/out/list/"},
+			kept: []string{"go/b/export/prices.hypercase/out/evaluate/"},
 		},
 		{
 			name: "perturbation", why: "both packages drop louder from the export type",
@@ -483,7 +639,7 @@ func TestStaleEntries(t *testing.T) {
 				return []childRun{{"", "strip-a-plain", true}, {"b", "strip-b-plain", true}}
 			},
 			gone: []string{"/perturbation/louder/"},
-			kept: []string{"/export/prices/out/"},
+			kept: []string{"/export/prices.hypercase/out/"},
 		},
 		{
 			name: "variant", why: "prices no longer lists the variant doubled",
@@ -511,15 +667,15 @@ func TestStaleEntries(t *testing.T) {
 		{
 			name: "left", why: "files a converter, a test, a perturbation and a corpus no longer registered left",
 			change: func(s *sandbox) []childRun {
-				s.write(a+"export/prices/via/gone/quote/A1", []byte("3\n"), "a dropped file converter's product")
-				s.write(b+"export/prices/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome")
-				s.write(b+"export/prices/variant/doubled/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome in a variant")
-				s.write(b+"export/prices/perturbation/gone/in/import/out/quote/A1", []byte("3\n"), "a dropped perturbation's input")
-				s.write(a+"recipes/soup/out/parse/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
+				s.write(a+"export/prices.hypercase/via/gone/quote/A1", []byte("3\n"), "a dropped file converter's product")
+				s.write(b+"export/prices.hypercase/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome")
+				s.write(b+"export/prices.hypercase/variant/doubled/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome in a variant")
+				s.write(b+"export/prices.hypercase/perturbation/gone/in/import/out/quote/A1", []byte("3\n"), "a dropped perturbation's input")
+				s.write(a+"recipes/soup.hypercase/out/parse/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
 				return stripModule
 			},
 			gone: []string{"/via/gone/", "/out/nutrition/", "/perturbation/gone/", "/recipes/"},
-			kept: []string{"/export/prices/via/import/"},
+			kept: []string{"/export/prices.hypercase/via/import/"},
 		},
 	} {
 		for _, mode := range []string{"whole", "filtered"} {
@@ -561,7 +717,7 @@ func TestStaleEntries(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "strip")
 		s.settle(stripModule...)
-		old := b + "export/prices/out/list/old.txt"
+		old := b + "export/prices.hypercase/out/list/old.txt"
 		s.write(old, []byte("stale\n"), "an output list no longer makes")
 		s.run("b", "strip-b", true)
 		if !s.exists(old) {
@@ -583,7 +739,7 @@ func TestStaleEntries(t *testing.T) {
 		for _, r := range stripModule {
 			s.run(r.pkg, r.registration, true)
 		}
-		s.someMatch("go/b/export/prices/out/list/", "an archive with a problem of form still exists, so its files are kept")
+		s.someMatch("go/b/export/prices.hypercase/out/list/", "an archive with a problem of form still exists, so its files are kept")
 		s.done()
 	})
 }
@@ -600,17 +756,17 @@ func TestStaleUnderCorpusRoot(t *testing.T) {
 	s.write("corp/testdata/script/again.txtar", s.read(twice), "a second archive")
 	s.passes(s.update("corp-a"))
 	s.remove("corp/testdata/script/again.txtar", "delete the second archive")
-	s.write(a+"script/twice/out/gone/outcome", []byte("passed\n"), "a dropped test's outcome")
-	s.write(a+"script/twice/perturbation/gone/out/echo/outcome", []byte("passed\n"), "the outcome of a perturbation no corpus type lists")
-	s.write(a+"grid/x/out/echo/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
+	s.write(a+"script/twice.hypercase/out/gone/outcome", []byte("passed\n"), "a dropped test's outcome")
+	s.write(a+"script/twice.hypercase/perturbation/gone/out/echo/outcome", []byte("passed\n"), "the outcome of a perturbation no corpus type lists")
+	s.write(a+"grid/x.hypercase/out/echo/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
 	update := "\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it."
 	s.fails(s.normal("corp-a"),
-		a+"script/again/ is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone."+update,
-		a+"script/twice/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/."+update,
-		a+"script/twice/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone."+update,
+		a+"script/again.hypercase is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone."+update,
+		a+"script/twice.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/."+update,
+		a+"script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone."+update,
 		a+"grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/."+update)
 	s.passes(s.update("corp-a"))
-	s.noneMatch("/script/again/", "the update deletes the files of an archive that is gone")
+	s.noneMatch("/script/again.hypercase/", "the update deletes the files of an archive that is gone")
 	s.noneMatch("/out/gone/", "the update deletes a dropped test's files")
 	s.noneMatch("/perturbation/gone/", "the update deletes the files of a perturbation no corpus type lists")
 	s.noneMatch("/grid/", "the update deletes the files of a corpus no type is of")
@@ -621,7 +777,8 @@ func TestStaleUnderCorpusRoot(t *testing.T) {
 // TestDiffSeparatesInputs: after a person changes an input and runs the
 // update, the archive's diff is the input's change alone, everything else
 // that changed is under testdata/hypercase/, and the one line of
-// .gitattributes marks all of that as generated.
+// .gitattributes marks all of that as generated, and as files a merge
+// keeps one side of.
 func TestDiffSeparatesInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -643,8 +800,8 @@ func TestDiffSeparatesInputs(t *testing.T) {
 	if len(written) == 0 {
 		t.Fatal("the update wrote nothing under " + harnessDir("."))
 	}
-	got := s.git("check-attr", "linguist-generated", "text", "--", written[0])
-	want := written[0] + ": linguist-generated: set\n" + written[0] + ": text: unset\n"
+	got := s.git("check-attr", "linguist-generated", "merge", "text", "--", written[0])
+	want := written[0] + ": linguist-generated: set\n" + written[0] + ": merge: unset\n" + written[0] + ": text: unset\n"
 	if got != want {
 		t.Errorf("git check-attr says:\n%s\nwant:\n%s", got, want)
 	}
@@ -754,7 +911,7 @@ func TestHarnessLock(t *testing.T) {
 	waits("b's normal run", "exclusively", rootlock.Exclusive, childRun{"b", "strip-b", false})
 	s.edit(prices, "change an input whose files the root package's update writes", set("in/import/out/quote/A1", "4\n"))
 	waits("the root package's update", "shared", rootlock.Shared, childRun{".", "strip-a", true})
-	if got := string(s.read(harnessDir(".") + "export/prices/via/import/quote/A1")); got != "4\n" {
+	if got := string(s.read(harnessDir(".") + "export/prices.hypercase/via/import/quote/A1")); got != "4\n" {
 		t.Errorf("the root package's update wrote import's product quote/A1 as %q, not %q", got, "4\n")
 	}
 	s.done()

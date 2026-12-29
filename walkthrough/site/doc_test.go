@@ -131,9 +131,10 @@ func TestRef(t *testing.T) {
 }
 
 // TestHarnessRefs: a marker may name a file of the harness directory of the
-// step's package, and a tree marker a directory of the step's files, whose
-// block lists the step's files under it, in their order, each by its path
-// from the directory. The site shows a tree as its list, each line a
+// step's package, or a member of a packed file there, whose lines the
+// reference focuses, and a tree marker a directory of the step's files,
+// whose block lists the step's files under it, in their order, each by its
+// path from the directory. The site shows a tree as its list, each line a
 // reference to the file's pane. A block that lists other files than the
 // step's under its directory, a tree of a directory with none of them, and
 // a marker naming another step's harness directory's file are refused,
@@ -143,7 +144,8 @@ func TestHarnessRefs(t *testing.T) {
 	files := []*file{
 		stepFile("evaluate_test.go"),
 		{rel: "go:registry.json", path: harness + "/registry.json", group: "harness", kind: "text", written: true},
-		{rel: "go:sheet/x/out/evaluate/outcome", path: harness + "/sheet/x/out/evaluate/outcome", group: "harness", kind: "text", written: true},
+		{rel: "go:sheet/x.hypercase", path: harness + "/sheet/x.hypercase", group: "harness", kind: "text", written: true,
+			data: []byte("== out/evaluate/inputs 4 ==\nx.a\n\n== out/evaluate/outcome 7 ==\npassed\n\n")},
 	}
 	for _, c := range []struct {
 		name, body string
@@ -154,34 +156,40 @@ func TestHarnessRefs(t *testing.T) {
 	}{
 		{
 			name: "a harness directory's file",
-			body: "The outcome.\n\n<!-- source: " + harness + "/sheet/x/out/evaluate/outcome -->\n```\npassed\n```\n",
-			file: "go:sheet/x/out/evaluate/outcome",
-			html: `data-file="go:sheet/x/out/evaluate/outcome"`,
+			body: "The outcome.\n\n<!-- source: " + harness + "/sheet/x.hypercase -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n```\n",
+			file: "go:sheet/x.hypercase",
+			html: `data-file="go:sheet/x.hypercase"`,
+		},
+		{
+			name: "a member of a packed file",
+			body: "The outcome.\n\n<!-- source: " + harness + "/sheet/x.hypercase#out/evaluate/outcome -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n```\n",
+			file: "go:sheet/x.hypercase",
+			html: `data-file="go:sheet/x.hypercase" data-focus="4-6"`,
 		},
 		{
 			name: "a tree of the harness directory",
-			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/x/out/evaluate/outcome\n```\n",
-			tree: []string{"go:registry.json", "go:sheet/x/out/evaluate/outcome"},
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/x.hypercase\n```\n",
+			tree: []string{"go:registry.json", "go:sheet/x.hypercase"},
 			html: `<pre class="tree" aria-label="the files under ` + harness + `"><code>` +
 				`<span class="ref" role="button" tabindex="0" data-file="go:registry.json">registry.json</span>` + "\n" +
-				`<span class="ref" role="button" tabindex="0" data-file="go:sheet/x/out/evaluate/outcome">sheet/x/out/evaluate/outcome</span>` + "\n" +
+				`<span class="ref" role="button" tabindex="0" data-file="go:sheet/x.hypercase">sheet/x.hypercase</span>` + "\n" +
 				"</code></pre>\n",
 		},
 		{
 			name: "a tree of a directory under the harness directory",
-			body: "The files.\n\n<!-- tree: " + harness + "/sheet -->\n```\nx/out/evaluate/outcome\n```\n",
-			tree: []string{"go:sheet/x/out/evaluate/outcome"},
-			html: `<span class="ref" role="button" tabindex="0" data-file="go:sheet/x/out/evaluate/outcome">x/out/evaluate/outcome</span>`,
+			body: "The files.\n\n<!-- tree: " + harness + "/sheet -->\n```\nx.hypercase\n```\n",
+			tree: []string{"go:sheet/x.hypercase"},
+			html: `<span class="ref" role="button" tabindex="0" data-file="go:sheet/x.hypercase">x.hypercase</span>`,
 		},
 		{
 			name: "a tree that lists a file the step lacks",
-			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/x/out/evaluate/inputs\n```\n",
-			want: "TUTORIAL.md:11: the block lists:\nregistry.json\nsheet/x/out/evaluate/inputs\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x/out/evaluate/outcome",
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/y.hypercase\n```\n",
+			want: "TUTORIAL.md:11: the block lists:\nregistry.json\nsheet/y.hypercase\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x.hypercase",
 		},
 		{
 			name: "a tree out of order",
-			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nsheet/x/out/evaluate/outcome\nregistry.json\n```\n",
-			want: "TUTORIAL.md:11: the block lists:\nsheet/x/out/evaluate/outcome\nregistry.json\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x/out/evaluate/outcome",
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nsheet/x.hypercase\nregistry.json\n```\n",
+			want: "TUTORIAL.md:11: the block lists:\nsheet/x.hypercase\nregistry.json\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x.hypercase",
 		},
 		{
 			name: "a tree of a directory with none of the step's files",

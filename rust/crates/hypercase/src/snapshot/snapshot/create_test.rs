@@ -440,7 +440,7 @@ fn test_create_stale_registry() {
     let corp = corpus_in(&module, "corp");
     is(
         &create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &format!("testdata/hypercase/rust/~/registry.json{STALE_WHY}.\n{refused}"),
+        &format!("testdata/hypercase/rust/_top/registry.json{STALE_WHY}.\n{refused}"),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
     let old = write_registry_of(&join(&module, "old"), "corp", &Registry::default(), false);
@@ -448,7 +448,7 @@ fn test_create_stale_registry() {
     is(
         &create(&corp, &project(), &sheet_type(), "twice", &ss),
         &format!(
-            "testdata/hypercase/rust/old/registry.json{STALE_WHY}.\ntestdata/hypercase/rust/~/registry.json{STALE_WHY}.\n{refused}"
+            "testdata/hypercase/rust/_top/registry.json{STALE_WHY}.\ntestdata/hypercase/rust/old/registry.json{STALE_WHY}.\n{refused}"
         ),
     );
     write_test_file(&module);
@@ -821,14 +821,14 @@ fn test_create_registry_read_fails() {
         return;
     }
     let corp = new_corpus(&t);
-    let reg = join(corp.workspace(), "testdata/hypercase/rust/~/registry.json");
+    let reg = join(corp.workspace(), "testdata/hypercase/rust/_top/registry.json");
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o000)).expect("chmod");
     let before = dirs(corp.workspace());
     let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o644)).expect("chmod");
     is(
         &r,
-        "reading the registries of the corpus root \"corp\": reading testdata/hypercase/rust/~/registry.json: permission denied.\nFix what stopped it, and create the input again.",
+        "reading the registries of the corpus root \"corp\": reading testdata/hypercase/rust/_top/registry.json: permission denied.\nFix what stopped it, and create the input again.",
     );
     assert_eq!(dirs(corp.workspace()), before, "what a refused create left");
 }

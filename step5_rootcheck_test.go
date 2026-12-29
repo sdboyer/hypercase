@@ -162,7 +162,7 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		// only the registries that record it.
 		{"update command, run where the root package's is", func(g *registry.Registry) {
 			g.Update = registry.Update{Dir: introot.TopDir(), Command: "B_UPDATE_GOLDEN=1 go test ./..."}
-		}, disagree("the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b/registry.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/~/registry.json.", "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.")},
+		}, disagree("the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b/registry.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/_top/registry.json.", "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.")},
 	} {
 		g, err := registry.Parse(clean)
 		if err != nil {
@@ -186,7 +186,7 @@ func TestStatementsOfAnotherPackage(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n"), "an input that states a flaw only b registers")
 	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#15.\n"), "a gap naming b's test, whose case now differs")
-	gapped := harnessDir("b") + "script/gapped/out/shout/"
+	gapped := harnessDir("b") + "script/gapped.hypercase/out/shout/"
 	s.write(gapped+"failure", []byte("A1 is not SIX.\n"), "b's committed case of it, from before the case changed")
 	s.write(gapped+"outcome", []byte("failed\n"), "b's committed case of it, from before the case changed")
 	s.write(gapped+"values.txt", []byte("A1 SIX\n"), "b's committed case of it, from before the case changed")
@@ -272,7 +272,7 @@ func TestRootCheckRegistries(t *testing.T) {
 	later := fmt.Sprintf("it holds format %d, and this hypercase reads format %d.\n", registry.Format+1, registry.Format)
 	other := "testdata/hypercase/go/b/registry.json can't be read: " + later + "Run the update of the go package in b to write it."
 	s.fails(s.normal("pkg-a"), other)
-	own := "testdata/hypercase/go/~/registry.json"
+	own := "testdata/hypercase/go/_top/registry.json"
 	format := func(n int) string { return fmt.Sprintf(`"format": %d,`, n) }
 	s.write(own, []byte(strings.Replace(string(s.read(own)), format(registry.Format), format(registry.Format+1), 1)), "the root package's own registry, from a later hypercase")
 	s.fails(s.normal("pkg-a"), own+" can't be read: "+later+"Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", other)
@@ -306,7 +306,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root testdata/sib")
 	s.write("testdata/hypercase/go/sib/registry.json", registry.Registry{CorpusRoot: s.repoDir("testdata/sib"), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "sib's registry, which names the corpus root testdata/sib")
 	s.write("testdata/sib/testdata/script/twice.txtar", s.read(twice), "an archive under the corpus root testdata/sib")
-	s.write("testdata/fx/testdata/hypercase/go/~/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry at testdata/fx, so testdata/fx is the top of a repository's copy")
+	s.write("testdata/fx/testdata/hypercase/go/_top/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry at testdata/fx, so testdata/fx is the top of a repository's copy")
 	s.write("testdata/fx/testdata/script/twice.txtar", s.read(twice), "an archive of the copy's corpus root")
 	s.passes(s.update("pkg-a"))
 	s.passes(s.normal("pkg-a"))
@@ -381,7 +381,7 @@ func TestRootCheckStale(t *testing.T) {
 	s.passes(s.run("b", "pkg-b", false))
 	s.remove("corpus_test.go", "the root package's tests are deleted, and its registry left behind")
 	r := s.run("b", "pkg-b", false)
-	s.fails(r, untestedRefusal("testdata/hypercase/go/~/registry.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/_top/registry.json"))
 	s.lacks(r, "root-package check")
 	s.done()
 }

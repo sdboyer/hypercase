@@ -75,7 +75,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
         --- PASS: TestCorpus/checks/circular
         --- PASS: TestCorpus/checks/circular-stated
 PASS
-$ cat testdata/hypercase/go/~/checks/circular.txt
+$ cat testdata/hypercase/go/_top/checks/circular.txt
 polarity cells/interest/perturbation/looped/go: P, by the predicate through parse
 polarity cells/interest: P, by the predicate through parse
 polarity cells/loop/perturbation/looped/go: P, by the predicate through parse
@@ -88,7 +88,7 @@ polarity cells/twice/perturbation/looped/go: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
 violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
-$ cat testdata/hypercase/go/~/checks/circular-stated.txt
+$ cat testdata/hypercase/go/_top/checks/circular-stated.txt
 polarity cells/interest/perturbation/looped/go: unclassified
 polarity cells/interest: unclassified
 polarity cells/loop/perturbation/looped/go: unclassified

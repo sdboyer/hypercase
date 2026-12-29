@@ -24,12 +24,12 @@ $ cat testdata/script/passed.txtar
 echo prints a value.
 -- in/do/out/values.txt --
 A1 6
-$ cat testdata/hypercase/go/~/script/passed/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/passed/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/passed/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/values.txt
 A1 6
 $ cat testdata/script/codes.txtar
 echo errs with two codes, one of them twice.
@@ -37,11 +37,11 @@ echo errs with two codes, one of them twice.
 codes S2,S1,S2
 -- flaws --
 circular
-$ cat testdata/hypercase/go/~/script/codes/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/error.txt
 codes S2,S1,S2
-$ cat testdata/hypercase/go/~/script/codes/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/inputs
 error.txt
-$ cat testdata/hypercase/go/~/script/codes/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/outcome
 passed
 codes S1 S2
 reads circular
@@ -49,7 +49,7 @@ $ cat testdata/script/skipped.txtar
 echo's probe says the input isn't for it.
 -- in/do/probe --
 the case is for no one
-$ cat testdata/hypercase/go/~/script/skipped/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/skipped.hypercase/out/echo/outcome
 skipped the case is for no one
 $ cat testdata/script/error-detail.txtar
 The classifier reads the error of a case with a code.
@@ -58,15 +58,15 @@ The classifier reads the error of a case with a code.
 codes S1
 -- flaws --
 circular
-$ cat testdata/hypercase/go/~/script/error-detail/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/error.txt
 codes S1
-$ cat testdata/hypercase/go/~/script/error-detail/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/inputs
 error.txt
-$ cat testdata/hypercase/go/~/script/error-detail/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/outcome
 passed saw-error
 codes S1
 reads circular
-$ cat testdata/hypercase/go/~/registry.json
+$ cat testdata/hypercase/go/_top/registry.json
 {
   "format": 23,
   "corpusRoot": ".",
@@ -184,7 +184,7 @@ $ go test  # outcomes
         --- PASS: TestCorpus/script/skipped
             --- SKIP: TestCorpus/script/skipped/echo
 PASS
-$ edit testdata/hypercase/go/~/script/codes/out/echo/outcome  # record another code
+$ edit testdata/hypercase/go/_top/script/codes.hypercase/out/echo/outcome  # record another code
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.
@@ -215,7 +215,7 @@ $ go test  # outcomes
             --- SKIP: TestCorpus/script/skipped/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/script/skipped/out/echo/outcome  # record another reason
+$ edit testdata/hypercase/go/_top/script/skipped.hypercase/out/echo/outcome  # record another reason
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.

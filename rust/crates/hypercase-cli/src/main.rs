@@ -241,7 +241,7 @@
 //! and the findings under `checks/` among them, but the files of a case a gap
 //! marks, and the in/, delete and declined files of a perturbation's variant a
 //! gap marks; `--gaps` removes those too. It reads the gap marks from each
-//! archive merged with its harness directories' files, as the report reads
+//! archive merged with the members of its packed files, as the report reads
 //! them, so a file no update writes, by the registries, is part of no case,
 //! and strip removes it. It leaves the files of an archive it can't read, or
 //! one with problems of form, as they are, as no update writes them. Each
@@ -274,8 +274,9 @@
 //! where a shell would read it as other than itself. strip takes the corpus
 //! root's lock, `testdata/.hypercase.lock`, as an update does around what it
 //! writes in its harness directory: shared while it reads each archive's
-//! files, and exclusively while it removes files and registries, so it waits
-//! for an update that writes them, and a run that reads them waits for it.
+//! packed files, and exclusively while it removes files and registries, so it
+//! waits for an update that writes them, and a run that reads them waits for
+//! it.
 //!
 //! strip exits 1 having removed nothing when it can't find the corpus root, or
 //! the corpus root has no `testdata/`; when reading the repository's registries

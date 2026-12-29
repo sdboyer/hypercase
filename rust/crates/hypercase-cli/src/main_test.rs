@@ -26,7 +26,7 @@ use hypercase::internal::registry::{
 use hypercase::internal::root::{
     self, RepoDir, package_of_harness_dir, parse_package, parse_repo_dir, top_dir,
 };
-use hypercase::internal::{diff, osfs, revmap};
+use hypercase::internal::{diff, osfs, revmap, subtree};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
 use jenny::fs;
 
@@ -83,8 +83,10 @@ pub(crate) fn revisions(g: &Repo, revs: &[BTreeMap<String, String>]) -> Vec<Stri
     commits
 }
 
-/// Writes files to the repository as [`Repo::write`] does, then moves each
-/// file an update writes out of each archive among them, into the harness
+/// Writes files to the repository as [`Repo::write`] does, but a member of
+/// a packed file, by its location, as [`subtree::split_member`] splits it,
+/// into its packed file, then moves each section an update writes out of
+/// each archive among them, into the archive's packed file in the harness
 /// directory of the package whose update writes it, by the registries in
 /// the repository, as an update leaves it: a perturbation's variant's input
 /// in its owner's, a case's files in its test's owner's, and the rest in
@@ -96,10 +98,26 @@ pub(crate) fn revisions(g: &Repo, revs: &[BTreeMap<String, String>]) -> Vec<Stri
 /// corpus root whose registries can't be read: no command reads an archive
 /// there. Go: write.
 pub(crate) fn write(g: &Repo, files: &BTreeMap<String, String>) {
-    g.write(files);
+    let mut plain: BTreeMap<String, String> = BTreeMap::new();
+    // By packed file: the members to write, by name.
+    let mut members: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
+    for (p, data) in files {
+        match subtree::split_member(p) {
+            Some((file, name)) => {
+                members
+                    .entry(file.to_owned())
+                    .or_default()
+                    .insert(name.to_owned(), data.as_bytes().to_vec());
+            }
+            None => {
+                plain.insert(p.clone(), data.clone());
+            }
+        }
+    }
+    g.write(&plain);
     let mut declared: BTreeMap<String, Option<registry::Declared>> = BTreeMap::new();
     let mut moved: BTreeMap<String, String> = BTreeMap::new();
-    for (p, data) in files {
+    for (p, data) in &plain {
         let parts: Vec<&str> = p.split('/').collect();
         let Some(i) = parts.len().checked_sub(3) else {
             continue;
@@ -137,14 +155,14 @@ pub(crate) fn write(g: &Repo, files: &BTreeMap<String, String>) {
                 }
             };
             let w = writer_of(d, corpus, &m);
-            moved.insert(
-                format!(
-                    "{}/{corpus}/{name}/{}",
+            members
+                .entry(format!(
+                    "{}/{}",
                     registry::dir_of(&w.lang, &w.dir),
-                    m.harness_path()
-                ),
-                String::from_utf8(sec.data.clone()).expect("a section of UTF-8"),
-            );
+                    subtree::packed_file(corpus, name)
+                ))
+                .or_default()
+                .insert(m.harness_path(), sec.data.clone());
         }
         if hand.sections.len() < a.sections.len() {
             remove_harnessed(g, corpus, name);
@@ -155,9 +173,39 @@ pub(crate) fn write(g: &Repo, files: &BTreeMap<String, String>) {
         );
     }
     g.write(&moved);
+    for (file, ms) in members {
+        let full = fs::join(&[g.dir.as_str(), &file]);
+        subtree::rewrite(&full, |m| m.extend(ms)).unwrap_or_else(|err| panic!("{err}"));
+    }
 }
 
-/// Removes the directory of the archive of the given name in the corpus
+/// The bytes of the member at `p`, a member's location from the top of
+/// `g`, as [`subtree::split_member`] splits it, or an error that is a
+/// not-exist error where its packed file has no such member. Go:
+/// readMember.
+pub(crate) fn read_member(g: &Repo, p: &str) -> Result<Vec<u8>, jenny::Error> {
+    let (file, name) =
+        subtree::split_member(p).unwrap_or_else(|| panic!("{p} is no member's location"));
+    let data = osfs::read_file(&fs::join(&[g.dir.as_str(), file]))?;
+    let ms = subtree::unpack(&data).unwrap_or_else(|err| panic!("{err}"));
+    ms.into_iter()
+        .find(|m| m.name == name)
+        .map(|m| m.data)
+        .ok_or_else(|| jenny::Error::wrap(p, jenny::Error::typed(jenny::fs::NotExist)))
+}
+
+/// Removes the member at `p`, a member's location from the top of `g`, from
+/// its packed file. Go: removeMember.
+pub(crate) fn remove_member(g: &Repo, p: &str) {
+    let (file, name) =
+        subtree::split_member(p).unwrap_or_else(|| panic!("{p} is no member's location"));
+    subtree::rewrite(&fs::join(&[g.dir.as_str(), file]), |m| {
+        m.remove(name);
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// Removes the packed file of the archive of the given name in the corpus
 /// from every harness directory in the repository. Go: removeHarnessed.
 pub(crate) fn remove_harnessed(g: &Repo, corpus: &str, name: &str) {
     let regs = fs::join(&[g.dir.as_str(), root::REGISTRIES]);
@@ -169,16 +217,21 @@ pub(crate) fn remove_harnessed(g: &Repo, corpus: &str, name: &str) {
             continue;
         };
         for h in &harnesses {
-            let d = fs::join(&[regs.as_str(), l.name(), h.name(), corpus, name]);
-            if osfs::lstat(&d).is_ok() {
-                osfs::remove_all(&d).unwrap_or_else(|err| panic!("{err}"));
+            let f = fs::join(&[
+                regs.as_str(),
+                l.name(),
+                h.name(),
+                &subtree::packed_file(corpus, name),
+            ]);
+            if osfs::lstat(&f).is_ok() {
+                osfs::remove(&f).unwrap_or_else(|err| panic!("{err}"));
             }
         }
     }
 }
 
-/// Removes the archive at `p`, a slash path from the top, and its directory
-/// in every harness directory, as removing the archive and running the
+/// Removes the archive at `p`, a slash path from the top, and its packed
+/// file in every harness directory, as removing the archive and running the
 /// updates leaves the tree. Go: removeArchive.
 pub(crate) fn remove_archive(g: &Repo, p: &str) {
     g.remove(&[p]);
@@ -190,10 +243,11 @@ pub(crate) fn remove_archive(g: &Repo, p: &str) {
     );
 }
 
-/// The path, from the top of `g`, of the file of the member, as the
-/// archive's grammar names it, of the archive at `p`, a slash path from the
-/// top: in the harness directory of the package whose update writes it, as
-/// [`write`] puts it. Go: harnessFile.
+/// The location, from the top of `g`, of the member, as the archive's
+/// grammar names it, of the archive at `p`, a slash path from the top: in
+/// its packed file in the harness directory of the package whose update
+/// writes it, as [`write`] puts it, and as [`subtree::split_member`] splits
+/// it. Go: harnessFile.
 pub(crate) fn harness_file(g: &Repo, p: &str, member: &str) -> String {
     let m = archive::parse_member(member).unwrap_or_else(|err| panic!("{err}"));
     let parts: Vec<&str> = p.split('/').collect();
@@ -205,8 +259,9 @@ pub(crate) fn harness_file(g: &Repo, p: &str, member: &str) -> String {
         .unwrap_or_else(|err| panic!("{err:?}"));
     let w = writer_of(&d, corpus, &m);
     format!(
-        "{}/{corpus}/{name}/{}",
+        "{}/{}/{}",
         registry::dir_of(&w.lang, &w.dir),
+        subtree::packed_file(corpus, name),
         m.harness_path()
     )
 }
@@ -737,8 +792,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "213fd2380bf2")
-            .replace(&c[1][..12], "4c3e91738cee"),
+        &md.replace(&c[0][..12], "a4916b5a4f74")
+            .replace(&c[1][..12], "687d2fe9a7c0"),
     );
 }
 

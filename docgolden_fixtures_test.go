@@ -8,13 +8,34 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // docFixture writes files, by slash-separated path, under a new temporary
-// directory, and returns the directory.
+// directory, and returns the directory. A member's location, as
+// subtree.SplitMember splits it, writes the member to its packed file.
 func docFixture(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
+	packed := map[string]map[string][]byte{}
+	for name, data := range files {
+		if file, member, ok := subtree.SplitMember(name); ok {
+			if packed[file] == nil {
+				packed[file] = map[string][]byte{}
+			}
+			packed[file][member] = []byte(data)
+		}
+	}
+	for file, members := range packed {
+		data, err := subtree.Pack(members)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[file] = string(data)
+		for member := range members {
+			delete(files, file+"/"+member)
+		}
+	}
 	for name, data := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -257,8 +278,8 @@ func TestDocGoldenBroken(t *testing.T) {
 			"doc.md:1: the marker names walkthrough/../go.mod, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
 		{"the harness directory of a package outside walkthrough", marked("testdata/hypercase/go/cmd/registry.json"), docGoSource,
 			"doc.md:1: the marker names testdata/hypercase/go/cmd/registry.json, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
-		{"the top's harness directory", "<!-- tree: testdata/hypercase/go/~ -->\n```\n```\n", docGoSource,
-			"doc.md:1: the marker names testdata/hypercase/go/~, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
+		{"the top's harness directory", "<!-- tree: testdata/hypercase/go/_top -->\n```\n```\n", docGoSource,
+			"doc.md:1: the marker names testdata/hypercase/go/_top, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
 		{"the directory of every harness directory", "<!-- tree: testdata/hypercase/go -->\n```\n```\n", docGoSource,
 			"doc.md:1: the marker names testdata/hypercase/go, which is not under walkthrough/ or testdata/hypercase/<lang>/walkthrough~<path>/, the harness directory of a package under walkthrough/"},
 		{"a harness directory's path out of the tree", marked("testdata/hypercase/go/walkthrough~a/../x"), docGoSource,
@@ -359,8 +380,8 @@ func TestDocGoldenIndentedNotAFence(t *testing.T) {
 	}
 }
 
-// Only a Go file has regions. Any other file is shown whole, delimiter-like
-// lines and all.
+// Only a Go file and a packed file have regions. Any other file is shown
+// whole, delimiter-like lines and all.
 func TestDocGoldenRegionsOnlyInGo(t *testing.T) {
 	source := "# doc:begin notes\n// doc:begin x\n// doc:end x\n# doc:end notes\n"
 	doc := "<!-- source: walkthrough/a/x.md -->\n````md\n" + source + "````\n"
@@ -369,7 +390,43 @@ func TestDocGoldenRegionsOnlyInGo(t *testing.T) {
 
 	doc = "<!-- source: walkthrough/a/x.md#x -->\n```md\n```\n"
 	root = docFixture(t, map[string]string{"doc.md": doc, "walkthrough/a/x.md": source})
-	checkDoc(t, root, false, "doc.md:1: walkthrough/a/x.md is not a Go file, so it has no regions")
+	checkDoc(t, root, false, "doc.md:1: walkthrough/a/x.md is neither a Go file nor a packed file, so it has no regions")
+}
+
+// A packed file's region is the member it names, or, named with a final
+// slash, the members under it, each as it is in the file: its header, its
+// bytes and the newline after them, the blank line that newline makes
+// included. A name that matches no member is a problem, and so is a packed
+// file that can't be read as one.
+func TestDocGoldenPackedRegion(t *testing.T) {
+	file := docHarness + "sheet/x.hypercase"
+	block := func(region string) string { return "<!-- source: " + file + region + " -->\n```\nstale\n```\n" }
+	doc := block("#out/evaluate/") + block("#out/parse/outcome") + block("#variant/")
+	root := docFixture(t, docCorpusRootFiles(map[string]string{
+		"doc.md":                                 doc,
+		"walkthrough/s/testdata/sheet/x.txtar":   "A comment.\n-- in/sheet/A1 --\n1\n",
+		file + "/out/evaluate/outcome":           "passed\n",
+		file + "/out/evaluate/table.txt":         "A1 1\n",
+		file + "/out/parse/outcome":              "passed\n",
+		file + "/variant/v/out/evaluate/outcome": "failed\n",
+	}))
+	checkDoc(t, root, true)
+	want := "<!-- source: " + file + "#out/evaluate/ -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n== out/evaluate/table.txt 5 ==\nA1 1\n\n```\n" +
+		"<!-- source: " + file + "#out/parse/outcome -->\n```\n== out/parse/outcome 7 ==\npassed\n\n```\n" +
+		"<!-- source: " + file + "#variant/ -->\n```\n== variant/v/out/evaluate/outcome 7 ==\nfailed\n\n```\n"
+	if got := readDoc(t, root); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	checkDoc(t, root, false)
+
+	if err := os.WriteFile(filepath.Join(root, "doc.md"), []byte(block("#out/calc/")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkDoc(t, root, false, "doc.md:1: "+file+" has no member out/calc/")
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), []byte("-- out/parse/outcome --\npassed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkDoc(t, root, false, "doc.md:1: "+file+", at byte 0: the line is no header: a header is == <name> <length in bytes> ==")
 }
 
 // A Go file's header comment may name the file, and is shown with it.
@@ -472,10 +529,10 @@ func TestDocGoldenSections(t *testing.T) {
 	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n"
 	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome out/parse/go/ in/ -->\n```\nstale\n  ````\t\n"
 	root := docFixture(t, docCorpusRootFiles(map[string]string{
-		"doc.md":                                    doc,
-		"walkthrough/s/testdata/sheet/x.txtar":      archive,
-		docHarness + "sheet/x/out/evaluate/outcome": "passed\n",
-		docHarness + "sheet/x/out/parse/outcome":    "passed\n",
+		"doc.md":                               doc,
+		"walkthrough/s/testdata/sheet/x.txtar": archive,
+		docHarness + "sheet/x.hypercase/out/evaluate/outcome": "passed\n",
+		docHarness + "sheet/x.hypercase/out/parse/outcome":    "passed\n",
 	}))
 	checkDoc(t, root, true)
 	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome out/parse/go/ in/ -->\n```\n" +
@@ -491,30 +548,30 @@ func TestDocGoldenSections(t *testing.T) {
 
 	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar in/ -->\n```\n```\n"
 	root = docFixture(t, docCorpusRootFiles(map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive + "-- out/parse/go/outcome --\npassed\n"}))
-	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has problems of form:\n\tout/parse/go/outcome: its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write")
+	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has problems of form:\n\tout/parse/go/outcome: it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write")
 }
 
 // A tree block lists the files under the directory its marker names, a
 // harness directory or one under walkthrough/, one to a line, each by its
 // path from the directory, in the order of the paths, as the update
-// writes it. A source block may show a harness directory's file. A
-// directory with no file under it is a problem.
+// writes it. A source block may show a harness directory's file, a packed
+// file among them, as it is on disk. A directory with no file under it is
+// a problem.
 func TestDocGoldenTree(t *testing.T) {
 	doc := "<!-- tree: " + strings.TrimSuffix(docHarness, "/") + " -->\n```\nstale\n```\n\n" +
-		"<!-- source: " + docHarness + "sheet/x/out/evaluate/table.txt -->\n```\n```\n\n" +
+		"<!-- source: " + docHarness + "sheet/x.hypercase -->\n```\n```\n\n" +
 		"<!-- tree: walkthrough/s/testdata -->\n```\n```\n"
 	root := docFixture(t, docCorpusRootFiles(map[string]string{
-		"doc.md":                                      doc,
-		"walkthrough/s/testdata/sheet/x.txtar":        "A comment.\n-- in/sheet/A1 --\n1\n",
-		"walkthrough/s/testdata/sheet.txt":            "a file beside the corpus\n",
-		docHarness + "sheet/x/out/evaluate/outcome":   "passed\n",
-		docHarness + "sheet/x/out/evaluate/table.txt": "A1 1\n",
-		docHarness + "sheet/x.y/out/parse/outcome":    "passed\n",
+		"doc.md":                                                doc,
+		"walkthrough/s/testdata/sheet/x.txtar":                  "A comment.\n-- in/sheet/A1 --\n1\n",
+		"walkthrough/s/testdata/sheet.txt":                      "a file beside the corpus\n",
+		docHarness + "sheet/x.hypercase/out/evaluate/outcome":   "passed\n",
+		docHarness + "sheet/x.hypercase/out/evaluate/table.txt": "A1 1\n",
 	}))
 	checkDoc(t, root, true)
 	want := "<!-- tree: " + strings.TrimSuffix(docHarness, "/") + " -->\n```\n" +
-		"registry.json\nsheet/x.y/out/parse/outcome\nsheet/x/out/evaluate/outcome\nsheet/x/out/evaluate/table.txt\n```\n\n" +
-		"<!-- source: " + docHarness + "sheet/x/out/evaluate/table.txt -->\n```\nA1 1\n```\n\n" +
+		"registry.json\nsheet/x.hypercase\n```\n\n" +
+		"<!-- source: " + docHarness + "sheet/x.hypercase -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n== out/evaluate/table.txt 5 ==\nA1 1\n\n```\n\n" +
 		"<!-- tree: walkthrough/s/testdata -->\n```\nsheet.txt\nsheet/x.txtar\n```\n"
 	if got := readDoc(t, root); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -546,7 +603,8 @@ func TestDocGoldenMatrix(t *testing.T) {
 			files["walkthrough/s/testdata/sheet/"+name] = data
 		}
 		for name, data := range harness {
-			files[docHarness+"sheet/"+name] = data
+			file, member, _ := strings.Cut(name, "/")
+			files[docHarness+"sheet/"+file+subtree.Ext+"/"+member] = data
 		}
 		got, err := docMatrix(os.DirFS(docFixture(t, files)), "walkthrough/s", tests)
 		return string(got), err
@@ -586,7 +644,7 @@ func TestDocGoldenMatrix(t *testing.T) {
 				"-- delete --\nA1\n" +
 				"-- out/parse/go/outcome --\npassed\n",
 		}, nil, "parse")
-		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: .*\n\tout/parse/go/outcome: its file goes in a harness directory`).MatchString(err.Error()) {
+		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: .*\n\tout/parse/go/outcome: it goes in a packed file in a harness directory`).MatchString(err.Error()) {
 			t.Errorf("got error %v, want the archive's problems with its declined, delete and update-written sections", err)
 		}
 	})

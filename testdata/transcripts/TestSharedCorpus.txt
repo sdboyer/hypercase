@@ -11,7 +11,7 @@ $ go test ./b  # pkg-b
             --- PASS: TestCorpus/script/twice/shout
 PASS
 $ rm testdata/.hypercase.lock  # the lock, which the normal runs take to read each other's files
-$ edit testdata/hypercase/go/b/script/twice/out/shout/values.txt  # edit b's file by hand
+$ edit testdata/hypercase/go/b/script/twice.hypercase/out/shout/values.txt  # edit b's file by hand
 $ edit testdata/script/twice.txtar  # change what echo prints
 $ go test ./b  # pkg-b
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
@@ -33,8 +33,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b/script/twice/out/shout/values.txt  # restore b's file
-$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
+$ edit testdata/hypercase/go/b/script/twice.hypercase/out/shout/values.txt  # restore b's file
+$ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ rm -r testdata/hypercase/go/b/script  # remove b's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -49,7 +49,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/shout
 PASS
-$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
+$ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ rm -r testdata/hypercase/go/b/script  # remove b's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
 --- PASS: TestCorpus
@@ -64,7 +64,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ rm -r testdata/hypercase/go/~/script  # remove the root package's files
+$ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ rm -r testdata/hypercase/go/b/script  # remove b's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -85,20 +85,20 @@ A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
 A1 7
 -- in/shout/out/values.txt --
 A1 SIX
-$ cat testdata/hypercase/go/b/script/twice/out/shout/inputs
-values.txt
-  in/shout/out/values.txt
-$ cat testdata/hypercase/go/b/script/twice/out/shout/outcome
-passed
-$ cat testdata/hypercase/go/b/script/twice/out/shout/values.txt
-A1 SIX
-$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt
 A1 7
+$ cat testdata/hypercase/go/b/script/twice.hypercase/out/shout/inputs
+values.txt
+  in/shout/out/values.txt
+$ cat testdata/hypercase/go/b/script/twice.hypercase/out/shout/outcome
+passed
+$ cat testdata/hypercase/go/b/script/twice.hypercase/out/shout/values.txt
+A1 SIX
 $ go test  # pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

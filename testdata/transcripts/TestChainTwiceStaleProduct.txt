@@ -12,7 +12,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ rm testdata/hypercase/go/~/grid/sheet/via/export/import/out/quote/A1  # export's committed product lacks the import/out/quote/A1 export makes
+$ rm testdata/hypercase/go/_top/grid/sheet.hypercase/via/export/import/out/quote/A1  # export's committed product lacks the import/out/quote/A1 export makes
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.
@@ -53,7 +53,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase/go/~/grid/sheet/via/export/import/error  # export's committed product has an import/error export doesn't make
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/via/export/import/error  # export's committed product has an import/error export doesn't make
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.
@@ -94,7 +94,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
     --- PASS: TestCorpus/script
 PASS
 $ edit testdata/grid/sheet.txtar  # export now errs on the grid, which says so, and import's committed product has a quote/Z9
-$ edit testdata/hypercase/go/~/grid/sheet/via/import/quote/Z9  # export now errs on the grid, which says so, and import's committed product has a quote/Z9
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/via/import/quote/Z9  # export now errs on the grid, which says so, and import's committed product has a quote/Z9
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.
@@ -170,7 +170,7 @@ FAIL
 [exit 1]
 $ edit testdata/grid/sheet.txtar and its files  # restore it
 $ edit testdata/grid/sheet.txtar  # export's test now fails on the grid, and import's committed product has a quote/Z9
-$ edit testdata/hypercase/go/~/grid/sheet/via/import/quote/Z9  # export's test now fails on the grid, and import's committed product has a quote/Z9
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/via/import/quote/Z9  # export's test now fails on the grid, and import's committed product has a quote/Z9
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.

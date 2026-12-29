@@ -1,0 +1,101 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 39 ==
+parsed.txt
+  in/sheet/A1
+  in/sheet/B1
+
+== out/parse/outcome 7 ==
+passed
+
+== out/parse/parsed.txt 14 ==
+A1 =B1
+B1 =A1
+
+== out/resolve/error.txt 58 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+
+== out/resolve/inputs 46 ==
+error.txt
+  in/sheet/A1:1-1
+  in/sheet/B1:1-1
+
+== out/resolve/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/looped/in/sheet/A1 4 ==
+=A1
+
+== perturbation/looped/out/evaluate/outcome 16 ==
+stopped resolve
+
+== perturbation/looped/out/parse/inputs 59 ==
+parsed.txt
+  in/sheet/B1
+  perturbation/looped/in/sheet/A1
+
+== perturbation/looped/out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/out/parse/parsed.txt 14 ==
+A1 =A1
+B1 =A1
+
+== perturbation/looped/out/resolve/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/resolve/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/resolve/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/renamed/delete 18 ==
+sheet/A1
+sheet/B1
+
+== perturbation/renamed/in/sheet/A2 4 ==
+=B2
+
+== perturbation/renamed/in/sheet/B2 4 ==
+=A2
+
+== perturbation/renamed/out/evaluate/outcome 16 ==
+stopped resolve
+
+== perturbation/renamed/out/parse/inputs 81 ==
+parsed.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+
+== perturbation/renamed/out/parse/outcome 7 ==
+passed
+
+== perturbation/renamed/out/parse/parsed.txt 14 ==
+A2 =B2
+B2 =A2
+
+== perturbation/renamed/out/resolve/error.txt 58 ==
+A2 -> B2 -> A2: cycle
+  sheet/A2:1: =B2
+  sheet/B2:1: =A2
+
+== perturbation/renamed/out/resolve/inputs 88 ==
+error.txt
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
+
+== perturbation/renamed/out/resolve/outcome 33 ==
+passed
+codes S201
+reads circular
+

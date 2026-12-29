@@ -536,8 +536,8 @@ func becomes(t *testing.T, g, h *gittest.Repo) {
 }
 
 // merged returns the archive at p, a slash path from the top of g, merged
-// with its files in each harness directory that the registries of its
-// corpus root say each package's update writes, as subtree.ReadDeclared
+// with the members of its packed file in each harness directory that the
+// registries of its corpus root say each package's update writes, as subtree.ReadDeclared
 // merges them.
 func merged(t testing.TB, g *gittest.Repo, p string) []byte {
 	t.Helper()
@@ -559,8 +559,9 @@ func merged(t testing.TB, g *gittest.Repo, p string) []byte {
 }
 
 // write writes files to the repository as g.Write does, then moves each
-// file an update writes out of each archive among them, into the harness
-// directory of the package whose update writes it, by the registries in
+// section an update writes out of each archive among them, into the
+// archive's packed file in the harness directory of the package whose
+// update writes it, by the registries in
 // the repository, as an update leaves it: a perturbation's variant's
 // input in its owner's, a case's files in its test's owner's, and the
 // rest in the first registry's of the file's language. So a fixture can
@@ -575,6 +576,7 @@ func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 	g.Write(files)
 	declared := map[string]*registry.Declared{}
 	moved := map[string]string{}
+	members := map[string]map[string][]byte{} // by packed file: the members to write, by name
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		parts := strings.Split(p, "/")
 		i := len(parts) - 3
@@ -600,26 +602,37 @@ func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 				continue
 			}
 			w := writerOf(t, d, corpus, m)
-			moved[registry.DirOf(w.Lang, w.Dir)+"/"+corpus+"/"+name+"/"+m.HarnessPath()] = string(sec.Data)
+			file := registry.DirOf(w.Lang, w.Dir) + "/" + subtree.PackedFile(corpus, name)
+			if members[file] == nil {
+				members[file] = map[string][]byte{}
+			}
+			members[file][m.HarnessPath()] = sec.Data
 		}
 		if len(hand.Sections) < len(a.Sections) {
 			removeHarnessed(t, g, corpus, name)
 		}
 		moved[p] = string(hand.Format())
 	}
+	for file, ms := range members {
+		data, err := subtree.Pack(ms)
+		if err != nil {
+			t.Fatal(err)
+		}
+		moved[file] = string(data)
+	}
 	g.Write(moved)
 }
 
-// removeHarnessed removes the directory of the archive of the given name
+// removeHarnessed removes the packed file of the archive of the given name
 // in the corpus from every harness directory in the repository.
 func removeHarnessed(t testing.TB, g *gittest.Repo, corpus, name string) {
 	t.Helper()
-	dirs, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(introot.Registries), "*", "*", corpus, name))
+	files, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(introot.Registries), "*", "*", filepath.FromSlash(subtree.PackedFile(corpus, name))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range dirs {
-		if err := os.RemoveAll(d); err != nil {
+	for _, f := range files {
+		if err := os.Remove(f); err != nil {
 			t.Fatal(err)
 		}
 	}

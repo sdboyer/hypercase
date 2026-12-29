@@ -60,7 +60,7 @@ stopped resolve
 `
 
 // dir is the directory of the fixtures' archive in a harness directory.
-const dir = "testdata/hypercase/go/~/sheet/tricky/"
+const dir = "testdata/hypercase/go/_top/sheet/tricky/"
 
 // filesOf returns the files of a's update-written sections, as a harness
 // directory of Go keeps them, each read or not as read says.

@@ -1278,7 +1278,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 	left := tp
 	left.third = 2
 	s.passes(s.run("c", left.registration('c'), true))
-	s.noneMatch("/top0/base/out/listc/", "./c writes no case of top0's base now")
+	s.noneMatch("/top0/base.hypercase/out/listc/", "./c writes no case of top0's base now")
 	s.passes(s.normal(left.registration('a')))
 	s.passes(s.run("b", left.registration('b'), false))
 	s.passes(s.run("c", left.registration('c'), false))
@@ -1334,8 +1334,8 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 	}
 	s.fails(s.update("cycle-a-l2b"), "which the converter l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path")
 	s.passes(s.update("cycle-a-l2b-no-l1"))
-	s.noneMatch("/top0/base/out/l1/", "no package registers l1 now")
-	s.noneMatch("/top0/base/via/l1/", "no package registers l1 now")
+	s.noneMatch("/top0/base.hypercase/out/l1/", "no package registers l1 now")
+	s.noneMatch("/top0/base.hypercase/via/l1/", "no package registers l1 now")
 	s.passes(s.normal("cycle-a-l2b-no-l1"))
 	s.passes(s.run("b", "cycle-b", false))
 	s.done()

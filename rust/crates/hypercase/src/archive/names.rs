@@ -129,8 +129,8 @@ impl InputId {
         format!("{self}/")
     }
 
-    /// What the paths of the input's files in a harness directory start
-    /// with, below the directory of its archive there: "" for the base,
+    /// What the names of the input's members in its archive's packed file
+    /// in a harness directory start with: "" for the base,
     /// `variant/<name>/`, or `perturbation/<name>/`, as
     /// [`Member::harness_path`] gives them. Go: InputID.HarnessPrefix.
     pub fn harness_prefix(&self) -> String {
@@ -533,10 +533,9 @@ impl Member {
         &self.path
     }
 
-    /// Where a harness directory keeps the file of an update-written
-    /// member: its path below the directory of its archive there, which is
-    /// its name less each language, since a harness directory is one
-    /// language's. The base's `out/<test>/<lang>/<file>` is
+    /// The name of an update-written member in its archive's packed file in
+    /// a harness directory: its name less each language, since a harness
+    /// directory is one language's. The base's `out/<test>/<lang>/<file>` is
     /// `out/<test>/<file>`, a hand-written variant's
     /// `variant/<name>/via/<converter>/<lang>/<tree>/<file>` is
     /// `variant/<name>/via/<converter>/<tree>/<file>`, and a perturbation's
@@ -572,14 +571,15 @@ impl fmt::Display for Member {
     }
 }
 
-/// [`parse_harness_path`]'s refusal of a path that is no update-written
-/// member's. Go: errNoPlace.
-const NO_PLACE: &str = "below an archive's directory, a harness directory keeps out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and keeps out/ and via/ under variant/<name>/ too";
+/// Which members an archive's packed file has, in a message about one it
+/// has no place for, and [`parse_harness_path`]'s refusal of a name that is
+/// no update-written member's. Go: NoPlace, errNoPlace.
+pub const NO_PLACE: &str = "an archive's packed file has out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too";
 
-/// The update-written member whose file a harness directory of the
-/// language `lang` keeps at `p`, a path below the directory of an archive
-/// there, as [`Member::harness_path`] gives it. It refuses a path that is
-/// no update-written member's. Go: ParseHarnessPath.
+/// The update-written member of the name `p` in its archive's packed file
+/// in a harness directory of the language `lang`, as
+/// [`Member::harness_path`] gives it. It refuses a name that is no
+/// update-written member's. Go: ParseHarnessPath.
 pub fn parse_harness_path(lang: &str, p: &str) -> Result<Member, jenny::Error> {
     let (mut prefix, mut rest) = (String::new(), p.to_owned());
     match cut(p, "/") {

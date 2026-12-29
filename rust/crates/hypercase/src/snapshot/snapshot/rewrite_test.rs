@@ -86,9 +86,9 @@ fn test_rewrite_refuses() {
     write_file(
         &join(
             corp.workspace(),
-            "testdata/hypercase/rust/~/sheet/twice/perturbation/looped/in/sheet/A1",
+            "testdata/hypercase/rust/_top/sheet/twice.hypercase",
         ),
-        b"=A1\n",
+        b"== perturbation/looped/in/sheet/A1 4 ==\n=A1\n\n",
     );
     let before = read_file(&path);
     let other = new_corpus(&t);

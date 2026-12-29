@@ -136,7 +136,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # judged
 FAIL
 [exit 1]
 # the orphaned error.txt is a person's to remove
-$ rm -r testdata/hypercase/go/~/script/div-zero  # delete the known gap's files
+$ rm testdata/hypercase/go/_top/script/div-zero.hypercase  # delete the known gap's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/div-zero/  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -152,14 +152,14 @@ A1 is 0, and should be #DIV/0!.
 A1 0.0
 -- gaps --
 echo/go A division by zero evaluates to #DIV/0!. Waits on sheets#5.
-$ cat testdata/hypercase/go/~/script/div-zero/out/echo/failure
+$ cat testdata/hypercase/go/_top/script/div-zero.hypercase/out/echo/failure
 A1 is 0, and should be #DIV/0!.
-$ cat testdata/hypercase/go/~/script/div-zero/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/div-zero.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/div-zero/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/div-zero.hypercase/out/echo/outcome
 failed
-$ cat testdata/hypercase/go/~/script/div-zero/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/div-zero.hypercase/out/echo/values.txt
 A1 0.0
 $ go test -run=TestCorpus/script/div-zero/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.

@@ -92,10 +92,10 @@ pub(super) struct Snapshot {
     /// problem that says why, by name.
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
-    /// The cases whose product the report leaves out: those with a file
-    /// under `via/<converter>/` in a harness directory that no update
-    /// writes, as a revision whose registries declare no file converter of
-    /// that name over the corpus has.
+    /// The cases whose product the report leaves out: those with a member
+    /// under `via/<converter>/` in a packed file that no update writes, as
+    /// a revision whose registries declare no file converter of that name
+    /// over the corpus has.
     pub(super) left_out: BTreeSet<CaseKey>,
     /// The description of each corpus check a registry lists; `findings`
     /// each check's findings, as its findings file has them; and `unread`
@@ -587,19 +587,21 @@ pub(super) fn load_harnessed(
 
 /// `files`, a corpus root at the top of the repository, with each
 /// update-written section of each archive of a corpus's directory moved to
-/// the file an update writes of it, in the harness directory of the
-/// package that `d` says writes it: the package that owns the test, for a
-/// case's file, and the one that owns the perturbation, for a
-/// perturbation's variant's in/, delete and declined. A section of a test
-/// or perturbation no package owns goes to the harness directory of the
-/// first registry of its language, where no update writes it. Go:
-/// harnessed, of view_test.go.
+/// the member an update writes of it, in the archive's packed file in the
+/// harness directory of the package that `d` says writes it: the package
+/// that owns the test, for a case's file, and the one that owns the
+/// perturbation, for a perturbation's variant's in/, delete and declined. A
+/// section of a test or perturbation no package owns goes to the harness
+/// directory of the first registry of its language, where no update writes
+/// it. Go: harnessed, of view_test.go.
 #[cfg(test)]
 pub(super) fn harnessed(
     files: BTreeMap<String, Vec<u8>>,
     d: &registry::Declared,
 ) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
+    // By packed file: its members, by name.
+    let mut members: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
     for (p, data) in files {
         let found = p
             .strip_prefix("testdata/")
@@ -624,16 +626,21 @@ pub(super) fn harnessed(
                 }
             };
             let g = writer_of(d, corpus, &m);
-            out.insert(
-                format!(
-                    "{}/{corpus}/{name}/{}",
-                    registry::dir_of(&g.lang, &g.dir),
-                    m.harness_path()
-                ),
-                sec.data,
+            let file = format!(
+                "{}/{}",
+                registry::dir_of(&g.lang, &g.dir),
+                subtree::packed_file(corpus, name)
             );
+            members
+                .entry(file)
+                .or_default()
+                .insert(m.harness_path(), sec.data);
         }
         out.insert(p.clone(), hand.format());
+    }
+    for (file, ms) in members {
+        let data = subtree::pack(&ms).unwrap_or_else(|err| panic!("{err}"));
+        out.insert(file, data);
     }
     out
 }
@@ -1062,9 +1069,9 @@ impl Snapshot {
     /// can't place is a problem, and so is a case with no outcome file,
     /// which doesn't exist. It reads what an input states and what a case's
     /// outcome is with the archive module's parsers, and fails on a section
-    /// of those it can't read. A problem names a case's file by its path
-    /// below the archive's directory in a harness directory. It judges the
-    /// gaps that mark its perturbations' variants by `d`. Go:
+    /// of those it can't read. A problem names a case's file by its
+    /// member's name in the archive's packed file in a harness directory. It
+    /// judges the gaps that mark its perturbations' variants by `d`. Go:
     /// snapshot.addArchive.
     fn add_archive(
         &mut self,
@@ -1088,10 +1095,9 @@ impl Snapshot {
             }
             hand.sections.push(sec);
         }
-        // An update writes an archive's files in a harness directory as
-        // many files, under the corpus root's lock, so a read of the
-        // working tree takes it shared, to read them as one update left
-        // them.
+        // An update writes an archive's packed file in a harness directory
+        // under the corpus root's lock, so a read of the working tree takes
+        // it shared, as rootlock says.
         let lock = if self.loc.lock.is_empty() {
             None
         } else {
@@ -1111,9 +1117,10 @@ impl Snapshot {
         for f in unread {
             let mut also = "";
             // A file converter's product, where a registry declares one of
-            // the name over the corpus, is the files of the harness directory
-            // of the package that owns it, which read_declared read: a file
-            // it leaves out, in another, takes nothing from the case.
+            // the name over the corpus, is the members of the packed file in
+            // the harness directory of the package that owns it, which
+            // read_declared read: a member it leaves out, in another, takes
+            // nothing from the case.
             if let Some(k) = self.product_of(d, corpus, name, &f).filter(|k| {
                 !self
                     .file_converters
@@ -1124,7 +1131,7 @@ impl Snapshot {
                 also = self.also(", and doesn't compare its case's product");
             }
             let msg = format!(
-                "no update writes the file, by what the registries say, so the {} leaves it out{also}. {HARNESS_FIX}",
+                "no update writes the member, by what the registries say, so the {} leaves it out{also}. {HARNESS_FIX}",
                 self.cmd
             );
             self.problem(&f, msg);
@@ -1147,7 +1154,7 @@ impl Snapshot {
         };
         for sec in &written {
             let msg = format!(
-                "an update writes this file, in a harness directory under testdata/hypercase/, and an archive has only what people write, so the {} leaves it out.",
+                "an update writes this file, in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write, so the {} leaves it out.",
                 self.cmd
             );
             self.problem(&format!("{p}, {sec}"), msg);
@@ -1693,10 +1700,10 @@ impl Snapshot {
 
     /// Lists as a problem each file and directory of the harness directory
     /// of each registry `d` has that belongs to no archive `read` names,
-    /// whose files no reader reads, by its path from the top of the
-    /// repository: a corpus's directory no registry declares, an archive's
-    /// directory whose archive isn't among those read, and anything the
-    /// layout has no place for. A harness directory's registry.json is its
+    /// whose members no reader reads, by its path from the top of the
+    /// repository: a corpus's directory no registry declares, a packed file
+    /// whose archive isn't among those read, and anything the layout has no
+    /// place for. A harness directory's registry.json is its
     /// registry, and its checks/ [`Snapshot::read_findings`] reads. Go:
     /// snapshot.readHarnessDirs.
     fn read_harness_dirs(
@@ -1743,16 +1750,18 @@ impl Snapshot {
                     jenny::Error::wrap(format!("reading {p} at {}: {err}", self.rev.name), err)
                 })?;
                 for a in entries {
-                    let an = String::from_utf8_lossy(&a.name).into_owned();
-                    if !a.is_dir || !archive::valid_name(&an) {
-                        self.problem(&format!("{p}/{an}"), no_place.clone());
-                    } else if !archives.contains(&an) {
-                        let msg = format!(
-                            "testdata/{name}/{} is no archive the {} reads, so it reads no file here. {HARNESS_FIX}",
-                            introot::archive_file(&an),
-                            self.cmd
-                        );
-                        self.problem(&format!("{p}/{an}/"), msg);
+                    let entry = String::from_utf8_lossy(&a.name).into_owned();
+                    match subtree::archive_of(&entry).filter(|_| a.r#type.is_regular()) {
+                        None => self.problem(&format!("{p}/{entry}"), no_place.clone()),
+                        Some(an) if !archives.contains(an) => {
+                            let msg = format!(
+                                "testdata/{name}/{} is no archive the {} reads, so it reads no member here. {HARNESS_FIX}",
+                                introot::archive_file(an),
+                                self.cmd
+                            );
+                            self.problem(&format!("{p}/{entry}"), msg);
+                        }
+                        Some(_) => {}
                     }
                 }
             }
@@ -1760,11 +1769,11 @@ impl Snapshot {
         Ok(())
     }
 
-    /// The case whose product the file `f` of a harness directory, by its
-    /// path from the top of the repository, would be a file of, if it is
-    /// one: a file under `via/<converter>/` below the directory of the
-    /// given archive of the corpus, in a harness directory of one of the
-    /// registries `d`. Go: snapshot.productOf.
+    /// The case whose product the member `f` of a harness directory, by its
+    /// packed file's path from the top of the repository, a slash and its
+    /// name, would be a file of, if it is one: a member under
+    /// `via/<converter>/` of the given archive's packed file, in a harness
+    /// directory of one of the registries `d`. Go: snapshot.productOf.
     fn product_of(
         &self,
         d: &registry::Declared,
@@ -1773,11 +1782,11 @@ impl Snapshot {
         f: &str,
     ) -> Option<CaseKey> {
         for g in &d.regs {
-            let dir = path_join(&[
+            let file = path_join(&[
                 &registry::dir_of(&g.lang, &g.dir),
-                &subtree::archive_dir(corpus, name),
+                &subtree::packed_file(corpus, name),
             ]);
-            let Some(rel) = f.strip_prefix(&format!("{dir}/")) else {
+            let Some(rel) = f.strip_prefix(&format!("{file}/")) else {
                 continue;
             };
             if let Ok(m) = archive::parse_harness_path(&g.lang, rel)
@@ -1834,18 +1843,18 @@ pub(super) fn and_list(names: &[String]) -> String {
     }
 }
 
-/// How a problem with a file or directory of a harness directory that no
-/// reader reads ends. Go: harnessFix.
+/// How a problem with a file, a directory or a member of a harness
+/// directory that no reader reads ends. Go: harnessFix.
 const HARNESS_FIX: &str = "Delete it, or run hypercase strip, which removes it.";
 
-/// The directory of a case's files, below its archive's directory in a
+/// The directory of a case's files, in its archive's packed file in a
 /// harness directory, as a problem names it: `<prefix>out/<test>/`. Go:
 /// outDir.
 fn out_dir(ck: &CaseKey) -> String {
     format!("{}{OUT}/{}/", ck.c.input.harness_prefix(), ck.test.name())
 }
 
-/// The directory of a case's product, below its archive's directory in a
+/// The directory of a case's product, in its archive's packed file in a
 /// harness directory, as a problem names it: `<prefix>via/<test>/`. Go:
 /// viaDir.
 fn via_dir(ck: &CaseKey) -> String {

@@ -2,9 +2,9 @@
 
 **2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
 
-From `bfc0fad25bb9` to `8515e91556c1`, over the corpus root `step09`.
+From `2b65a7a710e8` to `b11985d8253e`, over the corpus root `step09`.
 
-<details><summary>2 cases fail at <code>8515e91556c1</code></summary>
+<details><summary>2 cases fail at <code>b11985d8253e</code></summary>
 
 - `sheet/negative/variant/positive` `calc/go`: `panicked`
 - `sheet/twice/perturbation/looped/go` `format/go`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.

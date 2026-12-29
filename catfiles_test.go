@@ -9,23 +9,25 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
-// harnessFilesOf returns the files of an archive's directory in every
-// harness directory of the sandbox, by path from the sandbox's top, in
-// order.
+// harnessFilesOf returns the members of an archive's packed file in every
+// harness directory of the sandbox, by location from the sandbox's top,
+// in order.
 func (s *sandbox) harnessFilesOf(rel string) []string {
 	s.t.Helper()
 	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
 	var files []string
 	for _, h := range s.harnessDirs() {
-		files = append(files, s.filesUnder(path.Join(h.dir, corpus, name))...)
+		files = append(files, s.filesUnder(path.Join(h.dir, subtree.PackedFile(corpus, name)))...)
 	}
 	return files
 }
 
-// filesOf returns an archive and the files of its directory in every
-// harness directory of the sandbox, by path from the sandbox's top.
+// filesOf returns an archive and the members of its packed file in every
+// harness directory of the sandbox, by location from the sandbox's top.
 func (s *sandbox) filesOf(rel string) map[string][]byte {
 	s.t.Helper()
 	files := map[string][]byte{rel: s.read(rel)}
@@ -35,7 +37,7 @@ func (s *sandbox) filesOf(rel string) map[string][]byte {
 	return files
 }
 
-// sameFiles checks an archive and the files of its directory in the
+// sameFiles checks an archive and the members of its packed file in the
 // harness directories are those filesOf gave before, byte for byte, with
 // none added and none gone.
 func (s *sandbox) sameFiles(rel string, before map[string][]byte) {
@@ -56,26 +58,27 @@ func (s *sandbox) sameFiles(rel string, before map[string][]byte) {
 	}
 }
 
-// restore writes an archive and the files of its directory in the harness
-// directories back to those filesOf gave before, as a person's edit, and
-// removes each file of its directory that was written since, then notes it.
+// restore writes an archive and the members of its packed files in the
+// harness directories back to those filesOf gave before, as a person's
+// edit, and removes each member written since, then notes it. A packed
+// file left with no members goes, as an update removes it.
 func (s *sandbox) restore(rel string, before map[string][]byte, why string) {
 	s.t.Helper()
 	for _, p := range s.harnessFilesOf(rel) {
 		if _, ok := before[p]; !ok {
-			if err := os.Remove(s.path(p)); err != nil {
+			file, name, _ := subtree.SplitMember(p)
+			if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { delete(m, name) }); err != nil {
 				s.t.Fatal(err)
-			}
-			// The directories it empties go too, up to its harness
-			// directory, as an update prunes them.
-			for d := path.Dir(p); strings.Count(d, "/") > 3; d = path.Dir(d) {
-				if os.Remove(s.path(d)) != nil {
-					break
-				}
 			}
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(before)) {
+		if file, name, ok := subtree.SplitMember(p); ok {
+			if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { m[name] = before[p] }); err != nil {
+				s.t.Fatal(err)
+			}
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(s.path(p)), 0o755); err != nil {
 			s.t.Fatal(err)
 		}
@@ -86,9 +89,9 @@ func (s *sandbox) restore(rel string, before map[string][]byte, why string) {
 	fmt.Fprintf(&s.transcript, "$ edit %s and its files  # %s\n", rel, why)
 }
 
-// filesText returns an archive and the files of its directory in the
-// harness directories as one text to diff: each file under a line that
-// names it by its path from the sandbox's top.
+// filesText returns an archive and the members of its packed files in the
+// harness directories as one text to diff: each under a line that names
+// it by its location from the sandbox's top.
 func (s *sandbox) filesText(rel string) []byte {
 	s.t.Helper()
 	files := s.filesOf(rel)

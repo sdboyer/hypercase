@@ -295,7 +295,7 @@ $ go test  # ladder-page
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/page
 PASS
-$ cat testdata/hypercase/go/~/checks/page.txt
+$ cat testdata/hypercase/go/_top/checks/page.txt
 script/fine: shown
 script/gapped-both: left out, built through the known gaps of resolve/go, parse/go
 script/gapped-calc: shown

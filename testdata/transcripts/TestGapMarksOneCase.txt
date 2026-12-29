@@ -54,21 +54,21 @@ A1 is SIX!, and should be SIX.
 A1 SEVEN!
 -- gaps --
 shout/go A1 is SIX, not SIX!. Waits on sheets#11.
-$ cat testdata/hypercase/go/~/script/gap/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/gap/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/gap/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/echo/values.txt
 A1 7
-$ cat testdata/hypercase/go/~/script/gap/out/shout/failure
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/shout/failure
 A1 is SIX!, and should be SIX.
-$ cat testdata/hypercase/go/~/script/gap/out/shout/inputs
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/shout/inputs
 values.txt
   in/shout/out/values.txt
-$ cat testdata/hypercase/go/~/script/gap/out/shout/outcome
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/shout/outcome
 failed
-$ cat testdata/hypercase/go/~/script/gap/out/shout/values.txt
+$ cat testdata/hypercase/go/_top/script/gap.hypercase/out/shout/values.txt
 A1 SIX!
 $ go test  # echo-shout
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.

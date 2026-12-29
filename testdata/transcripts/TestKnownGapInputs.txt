@@ -1,4 +1,4 @@
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/inputs  # drop the known gap's inputs, as before inputs files were written
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/inputs  # drop the known gap's inputs, as before inputs files were written
 $ go test  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
@@ -50,8 +50,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
         --- PASS: TestCorpus/script/unwritten
             --- PASS: TestCorpus/script/unwritten/echo
 PASS
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/inputs  # drop the known gap's outcome and inputs, as before outcomes were written
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/outcome  # drop the known gap's outcome and inputs, as before outcomes were written
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/inputs  # drop the known gap's outcome and inputs, as before outcomes were written
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/outcome  # drop the known gap's outcome and inputs, as before outcomes were written
 $ go test  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
@@ -149,10 +149,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
             --- PASS: TestCorpus/script/unwritten/echo
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/failure  # delete the known gap's files
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/inputs  # delete the known gap's files
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/outcome  # delete the known gap's files
-$ rm testdata/hypercase/go/~/script/missed-loop/out/echo/values.txt  # delete the known gap's files
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/failure  # delete the known gap's files
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/inputs  # delete the known gap's files
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/outcome  # delete the known gap's files
+$ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/values.txt  # delete the known gap's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

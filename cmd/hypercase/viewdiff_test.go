@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -208,7 +206,7 @@ func TestViewUnreached(t *testing.T) {
 
 	const prices = "step11/testdata/csv/prices.txtar"
 	mapping := harnessFile(t, g, prices, "out/import/go/inputs")
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(mapping)))
+	data, err := readMember(t, g, mapping)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +214,7 @@ func TestViewUnreached(t *testing.T) {
 	if !strings.Contains(string(data), a1) {
 		t.Fatalf("%s maps no A1 of import's to its first line", prices)
 	}
-	g.Write(map[string]string{mapping: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	write(t, g, map[string]string{mapping: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
 	ch = model(t, g, "step11", "--base", "HEAD").Changes
 	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != goTest("import") {
 		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)

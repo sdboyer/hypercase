@@ -52,7 +52,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/outcome  # doubled's committed outcome says panicked
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # doubled's committed outcome says panicked
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
@@ -104,7 +104,7 @@ $ go test -run=TestCorpus/script/negative/  # probe
 FAIL
 [exit 1]
 $ edit testdata/script/negative.txtar  # put it back
-$ edit testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/outcome  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # put it back
 $ edit testdata/script/negative.txtar  # doubled's probe now says no with no reason
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.

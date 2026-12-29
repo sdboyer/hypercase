@@ -52,12 +52,12 @@ A1 is 0.3333, and should round to 0.33.
 A1 0.3333
 -- gaps --
 echo/go A1 rounds to 0.33. Waits on sheets#6.
-$ cat testdata/hypercase/go/~/script/unwritten/out/echo/failure
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/failure
 A1 is 0.3333, and should round to 0.33.
-$ cat testdata/hypercase/go/~/script/unwritten/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/unwritten/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/outcome
 failed
-$ cat testdata/hypercase/go/~/script/unwritten/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/values.txt
 A1 0.3333

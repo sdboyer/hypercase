@@ -39,21 +39,21 @@ unterminated
 a1 3
 -- in/unpack/error --
 line 1: unclosed quote
-$ cat testdata/hypercase/go/~/export/stuck/out/evaluate/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/evaluate/outcome
 stopped unpack
-$ cat testdata/hypercase/go/~/export/stuck/out/list/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/list/outcome
 stopped unpack
-$ cat testdata/hypercase/go/~/export/stuck/out/parse/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/parse/outcome
 stopped unpack
-$ cat testdata/hypercase/go/~/export/stuck/out/repack/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/repack/outcome
 stopped unpack
-$ cat testdata/hypercase/go/~/export/stuck/out/resolve/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/resolve/outcome
 stopped unpack
-$ cat testdata/hypercase/go/~/export/stuck/out/unpack/error.txt
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/unpack/error.txt
 line 1: unclosed quote
-$ cat testdata/hypercase/go/~/export/stuck/out/unpack/inputs
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/unpack/inputs
 error.txt
-$ cat testdata/hypercase/go/~/export/stuck/out/unpack/outcome
+$ cat testdata/hypercase/go/_top/export/stuck.hypercase/out/unpack/outcome
 passed
 reads unterminated
 $ go test  # chain-past

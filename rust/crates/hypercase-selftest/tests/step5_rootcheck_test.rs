@@ -215,7 +215,7 @@ fn test_root_check_stale_entries() {
                     };
                 },
                 disagree(
-                    "the rust registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/b/registry.json; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/~/registry.json.",
+                    "the rust registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/b/registry.json; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, in testdata/hypercase/rust/_top/registry.json.",
                     "Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.",
                 ),
             ),
@@ -256,7 +256,7 @@ fn test_statements_of_another_package() {
             b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/rust A1 is SIX. Waits on sheets#15.\n",
             "a gap naming b's test, whose case now differs",
         );
-        let gapped = format!("{}script/gapped/out/shout/", rust_harness("b"));
+        let gapped = format!("{}script/gapped.hypercase/out/shout/", rust_harness("b"));
         let why = "b's committed case of it, from before the case changed";
         s.write(&format!("{gapped}failure"), b"A1 is not SIX.\n", why);
         s.write(&format!("{gapped}outcome"), b"failed\n", why);
@@ -411,7 +411,7 @@ fn test_root_check_registries() {
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[&other]);
-        let own = "testdata/hypercase/rust/~/registry.json";
+        let own = "testdata/hypercase/rust/_top/registry.json";
         let format = |n: i64| format!("\"format\": {n},");
         let data = String::from_utf8(s.read(own)).unwrap().replacen(
             &format(registry::FORMAT),
@@ -481,7 +481,7 @@ fn test_root_check_other_roots() {
             ..Registry::default()
         };
         s.write(
-            "testdata/fx/testdata/hypercase/rust/~/registry.json",
+            "testdata/fx/testdata/hypercase/rust/_top/registry.json",
             &fx.marshal(),
             "a registry at testdata/fx, so testdata/fx is the top of a repository's copy",
         );
@@ -624,7 +624,7 @@ fn test_root_check_stale() {
         let r = s.run("b", "pkg-b", false, &[]);
         s.fails(
             &r,
-            &[&untested_refusal("testdata/hypercase/rust/~/registry.json")],
+            &[&untested_refusal("testdata/hypercase/rust/_top/registry.json")],
         );
         s.lacks(&r, &["root-package check"]);
         s.done();

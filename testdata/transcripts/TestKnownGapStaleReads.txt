@@ -1,8 +1,8 @@
 $ edit testdata/script/negative.txtar  # a known gap whose outcome lists flaws its input doesn't state
-$ edit testdata/hypercase/go/~/script/negative/out/echo/error.txt  # a known gap whose outcome lists flaws its input doesn't state
-$ edit testdata/hypercase/go/~/script/negative/out/echo/failure  # a known gap whose outcome lists flaws its input doesn't state
-$ edit testdata/hypercase/go/~/script/negative/out/echo/inputs  # a known gap whose outcome lists flaws its input doesn't state
-$ edit testdata/hypercase/go/~/script/negative/out/echo/outcome  # a known gap whose outcome lists flaws its input doesn't state
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/out/echo/error.txt  # a known gap whose outcome lists flaws its input doesn't state
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/out/echo/failure  # a known gap whose outcome lists flaws its input doesn't state
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/out/echo/inputs  # a known gap whose outcome lists flaws its input doesn't state
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/out/echo/outcome  # a known gap whose outcome lists flaws its input doesn't state
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
@@ -34,7 +34,7 @@ $ go test  # judged
             --- FAIL: TestCorpus/script/negative/echo
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/negative/out/echo/outcome  # delete the known gap's outcome
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/out/echo/outcome  # delete the known gap's outcome
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

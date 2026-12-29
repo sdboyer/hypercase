@@ -44,8 +44,8 @@ func TestOutcomes(t *testing.T) {
 	}
 	// The registry records the classifier, and that the project gives
 	// Codes.
-	s.cat("testdata/hypercase/go/~/registry.json")
-	reg := string(s.read("testdata/hypercase/go/~/registry.json"))
+	s.cat("testdata/hypercase/go/_top/registry.json")
+	reg := string(s.read("testdata/hypercase/go/_top/registry.json"))
 	for _, want := range []string{`"codes": true`, `"classifier": {`, `"name": "steered"`} {
 		if !strings.Contains(reg, want) {
 			t.Errorf("the registry doesn't hold %s:\n%s", want, reg)
@@ -339,7 +339,7 @@ func TestKnownGapOutcomeCodes(t *testing.T) {
 
 	s.edit(negative, "drop the known gap's outcome", drop("out/echo/go/outcome"))
 	files := s.snapshot()
-	files[s.harnessFile(negative, "out/echo/go/outcome")] = []byte("failed\ncodes S1\n")
+	s.setMember(files, s.harnessFile(negative, "out/echo/go/outcome"), []byte("failed\ncodes S1\n"))
 	s.passes(s.update("judged-codes"))
 	s.unchanged(files)
 	s.passes(s.normal("judged-codes"))
@@ -633,60 +633,60 @@ func TestChecks(t *testing.T) {
 	s.passes(s.run("b", "tr-b-checks", true))
 	// A check reads what is committed when it runs: the root's ran before
 	// b wrote its cases, and the next update settles it.
-	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):")
+	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 	s.passes(s.run("b", "tr-b-checks", false))
-	s.cat("testdata/hypercase/go/~/checks/cases.txt")
-	if root, b := s.read("testdata/hypercase/go/~/checks/cases.txt"), s.read("testdata/hypercase/go/b/checks/cases.txt"); !bytes.Equal(root, b) {
+	s.cat("testdata/hypercase/go/_top/checks/cases.txt")
+	if root, b := s.read("testdata/hypercase/go/_top/checks/cases.txt"), s.read("testdata/hypercase/go/b/checks/cases.txt"); !bytes.Equal(root, b) {
 		t.Errorf("two packages' cases checks found different cases:\n%s\n%s", root, b)
 	}
 	for _, f := range []struct{ name, want string }{
 		{"unsorted", "a\nb\n"},
 		{"alters", ""},
 	} {
-		if got := string(s.read("testdata/hypercase/go/~/checks/" + f.name + ".txt")); got != f.want {
+		if got := string(s.read("testdata/hypercase/go/_top/checks/" + f.name + ".txt")); got != f.want {
 			t.Errorf("%s's findings are %q, want %q", f.name, got, f.want)
 		}
 	}
 
 	// The findings are a golden.
-	cases := s.read("testdata/hypercase/go/~/checks/cases.txt")
-	s.write("testdata/hypercase/go/~/checks/cases.txt", append([]byte("a finding by hand\n"), cases...), "add a finding by hand")
-	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):\n    - a finding by hand")
+	cases := s.read("testdata/hypercase/go/_top/checks/cases.txt")
+	s.write("testdata/hypercase/go/_top/checks/cases.txt", append([]byte("a finding by hand\n"), cases...), "add a finding by hand")
+	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):\n    - a finding by hand")
 	s.passes(s.update("tr-checks"))
-	s.same("testdata/hypercase/go/~/checks/cases.txt", cases)
-	s.remove("testdata/hypercase/go/~/checks/unsorted.txt", "remove a check's findings")
-	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/~/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.")
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", cases)
+	s.remove("testdata/hypercase/go/_top/checks/unsorted.txt", "remove a check's findings")
+	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/_top/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 
 	// A findings file no check writes is a stale entry: it fails a normal
 	// run, and an update deletes it.
-	s.write("testdata/hypercase/go/~/checks/gone.txt", []byte("x\n"), "leave the findings of a check that is gone")
-	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/~/checks/gone.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check gone.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
+	s.write("testdata/hypercase/go/_top/checks/gone.txt", []byte("x\n"), "leave the findings of a check that is gone")
+	s.fails(s.normal("tr-checks"), "testdata/hypercase/go/_top/checks/gone.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check gone.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
 	s.passes(s.update("tr-checks"))
-	if s.exists("testdata/hypercase/go/~/checks/gone.txt") {
-		t.Error("the update left testdata/hypercase/go/~/checks/gone.txt")
+	if s.exists("testdata/hypercase/go/_top/checks/gone.txt") {
+		t.Error("the update left testdata/hypercase/go/_top/checks/gone.txt")
 	}
 
 	// A check reads committed files: a hand edit to an outcome moves the
 	// findings, as well as failing the case.
 	s.edit(twice, "record another outcome by hand", set("out/echo/go/outcome", "passed\nreads circular\n"))
 	r := s.normal("tr-checks")
-	s.fails(r, "out/echo/outcome differs (-golden +got):", "testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
+	s.fails(r, "out/echo/outcome differs (-golden +got):", "testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
 		"- script/twice echo/go: passed; the suite echo of .", "+ script/twice echo/go: passed; reads circular; the suite echo of .")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 
 	// An archive no check can read fails every check, and an update writes
 	// no findings.
-	findings := s.read("testdata/hypercase/go/~/checks/cases.txt")
+	findings := s.read("testdata/hypercase/go/_top/checks/cases.txt")
 	s.write("testdata/script/broken.txtar", []byte("A section twice.\n-- in/do/out/values.txt --\nx\n-- in/do/out/values.txt --\ny\n"), "an archive with a problem of form")
 	const unreadable = "can't read its cases: testdata/script/broken.txtar has problems of form:\n      in/do/out/values.txt: the section appears twice\n    Fix what the message names. No check runs, and an update writes no findings."
 	r = s.update("tr-checks")
 	s.fails(r, "the corpus check alters "+unreadable, "the corpus check cases "+unreadable, "the corpus check unsorted "+unreadable)
-	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", findings)
 	s.removeArchive("testdata/script/broken.txtar", "remove the broken archive")
 
 	// A declined section beside the variant's inputs records no decline:
@@ -697,7 +697,7 @@ func TestChecks(t *testing.T) {
 	r = s.normal("tr-checks")
 	s.fails(r, "perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant.")
 	s.lacks(r, "the corpus check cases's findings, differs")
-	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", findings)
 	s.restoreMerged(twice, settled, "remove the section")
 
 	// The cases of a perturbation no corpus type lists are a stale entry
@@ -705,10 +705,10 @@ func TestChecks(t *testing.T) {
 	// run fails on the entry, and an update deletes it.
 	s.edit(twice, "leave the cases of a perturbation no corpus type lists", insert("perturbation/gone/go/out/echo/go/outcome", "passed\n", "perturbation/looped/go/"))
 	r = s.normal("tr-checks")
-	s.fails(r, "testdata/hypercase/go/~/script/twice/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone.")
+	s.fails(r, "testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone.")
 	s.lacks(r, "can't read its cases", "the corpus check cases's findings, differs")
 	s.passes(s.update("tr-checks"))
-	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", findings)
 	s.hasSections(twice, nil, "perturbation/gone/")
 
 	// A perturbation's variant whose flaws can't be known, one its
@@ -717,14 +717,14 @@ func TestChecks(t *testing.T) {
 	s.edit(twice, "state a flaw each perturbation declines", insert("flaws", "malformed\n", "out/"))
 	declined := "can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cases "+declined, "the corpus check unsorted "+declined)
-	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", findings)
 	// A declined section beside the variant's inputs records no decline
 	// either, and the failure says so.
 	unrecorded := s.merged(twice)
 	s.edit(twice, "write a declined section beside looped's inputs", insert("perturbation/looped/go/declined", "the base states malformed, which looped neither gives nor keeps\n", "perturbation/looped/go/out/"))
 	beside := "can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+beside, "the corpus check cases "+beside, "the corpus check unsorted "+beside)
-	s.same("testdata/hypercase/go/~/checks/cases.txt", findings)
+	s.same("testdata/hypercase/go/_top/checks/cases.txt", findings)
 	s.restoreMerged(twice, unrecorded, "remove the section")
 	// The update records each decline, so the checks read the cases, and
 	// a variant whose decline the archive records has none: its cases'
@@ -737,7 +737,7 @@ func TestChecks(t *testing.T) {
 		"perturbation/looped/go/declined": "the base states malformed, which looped neither gives nor keeps\n",
 		"perturbation/upper/go/declined":  "the base states malformed, which upper neither gives nor keeps\n",
 	})
-	if cases := string(s.read("testdata/hypercase/go/~/checks/cases.txt")); strings.Contains(cases, "script/twice/perturbation/") || !strings.Contains(cases, fmt.Sprintf("script/twice %s:", goTest("echo"))) {
+	if cases := string(s.read("testdata/hypercase/go/_top/checks/cases.txt")); strings.Contains(cases, "script/twice/perturbation/") || !strings.Contains(cases, fmt.Sprintf("script/twice %s:", goTest("echo"))) {
 		t.Errorf("the cases check should list twice's base case, and none of its declined variants:\n%s", cases)
 	}
 	s.done()
@@ -778,7 +778,7 @@ func TestCheckGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "check-gaps")
 	s.passes(s.normal("check-gaps"))
-	s.cat("testdata/hypercase/go/~/checks/located.txt")
+	s.cat("testdata/hypercase/go/_top/checks/located.txt")
 	for _, tt := range []struct {
 		archive, why string
 		edit         func(*archive.Archive)
@@ -812,8 +812,8 @@ func TestCheckSharedGaps(t *testing.T) {
 	})
 	s.passes(s.update("check-gaps"))
 	s.passes(s.normal("check-gaps"))
-	s.cat("testdata/hypercase/go/~/checks/located.txt")
-	if got := string(s.read("testdata/hypercase/go/~/checks/located.txt")); !strings.Contains(got, "script/negative/variant/doubled echo/go is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n") || strings.Contains(got, "variant/dangling") {
+	s.cat("testdata/hypercase/go/_top/checks/located.txt")
+	if got := string(s.read("testdata/hypercase/go/_top/checks/located.txt")); !strings.Contains(got, "script/negative/variant/doubled echo/go is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n") || strings.Contains(got, "variant/dangling") {
 		t.Errorf("the findings don't give doubled's case the variant/* line's text, and dangling's none:\n%s", got)
 	}
 	s.done()
@@ -912,13 +912,13 @@ func TestCheckPaths(t *testing.T) {
 	s := newSandbox(t, "two-types")
 	s.passes(s.update("two-types-paths"))
 	s.passes(s.normal("two-types-paths"))
-	const reg, findings = "testdata/hypercase/go/~/registry.json", "testdata/hypercase/go/~/checks/paths.txt"
+	const reg, findings = "testdata/hypercase/go/_top/registry.json", "testdata/hypercase/go/_top/checks/paths.txt"
 	s.cat(findings)
 	const want = "grid format/go: through grid-parse/go\ngrid grid-parse/go: through no converter\nscript format/go: through parse/go\nscript parse/go: through no converter\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the cases' paths are\n%s\nwant\n%s", got, want)
 	}
-	if got := string(s.read("testdata/hypercase/go/~/checks/alters-paths.txt")); got != "" {
+	if got := string(s.read("testdata/hypercase/go/_top/checks/alters-paths.txt")); got != "" {
 		t.Errorf("alters-paths found %q, want nothing", got)
 	}
 	s.wantPaths(reg, map[string][]registry.Path{
@@ -938,9 +938,9 @@ func TestCheckPaths(t *testing.T) {
 	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Converters = []string{"grid-parse"}
 	s.write(reg, g.Marshal(), "record format's path from script as grid-parse's, by hand")
 	s.fails(s.normal("two-types-paths"),
-		"testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):",
+		"testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):",
 		"-             \"grid-parse\"\n+             \"parse\"",
-		"testdata/hypercase/go/~/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
+		"testdata/hypercase/go/_top/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
 		"- script format/go: through parse/go\n+ script format/go: grid-parse/go has no case of script/a\n+ script format/go: through grid-parse/go")
 	s.write(reg, clean, "restore it")
 	s.passes(s.normal("two-types-paths"))
@@ -971,7 +971,7 @@ func TestCheckPathGaps(t *testing.T) {
 	gapped("gapped-both", "parse", "resolve")
 	s.passes(s.update("ladder-page"))
 	s.passes(s.normal("ladder-page"))
-	const findings = "testdata/hypercase/go/~/checks/page.txt"
+	const findings = "testdata/hypercase/go/_top/checks/page.txt"
 	s.cat(findings)
 	const want = "script/fine: shown\n" +
 		"script/gapped-both: left out, built through the known gaps of resolve/go, parse/go\n" +
@@ -1000,13 +1000,13 @@ func TestCheckFailures(t *testing.T) {
 		{"check-empty", "empty", "the corpus check empty gave an empty finding.\n    Fix the check: a finding says something, on one line. An update writes no findings."},
 	} {
 		s.fails(s.update(tt.reg), tt.want, "--- FAIL: TestCorpus/checks/"+tt.check)
-		if s.exists("testdata/hypercase/go/~/checks/" + tt.check + ".txt") {
+		if s.exists("testdata/hypercase/go/_top/checks/" + tt.check + ".txt") {
 			t.Errorf("%s's update wrote findings", tt.reg)
 		}
 		s.fails(s.normal(tt.reg), tt.want)
 	}
 	s.passes(s.update("check-none"))
-	if got := string(s.read("testdata/hypercase/go/~/checks/none.txt")); got != "" {
+	if got := string(s.read("testdata/hypercase/go/_top/checks/none.txt")); got != "" {
 		t.Errorf("none's findings are %q, want an empty file", got)
 	}
 	s.passes(s.normal("check-none"))

@@ -359,10 +359,9 @@ func (m Member) String() string {
 	return m.input.Prefix() + m.top
 }
 
-// HarnessPath is where a harness directory keeps the file of an
-// update-written member: its path below the directory of its archive
-// there, which is its name less each language, since a harness directory
-// is one language's. The base's out/<test>/<lang>/<file> is
+// HarnessPath is the name of an update-written member in its archive's
+// packed file in a harness directory: its name less each language, since a
+// harness directory is one language's. The base's out/<test>/<lang>/<file> is
 // out/<test>/<file>, a hand-written variant's
 // variant/<name>/via/<converter>/<lang>/<tree>/<file> is
 // variant/<name>/via/<converter>/<tree>/<file>, and a perturbation's
@@ -379,10 +378,10 @@ func (m Member) HarnessPath() string {
 	return m.input.HarnessPrefix() + m.top
 }
 
-// HarnessPrefix is what the paths of the input's files in a harness
-// directory start with, below the directory of its archive there: "" for
-// the base, variant/<name>/, or perturbation/<name>/, as
-// [Member.HarnessPath] gives them.
+// HarnessPrefix is what the names of the input's members in its archive's
+// packed file in a harness directory start with: "" for the base,
+// variant/<name>/, or perturbation/<name>/, as [Member.HarnessPath] gives
+// them.
 func (id InputID) HarnessPrefix() string {
 	if id.IsBase() {
 		return ""
@@ -390,14 +389,18 @@ func (id InputID) HarnessPrefix() string {
 	return id.kind + "/" + id.name + "/"
 }
 
-// errNoPlace is [ParseHarnessPath]'s refusal of a path that is no
-// update-written member's.
-var errNoPlace = errors.New("below an archive's directory, a harness directory keeps out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and keeps out/ and via/ under variant/<name>/ too")
+// NoPlace says which members an archive's packed file has, in a message
+// about one it has no place for.
+const NoPlace = "an archive's packed file has out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too"
 
-// ParseHarnessPath returns the update-written member whose file a harness
-// directory of the language lang keeps at p, a path below the directory of
-// an archive there, as [Member.HarnessPath] gives it. It refuses a path
-// that is no update-written member's.
+// errNoPlace is [ParseHarnessPath]'s refusal of a name that is no
+// update-written member's.
+var errNoPlace = errors.New(NoPlace)
+
+// ParseHarnessPath returns the update-written member of the name p in its
+// archive's packed file in a harness directory of the language lang, as
+// [Member.HarnessPath] gives it. It refuses a name that is no
+// update-written member's.
 func ParseHarnessPath(lang, p string) (Member, error) {
 	prefix, rest := "", p
 	switch top, r, _ := strings.Cut(p, "/"); top {

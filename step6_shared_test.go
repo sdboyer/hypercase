@@ -87,11 +87,11 @@ func TestRootCheckUsedPath(t *testing.T) {
 			s := newSandbox(t, "shared-ladder")
 			s.passes(s.run("b", "ladder-b-producer", true))
 			s.passes(s.update("ladder-a-paths"))
-			s.cat("testdata/hypercase/go/~/checks/paths.txt")
+			s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 			// A check that reads the cases sees the break, whatever the
 			// root-package check says.
 			const built = "script evaluate/go: resolve/go's case of script/x is built through parse/go, and the case through parse2/go past it\n"
-			if !strings.Contains(string(s.read("testdata/hypercase/go/~/checks/paths.txt")), built) {
+			if !strings.Contains(string(s.read("testdata/hypercase/go/_top/checks/paths.txt")), built) {
 				t.Errorf("the paths check finds no case built otherwise than the case past it")
 			}
 			r := s.normal("ladder-a-paths")
@@ -103,8 +103,8 @@ func TestRootCheckUsedPath(t *testing.T) {
 
 			s.passes(s.run("b", tt.b, true))
 			s.passes(s.update(tt.a))
-			s.noneMatch("/script/x/out/"+tt.test+"/", "no package registers "+tt.test+" now")
-			s.cat("testdata/hypercase/go/~/checks/paths.txt")
+			s.noneMatch("/script/x.hypercase/out/"+tt.test+"/", "no package registers "+tt.test+" now")
+			s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 			s.passes(s.normal(tt.a))
 			s.passes(s.run("b", tt.b, false))
 			s.done()
@@ -300,7 +300,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	s.note("other is a directory, the corpus root b's registration names")
 	s.run("b", "ladder-b-grid-other", true)
 	s.namesRoot("testdata/hypercase/go/b/registry.json", "other")
-	s.noneMatch("/go/b/script/x/", "b runs over no archive x now")
+	s.noneMatch("/go/b/script/x.hypercase/", "b runs over no archive x now")
 	s.lacks(s.normal("ladder-a"), "two different corpus types")
 	s.done()
 }

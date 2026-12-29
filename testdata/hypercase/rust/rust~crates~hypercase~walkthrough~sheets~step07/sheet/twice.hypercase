@@ -1,0 +1,119 @@
+== out/evaluate/inputs 39 ==
+values.txt
+  in/sheet/A1
+  in/sheet/B1
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/values.txt 10 ==
+A1 6
+B1 3
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/inputs 0 ==
+
+== out/resolve/outcome 7 ==
+passed
+
+== perturbation/looped/in/sheet/A1 4 ==
+=A1
+
+== perturbation/looped/out/evaluate/outcome 16 ==
+stopped resolve
+
+== perturbation/looped/out/parse/inputs 0 ==
+
+== perturbation/looped/out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/out/resolve/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/resolve/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/resolve/outcome 22 ==
+passed
+reads circular
+
+== perturbation/renamed/delete 18 ==
+sheet/A1
+sheet/B1
+
+== perturbation/renamed/in/sheet/A2 6 ==
+=B2*2
+
+== perturbation/renamed/in/sheet/B2 2 ==
+3
+
+== perturbation/renamed/out/evaluate/inputs 81 ==
+values.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+
+== perturbation/renamed/out/evaluate/outcome 7 ==
+passed
+
+== perturbation/renamed/out/evaluate/values.txt 10 ==
+A2 6
+B2 3
+
+== perturbation/renamed/out/parse/inputs 0 ==
+
+== perturbation/renamed/out/parse/outcome 7 ==
+passed
+
+== perturbation/renamed/out/resolve/inputs 0 ==
+
+== perturbation/renamed/out/resolve/outcome 7 ==
+passed
+
+== variant/cycle/out/evaluate/outcome 16 ==
+stopped resolve
+
+== variant/cycle/out/parse/inputs 0 ==
+
+== variant/cycle/out/parse/outcome 7 ==
+passed
+
+== variant/cycle/out/resolve/error.txt 60 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+
+== variant/cycle/out/resolve/inputs 60 ==
+error.txt
+  in/sheet/A1:1-1
+  variant/cycle/in/sheet/B1:1-1
+
+== variant/cycle/out/resolve/outcome 22 ==
+passed
+reads circular
+
+== variant/missing/out/evaluate/outcome 16 ==
+stopped resolve
+
+== variant/missing/out/parse/inputs 0 ==
+
+== variant/missing/out/parse/outcome 7 ==
+passed
+
+== variant/missing/out/resolve/error.txt 41 ==
+A1: B1 doesn't exist
+  sheet/A1:1: =B1*2
+
+== variant/missing/out/resolve/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== variant/missing/out/resolve/outcome 22 ==
+passed
+reads dangling
+

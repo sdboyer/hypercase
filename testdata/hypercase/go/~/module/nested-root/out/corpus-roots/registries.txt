@@ -1,4 +1,0 @@
-testdata/hypercase/go/format/registry.json, of the corpus root cli/corpus
-  the readers take it
-  the run of the package at format passes "cli/corpus" to hypercase.Root, and writes its registry at testdata/hypercase/go/format/registry.json
-  a command run at format finds no corpus root

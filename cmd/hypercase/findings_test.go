@@ -19,7 +19,7 @@ func findingsModule(checks []registry.Check, findings map[string]string) map[str
 	files := module(nil)
 	files[regPath(".")] = regIn(".", reg)
 	for name, data := range findings {
-		files["testdata/hypercase/go/~/checks/"+name+".txt"] = data
+		files["testdata/hypercase/go/_top/checks/"+name+".txt"] = data
 	}
 	return files
 }
@@ -134,12 +134,12 @@ func TestFindingsProblems(t *testing.T) {
 	b := findingsModule(append([]registry.Check{check("missing"), check("dir"), check("cr"), check("shared")}, badChecks...),
 		map[string]string{"cr": "a\rb\n", "shared": "root\nroot 2\n", "orphan": "o\n"})
 	// A directory where dir's findings file would be.
-	a["testdata/hypercase/go/~/checks/dir.txt/x"], b["testdata/hypercase/go/~/checks/dir.txt/x"] = "x\n", "y\n"
+	a["testdata/hypercase/go/_top/checks/dir.txt/x"], b["testdata/hypercase/go/_top/checks/dir.txt/x"] = "x\n", "y\n"
 	for name, data := range bad {
-		a["testdata/hypercase/go/~/checks/"+name+".txt"] = data
-		b["testdata/hypercase/go/~/checks/"+name+".txt"] = "z\n" // a change the report can't show
+		a["testdata/hypercase/go/_top/checks/"+name+".txt"] = data
+		b["testdata/hypercase/go/_top/checks/"+name+".txt"] = "z\n" // a change the report can't show
 	}
-	b["testdata/hypercase/go/~/checks/README"] = "Not findings.\n"
+	b["testdata/hypercase/go/_top/checks/README"] = "Not findings.\n"
 	// Another package, with a check of one name, and its findings changed.
 	pkg := moduleRegistry()
 	pkg.RootPackage = false
@@ -154,15 +154,15 @@ func TestFindingsProblems(t *testing.T) {
 	c := revisions(t, g, a, b)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 
-	const missing = "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
-	const orphan = "the file is the findings of no corpus check testdata/hypercase/go/~/registry.json lists, so the report leaves it out."
-	const dir = "testdata/hypercase/go/~/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
+	const missing = "testdata/hypercase/go/_top/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
+	const orphan = "the file is the findings of no corpus check testdata/hypercase/go/_top/registry.json lists, so the report leaves it out."
+	const dir = "testdata/hypercase/go/_top/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
 	problems := [2][][2]string{
-		{{"testdata/hypercase/go/~/checks/missing.txt", missing}, {"testdata/hypercase/go/~/checks/dir.txt", dir}},
-		{{"testdata/hypercase/go/~/checks/missing.txt", missing}, {"testdata/hypercase/go/~/checks/dir.txt", dir}, {"testdata/hypercase/go/~/checks/orphan.txt", orphan}, {"testdata/hypercase/go/~/checks/README", orphan}},
+		{{"testdata/hypercase/go/_top/checks/missing.txt", missing}, {"testdata/hypercase/go/_top/checks/dir.txt", dir}},
+		{{"testdata/hypercase/go/_top/checks/missing.txt", missing}, {"testdata/hypercase/go/_top/checks/dir.txt", dir}, {"testdata/hypercase/go/_top/checks/orphan.txt", orphan}, {"testdata/hypercase/go/_top/checks/README", orphan}},
 	}
 	for name := range bad {
-		problems[0] = append(problems[0], [2]string{"testdata/hypercase/go/~/checks/" + name + ".txt", "the findings file isn't as an update writes it: " + whys[name] + ". So the report shows no change in the check's findings here."})
+		problems[0] = append(problems[0], [2]string{"testdata/hypercase/go/_top/checks/" + name + ".txt", "the findings file isn't as an update writes it: " + whys[name] + ". So the report shows no change in the check's findings here."})
 	}
 	var want strings.Builder
 	want.WriteString("problems\n")

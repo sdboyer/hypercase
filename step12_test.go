@@ -21,8 +21,8 @@ import (
 // Step 12: hypotheses, over the fixtures of fixtures_hypotheses_test.go.
 
 const (
-	circularFindings = "testdata/hypercase/go/~/checks/circular.txt"
-	statedFindings   = "testdata/hypercase/go/~/checks/circular-stated.txt"
+	circularFindings = "testdata/hypercase/go/_top/checks/circular.txt"
+	statedFindings   = "testdata/hypercase/go/_top/checks/circular-stated.txt"
 	twiceSheet       = "testdata/cells/twice.txtar"
 	interest         = "testdata/cells/interest.txtar"
 )
@@ -56,7 +56,7 @@ func (s *sandbox) commit(msg string) {
 // findingsDiff is the diff of the findings between the last two commits.
 func (s *sandbox) findingsDiff() string {
 	s.t.Helper()
-	return s.git("diff", "HEAD~1", "HEAD", "--", "testdata/hypercase/go/~/checks")
+	return s.git("diff", "HEAD~1", "HEAD", "--", "testdata/hypercase/go/_top/checks")
 }
 
 // diffHas checks a diff adds each line in added and removes each in
@@ -132,7 +132,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 `; got != want {
 		t.Errorf("circular-stated's findings are:\n%s\nwant:\n%s", got, want)
 	}
-	reg := string(s.read("testdata/hypercase/go/~/registry.json"))
+	reg := string(s.read("testdata/hypercase/go/_top/registry.json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"spelling\": \"*hypercase_test.hypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
@@ -412,7 +412,7 @@ func TestHypothesisFailures(t *testing.T) {
 	// A registration without circular leaves its findings a stale entry,
 	// which the normal run fails on, and the update deletes.
 	none := "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings."
-	s.fails(s.normal("hyp-classifies-none"), none, "testdata/hypercase/go/~/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.")
+	s.fails(s.normal("hyp-classifies-none"), none, "testdata/hypercase/go/_top/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.")
 	s.fails(s.update("hyp-classifies-none"), none)
 	if s.exists(circularFindings) {
 		t.Errorf("the update left %s", circularFindings)
@@ -522,7 +522,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	notWritten := func(names ...string) {
 		t.Helper()
 		for _, name := range names {
-			if s.exists("testdata/hypercase/go/~/checks/" + name + ".txt") {
+			if s.exists("testdata/hypercase/go/_top/checks/" + name + ".txt") {
 				t.Errorf("the update wrote %s's findings, though it skipped %s", name, name)
 			}
 		}
@@ -557,7 +557,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.passes(s.run("b", "hyp-b-rows", true))
 	s.passes(s.update("hyp-unsettled"))
 	for _, name := range []string{"shown", "shown-parsed", "rowed"} {
-		s.cat("testdata/hypercase/go/~/checks/" + name + ".txt")
+		s.cat("testdata/hypercase/go/_top/checks/" + name + ".txt")
 	}
 	s.passes(s.normal("hyp-unsettled"))
 	// Where every corpus's archives are inputs of cases, classifying no

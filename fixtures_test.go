@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -477,10 +478,11 @@ func judgeErr(t *hypercase.T, err error, ps ...decl.Flaw) {
 }
 
 // editArchive adds a line to a section of the archive, or to its comment,
-// or to a file under testdata/hypercase/, named by its path from the
-// corpus root, unless it already ends with that line. The instruction is
-// the section's name, or the file's path, then optionally the line, which
-// is "edited" when it is left out.
+// or to a member of a packed file under testdata/hypercase/, named by its
+// location from the corpus root, as subtree.SplitMember splits it, unless
+// it already ends with that line. The instruction is the section's name,
+// or the member's location, then optionally the line, which is "edited"
+// when it is left out.
 func editArchive(t testing.TB, archiveName, instruction string) {
 	section, line, _ := strings.Cut(instruction, "\n")
 	if line == "" {
@@ -498,15 +500,21 @@ func editArchive(t testing.TB, archiveName, instruction string) {
 		return append(b, line...)
 	}
 	if strings.HasPrefix(section, "testdata/hypercase/") {
-		p := filepath.Join(corpus.Dir(), filepath.FromSlash(section))
-		data, err := os.ReadFile(p)
+		file, name, ok := subtree.SplitMember(section)
+		if !ok {
+			t.Fatalf("%s is no member of a packed file", section)
+		}
+		found := false
+		err := subtree.Rewrite(filepath.Join(corpus.Dir(), filepath.FromSlash(file)), func(m map[string][]byte) {
+			if data, ok := m[name]; ok {
+				found, m[name] = true, edit(data)
+			}
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if edited := edit(data); !bytes.Equal(edited, data) {
-			if err := os.WriteFile(p, edited, 0o644); err != nil {
-				t.Fatal(err)
-			}
+		if !found {
+			t.Fatalf("%s has no member %s", file, name)
 		}
 		return
 	}

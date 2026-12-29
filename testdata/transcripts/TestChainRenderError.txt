@@ -29,7 +29,7 @@ $ go test  # chain-render
             --- PASS: TestCorpus/export/quoted/resolve
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase/go/~/export/quoted/via/import/quote/text  # the committed product's text differs
+$ edit testdata/hypercase/go/_top/export/quoted.hypercase/via/import/quote/text  # the committed product's text differs
 $ go test  # chain-render
     export/quoted: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/quoted.txtar, out/resolve/error.txt, records the error.
     export/quoted: import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.

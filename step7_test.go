@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -13,15 +12,16 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // Step 7: variants and perturbations.
 
-// edit rewrites an archive in the sandbox, and the files of its
-// directory in the harness directories, as a person's edit: fn changes
-// the archive merged with those files, as mergedFrom merges them. The
+// edit rewrites an archive in the sandbox, and the members of its packed
+// files in the harness directories, as a person's edit: fn changes the
+// archive merged with those members, as mergedFrom merges them. The
 // sections people write go back to the archive, and each update-written
-// one to its file, in the harness directory it came from, or, for one
+// one to its member, in the harness directory it came from, or, for one
 // fn adds, that of the package whose update writes it.
 func (s *sandbox) edit(rel, why string, fn func(a *archive.Archive)) {
 	s.t.Helper()
@@ -49,20 +49,14 @@ func (s *sandbox) edit(rel, why string, fn func(a *archive.Archive)) {
 		if !ok {
 			h = s.ownerOf(corpus, m)
 		}
-		return path.Join(h.dir, corpus, name, m.HarnessPath())
+		return path.Join(h.dir, subtree.PackedFile(corpus, name)) + "/" + m.HarnessPath()
 	}
 	if data := hand.Format(); !bytes.Equal(data, s.read(rel)) {
 		s.write(rel, data, why)
 	}
 	for _, n := range slices.Sorted(maps.Keys(before)) {
 		if _, ok := after[n]; !ok {
-			p := fileOf(n)
-			s.remove(p, why)
-			for d := path.Dir(p); strings.Count(d, "/") > 3; d = path.Dir(d) {
-				if os.Remove(s.path(d)) != nil {
-					break
-				}
-			}
+			s.remove(fileOf(n), why)
 		}
 	}
 	for _, n := range slices.Sorted(maps.Keys(after)) {
@@ -92,9 +86,10 @@ func (s *sandbox) sameMerged(rel string, before *archive.Archive) {
 	}
 }
 
-// harnessFile returns the slash path, from the sandbox's top, of the file
-// of name, an update-written section of the archive at rel, in the harness
-// directory of the package whose update writes it, as ownerOf finds it.
+// harnessFile returns the location, from the sandbox's top, of the member
+// of name, an update-written section of the archive at rel, in its packed
+// file in the harness directory of the package whose update writes it, as
+// ownerOf finds it, and as subtree.SplitMember splits it.
 func (s *sandbox) harnessFile(rel, name string) string {
 	s.t.Helper()
 	m, err := archive.ParseMember(name)
@@ -102,7 +97,7 @@ func (s *sandbox) harnessFile(rel, name string) string {
 		s.t.Fatal(err)
 	}
 	corpus, base := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
-	return path.Join(s.ownerOf(corpus, m).dir, corpus, base, m.HarnessPath())
+	return path.Join(s.ownerOf(corpus, m).dir, subtree.PackedFile(corpus, base)) + "/" + m.HarnessPath()
 }
 
 // writeMerged writes an archive that data gives merged with the files of
@@ -128,7 +123,7 @@ func (s *sandbox) writeMerged(rel string, data []byte, why string) {
 	}
 }
 
-// removeArchive removes an archive in the sandbox, and its directory in
+// removeArchive removes an archive in the sandbox, and its packed file in
 // every harness directory, as a person's edit that deletes an input and
 // the files updates wrote for it.
 func (s *sandbox) removeArchive(rel, why string) {
@@ -136,9 +131,8 @@ func (s *sandbox) removeArchive(rel, why string) {
 	s.remove(rel, why)
 	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
 	for _, h := range s.harnessDirs() {
-		dir := path.Join(h.dir, corpus, name)
-		if s.exists(dir) {
-			s.removeAll(dir, why)
+		if file := path.Join(h.dir, subtree.PackedFile(corpus, name)); s.exists(file) {
+			s.remove(file, why)
 		}
 	}
 }
@@ -457,8 +451,8 @@ do/fail
 	s.fails(s.normal("variants"),
 		"testdata/script/negative.txtar: gaps, line 3, names shout/go, and no go registry has a test named shout over the corpus script.",
 		"testdata/script/negative.txtar: gaps, line 4, names shout/go, and no go registry has a test named shout over the corpus script.",
-		"testdata/hypercase/go/~/script/negative/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
-		"testdata/hypercase/go/~/script/negative/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.")
+		"testdata/hypercase/go/_top/script/negative.hypercase/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
+		"testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.")
 	s.passes(s.update("variants"))
 	s.hasSections(negative, nil, "out/shout/", "variant/doubled/out/shout/")
 	s.done()
@@ -520,8 +514,8 @@ func TestVariantRootCheck(t *testing.T) {
 		"testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
 		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
-		"testdata/hypercase/go/~/script/twice/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
-		"testdata/hypercase/go/~/script/twice/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
+		"testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
+		"testdata/hypercase/go/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
 	s.done()
 }
 
@@ -589,7 +583,7 @@ func TestPerturbations(t *testing.T) {
 	for _, a := range []string{"twice", "errs", "garbled"} {
 		s.catInput("testdata/script/" + a + ".txtar")
 	}
-	s.cat("testdata/hypercase/go/~/registry.json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.passes(s.normal("perturbations"))
 	s.done()
 }
@@ -1274,7 +1268,7 @@ func TestPerturbationUnowned(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/go/copy")
 
 	s.edit(twice, "write upper's input by hand", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"))
-	s.fails(s.normal("tr-unowned"), unowned, "testdata/hypercase/go/~/script/twice/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.")
+	s.fails(s.normal("tr-unowned"), unowned, "testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.")
 	r = s.run("b", "tr-b", false)
 	s.fails(r, unowned)
 	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/go/copy")
@@ -1440,18 +1434,19 @@ func TestPerturbationFailures(t *testing.T) {
 		"script/panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
 		"script/same/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
 		"script/flat/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
-		"script/question/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/do/out/a?b: a Go module can't have a file of that name: it has the character '?'",
-		"script/temp/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/do/out/.hypercase-tmp-p: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes",
 		"script/nest/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
+		"script/newline/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      \"perturbation/poke/in/do/out/a\\nb.txt\": a packed file can't have a member of that name: it has a newline, which would end the member's header",
 		"script/probe-panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
 		"script/probe-none/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
 		"script/probe-lines/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be a declined section's reason: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
 	}
 	u := s.update("poke")
 	s.fails(u, want...)
-	// A file in a harness directory is a file of its own, so a line shaped
-	// like a section marker is a line like any other.
-	s.contains(u, "--- PASS: TestCorpus/script/marker/perturbation/poke/go/echo")
+	// A member of a packed file is bytes of the length its header gives, so
+	// a line shaped like a section marker is a line like any other, and its
+	// name is any name, one a Go module can't have as a file's and one that
+	// starts with the prefix of hypercase's temp files among them.
+	s.contains(u, "--- PASS: TestCorpus/script/marker/perturbation/poke/go/echo", "--- PASS: TestCorpus/script/question/perturbation/poke/go/echo", "--- PASS: TestCorpus/script/temp/perturbation/poke/go/echo")
 	s.fails(s.normal("poke"), append(want, "script/probe-no/perturbation/poke/go: poke declines the base: the base is too small")...)
 	for _, a := range []string{"error", "same", "probe-no"} {
 		s.catInput("testdata/script/" + a + ".txtar")
@@ -1460,7 +1455,7 @@ func TestPerturbationFailures(t *testing.T) {
 	// failure, in its update and in its normal run, and leaves the owner to
 	// report why.
 	var skipped []string
-	for _, a := range []string{"error", "panic", "same", "flat", "question", "temp", "nest", "probe-panic", "probe-none", "probe-lines"} {
+	for _, a := range []string{"error", "panic", "same", "flat", "nest", "newline", "probe-panic", "probe-none", "probe-lines"} {
 		skipped = append(skipped, fmt.Sprintf("script/%s/%s: the perturbation poke failed on the base, and the package that owns it reports why.", a, archive.PerturbationID("poke", lang.Go)))
 	}
 	for _, update := range []bool{true, false} {

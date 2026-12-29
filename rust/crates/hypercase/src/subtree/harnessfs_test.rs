@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use jenny::fs::{DirEntry, FileInfo, Fs, MapFs};
 
 use super::HarnessFs;
+use crate::internal::subtree;
 use crate::toolchain::LANG;
 
 /// A tree that counts each read of each name, by the read's kind and the
@@ -54,25 +55,32 @@ impl Fs for CountingFs {
     }
 }
 
-/// The tree of two harness directories, h and h2, each with one file for
-/// the archive prices.
+/// A packed file with the one member out/parse/outcome, whose bytes are
+/// `data`. Go: packedOutcome.
+fn packed_outcome(data: &str) -> Vec<u8> {
+    let m = [("out/parse/outcome".to_owned(), data.as_bytes().to_vec())].into();
+    subtree::pack(&m).unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// The tree of two harness directories, h and h2, each with the packed
+/// file of the archive prices.
 fn tree(h: &str, h2: &str) -> MapFs {
     [
-        ("h/sheet/prices/out/parse/outcome", h),
-        ("h2/sheet/prices/out/parse/outcome", h2),
+        ("h/sheet/prices.hypercase", h),
+        ("h2/sheet/prices.hypercase", h2),
     ]
     .into_iter()
-    .map(|(name, data)| (name.to_owned(), data.as_bytes().to_vec()))
+    .map(|(name, data)| (name.to_owned(), packed_outcome(data)))
     .collect()
 }
 
 /// What a run's reads of harness directories rest on: a [`HarnessFs`]
-/// reads each archive's files in the run's own harness directory once, and
-/// an archive's directory that isn't there once too, gives each reader its
-/// own list of the files it read, and reads again what forget forgot. It
-/// reads each archive's files in another package's harness directory, here
-/// h2, whose name starts with the same letters, each time, so a read sees
-/// what that package's update wrote since. Go: TestHarnessFS.
+/// reads each archive's packed file in the run's own harness directory
+/// once, and a packed file that isn't there once too, gives each reader its
+/// own list of the members it read, and reads again what forget forgot. It
+/// reads each archive's packed file in another package's harness directory,
+/// here h2, whose name starts with the same letters, each time, so a read
+/// sees what that package's update wrote since. Go: TestHarnessFS.
 #[test]
 fn test_harness_fs() {
     let counting = CountingFs::default();
@@ -86,7 +94,7 @@ fn test_harness_fs() {
         assert_eq!(
             names,
             ["out/parse/rust/outcome"],
-            "reading {dir} gave other files than the one file out/parse/rust/outcome"
+            "reading {dir} gave other members than the one member out/parse/rust/outcome"
         );
         String::from_utf8(f.sections[0].data.clone()).unwrap()
     };
@@ -106,7 +114,7 @@ fn test_harness_fs() {
             let want = if format!("{name}/").contains(" h2/") {
                 3
             } else if name == "lstat h" || name == "lstat h/sheet" {
-                // Above both archives' directories, so read once for each.
+                // Above both archives' packed files, so read once for each.
                 2
             } else {
                 1
@@ -120,14 +128,14 @@ fn test_harness_fs() {
         "after three reads of each archive, the tree had {wrong:?}"
     );
     assert_eq!(
-        counting.count_of("lstat h/sheet/gone"),
+        counting.count_of("lstat h/sheet/gone.hypercase"),
         1,
-        "the archive with no directory had other than one lstat"
+        "the archive with no packed file had other than one lstat"
     );
     assert_eq!(
-        counting.count_of("readfile h2/sheet/prices/out/parse/outcome"),
+        counting.count_of("readfile h2/sheet/prices.hypercase"),
         3,
-        "the file of h2 had other than three reads"
+        "the packed file of h2 had other than three reads"
     );
 
     let mut f = h
@@ -137,7 +145,7 @@ fn test_harness_fs() {
     assert_eq!(
         outcome("h"),
         "ok\n",
-        "after a reader changed the list of files a read gave it, the next read gave other bytes"
+        "after a reader changed the list of members a read gave it, the next read gave other bytes"
     );
 
     *counting.fsys.lock().unwrap() = tree("new\n", "new\n");
@@ -149,19 +157,19 @@ fn test_harness_fs() {
     assert_eq!(
         outcome("h2"),
         "new\n",
-        "before forget, a read of h2 gave other bytes than the file's bytes now"
+        "before forget, a read of h2 gave other bytes than the member's bytes now"
     );
     h.forget();
     assert_eq!(
         outcome("h"),
         "new\n",
-        "after forget, a read of h gave other bytes than the file's bytes now"
+        "after forget, a read of h gave other bytes than the member's bytes now"
     );
 }
 
-/// prefetch reads the files of each archive it is given, there or not, in
-/// the run's own harness directory, so that the reads of them that follow
-/// read nothing more. Go: TestHarnessFSPrefetch.
+/// prefetch reads the packed file of each archive it is given, there or
+/// not, in the run's own harness directory, so that the reads of them that
+/// follow read nothing more. Go: TestHarnessFSPrefetch.
 #[test]
 fn test_harness_fs_prefetch() {
     let counting = CountingFs::default();
@@ -170,8 +178,8 @@ fn test_harness_fs_prefetch() {
         .iter()
         .map(|name| {
             (
-                format!("h/sheet/{name}/out/parse/outcome"),
-                format!("{name}\n").into_bytes(),
+                format!("h/sheet/{name}.hypercase"),
+                packed_outcome(&format!("{name}\n")),
             )
         })
         .collect();
@@ -179,9 +187,9 @@ fn test_harness_fs_prefetch() {
     h.prefetch("sheet", &names);
     for name in &names[1..] {
         assert_eq!(
-            counting.count_of(&format!("readfile h/sheet/{name}/out/parse/outcome")),
+            counting.count_of(&format!("readfile h/sheet/{name}.hypercase")),
             1,
-            "prefetch read the file of {name} other than once"
+            "prefetch read the packed file of {name} other than once"
         );
     }
     let before = counting.counts.lock().unwrap().clone();
@@ -193,7 +201,7 @@ fn test_harness_fs_prefetch() {
         assert_eq!(
             f.sections.len(),
             want,
-            "reading {name} after prefetch gave other than {want} files"
+            "reading {name} after prefetch gave other than {want} members"
         );
     }
     let after = counting.counts.lock().unwrap().clone();

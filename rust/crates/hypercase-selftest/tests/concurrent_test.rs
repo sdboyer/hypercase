@@ -61,13 +61,13 @@ fn test_concurrent_inputs_meet() {
         s.same("testdata/script/b.txtar", &b);
         s.cat_input("testdata/script/b.txtar");
         let dir = rust_harness(".");
-        s.bytes_are(&format!("{dir}script/b/out/echo/stderr.txt"), "written by b\n");
-        for p in s.files_under(&format!("{dir}script/b")) {
+        s.bytes_are(&format!("{dir}script/b.hypercase/out/echo/stderr.txt"), "written by b\n");
+        for p in s.files_under(&format!("{dir}script/b.hypercase")) {
             if String::from_utf8_lossy(&s.read(&p)).contains("written by a") {
                 s.error(format!("the update wrote what a's case did to b's file {p}"));
             }
         }
-        s.none_match("/script/a/", "the update writes nothing of a's case, which fails");
+        s.none_match("/script/a.hypercase/", "the update writes nothing of a's case, which fails");
         let r = s.normal("concurrent-meet", &["--test-threads=2"]);
         s.fails(&r, &["a fails on purpose"]);
         own(&mut s, &r);
@@ -114,7 +114,7 @@ fn test_concurrent_inputs_as_one_at_a_time() {
         };
         let r = on.normal("concurrent", &[]);
         let gone = format!(
-            "{}script/calm/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.",
+            "{}script/calm.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.",
             rust_harness(".")
         );
         on.fails(
@@ -344,15 +344,15 @@ fn test_view_panic_fails_its_archive() {
     for name in ["a", "c", "d"] {
         let (p, files) = (
             format!("testdata/script/{name}.txtar"),
-            format!("{dir}script/{name}/"),
+            format!("{dir}script/{name}.hypercase"),
         );
-        let wrote = |f: &String| f == &p || f.starts_with(&files);
+        let wrote = |f: &String| f == &p || f == &files;
         if on_files.iter().filter(|(f, _)| wrote(f)).ne(before.iter().filter(|(f, _)| wrote(f))) {
             on.error(format!("the update wrote {p}'s files, whose archive stopped"));
         }
     }
     for name in ["b", "twice"] {
-        let p = format!("{dir}script/{name}/out/echo/values.txt");
+        let p = format!("{dir}script/{name}.hypercase/out/echo/values.txt");
         if !on.exists(&p) {
             on.error(format!("the update didn't write echo's case of {name}: {p}"));
         }
@@ -508,8 +508,8 @@ fn test_stale_variant_view_panic_fails_its_case() {
     );
     on.result(&r, "script/e/perturbation/panicky/rust/echo", Status::Skip);
     same_files(&mut on, &off);
-    let files = format!("{}script/e/", rust_harness("."));
-    let wrote = |f: &String| f == e || f.starts_with(&files);
+    let files = format!("{}script/e.hypercase", rust_harness("."));
+    let wrote = |f: &String| f == e || f == &files;
     if on.snapshot().iter().filter(|(f, _)| wrote(f)).ne(before.iter().filter(|(f, _)| wrote(f))) {
         on.error(format!("the update wrote {e}'s files, whose archive stopped"));
     }

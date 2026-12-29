@@ -46,52 +46,52 @@ const DELETE_IT: &str = "\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to
 /// product and a corpus check's findings, in their paths' order. Go:
 /// staleFiles.
 const STALE_FILES: &[(&str, &str)] = &[
+    (
+        "testdata/hypercase/rust/_top/export/prices.hypercase/via/gone/quote/A1",
+        "3\n",
+    ),
     ("testdata/hypercase/rust/b/checks/old.txt", "export/prices old\n"),
     (
-        "testdata/hypercase/rust/b/export/prices/out/nutrition/outcome",
+        "testdata/hypercase/rust/b/export/prices.hypercase/out/nutrition/outcome",
         "passed\n",
     ),
     (
-        "testdata/hypercase/rust/b/export/prices/perturbation/gone/in/import/out/quote/A1",
+        "testdata/hypercase/rust/b/export/prices.hypercase/perturbation/gone/in/import/out/quote/A1",
         "3\n",
     ),
     (
-        "testdata/hypercase/rust/b/export/prices/variant/doubled/out/nutrition/outcome",
+        "testdata/hypercase/rust/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome",
         "passed\n",
-    ),
-    (
-        "testdata/hypercase/rust/~/export/prices/via/gone/quote/A1",
-        "3\n",
     ),
 ];
 
 /// Files [`stale`] leaves that no update deletes, in their paths' order,
 /// and what the normal run of the package whose harness directory has each
-/// says of it: an output list no longer produces, and three files the
-/// layout of a harness directory has no place for, one of them a
-/// .DS_Store, which a file manager leaves in a directory it shows. A
-/// harness directory skips no name that starts with a dot, since a case's
-/// output may have one. Go: leftFiles.
+/// says of it: an output list no longer produces, a member a packed file
+/// has no place for, and two files the layout of a harness directory has
+/// no place for, one of them a .DS_Store, which a file manager leaves in a
+/// directory it shows. A harness directory skips no name that starts with
+/// a dot. Go: leftFiles.
 const LEFT_FILES: &[(&str, &str, &str)] = &[
     (
-        "testdata/hypercase/rust/b/export/prices/notes.txt",
-        "Notes on prices.\n",
-        "testdata/hypercase/rust/b/export/prices/notes.txt is a file a harness directory has no place for",
+        "testdata/hypercase/rust/_top/export/.DS_Store",
+        "Bud1\n",
+        "testdata/hypercase/rust/_top/export/.DS_Store is a file a harness directory has no place for",
     ),
     (
-        "testdata/hypercase/rust/b/export/prices/out/list/old.txt",
+        "testdata/hypercase/rust/_top/notes.txt",
+        "Notes.\n",
+        "testdata/hypercase/rust/_top/notes.txt is a file a harness directory has no place for",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/notes.txt",
+        "Notes on prices.\n",
+        "testdata/hypercase/rust/b/export/prices.hypercase/notes.txt is a member a packed file has no place for",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/out/list/old.txt",
         "stale\n",
         "out/list/old.txt is an output the run no longer produces",
-    ),
-    (
-        "testdata/hypercase/rust/~/export/prices/.DS_Store",
-        "Bud1\n",
-        "testdata/hypercase/rust/~/export/prices/.DS_Store is a file a harness directory has no place for",
-    ),
-    (
-        "testdata/hypercase/rust/~/notes.txt",
-        "Notes.\n",
-        "testdata/hypercase/rust/~/notes.txt is a file a harness directory has no place for",
     ),
 ];
 
@@ -261,7 +261,7 @@ fn test_stale_via_known_gap() {
             |a| mark_parse(a, false),
         );
         s.settle(&STRIP_MODULE);
-        let dir = format!("{}export/prices/", rust_harness("."));
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
         s.write(
             &format!("{dir}via/nobody/quote/A1"),
             b"3\n",
@@ -335,7 +335,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         "a copy of b's registry, recording parse as a file converter",
     );
     s.write(
-        &format!("{}export/prices/via/parse/quote/A1", rust_harness(".")),
+        &format!("{}export/prices.hypercase/via/parse/quote/A1", rust_harness(".")),
         b"3\n",
         "a product parse doesn't make, in parse's case, which a gap marks",
     );
@@ -499,7 +499,7 @@ fn test_strip_untested_registry() {
     run("TestStripUntestedRegistry", || {
         let c = rust_registry("c");
         let mut s = via_disputed("TestStripUntestedRegistry", &c, true);
-        let dir = format!("{}export/prices/", rust_harness("."));
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
         s.write(
             &format!("{dir}variant/doubled/via/parse/quote/A1"),
             b"6\n",
@@ -557,7 +557,7 @@ fn test_stale_refused_names() {
     run("TestStaleRefusedNames", || {
         let mut s = sandbox("TestStaleRefusedNames", "strip");
         s.settle(&STRIP_MODULE);
-        let dir = format!("{}export/prices/", rust_harness("."));
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
         let files = [
             "via/Old/quote/A1",
             "via/perturbation/quote/A1",
@@ -609,46 +609,6 @@ fn test_stale_refused_names() {
     });
 }
 
-/// A file of the root package's harness directory, in import's product,
-/// whose name a checkout can't keep, which no update writes, fails the root
-/// package's runs, normal and update, on a problem that names it and says
-/// to delete it. No run reads it: not the root package's, and not b's,
-/// which reads import's product from the root package's harness directory.
-/// hypercase strip removes it. Go: TestUnportableHarnessFile.
-#[test]
-fn test_unportable_harness_file() {
-    run("TestUnportableHarnessFile", || {
-        let mut s = sandbox("TestUnportableHarnessFile", "strip");
-        s.settle(&STRIP_MODULE);
-        let p = format!("{}export/prices/via/import/quote/con.txt", rust_harness("."));
-        s.write(
-            &p,
-            b"3\n",
-            "a file in import's product whose name Windows reserves",
-        );
-        let says = format!("{p} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: a Go module can't have a file of that name: Windows reserves the name con.\nDelete it, or run hypercase strip, which removes it.");
-        let r = s.normal("strip-a", &[]);
-        s.fails(&r, &[&says]);
-        s.lacks(&r, &["con.txt is a file of import's committed product"]);
-        let r = s.run("b", "strip-b", false, &[]);
-        s.passes(&r);
-        let r = s.update("strip-a", &[]);
-        s.fails(&r, &[&says]);
-        if !s.exists(&p) {
-            s.error(format!("the update removed {p}"));
-        }
-        let r = s.strip(&[]);
-        s.passes(&r);
-        if s.exists(&p) {
-            s.error(format!("hypercase strip left {p}"));
-        }
-        for r in s.settle(&STRIP_MODULE) {
-            s.passes(&r);
-        }
-        s.done();
-    });
-}
-
 /// An archive whose name breaks the naming rule, Bad.txtar, fails the run
 /// before any case runs, and hypercase strip refuses it in the same words,
 /// and removes nothing. Renamed, it is an archive, whose cases the update
@@ -694,7 +654,7 @@ fn test_strip_refused_archive() {
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        let outcome = format!("{}export/copy/out/parse/outcome", rust_harness("."));
+        let outcome = format!("{}export/copy.hypercase/out/parse/outcome", rust_harness("."));
         if !s.exists(&outcome) {
             s.error(format!(
                 "the update wrote no outcome of parse's case of {renamed}"
@@ -893,9 +853,12 @@ fn put(s: &mut Sandbox, rel: &str, f: &File) {
     }
 }
 
+/// The root package's packed file of prices, in its harness directory.
+const OWN_FILE: &str = "testdata/hypercase/rust/_top/export/prices.hypercase";
+
 /// parse's outcome in the root package's harness directory, which its
 /// update writes.
-const OUTCOME: &str = "testdata/hypercase/rust/~/export/prices/out/parse/outcome";
+const OUTCOME: &str = "testdata/hypercase/rust/_top/export/prices.hypercase/out/parse/outcome";
 
 /// An update writes nothing when its walk finds a symbolic link under the
 /// corpus root's testdata/, or in its package's harness directory, or in
@@ -914,8 +877,10 @@ fn test_update_links() {
     run("TestUpdateLinks", || {
         let mut s = sandbox("TestUpdateLinks", "strip");
         s.settle(&STRIP_MODULE);
-        let reg = "testdata/hypercase/rust/~/registry.json";
-        let values = "testdata/hypercase/rust/b/export/prices/out/evaluate/values.txt";
+        let reg = "testdata/hypercase/rust/_top/registry.json";
+        // ./b's packed file of prices.
+        let b_file = "testdata/hypercase/rust/b/export/prices.hypercase";
+        let values = &format!("{b_file}/out/evaluate/values.txt");
         let (settled_reg, settled_outcome, settled_values) =
             (s.read(reg), s.read(OUTCOME), s.read(values));
         let outcome_stale = File {
@@ -957,10 +922,10 @@ fn test_update_links() {
             ("testdata/export", "../shared/missing", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/export")),
             ("testdata", "", a, &outcome_ok, &values_ok, &reg_stale, td.clone()),
             ("testdata/hypercase", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/hypercase")),
-            ("testdata/hypercase/rust/~", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/hypercase/rust/~")),
-            (OUTCOME, "", a, &outcome_ok, &values_ok, &reg_stale, one(OUTCOME)),
+            ("testdata/hypercase/rust/_top", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/hypercase/rust/_top")),
+            (OWN_FILE, "", a, &outcome_ok, &values_ok, &reg_stale, one(OWN_FILE)),
             ("testdata/export", "", b, &outcome_ok, &values_stale, &reg_ok, one("testdata/export")),
-            (values, "", b, &outcome_ok, &values_stale, &reg_ok, one(values)),
+            (b_file, "", b, &outcome_ok, &values_stale, &reg_ok, one(b_file)),
         ] {
             put(&mut s, OUTCOME, outcome);
             put(&mut s, values, vals);
@@ -987,15 +952,15 @@ fn test_update_links() {
         put(&mut s, values, &values_ok);
         put(&mut s, reg, &reg_ok);
         let before = s.snapshot();
-        if !s.link(values, "") {
+        if !s.link(b_file, "") {
             return;
         }
         let r = s.update("strip-a", &[]);
         s.fails(
             &r,
-            &[&format!("reading the files of {PRICES}: {values} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")],
+            &[&format!("reading the files of {PRICES}: {b_file} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")],
         );
-        s.unlink(values);
+        s.unlink(b_file);
         s.unchanged(&before);
         put(&mut s, OUTCOME, &outcome_stale);
         put(&mut s, reg, &reg_stale);
@@ -1032,7 +997,7 @@ fn test_update_link_other_root() {
             ..registry::Registry::default()
         };
         s.write(
-            "testdata/export/testdata/hypercase/rust/~/registry.json",
+            "testdata/export/testdata/hypercase/rust/_top/registry.json",
             &other.marshal(),
             "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy",
         );
@@ -1124,7 +1089,7 @@ fn test_update_link_inner_root() {
 
 /// ./b's normal run runs no root-package check, which reports any symbolic
 /// link under testdata/. So its reads of its harness directory refuse one:
-/// a link in place of prices's directory there, of its corpus's directory,
+/// a link in place of prices's packed file there, of its corpus's directory,
 /// or of the harness directory itself fails the run, naming the link,
 /// though what it links to is a copy of what it replaces. With the link
 /// replaced, the run passes.
@@ -1134,7 +1099,7 @@ fn test_read_linked_harness_dirs() {
         let mut s = sandbox("TestReadLinkedHarnessDirs", "strip");
         s.settle(&STRIP_MODULE);
         for rel in [
-            "testdata/hypercase/rust/b/export/prices",
+            "testdata/hypercase/rust/b/export/prices.hypercase",
             "testdata/hypercase/rust/b/export",
             "testdata/hypercase/rust/b",
         ] {

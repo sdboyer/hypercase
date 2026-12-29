@@ -37,27 +37,27 @@ PASS
 $ cat testdata/script/six.txtar
 -- in/calc/out/values.txt --
 6
-$ cat testdata/hypercase/go/~/script/six/out/calc/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/inputs
 values.txt
   in/calc/out/values.txt
-$ cat testdata/hypercase/go/~/script/six/out/calc/outcome
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/outcome
 passed
-$ cat testdata/hypercase/go/~/script/six/out/calc/values.txt
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/values.txt
 6
-$ cat testdata/hypercase/go/~/script/six/out/evaluate/inputs
-$ cat testdata/hypercase/go/~/script/six/out/evaluate/outcome
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/~/script/six/out/format/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/inputs
 trail.txt
-$ cat testdata/hypercase/go/~/script/six/out/format/outcome
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/outcome
 passed
-$ cat testdata/hypercase/go/~/script/six/out/format/trail.txt
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/trail.txt
 parse
-$ cat testdata/hypercase/go/~/script/six/out/parse/inputs
-$ cat testdata/hypercase/go/~/script/six/out/parse/outcome
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/outcome
 passed
-$ cat testdata/hypercase/go/~/script/six/out/resolve/inputs
-$ cat testdata/hypercase/go/~/script/six/out/resolve/outcome
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/outcome
 passed
 $ go test  # ladder
     testdata/script/six.txtar: the archive has no description: its comment, the text before the first section, is empty

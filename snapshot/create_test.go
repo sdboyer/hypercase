@@ -247,14 +247,14 @@ func TestCreateStaleRegistry(t *testing.T) {
 	refused := "Create writes nothing until each is fixed. Each path is from the module root, " + mod + ".\n" +
 		"Delete each registry whose test file patterns match no file, or restore its package's tests."
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/~/registry.json"+staleWhy+".\n"+refused)
+	is(t, err, "testdata/hypercase/go/_top/registry.json"+staleWhy+".\n"+refused)
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 	old := writeRegistryOf(t, filepath.Join(mod, "old"), "corp", registry.Registry{}, false)
 	writeRegistry(t, filepath.Join(mod, "pkg"), "corp")
 	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/old/registry.json"+staleWhy+".\ntestdata/hypercase/go/~/registry.json"+staleWhy+".\n"+refused)
+	is(t, err, "testdata/hypercase/go/_top/registry.json"+staleWhy+".\ntestdata/hypercase/go/old/registry.json"+staleWhy+".\n"+refused)
 	writeFile(t, filepath.Join(mod, testFile), []byte("package corpus\n"))
 	if err := os.RemoveAll(filepath.Dir(old)); err != nil {
 		t.Fatal(err)
@@ -435,14 +435,14 @@ func TestCreateRegistryReadFails(t *testing.T) {
 		t.Skip("root reads a file of mode 0")
 	}
 	corp := newCorpus(t)
-	reg := filepath.Join(corp.Module(), "testdata", "hypercase", "go", "~", "registry.json")
+	reg := filepath.Join(corp.Module(), "testdata", "hypercase", "go", "_top", "registry.json")
 	if err := os.Chmod(reg, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(reg, 0o644) })
 	before := dirs(t, corp.Module())
 	_, err := Create(corp, project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, `reading the registries of the corpus root "corp": reading testdata/hypercase/go/~/registry.json: permission denied.`+"\nFix what stopped it, and create the input again.")
+	is(t, err, `reading the registries of the corpus root "corp": reading testdata/hypercase/go/_top/registry.json: permission denied.`+"\nFix what stopped it, and create the input again.")
 	if got := dirs(t, corp.Module()); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}

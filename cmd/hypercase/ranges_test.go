@@ -51,7 +51,7 @@ func TestRangesRank(t *testing.T) {
 	// A product of calc, which no registry declares a file converter, in
 	// the harness directory, where no update writes it.
 	const product = "-- via/calc/go/sheet/A1 --\n4\n"
-	const leftOut = "testdata/hypercase/go/~/sheet/x/via/calc/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it."
+	const leftOut = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it."
 	productMap := func(stdout, via string) string {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}

@@ -1,6 +1,0 @@
-outside an update:
-  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
-  Move it out of the corpus's directory, or delete it.
-during an update:
-  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
-  Move it out of the corpus's directory, or delete it.

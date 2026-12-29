@@ -6,7 +6,7 @@ use std::io::Write;
 
 use hypercase::archive::{
     self, Archive, InputKind, OUT, VIA, parse_member, parse_perturbation_id, parse_test_id,
-    valid_corpus_dir, valid_name,
+    valid_corpus_dir,
 };
 use hypercase::internal::registry::{self, Reg};
 use hypercase::internal::strip::{self, Selection};
@@ -349,11 +349,15 @@ pub(crate) fn strip_root(
     }
 
     // What to remove, as slash paths from the top: with no flag, every
-    // file of a harness directory that is no archive's, and of each
-    // archive's directory, the files no case a gap marks keeps.
+    // file of a harness directory that is no archive's packed file, and of
+    // each archive's packed file, the members no case a gap marks keeps,
+    // each by its packed file's path, a slash and its name, which members
+    // says is a member.
     let mut remove: Vec<String> = Vec::new();
+    // By path: each of remove that is a member.
+    let mut members: BTreeMap<String, Member> = BTreeMap::new();
     // By corpus and archive: the registries whose harness directories have
-    // its directory.
+    // its packed file.
     let mut archives: BTreeMap<(String, String), Vec<&Reg>> = BTreeMap::new();
     for g in &d.regs {
         let hd = registry::dir_of(&g.lang, &g.dir);
@@ -406,9 +410,11 @@ pub(crate) fn strip_root(
             };
             for a in &archs {
                 let ap = format!("{p}/{}", a.name());
-                if a.is_dir() && valid_name(a.name()) {
+                if let Some(an) = subtree::archive_of(a.name())
+                    && a.type_bits().is_regular()
+                {
                     archives
-                        .entry((name.to_owned(), a.name().to_owned()))
+                        .entry((name.to_owned(), an.to_owned()))
                         .or_default()
                         .push(g);
                     continue;
@@ -473,14 +479,14 @@ pub(crate) fn strip_root(
             }
         };
         let mut files: Vec<strip::File> = Vec::new();
-        // The files the layout has no place for, and temp files.
+        // The members the layout has no place for.
         let mut others: Vec<String> = Vec::new();
         for g in regs {
             if owner.is_some_and(|o| g.lang != o.lang || g.dir != o.dir) {
                 continue;
             }
             let hd = registry::dir_of(&g.lang, &g.dir);
-            let ad = format!("{hd}/{}", subtree::archive_dir(corpus, name));
+            let pf = format!("{hd}/{}", subtree::packed_file(corpus, name));
             let f = match subtree::read(&osfs::dir_fs(&top), &hd, &g.lang, corpus, name) {
                 Ok(f) => f,
                 Err(err) => {
@@ -489,7 +495,7 @@ pub(crate) fn strip_root(
                         stderr,
                         format!(
                             "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
-                            rel(&on_top(&ad))
+                            rel(&on_top(&pf))
                         ),
                     );
                 }
@@ -501,15 +507,31 @@ pub(crate) fn strip_root(
                 if !sel.selects(&m) {
                     continue;
                 }
+                let p = format!("{pf}/{}", m.harness_path());
+                members.insert(
+                    p.clone(),
+                    Member {
+                        file: pf.clone(),
+                        name: m.harness_path(),
+                    },
+                );
                 files.push(strip::File {
-                    path: format!("{ad}/{}", m.harness_path()),
+                    path: p,
                     member: m,
                     read: false,
                 });
             }
             if every {
-                for p in f.unknown.iter().chain(&f.temps) {
-                    others.push(format!("{ad}/{p}"));
+                for u in &f.unknown {
+                    let p = format!("{pf}/{u}");
+                    members.insert(
+                        p.clone(),
+                        Member {
+                            file: pf.clone(),
+                            name: u.clone(),
+                        },
+                    );
+                    others.push(p);
                 }
             }
         }
@@ -562,7 +584,7 @@ pub(crate) fn strip_root(
             if g.test.is_zero() {
                 // A perturbation's variant a gap marks: the command that
                 // strips it strips every file under it, in every archive's
-                // directory, the variants a gap marks among them.
+                // packed file, the variants a gap marks among them.
                 let gap_sel = Selection {
                     perturbation: g.input.clone(),
                     gaps: true,
@@ -636,8 +658,9 @@ pub(crate) fn strip_root(
 
     // The removal, and each directory it empties, below each harness
     // directory: with no flag, each directory below one that is empty once
-    // the removal is done. It goes under the lock, exclusive, to the last
-    // registry strip removes.
+    // the removal is done. A member goes as its packed file is rewritten
+    // without it, and a packed file left with no member goes with it. It
+    // goes under the lock, exclusive, to the last registry strip removes.
     let exclusive = match rootlock::exclusive(&lock) {
         Ok(l) => l,
         Err(err) => {
@@ -650,7 +673,7 @@ pub(crate) fn strip_root(
             );
         }
     };
-    // By harness directory: how many files went.
+    // By harness directory: how many files and members went.
     let mut removed: BTreeMap<String, usize> = BTreeMap::new();
     // By harness directory: the directories below it to remove where empty.
     let mut emptied: BTreeMap<String, BTreeSet<String>> = d
@@ -658,7 +681,13 @@ pub(crate) fn strip_root(
         .iter()
         .map(|g| (registry::dir_of(&g.lang, &g.dir), BTreeSet::new()))
         .collect();
+    // By packed file: the names of the members to remove.
+    let mut gone: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for p in &remove {
+        if let Some(m) = members.get(p) {
+            gone.entry(m.file.clone()).or_default().push(m.name.clone());
+            continue;
+        }
         let (hd, rest) = harness_of(&d.regs, p);
         if let Err(err) = osfs::remove(&on_top(p)) {
             add(
@@ -678,6 +707,27 @@ pub(crate) fn strip_root(
             below.insert(dir.clone());
             dir = jenny::fs::dir(&dir);
         }
+    }
+    for (pf, names) in &gone {
+        let (hd, rest) = harness_of(&d.regs, pf);
+        let rewritten = subtree::rewrite(&on_top(pf), |m| {
+            for n in names {
+                m.remove(n);
+            }
+        });
+        if let Err(err) = rewritten {
+            add(
+                &mut lines,
+                &on_top(pf),
+                format!(
+                    "left its members in place: rewriting it without those to remove failed: {err}. Fix what failed, then run {again} again."
+                ),
+                true,
+            );
+            continue;
+        }
+        *removed.entry(hd.clone()).or_default() += names.len();
+        emptied.entry(hd).or_default().insert(jenny::fs::dir(&rest));
     }
     for g in &d.regs {
         let hd = registry::dir_of(&g.lang, &g.dir);
@@ -715,6 +765,8 @@ pub(crate) fn strip_root(
                 true,
             );
         }
+        // A member of a packed file is a file of a case, and goes in the
+        // count as a file does.
         match removed.get(&hd).copied().unwrap_or(0) {
             0 => {}
             1 => lines.push(Stripped {
@@ -829,6 +881,13 @@ pub(crate) fn strip_root(
         );
     }
     code
+}
+
+/// A member of a packed file that strip removes: the packed file's slash
+/// path from the top, and the member's name. Go: member.
+struct Member {
+    file: String,
+    name: String,
 }
 
 /// The archive at `path`, or why strip can't read which of its cases a gap
@@ -992,7 +1051,7 @@ pub(crate) fn flags(sel: &Selection) -> String {
     given.join(" ")
 }
 
-/// Which files a limited selection selects, below an archive's directory in
+/// Which members a limited selection selects in an archive's packed file in
 /// a harness directory. Go: what.
 pub(crate) fn what(sel: &Selection) -> String {
     let input = &sel.perturbation;

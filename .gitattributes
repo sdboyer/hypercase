@@ -1,4 +1,5 @@
 * text=auto eol=lf
 *.txtar -text
-testdata/hypercase/** -text linguist-generated
+*.hypercase -text
+testdata/hypercase/** -text -merge linguist-generated
 testdata/fixtures/*/testdata/hypercase/** -text

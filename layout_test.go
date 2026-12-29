@@ -81,6 +81,27 @@ func TestRunPackageOwnModule(t *testing.T) {
 	s.namesRoot("testdata/hypercase/go/testdata~p/registry.json", "testdata/p")
 }
 
+// TestRunTopNamedPackage: a run refuses a package at the top-level
+// directory _top, here a module of its own, since _top is the name of the
+// harness directory of the package at the top. An update writes nothing,
+// and a normal run fails the same way. A package below _top runs, and its
+// harness directory is named _top~p.
+func TestRunTopNamedPackage(t *testing.T) {
+	s := newSandbox(t, "basic")
+	for _, dir := range []string{"_top", "_top/p"} {
+		s.write(dir+"/corpus_test.go", []byte(packageTestFile), "a package with tests, in a module of its own")
+		s.write(dir+"/go.mod", []byte("module example.com/top\n\ngo 1.27\n"), "the package's directory, a module of its own")
+		s.write(dir+"/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive of the package's module")
+	}
+	const refusal = "the package's path from the top of its repository is \"_top\", the name of the harness directory of the package at the repository's top, so no registry is named for it. The run writes nothing.\nRename the package's directory."
+	before := s.snapshot()
+	s.fails(s.run("_top", "echo", true), refusal)
+	s.unchanged(before)
+	s.fails(s.run("_top", "echo", false), refusal)
+	s.passes(s.run("_top/p", "echo", true))
+	s.namesRoot("testdata/hypercase/go/_top~p/registry.json", "_top/p")
+}
+
 // TestRunNestedCorpusRoot: a package may pass hypercase.Root a corpus
 // root inside a module nested in its own. Its registry is at the top of
 // the repository, as every registry is, named by the package's path from
@@ -92,7 +113,7 @@ func TestRunNestedCorpusRoot(t *testing.T) {
 	s.write("sub/go.mod", []byte("module example.com/sub\n\ngo 1.27\n"), "a module nested in the fixture's")
 	s.write("sub/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "an archive under the corpus root sub")
 	s.passes(s.update("layout-nested"))
-	s.namesRoot("testdata/hypercase/go/~/registry.json", "sub")
+	s.namesRoot("testdata/hypercase/go/_top/registry.json", "sub")
 	s.passes(s.normal("layout-nested"))
 }
 
@@ -131,7 +152,7 @@ func TestRunOtherRepository(t *testing.T) {
 	before := s.snapshot()
 	s.fails(s.update("layout-nested"), refusal)
 	s.unchanged(before)
-	s.write("testdata/hypercase/go/~/registry.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
+	s.write("testdata/hypercase/go/_top/registry.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
 	s.fails(s.normal("layout-nested"), refusal)
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.update("layout-nested"))
@@ -392,8 +413,8 @@ func TestRunNoCorpusRoot(t *testing.T) {
 	s.unchanged(before)
 	s.fails(s.normal("layout-gone"), gone)
 	s.write("gone/testdata/script/twice.txtar", s.read("testdata/script/twice.txtar"), "the corpus root gone, new, with an archive")
-	s.fails(s.normal("layout-gone"), "testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):", `-   "corpusRoot": ".",`, `+   "corpusRoot": "gone",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it")
+	s.fails(s.normal("layout-gone"), "testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):", `-   "corpusRoot": ".",`, `+   "corpusRoot": "gone",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it")
 	s.passes(s.update("layout-gone"))
-	s.namesRoot("testdata/hypercase/go/~/registry.json", "gone")
+	s.namesRoot("testdata/hypercase/go/_top/registry.json", "gone")
 	s.passes(s.normal("layout-gone"))
 }

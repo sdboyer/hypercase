@@ -1,0 +1,26 @@
+== out/calc/error.txt 41 ==
+A1: B1 doesn't exist
+  sheet/A1:1: =B1+1
+
+== out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/calc/outcome 33 ==
+passed
+codes S202
+reads dangling
+
+== perturbation/renamed/out/calc/error.txt 41 ==
+A2: B2 doesn't exist
+  sheet/A2:1: =B2+1
+
+== perturbation/renamed/out/calc/inputs 49 ==
+error.txt
+  perturbation/renamed/in/sheet/A2:1-1
+
+== perturbation/renamed/out/calc/outcome 33 ==
+passed
+codes S202
+reads dangling
+

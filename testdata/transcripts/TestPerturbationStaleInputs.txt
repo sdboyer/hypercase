@@ -44,7 +44,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/fatal  # add a fatal instruction to upper's input by hand
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/fatal  # add a fatal instruction to upper's input by hand
 $ go test ./b  # tr-b
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -79,7 +79,7 @@ $ go test ./b  # tr-b
                 --- FAIL: TestCorpus/script/twice/perturbation/upper/go/copy
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/fatal  # restore the settled archive
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/fatal  # restore the settled archive
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-probe
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -102,7 +102,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-probe
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/probe  # add an empty probe instruction to upper's input by hand
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/probe  # add an empty probe instruction to upper's input by hand
 $ go test ./b  # tr-b-probe
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -138,11 +138,11 @@ $ go test ./b  # tr-b-probe
                 --- FAIL: TestCorpus/script/twice/perturbation/upper/go/copy
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/probe  # restore the settled archive
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/probe  # restore the settled archive
 $ edit testdata/script/twice.txtar  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
-$ rm testdata/hypercase/go/b/script/twice/perturbation/upper/out/copy/inputs  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
-$ rm testdata/hypercase/go/b/script/twice/perturbation/upper/out/copy/outcome  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
-$ rm testdata/hypercase/go/b/script/twice/perturbation/upper/out/copy/values.txt  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
+$ rm testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/out/copy/inputs  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
+$ rm testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/out/copy/outcome  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
+$ rm testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/out/copy/values.txt  # mark upper's case of copy, whose test fails on what upper makes, and delete its files
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -165,7 +165,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand
 $ go test ./b  # tr-b
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -204,9 +204,9 @@ $ go test ./b  # tr-b
 FAIL
 [exit 1]
 $ edit testdata/script/twice.txtar  # restore the settled archive
-$ rm testdata/hypercase/go/b/script/twice/perturbation/upper/out/copy/failure  # restore the settled archive
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # restore the settled archive
-$ edit testdata/hypercase/go/b/script/twice/perturbation/upper/out/copy/outcome  # restore the settled archive
+$ rm testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/out/copy/failure  # restore the settled archive
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # restore the settled archive
+$ edit testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/out/copy/outcome  # restore the settled archive
 $ edit testdata/script/twice.txtar  # mark upper's case of keep, whose test fails on what upper makes
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-keep
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -237,7 +237,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-keep
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/keep
 PASS
 $ edit testdata/script/twice.txtar  # mark upper's case of copy too, and add a probe instruction to upper's input by hand
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/probe  # mark upper's case of copy too, and add a probe instruction to upper's input by hand
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/probe  # mark upper's case of copy too, and add a probe instruction to upper's input by hand
 $ go test ./b  # tr-b-keep
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

@@ -28,10 +28,10 @@ The input states a flaw nothing declares.
 A1 6
 -- flaws --
 loopy
-$ cat testdata/hypercase/go/~/script/loopy/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/loopy.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/loopy/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/loopy.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/loopy/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/loopy.hypercase/out/echo/values.txt
 A1 6

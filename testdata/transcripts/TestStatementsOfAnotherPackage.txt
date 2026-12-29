@@ -1,8 +1,8 @@
 $ edit testdata/script/loop.txtar  # an input that states a flaw only b registers
 $ edit testdata/script/gapped.txtar  # a gap naming b's test, whose case now differs
-$ edit testdata/hypercase/go/b/script/gapped/out/shout/failure  # b's committed case of it, from before the case changed
-$ edit testdata/hypercase/go/b/script/gapped/out/shout/outcome  # b's committed case of it, from before the case changed
-$ edit testdata/hypercase/go/b/script/gapped/out/shout/values.txt  # b's committed case of it, from before the case changed
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/failure  # b's committed case of it, from before the case changed
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/outcome  # b's committed case of it, from before the case changed
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/values.txt  # b's committed case of it, from before the case changed
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -43,19 +43,19 @@ A1 is not SIX.
 A1 SEVEN
 -- gaps --
 shout/go A1 is SIX. Waits on sheets#15.
-$ cat testdata/hypercase/go/b/script/gapped/out/shout/failure
-A1 is not SIX.
-$ cat testdata/hypercase/go/b/script/gapped/out/shout/outcome
-failed
-$ cat testdata/hypercase/go/b/script/gapped/out/shout/values.txt
-A1 SIX
-$ cat testdata/hypercase/go/~/script/gapped/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/gapped.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/gapped/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/gapped.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/gapped/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/gapped.hypercase/out/echo/values.txt
 A1 6
+$ cat testdata/hypercase/go/b/script/gapped.hypercase/out/shout/failure
+A1 is not SIX.
+$ cat testdata/hypercase/go/b/script/gapped.hypercase/out/shout/outcome
+failed
+$ cat testdata/hypercase/go/b/script/gapped.hypercase/out/shout/values.txt
+A1 SIX
 $ go test  # pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

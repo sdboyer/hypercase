@@ -2,12 +2,16 @@
 // package's harness directory, testdata/hypercase/<lang>/<harness>/ at
 // the top of its repository, as a run, the report and every other reader
 // take them. A harness directory has the package's registry,
-// registry.json, its corpus checks' findings, under checks/, and the files
-// of its cases, under <corpus>/<archive>/, laid out as
-// archive.Member.HarnessPath lays each out. A reader merges the files of
-// an archive's directory in each harness directory it reads with the
-// archive's sections, which people write, into one archive in memory, with
-// the names an archive's grammar gives every section, as Merge does.
+// registry.json, its corpus checks' findings, under checks/, and a packed
+// file for each archive it has members of, <corpus>/<archive>.hypercase,
+// whose members are what the package's update writes for the archive's
+// cases and variants, each named as archive.Member.HarnessPath names it.
+// A reader merges the members of an archive's packed file in each harness
+// directory it reads with the archive's sections, which people write,
+// into one archive in memory, with the names an archive's grammar gives
+// every section, as Merge does. A message names a member by its packed
+// file's path, a slash and its name, as if the packed file were a
+// directory.
 package subtree
 
 import (
@@ -24,34 +28,56 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
 // for each corpus check, named <check>.txt.
 const ChecksDir = archive.ChecksDir
 
-// ArchiveDir returns the directory of an archive's files in a harness
-// directory: <corpus>/<archive>, below the harness directory.
-func ArchiveDir(corpus, name string) string { return corpus + "/" + name }
+// PackedFile returns the path of an archive's packed file in a harness
+// directory, below it: <corpus>/<archive>.hypercase.
+func PackedFile(corpus, name string) string { return corpus + "/" + name + Ext }
+
+// ArchiveOf returns the name of the archive whose packed file has the
+// given name, an entry of a corpus's directory in a harness directory, and
+// whether it is one: the name of an archive with Ext after it.
+func ArchiveOf(entry string) (string, bool) {
+	name, ok := strings.CutSuffix(entry, Ext)
+	return name, ok && archive.ValidName(name)
+}
+
+// SplitMember returns the packed file and the member's name of p, a
+// member's location as a message names it: the packed file's slash path,
+// a slash and the member's name. It reports whether p is one: whether it
+// has a packed file's name, <archive>.hypercase, before a slash.
+func SplitMember(p string) (file, name string, ok bool) {
+	for i := 0; ; {
+		j := strings.Index(p[i:], Ext+"/")
+		if j < 0 {
+			return "", "", false
+		}
+		file, name = p[:i+j+len(Ext)], p[i+j+len(Ext)+1:]
+		if _, ok := ArchiveOf(path.Base(file)); ok && name != "" {
+			return file, name, true
+		}
+		i += j + len(Ext)
+	}
+}
 
 // Files is what a harness directory of one language has for one archive:
-// the files of its members, and what the layout has no place for.
+// the members of its packed file the layout places, and those it has no
+// place for.
 type Files struct {
-	// Sections are the members' files, each named as the archive's grammar
-	// names its member, by [archive.ParseHarnessPath], in their paths'
-	// order.
+	// Sections are the members the layout places, each named as the
+	// archive's grammar names it, by [archive.ParseHarnessPath], in the
+	// packed file's order.
 	Sections []archive.Section
-	// Unknown are the paths, below the archive's directory, of the files
-	// the layout has no place for, sorted, those of Unportable among them.
+	// Unknown are the names of the members the layout has no place for,
+	// in the packed file's order, which is sorted.
 	Unknown []string
-	// Unportable says why a checkout can't keep each file of Unknown whose
-	// path, below the archive's directory, archive.Unportable refuses, by
-	// that path: no update writes such a file, since an update refuses to.
-	Unportable map[string]string
-	// Temps are the paths, below the archive's directory, of the temp files
-	// writes left, as archive.IsTemp tells them, sorted.
-	Temps []string
 }
 
 // A LinkError is a symbolic link in a harness directory, which no reader
@@ -64,19 +90,19 @@ func (e *LinkError) Error() string {
 	return fmt.Sprintf("%s is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", e.Path)
 }
 
-// Read returns the files the harness directory dir, a slash path in fsys,
-// of the language lang, has for the archive of the given name in the
-// corpus: those under <corpus>/<archive>/. An archive's directory that
-// isn't there has no files. A symbolic link anywhere under it, or in place
-// of it, of the corpus's directory or of the harness directory, is a
-// *LinkError. A declined file that isn't UTF-8, which a reason is not, is
-// unknown, and so is a file whose path below the archive's directory a
-// checkout can't keep, as archive.Unportable judges it, which no update
-// wrote, since an update refuses to.
+// Read returns the members the harness directory dir, a slash path in
+// fsys, of the language lang, has for the archive of the given name in the
+// corpus: those of its packed file, <corpus>/<archive>.hypercase. An
+// archive with no packed file there has no members. A symbolic link in
+// place of the packed file, of the corpus's directory or of the harness
+// directory is a *LinkError, and a packed file Unpack can't read is the
+// *FormatError or *conflict.Error it gives, with its path. A member the layout has no place for, by
+// archive.ParseHarnessPath, is unknown, and so is a declined member that
+// isn't UTF-8, which a reason is not.
 func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
-	top := path.Join(dir, ArchiveDir(corpus, name))
+	file := path.Join(dir, PackedFile(corpus, name))
 	f := &Files{}
-	for _, p := range []string{dir, path.Join(dir, corpus), top} {
+	for _, p := range []string{dir, path.Join(dir, corpus), file} {
 		switch fi, err := fs.Lstat(fsys, p); {
 		case errors.Is(err, fs.ErrNotExist):
 			return f, nil
@@ -84,96 +110,39 @@ func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 			return nil, err
 		case fi.Mode()&fs.ModeSymlink != 0:
 			return nil, &LinkError{Path: p}
+		case p == file && !fi.Mode().IsRegular():
+			return nil, fmt.Errorf("%s is no file, and a harness directory has an archive's members in a file, %s", p, PackedFile(corpus, "<archive>"))
 		}
 	}
-	err := fs.WalkDir(fsys, top, func(p string, d fs.DirEntry, err error) error {
-		switch {
-		case errors.Is(err, fs.ErrNotExist) && p == top:
-			return fs.SkipAll
-		case err != nil:
-			return err
-		case d.Type()&fs.ModeSymlink != 0:
-			return &LinkError{Path: p}
-		case d.IsDir():
-			return nil
-		}
-		rel := strings.TrimPrefix(p, top+"/")
-		if archive.IsTemp(d.Name()) {
-			f.Temps = append(f.Temps, rel)
-			return nil
-		}
-		m, err := archive.ParseHarnessPath(lang, rel)
-		if err != nil || !d.Type().IsRegular() {
-			f.Unknown = append(f.Unknown, rel)
-			return nil
-		}
-		data, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		if m.Top() == archive.Declined && !utf8.Valid(data) {
-			f.Unknown = append(f.Unknown, rel)
-			return nil
-		}
-		f.Sections = append(f.Sections, archive.Section{Name: m.String(), Data: data})
-		return nil
-	})
+	data, err := fs.ReadFile(fsys, file)
 	if err != nil {
 		return nil, err
 	}
-	f.leaveUnportable()
-	slices.Sort(f.Unknown)
-	slices.Sort(f.Temps)
+	ms, err := Unpack(data)
+	named(err, file)
+	if err != nil {
+		return nil, err
+	}
+	for _, mb := range ms {
+		m, err := archive.ParseHarnessPath(lang, mb.Name)
+		if err != nil || m.Top() == archive.Declined && !utf8.Valid(mb.Data) {
+			f.Unknown = append(f.Unknown, mb.Name)
+			continue
+		}
+		f.Sections = append(f.Sections, archive.Section{Name: m.String(), Data: mb.Data})
+	}
 	return f, nil
 }
 
-// leaveUnportable moves each section whose file's path, below the archive's
-// directory, archive.Unportable refuses, to Unknown, and records why in
-// Unportable: first those it refuses alone, then each that differs only in
-// case from one before it, by path, or whose directory does.
-func (f *Files) leaveUnportable() {
-	// Most archives' files have no such path, which one check of them all
-	// finds.
-	paths := make([]string, len(f.Sections))
-	for i, s := range f.Sections {
-		m, _ := archive.ParseMember(s.Name)
-		paths[i] = m.HarnessPath()
+// named gives err, an error of Unpack, the slash path of the packed file
+// it read, where it is a *FormatError or a *conflict.Error.
+func named(err error, file string) {
+	if fe := (*FormatError)(nil); errors.As(err, &fe) {
+		fe.Path = file
 	}
-	if len(archive.Unportable(paths)) == 0 {
-		return
+	if ce := (*conflict.Error)(nil); errors.As(err, &ce) {
+		ce.Path = file
 	}
-	why := map[string]string{}
-	var rest []string
-	for _, s := range f.Sections {
-		m, _ := archive.ParseMember(s.Name)
-		p := m.HarnessPath()
-		if ps := archive.Unportable([]string{p}); len(ps) > 0 {
-			why[p] = ps[0].Msg
-			continue
-		}
-		rest = append(rest, p)
-	}
-	// A path that differs only in case from another's, or whose directory
-	// does, is the problem's section, or below it.
-	for _, pr := range archive.Unportable(rest) {
-		for _, p := range rest {
-			if p == pr.Section || strings.HasPrefix(p, pr.Section+"/") {
-				why[p] = pr.Msg
-			}
-		}
-	}
-	if len(why) == 0 {
-		return
-	}
-	f.Unportable = why
-	f.Sections = slices.DeleteFunc(f.Sections, func(s archive.Section) bool {
-		m, _ := archive.ParseMember(s.Name)
-		if _, ok := why[m.HarnessPath()]; ok {
-			f.Unknown = append(f.Unknown, m.HarnessPath())
-			return true
-		}
-		return false
-	})
 }
 
 // A DuplicateError is a member two harness directories that a reader
@@ -208,23 +177,23 @@ func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, er
 }
 
 // ReadDeclared returns the archive a, which has only what people write,
-// of the given name in the corpus, merged with the files of its cases
-// that the registries d say each package's update writes, read from fsys,
-// rooted at the top of the repository: of each test, those of the harness
-// directory of the package that owns it, its via/ only a file converter's,
-// and of each perturbation's variants' inputs, those of the package that
-// owns the perturbation, in every language. It returns too the paths of the files
-// it leaves out of the archive's directory in each registry's harness
-// directory, slash paths from the top, sorted: those no update of the
-// package writes, the files the layout has no place for, and temp files.
-// What else a harness directory has is the business of its package's run,
-// which fails on it, as a stale entry or a file the layout has no place
-// for.
+// of the given name in the corpus, merged with the members of its packed
+// files that the registries d say each package's update writes, read from
+// fsys, rooted at the top of the repository: of each test, those of the
+// harness directory of the package that owns it, its via/ only a file
+// converter's, and of each perturbation's variants' inputs, those of the
+// package that owns the perturbation, in every language. It returns too
+// the members it leaves out of the archive's packed file in each
+// registry's harness directory, each by its packed file's slash path from
+// the top, a slash and its name, sorted: those no update of the package
+// writes, and those the layout has no place for. What else a harness
+// directory has is the business of its package's run, which fails on it,
+// as a stale entry or a file or member the layout has no place for.
 func ReadDeclared(fsys fs.FS, d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, []string, error) {
 	return ReadDeclaredWith(func(dir, lang string) (*Files, error) { return Read(fsys, dir, lang, corpus, name) }, d, corpus, name, a)
 }
 
-// ReadDeclaredWith is ReadDeclared, reading the archive's files in each
+// ReadDeclaredWith is ReadDeclared, reading the archive's members in each
 // harness directory, dir, of the language lang, with read, which returns
 // what Read would.
 func ReadDeclaredWith(read func(dir, lang string) (*Files, error), d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, []string, error) {
@@ -235,7 +204,7 @@ func ReadDeclaredWith(read func(dir, lang string) (*Files, error), d *registry.D
 	var files [][]archive.Section
 	var left []string
 	for _, g := range d.Regs {
-		dir := path.Join(registry.DirOf(g.Lang, g.Dir), ArchiveDir(corpus, name))
+		file := path.Join(registry.DirOf(g.Lang, g.Dir), PackedFile(corpus, name))
 		f, err := read(registry.DirOf(g.Lang, g.Dir), g.Lang)
 		if err != nil {
 			return nil, nil, err
@@ -245,11 +214,11 @@ func ReadDeclaredWith(read func(dir, lang string) (*Files, error), d *registry.D
 			if m, _ := archive.ParseMember(s.Name); writes(g, m) {
 				written = append(written, s)
 			} else {
-				left = append(left, dir+"/"+m.HarnessPath())
+				left = append(left, file+"/"+m.HarnessPath())
 			}
 		}
-		for _, p := range slices.Concat(f.Unknown, f.Temps) {
-			left = append(left, dir+"/"+p)
+		for _, u := range f.Unknown {
+			left = append(left, file+"/"+u)
 		}
 		files = append(files, written)
 	}
@@ -302,56 +271,53 @@ func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive
 	}
 }
 
-// Write removes, in dir, the directory of an archive in a harness
-// directory on disk, each file of remove that is there, by its path below
-// it, and then each directory that emptied, up to dir itself, and none
-// above. It then writes the files of set, by their paths below dir, each
-// whose bytes differ from the file there, straight over that file,
-// unsynced. Only the update of the directory's package writes there, under
-// the corpus root's lock, taken exclusively, and every reader of another
-// package's files takes the lock shared, so no reader sees part of a file.
-// A write cut short, as by a crash, leaves the file cut short, and the
-// next normal run fails on it, as it compares the file with what its case
-// gives. It removes first, so a file can take the place of a
-// directory whose files it removes, and a directory that of a file, and a
-// file whose name changes only in case is written once its old name is
-// gone, on a disk that ignores case, which would find the old file under
-// the new name.
-func Write(dir string, set map[string][]byte, remove []string) error {
-	emptied := map[string]bool{}
-	for _, p := range remove {
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(p))); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		for d := path.Dir(p); ; d = path.Dir(d) {
-			emptied[d] = true
-			if d == "." {
-				break
-			}
-		}
-	}
-	if err := Prune(dir, emptied); err != nil {
+// Rewrite changes the members of the packed file at file, on disk, by
+// edit, which gets them by name, and may set and delete them. It writes
+// the file only where its bytes change, through a temp file renamed over
+// it, unsynced, as tempwrite.Unsynced writes one, and removes it, with
+// its corpus's directory where that empties, where no member is left. A
+// packed file that isn't there has no members, and one Unpack can't read
+// is the error it gives, with its path, and nothing written. Only the update of the
+// directory's package writes there, under the corpus root's lock, taken
+// exclusively, as rootlock says, and a reader gets the old file or the
+// new one, never part of one. A crash soon after the rename can leave the
+// file cut short, and the next normal run fails on it.
+func Rewrite(file string, edit func(members map[string][]byte)) error {
+	old, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	// made has each directory a write made, or found there: an archive's
-	// directory has many files in each, and making one costs a system call.
-	made := map[string]bool{}
-	for _, p := range slices.Sorted(maps.Keys(set)) {
-		name := filepath.Join(dir, filepath.FromSlash(p))
-		if old, err := os.ReadFile(name); err == nil && bytes.Equal(old, set[p]) {
-			continue
+	exists := err == nil
+	ms, err := Unpack(old)
+	named(err, filepath.ToSlash(file))
+	if err != nil {
+		return err
+	}
+	members := make(map[string][]byte, len(ms))
+	for _, m := range ms {
+		members[m.Name] = m.Data
+	}
+	edit(members)
+	if len(members) == 0 {
+		if !exists {
+			return nil
 		}
-		if d := filepath.Dir(name); !made[d] {
-			if err := os.MkdirAll(d, 0o755); err != nil {
-				return err
-			}
-			made[d] = true
-		}
-		if err := os.WriteFile(name, set[p], 0o644); err != nil {
+		if err := os.Remove(file); err != nil {
 			return err
 		}
+		return Prune(filepath.Dir(file), map[string]bool{".": true})
 	}
-	return nil
+	data, err := Pack(members)
+	if err != nil {
+		return err
+	}
+	if exists && bytes.Equal(old, data) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	return tempwrite.Unsynced(file, data)
 }
 
 // Prune removes each directory of dirs, slash paths below dir, that has

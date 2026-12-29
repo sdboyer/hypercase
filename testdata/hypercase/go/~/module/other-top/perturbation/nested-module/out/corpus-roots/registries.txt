@@ -1,8 +1,0 @@
-testdata/hypercase/go/inner/registry.json, of the corpus root inner
-  the readers take it
-  the run of the package at inner passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/inner/registry.json
-  a command run at inner finds the corpus root inner
-testdata/hypercase/go/inner~fx~pkg/registry.json, of the corpus root inner
-  the readers take it
-  the run of the package at inner/fx/pkg passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/inner~fx~pkg/registry.json
-  a command run at inner/fx/pkg finds no corpus root: inner/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it

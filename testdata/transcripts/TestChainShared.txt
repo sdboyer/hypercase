@@ -49,88 +49,88 @@ a1 3
 3
 -- in/import/out/quote/B1 --
 =A1*2
-$ cat testdata/hypercase/go/b/export/prices/out/evaluate/inputs
-values.txt
-  via/import/evaluate/out/values.txt
-$ cat testdata/hypercase/go/b/export/prices/out/evaluate/outcome
-passed
-$ cat testdata/hypercase/go/b/export/prices/out/evaluate/values.txt
-a1 3
-$ cat testdata/hypercase/go/b/export/prices/out/list/files.txt
-3 files
-evaluate/out/values.txt "a1 3\n"
-quote/A1 "3\n"
-quote/B1 "=A1*2\n"
-$ cat testdata/hypercase/go/b/export/prices/out/list/inputs
-files.txt
-  via/import/evaluate/out/values.txt
-  via/import/quote/A1
-  via/import/quote/B1
-$ cat testdata/hypercase/go/b/export/prices/out/list/outcome
-passed
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/in/import/out/evaluate/out/values.txt
-A1 3
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/inputs
-values.txt
-  perturbation/louder/via/import/evaluate/out/values.txt
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/outcome
-passed
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/values.txt
-A1 3
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/files.txt
-3 files
-evaluate/out/values.txt "A1 3\n"
-quote/A1 "3\n"
-quote/B1 "=A1*2\n"
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/inputs
-files.txt
-  perturbation/louder/via/import/evaluate/out/values.txt
-  perturbation/louder/via/import/quote/A1
-  perturbation/louder/via/import/quote/B1
-$ cat testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/outcome
-passed
-$ cat testdata/hypercase/go/~/export/prices/out/import/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/import/inputs
 via/import/evaluate/out/values.txt
   in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
-$ cat testdata/hypercase/go/~/export/prices/out/import/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/out/parse/inputs
-$ cat testdata/hypercase/go/~/export/prices/out/parse/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/out/resolve/inputs
-$ cat testdata/hypercase/go/~/export/prices/out/resolve/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/import/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/inputs
 via/import/evaluate/out/values.txt
   perturbation/louder/in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/import/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/parse/inputs
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/parse/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/resolve/inputs
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/out/resolve/outcome
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/outcome
 passed
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/evaluate/out/values.txt
 A1 3
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/A1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/A1
 3
-$ cat testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/B1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/B1
 =A1*2
-$ cat testdata/hypercase/go/~/export/prices/via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/out/values.txt
 a1 3
-$ cat testdata/hypercase/go/~/export/prices/via/import/quote/A1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/A1
 3
-$ cat testdata/hypercase/go/~/export/prices/via/import/quote/B1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/B1
 =A1*2
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs
+values.txt
+  via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/outcome
+passed
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt
+a1 3
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt
+3 files
+evaluate/out/values.txt "a1 3\n"
+quote/A1 "3\n"
+quote/B1 "=A1*2\n"
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs
+files.txt
+  via/import/evaluate/out/values.txt
+  via/import/quote/A1
+  via/import/quote/B1
+$ cat testdata/hypercase/go/b/export/prices.hypercase/out/list/outcome
+passed
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/in/import/out/evaluate/out/values.txt
+A1 3
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/inputs
+values.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/outcome
+passed
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt
+A1 3
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt
+3 files
+evaluate/out/values.txt "A1 3\n"
+quote/A1 "3\n"
+quote/B1 "=A1*2\n"
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs
+files.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
+$ cat testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/outcome
+passed
 $ go test  # chain-a
     what ran, in order:
         import ran
@@ -171,7 +171,7 @@ $ go test ./b  # chain-b
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase/go/~/export/prices/via/import/quote/B1  # the committed product differs
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/B1  # the committed product differs
 $ go test  # chain-a
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         import: Imports the export as a script, as its import/ tree says.
@@ -230,7 +230,7 @@ $ go test ./b  # chain-b
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ rm testdata/hypercase/go/~/export/prices/out/import/outcome  # import's case has no committed outcome
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's case has no committed outcome
 $ go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -357,69 +357,71 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     --- PASS: TestCorpus/script
 PASS
 # the update's diff:
-  === testdata/hypercase/go/b/export/prices/out/evaluate/values.txt
-  a1 3
-  === testdata/hypercase/go/b/export/prices/out/list/files.txt
-- 3 files
-+ 2 files
-  evaluate/out/values.txt "a1 3\n"
-  quote/A1 "3\n"
-- quote/B1 "=A1*2\n"
-  === testdata/hypercase/go/b/export/prices/out/list/inputs
-  files.txt
-    via/import/evaluate/out/values.txt
-    via/import/quote/A1
--   via/import/quote/B1
-  === testdata/hypercase/go/b/export/prices/out/list/outcome
-  passed
-  === testdata/hypercase/go/b/export/prices/perturbation/louder/in/import/out/evaluate/out/values.txt
-  ...
-  === testdata/hypercase/go/b/export/prices/perturbation/louder/out/evaluate/values.txt
-  A1 3
-  === testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/files.txt
-- 3 files
-+ 2 files
-  evaluate/out/values.txt "A1 3\n"
-  quote/A1 "3\n"
-- quote/B1 "=A1*2\n"
-  === testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/inputs
-  files.txt
-    perturbation/louder/via/import/evaluate/out/values.txt
-    perturbation/louder/via/import/quote/A1
--   perturbation/louder/via/import/quote/B1
-  === testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/outcome
-  passed
-  === testdata/hypercase/go/~/export/prices/out/import/inputs
-  ...
     in/import/out/evaluate/out/values.txt
   via/import/quote/A1
     in/import/out/quote/A1
 - via/import/quote/B1
 -   in/import/out/quote/B1
-  === testdata/hypercase/go/~/export/prices/out/import/outcome
+  === testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome
   passed
-  === testdata/hypercase/go/~/export/prices/out/parse/inputs
+  === testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs
   ...
     perturbation/louder/in/import/out/evaluate/out/values.txt
   via/import/quote/A1
     in/import/out/quote/A1
 - via/import/quote/B1
 -   in/import/out/quote/B1
-  === testdata/hypercase/go/~/export/prices/perturbation/louder/out/import/outcome
+  === testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/outcome
   passed
-  === testdata/hypercase/go/~/export/prices/perturbation/louder/out/parse/inputs
+  === testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs
   ...
   A1 3
-  === testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/A1
+  === testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/A1
   3
-- === testdata/hypercase/go/~/export/prices/perturbation/louder/via/import/quote/B1
+- === testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/B1
 - =A1*2
-  === testdata/hypercase/go/~/export/prices/via/import/evaluate/out/values.txt
+  === testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/out/values.txt
   a1 3
-  === testdata/hypercase/go/~/export/prices/via/import/quote/A1
+  === testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/A1
   3
-- === testdata/hypercase/go/~/export/prices/via/import/quote/B1
+- === testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/B1
 - =A1*2
+  === testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs
+  values.txt
+    via/import/evaluate/out/values.txt
+  ...
+  === testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt
+  a1 3
+  === testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt
+- 3 files
++ 2 files
+  evaluate/out/values.txt "a1 3\n"
+  quote/A1 "3\n"
+- quote/B1 "=A1*2\n"
+  === testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs
+  files.txt
+    via/import/evaluate/out/values.txt
+    via/import/quote/A1
+-   via/import/quote/B1
+  === testdata/hypercase/go/b/export/prices.hypercase/out/list/outcome
+  passed
+  === testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/in/import/out/evaluate/out/values.txt
+  ...
+  === testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt
+  A1 3
+  === testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt
+- 3 files
++ 2 files
+  evaluate/out/values.txt "A1 3\n"
+  quote/A1 "3\n"
+- quote/B1 "=A1*2\n"
+  === testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs
+  files.txt
+    perturbation/louder/via/import/evaluate/out/values.txt
+    perturbation/louder/via/import/quote/A1
+-   perturbation/louder/via/import/quote/B1
+  === testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/outcome
+  passed
 
 $ go test  # chain-a
     what ran, in order:

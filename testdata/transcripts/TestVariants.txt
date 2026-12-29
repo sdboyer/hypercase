@@ -29,37 +29,37 @@ do/out/values.txt
 The do/ tree gains a second output.
 -- variant/more/in/do/out/b.txt --
 b1 three
-$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt
 a1 six
-$ cat testdata/hypercase/go/~/script/twice/variant/blank/out/echo/inputs
-$ cat testdata/hypercase/go/~/script/twice/variant/blank/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/blank/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/blank/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/variant/cycle/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/cycle/out/echo/error.txt
 A1 -> B1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/twice/variant/cycle/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/cycle/out/echo/inputs
 error.txt
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/variant/cycle/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/cycle/out/echo/outcome
 passed
 reads circular
-$ cat testdata/hypercase/go/~/script/twice/variant/cycle/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/cycle/out/echo/values.txt
 a1 six
-$ cat testdata/hypercase/go/~/script/twice/variant/more/out/echo/b.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/echo/b.txt
 b1 three
-$ cat testdata/hypercase/go/~/script/twice/variant/more/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/echo/inputs
 b.txt
   variant/more/in/do/out/b.txt
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/variant/more/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/variant/more/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/echo/values.txt
 a1 six
 $ go test  # variants
 --- PASS: TestCorpus

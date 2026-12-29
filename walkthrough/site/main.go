@@ -79,7 +79,9 @@
 // git tracks in its package's directory, but for an HTML page, and in its
 // package's harness directory, under testdata/hypercase/<lang>/, where the
 // update writes: a Go file as a source marker naming it shows it, without
-// its region delimiters, and any other file whole. A marker names a file of
+// its region delimiters, and any other file whole. A marker's region of a
+// Go file, or of a packed file, which names members, is the lines the
+// pane focuses. A marker names a file of
 // either by its path from the repository's root. A tree block lists the
 // files under a directory of either, each a reference to the file, and
 // lists the step's files under it, those the files pane shows, in their
@@ -1205,7 +1207,8 @@ type file struct {
 	delEnd  bool   // lines were removed after the last line
 	written bool   // written by the update as a whole
 	// pane is, for a Go file, the line of the pane at which each line of
-	// the file shows, or -1 for a region delimiter.
+	// the file shows, or -1 for a region delimiter; nil for any other
+	// file, each of whose lines shows at its own line of the pane.
 	pane []int
 	// sections are, for an archive, the lines of the pane each section
 	// spans, its header's included.
@@ -1553,8 +1556,8 @@ func lineMarks(a, b []string) ([]string, []bool) {
 }
 
 // focus returns the lines of the file's pane that a marker naming it
-// shows, where it shows some of the file: a region of a Go file, or some of
-// an archive's sections. The lines are ranges of line numbers, counted from
+// shows, where it shows some of the file: a region of a Go file or of a
+// packed file, or some of an archive's sections. The lines are ranges of line numbers, counted from
 // 1, each "from-to", apart by spaces; or "" where the marker shows the
 // whole file.
 func (f *file) focus(m *docmark.Marker) (string, error) {
@@ -1566,7 +1569,11 @@ func (f *file) focus(m *docmark.Marker) (string, error) {
 			return "", err
 		}
 		for _, j := range shown {
-			lines = append(lines, f.pane[j])
+			if f.pane == nil {
+				lines = append(lines, j)
+			} else {
+				lines = append(lines, f.pane[j])
+			}
 		}
 	case m.Kind == docmark.Sections:
 		if f.kind != "txtar" {

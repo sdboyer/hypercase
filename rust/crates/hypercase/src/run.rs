@@ -27,7 +27,7 @@ use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::root::{self as introot, CorpusRoot, Pkg, REGISTRY_FILE, RepoDir};
-use crate::internal::{cases, diff, osfs, registry, rootlock, subtree, walk};
+use crate::internal::{cases, conflict, diff, osfs, registry, rootlock, subtree, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -94,7 +94,7 @@ use crate::{Registration, RunResult, records};
 /// directory, from the package's upward, with a `.git`, at `registry.json`
 /// in its harness directory, `testdata/hypercase/rust/<dir>/`, named by the
 /// package's path from the top, each `/` written `~`:
-/// `testdata/hypercase/rust/~/registry.json` for a package at the top, and
+/// `testdata/hypercase/rust/_top/registry.json` for a package at the top, and
 /// `testdata/hypercase/rust/cmd~sheet/registry.json` for one at
 /// `cmd/sheet`. It records the package's corpus root, by its path from
 /// the top, and the patterns of the package's test files, so that the
@@ -1205,7 +1205,16 @@ impl Runner {
         if self.update {
             let whys: Vec<String> = errs
                 .iter()
-                .map(|e| format!("  {}: {}", self.in_top(&e.path), e.why))
+                .map(|e| match e.why.conflict() {
+                    Some(ce) => format!(
+                        "  {}",
+                        conflict::Error {
+                            path: self.in_top(&e.path),
+                            offset: ce.offset
+                        }
+                    ),
+                    None => format!("  {}: {}", self.in_top(&e.path), e.why),
+                })
                 .collect();
             t.log(format_args!(
                 "The update fails on none of the registries the run refuses:\n{}\nThe {} update {}, and {} may yet write some of them. The normal run after it fails on each still refused, and says how to end it: {}",
@@ -1222,6 +1231,14 @@ impl Runner {
             // dir is the harness directory of a refused registry, whose
             // other files go with it.
             let dir = format!("{}/", self.in_top(&jenny::fs::dir(&e.path)));
+            if let Some(ce) = e.why.conflict() {
+                t.error(format_args!(
+                    "{reg} has git's conflict markers at byte {}. {}",
+                    ce.offset,
+                    conflict::PROCEDURE
+                ));
+                continue;
+            }
             match &e.why {
                 registry::Refusal::Stale(_) => t.error(format_args!(
                     "{reg} is a registry, and {}.\nDelete its harness directory, {dir}, or restore its package's tests.",
@@ -1928,15 +1945,15 @@ impl AnInput {
     }
 
     /// The directory of a test's files in the input, which a message names
-    /// them under: its path below the archive's directory in a harness
-    /// directory, as `out/<test>/` or `perturbation/<name>/out/<test>/`.
-    /// Go: outDir.
+    /// them under: the start of their members' names in the archive's
+    /// packed file in a harness directory, as `out/<test>/` or
+    /// `perturbation/<name>/out/<test>/`. Go: outDir.
     pub(crate) fn out_dir(&self, test: &str) -> String {
         format!("{}{}/{}/", self.id.harness_prefix(), archive::OUT, test)
     }
 
-    /// One of a test's files in the input, in a message, by its path below
-    /// the archive's directory in a harness directory. Go: out.
+    /// One of a test's files in the input, in a message, by its member's
+    /// name in the archive's packed file in a harness directory. Go: out.
     pub(crate) fn out(&self, test: &str, p: &str) -> String {
         self.out_dir(test) + p
     }
@@ -2323,25 +2340,26 @@ impl ArchiveWrites {
 }
 
 impl Runner {
-    /// Writes the files of one archive's cases that `w` gives in the
-    /// package's harness directory, under `<corpus>/<archive>/`: each whose
-    /// bytes differ from those the plan read, and it removes each the plan
-    /// read that it no longer writes.
+    /// Writes the members of one archive's cases that `w` gives in the
+    /// archive's packed file in the package's harness directory,
+    /// `<corpus>/<archive>.hypercase`: each whose bytes differ from those
+    /// the plan read, and it removes each the plan read that it no longer
+    /// writes, as [`subtree::rewrite`] rewrites the file.
     ///
     /// It takes the corpus root's lock exclusively around the write, as
-    /// [`rootlock`] says, so a run that reads the archive's files in the
-    /// package's harness directory reads them before the write or after it.
+    /// [`rootlock`] says, so a run that reads the archive's packed file in
+    /// the package's harness directory reads it before the write or after
+    /// it.
     ///
     /// The cases ran on the archive the plan read, and outputs written
     /// beside other inputs would make an update that passed and a normal
     /// run that fails, so write first reads the archive again, under the
-    /// lock, and writes nothing where its bytes differ. The files of the
-    /// harness directory need no such check, since only the package's own
-    /// update writes them. snapshot writes archives under the lock, so none
-    /// of its edits comes between that read and the writes. A person's edit
-    /// can, and goes unseen: the files written are of the archive before
-    /// the edit, and the next normal run reports each the edit changes. Go:
-    /// write.
+    /// lock, and writes nothing where its bytes differ. The packed file
+    /// needs no such check, since only the package's own update writes it.
+    /// snapshot writes archives under the lock, so none of its edits comes
+    /// between that read and the write. A person's edit can, and goes
+    /// unseen: the members written are of the archive before the edit, and
+    /// the next normal run reports each the edit changes. Go: write.
     fn write(&self, t: &mut NodeRun<'_>, pc: &PlannedArchive, w: &ArchiveWrites) {
         let mut next: BTreeMap<String, Vec<u8>> = pc
             .own
@@ -2360,7 +2378,7 @@ impl Runner {
                 set.insert(harness_path(name), data.clone());
             }
         }
-        let mut remove: Vec<String> = pc
+        let remove: Vec<String> = pc
             .own
             .keys()
             .filter(|name| !next.contains_key(*name))
@@ -2394,21 +2412,26 @@ impl Runner {
             ));
             return;
         }
-        let dir = jenny::fs::join(&[
+        let file = jenny::fs::join(&[
             self.top.as_str(),
             &self.harness,
-            &subtree::archive_dir(&pc.corpus, &pc.name),
+            &subtree::packed_file(&pc.corpus, &pc.name),
         ]);
-        remove.sort();
-        if let Err(err) = subtree::write(&dir, &set, &remove) {
+        let written = subtree::rewrite(&file, |m| {
+            for name in &remove {
+                m.remove(name);
+            }
+            m.extend(set);
+        });
+        if let Err(err) = written {
             t.error(format_args!("writing the files of {rel}: {err}"));
         }
         self.harness_fs().forget();
     }
 }
 
-/// Where a harness directory keeps the file of the update-written section
-/// of the given name, below its archive's directory there. Go: harnessPath.
+/// The name of the update-written section of the given name in its
+/// archive's packed file in a harness directory. Go: harnessPath.
 fn harness_path(name: &str) -> String {
     match parse_member(name) {
         Ok(m) => m.harness_path(),
@@ -3933,7 +3956,7 @@ impl Runner {
         names.extend(files.keys().map(|p| c.out(&test.name, p)));
         for p in archive::conflicts(&names)
             .into_iter()
-            .chain(archive::unportable(&names))
+            .chain(archive::unpackable(&names))
         {
             ns.add(
                 NoteKind::Fault,

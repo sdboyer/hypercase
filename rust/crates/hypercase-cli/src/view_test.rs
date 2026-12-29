@@ -30,8 +30,8 @@ use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, golden, harness_file, hypercase, m_sheet,
-    m_update, mapped, module, module_registry, ok, reg_in, reg_path, revisions, temp_dir,
-    type_name, with_tests, write,
+    m_update, mapped, module, module_registry, ok, read_member, reg_in, reg_path, remove_member,
+    revisions, temp_dir, type_name, with_tests, write,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -490,9 +490,9 @@ fn test_view_output_under_via() {
     write(&g, &files(&[(FRESH, &arc("a"))]));
     g.commit("fresh");
     let a1 = harness_file(&g, PRICES, "via/import/go/sheet/A1");
-    let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &a1]));
+    let data = read_member(&g, &a1);
     assert!(
-        data.as_deref().is_ok_and(|d| d == "4\n"),
+        data.as_deref().is_ok_and(|d| d == b"4\n"),
         "prices × import's product has no A1 of 4: {data:?}"
     );
     write(&g, &files(&[(FRESH, &arc("b")), (&a1, "5\n")]));
@@ -771,7 +771,7 @@ fn test_view_corpus_dir_refused() {
             1,
             &["view"],
             &[&format!(
-                "hypercase view: testdata/hypercase/go/~/registry.json at the working tree can't be read: {want}"
+                "hypercase view: testdata/hypercase/go/_top/registry.json at the working tree can't be read: {want}"
             )],
         );
     }
@@ -1121,7 +1121,7 @@ fn test_view_odd() {
         "the problems",
         &problem_lines(&m).join("\n"),
         &[
-            "testdata/hypercase/go/~/sheet/ghost/out/ghost/outcome: no update writes the file, by what the registries say, so the view leaves it out.",
+            "testdata/hypercase/go/_top/sheet/ghost.hypercase/out/ghost/outcome: no update writes the member, by what the registries say, so the view leaves it out.",
             "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
             "testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.",
         ],
@@ -1661,7 +1661,7 @@ fn test_view_checks() {
         "the package's checks are {got:?}, want {want:?}"
     );
     let want = view::Problem {
-        r#where: "testdata/hypercase/go/~/checks/loops.txt".to_owned(),
+        r#where: "testdata/hypercase/go/_top/checks/loops.txt".to_owned(),
         msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here.".to_owned(),
         ..view::Problem::default()
     };
@@ -1716,7 +1716,7 @@ fn test_view_go_module() {
         .iter()
         .map(|p| (p.dir.as_str(), p.registry.as_str()))
         .collect();
-    let want = [(".", "testdata/hypercase/go/~/registry.json")];
+    let want = [(".", "testdata/hypercase/go/_top/registry.json")];
     assert!(
         got == want && m.problems.is_empty(),
         "the view shows the packages {got:?}, with the problems {:?}; want {want:?}, and none",
@@ -1995,10 +1995,10 @@ fn test_view_not_run_inputs() {
     let g = toy();
     const OPEN_QUOTE: &str = "step11/testdata/csv/open-quote.txtar";
     let outcome = harness_file(&g, OPEN_QUOTE, "out/calc/go/outcome");
-    if let Err(err) = std::fs::metadata(jenny::fs::join(&[g.dir.as_str(), &outcome])) {
+    if let Err(err) = read_member(&g, &outcome) {
         panic!("open-quote × calc has no outcome file to put an inputs file beside: {err}");
     }
-    g.write(&files(&[(
+    write(&g, &files(&[(
         &harness_file(&g, OPEN_QUOTE, "out/calc/go/inputs"),
         "",
     )]));
@@ -2036,14 +2036,14 @@ fn test_view_no_probe_skipped_no_inputs() {
     const LOOP: &str = "step11/testdata/csv/loop.txtar";
     let outcome = harness_file(&g, LOOP, "out/import/go/outcome");
     let inputs = harness_file(&g, LOOP, "out/import/go/inputs");
-    let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &outcome]));
-    let has_inputs = std::fs::metadata(jenny::fs::join(&[g.dir.as_str(), &inputs])).is_ok();
+    let data = read_member(&g, &outcome);
+    let has_inputs = read_member(&g, &inputs).is_ok();
     assert!(
-        data.as_deref().is_ok_and(|d| d == "passed\n") && has_inputs,
+        data.as_deref().is_ok_and(|d| d == b"passed\n") && has_inputs,
         "csv/loop × import's outcome isn't passed, or it has no inputs file"
     );
-    g.write(&files(&[(&outcome, "skipped no formulas\n")]));
-    g.remove(&[&inputs]);
+    write(&g, &files(&[(&outcome, "skipped no formulas\n")]));
+    remove_member(&g, &inputs);
     let m = model(&g, "step11", &[]);
     const WANT: &str = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files.";
     let r#where = format!("{LOOP}, out/import/");
@@ -2077,14 +2077,13 @@ fn test_view_no_probe_skipped() {
                 &InputId::BASE.out(&id, OUTCOME_FILE).to_string(),
             );
             let inputs = InputId::BASE.out(&id, revmap::NAME).to_string();
-            let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &outcome]))
-                .unwrap_or_else(|err| panic!("{err}"));
+            let data = read_member(&g, &outcome).unwrap_or_else(|err| panic!("{err}"));
             assert!(
-                data == format!("{from}\n"),
+                data == format!("{from}\n").as_bytes(),
                 "{archive}'s {test} outcome isn't {}",
                 quote(from)
             );
-            g.write(&files(&[(&outcome, "skipped no formulas\n")]));
+            write(&g, &files(&[(&outcome, "skipped no formulas\n")]));
             let m = model(&g, "step11", &[]);
             let mut found = false;
             for c in &m.corpora {

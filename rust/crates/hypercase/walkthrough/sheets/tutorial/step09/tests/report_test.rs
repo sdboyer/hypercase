@@ -34,7 +34,7 @@ fn step() -> Step {
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/tutorial~step09/sheet/negative/out/parse/error.txt",
+                path: "testdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase/out/parse/error.txt",
                 delete: true,
                 ..Edit::default()
             },
@@ -84,10 +84,10 @@ fn test_commit() {
             "tutorial/step09/Cargo.toml",
             "tutorial/step09/tests/evaluate_test.rs",
             "testdata/hypercase/rust/tutorial~step09/registry.json",
-            "testdata/hypercase/rust/tutorial~step09/sheet/negative/out/parse/outcome",
+            "testdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase",
             "tutorial/step09/testdata/report.txt",
             "tutorial/step09/testdata/sheet/negative.txtar",
         ],
-        "Cargo.toml\ntestdata/hypercase/rust/tutorial~step09/registry.json\ntestdata/hypercase/rust/tutorial~step09/sheet/negative/out/parse/outcome\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
+        "Cargo.toml\ntestdata/hypercase/rust/tutorial~step09/registry.json\ntestdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
     );
 }

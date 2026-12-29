@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output, Project, UpdateVar};
+use hypercase::internal::subtree;
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
 use hypercase::{Check, Registration, Suite, root_package};
@@ -105,8 +106,20 @@ impl Sandbox {
         std::fs::write(&p, data).expect("write a file");
     }
 
+    /// The text of the file at `name`, or of a member of a packed file, by
+    /// its location, as [`subtree::split_member`] splits it.
     fn read(&self, name: &str) -> String {
-        std::fs::read_to_string(self.0.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+        let Some((file, member)) = subtree::split_member(name) else {
+            return std::fs::read_to_string(self.0.join(name))
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
+        };
+        let data = std::fs::read(self.0.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let m = subtree::unpack(&data)
+            .unwrap_or_else(|e| panic!("{file}: {e}"))
+            .into_iter()
+            .find(|m| m.name == member)
+            .unwrap_or_else(|| panic!("{file} has no member {member}"));
+        String::from_utf8(m.data).unwrap_or_else(|e| panic!("{name}: {e}"))
     }
 }
 
@@ -191,7 +204,7 @@ fn minimal_registration_runs() {
         "script/hello echo/rust: passed\n"
     );
     assert_eq!(
-        sb.read("testdata/hypercase/rust/~/script/hello/out/echo/stdout.txt"),
+        sb.read("testdata/hypercase/rust/_top/script/hello.hypercase/out/echo/stdout.txt"),
         "hello\n"
     );
     assert_eq!(

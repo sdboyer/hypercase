@@ -86,15 +86,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase/go/~/export/prices/via/nobody/quote/A1  # a product of no test
-$ edit testdata/hypercase/go/~/export/prices/via/parse/quote/A1  # a product parse, which is no file converter, doesn't make
-$ edit testdata/hypercase/go/~/export/prices/variant/doubled/via/nobody/quote/A1  # a product of no test, in the variant doubled
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/quote/A1  # a product of no test
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1  # a product parse, which is no file converter, doesn't make
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/quote/A1  # a product of no test, in the variant doubled
 $ go test  # strip-a
-    testdata/hypercase/go/~/export/prices/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran

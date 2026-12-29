@@ -725,7 +725,7 @@ fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileC
 
 /// What the path of a file of a file converter's product starts with, as
 /// the report names it and an inputs file maps it: `via/<converter>/`, as
-/// below its archive's directory in a harness directory. Go: productPrefix.
+/// in its archive's packed file in a harness directory. Go: productPrefix.
 pub(super) fn product_prefix(converter: &TestId) -> String {
     revmap::product(&InputId::BASE, converter.name(), "")
 }

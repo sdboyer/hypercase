@@ -51,8 +51,8 @@ var benchCorpora = []benchCorpus{
 // of about 500 bytes, about 3 KB at the 90th percentile; about 70% of the
 // files are the cases' inputs and outcome files, of tens of bytes. For a
 // corpus of many archives, it times too the reading of every archive's
-// files in its harness directory, one archive after another, which a run
-// makes once, several archives at once. It builds each corpus again for
+// packed file in its harness directory, one archive after another, which
+// a run makes once, several archives at once. It builds each corpus again for
 // each -count, which on a slow disk takes longer than go test's default
 // timeout of ten minutes, so run it with -timeout 0:
 //
@@ -64,7 +64,7 @@ func BenchmarkLarge(b *testing.B) {
 			benchWrite(b, dir, c)
 			salt := "a"
 			benchSettle(b, dir, salt)
-			b.Logf("%d archives, %d output files", c.archives, benchOutputs(b, dir))
+			b.Logf("%d archives, %d output files in packed files", c.archives, benchOutputs(b, dir))
 			b.Run("normal", func(b *testing.B) {
 				for range b.N {
 					benchRun(b, dir, false, salt)
@@ -239,15 +239,21 @@ func benchExec(dir string, update bool, salt string) rawResult {
 	return r
 }
 
-// benchOutputs counts the output files of the cases in dir, those the
-// update wrote in the harness directory.
+// benchOutputs counts the output files of the cases in dir, the members of
+// the packed files the update wrote in the harness directory.
 func benchOutputs(b testing.TB, dir string) int {
 	b.Helper()
 	n := 0
-	err := filepath.WalkDir(filepath.Join(dir, "testdata", "hypercase", "go", "~", "bench"), func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			n++
+	err := filepath.WalkDir(filepath.Join(dir, "testdata", "hypercase", "go", "_top", "bench"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		ms, err := subtree.Unpack(data)
+		n += len(ms)
 		return err
 	})
 	if err != nil {
@@ -256,18 +262,19 @@ func benchOutputs(b testing.TB, dir string) int {
 	return n
 }
 
-// benchRead reads each archive's files in the root package's harness
-// directory in dir, as a run does, but one archive after another.
+// benchRead reads each archive's packed file in the root package's
+// harness directory in dir, as a run does, but one archive after another.
 func benchRead(b *testing.B, dir string) {
 	b.Helper()
 	fsys := os.DirFS(dir)
-	harness := "testdata/hypercase/go/~"
+	harness := "testdata/hypercase/go/_top"
 	es, err := os.ReadDir(filepath.Join(dir, filepath.FromSlash(path.Join(harness, "bench"))))
 	if err != nil {
 		b.Fatal(err)
 	}
 	for _, e := range es {
-		if _, err := subtree.Read(fsys, harness, lang.Go, "bench", e.Name()); err != nil {
+		name, _ := subtree.ArchiveOf(e.Name())
+		if _, err := subtree.Read(fsys, harness, lang.Go, "bench", name); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -337,7 +337,7 @@ fn test_topology_used_path_left() {
         left.third = 2;
         let r = s.run("c", &left.registration(b'c'), true, &[]);
         s.passes(&r);
-        s.none_match("/top0/base/out/listc/", "./c writes no case of top0's base now");
+        s.none_match("/top0/base.hypercase/out/listc/", "./c writes no case of top0's base now");
         let r = s.normal(&left.registration(b'a'), &[]);
         s.passes(&r);
         let r = s.run("b", &left.registration(b'b'), false, &[]);
@@ -399,8 +399,8 @@ fn test_used_path_way_closes_cycle() {
         );
         let r = s.update("cycle-a-l2b-no-l1", &[]);
         s.passes(&r);
-        s.none_match("/top0/base/out/l1/", "no package registers l1 now");
-        s.none_match("/top0/base/via/l1/", "no package registers l1 now");
+        s.none_match("/top0/base.hypercase/out/l1/", "no package registers l1 now");
+        s.none_match("/top0/base.hypercase/via/l1/", "no package registers l1 now");
         let r = s.normal("cycle-a-l2b-no-l1", &[]);
         s.passes(&r);
         let r = s.run("b", "cycle-b", false, &[]);

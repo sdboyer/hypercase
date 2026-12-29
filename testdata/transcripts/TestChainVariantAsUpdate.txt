@@ -96,8 +96,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/hypercase/go/~/export/prices/perturbation/louder/in/import/error  # louder's committed inputs have an import/error louder doesn't make, and import's error is committed
-$ edit testdata/hypercase/go/~/export/prices/perturbation/louder/out/import/error.txt  # louder's committed inputs have an import/error louder doesn't make, and import's error is committed
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/in/import/error  # louder's committed inputs have an import/error louder doesn't make, and import's error is committed
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/error.txt  # louder's committed inputs have an import/error louder doesn't make, and import's error is committed
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -248,7 +248,7 @@ $ go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/export/prices/perturbation/louder/out/import/error.txt  # import's error deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/error.txt  # import's error deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
@@ -495,7 +495,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/export/prices/perturbation/louder/delete  # a stale delete hides the import/error louder makes
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/delete  # a stale delete hides the import/error louder makes
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.

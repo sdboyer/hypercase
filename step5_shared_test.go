@@ -14,15 +14,15 @@ const twice = "testdata/script/twice.txtar"
 // The files of twice that the fixture shared's packages' updates write:
 // the root package's echo and b's shout, in their harness directories.
 const (
-	echoValues  = "testdata/hypercase/go/~/script/twice/out/echo/values.txt"
-	shoutValues = "testdata/hypercase/go/b/script/twice/out/shout/values.txt"
+	echoValues  = "testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt"
+	shoutValues = "testdata/hypercase/go/b/script/twice.hypercase/out/shout/values.txt"
 )
 
 // stripShared removes the files of twice that both of the fixture shared's
 // packages' updates write.
 func stripShared(s *sandbox) {
 	s.t.Helper()
-	s.removeAll("testdata/hypercase/go/~/script", "remove the root package's files")
+	s.removeAll("testdata/hypercase/go/_top/script", "remove the root package's files")
 	s.removeAll("testdata/hypercase/go/b/script", "remove b's files")
 }
 
@@ -92,14 +92,14 @@ func TestUpdateRereads(t *testing.T) {
 		archive := base + "-- in/do/edit --\n" + edit + "\n"
 		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)
 		s.write(twice, []byte(archive), "echo's run adds a line to "+section+", as a person's edit during the update would")
-		s.removeAll("testdata/hypercase/go/~/script", "remove the root package's files")
+		s.removeAll("testdata/hypercase/go/_top/script", "remove the root package's files")
 		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
 		if s.exists(echoValues) {
 			t.Errorf("the update wrote the files of an archive whose %s changed", section)
 		}
 		// The edit is made once, so the next update completes.
 		s.passes(s.update("pkg-a"))
-		s.someMatch("/~/script/twice/out/echo/", "the update after the edit writes echo's files")
+		s.someMatch("/_top/script/twice.hypercase/out/echo/", "the update after the edit writes echo's files")
 	}
 	s.catInput(twice)
 

@@ -78,7 +78,7 @@ type snapshot struct {
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut records the cases whose product the report leaves out: those
-	// with a file under via/<converter>/ in a harness directory that no
+	// with a member under via/<converter>/ in a packed file that no
 	// update writes, as a revision whose registries declare no file
 	// converter of that name over the corpus has.
 	leftOut map[caseKey]bool
@@ -594,10 +594,10 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 
 // readHarnessDirs lists as a problem each file and directory of the
 // harness directory of each registry d has that belongs to no archive read,
-// whose files no reader reads, by its path from the top of the repository:
-// a corpus's directory no registry declares, an archive's directory whose
-// archive isn't among those read, and anything the layout has no place
-// for. A harness directory's registry.json is its registry, and its
+// whose members no reader reads, by its path from the top of the
+// repository: a corpus's directory no registry declares, a packed file
+// whose archive isn't among those read, and anything the layout has no
+// place for. A harness directory's registry.json is its registry, and its
 // checks/ readFindings reads.
 func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[string]map[string]bool) error {
 	for _, g := range d.Regs {
@@ -620,11 +620,11 @@ func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[st
 					return fmt.Errorf("reading %s at %s: %w", p, s.rev.Name, err)
 				}
 				for _, a := range archives {
-					switch {
-					case !a.IsDir() || !archive.ValidName(a.Name()):
+					switch an, ok := subtree.ArchiveOf(a.Name()); {
+					case !ok || !a.Type().IsRegular():
 						s.problem(p+"/"+a.Name(), "a harness directory has no place for it, so the "+s.cmd+" leaves it out. "+harnessFix)
-					case !read[name][a.Name()]:
-						s.problem(p+"/"+a.Name()+"/", fmt.Sprintf("testdata/%s/%s is no archive the %s reads, so it reads no file here. %s", name, introot.ArchiveFile(a.Name()), s.cmd, harnessFix))
+					case !read[name][an]:
+						s.problem(p+"/"+a.Name(), fmt.Sprintf("testdata/%s/%s is no archive the %s reads, so it reads no member here. %s", name, introot.ArchiveFile(an), s.cmd, harnessFix))
 					}
 				}
 			}
@@ -633,17 +633,17 @@ func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[st
 	return nil
 }
 
-// harnessFix ends a problem with a file or directory of a harness
-// directory that no reader reads.
+// harnessFix ends a problem with a file, a directory or a member of a
+// harness directory that no reader reads.
 const harnessFix = "Delete it, or run hypercase strip, which removes it."
 
-// productOf returns the case whose product the file f of a harness
-// directory, by its path from the top of the repository, would be a file
-// of, if it is one: a file under via/<converter>/ below the directory of
-// the given archive of the corpus.
+// productOf returns the case whose product the member f of a harness
+// directory, by its packed file's path from the top of the repository, a
+// slash and its name, would be a file of, if it is one: a member under
+// via/<converter>/ of the given archive's packed file.
 func (s *snapshot) productOf(corpus, name, f string) (caseKey, bool) {
 	for _, g := range s.declared.Regs {
-		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.ArchiveDir(corpus, name))+"/")
+		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.PackedFile(corpus, name))+"/")
 		if !ok {
 			continue
 		}
@@ -664,13 +664,13 @@ func (s *snapshot) also(what string) string {
 }
 
 // addArchive reads the inputs and cases of the archive at p, whose bytes
-// are data, merged with the files of its cases in harness directories in
-// tree, as subtree.ReadDeclared reads them: those the registries say each
-// package's update writes. A section of the archive an update writes is a
-// problem, since an archive has only what people write, and so is each
-// file of a harness directory it leaves out. It places each section by its
-// name: an input's in/ sections and its other hand-written sections, and a
-// perturbation's in/ and delete, belong to the input, its
+// are data, merged with the members of its packed files in harness
+// directories in tree, as subtree.ReadDeclared reads them: those the
+// registries say each package's update writes. A section of the archive an
+// update writes is a problem, since an archive has only what people write,
+// and so is each member of a packed file it leaves out. It places each
+// section by its name: an input's in/ sections and its other hand-written
+// sections, and a perturbation's in/ and delete, belong to the input, its
 // out/<test>/<lang>/ sections to its cases, and its via/<converter>/<lang>/
 // sections, a file converter's product, to the converter's case. A
 // perturbation's declined section says why the perturbation declines the
@@ -679,7 +679,7 @@ func (s *snapshot) also(what string) string {
 // file, which doesn't exist. It reads what an input states and what a
 // case's outcome is with the archive package's parsers, and fails on a
 // section of those it can't read. A problem names a case's file by its
-// path below the archive's directory in a harness directory.
+// member's name in the archive's packed file in a harness directory.
 func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) error {
 	parsed := archive.Parse(data)
 	hand := &archive.Archive{Comment: parsed.Comment}
@@ -691,9 +691,9 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		}
 		hand.Sections = append(hand.Sections, sec)
 	}
-	// An update writes an archive's files in a harness directory as many
-	// files, under the corpus root's lock, so a read of the working tree
-	// takes it shared, to read them as one update left them.
+	// An update writes an archive's packed file in a harness directory
+	// under the corpus root's lock, so a read of the working tree takes it
+	// shared, as rootlock says.
 	release := func() {}
 	if s.loc.lock != "" {
 		r, err := rootlock.Shared(s.loc.lock)
@@ -710,14 +710,15 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	for _, f := range unread {
 		also := ""
 		// A file converter's product, where a registry declares one of the
-		// name over the corpus, is the files of the harness directory of the
-		// package that owns it, which ReadDeclared read: a file it leaves
-		// out, in another, takes nothing from the case.
+		// name over the corpus, is the members of the packed file in the
+		// harness directory of the package that owns it, which ReadDeclared
+		// read: a member it leaves out, in another, takes nothing from the
+		// case.
 		if k, ok := s.productOf(corpus, name, f); ok && !s.fileConverters[corpus][k.test] {
 			s.leftOut[k] = true
 			also = s.also(", and doesn't compare its case's product")
 		}
-		s.problem(f, "no update writes the file, by what the registries say, so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
+		s.problem(f, "no update writes the member, by what the registries say, so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
 	}
 	baseKey := inputKey{corpus: corpus, archive: name}
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}
@@ -736,7 +737,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	dropped := map[string]bool{}
 	s.dropped[archiveKey{corpus: corpus, archive: name}] = dropped
 	for _, sec := range written {
-		s.problem(p+", "+sec, "an update writes this file, in a harness directory under testdata/hypercase/, and an archive has only what people write, so the "+s.cmd+" leaves it out.")
+		s.problem(p+", "+sec, "an update writes this file, in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write, so the "+s.cmd+" leaves it out.")
 	}
 	cantPlace := func(section string) {
 		dropped[section] = true
@@ -1086,7 +1087,7 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 const keptInputs = "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file"
 
 // outDir and viaDir are the directories of a case's files and of its
-// product, below its archive's directory in a harness directory, as a
+// product, in its archive's packed file in a harness directory, as a
 // problem names them: <prefix>out/<test>/ and <prefix>via/<test>/.
 func outDir(ck caseKey) string {
 	return ck.c.in.HarnessPrefix() + archive.Out + "/" + ck.test.Name() + "/"

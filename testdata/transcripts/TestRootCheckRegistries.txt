@@ -40,9 +40,9 @@ $ go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/registry.json  # the root package's own registry, from a later hypercase
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's own registry, from a later hypercase
 $ go test  # pkg-a
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
           {
         -   "format": 24,
         +   "format": 23,
@@ -50,10 +50,10 @@ $ go test  # pkg-a
             "testFiles": [
               "[^._]*_test.go"
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/hypercase/go/_top/registry.json can't be read: it holds format 24, and this hypercase reads format 23.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
     testdata/hypercase/go/b/registry.json can't be read: it holds format 24, and this hypercase reads format 23.
         Run the update of the go package in b to write it.
-    testdata/hypercase/go/~/registry.json can't be read: it holds format 24, and this hypercase reads format 23.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

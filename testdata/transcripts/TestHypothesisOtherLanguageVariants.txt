@@ -77,13 +77,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
 $ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it
-$ edit testdata/hypercase/rust/r/cells/interest/perturbation/looped/in/c/A1  # the other language's looped variant, as this language's looped makes it
-$ edit testdata/hypercase/rust/r/cells/loop/perturbation/looped/in/c/A1  # the other language's looped variant, as this language's looped makes it
-$ edit testdata/hypercase/rust/r/cells/missing/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
-$ edit testdata/hypercase/rust/r/cells/negative/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
-$ edit testdata/hypercase/rust/r/cells/twice/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
-$ edit testdata/hypercase/rust/r/cells/twice/out/list/outcome  # list's outcomes on the base and on the other language's looped variant
-$ edit testdata/hypercase/rust/r/cells/twice/perturbation/looped/out/list/outcome  # list's outcomes on the base and on the other language's looped variant
+$ edit testdata/hypercase/rust/r/cells/interest.hypercase/perturbation/looped/in/c/A1  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/hypercase/rust/r/cells/loop.hypercase/perturbation/looped/in/c/A1  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/hypercase/rust/r/cells/missing.hypercase/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/hypercase/rust/r/cells/negative.hypercase/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/hypercase/rust/r/cells/twice.hypercase/perturbation/looped/in/c/B1  # the other language's looped variant, as this language's looped makes it
+$ edit testdata/hypercase/rust/r/cells/twice.hypercase/out/list/outcome  # list's outcomes on the base and on the other language's looped variant
+$ edit testdata/hypercase/rust/r/cells/twice.hypercase/perturbation/looped/out/list/outcome  # list's outcomes on the base and on the other language's looped variant
 $ go test  # hyp
     cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.

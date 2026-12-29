@@ -88,9 +88,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 $ edit testdata/export/prices.txtar  # drop the variant doubled
 $ go test  # strip-a
-    testdata/hypercase/go/~/export/prices/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
+    testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices/perturbation/louder/go list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
           export/prices/perturbation/louder/go parse/go: passed; the converter parse of .; states []; files [inputs outcome]
           export/prices/perturbation/louder/go resolve/go: passed; the converter resolve of .; states []; files [inputs outcome]
@@ -136,7 +136,7 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ go test ./b  # strip-b
-    testdata/hypercase/go/b/export/prices/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
+    testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/b/checks/products.txt, the corpus check products's findings, differs (-golden +got):
           export/prices/perturbation/louder/go import/go evaluate/out/values.txt "A1 3\n"

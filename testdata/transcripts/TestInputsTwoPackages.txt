@@ -1,5 +1,5 @@
-$ rm testdata/hypercase/go/~/script/twice/out/echo/inputs  # drop both cases' inputs
-$ rm testdata/hypercase/go/b/script/twice/out/shout/inputs  # drop both cases' inputs
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs  # drop both cases' inputs
+$ rm testdata/hypercase/go/b/script/twice.hypercase/out/shout/inputs  # drop both cases' inputs
 $ go test  # pkg-a
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
         echo: Does what the input's do/ tree says.

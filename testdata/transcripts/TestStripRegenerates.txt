@@ -86,18 +86,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/gone/quote/A1  # a file a person left
 $ edit testdata/hypercase/go/b/checks/old.txt  # a file a person left
-$ edit testdata/hypercase/go/b/export/prices/out/nutrition/outcome  # a file a person left
-$ edit testdata/hypercase/go/b/export/prices/perturbation/gone/in/import/out/quote/A1  # a file a person left
-$ edit testdata/hypercase/go/b/export/prices/variant/doubled/out/nutrition/outcome  # a file a person left
-$ edit testdata/hypercase/go/~/export/prices/via/gone/quote/A1  # a file a person left
-$ edit testdata/hypercase/go/b/export/prices/notes.txt  # a file a person left
-$ edit testdata/hypercase/go/b/export/prices/out/list/old.txt  # a file a person left
-$ edit testdata/hypercase/go/~/export/prices/.DS_Store  # a file a person left
-$ edit testdata/hypercase/go/~/notes.txt  # a file a person left
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/outcome  # a file a person left
+$ edit testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/in/import/out/quote/A1  # a file a person left
+$ edit testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome  # a file a person left
+$ edit testdata/hypercase/go/_top/export/.DS_Store  # a file a person left
+$ edit testdata/hypercase/go/_top/notes.txt  # a file a person left
+$ edit testdata/hypercase/go/b/export/prices.hypercase/notes.txt  # a file a person left
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/list/old.txt  # a file a person left
 $ hypercase strip
+testdata/hypercase/go/_top/: removed 39 files
 testdata/hypercase/go/b/: removed 38 files
-testdata/hypercase/go/~/: removed 39 files
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and again until nothing changes.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a

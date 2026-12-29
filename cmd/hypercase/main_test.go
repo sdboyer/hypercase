@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -18,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
@@ -49,8 +51,10 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 	return commits
 }
 
-// write writes files to the repository as g.Write does, then moves each
-// file an update writes out of each archive among them, into the harness
+// write writes files to the repository as g.Write does, but a member of a
+// packed file, by its location, as subtree.SplitMember splits it, into its
+// packed file, then moves each section an update writes out of each
+// archive among them, into the archive's packed file in the harness
 // directory of the package whose update writes it, by the registries in
 // the repository, as an update leaves it: a perturbation's variant's
 // input in its owner's, a case's files in its test's owner's, and the
@@ -63,10 +67,25 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 // there.
 func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 	t.Helper()
-	g.Write(files)
+	plain := map[string]string{}
+	members := map[string]map[string]string{} // by packed file: the members to write, by name
+	setMember := func(file, name, data string) {
+		if members[file] == nil {
+			members[file] = map[string]string{}
+		}
+		members[file][name] = data
+	}
+	for p, data := range files {
+		if file, name, ok := subtree.SplitMember(p); ok {
+			setMember(file, name, data)
+			continue
+		}
+		plain[p] = data
+	}
+	g.Write(plain)
 	declared := map[string]*registry.Declared{}
 	moved := map[string]string{}
-	for _, p := range slices.Sorted(maps.Keys(files)) {
+	for _, p := range slices.Sorted(maps.Keys(plain)) {
 		parts := strings.Split(p, "/")
 		i := len(parts) - 3
 		name, isArchive := strings.CutSuffix(parts[len(parts)-1], ".txtar")
@@ -91,7 +110,7 @@ func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 				continue
 			}
 			w := writerOf(t, d, corpus, m)
-			moved[registry.DirOf(w.Lang, w.Dir)+"/"+corpus+"/"+name+"/"+m.HarnessPath()] = string(sec.Data)
+			setMember(registry.DirOf(w.Lang, w.Dir)+"/"+subtree.PackedFile(corpus, name), m.HarnessPath(), string(sec.Data))
 		}
 		if len(hand.Sections) < len(a.Sections) {
 			removeHarnessed(t, g, corpus, name)
@@ -99,25 +118,73 @@ func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 		moved[p] = string(hand.Format())
 	}
 	g.Write(moved)
+	for _, file := range slices.Sorted(maps.Keys(members)) {
+		err := subtree.Rewrite(filepath.Join(g.Dir, filepath.FromSlash(file)), func(m map[string][]byte) {
+			for name, data := range members[file] {
+				m[name] = []byte(data)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
-// removeHarnessed removes the directory of the archive of the given name
-// in the corpus from every harness directory in the repository.
-func removeHarnessed(t testing.TB, g *gittest.Repo, corpus, name string) {
+// readMember returns the bytes of the member at p, a member's location
+// from the top of g, as subtree.SplitMember splits it, or an error that is
+// fs.ErrNotExist where its packed file has no such member.
+func readMember(t testing.TB, g *gittest.Repo, p string) ([]byte, error) {
 	t.Helper()
-	dirs, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(root.Registries), "*", "*", corpus, name))
+	file, name, ok := subtree.SplitMember(p)
+	if !ok {
+		t.Fatalf("%s is no member's location", p)
+	}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(file)))
+	if err != nil {
+		return nil, err
+	}
+	ms, err := subtree.Unpack(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range dirs {
-		if err := os.RemoveAll(d); err != nil {
+	for _, m := range ms {
+		if m.Name == name {
+			return m.Data, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: %w", p, fs.ErrNotExist)
+}
+
+// removeMember removes the member at p, a member's location from the top
+// of g, from its packed file.
+func removeMember(t testing.TB, g *gittest.Repo, p string) {
+	t.Helper()
+	file, name, ok := subtree.SplitMember(p)
+	if !ok {
+		t.Fatalf("%s is no member's location", p)
+	}
+	if err := subtree.Rewrite(filepath.Join(g.Dir, filepath.FromSlash(file)), func(m map[string][]byte) { delete(m, name) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// removeHarnessed removes the packed file of the archive of the given name
+// in the corpus from every harness directory in the repository.
+func removeHarnessed(t testing.TB, g *gittest.Repo, corpus, name string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(root.Registries), "*", "*", filepath.FromSlash(subtree.PackedFile(corpus, name))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := os.Remove(f); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
 // removeArchive removes the archive at p, a slash path from the top, and
-// its directory in every harness directory, as removing the archive and
+// its packed file in every harness directory, as removing the archive and
 // running the updates leaves the tree.
 func removeArchive(t testing.TB, g *gittest.Repo, p string) {
 	t.Helper()
@@ -125,10 +192,11 @@ func removeArchive(t testing.TB, g *gittest.Repo, p string) {
 	removeHarnessed(t, g, path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar"))
 }
 
-// harnessFile returns the path, from the top of g, of the file of the
-// member, as the archive's grammar names it, of the archive at p, a slash
-// path from the top: in the harness directory of the package whose update
-// writes it, as write puts it.
+// harnessFile returns the location, from the top of g, of the member, as
+// the archive's grammar names it, of the archive at p, a slash path from
+// the top: in its packed file in the harness directory of the package
+// whose update writes it, as write puts it, and as subtree.SplitMember
+// splits it.
 func harnessFile(t testing.TB, g *gittest.Repo, p, member string) string {
 	t.Helper()
 	m, err := archive.ParseMember(member)
@@ -142,7 +210,7 @@ func harnessFile(t testing.TB, g *gittest.Repo, p, member string) string {
 		t.Fatal(err)
 	}
 	w := writerOf(t, d, corpus, m)
-	return registry.DirOf(w.Lang, w.Dir) + "/" + corpus + "/" + name + "/" + m.HarnessPath()
+	return registry.DirOf(w.Lang, w.Dir) + "/" + subtree.PackedFile(corpus, name) + "/" + m.HarnessPath()
 }
 
 // writerOf returns the registry, of d, of the package whose update writes

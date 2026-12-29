@@ -59,7 +59,7 @@ fn test_ranges_rank() {
     // A product of calc, which no registry declares a file converter, in
     // the harness directory, where no update writes it.
     const PRODUCT: &str = "-- via/calc/go/sheet/A1 --\n4\n";
-    const LEFT_OUT: &str = "testdata/hypercase/go/~/sheet/x/via/calc/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.";
+    const LEFT_OUT: &str = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.";
     let product_map = |stdout: &str, via: &str| {
         inputs(&format!(
             "stdout.txt\n  {stdout}\nvia/calc/sheet/A1\n  {via}\n"

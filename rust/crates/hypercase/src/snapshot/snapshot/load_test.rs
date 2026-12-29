@@ -338,9 +338,9 @@ fn test_extract_refuses() {
     write_file(
         &join(
             c.workspace(),
-            "testdata/hypercase/rust/~/sheet/twice/perturbation/looped/in/sheet/A1",
+            "testdata/hypercase/rust/_top/sheet/twice.hypercase",
         ),
-        b"=A1\n",
+        b"== perturbation/looped/in/sheet/A1 4 ==\n=A1\n\n",
     );
     let dir = join(&t.dir(), "x");
     write_file(&join(&dir, "mine"), b"a person's file\n");

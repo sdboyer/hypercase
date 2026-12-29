@@ -33,18 +33,17 @@ $ git add -A
 $ git commit -q -m main
 $ git checkout -q branch
 $ git merge -q main
-Auto-merging testdata/hypercase/go/~/registry.json
-CONFLICT (content): Merge conflict in testdata/hypercase/go/~/registry.json
-Auto-merging testdata/hypercase/go/~/script/twice/out/echo/inputs
-CONFLICT (content): Merge conflict in testdata/hypercase/go/~/script/twice/out/echo/inputs
-Auto-merging testdata/hypercase/go/~/script/twice/out/echo/values.txt
-CONFLICT (content): Merge conflict in testdata/hypercase/go/~/script/twice/out/echo/values.txt
+warning: Cannot merge binary files: testdata/hypercase/go/_top/registry.json (HEAD vs. main)
+Auto-merging testdata/hypercase/go/_top/registry.json
+CONFLICT (content): Merge conflict in testdata/hypercase/go/_top/registry.json
+warning: Cannot merge binary files: testdata/hypercase/go/_top/script/twice.hypercase (HEAD vs. main)
+Auto-merging testdata/hypercase/go/_top/script/twice.hypercase
+CONFLICT (content): Merge conflict in testdata/hypercase/go/_top/script/twice.hypercase
 Automatic merge failed; fix conflicts and then commit the result.
 [exit 1]
 $ git diff --name-only --diff-filter=U
-testdata/hypercase/go/~/registry.json
-testdata/hypercase/go/~/script/twice/out/echo/inputs
-testdata/hypercase/go/~/script/twice/out/echo/values.txt
+testdata/hypercase/go/_top/registry.json
+testdata/hypercase/go/_top/script/twice.hypercase
 $ git checkout --theirs -- testdata/hypercase
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-alt
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

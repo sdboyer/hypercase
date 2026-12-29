@@ -57,8 +57,8 @@ fn test_outcomes() {
         }
         // The registry records the classifier, and that the project gives
         // Codes.
-        s.cat("testdata/hypercase/rust/~/registry.json");
-        let reg = text(s.read("testdata/hypercase/rust/~/registry.json"));
+        s.cat("testdata/hypercase/rust/_top/registry.json");
+        let reg = text(s.read("testdata/hypercase/rust/_top/registry.json"));
         for want in [
             r#""codes": true"#,
             r#""classifier": {"#,
@@ -582,10 +582,8 @@ fn test_known_gap_outcome_codes() {
             drop_sections("out/echo/rust/outcome"),
         );
         let mut files = s.snapshot();
-        files.insert(
-            s.harness_file(negative, "out/echo/rust/outcome"),
-            b"failed\ncodes S1\n".to_vec(),
-        );
+        let outcome = s.harness_file(negative, "out/echo/rust/outcome");
+        s.set_member(&mut files, &outcome, b"failed\ncodes S1\n");
         let r = s.update("judged-codes", &[]);
         s.passes(&r);
         s.unchanged(&files);
@@ -1125,7 +1123,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
-        &["testdata/hypercase/rust/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):"],
+        &["testdata/hypercase/rust/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):"],
     );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);
@@ -1133,9 +1131,9 @@ fn test_checks() {
         s.passes(&r);
         let r = s.run("b", "tr-b-checks", false, &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/checks/cases.txt");
+        s.cat("testdata/hypercase/rust/_top/checks/cases.txt");
         let (root, b) = (
-            s.read("testdata/hypercase/rust/~/checks/cases.txt"),
+            s.read("testdata/hypercase/rust/_top/checks/cases.txt"),
             s.read("testdata/hypercase/rust/b/checks/cases.txt"),
         );
         if root != b {
@@ -1146,34 +1144,34 @@ fn test_checks() {
             ));
         }
         for (name, want) in [("unsorted", "a\nb\n"), ("alters", "")] {
-            let got = text(s.read(&format!("testdata/hypercase/rust/~/checks/{name}.txt")));
+            let got = text(s.read(&format!("testdata/hypercase/rust/_top/checks/{name}.txt")));
             if got != want {
                 s.error(format!("{name}'s findings are {got:?}, want {want:?}"));
             }
         }
 
         // The findings are a golden.
-        let cases = s.read("testdata/hypercase/rust/~/checks/cases.txt");
+        let cases = s.read("testdata/hypercase/rust/_top/checks/cases.txt");
         let mut by_hand = b"a finding by hand\n".to_vec();
         by_hand.extend_from_slice(&cases);
         s.write(
-            "testdata/hypercase/rust/~/checks/cases.txt",
+            "testdata/hypercase/rust/_top/checks/cases.txt",
             &by_hand,
             "add a finding by hand",
         );
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
-        &["testdata/hypercase/rust/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):\n    - a finding by hand"],
+        &["testdata/hypercase/rust/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):\n    - a finding by hand"],
     );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &cases);
-        s.remove("testdata/hypercase/rust/~/checks/unsorted.txt", "remove a check's findings");
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &cases);
+        s.remove("testdata/hypercase/rust/_top/checks/unsorted.txt", "remove a check's findings");
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
-        &["testdata/hypercase/rust/~/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing."],
+        &["testdata/hypercase/rust/_top/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing."],
     );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);
@@ -1183,19 +1181,19 @@ fn test_checks() {
         // A findings file no check writes is a stale entry: it fails a normal
         // run, and an update deletes it.
         s.write(
-            "testdata/hypercase/rust/~/checks/gone.txt",
+            "testdata/hypercase/rust/_top/checks/gone.txt",
             b"x\n",
             "leave the findings of a check that is gone",
         );
         let r = s.normal("tr-checks", &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/~/checks/gone.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check gone.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."],
+            &["testdata/hypercase/rust/_top/checks/gone.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check gone.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."],
         );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);
-        if s.exists("testdata/hypercase/rust/~/checks/gone.txt") {
-            s.error("the update left testdata/hypercase/rust/~/checks/gone.txt");
+        if s.exists("testdata/hypercase/rust/_top/checks/gone.txt") {
+            s.error("the update left testdata/hypercase/rust/_top/checks/gone.txt");
         }
 
         // A check reads committed files: a hand edit to an outcome moves the
@@ -1210,7 +1208,7 @@ fn test_checks() {
         &r,
         &[
             "out/echo/outcome differs (-golden +got):",
-            "testdata/hypercase/rust/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
+            "testdata/hypercase/rust/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
             "- script/twice echo/rust: passed; the suite echo of .",
             "+ script/twice echo/rust: passed; reads circular; the suite echo of .",
         ],
@@ -1222,7 +1220,7 @@ fn test_checks() {
 
         // An archive no check can read fails every check, and an update writes
         // no findings.
-        let findings = s.read("testdata/hypercase/rust/~/checks/cases.txt");
+        let findings = s.read("testdata/hypercase/rust/_top/checks/cases.txt");
         s.write(
             "testdata/script/broken.txtar",
             b"A section twice.\n-- in/do/out/values.txt --\nx\n-- in/do/out/values.txt --\ny\n",
@@ -1235,7 +1233,7 @@ fn test_checks() {
         let r = s.update("tr-checks", &[]);
         let want = every(unreadable);
         s.fails(&r, &want.each_ref().map(String::as_str));
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &findings);
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &findings);
         s.remove_archive("testdata/script/broken.txtar", "remove the broken archive");
 
         // A declined section beside the variant's inputs records no decline:
@@ -1257,7 +1255,7 @@ fn test_checks() {
         &["perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant."],
     );
         s.lacks(&r, &["the corpus check cases's findings, differs"]);
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &findings);
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &findings);
         s.restore_merged(TWICE, &settled, "remove the section");
 
         // The cases of a perturbation no corpus type lists are a stale entry
@@ -1275,7 +1273,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/~/script/twice/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone."],
+            &["testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone."],
         );
         s.lacks(
             &r,
@@ -1286,7 +1284,7 @@ fn test_checks() {
         );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &findings);
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &findings);
         s.has_sections(TWICE, &[], &["perturbation/gone/"]);
 
         // A perturbation's variant whose flaws can't be known, one its
@@ -1301,7 +1299,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         let want = every(declined);
         s.fails(&r, &want.each_ref().map(String::as_str));
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &findings);
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &findings);
         // A declined section beside the variant's inputs records no decline
         // either, and the failure says so.
         let unrecorded = s.merged(TWICE);
@@ -1318,7 +1316,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         let want = every(beside);
         s.fails(&r, &want.each_ref().map(String::as_str));
-        s.same("testdata/hypercase/rust/~/checks/cases.txt", &findings);
+        s.same("testdata/hypercase/rust/_top/checks/cases.txt", &findings);
         s.restore_merged(TWICE, &unrecorded, "remove the section");
         // The update records each decline, so the checks read the cases, and
         // a variant whose decline the archive records has none: its cases'
@@ -1344,7 +1342,7 @@ fn test_checks() {
             ],
             &[],
         );
-        let cases = text(s.read("testdata/hypercase/rust/~/checks/cases.txt"));
+        let cases = text(s.read("testdata/hypercase/rust/_top/checks/cases.txt"));
         if cases.contains("script/twice/perturbation/")
             || !cases.contains(&format!("script/twice {}:", rust_test("echo")))
         {
@@ -1406,7 +1404,7 @@ fn test_check_gaps() {
         let mut s = sandbox("TestCheckGaps", "check-gaps");
         let r = s.normal("check-gaps", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/checks/located.txt");
+        s.cat("testdata/hypercase/rust/_top/checks/located.txt");
         for (archive, why, prefix, case) in [
             (
                 "negative",
@@ -1475,8 +1473,8 @@ fn test_check_shared_gaps() {
         s.passes(&r);
         let r = s.normal("check-gaps", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/checks/located.txt");
-        let got = text(s.read("testdata/hypercase/rust/~/checks/located.txt"));
+        s.cat("testdata/hypercase/rust/_top/checks/located.txt");
+        let got = text(s.read("testdata/hypercase/rust/_top/checks/located.txt"));
         if !got.contains("script/negative/variant/doubled echo/rust is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n")
             || got.contains("variant/dangling")
         {
@@ -1603,8 +1601,8 @@ fn test_check_paths() {
         let r = s.normal("two-types-paths", &[]);
         s.passes(&r);
         let (reg, findings) = (
-            "testdata/hypercase/rust/~/registry.json",
-            "testdata/hypercase/rust/~/checks/paths.txt",
+            "testdata/hypercase/rust/_top/registry.json",
+            "testdata/hypercase/rust/_top/checks/paths.txt",
         );
         s.cat(findings);
         let want = "grid format/rust: through grid-parse/rust\ngrid grid-parse/rust: through no converter\nscript format/rust: through parse/rust\nscript parse/rust: through no converter\n";
@@ -1612,7 +1610,7 @@ fn test_check_paths() {
         if got != want {
             s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
         }
-        let got = text(s.read("testdata/hypercase/rust/~/checks/alters-paths.txt"));
+        let got = text(s.read("testdata/hypercase/rust/_top/checks/alters-paths.txt"));
         if !got.is_empty() {
             s.error(format!("alters-paths found {got:?}, want nothing"));
         }
@@ -1649,9 +1647,9 @@ fn test_check_paths() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 "-             \"grid-parse\"\n+             \"parse\"",
-                "testdata/hypercase/rust/~/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
+                "testdata/hypercase/rust/_top/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
                 "- script format/rust: through parse/rust\n+ script format/rust: grid-parse/rust has no case of script/a\n+ script format/rust: through grid-parse/rust",
             ],
         );
@@ -1701,7 +1699,7 @@ fn test_check_path_gaps() {
         s.passes(&r);
         let r = s.normal("ladder-page", &[]);
         s.passes(&r);
-        let findings = "testdata/hypercase/rust/~/checks/page.txt";
+        let findings = "testdata/hypercase/rust/_top/checks/page.txt";
         s.cat(findings);
         let want = "script/fine: shown\n\
             script/gapped-both: left out, built through the known gaps of resolve/rust, parse/rust\n\
@@ -1751,7 +1749,7 @@ fn test_check_failures() {
             let r = s.update(reg, &[]);
             s.fails(&r, &[want]);
             s.result(&r, &format!("checks/{check}"), Status::Fail);
-            if s.exists(&format!("testdata/hypercase/rust/~/checks/{check}.txt")) {
+            if s.exists(&format!("testdata/hypercase/rust/_top/checks/{check}.txt")) {
                 s.error(format!("{reg}'s update wrote findings"));
             }
             let r = s.normal(reg, &[]);
@@ -1759,7 +1757,7 @@ fn test_check_failures() {
         }
         let r = s.update("check-none", &[]);
         s.passes(&r);
-        let got = text(s.read("testdata/hypercase/rust/~/checks/none.txt"));
+        let got = text(s.read("testdata/hypercase/rust/_top/checks/none.txt"));
         if !got.is_empty() {
             s.error(format!("none's findings are {got:?}, want an empty file"));
         }

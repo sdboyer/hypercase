@@ -1,0 +1,13 @@
+== out/evaluate/error.txt 19 ==
+A1: unexpected "-"
+
+== out/evaluate/failure 45 ==
+can't evaluate the sheet: A1: unexpected "-"
+
+== out/evaluate/inputs 23 ==
+error.txt
+  all inputs
+
+== out/evaluate/outcome 7 ==
+failed
+

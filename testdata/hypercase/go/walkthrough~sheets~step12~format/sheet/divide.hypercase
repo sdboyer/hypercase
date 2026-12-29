@@ -1,0 +1,30 @@
+== out/format/formulas.txt 12 ==
+A1 =B1 / C1
+
+== out/format/inputs 27 ==
+formulas.txt
+  in/sheet/A1
+
+== out/format/outcome 7 ==
+passed
+
+== perturbation/looped/out/format/formulas.txt 7 ==
+A1 =A1
+
+== perturbation/looped/out/format/inputs 47 ==
+formulas.txt
+  perturbation/looped/in/sheet/A1
+
+== perturbation/looped/out/format/outcome 7 ==
+passed
+
+== perturbation/renamed/out/format/formulas.txt 12 ==
+A2 =B2 / C2
+
+== perturbation/renamed/out/format/inputs 48 ==
+formulas.txt
+  perturbation/renamed/in/sheet/A2
+
+== perturbation/renamed/out/format/outcome 7 ==
+passed
+

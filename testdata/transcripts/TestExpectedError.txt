@@ -30,7 +30,7 @@ $ go test  # judged
         --- PASS: TestCorpus/script/reworded
             --- PASS: TestCorpus/script/reworded/echo
 PASS
-$ rm -r testdata/hypercase/go/~/script/loop  # remove the files of loop's cases
+$ rm testdata/hypercase/go/_top/script/loop.hypercase  # remove the files of loop's cases
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

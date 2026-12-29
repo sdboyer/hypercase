@@ -44,7 +44,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/values.txt  # edit what upper's case of echo records
+$ edit testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # edit what upper's case of echo records
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/errs/perturbation/upper/go: Uppercases every file under do/out/.
@@ -76,7 +76,7 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/values.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # put it back
 $ edit testdata/script/garbled.txtar  # mark looped's case of echo
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs

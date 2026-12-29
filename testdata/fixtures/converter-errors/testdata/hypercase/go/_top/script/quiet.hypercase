@@ -1,0 +1,34 @@
+== out/calc/error.txt 17 ==
+D1: not a number
+
+== out/calc/inputs 10 ==
+error.txt
+
+== out/calc/outcome 23 ==
+passed
+reads malformed
+
+== out/evaluate/inputs 0 ==
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/format/inputs 10 ==
+trail.txt
+
+== out/format/outcome 7 ==
+passed
+
+== out/format/trail.txt 6 ==
+parse
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/inputs 0 ==
+
+== out/resolve/outcome 7 ==
+passed
+

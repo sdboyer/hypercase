@@ -13,14 +13,14 @@ const TWICE: &str = "testdata/script/twice.txtar";
 
 /// The files of twice that the fixture shared's packages' updates write:
 /// the root package's echo and b's shout, in their harness directories.
-const ECHO_VALUES: &str = "testdata/hypercase/rust/~/script/twice/out/echo/values.txt";
-const SHOUT_VALUES: &str = "testdata/hypercase/rust/b/script/twice/out/shout/values.txt";
+const ECHO_VALUES: &str = "testdata/hypercase/rust/_top/script/twice.hypercase/out/echo/values.txt";
+const SHOUT_VALUES: &str = "testdata/hypercase/rust/b/script/twice.hypercase/out/shout/values.txt";
 
 /// Removes the files of twice that both of the fixture shared's packages'
 /// updates write. Go: stripShared.
 fn strip_shared(s: &mut Sandbox) {
     s.remove_all(
-        "testdata/hypercase/rust/~/script",
+        "testdata/hypercase/rust/_top/script",
         "remove the root package's files",
     );
     s.remove_all("testdata/hypercase/rust/b/script", "remove b's files");
@@ -144,7 +144,7 @@ fn test_update_rereads() {
                 ),
             );
             s.remove_all(
-                "testdata/hypercase/rust/~/script",
+                "testdata/hypercase/rust/_top/script",
                 "remove the root package's files",
             );
             let r = s.update("pkg-a", &[]);
@@ -161,7 +161,7 @@ fn test_update_rereads() {
             let r = s.update("pkg-a", &[]);
             s.passes(&r);
             s.some_match(
-                "/~/script/twice/out/echo/",
+                "/_top/script/twice.hypercase/out/echo/",
                 "the update after the edit writes echo's files",
             );
         }

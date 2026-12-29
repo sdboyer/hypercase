@@ -1,6 +1,0 @@
-outside an update:
-  a, at dir/a.txtar
-  b-2, at dir/b-2.txtar
-during an update:
-  a, at dir/a.txtar
-  b-2, at dir/b-2.txtar

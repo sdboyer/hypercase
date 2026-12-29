@@ -85,7 +85,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase/go/~/registry.json  # drop parse's path from export, by hand
+$ edit testdata/hypercase/go/_top/registry.json  # drop parse's path from export, by hand
 $ edit testdata/hypercase/go/b/registry.json  # drop parse's path from export, by hand
 $ rm testdata/.hypercase.lock  # the lock, which the update takes to write the files of an archive's cases
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place

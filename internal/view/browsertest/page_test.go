@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -25,6 +26,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
 )
@@ -4479,16 +4481,25 @@ func TestTestLanguagesOpensApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var unwritten []string
-	for p := range treeOf(t, g) {
-		if strings.HasPrefix(p, goDir+"/") && strings.Contains(p, "/out/evaluate/") {
-			unwritten = append(unwritten, p)
+	for p, data := range treeOf(t, g) {
+		if _, ok := subtree.ArchiveOf(path.Base(p)); !ok || !strings.HasPrefix(p, goDir+"/") {
+			continue
+		}
+		ms, err := subtree.Unpack([]byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			if strings.Contains("/"+m.Name, "/out/evaluate/") {
+				unwritten = append(unwritten, p+"/"+m.Name)
+			}
 		}
 	}
 	if len(unwritten) == 0 {
-		t.Fatalf("%s has no file of Go's evaluate", goDir)
+		t.Fatalf("%s has no member of Go's evaluate", goDir)
 	}
 	page, m := serveAt(t, g, langsAt, "")
-	const says = "no update writes the file, by what the registries say, so the view leaves it out"
+	const says = "no update writes the member, by what the registries say, so the view leaves it out"
 	var reported []string
 	for _, p := range m.Problems {
 		if strings.Contains(p.Msg, says) {

@@ -214,7 +214,7 @@ fn test_two_orders() {
             );
         }
         let got = String::from_utf8_lossy(
-            &reverse.read("testdata/hypercase/rust/~/script/fine/out/format/trail.txt"),
+            &reverse.read("testdata/hypercase/rust/_top/script/fine.hypercase/out/format/trail.txt"),
         )
         .into_owned();
         if got != "parse mutate\n" {
@@ -424,7 +424,7 @@ fn test_two_corpus_types() {
             &[("out/format/rust/trail.txt", "grid-parse\n")],
             &[],
         );
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         s.done();
     });
 }
@@ -828,7 +828,7 @@ fn test_converter_relations() {
             &r,
             &["the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run."],
         );
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         s.write(
             "testdata/script/fine.txtar",
             b"A script parse reads.\n",

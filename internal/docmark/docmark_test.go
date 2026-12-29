@@ -21,9 +21,9 @@ func TestParseMarker(t *testing.T) {
 			want: Marker{Kind: Source, Text: "walkthrough/sheets/step02/evaluate_test.go#loop", Path: "walkthrough/sheets/step02/evaluate_test.go", Region: "loop", Names: []string{}},
 		},
 		{
-			name: "source of a harness directory's file",
-			line: "<!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop/out/evaluate/error.txt -->",
-			want: Marker{Kind: Source, Text: "testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop/out/evaluate/error.txt", Path: "testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop/out/evaluate/error.txt", Names: []string{}},
+			name: "source of a harness directory's packed file",
+			line: "<!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop.hypercase -->",
+			want: Marker{Kind: Source, Text: "testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop.hypercase", Path: "testdata/hypercase/go/walkthrough~sheets~tutorial~step04/sheet/loop.hypercase", Names: []string{}},
 		},
 		{
 			name: "tree of a harness directory",
@@ -62,8 +62,8 @@ func TestParseMarker(t *testing.T) {
 		},
 		{
 			name: "the top's harness directory",
-			line: "<!-- source: testdata/hypercase/go/~/registry.json -->",
-			err:  "the marker names testdata/hypercase/go/~/registry.json, which is not under walkthrough/ or " + Harnesses,
+			line: "<!-- source: testdata/hypercase/go/_top/registry.json -->",
+			err:  "the marker names testdata/hypercase/go/_top/registry.json, which is not under walkthrough/ or " + Harnesses,
 		},
 		{
 			name: "a language's directory",

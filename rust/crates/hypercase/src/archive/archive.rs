@@ -10,7 +10,7 @@ use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_p
 use super::variants::variant_order;
 use super::{
     DECLINED, DELETE, InputId, InputKind, NameError, TestId, View, parse_member, split_input,
-    unportable, valid_name,
+    valid_name,
 };
 use crate::internal::{txtar, utf8};
 
@@ -100,9 +100,10 @@ impl Archive {
     /// section order. An archive with a problem of form runs no cases, and
     /// no update writes its cases' files. It takes each section's name
     /// apart with [`parse_member`], whose refusal is the section's problem,
-    /// and refuses a section an update writes, whose file is in a harness
-    /// directory, under `testdata/hypercase/`, since an archive is what
-    /// people write. Go: Check, which returns the problems alone.
+    /// and refuses a section an update writes, which is a member of a packed
+    /// file in a harness directory, under `testdata/hypercase/`, since an
+    /// archive is what people write. Go: Check, which returns the problems
+    /// alone.
     pub fn check(&self) -> Result<CheckedArchive, Vec<Problem>> {
         self.checked(false)
     }
@@ -110,10 +111,9 @@ impl Archive {
     /// Checks the form of an archive in memory that has sections an update
     /// writes, as [`Archive::check`] does, but refuses none of those: a
     /// perturbation's variant as a run makes it, or an archive merged with
-    /// the files of harness directories. It refuses a perturbation's
-    /// declined section that isn't UTF-8, since a reason, which
-    /// [`check_declined`](super::check_declined) judges, is text, and the
-    /// sections whose files [`unportable`](super::unportable) reports. Go:
+    /// the members of packed files. It refuses a perturbation's declined
+    /// section that isn't UTF-8, since a reason, which
+    /// [`check_declined`](super::check_declined) judges, is text. Go:
     /// CheckWithWritten, which returns the problems alone.
     pub fn check_with_written(&self) -> Result<CheckedArchive, Vec<Problem>> {
         self.checked(true)
@@ -138,7 +138,6 @@ impl Archive {
         let mut ps = Vec::new();
         let mut seen = HashSet::new();
         let mut names = Vec::new();
-        let mut files = Vec::new(); // the sections whose files are in a harness directory
         for s in &self.sections {
             if !seen.insert(s.name.as_str()) {
                 ps.push(problem(&s.name, "the section appears twice".to_owned()));
@@ -158,12 +157,9 @@ impl Archive {
             if !written && !m.hand_written() {
                 ps.push(problem(
                     &s.name,
-                    "its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write".to_owned(),
+                    "it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write".to_owned(),
                 ));
                 continue;
-            }
-            if !m.hand_written() {
-                files.push(s.name.clone());
             }
             match m.top() {
                 FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
@@ -178,7 +174,7 @@ impl Archive {
             }
         }
         ps.extend(conflicts(&names));
-        ps.extend(unportable(&files));
+        ps.extend(unpackable(&names));
         if ps.is_empty() {
             ps = self.check_variants();
         }
@@ -285,8 +281,7 @@ pub(super) fn problem(section: &str, msg: String) -> Problem {
 /// would have: the product's files are at paths in its input view, and its
 /// sections are `via/<converter>/<lang>/<path>`, in the input `id`. It
 /// reports a file outside any tree or in the tree params, one that is also
-/// the directory of another, and one [`unportable`](super::unportable)
-/// reports. Go: CheckVia.
+/// the directory of another, and one [`unpackable`] reports. Go: CheckVia.
 pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
@@ -298,7 +293,7 @@ pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Prob
         names.push(name);
     }
     ps.extend(conflicts(&names));
-    ps.extend(unportable(&names));
+    ps.extend(unpackable(&names));
     ps
 }
 
@@ -324,6 +319,23 @@ pub fn conflicts(names: &[String]) -> Vec<Problem> {
         }
     }
     ps
+}
+
+/// Each of `names`, section names, that a packed file can't have the member
+/// of, quoted: a name with a newline, which would end the member's header.
+/// A name that isn't UTF-8, which Go's twin reports too, is no `String`.
+/// Go: Unpackable.
+pub fn unpackable(names: &[String]) -> Vec<Problem> {
+    names
+        .iter()
+        .filter(|n| n.contains('\n'))
+        .map(|n| {
+            problem(
+                &quote(n),
+                "a packed file can't have a member of that name: it has a newline, which would end the member's header".to_owned(),
+            )
+        })
+        .collect()
 }
 
 impl Archive {
@@ -416,7 +428,7 @@ impl Archive {
     }
 
     /// The archive with every update-written section in its place, as an
-    /// archive merged with the files of harness directories orders them.
+    /// archive merged with the members of packed files orders them.
     /// The base comes first: its hand-written sections in the order
     /// written, then via/ and out/, each sorted by name. Each hand-written variant
     /// follows, in the order written, laid out the same way. Each

@@ -174,6 +174,27 @@ func TestHoldsName(t *testing.T) {
 	}
 }
 
+// TestUnpackable: a section name with a newline, or that isn't UTF-8, is
+// one no packed file can have the member of, reported quoted, and a name
+// of other odd characters is one it can have. CheckVia reports it for a
+// product's file.
+func TestUnpackable(t *testing.T) {
+	const msg = "a packed file can't have a member of that name: "
+	got := Unpackable([]string{"out/x/go/a", "out/x/go/a\nb", "out/x/go/\xff", "out/x/go/ a:b?", "out/x/go/.hypercase-tmp-1"})
+	want := []Problem{
+		{Section: `"out/x/go/a\nb"`, Msg: msg + "it has a newline, which would end the member's header"},
+		{Section: `"out/x/go/\xff"`, Msg: msg + "it isn't UTF-8"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Unpackable = %v, want %v", got, want)
+	}
+	got = CheckVia(InputID{}, NewTestID("import", "go"), []string{"quote/a", "quote/a\nb"})
+	want = []Problem{{Section: `"via/import/go/quote/a\nb"`, Msg: msg + "it has a newline, which would end the member's header"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("CheckVia = %v, want %v", got, want)
+	}
+}
+
 func TestWriteRefusesWhatReadsBackDifferently(t *testing.T) {
 	dir := t.TempDir()
 	name := filepath.Join(dir, "x.txtar")

@@ -20,25 +20,25 @@ use crate::stages::CorpusPlan;
 use crate::suite::test_id;
 use crate::toolchain::LANG;
 
-/// Reads the files of archives in the harness directories of the
-/// repository on disk, as [`subtree::read`] reads them. It reads an
-/// archive's files in the run's own harness directory once, and keeps what
-/// it read: a run reads them for the root-package check, its stale step,
-/// its cases' inputs and its corpus checks, so without it the run would
-/// read each file once for each. It reads an archive's files in another
-/// package's harness directory afresh each time, as that package's update
-/// may write them whenever the run lets go of the corpus root's lock: what
-/// it kept would be older than those writes.
+/// Reads the members of archives' packed files in the harness directories
+/// of the repository on disk, as [`subtree::read`] reads them. It reads an
+/// archive's packed file in the run's own harness directory once, and
+/// keeps what it read: a run reads it for the root-package check, its stale
+/// step, its cases' inputs and its corpus checks, so without it the run
+/// would read each packed file once for each. It reads an archive's packed
+/// file in another package's harness directory afresh each time, as that
+/// package's update may write it whenever the run lets go of the corpus
+/// root's lock: what it kept would be older than that write.
 /// [`HarnessFs::forget`] forgets what it kept, once the run writes in its
 /// own directory.
 ///
-/// It keeps the run's own files for the whole run, though the run lets go
-/// of the lock between its reads, on the assumption that only the
+/// It keeps the run's own members for the whole run, though the run lets
+/// go of the lock between its reads, on the assumption that only the
 /// package's own update writes the package's harness directory. A strip,
 /// or a second update of the same package, run at the same time breaks
-/// that assumption: what it kept is then older than the files, and the run
-/// can leave a file missing. The next normal run reports the file, and an
-/// update writes it again. Go: harnessFS.
+/// that assumption: what it kept is then older than the packed file, and
+/// the run can leave a member missing. The next normal run reports the
+/// member, and an update writes it again. Go: harnessFS.
 pub(crate) struct HarnessFs {
     fsys: Box<dyn Fs + Send + Sync>,
     /// The run's own harness directory, a slash path.
@@ -47,10 +47,9 @@ pub(crate) struct HarnessFs {
     kept: Mutex<HashMap<(String, String), Arc<KeptArchive>>>,
 }
 
-/// What reading one archive's files in the run's own harness directory
-/// gave, once it is set: its files, or an error, which a [`HarnessFs`]
-/// keeps too, since most archives have no directory in most harness
-/// directories. Go: keptArchive.
+/// What reading one archive's packed file in the run's own harness
+/// directory gave, once it is set: its members, or an error, which a
+/// [`HarnessFs`] keeps too. Go: keptArchive.
 type KeptArchive = OnceLock<Result<subtree::Files, jenny::Error>>;
 
 impl HarnessFs {
@@ -64,7 +63,7 @@ impl HarnessFs {
         }
     }
 
-    /// The files of the archive of the given name in the corpus, in the
+    /// The members of the archive of the given name in the corpus, in the
     /// harness directory `dir` of the language `lang`, as
     /// [`subtree::read`] reads them, each caller its own copy. Go: read.
     pub(crate) fn read(
@@ -88,12 +87,12 @@ impl HarnessFs {
             .clone()
     }
 
-    /// Reads the files of each archive of `names` in the corpus, in the
-    /// run's own harness directory, as [`HarnessFs::read`] does, several
+    /// Reads the packed file of each archive of `names` in the corpus, in
+    /// the run's own harness directory, as [`HarnessFs::read`] does, several
     /// archives at once, and returns once it has read them all, so the
-    /// reads of them that follow find them kept. Each file is a system call
-    /// or more, and an archive has a file for each of its cases' outputs,
-    /// which reads one after another would wait on in turn. Go: prefetch.
+    /// reads of them that follow find them kept. Each read is a few system
+    /// calls, which reads one after another would wait on in turn. Go:
+    /// prefetch.
     pub(crate) fn prefetch(&self, corpus: &str, names: &[String]) {
         let workers = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
@@ -164,10 +163,10 @@ impl Written {
         w
     }
 
-    /// The entry of an archive's directory in the package's harness
-    /// directory, a directory with a final slash or a file, that has the
-    /// file of `m`, where no update of the package writes it any longer,
-    /// and why; or none where one does. Go: stale.
+    /// The member of an archive's packed file in the package's harness
+    /// directory that is `m`, or the prefix, with a final slash, of the
+    /// members' names it is one of, where no update of the package writes
+    /// it any longer, and why; or none where one does. Go: stale.
     fn stale(&self, m: &Member) -> Option<(String, String)> {
         let input = m.input();
         let prefix = input.harness_prefix();
@@ -231,38 +230,43 @@ impl Written {
     }
 }
 
-/// A file or directory of the package's harness directory that no update
-/// of the package writes any longer, by its slash path from the harness
-/// directory, a directory's with a final slash, and why. Go: staleEntry.
+/// A file or directory of the package's harness directory, or members of a
+/// packed file there, that no update of the package writes any longer, and
+/// why. `path` is its slash path from the harness directory, a directory's
+/// with a final slash, and members' their packed file's path, a slash, and
+/// the member's name or the prefix, with a final slash, of the members'
+/// names; `file` is the packed file's path of members, and "" for a file or
+/// directory. Go: staleEntry.
 struct StaleEntry {
     path: String,
     why: String,
+    file: String,
 }
 
 /// What a walk of a harness directory finds, as
 /// [`Runner::stale_files`] says: the stale entries, the files the layout
-/// has no place for, the temp files writes left, and the files whose names
-/// a checkout can't keep, each with why.
+/// has no place for, the members it has no place for, and the temp files
+/// writes left.
 #[derive(Default)]
 struct Found {
     stale: Vec<StaleEntry>,
     unknown: Vec<String>,
+    members: Vec<String>,
     temps: Vec<String>,
-    unportable: Vec<StaleEntry>,
 }
 
 impl Found {
     fn extend(&mut self, f: Found) {
         self.stale.extend(f.stale);
         self.unknown.extend(f.unknown);
+        self.members.extend(f.members);
         self.temps.extend(f.temps);
-        self.unportable.extend(f.unportable);
     }
 }
 
 /// Says what a harness directory has, in a message about a file it has no
 /// place for. Go: noPlace.
-const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the files of each archive's cases under <corpus>/<archive>/";
+const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase";
 
 impl Runner {
     /// Finds, in `d`, the corpus root's registries merged, the package in
@@ -470,14 +474,15 @@ impl Runner {
     /// Finds what the package's harness directory has that no update of
     /// the package writes any longer, from what the package registers and
     /// the archives `read` lists, which no filter of the harness changes: a
-    /// corpus the package registers no type of, an archive's directory
-    /// whose archive is gone, a hand-written variant the archive no longer
-    /// lists, a test, file converter or perturbation the package no longer
-    /// registers or owns, and a corpus check it no longer registers. An
-    /// update deletes each such stale entry, and a normal run fails on
-    /// each, naming the update. Both fail on a file the layout has no place
-    /// for, or whose name a checkout can't keep, which only a person
-    /// deletes, as hypercase strip does, and on a temp file a write left.
+    /// corpus the package registers no type of, a packed file whose archive
+    /// is gone, or that has no members, the members of a hand-written
+    /// variant the archive no longer lists, and of a test, file converter
+    /// or perturbation the package no longer registers or owns, and a
+    /// corpus check it no longer registers. An update deletes each such
+    /// stale entry, and a normal run fails on each, naming the update. Both
+    /// fail on a file or a member the layout has no place for, which only a
+    /// person deletes, as hypercase strip does, and on a temp file a write
+    /// left.
     ///
     /// It runs before any case does, so no write of the update is in flight
     /// in the harness directory while it deletes. Go: staleFiles.
@@ -540,6 +545,7 @@ impl Runner {
                         "the package registers no corpus type of {}/",
                         self.root.corpus(name)
                     ),
+                    file: String::new(),
                 });
             }
         }
@@ -562,11 +568,11 @@ impl Runner {
                 shown(p)
             ));
         }
-        for e in &found.unportable {
+        for p in &found.members {
             t.error(format_args!(
-                "{} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: {}.\nDelete it, or run hypercase strip, which removes it.",
-                shown(&e.path),
-                e.why
+                "{} is a member a packed file has no place for: {}.\nDelete it, or run hypercase strip, which removes it.",
+                shown(p),
+                archive::NO_PLACE
             ));
         }
         if !self.update {
@@ -603,7 +609,18 @@ impl Runner {
                 },
             };
             let mut emptied = BTreeSet::new();
+            // By packed file: the members, and the prefixes of members'
+            // names, to delete.
+            let mut gone: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
             for e in &found.stale {
+                if !e.file.is_empty() {
+                    gone.entry(e.file.as_str()).or_default().push(
+                        e.path
+                            .strip_prefix(&format!("{}/", e.file))
+                            .unwrap_or(&e.path),
+                    );
+                    continue;
+                }
                 if let Err(err) = osfs::remove_all(&jenny::fs::join(&[dir.as_str(), &e.path])) {
                     t.error(format_args!("deleting {}: {}", shown(&e.path), err));
                     break 'delete;
@@ -612,6 +629,23 @@ impl Runner {
                 while d != "." {
                     emptied.insert(d.clone());
                     d = jenny::fs::dir(&d);
+                }
+            }
+            for (file, names) in &gone {
+                let deleted = |name: &str| {
+                    names
+                        .iter()
+                        .any(|g| name == *g || g.ends_with('/') && name.starts_with(g))
+                };
+                if let Err(err) = subtree::rewrite(&jenny::fs::join(&[dir.as_str(), file]), |m| {
+                    m.retain(|name, _| !deleted(name));
+                }) {
+                    t.error(format_args!(
+                        "deleting the members of {} that no update writes: {}",
+                        shown(file),
+                        err
+                    ));
+                    break 'delete;
                 }
             }
             if let Err(err) = subtree::prune(&dir, &emptied) {
@@ -626,10 +660,10 @@ impl Runner {
     }
 
     /// Finds the stale entries, the files the layout has no place for, the
-    /// temp files, and the files whose names a checkout can't keep, each
-    /// with why, under the directory of one corpus, that of the plan `p`, in
-    /// the harness directory `dir`, on disk, as [`Runner::stale_files`]
-    /// says, where `read` are the corpus's archives. Go: staleArchives.
+    /// members it has no place for and the temp files under the directory
+    /// of one corpus, that of the plan `p`, in the harness directory `dir`,
+    /// on disk, as [`Runner::stale_files`] says, where `read` are the
+    /// corpus's archives. Go: staleArchives.
     fn stale_archives(
         &self,
         dir: &str,
@@ -642,27 +676,30 @@ impl Runner {
             read.iter().map(|ra| (ra.name.as_str(), ra)).collect();
         let names: Vec<String> = entries
             .iter()
-            .filter(|e| e.is_dir() && listed.get(e.name()).is_some_and(|ra| ra.a.is_some()))
-            .map(|e| e.name().to_owned())
+            .filter(|e| e.type_bits().is_regular())
+            .filter_map(|e| subtree::archive_of(e.name()))
+            .filter(|name| listed.get(name).is_some_and(|ra| ra.a.is_some()))
+            .map(str::to_owned)
             .collect();
         self.harness_fs().prefetch(corpus, &names);
         let w = self.written_for(p);
         let mut found = Found::default();
         for e in entries {
-            let name = e.name();
-            let rel = format!("{corpus}/{name}");
-            if is_temp(name) {
+            let rel = format!("{corpus}/{}", e.name());
+            if is_temp(e.name()) {
                 found.temps.push(rel);
                 continue;
             }
-            if !e.is_dir() || !valid_name(name) {
+            let Some(name) = subtree::archive_of(e.name()).filter(|_| e.type_bits().is_regular())
+            else {
                 found.unknown.push(rel);
                 continue;
-            }
+            };
             let Some(ra) = listed.get(name) else {
                 found.stale.push(StaleEntry {
-                    path: format!("{rel}/"),
+                    path: rel,
                     why: format!("{} is gone", self.root.archive(corpus, name)),
+                    file: String::new(),
                 });
                 continue;
             };
@@ -670,18 +707,17 @@ impl Runner {
                 continue;
             };
             let f = self.harness_fs().read(&self.harness, LANG.rust, corpus, name)?;
-            for u in &f.unknown {
-                match f.unportable.get(u) {
-                    Some(why) => found.unportable.push(StaleEntry {
-                        path: format!("{rel}/{u}"),
-                        why: why.clone(),
-                    }),
-                    None => found.unknown.push(format!("{rel}/{u}")),
-                }
+            if f.sections.is_empty() && f.unknown.is_empty() {
+                found.stale.push(StaleEntry {
+                    path: rel,
+                    why: "it has no members".to_owned(),
+                    file: String::new(),
+                });
+                continue;
             }
             found
-                .temps
-                .extend(f.temps.iter().map(|tp| format!("{rel}/{tp}")));
+                .members
+                .extend(f.unknown.iter().map(|u| format!("{rel}/{u}")));
             let wa = w.for_archive(a, ra.form_ok);
             let mut seen = HashSet::new();
             for s in &f.sections {
@@ -695,6 +731,7 @@ impl Runner {
                 found.stale.push(StaleEntry {
                     path: format!("{rel}/{entry}"),
                     why,
+                    file: rel.clone(),
                 });
             }
         }
@@ -723,6 +760,7 @@ impl Runner {
                     why: format!(
                         "the package registers no corpus check, hypothesis or cross-check {name}"
                     ),
+                    file: String::new(),
                 });
             }
         }
@@ -731,7 +769,7 @@ impl Runner {
 }
 
 /// A section of a merged input, in a message: one an update writes by its
-/// file's path below the archive's directory in a harness directory, and
+/// member's name in the archive's packed file in a harness directory, and
 /// any other by its name. Go: shown.
 pub(crate) fn shown(name: &str) -> String {
     match parse_member(name) {

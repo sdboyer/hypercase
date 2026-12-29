@@ -30,7 +30,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
 $ edit testdata/script/twice.txtar  # mark looped's stopped case, and record a file for it
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/evaluate/a.txt  # mark looped's stopped case, and record a file for it
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/evaluate/a.txt  # mark looped's stopped case, and record a file for it
 $ go test  # tr-ladder-eval
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.

@@ -23,7 +23,7 @@ pub(crate) fn findings_module(
     files.insert(reg_path("."), reg_in(".", &reg));
     for (name, data) in findings {
         files.insert(
-            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            format!("testdata/hypercase/go/_top/checks/{name}.txt"),
             data.clone(),
         );
     }
@@ -198,25 +198,25 @@ fn test_findings_problems() {
     );
     // A directory where dir's findings file would be.
     a.insert(
-        "testdata/hypercase/go/~/checks/dir.txt/x".to_owned(),
+        "testdata/hypercase/go/_top/checks/dir.txt/x".to_owned(),
         "x\n".to_owned(),
     );
     b.insert(
-        "testdata/hypercase/go/~/checks/dir.txt/x".to_owned(),
+        "testdata/hypercase/go/_top/checks/dir.txt/x".to_owned(),
         "y\n".to_owned(),
     );
     for (name, data, _) in bad {
         a.insert(
-            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            format!("testdata/hypercase/go/_top/checks/{name}.txt"),
             data.to_owned(),
         );
         b.insert(
-            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            format!("testdata/hypercase/go/_top/checks/{name}.txt"),
             "z\n".to_owned(),
         ); // a change the report can't show
     }
     b.insert(
-        "testdata/hypercase/go/~/checks/README".to_owned(),
+        "testdata/hypercase/go/_top/checks/README".to_owned(),
         "Not findings.\n".to_owned(),
     );
     // Another package, with a check of one name, and its findings changed.
@@ -236,24 +236,24 @@ fn test_findings_problems() {
     let c = revisions(&g, &[a, b]);
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
 
-    const MISSING: &str = "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
-    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase/go/~/registry.json lists, so the report leaves it out.";
-    const DIR: &str = "testdata/hypercase/go/~/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
+    const MISSING: &str = "testdata/hypercase/go/_top/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
+    const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase/go/_top/registry.json lists, so the report leaves it out.";
+    const DIR: &str = "testdata/hypercase/go/_top/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.";
     let mut problems: [Vec<(String, String)>; 2] = [
         owned(&[
-            ("testdata/hypercase/go/~/checks/missing.txt", MISSING),
-            ("testdata/hypercase/go/~/checks/dir.txt", DIR),
+            ("testdata/hypercase/go/_top/checks/missing.txt", MISSING),
+            ("testdata/hypercase/go/_top/checks/dir.txt", DIR),
         ]),
         owned(&[
-            ("testdata/hypercase/go/~/checks/missing.txt", MISSING),
-            ("testdata/hypercase/go/~/checks/dir.txt", DIR),
-            ("testdata/hypercase/go/~/checks/orphan.txt", ORPHAN),
-            ("testdata/hypercase/go/~/checks/README", ORPHAN),
+            ("testdata/hypercase/go/_top/checks/missing.txt", MISSING),
+            ("testdata/hypercase/go/_top/checks/dir.txt", DIR),
+            ("testdata/hypercase/go/_top/checks/orphan.txt", ORPHAN),
+            ("testdata/hypercase/go/_top/checks/README", ORPHAN),
         ]),
     ];
     for (name, _, why) in bad {
         problems[0].push((
-            format!("testdata/hypercase/go/~/checks/{name}.txt"),
+            format!("testdata/hypercase/go/_top/checks/{name}.txt"),
             format!(
                 "the findings file isn't as an update writes it: {why}. So the report shows no change in the check's findings here."
             ),

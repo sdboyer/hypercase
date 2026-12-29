@@ -181,10 +181,10 @@ impl Closing {
 
 /// What a closing says the update does with a case, and writes or leaves.
 /// The self-tests check each field against what the update did. A file is
-/// named as a message names it, by its path below the archive's directory
-/// in the Rust harness directory. Its JSON is Go's, which the record of
-/// [`testkit`](crate::testkit) keeps: each field under its name in
-/// camelCase, left out where it is empty. Go: claims.
+/// named as a message names it, by its member's name in the archive's
+/// packed file in the Rust harness directory. Its JSON is Go's, which the
+/// record of [`testkit`](crate::testkit) keeps: each field under its name
+/// in camelCase, left out where it is empty. Go: claims.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Claims {

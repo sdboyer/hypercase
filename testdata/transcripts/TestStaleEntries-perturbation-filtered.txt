@@ -88,7 +88,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 # both packages' code drops louder
 $ go test  # strip-a-plain
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                   "spelling": "hypercase_test.Export",
                   "path": "github.com/sdboyer/hypercase_test.Export"
                 },
@@ -109,7 +109,7 @@ $ go test  # strip-a-plain
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/~/export/prices/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
+    testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran
@@ -165,7 +165,7 @@ $ go test ./b  # strip-b-plain
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/b/export/prices/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
+    testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         parse ran on prices

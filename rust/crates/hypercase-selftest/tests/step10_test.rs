@@ -52,7 +52,7 @@ fn test_chain() {
         s.cat_input(PRICES);
         s.cat_input(NAMES);
         s.cat_input("testdata/export/empty.txtar");
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
 
         let (got, want) = (
             s.under(PRICES, "via/"),
@@ -166,8 +166,8 @@ fn test_chain() {
             ],
             &["via/"],
         );
-        s.has_sections("testdata/hypercase/rust/~/registry.json", &[], &[]);
-        let reg = String::from_utf8_lossy(&s.read("testdata/hypercase/rust/~/registry.json")).into_owned();
+        s.has_sections("testdata/hypercase/rust/_top/registry.json", &[], &[]);
+        let reg = String::from_utf8_lossy(&s.read("testdata/hypercase/rust/_top/registry.json")).into_owned();
         for want in [
             format!("\"format\": {},", registry::FORMAT),
             format!(
@@ -2113,11 +2113,10 @@ fn test_chain_product_problems() {
     });
 }
 
-/// An update writes a product file whose name ends in a space, which a Go
-/// module may have, and a normal run passes then. It refuses one with a
-/// newline in its name, which a Go module can't have, naming the file
-/// quoted, and writes nothing for import's case, nor for the cases past
-/// it.
+/// An update writes a product file whose name ends in a space, and a
+/// normal run passes then. It refuses one with a newline in its name, which
+/// no packed file can have as a member's name, naming the file quoted, and
+/// writes nothing for import's case, nor for the cases past it.
 #[test]
 fn test_chain_product_odd_names() {
     run("TestChainProductOddNames", || {
@@ -2133,7 +2132,7 @@ fn test_chain_product_odd_names() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.bytes_are(
-            &format!("{}export/names/via/import/quote/x ", rust_harness(".")),
+            &format!("{}export/names.hypercase/via/import/quote/x ", rust_harness(".")),
             "x\n",
         );
         let r = s.normal("chain", &[]);
@@ -2149,7 +2148,7 @@ fn test_chain_product_odd_names() {
         s.fails(
             &r,
             &[
-                r#""via/import/quote/x\nx": a Go module can't have a file of that name: it has the character '\n'.
+                r#""via/import/quote/x\nx": a packed file can't have a member of that name: it has a newline, which would end the member's header.
 Fix import's jenny"#,
                 LIST_HELD_BACK,
             ],
@@ -2313,7 +2312,7 @@ fn test_chain_check() {
         let mut s = sandbox("TestChainCheck", "chain");
         let r = s.update("chain-check", &[]);
         s.passes(&r);
-        let findings = "testdata/hypercase/rust/~/checks/products.txt";
+        let findings = "testdata/hypercase/rust/_top/checks/products.txt";
         s.cat(findings);
         let committed = s.read(findings);
         let text = String::from_utf8_lossy(&committed).into_owned();
@@ -2381,13 +2380,13 @@ fn chain_check_paths(
     s.passes(&r);
     let r = s.normal(registration, &[]);
     s.passes(&r);
-    let file = "testdata/hypercase/rust/~/checks/paths.txt";
+    let file = "testdata/hypercase/rust/_top/checks/paths.txt";
     s.cat(file);
     let got = String::from_utf8_lossy(&s.read(file)).into_owned();
     if got != findings {
         s.error(format!("the cases' paths are\n{got}\nwant\n{findings}"));
     }
-    s.want_paths("testdata/hypercase/rust/~/registry.json", paths);
+    s.want_paths("testdata/hypercase/rust/_top/registry.json", paths);
     s.done();
 }
 
@@ -2528,7 +2527,7 @@ fn test_chain_shared_check_paths() {
         let r = s.run("b", "chain-b", false, &[]);
         s.passes(&r);
         let (findings, reg) = (
-            "testdata/hypercase/rust/~/checks/paths.txt",
+            "testdata/hypercase/rust/_top/checks/paths.txt",
             "testdata/hypercase/rust/b/registry.json",
         );
         s.cat(findings);
@@ -2767,7 +2766,7 @@ fn test_chain_root_check_used_path() {
         s.passes(&r);
         let r = s.update("used-fewer-a", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/checks/paths.txt");
+        s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
         let failures = [
             "the converter parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
             "the converter resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
@@ -2788,7 +2787,7 @@ fn test_chain_root_check_used_path() {
         // export by ./b's path.
         let r = s.update("used-fewer-a-fixed", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/checks/paths.txt");
+        s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
         let r = s.normal("used-fewer-a-fixed", &[]);
         s.passes(&r);
         let r = s.run("b", "used-fewer-b", false, &[]);
@@ -2797,7 +2796,7 @@ fn test_chain_root_check_used_path() {
         // .'s registry, edited by hand so that . runs parse and resolve over
         // script alone, though it registers what it takes to reach them from
         // export as ./b does: the failures are back, and the update ends them.
-        let clean = s.read("testdata/hypercase/rust/~/registry.json");
+        let clean = s.read("testdata/hypercase/rust/_top/registry.json");
         let mut g = registry::parse(&clean).unwrap_or_else(|e| panic!("{e}"));
         for l in &mut g.converters {
             if l.name == "parse" || l.name == "resolve" {
@@ -2806,7 +2805,7 @@ fn test_chain_root_check_used_path() {
             }
         }
         s.write(
-            "testdata/hypercase/rust/~/registry.json",
+            "testdata/hypercase/rust/_top/registry.json",
             &g.marshal(),
             "drop export from the corpora and paths of parse and resolve in .'s registry, by hand",
         );
@@ -2814,7 +2813,7 @@ fn test_chain_root_check_used_path() {
         s.fails(&r, &failures);
         let r = s.update("used-fewer-a-fixed", &[]);
         s.passes(&r);
-        s.same("testdata/hypercase/rust/~/registry.json", &clean);
+        s.same("testdata/hypercase/rust/_top/registry.json", &clean);
         let r = s.normal("used-fewer-a-fixed", &[]);
         s.passes(&r);
         let r = s.run("b", "used-fewer-b", false, &[]);
@@ -2953,7 +2952,7 @@ fn test_update_malformed_paths() {
         let mut s = sandbox("TestUpdateMalformedPaths", "strip");
         s.settle(&STRIP_MODULE);
         let (reg_a, reg_b) = (
-            "testdata/hypercase/rust/~/registry.json",
+            "testdata/hypercase/rust/_top/registry.json",
             "testdata/hypercase/rust/b/registry.json",
         );
         let (clean_a, clean_b) = (s.read(reg_a), s.read(reg_b));
@@ -3027,9 +3026,9 @@ fn test_chain_root_check() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/export/prices/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
-                "testdata/hypercase/rust/~/export/prices/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
-                "testdata/hypercase/rust/~/export/prices/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.",
             ],
         );
         s.result(&r, "export/prices/import", Status::Pass);
@@ -3416,7 +3415,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
                 "an export on which import's test fails",
             );
             s.write(
-                "testdata/hypercase/rust/b/export/faulty/perturbation/louder/declined",
+                "testdata/hypercase/rust/b/export/faulty.hypercase/perturbation/louder/declined",
                 declined,
                 "louder declines it",
             );
@@ -3426,7 +3425,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
                 "an export of which import makes an undeclared file",
             );
             s.write(
-                "testdata/hypercase/rust/b/export/stray/perturbation/louder/declined",
+                "testdata/hypercase/rust/b/export/stray.hypercase/perturbation/louder/declined",
                 declined,
                 "louder declines it",
             );

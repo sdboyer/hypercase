@@ -13,29 +13,50 @@ import (
 	"time"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// TestRead: the files of an archive's directory in a harness directory are
-// its members' sections, named as the grammar names them in the harness
-// directory's language; a file the layout has no place for is unknown,
-// and a temp file is a temp file. An archive's directory that isn't there
-// has no files.
+// packed returns the packed file of members, by name, as a file of an
+// fstest.MapFS.
+func packed(t *testing.T, members map[string]string) *fstest.MapFile {
+	t.Helper()
+	m := map[string][]byte{}
+	for n, data := range members {
+		m[n] = []byte(data)
+	}
+	data, err := Pack(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fstest.MapFile{Data: data}
+}
+
+// TestRead: the members of an archive's packed file in a harness directory
+// are its sections, named as the grammar names them in the harness
+// directory's language, whatever their names a disk could keep; a member
+// the layout has no place for is unknown. An archive with no packed file
+// has no members.
 func TestRead(t *testing.T) {
-	const dir = "testdata/hypercase/rust/~"
+	const dir = "testdata/hypercase/rust/_top"
 	fsys := fstest.MapFS{
-		dir + "/sheet/twice/out/evaluate/table.txt":                     {Data: []byte("A1 6")},
-		dir + "/sheet/twice/via/parse/cells/A1":                         {Data: []byte("6\n")},
-		dir + "/sheet/twice/variant/cycle/out/evaluate/error.txt":       {Data: []byte("cycle\n")},
-		dir + "/sheet/twice/perturbation/looped/in/sheet/A1":            {Data: []byte("=A1\n")},
-		dir + "/sheet/twice/perturbation/looped/declined":               {Data: []byte{0xff}},
-		dir + "/sheet/twice/perturbation/looped/out/evaluate/error.txt": {Data: []byte("cycle\n")},
-		dir + "/sheet/twice/notes.txt":                                  {Data: []byte("x\n")},
-		dir + "/sheet/twice/in/sheet/A1":                                {Data: []byte("1\n")},
-		dir + "/sheet/twice/out/evaluate/.hypercase-tmp-table.txt-123":  {Data: []byte("x\n")},
-		dir + "/sheet/other/out/evaluate/table.txt":                     {Data: []byte("x\n")},
+		dir + "/sheet/twice.hypercase": packed(t, map[string]string{
+			"out/evaluate/table.txt":                     "A1 6",
+			"out/evaluate/Values.txt":                    "X\n",
+			"out/evaluate/values.txt":                    "x\n",
+			"out/evaluate/a:b":                           "x\n",
+			"out/evaluate/.hypercase-tmp-table.txt-123":  "x\n",
+			"via/parse/cells/A1":                         "6\n",
+			"variant/cycle/out/evaluate/error.txt":       "cycle\n",
+			"perturbation/looped/in/sheet/A1":            "=A1\n",
+			"perturbation/looped/declined":               "\xff",
+			"perturbation/looped/out/evaluate/error.txt": "cycle\n",
+			"notes.txt":   "x\n",
+			"in/sheet/A1": "1\n",
+		}),
+		dir + "/sheet/other.hypercase": packed(t, map[string]string{"out/evaluate/table.txt": "x\n"}),
 	}
 	f, err := Read(fsys, dir, "rust", "sheet", "twice")
 	if err != nil {
@@ -46,7 +67,11 @@ func TestRead(t *testing.T) {
 		names = append(names, s.Name)
 	}
 	want := []string{
+		"out/evaluate/rust/.hypercase-tmp-table.txt-123",
+		"out/evaluate/rust/Values.txt",
+		"out/evaluate/rust/a:b",
 		"out/evaluate/rust/table.txt",
+		"out/evaluate/rust/values.txt",
 		"perturbation/looped/rust/in/sheet/A1",
 		"perturbation/looped/rust/out/evaluate/rust/error.txt",
 		"variant/cycle/out/evaluate/rust/error.txt",
@@ -55,90 +80,57 @@ func TestRead(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Errorf("sections:\n%s\nwant:\n%s", strings.Join(names, "\n"), strings.Join(want, "\n"))
 	}
-	if string(f.Sections[0].Data) != "A1 6" {
-		t.Errorf("the file reads %q, want its bytes", f.Sections[0].Data)
+	if string(f.Sections[3].Data) != "A1 6" {
+		t.Errorf("the member reads %q, want its bytes", f.Sections[3].Data)
 	}
 	if want := []string{"in/sheet/A1", "notes.txt", "perturbation/looped/declined"}; !slices.Equal(f.Unknown, want) {
 		t.Errorf("unknown: %v, want %v", f.Unknown, want)
 	}
-	if want := []string{"out/evaluate/.hypercase-tmp-table.txt-123"}; !slices.Equal(f.Temps, want) {
-		t.Errorf("temps: %v, want %v", f.Temps, want)
-	}
 	none, err := Read(fsys, dir, "rust", "sheet", "gone")
-	if err != nil || len(none.Sections)+len(none.Unknown)+len(none.Temps) > 0 {
-		t.Errorf("an archive's directory that isn't there reads as %+v, %v; want no files", none, err)
+	if err != nil || len(none.Sections)+len(none.Unknown) > 0 {
+		t.Errorf("an archive with no packed file reads as %+v, %v; want no members", none, err)
 	}
 }
 
-// TestReadUnportable: a file whose path below the archive's directory a
-// checkout can't keep, as archive.Unportable judges it, is unknown, with
-// why: one Unportable refuses alone, and one that differs only in case
-// from a file before it, or whose directory does. A disk that keeps case
-// can have such files, though no update writes them.
-func TestReadUnportable(t *testing.T) {
-	const dir = "testdata/hypercase/go/~"
-	fsys := fstest.MapFS{
-		dir + "/sheet/twice/out/evaluate/table.txt":  {Data: []byte("A1 6\n")},
-		dir + "/sheet/twice/out/evaluate/con.txt":    {Data: []byte("x\n")},
-		dir + "/sheet/twice/out/evaluate/.git/x":     {Data: []byte("x\n")},
-		dir + "/sheet/twice/out/evaluate/Values.txt": {Data: []byte("x\n")},
-		dir + "/sheet/twice/out/evaluate/values.txt": {Data: []byte("x\n")},
-		dir + "/sheet/twice/via/parse/Sheet/A1":      {Data: []byte("6\n")},
-		dir + "/sheet/twice/via/parse/sheet/A1":      {Data: []byte("6\n")},
-		dir + "/sheet/twice/via/parse/sheet/B1":      {Data: []byte("7\n")},
-	}
-	f, err := Read(fsys, dir, "go", "sheet", "twice")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, s := range f.Sections {
-		names = append(names, s.Name)
-	}
-	if want := []string{"out/evaluate/go/Values.txt", "out/evaluate/go/table.txt", "via/parse/go/Sheet/A1"}; !slices.Equal(names, want) {
-		t.Errorf("sections:\n%s\nwant:\n%s", strings.Join(names, "\n"), strings.Join(want, "\n"))
-	}
-	if want := []string{"out/evaluate/.git/x", "out/evaluate/con.txt", "out/evaluate/values.txt", "via/parse/sheet/A1", "via/parse/sheet/B1"}; !slices.Equal(f.Unknown, want) {
-		t.Errorf("unknown: %v, want %v", f.Unknown, want)
-	}
-	want := map[string]string{
-		"out/evaluate/.git/x":     `git commits no file whose path has an element named ".git"`,
-		"out/evaluate/con.txt":    "a Go module can't have a file of that name: Windows reserves the name con",
-		"out/evaluate/values.txt": "it differs from out/evaluate/Values.txt only in case, and a disk that ignores case keeps the two as one",
-		"via/parse/sheet/A1":      "it differs from via/parse/Sheet only in case, and a disk that ignores case keeps the two as one",
-		"via/parse/sheet/B1":      "it differs from via/parse/Sheet only in case, and a disk that ignores case keeps the two as one",
-	}
-	if !maps.Equal(f.Unportable, want) {
-		t.Errorf("unportable: %q, want %q", f.Unportable, want)
-	}
-}
-
-// TestReadLink: a symbolic link under an archive's directory fails the
-// read, naming it.
-func TestReadLink(t *testing.T) {
-	const dir = "testdata/hypercase/go/~"
-	fsys := fstest.MapFS{
-		dir + "/sheet/twice/out/evaluate/table.txt": {Data: []byte("x\n"), Mode: os.ModeSymlink},
-	}
+// TestReadRefused: a packed file Unpack refuses fails the read with a
+// *FormatError that names it and the byte offset, one with git's conflict
+// markers with a *conflict.Error that names it, the byte and how to end
+// the conflict, and a packed file that is a directory fails it, naming it.
+func TestReadRefused(t *testing.T) {
+	const dir = "testdata/hypercase/go/_top"
+	fsys := fstest.MapFS{dir + "/sheet/twice.hypercase": {Data: []byte("== out/evaluate/outcome 9 ==\npassed\n")}}
 	_, err := Read(fsys, dir, "go", "sheet", "twice")
-	var le *LinkError
-	if !errors.As(err, &le) || le.Path != dir+"/sheet/twice/out/evaluate/table.txt" {
-		t.Errorf("Read gives %v, want a *LinkError naming the link", err)
+	var fe *FormatError
+	if !errors.As(err, &fe) || fe.Path != dir+"/sheet/twice.hypercase" || fe.Offset != 0 {
+		t.Errorf("Read gives %v, want a *FormatError naming the file at byte 0", err)
+	}
+	fsys = fstest.MapFS{dir + "/sheet/twice.hypercase": {Data: []byte("== out/evaluate/outcome 7 ==\n<<<<<<< HEAD\npassed\n=======\nfailed\n>>>>>>> main\n\n")}}
+	_, err = Read(fsys, dir, "go", "sheet", "twice")
+	if want := dir + "/sheet/twice.hypercase has git's conflict markers at byte 29. " + conflict.Procedure; err == nil || err.Error() != want {
+		t.Errorf("Read of a packed file with conflict markers gives %v, want %q", err, want)
+	}
+	fsys = fstest.MapFS{dir + "/sheet/twice.hypercase/out/evaluate/outcome": {Data: []byte("passed\n")}}
+	if _, err := Read(fsys, dir, "go", "sheet", "twice"); err == nil || !strings.Contains(err.Error(), dir+"/sheet/twice.hypercase is no file") {
+		t.Errorf("Read of a directory gives %v, want an error naming it", err)
 	}
 }
 
-// TestReadLinkAbove: a symbolic link in place of the archive's directory,
-// the corpus's directory or the harness directory fails the read, naming
-// it, though what it leads to is a directory of files.
-func TestReadLinkAbove(t *testing.T) {
-	const dir = "testdata/hypercase/go/~"
-	for _, link := range []string{dir + "/sheet/twice", dir + "/sheet", dir} {
+// TestReadLink: a symbolic link in place of the packed file, the corpus's
+// directory or the harness directory fails the read, naming it, though
+// what it leads to is a packed file or a directory of them.
+func TestReadLink(t *testing.T) {
+	const dir = "testdata/hypercase/go/_top"
+	for _, link := range []string{dir + "/sheet/twice.hypercase", dir + "/sheet", dir} {
 		fsys := fstest.MapFS{
-			"elsewhere/out/evaluate/table.txt":             {Data: []byte("x\n")},
-			"elsewhere/twice/out/evaluate/table.txt":       {Data: []byte("x\n")},
-			"elsewhere/sheet/twice/out/evaluate/table.txt": {Data: []byte("x\n")},
+			"elsewhere.hypercase":             packed(t, map[string]string{"out/evaluate/outcome": "passed\n"}),
+			"elsewhere/twice.hypercase":       packed(t, map[string]string{"out/evaluate/outcome": "passed\n"}),
+			"elsewhere/sheet/twice.hypercase": packed(t, map[string]string{"out/evaluate/outcome": "passed\n"}),
 		}
-		fsys[link] = &fstest.MapFile{Data: []byte(strings.Repeat("../", strings.Count(link, "/")) + "elsewhere"), Mode: os.ModeSymlink}
+		target := strings.Repeat("../", strings.Count(link, "/")) + "elsewhere"
+		if strings.HasSuffix(link, Ext) {
+			target += Ext
+		}
+		fsys[link] = &fstest.MapFile{Data: []byte(target), Mode: os.ModeSymlink}
 		_, err := Read(fsys, dir, "go", "sheet", "twice")
 		var le *LinkError
 		if !errors.As(err, &le) || le.Path != link {
@@ -172,18 +164,18 @@ func TestMerge(t *testing.T) {
 	}
 }
 
-// TestReadDeclared: ReadDeclared merges the archive with the files of the
-// archive's directory that each package's update writes, by the
+// TestReadDeclared: ReadDeclared merges the archive with the members of
+// the archive's packed files that each package's update writes, by the
 // registries: a case's files in the harness directory of the package that
 // owns its test, a suite, a file converter or a value converter, whose
 // via/ only a file converter's has, of the base and of each of the
 // archive's hand-written variants; and a perturbation's variant's input in
 // the harness directory of the package that owns the perturbation, whose
-// cases' files are their tests' owners'. It leaves out, by their paths
-// from the top, every other file of the archive's directory in each
-// harness directory, a file the layout has no place for and a temp file
-// among them, and every file of the archive's directory of a corpus no
-// registry declares.
+// cases' files are their tests' owners'. It leaves out, by their packed
+// files' paths from the top and their names, every other member of the
+// archive's packed file in each harness directory, a member the layout has
+// no place for among them, and every member of the archive's packed file
+// of a corpus no registry declares.
 func TestReadDeclared(t *testing.T) {
 	sheet := registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}
 	parsed := registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}
@@ -215,31 +207,31 @@ func TestReadDeclared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const tp, bp = "testdata/hypercase/go/~/", "testdata/hypercase/go/b/"
-	fsys := fstest.MapFS{}
-	for _, p := range []string{
-		tp + "sheet/x/out/evaluate/values.txt",
-		tp + "sheet/x/out/parse/error.txt",
-		tp + "sheet/x/out/copy/outcome",
-		tp + "sheet/x/via/copy/sheet/A1",
-		tp + "sheet/x/via/parse/sheet/A1",
-		tp + "sheet/x/via/evaluate/sheet/A1",
-		tp + "sheet/x/variant/v/out/evaluate/values.txt",
-		tp + "sheet/x/variant/gone/out/evaluate/values.txt",
-		tp + "sheet/x/perturbation/looped/in/sheet/A1",
-		tp + "sheet/x/perturbation/looped/out/evaluate/values.txt",
-		tp + "sheet/x/out/calc/outcome",
-		tp + "sheet/x/notes.txt",
-		tp + "sheet/x/out/evaluate/.hypercase-tmp-values.txt-1",
-		tp + "sheet/y/out/evaluate/values.txt",
-		tp + "nope/x/out/evaluate/values.txt",
-		tp + "checks/codes.txt",
-		bp + "sheet/x/out/calc/outcome",
-		bp + "sheet/x/out/evaluate/values.txt",
-		bp + "sheet/x/perturbation/looped/in/sheet/A1",
-		bp + "sheet/x/perturbation/looped/out/calc/outcome",
-	} {
-		fsys[p] = &fstest.MapFile{Data: []byte("x\n")}
+	const tp, bp = "testdata/hypercase/go/_top/", "testdata/hypercase/go/b/"
+	fsys := fstest.MapFS{
+		tp + "sheet/x.hypercase": packed(t, map[string]string{
+			"out/evaluate/values.txt":                     "x\n",
+			"out/parse/error.txt":                         "x\n",
+			"out/copy/outcome":                            "x\n",
+			"via/copy/sheet/A1":                           "x\n",
+			"via/parse/sheet/A1":                          "x\n",
+			"via/evaluate/sheet/A1":                       "x\n",
+			"variant/v/out/evaluate/values.txt":           "x\n",
+			"variant/gone/out/evaluate/values.txt":        "x\n",
+			"perturbation/looped/in/sheet/A1":             "x\n",
+			"perturbation/looped/out/evaluate/values.txt": "x\n",
+			"out/calc/outcome":                            "x\n",
+			"notes.txt":                                   "x\n",
+		}),
+		tp + "sheet/y.hypercase": packed(t, map[string]string{"out/evaluate/values.txt": "x\n"}),
+		tp + "nope/x.hypercase":  packed(t, map[string]string{"out/evaluate/values.txt": "x\n"}),
+		tp + "checks/codes.txt":  {Data: []byte("x\n")},
+		bp + "sheet/x.hypercase": packed(t, map[string]string{
+			"out/calc/outcome":                     "x\n",
+			"out/evaluate/values.txt":              "x\n",
+			"perturbation/looped/in/sheet/A1":      "x\n",
+			"perturbation/looped/out/calc/outcome": "x\n",
+		}),
 	}
 	a := archive.Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n"))
 	m, left, err := ReadDeclared(fsys, d, "sheet", "x", a)
@@ -268,14 +260,13 @@ func TestReadDeclared(t *testing.T) {
 		t.Errorf("merged sections:\n%s\nwant:\n%s", strings.Join(names, "\n"), strings.Join(want, "\n"))
 	}
 	wantLeft := []string{
-		bp + "sheet/x/out/evaluate/values.txt",
-		bp + "sheet/x/perturbation/looped/in/sheet/A1",
-		tp + "sheet/x/notes.txt",
-		tp + "sheet/x/out/calc/outcome",
-		tp + "sheet/x/out/evaluate/.hypercase-tmp-values.txt-1",
-		tp + "sheet/x/variant/gone/out/evaluate/values.txt",
-		tp + "sheet/x/via/evaluate/sheet/A1",
-		tp + "sheet/x/via/parse/sheet/A1",
+		tp + "sheet/x.hypercase/notes.txt",
+		tp + "sheet/x.hypercase/out/calc/outcome",
+		tp + "sheet/x.hypercase/variant/gone/out/evaluate/values.txt",
+		tp + "sheet/x.hypercase/via/evaluate/sheet/A1",
+		tp + "sheet/x.hypercase/via/parse/sheet/A1",
+		bp + "sheet/x.hypercase/out/evaluate/values.txt",
+		bp + "sheet/x.hypercase/perturbation/looped/in/sheet/A1",
 	}
 	if !slices.Equal(left, wantLeft) {
 		t.Errorf("left out:\n%s\nwant:\n%s", strings.Join(left, "\n"), strings.Join(wantLeft, "\n"))
@@ -284,92 +275,137 @@ func TestReadDeclared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Sections) != len(a.Sections) || !slices.Equal(left, []string{tp + "nope/x/out/evaluate/values.txt"}) {
-		t.Errorf("for a corpus no registry declares, ReadDeclared merges %d sections and leaves out %q; want the archive's %d and every file", len(m.Sections), left, len(a.Sections))
+	if len(m.Sections) != len(a.Sections) || !slices.Equal(left, []string{tp + "nope/x.hypercase/out/evaluate/values.txt"}) {
+		t.Errorf("for a corpus no registry declares, ReadDeclared merges %d sections and leaves out %q; want the archive's %d and every member", len(m.Sections), left, len(a.Sections))
 	}
 }
 
-// TestWrite: Write writes each file whose bytes differ, leaves each that
-// is as it would write it, removes what it is told to, and then each
-// directory it emptied, up to the archive's directory, and none above.
-func TestWrite(t *testing.T) {
+// TestRewrite: Rewrite writes the packed file where its bytes change, and
+// leaves it where they don't; keeps each member edit leaves, the layout's
+// or not; and removes the file, and the corpus's directory it empties,
+// once no member is left, and nothing above.
+func TestRewrite(t *testing.T) {
 	top := t.TempDir()
-	dir := filepath.Join(top, "sheet", "twice")
-	if err := Write(dir, map[string][]byte{"out/evaluate/table.txt": []byte("A1 6"), "out/evaluate/inputs": []byte("x\n"), "via/parse/cells/A1": []byte("6\n")}, nil); err != nil {
+	file := filepath.Join(top, "sheet", "twice"+Ext)
+	set := func(members map[string]string, remove ...string) func(map[string][]byte) {
+		return func(m map[string][]byte) {
+			for _, n := range remove {
+				delete(m, n)
+			}
+			for n, data := range members {
+				m[n] = []byte(data)
+			}
+		}
+	}
+	if err := Rewrite(file, set(map[string]string{"out/evaluate/table.txt": "A1 6", "out/evaluate/inputs": "x\n", "notes.txt": "a person's\n"})); err != nil {
 		t.Fatal(err)
 	}
-	same := filepath.Join(dir, "out", "evaluate", "inputs")
 	old := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(same, old, old); err != nil {
+	if err := os.Chtimes(file, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := Write(dir, map[string][]byte{"out/evaluate/inputs": []byte("x\n"), "out/evaluate/table.txt": []byte("A1 7\n")}, []string{"via/parse/cells/A1", "via/parse/cells/gone"}); err != nil {
+	if err := Rewrite(file, set(map[string]string{"out/evaluate/inputs": "x\n"})); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(same); err != nil || !fi.ModTime().Equal(old) {
-		t.Errorf("Write rewrote a file whose bytes were the same")
+	if fi, err := os.Stat(file); err != nil || !fi.ModTime().Equal(old) {
+		t.Errorf("Rewrite wrote a packed file whose bytes were the same")
 	}
-	if data, err := os.ReadFile(filepath.Join(dir, "out", "evaluate", "table.txt")); err != nil || string(data) != "A1 7\n" {
-		t.Errorf("table.txt is %q, %v; want A1 7", data, err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "via")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("Write left via/, which it emptied: %v", err)
-	}
-	if err := Write(dir, nil, []string{"out/evaluate/table.txt", "out/evaluate/inputs"}); err != nil {
+	if err := Rewrite(file, set(map[string]string{"out/evaluate/table.txt": "A1 7\n"}, "out/evaluate/inputs", "out/evaluate/gone")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("Write left the archive's directory, which it emptied: %v", err)
+	want := map[string]string{"sheet/twice.hypercase": "== notes.txt 11 ==\na person's\n\n== out/evaluate/table.txt 5 ==\nA1 7\n\n"}
+	if got := filesIn(t, top); !maps.Equal(got, want) {
+		t.Errorf("the harness directory has %q; want %q", got, want)
 	}
-	if _, err := os.Stat(filepath.Join(top, "sheet")); err != nil {
-		t.Errorf("Write removed the corpus's directory, above the archive's: %v", err)
+	if err := Rewrite(file, set(nil, "out/evaluate/table.txt", "notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(top, "sheet")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Rewrite left the corpus's directory, which it emptied: %v", err)
+	}
+	if _, err := os.Stat(top); err != nil {
+		t.Errorf("Rewrite removed the harness directory, above the corpus's: %v", err)
+	}
+	if err := Rewrite(file, set(nil, "out/evaluate/table.txt")); err != nil {
+		t.Errorf("Rewrite of no members, with no packed file, gives %v", err)
 	}
 }
 
-// TestWriteFileAndDirectory: Write puts a file in the place of a directory
-// whose last file it removes, and a directory in the place of a file it
-// removes, as an update does where a case's file becomes a directory, or
-// the reverse.
-func TestWriteFileAndDirectory(t *testing.T) {
-	for _, c := range []struct{ name, was, now string }{
-		{"a file becomes a directory", "out/evaluate/table", "out/evaluate/table/a1.txt"},
-		{"a directory becomes a file", "out/evaluate/table/a1.txt", "out/evaluate/table"},
+// TestRewriteRefused: Rewrite of a packed file Unpack refuses fails with a
+// *FormatError naming it, and leaves it as it was.
+func TestRewriteRefused(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "sheet", "twice"+Ext)
+	const bad = "== out/evaluate/outcome 9 ==\npassed\n"
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := Rewrite(file, func(m map[string][]byte) { m["out/evaluate/outcome"] = []byte("passed\n") })
+	var fe *FormatError
+	if !errors.As(err, &fe) || fe.Path != filepath.ToSlash(file) {
+		t.Errorf("Rewrite gives %v, want a *FormatError naming the file", err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != bad {
+		t.Errorf("Rewrite left %q, %v; want the file as it was", data, err)
+	}
+}
+
+// TestRewriteRoundTrip: what an update writes for an archive reads back as
+// it wrote it, whatever the names of its members, as a disk would or
+// wouldn't keep them as files: a member a whose name becomes a directory's,
+// a/b, and back; values.txt replaced with Values.txt, a name that differs
+// only in case; a name with a colon; and a name with a temp file's prefix.
+// The packed file is the corpus directory's one entry after each.
+func TestRewriteRoundTrip(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		steps []map[string]string
+	}{
+		{"a file becomes a directory, and back", []map[string]string{
+			{"out/evaluate/table": "A1 6\n", "out/evaluate/outcome": "passed\n"},
+			{"out/evaluate/table/a1.txt": "A1 7\n", "out/evaluate/outcome": "passed\n"},
+			{"out/evaluate/table": "A1 8\n", "out/evaluate/outcome": "passed\n"},
+		}},
+		{"a name changes only in case", []map[string]string{
+			{"out/evaluate/values.txt": "A1 6\n"},
+			{"out/evaluate/Values.txt": "A1 6\n"},
+			{"out/evaluate/Values.txt": "A1 7\n", "out/evaluate/values.txt": "A1 6\n"},
+		}},
+		{"a name with a colon", []map[string]string{{"out/evaluate/a:b": "x\n"}}},
+		{"a name with a temp file's prefix", []map[string]string{{"out/evaluate/.hypercase-tmp-x": "x\n"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := filepath.Join(t.TempDir(), "sheet", "twice")
-			if err := Write(dir, map[string][]byte{c.was: []byte("A1 6\n"), "out/evaluate/outcome": []byte("passed\n")}, nil); err != nil {
-				t.Fatal(err)
-			}
-			if err := Write(dir, map[string][]byte{c.now: []byte("A1 7\n"), "out/evaluate/outcome": []byte("passed\n")}, []string{c.was}); err != nil {
-				t.Fatal(err)
-			}
-			want := map[string]string{c.now: "A1 7\n", "out/evaluate/outcome": "passed\n"}
-			if got := filesIn(t, dir); !maps.Equal(got, want) {
-				t.Errorf("the archive's directory has %q; want %q", got, want)
-			}
-		})
-	}
-}
-
-// TestWriteRenameInCase: Write leaves a file whose name it changes only in
-// case under its new name, with the bytes it writes, whether they are the
-// old file's or not. On a disk that ignores case, such as macOS's, the old
-// file is the new name's: a write that compared the new name with it, and
-// then removed the old name, would remove the file. Linux's disks keep
-// case, so this fails only on a disk that ignores it.
-func TestWriteRenameInCase(t *testing.T) {
-	for _, now := range []string{"A1 6\n", "A1 7\n"} {
-		t.Run(strings.TrimSpace(now), func(t *testing.T) {
-			dir := filepath.Join(t.TempDir(), "sheet", "twice")
-			if err := Write(dir, map[string][]byte{"out/evaluate/values.txt": []byte("A1 6\n")}, nil); err != nil {
-				t.Fatal(err)
-			}
-			if err := Write(dir, map[string][]byte{"out/evaluate/Values.txt": []byte(now)}, []string{"out/evaluate/values.txt"}); err != nil {
-				t.Fatal(err)
-			}
-			want := map[string]string{"out/evaluate/Values.txt": now}
-			if got := filesIn(t, dir); !maps.Equal(got, want) {
-				t.Errorf("the archive's directory has %q; want %q", got, want)
+			top := t.TempDir()
+			const dir = "testdata/hypercase/go/_top"
+			file := filepath.Join(top, filepath.FromSlash(dir), "sheet", "twice"+Ext)
+			for i, step := range c.steps {
+				err := Rewrite(file, func(m map[string][]byte) {
+					clear(m)
+					for n, data := range step {
+						m[n] = []byte(data)
+					}
+				})
+				if err != nil {
+					t.Fatalf("step %d: %v", i, err)
+				}
+				f, err := Read(os.DirFS(top), dir, lang.Go, "sheet", "twice")
+				if err != nil {
+					t.Fatalf("step %d: %v", i, err)
+				}
+				got := map[string]string{}
+				for _, s := range f.Sections {
+					m, _ := archive.ParseMember(s.Name)
+					got[m.HarnessPath()] = string(s.Data)
+				}
+				if !maps.Equal(got, step) || len(f.Unknown) > 0 {
+					t.Errorf("step %d reads back as %q, unknown %q; want %q", i, got, f.Unknown, step)
+				}
+				entries, err := os.ReadDir(filepath.Dir(file))
+				if err != nil || len(entries) != 1 {
+					t.Errorf("step %d leaves %d entries in the corpus's directory, %v; want the packed file alone", i, len(entries), err)
+				}
 			}
 		})
 	}

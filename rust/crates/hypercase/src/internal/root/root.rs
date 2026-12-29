@@ -259,9 +259,10 @@ fn up(s: &str) -> usize {
 const FILE_SEP: &str = "~";
 
 /// The name of the harness directory of the package at the repository's
-/// top. No package's path has a `~` in it, as [`parse_package`] says, so no
-/// other package's harness directory has this name. Go: TopHarness.
-pub const TOP_HARNESS: &str = "~";
+/// top. [`parse_package`] refuses a package at the top-level directory of
+/// this name, so no other package's harness directory has it. Go:
+/// TopHarness.
+pub const TOP_HARNESS: &str = "_top";
 
 /// The name of a package's registry in its harness directory. Go:
 /// RegistryFile.
@@ -302,12 +303,20 @@ pub fn parse_repo_dir(s: &str) -> Result<RepoDir, jenny::Error> {
 /// The package directory `s`, a slash path from the repository's top, or
 /// why no harness directory can be named by it: `s` is a directory
 /// [`parse_repo_dir`] accepts, with no `~`, which the name of a harness
-/// directory writes for each `/`. Go: ParsePackage.
+/// directory writes for each `/`, and is not the top-level directory
+/// [`TOP_HARNESS`], whose name is the harness directory of the package at
+/// the top. Go: ParsePackage.
 pub fn parse_package(s: &str) -> Result<RepoDir, jenny::Error> {
     let d = parse_repo_dir(s)?;
     if s.contains(FILE_SEP) {
         return Err(jenny::Error::new(format!(
             "{} has a {FILE_SEP}, which the name of a harness directory writes for each /",
+            quote(s)
+        )));
+    }
+    if s == TOP_HARNESS {
+        return Err(jenny::Error::new(format!(
+            "{}, the name of the harness directory of the package at the repository's top",
             quote(s)
         )));
     }
@@ -332,7 +341,7 @@ pub fn package_of_harness_dir(name: &str) -> Option<RepoDir> {
 
 /// How a harness directory is named, as [`RepoDir::harness_dir`] names it,
 /// with [`FILE_SEP`] and [`TOP_HARNESS`]. Go: HarnessDirRule.
-pub const HARNESS_DIR_RULE: &str = "its package's path from the repository's top, each / written ~, or ~ for the package at the top";
+pub const HARNESS_DIR_RULE: &str = "its package's path from the repository's top, each / written ~, or _top for the package at the top";
 
 impl RepoDir {
     /// The directory, a slash path from the repository's top. Go: Dir.

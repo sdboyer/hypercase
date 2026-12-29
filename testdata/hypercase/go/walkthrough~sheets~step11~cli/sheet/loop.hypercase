@@ -1,0 +1,43 @@
+== out/calc/error.txt 58 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+
+== out/calc/inputs 46 ==
+error.txt
+  in/sheet/A1:1-1
+  in/sheet/B1:1-1
+
+== out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/looped/out/calc/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/calc/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/renamed/out/calc/error.txt 58 ==
+A2 -> B2 -> A2: cycle
+  sheet/A2:1: =B2
+  sheet/B2:1: =A2
+
+== perturbation/renamed/out/calc/inputs 88 ==
+error.txt
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
+
+== perturbation/renamed/out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+

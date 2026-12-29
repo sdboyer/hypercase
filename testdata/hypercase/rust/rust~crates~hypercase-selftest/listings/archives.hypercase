@@ -1,0 +1,15 @@
+== out/listing/inputs 25 ==
+listing.txt
+  all inputs
+
+== out/listing/listing.txt 125 ==
+outside an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+during an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+
+== out/listing/outcome 7 ==
+passed
+

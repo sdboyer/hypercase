@@ -43,10 +43,12 @@ impl Selection {
     }
 }
 
-/// A file of an archive's cases in a harness directory. Go: File.
+/// A file of an archive's cases in a harness directory: a member of the
+/// archive's packed file there. Go: File.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {
-    /// Its slash path from the top of the repository.
+    /// Its packed file's slash path from the top of the repository, a slash
+    /// and its name.
     pub path: String,
     /// The member it is the file of, as
     /// [`parse_harness_path`](crate::archive::parse_harness_path) gives it

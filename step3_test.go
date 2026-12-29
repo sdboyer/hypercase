@@ -68,7 +68,7 @@ func TestErrorIsWritten(t *testing.T) {
 	s.fails(s.normal("echo"), "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
 	s.passes(s.update("echo"))
 	s.catInput("testdata/script/negative.txtar")
-	s.bytesAre(harnessDir(".")+"script/negative/out/echo/error.txt", "A1: unexpected \"-\"\n")
+	s.bytesAre(harnessDir(".")+"script/negative.hypercase/out/echo/error.txt", "A1: unexpected \"-\"\n")
 	s.passes(s.normal("echo"))
 	s.done()
 }
@@ -87,7 +87,7 @@ func TestPanicFailsItsCase(t *testing.T) {
 	s.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
 	s.passes(s.update("echo"))
 	s.catInput("testdata/script/boom.txtar")
-	boomDir := harnessDir(".") + "script/boom"
+	boomDir := harnessDir(".") + "script/boom.hypercase"
 	s.bytesAre(boomDir+"/out/echo/error.txt", "index out of range\n")
 	again := newSandbox(t, "panic")
 	again.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
@@ -131,10 +131,6 @@ func TestUnwritableCase(t *testing.T) {
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d."},
-		{"case", "The run returns B.txt and b.txt, whose names differ only in case.", "-- in/do/out/B.txt --\nx\n-- in/do/out/b.txt --\nx\n", "out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one."},
-		{"colon", "The run returns an output whose name has a colon.", "-- in/do/out/:.txt --\nx\n", "out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'."},
-		{"git", "The run returns an output in a directory named .git.", "-- in/do/out/.git/x --\nx\n", "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\"."},
-		{"temp", "The run returns an output whose name starts with .hypercase-tmp-, which */* declares.", "-- in/do/out/sub/.hypercase-tmp-x --\nx\n", "out/echo/sub/.hypercase-tmp-x can't be written: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes."},
 		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/notes.txt is not declared."},
 		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
 	}
@@ -226,7 +222,7 @@ func TestOrphans(t *testing.T) {
 	// The files of a test the package doesn't own are a stale entry of
 	// its harness directory: a normal run fails on them, and the update
 	// deletes them. It leaves each orphan of a test the package owns.
-	other := harnessDir(".") + "script/gone/out/other/"
+	other := harnessDir(".") + "script/gone.hypercase/out/other/"
 	stale := other + " is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it."
 	s.fails(s.normal("echo"), append(want, stale)...)
 	r := s.update("echo")
@@ -235,7 +231,7 @@ func TestOrphans(t *testing.T) {
 	if s.exists(other) {
 		t.Errorf("the update left %s, a stale entry", other)
 	}
-	for _, p := range []string{"gone/out/echo/old.txt", "quiet/out/echo/error.txt", "quiet/out/echo/stdout.txt", "quiet/out/echo/stderr.txt"} {
+	for _, p := range []string{"gone.hypercase/out/echo/old.txt", "quiet.hypercase/out/echo/error.txt", "quiet.hypercase/out/echo/stdout.txt", "quiet.hypercase/out/echo/stderr.txt"} {
 		if !s.exists(harnessDir(".") + "script/" + p) {
 			t.Errorf("the update deleted %s, an orphan of a test the package owns", p)
 		}
@@ -254,14 +250,14 @@ func TestRegeneration(t *testing.T) {
 	s := newSandbox(t, "regen")
 	s.passes(s.update("echo"))
 	s.catInput("testdata/script/stale.txtar")
-	if a, b := filesOf(s, harnessDir(".")+"script/stale"), filesOf(s, harnessDir(".")+"script/stripped"); !maps.Equal(a, b) {
+	if a, b := filesOf(s, harnessDir(".")+"script/stale.hypercase"), filesOf(s, harnessDir(".")+"script/stripped.hypercase"); !maps.Equal(a, b) {
 		t.Errorf("updating stale goldens and updating none wrote different files:\n%q\nand:\n%q", a, b)
 	}
 	s.done()
 }
 
-// filesOf returns the files of the sandbox below dir, by their paths below
-// it.
+// filesOf returns the files of the sandbox below dir, or the members of
+// the packed file dir, by their paths below it.
 func filesOf(s *sandbox, dir string) map[string]string {
 	s.t.Helper()
 	files := map[string]string{}
@@ -284,7 +280,7 @@ func TestDescriptions(t *testing.T) {
 	// the descriptions, runs in the normal run after it.
 	s.passes(s.update("echo"))
 	for _, name := range []string{"empty", "blank", "key-value"} {
-		s.bytesAre(harnessDir(".")+"script/"+name+"/out/echo/values.txt", "A1 6\n")
+		s.bytesAre(harnessDir(".")+"script/"+name+".hypercase/out/echo/values.txt", "A1 6\n")
 	}
 	s.done()
 }
@@ -477,7 +473,7 @@ func TestTCleanup(t *testing.T) {
 	// though a test can't skip one, and the run's panic past the
 	// testing.TB's end is called a cleanup's (#116).
 	s.contains(r, "--- SKIP: TestCorpus/script/tbskipped/echo", "A cleanup of echo's run panicked: run broke")
-	if s.exists(harnessDir(".") + "script/tbexit/out/echo/outcome") {
+	if s.exists(harnessDir(".") + "script/tbexit.hypercase/out/echo/outcome") {
 		t.Error("the update wrote an outcome for tbexit, whose Go test failed through the testing.TB's FailNow")
 	}
 	s.hasSections("testdata/script/ordered.txtar", map[string]string{"out/echo/go/stderr.txt": "cleanup 3\ncleanup 2\ncleanup 1\n", "out/echo/go/outcome": "passed\n"})

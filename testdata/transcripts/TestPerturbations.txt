@@ -25,36 +25,36 @@ $ cat testdata/script/twice.txtar
 echo prints a1 six.
 -- in/do/out/values.txt --
 a1 six
-$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt
 a1 six
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs
 error.txt
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome
 passed
 reads circular
-$ cat testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt
 a1 six
-$ cat testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt
 A1 SIX
-$ cat testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/inputs
 values.txt
   perturbation/upper/in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/values.txt
 A1 SIX
 $ cat testdata/script/errs.txtar
 echo errs on a cycle, and prints part of its values.
@@ -64,31 +64,31 @@ A1 -> A1: cycle
 partial
 -- flaws --
 circular
-$ cat testdata/hypercase/go/~/script/errs/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/out/echo/error.txt
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/errs/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/out/echo/inputs
 error.txt
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/errs/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/out/echo/outcome
 passed
 reads circular
-$ cat testdata/hypercase/go/~/script/errs/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/out/echo/values.txt
 partial
-$ cat testdata/hypercase/go/~/script/errs/perturbation/looped/declined
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/looped/declined
 the base's do/ tree already errs
-$ cat testdata/hypercase/go/~/script/errs/perturbation/upper/in/do/out/values.txt
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/in/do/out/values.txt
 PARTIAL
-$ cat testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/error.txt
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/inputs
 error.txt
 values.txt
   perturbation/upper/in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/outcome
 passed
 reads circular
-$ cat testdata/hypercase/go/~/script/errs/perturbation/upper/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/errs.hypercase/perturbation/upper/out/echo/values.txt
 PARTIAL
 $ cat testdata/script/garbled.txtar
 An input that states malformed, which no perturbation gives or keeps.
@@ -96,18 +96,18 @@ An input that states malformed, which no perturbation gives or keeps.
 x
 -- flaws --
 malformed
-$ cat testdata/hypercase/go/~/script/garbled/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/garbled.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/garbled/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/garbled.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/garbled/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/garbled.hypercase/out/echo/values.txt
 x
-$ cat testdata/hypercase/go/~/script/garbled/perturbation/looped/declined
+$ cat testdata/hypercase/go/_top/script/garbled.hypercase/perturbation/looped/declined
 the base states malformed, which looped neither gives nor keeps
-$ cat testdata/hypercase/go/~/script/garbled/perturbation/upper/declined
+$ cat testdata/hypercase/go/_top/script/garbled.hypercase/perturbation/upper/declined
 the base states malformed, which upper neither gives nor keeps
-$ cat testdata/hypercase/go/~/registry.json
+$ cat testdata/hypercase/go/_top/registry.json
 {
   "format": 23,
   "corpusRoot": ".",

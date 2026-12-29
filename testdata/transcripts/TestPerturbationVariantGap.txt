@@ -128,7 +128,7 @@ $ go test  # tr-jenny
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # delete upper's variant's inputs
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # delete upper's variant's inputs
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -174,7 +174,7 @@ $ go test  # tr-jenny
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/delete  # give upper an empty delete
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/delete  # give upper an empty delete
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -236,7 +236,7 @@ $ go test  # tr-jenny
             --- FAIL: TestCorpus/script/twice/perturbation/upper/go
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/delete  # remove upper's empty delete
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/delete  # remove upper's empty delete
 $ go test  # tr-jenny
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -259,8 +259,8 @@ $ go test  # tr-jenny
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # upper's variant as upper made it
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/values.txt  # upper's variant as upper made it
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # upper's variant as upper made it
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # upper's variant as upper made it
 $ edit testdata/script/twice.txtar  # mark looped's variant, and make the base err, so looped declines it
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -323,12 +323,12 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # delete looped's variant's sections
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # delete looped's variant's sections
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # delete looped's variant's sections
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # delete looped's variant's sections
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # delete looped's variant's sections
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # delete looped's variant's sections
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # delete looped's variant's sections
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -398,27 +398,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # upper's variant as upper made it, and a base that doesn't err
-$ rm testdata/hypercase/go/~/script/twice/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # upper's variant as upper made it, and a base that doesn't err
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # upper's variant as upper made it, and a base that doesn't err
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/inputs  # upper's variant as upper made it, and a base that doesn't err
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # upper's variant as upper made it, and a base that doesn't err
 $ edit testdata/script/twice.txtar  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # mark looped's variant, and record that looped declines the base, in place of the variant
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # mark looped's variant, and record that looped declines the base, in place of the variant
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # mark looped's variant, and record that looped declines the base, in place of the variant
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs

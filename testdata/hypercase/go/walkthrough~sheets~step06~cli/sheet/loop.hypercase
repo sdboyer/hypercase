@@ -1,0 +1,14 @@
+== out/calc/error.txt 58 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+
+== out/calc/inputs 46 ==
+error.txt
+  in/sheet/A1:1-1
+  in/sheet/B1:1-1
+
+== out/calc/outcome 22 ==
+passed
+reads circular
+

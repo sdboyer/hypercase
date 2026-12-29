@@ -1,0 +1,9 @@
+== out/echo/error.txt 17 ==
+D1: not a number
+
+== out/echo/inputs 10 ==
+error.txt
+
+== out/echo/outcome 7 ==
+passed
+

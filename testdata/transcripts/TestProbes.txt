@@ -109,11 +109,11 @@ probe overflow
 A1 6
 -- gaps --
 echo/go The probe reads every cell. Waits on sheets#13.
-$ cat testdata/hypercase/go/~/script/panics/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/error.txt
 probe overflow
-$ cat testdata/hypercase/go/~/script/panics/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/inputs
 error.txt
-$ cat testdata/hypercase/go/~/script/panics/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/outcome
 panicked
 $ go test  # probe
     script/marked: The probe says no to a case a gap marks.

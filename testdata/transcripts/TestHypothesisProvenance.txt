@@ -159,7 +159,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-parse-drops
         --- PASS: TestCorpus/checks/circular-stated
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/cells/interest/out/resolve/error.txt  # delete the error resolve no longer gives
+$ rm testdata/hypercase/go/_top/cells/interest.hypercase/out/resolve/error.txt  # delete the error resolve no longer gives
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-parse-drops
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
@@ -238,11 +238,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-parse-drops
 PASS
 $ git add -A
 $ git commit -q -m parse drops a reference a * follows
-$ git diff HEAD~1 HEAD -- testdata/hypercase/go/~/checks
-diff --git a/testdata/hypercase/go/~/checks/circular.txt b/testdata/hypercase/go/~/checks/circular.txt
+$ git diff HEAD~1 HEAD -- testdata/hypercase/go/_top/checks
+diff --git a/testdata/hypercase/go/_top/checks/circular.txt b/testdata/hypercase/go/_top/checks/circular.txt
 index 53c8188..d19a0a6 100644
---- a/testdata/hypercase/go/~/checks/circular.txt
-+++ b/testdata/hypercase/go/~/checks/circular.txt
+--- a/testdata/hypercase/go/_top/checks/circular.txt
++++ b/testdata/hypercase/go/_top/checks/circular.txt
 @@ -1,5 +1,5 @@
  polarity cells/interest/perturbation/looped/go: P, by the predicate through parse
 -polarity cells/interest: P, by the predicate through parse
@@ -269,7 +269,7 @@ $ go test  # hyp-parse-drops
           cells/interest states circular, and the predicate through parse says anti-P
         A statement and the predicate are two ways of knowing one fact about an input. Fix the code on the predicate's path, the predicate, or the statement.
         An update writes no findings.
-    testdata/hypercase/go/~/checks/circular-stated.txt, the hypothesis circular-stated's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/circular-stated.txt, the hypothesis circular-stated's findings, differs (-golden +got):
           polarity cells/interest/perturbation/looped/go: unclassified
         - polarity cells/interest: unclassified
         + polarity cells/interest: P, stated

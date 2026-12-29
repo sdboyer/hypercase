@@ -2760,6 +2760,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{reg} has git's conflict markers at byte {}. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.",
+                "a registry of the repository a merge left git's conflict markers in, as conflict::Error words it, with how to end the conflict, before any case runs",
+            ),
+            (
+                "error",
                 "{reg} is a registry, and {}. Delete its harness directory, {dir}, or restore its package's tests.",
                 "a registry of the repository whose package has no tests, before any case runs",
             ),
@@ -3049,8 +3054,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: {}. Delete it, or run hypercase strip, which removes it.",
-                "a file of the package's harness directory whose name a checkout can't keep, before any case runs",
+                "{} is a member a packed file has no place for: {}. Delete it, or run hypercase strip, which removes it.",
+                "a member of a packed file of the package's harness directory that the layout has no place for, before any case runs",
             ),
             (
                 "error",
@@ -3066,6 +3071,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "deleting {}: {}",
                 "a stale entry of the package's harness directory, which the update can't delete",
+            ),
+            (
+                "error",
+                "deleting the members of {} that no update writes: {}",
+                "a packed file of the package's harness directory, which the update can't rewrite without its stale members",
             ),
             (
                 "error",

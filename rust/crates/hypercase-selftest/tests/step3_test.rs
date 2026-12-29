@@ -119,7 +119,7 @@ fn test_error_is_written() {
         s.passes(&r);
         s.cat_input("testdata/script/negative.txtar");
         s.bytes_are(
-            &format!("{}script/negative/out/echo/error.txt", rust_harness(".")),
+            &format!("{}script/negative.hypercase/out/echo/error.txt", rust_harness(".")),
             "A1: unexpected \"-\"\n",
         );
         let r = s.normal("echo", &[]);
@@ -157,7 +157,7 @@ fn test_panic_fails_its_case() {
         let r = s.update("echo", &[]);
         s.passes(&r);
         s.cat_input("testdata/script/boom.txtar");
-        let boom_dir = format!("{}script/boom", rust_harness("."));
+        let boom_dir = format!("{}script/boom.hypercase", rust_harness("."));
         s.bytes_are(
             &format!("{boom_dir}/out/echo/error.txt"),
             "index out of range\n",
@@ -260,30 +260,6 @@ fn test_unwritable_case() {
                 "The run returns c.txt, and c.txt/d below it.",
                 "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n",
                 "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.",
-            ),
-            (
-                "case",
-                "The run returns B.txt and b.txt, whose names differ only in case.",
-                "-- in/do/out/B.txt --\nx\n-- in/do/out/b.txt --\nx\n",
-                "out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.",
-            ),
-            (
-                "colon",
-                "The run returns an output whose name has a colon.",
-                "-- in/do/out/:.txt --\nx\n",
-                "out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.",
-            ),
-            (
-                "git",
-                "The run returns an output in a directory named .git.",
-                "-- in/do/out/.git/x --\nx\n",
-                "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\".",
-            ),
-            (
-                "temp",
-                "The run returns an output whose name starts with .hypercase-tmp-, which */* declares.",
-                "-- in/do/out/sub/.hypercase-tmp-x --\nx\n",
-                "out/echo/sub/.hypercase-tmp-x can't be written: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes.",
             ),
             (
                 "undeclared",
@@ -428,7 +404,7 @@ fn test_orphans() {
         // its harness directory: a normal run fails on them, and the update
         // deletes them. It leaves each orphan of a test the package owns.
         let h = rust_harness(".");
-        let other = format!("{h}script/gone/out/other/");
+        let other = format!("{h}script/gone.hypercase/out/other/");
         let stale = format!(
             "{other} is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."
         );
@@ -443,10 +419,10 @@ fn test_orphans() {
             s.error(format!("the update left {other}, a stale entry"));
         }
         for p in [
-            "gone/out/echo/old.txt",
-            "quiet/out/echo/error.txt",
-            "quiet/out/echo/stdout.txt",
-            "quiet/out/echo/stderr.txt",
+            "gone.hypercase/out/echo/old.txt",
+            "quiet.hypercase/out/echo/error.txt",
+            "quiet.hypercase/out/echo/stdout.txt",
+            "quiet.hypercase/out/echo/stderr.txt",
         ] {
             if !s.exists(&format!("{h}script/{p}")) {
                 s.error(format!(
@@ -473,8 +449,8 @@ fn test_regeneration() {
         s.passes(&r);
         s.cat_input("testdata/script/stale.txtar");
         let h = rust_harness(".");
-        let a = files_in(&s, &format!("{h}script/stale"));
-        let b = files_in(&s, &format!("{h}script/stripped"));
+        let a = files_in(&s, &format!("{h}script/stale.hypercase"));
+        let b = files_in(&s, &format!("{h}script/stripped.hypercase"));
         if a != b {
             s.error(format!(
                 "updating stale goldens and updating none wrote different files:\n{a:?}\nand:\n{b:?}"
@@ -503,7 +479,7 @@ fn test_descriptions() {
         s.passes(&r);
         for name in ["empty", "blank", "key-value"] {
             s.bytes_are(
-                &format!("{}script/{name}/out/echo/values.txt", rust_harness(".")),
+                &format!("{}script/{name}.hypercase/out/echo/values.txt", rust_harness(".")),
                 "A1 6\n",
             );
         }

@@ -468,14 +468,18 @@ struct WithDir {
 /// A directory of a repository is a clean slash path from its top that
 /// doesn't start with `..`, and nothing else is, whether parsed or
 /// decoded. It encodes as its path, and reads back as itself. A package's
-/// is one with no `~` too, and its harness directory is named by its path,
-/// each `/` written `~`, or `~` for the top's, and the name reads back as
-/// the package; a name that is no package's harness directory reads as
-/// none. Go: TestParseRepoDir.
+/// is one with no `~` too, and not the top-level directory `_top`, and its
+/// harness directory is named by its path, each `/` written `~`, or `_top`
+/// for the top's, and the name reads back as the package; a name that is
+/// no package's harness directory reads as none. A directory below `_top`
+/// is a package's, since its harness directory's name is no other's. Go:
+/// TestParseRepoDir.
 #[test]
 fn test_parse_repo_dir() {
     for (dir, file) in [
-        (".", "~"),
+        (".", "_top"),
+        ("_top/x", "_top~x"),
+        ("x/_top", "x~_top"),
         ("a", "a"),
         ("cmd/sheet", "cmd~sheet"),
         ("walkthrough/sheets/step05", "walkthrough~sheets~step05"),
@@ -556,8 +560,23 @@ fn test_parse_repo_dir() {
         ),
         "parse_package(a~b/c)"
     );
+    assert_eq!(
+        parse_package("_top").map_err(|e| e.to_string()),
+        Err(
+            r#""_top", the name of the harness directory of the package at the repository's top"#
+                .to_owned()
+        ),
+        "parse_package(_top)"
+    );
+    assert_eq!(
+        parse_repo_dir("_top")
+            .map(|d| d.dir().to_owned())
+            .map_err(|e| e.to_string()),
+        Ok("_top".to_owned()),
+        "parse_repo_dir(_top), as a corpus root may be _top"
+    );
     for name in [
-        "", ".", "..", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b",
+        "", ".", "..", "~", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b",
     ] {
         assert_eq!(
             package_of_harness_dir(name),

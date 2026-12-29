@@ -75,7 +75,7 @@ panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the pa
 [stack]
 [exit 2]
 $ go test  # converter-txt
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
               "dir": ".",
               "command": "FIXTURE_UPDATE_GOLDEN=1 go test ./..."
             },
@@ -280,29 +280,29 @@ $ go test  # converter-txt
         -       "corpora": [
           ... (59 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/~/script/both/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
+    testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/both/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/both.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/both/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
+    testdata/hypercase/go/_top/script/both.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/fine/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
+    testdata/hypercase/go/_top/script/fine.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/loop/out/calc/ is left by an update, and no update of the package writes it any longer: the package owns no test calc over testdata/script/.
+    testdata/hypercase/go/_top/script/loop.hypercase/out/calc/ is left by an update, and no update of the package writes it any longer: the package owns no test calc over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/loop/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
+    testdata/hypercase/go/_top/script/loop.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/noisy/out/calc/ is left by an update, and no update of the package writes it any longer: the package owns no test calc over testdata/script/.
+    testdata/hypercase/go/_top/script/noisy.hypercase/out/calc/ is left by an update, and no update of the package writes it any longer: the package owns no test calc over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/noisy/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
+    testdata/hypercase/go/_top/script/noisy.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/noisy/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
+    testdata/hypercase/go/_top/script/noisy.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/stray/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
+    testdata/hypercase/go/_top/script/stray.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/stray/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/stray.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/script/stray/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
+    testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     script/both: The script is malformed and circular. parse errs on it, so converting stops before resolve's case, and resolve's test never runs on it.
         parse: Parses the script, as its parse/ tree says.

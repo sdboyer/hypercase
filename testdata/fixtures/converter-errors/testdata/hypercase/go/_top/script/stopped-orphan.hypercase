@@ -1,0 +1,35 @@
+== out/calc/inputs 0 ==
+
+== out/calc/outcome 7 ==
+passed
+
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/evaluate/values.txt 11 ==
+evaluate 1
+
+== out/format/inputs 10 ==
+trail.txt
+
+== out/format/outcome 7 ==
+passed
+
+== out/format/trail.txt 6 ==
+parse
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/error.txt 16 ==
+A1 -> A1: cycle
+
+== out/resolve/inputs 10 ==
+error.txt
+
+== out/resolve/outcome 22 ==
+passed
+reads circular
+

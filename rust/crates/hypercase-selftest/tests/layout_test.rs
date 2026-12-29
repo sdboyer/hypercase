@@ -267,6 +267,43 @@ fn test_run_package_own_module() {
     });
 }
 
+/// A run refuses a package at the top-level directory _top, here a
+/// workspace of its own, since _top is the name of the harness directory of
+/// the package at the top. An update writes nothing, and a normal run fails
+/// the same way. A package below _top runs, and its harness directory is
+/// named _top~p. Go: TestRunTopNamedPackage.
+#[test]
+fn test_run_top_named_package() {
+    run("TestRunTopNamedPackage", || {
+        let mut s = sandbox("TestRunTopNamedPackage", "basic");
+        let twice = s.read("testdata/script/twice.txtar");
+        for (dir, name) in [("_top", "top"), ("_top/p", "top-p")] {
+            s.write(
+                &format!("{dir}/Cargo.toml"),
+                format!("[workspace]\n\n[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n").as_bytes(),
+                "the package's directory, a workspace of its own",
+            );
+            s.write_package_tests(dir, "a package with tests, in a workspace of its own");
+            s.write(
+                &format!("{dir}/testdata/script/twice.txtar"),
+                &twice,
+                "an archive of the package's workspace",
+            );
+        }
+        let refusal = "the package's path from the top of its repository is \"_top\", the name of the harness directory of the package at the repository's top, so no registry is named for it. The run writes nothing.\nRename the package's directory.";
+        let before = s.snapshot();
+        let r = s.run("_top", "echo", true, &[]);
+        s.fails(&r, &[refusal]);
+        s.unchanged(&before);
+        let r = s.run("_top", "echo", false, &[]);
+        s.fails(&r, &[refusal]);
+        let r = s.run("_top/p", "echo", true, &[]);
+        s.passes(&r);
+        s.names_root("testdata/hypercase/rust/_top~p/registry.json", "_top/p");
+        s.finish();
+    });
+}
+
 /// A package may pass hypercase::root a corpus root inside a workspace
 /// nested in its own. Its registry is at the top of the repository, as
 /// every registry is, named by the package's path from there, recording the
@@ -290,7 +327,7 @@ fn test_run_nested_corpus_root() {
         );
         let r = s.update("layout-nested", &[]);
         s.passes(&r);
-        s.names_root("testdata/hypercase/rust/~/registry.json", "sub");
+        s.names_root("testdata/hypercase/rust/_top/registry.json", "sub");
         let r = s.normal("layout-nested", &[]);
         s.passes(&r);
         s.finish();
@@ -358,7 +395,7 @@ fn test_run_other_repository() {
         s.fails(&r, &[refusal]);
         s.unchanged(&before);
         s.write(
-            "testdata/hypercase/rust/~/registry.json",
+            "testdata/hypercase/rust/_top/registry.json",
             format!(
                 "{{\"format\": {}, \"corpusRoot\": \"sub\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
                 registry::FORMAT
@@ -803,7 +840,7 @@ fn test_run_no_corpus_root() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/~/registry.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 "-   \"corpusRoot\": \".\",",
                 "+   \"corpusRoot\": \"gone\",",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
@@ -811,7 +848,7 @@ fn test_run_no_corpus_root() {
         );
         let r = s.update("layout-gone", &[]);
         s.passes(&r);
-        s.names_root("testdata/hypercase/rust/~/registry.json", "gone");
+        s.names_root("testdata/hypercase/rust/_top/registry.json", "gone");
         let r = s.normal("layout-gone", &[]);
         s.passes(&r);
         s.finish();

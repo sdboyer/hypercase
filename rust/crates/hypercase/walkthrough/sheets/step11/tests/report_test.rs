@@ -3,8 +3,6 @@
 
 // walkthrough/sheets/step11/tests/report_test.rs
 
-use hypercase::internal::osfs;
-use jenny::fs::{FileMode, dir, join};
 use reporttest::{Edit, Step};
 
 /// This corpus root, and the branch's change: six changes. Each of the first
@@ -41,7 +39,7 @@ fn step() -> Step {
                 new: format!("{CALC_RUN}{WARNED}"),
                 ..Edit::default()
             },
-            // blank is renamed empty, and its files in the harness
+            // blank is renamed empty, and its packed files in the harness
             // directories go: the cases of blank disappear, and the cases of
             // empty appear.
             Edit {
@@ -50,17 +48,17 @@ fn step() -> Step {
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/step11/sheet/blank",
+                path: "testdata/hypercase/rust/step11/sheet/blank.hypercase",
                 delete: true,
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/step11~cli/sheet/blank",
+                path: "testdata/hypercase/rust/step11~cli/sheet/blank.hypercase",
                 delete: true,
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/step11~format/sheet/blank",
+                path: "testdata/hypercase/rust/step11~format/sheet/blank.hypercase",
                 delete: true,
                 ..Edit::default()
             },
@@ -119,17 +117,16 @@ fn test_report() {
 }
 
 /// Makes a case of the copy differ from what the code writes for it: it
-/// writes prices' calc stdout.txt, in the harness directory of step11-cli,
-/// the package whose update writes it, as the line stale alone, as a run
-/// before can leave a file. The update before main's commit rewrites it, so
-/// the report shows no change in it.
+/// writes prices' calc stdout.txt, in its packed file in the harness
+/// directory of step11-cli, the package whose update writes it, as the line
+/// stale alone, as a run before can leave a member. The update before
+/// main's commit rewrites it, so the report shows no change in it.
 fn stale(repo: &str) {
-    let p = join(&[
+    reporttest::write_member(
         repo,
-        "testdata/hypercase/rust/step11~cli/sheet/prices/out/calc/stdout.txt",
-    ]);
-    osfs::mkdir_all(&dir(&p), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
-    osfs::write_file(&p, b"stale\n", FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
+        "testdata/hypercase/rust/step11~cli/sheet/prices.hypercase/out/calc/stdout.txt",
+        b"stale\n",
+    );
 }
 
 const CALC_RUN: &str = r#"        run: Arc::new(|t: &T, input: &Sheet| {
@@ -182,10 +179,10 @@ fn test_commit() {
             "testdata/hypercase/rust/step11/registry.json",
             "testdata/hypercase/rust/step11~cli/registry.json",
             "testdata/hypercase/rust/step11/checks/codes.txt",
-            "testdata/hypercase/rust/step11~cli/sheet/notes/out/calc/outcome",
+            "testdata/hypercase/rust/step11~cli/sheet/notes.hypercase",
             "step11/testdata/report.txt",
             "step11/testdata/sheet/notes.txtar",
         ],
-        "Cargo.toml\nstep11/Cargo.toml\nstep11/cli/Cargo.toml\nstep11/cli/tests/corpus_test.rs\nstep11/testdata/sheet/notes.txtar\nstep11/tests/corpus_test.rs\ntestdata/hypercase/rust/step11/checks/codes.txt\ntestdata/hypercase/rust/step11/registry.json\ntestdata/hypercase/rust/step11~cli/registry.json\ntestdata/hypercase/rust/step11~cli/sheet/notes/out/calc/outcome\n",
+        "Cargo.toml\nstep11/Cargo.toml\nstep11/cli/Cargo.toml\nstep11/cli/tests/corpus_test.rs\nstep11/testdata/sheet/notes.txtar\nstep11/tests/corpus_test.rs\ntestdata/hypercase/rust/step11/checks/codes.txt\ntestdata/hypercase/rust/step11/registry.json\ntestdata/hypercase/rust/step11~cli/registry.json\ntestdata/hypercase/rust/step11~cli/sheet/notes.hypercase\n",
     );
 }

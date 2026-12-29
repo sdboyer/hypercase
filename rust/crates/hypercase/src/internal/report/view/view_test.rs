@@ -30,7 +30,7 @@ use crate::internal::view::{
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED, VariantPair,
 };
-use crate::internal::{json, osfs};
+use crate::internal::{json, osfs, subtree};
 use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
@@ -141,6 +141,17 @@ fn sheet_type() -> Type {
 
 fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| s.to_string()).collect()
+}
+
+/// The packed file of `members`, by name, as text, for the members' bytes
+/// are text. Go's tests build their harness directories through harnessed.
+fn packed(members: &[(&str, &str)]) -> String {
+    let m: BTreeMap<String, Vec<u8>> = members
+        .iter()
+        .map(|(n, data)| ((*n).to_owned(), data.as_bytes().to_vec()))
+        .collect();
+    let data = subtree::pack(&m).unwrap_or_else(|err| panic!("{err}"));
+    String::from_utf8(data).unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// Loads a revision, a, for `cmd`, from `d`, of a tree of the files given,
@@ -2170,13 +2181,12 @@ fn base_links_rev(
             format!("A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go {gap}\n"),
         ),
         (
-            format!("{harness}/sheet/x/out/calc/failure"),
-            "wrong\n".to_owned(),
-        ),
-        (format!("{harness}/sheet/x/out/calc/inputs"), String::new()),
-        (
-            format!("{harness}/sheet/x/out/calc/outcome"),
-            "failed\n".to_owned(),
+            format!("{harness}/sheet/x.hypercase"),
+            packed(&[
+                ("out/calc/failure", "wrong\n"),
+                ("out/calc/inputs", ""),
+                ("out/calc/outcome", "failed\n"),
+            ]),
         ),
     ];
     for c in &checks {
@@ -2310,17 +2320,22 @@ fn test_view_since() {
             probe: Some(false),
             ..Suite::default()
         };
-        let calc = format!("{}/sheet/x/out/calc", registry::dir_of(LANG.go, &top_dir()));
+        let x = format!("{}/sheet/x.hypercase", registry::dir_of(LANG.go, &top_dir()));
         workspace(&[
             (&root_registry_path(), root_registry(vec![suite])),
             (
                 "testdata/sheet/x.txtar",
                 "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned(),
             ),
-            (&format!("{calc}/failure"), format!("{failure}\n")),
-            (&format!("{calc}/inputs"), String::new()),
-            (&format!("{calc}/notes.txt"), "the same\n".to_owned()),
-            (&format!("{calc}/outcome"), "failed\n".to_owned()),
+            (
+                &x,
+                packed(&[
+                    ("out/calc/failure", &format!("{failure}\n")),
+                    ("out/calc/inputs", ""),
+                    ("out/calc/notes.txt", "the same\n"),
+                    ("out/calc/outcome", "failed\n"),
+                ]),
+            ),
         ])
     };
     let g = gittest::Repo::new();
@@ -2387,7 +2402,7 @@ fn test_view_todo() {
         probe: Some(false),
         ..Suite::default()
     };
-    let calc = format!("{}/sheet/x/out/calc", registry::dir_of(LANG.go, &top_dir()));
+    let x = format!("{}/sheet/x.hypercase", registry::dir_of(LANG.go, &top_dir()));
     let g = gittest::Repo::new();
     g.write(&workspace(&[
         (&root_registry_path(), root_registry(vec![suite])),
@@ -2395,9 +2410,14 @@ fn test_view_todo() {
             "testdata/sheet/x.txtar",
             "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned(),
         ),
-        (&format!("{calc}/failure"), "wrong\n".to_owned()),
-        (&format!("{calc}/inputs"), String::new()),
-        (&format!("{calc}/outcome"), "failed\n".to_owned()),
+        (
+            &x,
+            packed(&[
+                ("out/calc/failure", "wrong\n"),
+                ("out/calc/inputs", ""),
+                ("out/calc/outcome", "failed\n"),
+            ]),
+        ),
     ]));
     g.commit("the toy");
     let m = build_view(&ViewOptions {
@@ -2673,11 +2693,11 @@ fn test_view_unreadable_dir() {
 
 /// Each entry of a registry's harness directory that belongs to no archive
 /// the loader reads is a problem, by its path from the top of the
-/// repository: a file at the directory's top or in a corpus's directory, a
-/// directory whose name no archive or corpus has, a corpus's directory that
-/// no registry declares, and an archive's directory whose archive the
-/// corpus lacks. The registry and an archive's directory of an archive read
-/// are none. Not in Go's tests.
+/// repository: a file at the directory's top, a file in a corpus's
+/// directory that is no archive's packed file, by its name, a directory in
+/// a corpus's directory, a corpus's directory that no registry declares,
+/// and a packed file whose archive the corpus lacks. The registry and the
+/// packed file of an archive read are none. Not in Go's tests.
 #[test]
 fn test_view_harness_dirs() {
     let reg = Registry {
@@ -2695,14 +2715,15 @@ fn test_view_harness_dirs() {
     let files = [
         (
             "testdata/sheet/x.txtar".to_owned(),
-            "A sheet.\n-- in/sheet/A1 --\n1\n",
+            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n",
         ),
         (at("registry.json"), "{}\n"),
         (at("stray.txt"), "s\n"),
         (at("sheet/Notes.txt"), "n\n"),
-        (at("sheet/Bad_Name/f"), "b\n"),
-        (at("sheet/y/out/calc/outcome"), "passed\n"),
-        (at("tables/x/out/calc/outcome"), "passed\n"),
+        (at("sheet/Bad_Name.hypercase"), "b\n"),
+        (at("sheet/z/out/calc/outcome"), "passed\n"),
+        (at("sheet/y.hypercase"), "== out/calc/outcome 7 ==\npassed\n\n"),
+        (at("tables/x.hypercase"), "== out/calc/outcome 7 ==\npassed\n\n"),
     ];
     let files: Vec<(&str, &str)> = files.iter().map(|(p, d)| (p.as_str(), *d)).collect();
     let s = load_at(VIEW_COMMAND, false, &d, &files);
@@ -2715,14 +2736,15 @@ fn test_view_harness_dirs() {
         .map(|p| (p.r#where.as_str(), p.msg.as_str()))
         .collect();
     let want = [
-        (at("sheet/Bad_Name"), no_place.clone()),
+        (at("sheet/Bad_Name.hypercase"), no_place.clone()),
         (at("sheet/Notes.txt"), no_place.clone()),
         (
-            at("sheet/y/"),
+            at("sheet/y.hypercase"),
             format!(
-                "testdata/sheet/y.txtar is no archive the view reads, so it reads no file here. {fix}"
+                "testdata/sheet/y.txtar is no archive the view reads, so it reads no member here. {fix}"
             ),
         ),
+        (at("sheet/z"), no_place.clone()),
         (at("stray.txt"), no_place.clone()),
         (
             at("tables/"),
@@ -2811,17 +2833,17 @@ fn test_view_archives() {
         msg: msg.to_owned(),
         ..view::Problem::default()
     };
-    let unwritten = "no update writes the file, by what the registries say, so the view leaves it out. Delete it, or run hypercase strip, which removes it.";
+    let unwritten = "no update writes the member, by what the registries say, so the view leaves it out. Delete it, or run hypercase strip, which removes it.";
     let harness = registry::dir_of(LANG.go, &top_dir());
     assert_eq!(
         m.problems,
         [
             problem(
-                &format!("{harness}/sheet/x/out/ghost/values.txt"),
+                &format!("{harness}/sheet/x.hypercase/out/ghost/values.txt"),
                 unwritten
             ),
             problem(
-                &format!("{harness}/sheet/x/via/calc/sheet/out.txt"),
+                &format!("{harness}/sheet/x.hypercase/via/calc/sheet/out.txt"),
                 unwritten
             ),
             problem(

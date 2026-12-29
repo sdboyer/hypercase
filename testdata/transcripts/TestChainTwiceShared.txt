@@ -92,7 +92,7 @@ $ go test ./b  # chain-twice-b
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/grid/sheet/out/export/error.txt  # export's error deleted by hand
+$ rm testdata/hypercase/go/_top/grid/sheet.hypercase/out/export/error.txt  # export's error deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:

@@ -138,7 +138,7 @@ func TestTwoOrders(t *testing.T) {
 	if equalSnapshots(reverse.snapshot(), forward.snapshot()) {
 		t.Error("a suite that appends to the shared *Parsed should make the two orders differ")
 	}
-	if got := string(reverse.read("testdata/hypercase/go/~/script/fine/out/format/trail.txt")); got != "parse mutate\n" {
+	if got := string(reverse.read("testdata/hypercase/go/_top/script/fine.hypercase/out/format/trail.txt")); got != "parse mutate\n" {
 		t.Errorf("in reverse, format should see mutate's change:\n%s", got)
 	}
 }
@@ -263,7 +263,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
 	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
-	s.cat("testdata/hypercase/go/~/registry.json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.done()
 }
 
@@ -474,7 +474,7 @@ func TestConverterRelations(t *testing.T) {
 	s := newSandbox(t, "no-archive")
 	s.passes(s.normal("converter-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
-	s.cat("testdata/hypercase/go/~/registry.json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("converter-only"))
 	s.fails(s.normal("converter-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")

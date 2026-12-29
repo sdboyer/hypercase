@@ -21,8 +21,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand, and add one it doesn't make
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/z.txt  # edit upper's input by hand, and add one it doesn't make
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand, and add one it doesn't make
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/z.txt  # edit upper's input by hand, and add one it doesn't make
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -90,7 +90,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # remove upper's inputs, and leave its outputs
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # remove upper's inputs, and leave its outputs
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

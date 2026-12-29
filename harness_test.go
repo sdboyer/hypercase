@@ -498,9 +498,13 @@ func (s *sandbox) normalize(out []byte) string {
 
 func (s *sandbox) path(rel string) string { return filepath.Join(s.dir, filepath.FromSlash(rel)) }
 
-// read returns a file in the sandbox.
+// read returns a file in the sandbox, or a member of a packed file, by
+// its location, as subtree.SplitMember splits it.
 func (s *sandbox) read(rel string) []byte {
 	s.t.Helper()
+	if data, ok := s.member(rel); ok {
+		return data
+	}
 	data, err := os.ReadFile(s.path(rel))
 	if err != nil {
 		s.t.Fatal(err)
@@ -508,14 +512,83 @@ func (s *sandbox) read(rel string) []byte {
 	return data
 }
 
-// write writes a file in the sandbox, as a person's edit, and notes it.
-func (s *sandbox) write(rel string, data []byte, why string) {
+// member returns the bytes of the member of a packed file at rel, by its
+// location, as subtree.SplitMember splits it, and reports whether rel is
+// a member's location. It fails the test where the packed file has no
+// such member.
+func (s *sandbox) member(rel string) ([]byte, bool) {
 	s.t.Helper()
-	if err := os.MkdirAll(filepath.Dir(s.path(rel)), 0o755); err != nil {
+	file, name, ok := subtree.SplitMember(rel)
+	if !ok {
+		return nil, false
+	}
+	data, found := s.packed(file)[name]
+	if !found {
+		s.t.Fatalf("%s has no member %s", file, name)
+	}
+	return data, true
+}
+
+// packed returns the members of the packed file at rel, by name, or none
+// where it isn't there.
+func (s *sandbox) packed(rel string) map[string][]byte {
+	s.t.Helper()
+	data, err := os.ReadFile(s.path(rel))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
 		s.t.Fatal(err)
 	}
-	if err := os.WriteFile(s.path(rel), data, 0o644); err != nil {
+	ms, err := subtree.Unpack(data)
+	if err != nil {
+		s.t.Fatalf("%s: %v", rel, err)
+	}
+	members := map[string][]byte{}
+	for _, m := range ms {
+		members[m.Name] = m.Data
+	}
+	return members
+}
+
+// setMember sets the member at loc, a location as subtree.SplitMember
+// splits it, to data in its packed file in a snapshot.
+func (s *sandbox) setMember(files map[string][]byte, loc string, data []byte) {
+	s.t.Helper()
+	file, name, ok := subtree.SplitMember(loc)
+	if !ok {
+		s.t.Fatalf("%s is no member of a packed file", loc)
+	}
+	ms, err := subtree.Unpack(files[file])
+	if err != nil {
+		s.t.Fatalf("%s: %v", file, err)
+	}
+	members := map[string][]byte{name: data}
+	for _, m := range ms {
+		if m.Name != name {
+			members[m.Name] = m.Data
+		}
+	}
+	if files[file], err = subtree.Pack(members); err != nil {
 		s.t.Fatal(err)
+	}
+}
+
+// write writes a file in the sandbox, or a member of a packed file, by its
+// location, as subtree.SplitMember splits it, as a person's edit, and
+// notes it.
+func (s *sandbox) write(rel string, data []byte, why string) {
+	s.t.Helper()
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { m[name] = data }); err != nil {
+			s.t.Fatal(err)
+		}
+	} else {
+		if err := os.MkdirAll(filepath.Dir(s.path(rel)), 0o755); err != nil {
+			s.t.Fatal(err)
+		}
+		if err := os.WriteFile(s.path(rel), data, 0o644); err != nil {
+			s.t.Fatal(err)
+		}
 	}
 	fmt.Fprintf(&s.transcript, "$ edit %s  # %s\n", rel, why)
 }
@@ -526,17 +599,32 @@ func (s *sandbox) cat(rel string) {
 	fmt.Fprintf(&s.transcript, "$ cat %s\n%s", rel, s.read(rel))
 }
 
-// remove removes a file in the sandbox, as a person's edit, and notes it.
+// remove removes a file in the sandbox, or a member of a packed file, by
+// its location, as subtree.SplitMember splits it, as a person's edit, and
+// notes it.
 func (s *sandbox) remove(rel, why string) {
 	s.t.Helper()
-	if err := os.Remove(s.path(rel)); err != nil {
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		if _, found := s.packed(file)[name]; !found {
+			s.t.Fatalf("%s has no member %s", file, name)
+		}
+		if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { delete(m, name) }); err != nil {
+			s.t.Fatal(err)
+		}
+	} else if err := os.Remove(s.path(rel)); err != nil {
 		s.t.Fatal(err)
 	}
 	fmt.Fprintf(&s.transcript, "$ rm %s  # %s\n", rel, why)
 }
 
-// exists reports whether a file is in the sandbox.
+// exists reports whether a file is in the sandbox, or a member of a packed
+// file, by its location, as subtree.SplitMember splits it.
 func (s *sandbox) exists(rel string) bool {
+	s.t.Helper()
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		_, found := s.packed(file)[name]
+		return found
+	}
 	_, err := os.Stat(s.path(rel))
 	return err == nil
 }
@@ -569,8 +657,8 @@ func (s *sandbox) harnessDirs() []sandboxHarness {
 	return hs
 }
 
-// mergedFrom returns the archive at rel merged with the files of its
-// directory in every harness directory of the sandbox, under the names an
+// mergedFrom returns the archive at rel merged with the members of its
+// packed file in every harness directory of the sandbox, under the names an
 // archive's grammar gives them, as a run reads its input, and the harness
 // directory each update-written section's file is in.
 func (s *sandbox) mergedFrom(rel string) (*archive.Archive, map[string]sandboxHarness) {
@@ -596,8 +684,8 @@ func (s *sandbox) mergedFrom(rel string) (*archive.Archive, map[string]sandboxHa
 	return m, from
 }
 
-// merged returns the archive at rel merged with the files of its
-// directory in every harness directory of the sandbox, as mergedFrom does.
+// merged returns the archive at rel merged with the members of its packed
+// file in every harness directory of the sandbox, as mergedFrom does.
 func (s *sandbox) merged(rel string) *archive.Archive {
 	s.t.Helper()
 	a, _ := s.mergedFrom(rel)

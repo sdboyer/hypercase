@@ -146,10 +146,10 @@ $ go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # delete looped's outputs by hand
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # delete looped's outputs by hand
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # delete looped's outputs by hand
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # delete looped's outputs by hand
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # delete looped's outputs by hand
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -172,7 +172,7 @@ $ go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # edit looped's declined section by hand
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # edit looped's declined section by hand
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -223,7 +223,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # remove looped's declined section
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # remove looped's declined section
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -273,26 +273,26 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # the base as it was, which looped doesn't decline
-$ rm testdata/hypercase/go/~/script/twice/out/echo/error.txt  # the base as it was, which looped doesn't decline
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # the base as it was, which looped doesn't decline
-$ rm testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/error.txt  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/out/echo/inputs  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/out/echo/outcome  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/inputs  # the base as it was, which looped doesn't decline
-$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/echo/outcome  # the base as it was, which looped doesn't decline
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/error  # record that looped declines the base, in place of its variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/in/resolve/error  # record that looped declines the base, in place of its variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/error.txt  # record that looped declines the base, in place of its variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/inputs  # record that looped declines the base, in place of its variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/outcome  # record that looped declines the base, in place of its variant
-$ rm testdata/hypercase/go/~/script/twice/perturbation/looped/out/echo/values.txt  # record that looped declines the base, in place of its variant
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/declined  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/inputs  # the base as it was, which looped doesn't decline
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # the base as it was, which looped doesn't decline
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/error  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/resolve/error  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/inputs  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/outcome  # record that looped declines the base, in place of its variant
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # record that looped declines the base, in place of its variant
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # record that looped declines the base, in place of its variant
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

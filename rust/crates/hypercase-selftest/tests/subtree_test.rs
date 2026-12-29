@@ -18,9 +18,10 @@ use std::time::Duration;
 
 use common::*;
 use hypercase::archive::{self, LOCK_FILE};
+use hypercase::internal::conflict;
 use hypercase::internal::rootlock::{self, Lock};
 use hypercase_selftest::fixtures::FIXTURE_UPDATE;
-use hypercase_selftest::sandbox::{insert, rust_harness, set, show};
+use hypercase_selftest::sandbox::{drop_sections, insert, rust_harness, set, show};
 
 /// The fixture strip's export archive, which both its packages read.
 const PRICES: &str = "testdata/export/prices.txtar";
@@ -130,9 +131,10 @@ fn settle_quiet(s: &mut Sandbox, runs: &[ChildRun<'_>]) {
 
 /// The .gitattributes of a repository that runs hypercase: neither an
 /// archive nor what an update writes is text whose line ends git changes,
-/// and what an update writes is generated. Go: attributes.
+/// a merge of what an update writes keeps one side, with no conflict
+/// markers, and what an update writes is generated. Go: attributes.
 const ATTRIBUTES: &str =
-    "* text=auto eol=lf\n*.txtar -text\ntestdata/hypercase/** -text linguist-generated\n";
+    "* text=auto eol=lf\n*.txtar -text\ntestdata/hypercase/** -text -merge linguist-generated\n";
 
 /// The input of the merge tests: three trees of instructions, which echo
 /// follows one at a time, at each revision of the package's code. Go:
@@ -174,11 +176,18 @@ fn conflicted_sections(data: &[u8]) -> Vec<String> {
 /// wrote, and is resolved by taking main's side and running the update; a
 /// conflict in an archive is over an input. A branch is one revision of
 /// the code under test or of the input, and the update at it; main is
-/// merged into the branch, as a person brings a branch up to date. `why`
-/// says what each side changes; `main_code` and `branch_code` are the
-/// registrations at main's and the branch's tips; `main_input` and
-/// `branch_edit` are the input's do/ line at each tip, or "" for the
-/// base's.
+/// merged into the branch, as a person brings a branch up to date. With
+/// the attributes a repository gives testdata/hypercase/, the merge keeps
+/// the branch's side of each file there that conflicts, with no conflict
+/// markers, and marks it conflicted. Where a repository's attributes leave
+/// merge set for testdata/hypercase/, the merge leaves its markers in
+/// those files, and the run, which can't read them, fails on each, saying
+/// how to end the conflict. `why` says what each side changes; `main_code`
+/// and `branch_code` are the registrations at main's and the branch's
+/// tips; `main_input` and `branch_edit` are the input's do/ line at each
+/// tip, or "" for the base's; `markers` says whether the repository's
+/// attributes leave merge set for testdata/hypercase/, so a merge writes
+/// conflict markers there.
 fn merge_conflicts(
     name: &str,
     why: &str,
@@ -186,14 +195,20 @@ fn merge_conflicts(
     branch_code: &str,
     main_input: &str,
     branch_edit: &str,
+    markers: bool,
 ) {
     let test = format!("TestMergeConflictsSortByPath/{name}");
     run(&test, || {
         let mut s = sandbox(&test, "empty");
         s.note(why);
+        let attrs = if markers {
+            ATTRIBUTES.replacen(" -merge", "", 1)
+        } else {
+            ATTRIBUTES.to_owned()
+        };
         s.write(
             ".gitattributes",
-            ATTRIBUTES.as_bytes(),
+            attrs.as_bytes(),
             "what the repository says of its files",
         );
         s.write(MERGE_ARCHIVE, MERGE_INPUT.as_bytes(), "an input");
@@ -224,11 +239,24 @@ fn merge_conflicts(
         s.commit("main");
         s.git(&["checkout", "-q", "branch"]);
 
+        let ours = s.snapshot();
         let (_, ok) = s.git_may(&["merge", "-q", "main"]);
         assert!(!ok, "main merged into the branch with no conflict");
         let mut in_archives = Vec::new();
+        let mut in_subtree = Vec::new();
         for p in conflicts(&mut s) {
             if p.starts_with("testdata/hypercase/") {
+                let data = s.read(&p);
+                let marked = conflict::find(&data).is_some();
+                if markers && !marked {
+                    s.error(format!("{p} has no conflict markers, though the repository's attributes leave merge set for it"));
+                } else if !markers && (marked || ours.get(&p) != Some(&data)) {
+                    s.error(format!(
+                        "{p} isn't the branch's side, with no conflict markers:\n{}",
+                        String::from_utf8_lossy(&data)
+                    ));
+                }
+                in_subtree.push(p);
             } else if p.ends_with(".txtar") {
                 for name in conflicted_sections(&s.read(&p)) {
                     if !archive::hand_written(&name) {
@@ -247,6 +275,16 @@ fn merge_conflicts(
         let want_archive = !main_input.is_empty();
         if !in_archives.is_empty() != want_archive {
             s.error(format!("the archives with a conflict are {in_archives:?}; want a conflict in an archive only where both sides changed the input"));
+        }
+        if in_subtree.is_empty() {
+            s.error("no file under testdata/hypercase/ has a conflict");
+        }
+        if markers {
+            let r = s.normal(main_code, &[]);
+            for p in &in_subtree {
+                s.fails(&r, &[&format!("{p} has git's conflict markers at byte ")]);
+            }
+            s.contains(&r, &[conflict::PROCEDURE]);
         }
 
         // A person resolves the input, takes main's side of everything an
@@ -273,6 +311,7 @@ fn test_merge_conflicts_sort_by_path_outputs() {
         "merge-other",
         "",
         "",
+        false,
     );
 }
 
@@ -285,6 +324,7 @@ fn test_merge_conflicts_sort_by_path_input_on_branch() {
         "merge-do",
         "",
         "A1 7\n",
+        false,
     );
 }
 
@@ -297,6 +337,20 @@ fn test_merge_conflicts_sort_by_path_input_on_both() {
         "merge-do",
         "A1 8\n",
         "A1 7\n",
+        false,
+    );
+}
+
+#[test]
+fn test_merge_conflicts_sort_by_path_markers() {
+    merge_conflicts(
+        "markers",
+        "main and the branch each change the code, and the repository's attributes leave merge set for testdata/hypercase/",
+        "merge-alt",
+        "merge-other",
+        "",
+        "",
+        true,
     );
 }
 
@@ -342,13 +396,13 @@ fn test_outputs_byte_for_byte_outputs() {
         let r = s.update("echo", &[]);
         s.passes(&r);
         let dir = format!("{}script/", rust_harness("."));
-        s.bytes_are(&format!("{dir}no-newline/out/echo/values.txt"), "A1 6");
+        s.bytes_are(&format!("{dir}no-newline.hypercase/out/echo/values.txt"), "A1 6");
         s.bytes_are(
-            &format!("{dir}marker/out/echo/values.txt"),
+            &format!("{dir}marker.hypercase/out/echo/values.txt"),
             "A1 6\n-- x --\n",
         );
         s.bytes_are(
-            &format!("{dir}crlf/out/echo/values.txt"),
+            &format!("{dir}crlf.hypercase/out/echo/values.txt"),
             "A1 6\r\nB1 3\r\n",
         );
         let r = s.normal("echo", &[]);
@@ -377,7 +431,7 @@ fn test_outputs_byte_for_byte_product() {
         );
         let r = s.update("chain", &[]);
         s.passes(&r);
-        let dir = format!("{}export/names/via/import/quote/", rust_harness("."));
+        let dir = format!("{}export/names.hypercase/via/import/quote/", rust_harness("."));
         s.bytes_are(&format!("{dir}x"), "x");
         s.bytes_are(&format!("{dir}y"), "y\n-- x --\n");
         let r = s.normal("chain", &[]);
@@ -399,11 +453,172 @@ fn test_outputs_byte_for_byte_perturbation() {
         let only = ["script/marker/"];
         let r = s.update("poke", &only);
         s.passes(&r);
-        let dir = format!("{}script/marker/perturbation/poke/", rust_harness("."));
+        let dir = format!("{}script/marker.hypercase/perturbation/poke/", rust_harness("."));
         s.bytes_are(&format!("{dir}in/do/out/m.txt"), "a\n-- x --\n");
         s.bytes_are(&format!("{dir}out/echo/m.txt"), "a\n-- x --\n");
         let r = s.normal("poke", &only);
         s.passes(&r);
+        s.done();
+    });
+}
+
+/// An update writes what a run makes under any name a test gives it, since
+/// it is a member of a packed file and not a file on disk, and a normal run
+/// reads it back. Among a case's outputs: two names that differ only in
+/// case, a name with a colon, one with an element named .git, and one that
+/// starts with the prefix of hypercase's temp files. Go:
+/// TestOutputNames/outputs.
+#[test]
+fn test_output_names_outputs() {
+    run("TestOutputNames/outputs", || {
+        let mut s = sandbox("TestOutputNames/outputs", "basic");
+        let outputs = [
+            ("B.txt", "upper\n"),
+            ("b.txt", "lower\n"),
+            (":.txt", "colon\n"),
+            (".git/x", "git\n"),
+            ("sub/.hypercase-tmp-x", "temp\n"),
+        ];
+        let mut input = String::from(
+            "The run returns outputs whose names a disk, a Go module or git can't have as a file's.\n",
+        );
+        for (name, data) in outputs {
+            input += &format!("-- in/do/out/{name} --\n{data}");
+        }
+        s.write(
+            "testdata/script/names.txtar",
+            input.as_bytes(),
+            "a case whose outputs have names no file on disk could have",
+        );
+        let r = s.update("nested", &[]);
+        s.passes(&r);
+        let file = format!("{}script/names.hypercase/out/echo/", rust_harness("."));
+        for (name, data) in outputs {
+            s.bytes_are(&format!("{file}{name}"), data);
+        }
+        let r = s.normal("nested", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+/// A case whose output c.txt becomes c.txt/d, then c.txt again, then C.txt,
+/// has the new one written at each update beside the old, which the update
+/// leaves in place as an output the run no longer produces, and the variant
+/// a perturbation makes of it has its inputs replaced. Go:
+/// TestOutputNames/replaced.
+#[test]
+fn test_output_names_replaced() {
+    run("TestOutputNames/replaced", || {
+        let mut s = sandbox("TestOutputNames/replaced", "perturbations");
+        const MOVED: &str = "testdata/script/moved.txtar";
+        // Go's -test.run=^TestCorpus$/^script$/^moved$.
+        let only = ["script/moved/"];
+        s.write(
+            MOVED,
+            b"echo's output c.txt becomes the directory of c.txt/d, then a file again, and so does upper's variant's input c.txt.\n-- in/do/out/c.txt --\na file\n",
+            "an input whose output c.txt upper's variant changes",
+        );
+        let file = format!("{}script/moved.hypercase/", rust_harness("."));
+        // Checks that the update wrote name in echo's outputs and in upper's
+        // variant, its inputs and outputs, with the bytes data, or their
+        // upper case in the variant. It replaced the variant's input gone,
+        // and left the outputs named gone in place, as outputs the run no
+        // longer produces, which are removed by hand.
+        let replaced = |s: &mut Sandbox, name: &str, data: &str, gone: &str| {
+            let u = s.update("tr-nested", &only);
+            let outs = [
+                "out/echo/",
+                "perturbation/looped/out/echo/",
+                "perturbation/upper/out/echo/",
+            ];
+            if gone.is_empty() {
+                s.passes(&u);
+            } else {
+                for d in outs {
+                    s.fails(
+                        &u,
+                        &[&format!("{d}{gone} is an output the run no longer produces.")],
+                    );
+                }
+            }
+            s.bytes_are(&format!("{file}out/echo/{name}"), data);
+            s.bytes_are(
+                &format!("{file}perturbation/upper/in/do/out/{name}"),
+                &data.to_uppercase(),
+            );
+            s.bytes_are(
+                &format!("{file}perturbation/upper/out/echo/{name}"),
+                &data.to_uppercase(),
+            );
+            if !gone.is_empty() {
+                let input = format!("{file}perturbation/upper/in/do/out/{gone}");
+                if s.exists(&input) {
+                    s.error(format!(
+                        "the update left {input}, which upper no longer makes"
+                    ));
+                }
+                for d in outs {
+                    s.remove(
+                        &format!("{file}{d}{gone}"),
+                        "an output the run no longer produces",
+                    );
+                }
+            }
+            let r = s.normal("tr-nested", &only);
+            s.passes(&r);
+        };
+        replaced(&mut s, "c.txt", "a file\n", "");
+        s.edit(MOVED, "c.txt/d in place of c.txt", |a| {
+            drop_sections("in/do/out/c.txt")(a);
+            set("in/do/out/c.txt/d", "a file below c.txt\n")(a);
+        });
+        replaced(&mut s, "c.txt/d", "a file below c.txt\n", "c.txt");
+        s.edit(MOVED, "c.txt again, in place of c.txt/d", |a| {
+            drop_sections("in/do/out/c.txt/")(a);
+            set("in/do/out/c.txt", "a file again\n")(a);
+        });
+        replaced(&mut s, "c.txt", "a file again\n", "c.txt/d");
+        s.edit(MOVED, "C.txt in place of c.txt", |a| {
+            drop_sections("in/do/out/c.txt")(a);
+            set("in/do/out/C.txt", "a file in upper case\n")(a);
+        });
+        replaced(&mut s, "C.txt", "a file in upper case\n", "c.txt");
+        s.done();
+    });
+}
+
+/// A packed file whose member a person edited without its header's
+/// length, as an edit by hand or a merge can leave one, fails the
+/// package's runs, normal and update, naming the file and the byte where
+/// reading it failed, and the update writes nothing. Go:
+/// TestUnreadablePackedFile.
+#[test]
+fn test_unreadable_packed_file() {
+    run("TestUnreadablePackedFile", || {
+        let mut s = sandbox("TestUnreadablePackedFile", "basic");
+        let file = format!("{}script/twice.hypercase", rust_harness("."));
+        let data = String::from_utf8(s.read(&file)).unwrap();
+        let edited = data.replacen("A1 6\n", "A1 66\n", 1);
+        if edited == data {
+            panic!("{file} has no line A1 6:\n{data}");
+        }
+        s.write(
+            &file,
+            edited.as_bytes(),
+            "a value edited by hand, its member's length not",
+        );
+        // The member's 10 bytes end a byte early, so the line after them is
+        // the blank line that ended the member.
+        let want = format!(
+            "{file}, at byte 133: the line is no header: a header is == <name> <length in bytes> =="
+        );
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[&want]);
+        let before = s.snapshot();
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[&want]);
+        s.unchanged(&before);
         s.done();
     });
 }
@@ -477,11 +692,11 @@ fn test_stale_variant_of_owner() {
         s.passes(&r);
         s.lacks(&r, &["variant/doubled"]);
         s.none_match(
-            "rust/b/export/prices/variant/doubled/",
+            "rust/b/export/prices.hypercase/variant/doubled/",
             "./b's update should write nothing of a variant the archive no longer lists",
         );
         s.some_match(
-            "rust/~/export/prices/variant/doubled/",
+            "rust/_top/export/prices.hypercase/variant/doubled/",
             "only the root package's update deletes its files",
         );
         let nb = s.run("b", "strip-b", false, &[]);
@@ -491,7 +706,7 @@ fn test_stale_variant_of_owner() {
         s.fails(
             &r,
             &[&format!(
-                "{}export/prices/variant/doubled/ is left by an update",
+                "{}export/prices.hypercase/variant/doubled/ is left by an update",
                 rust_harness(".")
             )],
         );
@@ -527,8 +742,8 @@ fn stale_case(name: &str) -> StaleCase {
     match name {
         "archive" => StaleCase {
             why: "the archive plain is deleted",
-            gone: &["/script/plain/"],
-            kept: &["/export/prices/"],
+            gone: &["/script/plain.hypercase/"],
+            kept: &["/export/prices.hypercase/"],
         },
         "test" => StaleCase {
             why: "./b no longer registers list",
@@ -538,15 +753,15 @@ fn stale_case(name: &str) -> StaleCase {
         "owner" => StaleCase {
             why: "list moves from ./b to the root package",
             gone: &[
-                "rust/b/export/prices/out/list/",
-                "rust/b/script/plain/out/list/",
+                "rust/b/export/prices.hypercase/out/list/",
+                "rust/b/script/plain.hypercase/out/list/",
             ],
-            kept: &["rust/b/export/prices/out/evaluate/"],
+            kept: &["rust/b/export/prices.hypercase/out/evaluate/"],
         },
         "perturbation" => StaleCase {
             why: "both packages drop louder from the export type",
             gone: &["/perturbation/louder/"],
-            kept: &["/export/prices/out/"],
+            kept: &["/export/prices.hypercase/out/"],
         },
         "variant" => StaleCase {
             why: "prices no longer lists the variant doubled",
@@ -556,7 +771,7 @@ fn stale_case(name: &str) -> StaleCase {
         "check" => StaleCase {
             why: "./b no longer registers the check products",
             gone: &["rust/b/checks/products.txt"],
-            kept: &["rust/~/checks/cases.txt"],
+            kept: &["rust/_top/checks/cases.txt"],
         },
         "left" => StaleCase {
             why: "files a converter, a test, a perturbation and a corpus no longer registered left",
@@ -566,7 +781,7 @@ fn stale_case(name: &str) -> StaleCase {
                 "/perturbation/gone/",
                 "/recipes/",
             ],
-            kept: &["/export/prices/via/import/"],
+            kept: &["/export/prices.hypercase/via/import/"],
         },
         _ => panic!("no change {name}"),
     }
@@ -603,27 +818,27 @@ fn stale_change(s: &mut Sandbox, name: &str) -> [ChildRun<'static>; 2] {
         }
         "left" => {
             s.write(
-                &format!("{a}export/prices/via/gone/quote/A1"),
+                &format!("{a}export/prices.hypercase/via/gone/quote/A1"),
                 b"3\n",
                 "a dropped file converter's product",
             );
             s.write(
-                &format!("{b}export/prices/out/nutrition/outcome"),
+                &format!("{b}export/prices.hypercase/out/nutrition/outcome"),
                 b"passed\n",
                 "a dropped test's outcome",
             );
             s.write(
-                &format!("{b}export/prices/variant/doubled/out/nutrition/outcome"),
+                &format!("{b}export/prices.hypercase/variant/doubled/out/nutrition/outcome"),
                 b"passed\n",
                 "a dropped test's outcome in a variant",
             );
             s.write(
-                &format!("{b}export/prices/perturbation/gone/in/import/out/quote/A1"),
+                &format!("{b}export/prices.hypercase/perturbation/gone/in/import/out/quote/A1"),
                 b"3\n",
                 "a dropped perturbation's input",
             );
             s.write(
-                &format!("{a}recipes/soup/out/parse/outcome"),
+                &format!("{a}recipes/soup.hypercase/out/parse/outcome"),
                 b"passed\n",
                 "the outcome of a corpus no type is of",
             );
@@ -769,7 +984,7 @@ fn test_stale_entries_unmade() {
     run("TestStaleEntries/unmade", || {
         let mut s = sandbox("TestStaleEntries/unmade", "strip");
         s.settle(&STRIP_MODULE);
-        let old = format!("{}export/prices/out/list/old.txt", rust_harness("b"));
+        let old = format!("{}export/prices.hypercase/out/list/old.txt", rust_harness("b"));
         s.write(&old, b"stale\n", "an output list no longer makes");
         s.run("b", "strip-b", true, &[]);
         if !s.exists(&old) {
@@ -800,7 +1015,7 @@ fn test_stale_entries_form() {
             s.run(r.pkg, r.registration, true, &[]);
         }
         s.some_match(
-            "rust/b/export/prices/out/list/",
+            "rust/b/export/prices.hypercase/out/list/",
             "an archive with a problem of form still exists, so its files are kept",
         );
         s.done();
@@ -834,17 +1049,17 @@ fn test_stale_under_corpus_root() {
             "delete the second archive",
         );
         s.write(
-            &format!("{a}script/twice/out/gone/outcome"),
+            &format!("{a}script/twice.hypercase/out/gone/outcome"),
             b"passed\n",
             "a dropped test's outcome",
         );
         s.write(
-            &format!("{a}script/twice/perturbation/gone/out/echo/outcome"),
+            &format!("{a}script/twice.hypercase/perturbation/gone/out/echo/outcome"),
             b"passed\n",
             "the outcome of a perturbation no corpus type lists",
         );
         s.write(
-            &format!("{a}grid/x/out/echo/outcome"),
+            &format!("{a}grid/x.hypercase/out/echo/outcome"),
             b"passed\n",
             "the outcome of a corpus no type is of",
         );
@@ -852,16 +1067,16 @@ fn test_stale_under_corpus_root() {
         s.fails(
             &r,
             &[
-                &format!("{a}script/again/ is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone.\n{DELETE_IT}"),
-                &format!("{a}script/twice/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/.\n{DELETE_IT}"),
-                &format!("{a}script/twice/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone.\n{DELETE_IT}"),
+                &format!("{a}script/again.hypercase is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone.\n{DELETE_IT}"),
+                &format!("{a}script/twice.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/.\n{DELETE_IT}"),
+                &format!("{a}script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone.\n{DELETE_IT}"),
                 &format!("{a}grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/.\n{DELETE_IT}"),
             ],
         );
         let r = s.update("corp-a", &[]);
         s.passes(&r);
         s.none_match(
-            "/script/again/",
+            "/script/again.hypercase/",
             "the update deletes the files of an archive that is gone",
         );
         s.none_match("/out/gone/", "the update deletes a dropped test's files");
@@ -909,7 +1124,7 @@ fn diff_has(s: &mut Sandbox, d: &str, added: &[&str], removed: &[&str]) {
 /// After a person changes an input and runs the update, the archive's diff
 /// is the input's change alone, everything else that changed is under
 /// testdata/hypercase/, and the one line of .gitattributes marks all of
-/// that as generated.
+/// that as generated, and as files a merge keeps one side of.
 #[test]
 fn test_diff_separates_inputs() {
     run("TestDiffSeparatesInputs", || {
@@ -945,8 +1160,10 @@ fn test_diff_separates_inputs() {
         let Some(first) = written.first().cloned() else {
             panic!("the update wrote nothing under {}", rust_harness("."));
         };
-        let got = s.git(&["check-attr", "linguist-generated", "text", "--", &first]);
-        let want = format!("{first}: linguist-generated: set\n{first}: text: unset\n");
+        let got = s.git(&["check-attr", "linguist-generated", "merge", "text", "--", &first]);
+        let want = format!(
+            "{first}: linguist-generated: set\n{first}: merge: unset\n{first}: text: unset\n"
+        );
         if got != want {
             s.error(format!("git check-attr says:\n{got}\nwant:\n{want}"));
         }
@@ -1133,7 +1350,7 @@ fn test_harness_lock() {
             rootlock::shared,
             child("", "strip-a"),
         );
-        let quote = format!("{}export/prices/via/import/quote/A1", rust_harness("."));
+        let quote = format!("{}export/prices.hypercase/via/import/quote/A1", rust_harness("."));
         let got = s.read(&quote);
         if got != b"4\n" {
             s.error(format!(

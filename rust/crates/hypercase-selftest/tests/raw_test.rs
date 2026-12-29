@@ -228,7 +228,7 @@ fn test_raw_registry() {
         let mut s = sandbox("TestRawRegistry", "basic");
         let r = s.update("raw-echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         let r = s.normal("raw-echo", &[]);
         s.passes(&r);
         s.write(

@@ -1,2 +1,0 @@
-A1: not a number or a formula: ""
-  sheet/A1

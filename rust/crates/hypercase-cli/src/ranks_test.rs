@@ -553,20 +553,21 @@ fn test_products_owner_moved() {
     other.root_package = false;
     other.converters = Vec::new();
     other.suites = Vec::new();
-    const LEFT: &str = "testdata/hypercase/go/b/csv/x/via/import/sheet/A1";
+    const LEFT: &str = "testdata/hypercase/go/b/csv/x.hypercase/via/import/sheet/A1";
     let g = Repo::new();
     let mut c = Vec::new();
     for (i, v) in ["4", "5"].into_iter().enumerate() {
         let mut files = product_module(&[("x", &X.replace('V', v))]);
         with_tests(&mut files, "b");
         files.insert(reg_path("b"), reg_in(".", &other));
-        // write empties the archive's directory in each harness directory
-        // before it moves the archive's files, so b's file goes in after.
+        // write removes the archive's packed file in each harness
+        // directory before it moves the archive's files, so b's member goes
+        // in after.
         write(&g, &files);
-        g.write(&BTreeMap::from([(LEFT.to_owned(), "9\n".to_owned())]));
+        write(&g, &BTreeMap::from([(LEFT.to_owned(), "9\n".to_owned())]));
         c.push(g.commit(&format!("revision {i}")));
     }
-    let problem = format!("{LEFT}: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.");
+    let problem = format!("{LEFT}: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.");
     let want = problems_text(&c, &[problem.clone(), problem])
         + "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n";
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -600,7 +601,7 @@ fn test_products_left_out() {
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(
-                "problems\n  at {}\n    testdata/hypercase/go/~/csv/x/via/import/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n",
+                "problems\n  at {}\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n",
                 c[at]
             );
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -615,7 +616,7 @@ fn test_products_left_out() {
                 ps,
                 &[
                     &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
-                    "<code>testdata/hypercase/go/~/csv/x/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+                    "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
                 ],
             );
             lacks(

@@ -325,14 +325,17 @@ func TestSkippedError(t *testing.T) {
 // TestParseRepoDir: a directory of a repository is a clean slash path from
 // its top that doesn't start with .., and nothing else is, whether parsed
 // or decoded. It encodes as its path, and reads back as itself. A
-// package's is one with no ~ too, and its harness directory is named by
-// its path, each / written ~, or ~ for the top's, and the name reads back
-// as the package; a name that is no package's harness directory reads as
-// none.
+// package's is one with no ~ too, and not the top-level directory _top,
+// and its harness directory is named by its path, each / written ~, or
+// _top for the top's, and the name reads back as the package; a name that
+// is no package's harness directory reads as none. A directory below _top
+// is a package's, since its harness directory's name is no other's.
 func TestParseRepoDir(t *testing.T) {
 	for _, tt := range []struct{ dir, file string }{
-		{".", "~"},
+		{".", "_top"},
 		{"a", "a"},
+		{"_top/x", "_top~x"},
+		{"x/_top", "x~_top"},
 		{"cmd/sheet", "cmd~sheet"},
 		{"walkthrough/sheets/step05", "walkthrough~sheets~step05"},
 		{"_x/.y/testdata", "_x~.y~testdata"},
@@ -383,7 +386,13 @@ func TestParseRepoDir(t *testing.T) {
 	if _, err := ParsePackage("a~b/c"); err == nil || err.Error() != `"a~b/c" has a ~, which the name of a harness directory writes for each /` {
 		t.Errorf("ParsePackage(a~b/c) = %v, want it refused for its ~", err)
 	}
-	for _, name := range []string{"", ".", "..", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b"} {
+	if _, err := ParsePackage("_top"); err == nil || err.Error() != `"_top", the name of the harness directory of the package at the repository's top` {
+		t.Errorf("ParsePackage(_top) = %v, want it refused for its name", err)
+	}
+	if d, err := ParseRepoDir("_top"); err != nil || d.Dir() != "_top" {
+		t.Errorf("ParseRepoDir(_top) = %q, %v; want it accepted, as a corpus root may be _top", d.Dir(), err)
+	}
+	for _, name := range []string{"", ".", "..", "~", "~~", "~a", "a~", "a~~b", "a~..~b", "..~go", "a~.~b", "a/b"} {
 		if d, ok := PackageOfHarnessDir(name); ok {
 			t.Errorf("PackageOfHarnessDir(%s) = %q, want none", name, d.Dir())
 		}

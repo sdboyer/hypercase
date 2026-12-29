@@ -1,0 +1,23 @@
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+passed
+
+== out/echo/values.txt 5 ==
+A1 6
+
+== out/shout/failure 31 ==
+A1 is SIX!, and should be SIX.
+
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+failed
+
+== out/shout/values.txt 8 ==
+A1 SIX!
+

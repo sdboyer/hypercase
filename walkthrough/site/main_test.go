@@ -617,8 +617,9 @@ func tokens(n *node) []token {
 }
 
 // TestFocus: a reference to the part of a file a marked block shows, a
-// region of a Go file or some of an archive's sections, picks out the
-// lines of the file's pane that show what the block does.
+// region of a Go file or of a packed file, or some of an archive's
+// sections, picks out the lines of the file's pane that show what the
+// block does.
 func TestFocus(t *testing.T) {
 	_, out := site(t)
 	_, blocks := tutorial(t)
@@ -673,6 +674,12 @@ func TestFocus(t *testing.T) {
 				}
 			}
 			rel := strings.TrimPrefix(m.Path, stepDir(k)+"/")
+			if h, ok := strings.CutPrefix(m.Path, "testdata/hypercase/"); ok {
+				// A harness directory's file: its language, a colon, and its
+				// path from the harness directory.
+				parts := strings.SplitN(h, "/", 3)
+				rel = parts[0] + ":" + parts[2]
+			}
 			if !slices.Contains(focused[rel], want) {
 				t.Errorf("TUTORIAL.md:%d: no reference of step %d picks out what the block shows of %s:\n%s\nthe references pick out:\n%s", b.Line+1, k+1, rel, want, strings.Join(focused[rel], "--\n"))
 			}

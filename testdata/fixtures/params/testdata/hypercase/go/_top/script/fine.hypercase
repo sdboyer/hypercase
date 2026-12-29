@@ -1,0 +1,10 @@
+== out/calc/inputs 36 ==
+values.txt
+  in/calc/out/values.txt
+
+== out/calc/outcome 7 ==
+passed
+
+== out/calc/values.txt 7 ==
+calc 1
+

@@ -45,8 +45,8 @@ fn test_expected_error() {
         s.passes(&r);
         // With its files removed, an update writes the same files again.
         let written = s.snapshot();
-        s.remove_all(
-            &format!("{}script/loop", rust_harness(".")),
+        s.remove(
+            &format!("{}script/loop.hypercase", rust_harness(".")),
             "remove the files of loop's cases",
         );
         let r = s.update("judged", &[]);
@@ -145,7 +145,7 @@ fn test_unknown_flaw() {
         s.passes(&r);
         s.cat_input("testdata/script/loopy.txtar");
         if !s.exists(&format!(
-            "{}script/loopy/out/echo/values.txt",
+            "{}script/loopy.hypercase/out/echo/values.txt",
             rust_harness(".")
         )) {
             s.error("the update didn't write the case's outputs");
@@ -233,7 +233,7 @@ fn test_known_gaps() {
         );
         let negative = s.read("testdata/script/negative.txtar");
         let div_zero = s.read("testdata/script/div-zero.txtar");
-        let out_of_place = format!("{}script/out-of-place", rust_harness("."));
+        let out_of_place = format!("{}script/out-of-place.hypercase", rust_harness("."));
         let known = files_in(&s, &out_of_place);
 
         let r = s.update("judged", &[]);
@@ -252,11 +252,11 @@ fn test_known_gaps() {
         s.cat_input("testdata/script/unwritten.txtar");
         let h = rust_harness(".");
         s.bytes_are(
-            &format!("{h}script/unwritten/out/echo/values.txt"),
+            &format!("{h}script/unwritten.hypercase/out/echo/values.txt"),
             "A1 0.3333\n",
         );
         s.bytes_are(
-            &format!("{h}script/unwritten/out/echo/failure"),
+            &format!("{h}script/unwritten.hypercase/out/echo/failure"),
             "A1 is 0.3333, and should round to 0.33.\n",
         );
         s.done();
@@ -382,8 +382,8 @@ fn test_known_gap_changes() {
 
         // The wrong behavior changed shape: with the files deleted and the line
         // kept, the next update writes them, and the input is a known gap again.
-        s.remove_all(
-            &format!("{}script/div-zero", rust_harness(".")),
+        s.remove(
+            &format!("{}script/div-zero.hypercase", rust_harness(".")),
             "delete the known gap's files",
         );
         let r = s.update("judged", &["script/div-zero/"]);
@@ -428,7 +428,7 @@ fn test_undecided_case() {
             &["out/echo/rust/failure"],
         );
         s.bytes_are(ghost, &format!("{comment}{input}"));
-        let ghost_dir = format!("{}script/ghost", rust_harness("."));
+        let ghost_file = format!("{}script/ghost.hypercase", rust_harness("."));
 
         let closed = "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line.";
         s.write(
@@ -458,10 +458,10 @@ fn test_undecided_case() {
         let known = r#"gaps, line 1, marks the case: "echo/rust A reference to a missing cell is likely an error. Waits on sheets#5.""#;
         let r = s.normal("judged", only);
         s.fails(&r, &[known]);
-        let before = files_in(&s, &ghost_dir);
+        let before = files_in(&s, &ghost_file);
         let r = s.update("judged", only);
         s.fails(&r, &[known]);
-        let got = files_in(&s, &ghost_dir);
+        let got = files_in(&s, &ghost_file);
         if got != before {
             s.error(format!(
                 "the update changed the files of a known gap that differs:\n{got:?}\nnot:\n{before:?}"
@@ -470,7 +470,7 @@ fn test_undecided_case() {
 
         // With the case's files deleted, the update writes them, and the
         // line marks the case.
-        s.remove_all(&ghost_dir, "delete the case's files");
+        s.remove(&ghost_file, "delete the case's files");
         let r = s.update("judged", only);
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
@@ -545,7 +545,7 @@ fn test_panic_is_never_expected() {
         s.passes(&r);
         s.cat_input("testdata/script/loop.txtar");
         s.bytes_are(
-            &format!("{}script/loop/out/echo/error.txt", rust_harness(".")),
+            &format!("{}script/loop.hypercase/out/echo/error.txt", rust_harness(".")),
             "stack overflow\n",
         );
         let r = s.normal("judged", &[]);
@@ -624,7 +624,7 @@ fn test_flaw_without_description() {
         let r = s.update("flaw-nodesc", &[]);
         s.fails(&r, &[want]);
         if !s.exists(&format!(
-            "{}script/loopy/out/echo/values.txt",
+            "{}script/loopy.hypercase/out/echo/values.txt",
             rust_harness(".")
         )) {
             s.error("the update didn't write outputs");

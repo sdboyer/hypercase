@@ -1,0 +1,12 @@
+== out/echo/error.txt 19 ==
+A1: unexpected "-"
+
+== out/echo/failure 78 ==
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+
+== out/echo/inputs 10 ==
+error.txt
+
+== out/echo/outcome 7 ==
+failed
+

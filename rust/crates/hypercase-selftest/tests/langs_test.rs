@@ -16,9 +16,7 @@
 mod common;
 
 use common::*;
-use hypercase::archive::{
-    IN, InputId, InputKind, Member, OUT, OUTCOME_FILE, Section, TestId, VIA, parse_member,
-};
+use hypercase::archive::{IN, InputId, InputKind, Member, OUT, Section, TestId, VIA, parse_member};
 use hypercase::internal::gittest;
 use hypercase::internal::registry::{self, Path, Registry, Type, TypeName, Update};
 use hypercase::internal::report::{ViewOptions, build_view};
@@ -43,9 +41,6 @@ const OTHER_TEST_FILE: &str = "corpus_test.go";
 fn other_update() -> String {
     format!("{FIXTURE_UPDATE}=1 {}", TEST_COMMAND.go)
 }
-
-/// The fixture's one input. Go: langsArchive.
-const LANGS_ARCHIVE: &str = "testdata/script/twice.txtar";
 
 /// Patterns as a registry records them.
 fn patterns(ps: &[&str]) -> Vec<String> {

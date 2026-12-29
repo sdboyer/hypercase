@@ -335,7 +335,7 @@ fn test_recorded_harness() {
     let c = revisions(&g, &[files.clone(), files]);
     let refused = |rev: &str| {
         format!(
-            "testdata/hypercase/go/~/registry.json at {rev} can't be read: it is not a registry: unknown field `harness`, expected one of"
+            "testdata/hypercase/go/_top/registry.json at {rev} can't be read: it is not a registry: unknown field `harness`, expected one of"
         )
     };
     fails(
@@ -424,10 +424,10 @@ fn test_unread_base() {
                     c[0], c[0]
                 )
             };
-            let missing = "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
+            let missing = "testdata/hypercase/go/_top/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             let want = format!(
-                "{}\nproblems\n  at {}\n    testdata/hypercase/go/~/checks/missing.txt: {missing}\n",
+                "{}\nproblems\n  at {}\n    testdata/hypercase/go/_top/checks/missing.txt: {missing}\n",
                 says("report", &c[1]),
                 c[1]
             );
@@ -1128,36 +1128,36 @@ fn test_unread_base_refused() {
             "older, of no corpus root",
             vec![(root_reg.as_str(), older_rootless.as_str())],
             false,
-            format!("testdata/hypercase/go/~/registry.json at {{a}} {older1}. The"),
+            format!("testdata/hypercase/go/_top/registry.json at {{a}} {older1}. The"),
         ),
         (
             "no registry",
             vec![(root_reg.as_str(), "not json\n")],
             false,
             format!(
-                "testdata/hypercase/go/~/registry.json at {{a}} can't be read: {NOT_JSON}. The"
+                "testdata/hypercase/go/_top/registry.json at {{a}} can't be read: {NOT_JSON}. The"
             ),
         ),
         (
             "no registry after",
-            vec![
-                (root_reg.as_str(), "not json\n"),
-                (z_reg.as_str(), z_older.as_str()),
-            ],
-            true,
-            format!(
-                "testdata/hypercase/go/z/registry.json at {{a}} {older1}; testdata/hypercase/go/~/registry.json at {{a}} can't be read: it is not a registry"
-            ),
-        ),
-        (
-            "no registry before",
             vec![
                 (root_reg.as_str(), older.as_str()),
                 (z_reg.as_str(), "not json\n"),
             ],
             true,
             format!(
-                "testdata/hypercase/go/z/registry.json at {{a}} can't be read: {NOT_JSON}; testdata/hypercase/go/~/registry.json at {{a}} {older1}. The"
+                "testdata/hypercase/go/_top/registry.json at {{a}} {older1}; testdata/hypercase/go/z/registry.json at {{a}} can't be read: it is not a registry"
+            ),
+        ),
+        (
+            "no registry before",
+            vec![
+                (root_reg.as_str(), "not json\n"),
+                (z_reg.as_str(), z_older.as_str()),
+            ],
+            true,
+            format!(
+                "testdata/hypercase/go/_top/registry.json at {{a}} can't be read: {NOT_JSON}; testdata/hypercase/go/z/registry.json at {{a}} {older1}. The"
             ),
         ),
         (
@@ -1317,7 +1317,7 @@ fn test_formats() {
         let c = revisions(&g, &[module(&broken), with_registry(module(&arch), &data)]);
         // A newer format is read by the revision's own hypercase.
         let mut want = format!(
-            "hypercase report: testdata/hypercase/go/~/registry.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/_top/registry.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
             c[1]
         );
         if format > FORMAT {
@@ -1354,7 +1354,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase/go/~/registry.json at {} can't be read: it is not a registry",
+            "testdata/hypercase/go/_top/registry.json at {} can't be read: it is not a registry",
             c[1]
         )],
     );
@@ -1374,7 +1374,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase/go/~/registry.json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
+            "testdata/hypercase/go/_top/registry.json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
             c[1]
         )],
     );
@@ -1447,7 +1447,7 @@ fn test_declined_section() {
         &["perturbation/looped/go"],
     );
     let want = format!(
-        "problems\n  at {}\n    testdata/hypercase/go/~/sheet/x/perturbation/gone/declined: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.\n",
+        "problems\n  at {}\n    testdata/hypercase/go/_top/sheet/x.hypercase/perturbation/gone/declined: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.\n",
         c[1]
     );
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);

@@ -209,14 +209,12 @@ impl T {
     }
 
     /// Writes a file of the case, at a slash path under the test's
-    /// directory, `out/<test>/` in the archive's directory of the package's
-    /// harness directory. The test's outputs declare it, and an update
-    /// writes it as the case's golden. An update refuses a path some
-    /// checkout couldn't keep, which [`unportable`](crate::archive::unportable)
-    /// reports. A converter writes its files as a suite's test does, a
-    /// rendering of its product among them: they are its own case's, and
-    /// never part of its product, which is what its run returns. Go:
-    /// WriteFile.
+    /// directory, `out/<test>/` in the archive's packed file in the
+    /// package's harness directory. The test's outputs declare it, and an
+    /// update writes it as the case's golden. A converter writes its files
+    /// as a suite's test does, a rendering of its product among them: they
+    /// are its own case's, and never part of its product, which is what its
+    /// run returns. Go: WriteFile.
     pub fn write_file(&self, path: &str, data: impl AsRef<[u8]>) {
         let mut st = self.lock("a call of WriteFile");
         st.files.push(Wrote {

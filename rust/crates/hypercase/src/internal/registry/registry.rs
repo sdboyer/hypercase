@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::archive::{
     CHECKS_DIR, NAME_RULE, REGISTRIES_DIR, is_temp, is_temp_of, valid_corpus_dir, valid_name,
 };
+use crate::internal::conflict;
 use crate::internal::crosscheck;
 use crate::internal::gitfs;
 use crate::internal::json::{self, Encoder};
@@ -1402,9 +1403,23 @@ pub struct Head {
 /// Of today's format, it refuses as no registry one that records no
 /// corpus root, or a corpus root [`parse_repo_dir`] refuses, or test file
 /// patterns the update couldn't have written, as [`test_files_error`]
-/// says. Go: Peek.
+/// says. A file that isn't JSON and has git's conflict markers, as
+/// [`conflict::find`] finds them, is a [`conflict::Error`], with no path,
+/// which says how to end the conflict. Go: Peek.
 pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
-    let f: PeekFormat = serde_json::from_slice(data).map_err(not_a_registry)?;
+    let f: PeekFormat = match serde_json::from_slice(data) {
+        Ok(f) => f,
+        Err(err) => {
+            if let Some(offset) = conflict::find(data) {
+                return Err(conflict::Error {
+                    path: String::new(),
+                    offset,
+                }
+                .into());
+            }
+            return Err(not_a_registry(err));
+        }
+    };
     if f.format < 1 {
         return Err(jenny::Error::new(
             "it is not a registry: it holds no format version",
@@ -1696,9 +1711,13 @@ pub struct SetError {
     pub package: RepoDir,
 }
 
-/// Go: `*SetError`'s Error method.
+/// The file's path and why, or, for a [`conflict::Error`], which names the
+/// file, why alone. Go: `*SetError`'s Error method.
 impl fmt::Display for SetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.why.conflict().is_some() {
+            return self.why.fmt(f);
+        }
         write!(f, "{}: {}", self.path, self.why)
     }
 }
@@ -1708,7 +1727,8 @@ impl fmt::Display for SetError {
 pub enum Refusal {
     /// No update writes the file: it is no registry's file, by its place or
     /// its name, or a temp file a write left, a [`TempError`], or [`peek`]
-    /// refuses it, so a reader can't tell what corpus root it names, or
+    /// refuses it, but for git's conflict markers in a registry, which its
+    /// update writes, so a reader can't tell what corpus root it names, or
     /// which update writes it, or its package's path goes through a
     /// symbolic link, a [`LinkError`], or into another repository nested in
     /// this one, an [`OutsideError`], or its corpus root is one a
@@ -1718,7 +1738,7 @@ pub enum Refusal {
     /// [`has_test_file`]. Go: a `*StaleError`.
     Stale(StaleError),
     /// [`parse`] refuses the registry, or [`peek`] gives it a
-    /// [`FormatError`].
+    /// [`FormatError`], or a [`conflict::Error`], with the file's path.
     Parse(jenny::Error),
 }
 
@@ -1730,6 +1750,16 @@ impl Refusal {
         match self {
             Refusal::Unowned(err) | Refusal::Parse(err) => err.find::<FormatError>(),
             Refusal::Stale(_) => None,
+        }
+    }
+
+    /// The [`conflict::Error`] the refusal is, if it is one: a registry a
+    /// merge left git's conflict markers in. Go: errors.As with a
+    /// `*conflict.Error` target, of SetError's Err.
+    pub fn conflict(&self) -> Option<&conflict::Error> {
+        match self {
+            Refusal::Parse(err) => err.find::<conflict::Error>(),
+            Refusal::Unowned(_) | Refusal::Stale(_) => None,
         }
     }
 
@@ -1920,6 +1950,22 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
             }
             let data = fsys.read_file(&rp).map_err(|err| read_err(&rp, err))?;
             let h = match peek(&data) {
+                Err(err) if err.find::<conflict::Error>().is_some() => {
+                    let offset = err.find::<conflict::Error>().map_or(0, |ce| ce.offset);
+                    errs.push(SetError {
+                        path: rp.clone(),
+                        why: Refusal::Parse(
+                            conflict::Error {
+                                path: rp,
+                                offset,
+                            }
+                            .into(),
+                        ),
+                        lang: l.name().to_owned(),
+                        package: pkg,
+                    });
+                    continue;
+                }
                 Err(err) if err.find::<FormatError>().is_some() => {
                     errs.push(SetError {
                         path: rp,

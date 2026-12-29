@@ -12,8 +12,8 @@ $ go test ./b  # pkg-b
 PASS
 $ rm corpus_test.go  # the root package's tests are deleted, and its registry left behind
 $ go test ./b  # pkg-b
-    testdata/hypercase/go/~/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete its harness directory, testdata/hypercase/go/~/, or restore its package's tests.
+    testdata/hypercase/go/_top/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete its harness directory, testdata/hypercase/go/_top/, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

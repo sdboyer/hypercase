@@ -415,7 +415,7 @@ func TestPageBadLink(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	ps := section(t, page, `<section id="problems">`, "</section>")
 	holds(t, "the problems", ps, `<h2>Problems <span class="count">1</span></h2>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`,
-		"<li>testdata/hypercase/go/~/registry.json and testdata/hypercase/go/pkg/registry.json give the issue link pattern &#34;calc-lib#(\\\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\\d&#43;`), so the report links no text through it.</li>")
+		"<li>testdata/hypercase/go/_top/registry.json and testdata/hypercase/go/pkg/registry.json give the issue link pattern &#34;calc-lib#(\\\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\\d&#43;`), so the report links no text through it.</li>")
 	head, _ := matrixRow(t, page, "sheet", "sheet/x")
 	holds(t, "x's description", head, `Waits on <a href="https://example.com/sheets/issues/1">sheets#1</a> and calc-lib#(2.`)
 	if back := ok(t, g, "", "report", c[1], c[0]); strings.Contains(back, `<section id="problems">`) {
@@ -431,5 +431,5 @@ func TestPageBadLink(t *testing.T) {
 	c = revisions(t, g, module(nil), files)
 	ps = section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 	holds(t, "the problems", ps, `<h2>Problems <span class="count">1</span></h2>`,
-		"<li>testdata/hypercase/go/~/registry.json gives the issue link pattern &#34;calc-lib#(\\\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\\d&#43;`), so the report links no text through it.</li>")
+		"<li>testdata/hypercase/go/_top/registry.json gives the issue link pattern &#34;calc-lib#(\\\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\\d&#43;`), so the report links no text through it.</li>")
 }

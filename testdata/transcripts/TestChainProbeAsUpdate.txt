@@ -97,7 +97,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 PASS
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes evaluate/probe
-$ edit testdata/hypercase/go/~/export/prices/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -393,7 +393,7 @@ FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes evaluate/probe-panic
-$ edit testdata/hypercase/go/~/export/prices/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe-panic
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe-panic
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -689,7 +689,7 @@ FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes an evaluate/probe that gives no reason
-$ edit testdata/hypercase/go/~/export/prices/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives no reason
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives no reason
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -976,7 +976,7 @@ FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes an evaluate/probe that gives a reason an outcome can't hold
-$ edit testdata/hypercase/go/~/export/prices/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives a reason an outcome can't hold
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -1262,7 +1262,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ edit testdata/hypercase/go/~/export/prices/via/import/evaluate/probe  # import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -1490,8 +1490,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ rm testdata/hypercase/go/~/export/prices/out/evaluate/values.txt  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
-$ edit testdata/hypercase/go/~/export/prices/via/import/evaluate/probe  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/values.txt  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -1718,7 +1718,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 PASS
 $ edit testdata/export/prices.txtar  # import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold
-$ edit testdata/hypercase/go/~/export/prices/via/import/evaluate/probe  # import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -1878,7 +1878,7 @@ $ go test  # chain
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ edit testdata/hypercase/go/~/export/prices/via/import/evaluate/probe  # import's committed product holds an evaluate/probe import doesn't make
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an evaluate/probe import doesn't make
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -2109,12 +2109,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 PASS
 $ edit testdata/export/prices.txtar  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/perturbation/louder/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/perturbation/louder/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/variant/doubled/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
-$ rm testdata/hypercase/go/~/export/prices/variant/doubled/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/evaluate/inputs  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/evaluate/values.txt  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
@@ -2213,7 +2213,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/hypercase/go/~/export/prices/via/import/evaluate/probe  # import's committed product gives evaluate/probe another reason
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product gives evaluate/probe another reason
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.

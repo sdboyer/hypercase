@@ -14,6 +14,7 @@ import (
 	"path"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -162,23 +163,22 @@ func (p Problem) String() string {
 // archive with a problem of form runs no cases, and no update writes its
 // cases' files. It takes each section's name apart with [ParseMember],
 // whose refusal is the section's problem, and refuses a section an update
-// writes, whose file is in a harness directory, under
+// writes, which is a member of a packed file in a harness directory, under
 // testdata/hypercase/, since an archive is what people write.
 func (a *Archive) Check() []Problem { return a.check(false) }
 
 // CheckWithWritten reports the problems of form of an archive in memory
 // that has sections an update writes, as Check does, but refuses none of
 // those: a perturbation's variant as a run makes it, or an archive merged
-// with the files of harness directories. It refuses a perturbation's
-// declined section that isn't UTF-8, since a reason, which
-// [CheckDeclined] judges, is text, and the sections whose files
-// [Unportable] reports.
+// with the members of packed files. It refuses a perturbation's declined
+// section that isn't UTF-8, since a reason, which [CheckDeclined] judges,
+// is text.
 func (a *Archive) CheckWithWritten() []Problem { return a.check(true) }
 
 func (a *Archive) check(written bool) []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
-	var names, files []string // files are the sections whose files are in a harness directory
+	var names []string
 	for _, s := range a.Sections {
 		if seen[s.Name] {
 			ps = append(ps, Problem{Section: s.Name, Msg: "the section appears twice"})
@@ -194,11 +194,8 @@ func (a *Archive) check(written bool) []Problem {
 			continue
 		}
 		if !written && !m.HandWritten() {
-			ps = append(ps, Problem{Section: s.Name, Msg: "its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write"})
+			ps = append(ps, Problem{Section: s.Name, Msg: "it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write"})
 			continue
-		}
-		if !m.HandWritten() {
-			files = append(files, s.Name)
 		}
 		switch m.Top() {
 		case Flaws:
@@ -216,8 +213,7 @@ func (a *Archive) check(written bool) []Problem {
 			}
 		}
 	}
-	ps = append(ps, Conflicts(names)...)
-	ps = append(ps, Unportable(files)...)
+	ps = append(append(ps, Conflicts(names)...), Unpackable(names)...)
 	if len(ps) == 0 {
 		ps = a.checkVariants()
 	}
@@ -228,7 +224,7 @@ func (a *Archive) check(written bool) []Problem {
 // converter's product would have: the product's files are at paths in its
 // input view, and its sections are via/<converter>/<lang>/<path>, in the
 // input id. It reports a file outside any tree or in the tree params, one
-// that is also the directory of another, and one [Unportable] reports.
+// that is also the directory of another, and one [Unpackable] reports.
 func CheckVia(id InputID, converter TestID, paths []string) []Problem {
 	var ps []Problem
 	var names []string
@@ -239,7 +235,7 @@ func CheckVia(id InputID, converter TestID, paths []string) []Problem {
 			ps = append(ps, Problem{Section: name, Msg: err.Error()})
 		}
 	}
-	return append(append(ps, Conflicts(names)...), Unportable(names)...)
+	return append(append(ps, Conflicts(names)...), Unpackable(names)...)
 }
 
 func topLevelList() string {
@@ -266,6 +262,26 @@ func Conflicts(names []string) []Problem {
 				break
 			}
 		}
+	}
+	return ps
+}
+
+// Unpackable reports each of names, section names, that a packed file
+// can't have the member of, quoted: a name with a newline, which would end
+// the member's header, or one that isn't UTF-8.
+func Unpackable(names []string) []Problem {
+	var ps []Problem
+	for _, n := range names {
+		why := ""
+		switch {
+		case strings.Contains(n, "\n"):
+			why = "it has a newline, which would end the member's header"
+		case !utf8.ValidString(n):
+			why = "it isn't UTF-8"
+		default:
+			continue
+		}
+		ps = append(ps, Problem{Section: strconv.Quote(n), Msg: "a packed file can't have a member of that name: " + why})
 	}
 	return ps
 }
@@ -330,7 +346,7 @@ func (a *Archive) HandWrittenSections() []Section {
 }
 
 // Place returns the archive with every update-written section in its
-// place, as an archive merged with the files of harness directories orders
+// place, as an archive merged with the members of packed files orders
 // them. The base comes first: its hand-written sections in the order
 // written, then via/ and out/, each sorted by name. Each hand-written
 // variant follows, in the order written, laid out the same way. Each

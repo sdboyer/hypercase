@@ -258,10 +258,13 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 
 	// What to remove, as slash paths from the top: with no flag, every
-	// file of a harness directory that is no archive's, and of each
-	// archive's directory, the files no case a gap marks keeps.
+	// file of a harness directory that is no archive's packed file, and of
+	// each archive's packed file, the members no case a gap marks keeps,
+	// each by its packed file's path, a slash and its name, which members
+	// says is a member.
 	var remove []string
-	archives := map[[2]string][]registry.Reg{} // by corpus and archive: the registries whose harness directories have its directory
+	members := map[string]member{}             // by path: each of remove that is a member
+	archives := map[[2]string][]registry.Reg{} // by corpus and archive: the registries whose harness directories have its packed file
 	for _, g := range d.Regs {
 		hd := registry.DirOf(g.Lang, g.Dir)
 		entries, err := os.ReadDir(onTop(hd))
@@ -289,8 +292,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			}
 			for _, a := range archs {
 				p := hd + "/" + name + "/" + a.Name()
-				if a.IsDir() && archive.ValidName(a.Name()) {
-					k := [2]string{name, a.Name()}
+				if an, ok := subtree.ArchiveOf(a.Name()); ok && a.Type().IsRegular() {
+					k := [2]string{name, an}
 					archives[k] = append(archives[k], g)
 					continue
 				}
@@ -331,28 +334,31 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			return fail("taking the lock %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(lock), err, again)
 		}
 		var files []strip.File
-		var others []string // the files the layout has no place for, and temp files
+		var others []string // the members the layout has no place for
 		for _, g := range archives[k] {
 			if owner != nil && (g.Lang != owner.Lang || g.Dir != owner.Dir) {
 				continue
 			}
 			hd := registry.DirOf(g.Lang, g.Dir)
+			pf := hd + "/" + subtree.PackedFile(corpus, name)
 			f, err := subtree.Read(os.DirFS(top), hd, g.Lang, corpus, name)
 			if err != nil {
 				release()
-				return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(hd+"/"+subtree.ArchiveDir(corpus, name))), err, again)
+				return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onTop(pf)), err, again)
 			}
-			ad := hd + "/" + subtree.ArchiveDir(corpus, name) + "/"
 			for _, s := range f.Sections {
 				m, _ := archive.ParseMember(s.Name)
 				if !sel.Selects(m) {
 					continue
 				}
-				files = append(files, strip.File{Path: ad + m.HarnessPath(), Member: m})
+				p := pf + "/" + m.HarnessPath()
+				files = append(files, strip.File{Path: p, Member: m})
+				members[p] = member{pf, m.HarnessPath()}
 			}
 			if every {
-				for _, p := range slices.Concat(f.Unknown, f.Temps) {
-					others = append(others, ad+p)
+				for _, u := range f.Unknown {
+					others = append(others, pf+"/"+u)
+					members[pf+"/"+u] = member{pf, u}
 				}
 			}
 		}
@@ -399,7 +405,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			if g.Test.IsZero() {
 				// A perturbation's variant a gap marks: the command that
 				// strips it strips every file under it, in every
-				// archive's directory, the variants a gap marks among
+				// archive's packed file, the variants a gap marks among
 				// them.
 				gapSel := strip.Selection{Perturbation: g.Input, Gaps: true}
 				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other file under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), g.Input.HarnessPrefix(), g.Input.NameAndLang()), false)
@@ -428,18 +434,25 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 
 	// The removal, and each directory it empties, below each harness
 	// directory: with no flag, each directory below one that is empty
-	// once the removal is done. It goes under the lock, exclusive, to the
-	// last registry strip removes.
+	// once the removal is done. A member goes as its packed file is
+	// rewritten without it, and a packed file left with no member goes
+	// with it. It goes under the lock, exclusive, to the last registry
+	// strip removes.
 	release, err := rootlock.Exclusive(lock)
 	if err != nil {
 		return fail("taking the lock %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(lock), err, again)
 	}
-	removed := map[string]int{}             // by harness directory: how many files went
+	removed := map[string]int{}             // by harness directory: how many files and members went
 	emptied := map[string]map[string]bool{} // by harness directory: the directories below it to remove where empty
 	for _, g := range d.Regs {
 		emptied[registry.DirOf(g.Lang, g.Dir)] = map[string]bool{}
 	}
+	gone := map[string][]string{} // by packed file: the names of the members to remove
 	for _, p := range remove {
+		if m, ok := members[p]; ok {
+			gone[m.file] = append(gone[m.file], m.name)
+			continue
+		}
 		hd, rest := harnessOf(d.Regs, p)
 		if err := os.Remove(onTop(p)); err != nil {
 			add(onTop(p), fmt.Sprintf("left in place: removing it failed: %v. Fix what failed, then run %s again.", err, again), true)
@@ -449,6 +462,20 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		for dir := path.Dir(rest); dir != "."; dir = path.Dir(dir) {
 			emptied[hd][dir] = true
 		}
+	}
+	for _, pf := range slices.Sorted(maps.Keys(gone)) {
+		hd, rest := harnessOf(d.Regs, pf)
+		err := subtree.Rewrite(onTop(pf), func(m map[string][]byte) {
+			for _, n := range gone[pf] {
+				delete(m, n)
+			}
+		})
+		if err != nil {
+			add(onTop(pf), fmt.Sprintf("left its members in place: rewriting it without those to remove failed: %v. Fix what failed, then run %s again.", err, again), true)
+			continue
+		}
+		removed[hd] += len(gone[pf])
+		emptied[hd][path.Dir(rest)] = true
 	}
 	for _, g := range d.Regs {
 		hd := registry.DirOf(g.Lang, g.Dir)
@@ -467,6 +494,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		if err := subtree.Prune(onTop(hd), emptied[hd]); err != nil {
 			add(onTop(hd), fmt.Sprintf("left the directories below it that this run emptied: removing them failed: %v. Fix what failed, then run %s again.", err, again), true)
 		}
+		// A member of a packed file is a file of a case, and goes in the
+		// count as a file does.
 		if n := removed[hd]; n == 1 {
 			lines = append(lines, stripped{path: rel(onTop(hd)) + "/", text: "removed 1 file"})
 		} else if n > 1 {
@@ -553,6 +582,10 @@ func readHandWritten(path string) (*archive.Archive, string) {
 	}
 	return nil, fmt.Sprintf("the archive has problems of form, so no update writes its files: %s. Fix the archive by hand", strings.Join(each, "; "))
 }
+
+// A member is a member of a packed file that strip removes: the packed
+// file's slash path from the top, and the member's name.
+type member struct{ file, name string }
 
 // harnessOf returns the harness directory of a registry of regs that has
 // the file at p, both slash paths from the top, and p's path below it.
@@ -697,8 +730,8 @@ func flags(sel strip.Selection) string {
 	return strings.Join(given, " ")
 }
 
-// what says which files a limited selection selects, below an archive's
-// directory in a harness directory.
+// what says which members a limited selection selects in an archive's
+// packed file in a harness directory.
 func what(sel strip.Selection) string {
 	in := sel.Perturbation
 	switch {

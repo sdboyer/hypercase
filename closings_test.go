@@ -923,9 +923,9 @@ func (c *noteCheck) staged() bool { return c.cl.Does != "" || c.cl.CantTell != "
 
 // inMergedNames returns cl, what a closing says, with each file it says
 // the update writes, adds, leaves or removes named as an archive merged
-// with the files of harness directories names it, as the judge reads
-// archives: a closing names a file by its path below the archive's
-// directory in the Go harness directory. MayWrite stays as the note names
+// with the members of packed files names it, as the judge reads
+// archives: a closing names a file by its member's name in the archive's
+// packed file in the Go harness directory. MayWrite stays as the note names
 // its file.
 func inMergedNames(cl hypercase.Claims) hypercase.Claims {
 	merged := func(p string) string {

@@ -1,2 +1,0 @@
-A1 -> A1: cycle
-  sheet/A1:1: =A1

@@ -1,5 +1,5 @@
-$ rm testdata/hypercase/go/~/script/loop/perturbation/looped/out/echo/outcome  # drop the outcomes of the variants' known gaps, as before outcomes were written
-$ rm testdata/hypercase/go/~/script/loop/variant/neg/out/echo/outcome  # drop the outcomes of the variants' known gaps, as before outcomes were written
+$ rm testdata/hypercase/go/_top/script/loop.hypercase/perturbation/looped/out/echo/outcome  # drop the outcomes of the variants' known gaps, as before outcomes were written
+$ rm testdata/hypercase/go/_top/script/loop.hypercase/variant/neg/out/echo/outcome  # drop the outcomes of the variants' known gaps, as before outcomes were written
 $ go test  # check-gaps
     script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.

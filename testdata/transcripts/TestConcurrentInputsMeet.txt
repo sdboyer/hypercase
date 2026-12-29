@@ -49,16 +49,16 @@ a-b 2
 B1 b
 -- in/do/stderr --
 written by b
-$ cat testdata/hypercase/go/~/script/b/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/inputs
 stderr.txt
   in/do/stderr
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/b/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/b/out/echo/stderr.txt
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/stderr.txt
 written by b
-$ cat testdata/hypercase/go/~/script/b/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/values.txt
 B1 b
 $ go test -parallel=2  # concurrent-meet
 === NAME  TestCorpus/script/a/echo

@@ -44,7 +44,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/in/do/out/values.txt/x  # lay a file over looped's view below the base's values.txt
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/out/values.txt/x  # lay a file over looped's view below the base's values.txt
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -186,7 +186,7 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/delete  # give looped a delete line that is no path
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped a delete line that is no path
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -328,7 +328,7 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/delete  # give looped a delete line twice
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped a delete line twice
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -470,7 +470,7 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/twice/perturbation/looped/delete  # give looped an empty delete
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped an empty delete
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -612,7 +612,7 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/hypercase/go/~/script/errs/perturbation/looped/delete  # give looped, which declines errs, an empty delete
+$ edit testdata/hypercase/go/_top/script/errs.hypercase/perturbation/looped/delete  # give looped, which declines errs, an empty delete
 $ go test  # perturbations
     script/errs/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         perturbation/looped/delete is written, and looped declines the base: the base's do/ tree already errs

@@ -49,7 +49,7 @@ $ go test  # tr-checks
         perturbation/upper/declined is new
         perturbation/upper/in/do/out/values.txt is no longer made
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
-    testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/errs/perturbation/upper/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/garbled echo/go: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]

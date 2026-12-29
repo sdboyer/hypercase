@@ -21,8 +21,8 @@ use hypercase_selftest::fixtures::hypotheses::{
 };
 use hypercase_selftest::sandbox::{drop_sections, insert, rust_registry, set};
 
-const CIRCULAR_FINDINGS: &str = "testdata/hypercase/rust/~/checks/circular.txt";
-const STATED_FINDINGS: &str = "testdata/hypercase/rust/~/checks/circular-stated.txt";
+const CIRCULAR_FINDINGS: &str = "testdata/hypercase/rust/_top/checks/circular.txt";
+const STATED_FINDINGS: &str = "testdata/hypercase/rust/_top/checks/circular-stated.txt";
 const TWICE_SHEET: &str = "testdata/cells/twice.txtar";
 const INTEREST: &str = "testdata/cells/interest.txtar";
 
@@ -134,7 +134,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
                 "circular-stated's findings are:\n{got}\nwant:\n{want}"
             ));
         }
-        let reg = text(s.read("testdata/hypercase/rust/~/registry.json"));
+        let reg = text(s.read("testdata/hypercase/rust/_top/registry.json"));
         for want in [
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
             format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
@@ -610,7 +610,7 @@ fn test_hypothesis_failures() {
             &r,
             &[
                 none,
-                "testdata/hypercase/rust/~/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.",
+                "testdata/hypercase/rust/_top/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.",
             ],
         );
         let r = s.update("hyp-classifies-none", &[]);
@@ -769,7 +769,7 @@ fn test_hypothesis_root_check() {
 /// Checks the update wrote no findings for each hypothesis it skipped.
 fn not_written(s: &mut Sandbox, names: &[&str]) {
     for name in names {
-        if s.exists(&format!("testdata/hypercase/rust/~/checks/{name}.txt")) {
+        if s.exists(&format!("testdata/hypercase/rust/_top/checks/{name}.txt")) {
             s.error(format!(
                 "the update wrote {name}'s findings, though it skipped {name}"
             ));
@@ -885,7 +885,7 @@ fn test_hypothesis_unsettled() {
         let r = s.update("hyp-unsettled", &[]);
         s.passes(&r);
         for name in ["shown", "shown-parsed", "rowed"] {
-            s.cat(&format!("testdata/hypercase/rust/~/checks/{name}.txt"));
+            s.cat(&format!("testdata/hypercase/rust/_top/checks/{name}.txt"));
         }
         let r = s.normal("hyp-unsettled", &[]);
         s.passes(&r);

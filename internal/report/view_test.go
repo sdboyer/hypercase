@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -82,15 +83,17 @@ func loadHarnessed(t testing.TB, cmd string, compares bool, rev Rev, tree fstest
 
 // harnessed returns tree, a corpus root at the top of the repository, with
 // each update-written section of each archive of a corpus's directory
-// moved to the file an update writes of it, in the harness directory of
-// the package that d says writes it: the package that owns the test, for
-// a case's file, and the one that owns the perturbation, for a
-// perturbation's variant's in/, delete and declined. A section of a test
-// or perturbation no package owns goes to the harness directory of the
-// first registry of its language, where no update writes it.
+// moved to the member an update writes of it, in the archive's packed file
+// in the harness directory of the package that d says writes it: the
+// package that owns the test, for a case's file, and the one that owns the
+// perturbation, for a perturbation's variant's in/, delete and declined. A
+// section of a test or perturbation no package owns goes to the harness
+// directory of the first registry of its language, where no update writes
+// it.
 func harnessed(t testing.TB, tree fstest.MapFS, d *registry.Declared) fstest.MapFS {
 	t.Helper()
 	out := fstest.MapFS{}
+	members := map[string]map[string][]byte{} // by packed file
 	for p, f := range tree {
 		rest, under := strings.CutPrefix(p, "testdata/")
 		corpus, file, inCorpus := strings.Cut(rest, "/")
@@ -108,9 +111,20 @@ func harnessed(t testing.TB, tree fstest.MapFS, d *registry.Declared) fstest.Map
 				continue
 			}
 			g := writerOf(t, d, corpus, m)
-			out[registry.DirOf(g.Lang, g.Dir)+"/"+corpus+"/"+name+"/"+m.HarnessPath()] = &fstest.MapFile{Data: sec.Data}
+			file := registry.DirOf(g.Lang, g.Dir) + "/" + subtree.PackedFile(corpus, name)
+			if members[file] == nil {
+				members[file] = map[string][]byte{}
+			}
+			members[file][m.HarnessPath()] = sec.Data
 		}
 		out[p] = &fstest.MapFile{Data: hand.Format()}
+	}
+	for file, ms := range members {
+		data, err := subtree.Pack(ms)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[file] = &fstest.MapFile{Data: data}
 	}
 	return out
 }

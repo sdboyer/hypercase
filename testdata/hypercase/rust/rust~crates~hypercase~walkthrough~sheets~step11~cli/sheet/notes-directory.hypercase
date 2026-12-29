@@ -1,0 +1,13 @@
+== out/calc/error.txt 42 ==
+notes: not a cell name
+  sheet/notes/milk
+
+== out/calc/inputs 32 ==
+error.txt
+  in/sheet/notes/milk
+
+== out/calc/outcome 34 ==
+passed
+codes S101
+reads malformed
+

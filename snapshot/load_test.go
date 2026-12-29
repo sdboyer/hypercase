@@ -193,7 +193,7 @@ func TestExtractVariant(t *testing.T) {
 // testdata/checks/ or in a directory whose name breaks the naming rule.
 func TestExtractRefuses(t *testing.T) {
 	corp, path := corpus(t)
-	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "~", "sheet", "twice", "perturbation", "looped", "in", "sheet", "A1"), []byte("=A1\n"))
+	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "_top", "sheet", "twice.hypercase"), []byte("== perturbation/looped/in/sheet/A1 4 ==\n=A1\n\n"))
 	dir := filepath.Join(t.TempDir(), "x")
 	writeFile(t, filepath.Join(dir, "mine"), []byte("a person's file\n"))
 	fails(t, Extract(path, "", dir), dir+" exists, and Extract writes a directory of its own")

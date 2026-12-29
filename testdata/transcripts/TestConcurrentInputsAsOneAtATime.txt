@@ -1,9 +1,9 @@
 $ go test  # concurrent
 === NAME  TestCorpus
-    testdata/hypercase/go/~/script/calm/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.
+    testdata/hypercase/go/_top/script/calm.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
 === NAME  TestCorpus/checks/cases
-    testdata/hypercase/go/~/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           script/gap/perturbation/looped/go shout/go: no outcome; the suite shout of .; states [circular]; files []
           script/gap/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
           script/gap/perturbation/upper/go shout/go: no outcome; the suite shout of .; states []; files []
@@ -288,59 +288,59 @@ echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
 a1 new
 -- in/shout/out/values.txt --
 A1 NEW
-$ cat testdata/hypercase/go/~/script/new/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/new/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/echo/values.txt
 a1 new
-$ cat testdata/hypercase/go/~/script/new/out/shout/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/shout/inputs
 values.txt
   in/shout/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/out/shout/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/shout/outcome
 passed
-$ cat testdata/hypercase/go/~/script/new/out/shout/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/out/shout/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/in/do/error
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/in/do/error
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/in/resolve/error
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/in/resolve/error
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/echo/error.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/echo/error.txt
 A1 -> A1: cycle
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/echo/inputs
 error.txt
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/echo/outcome
 passed
 reads circular
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/echo/values.txt
 a1 new
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/shout/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/shout/inputs
 values.txt
   in/shout/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/shout/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/shout/outcome
 passed
-$ cat testdata/hypercase/go/~/script/new/perturbation/looped/out/shout/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/looped/out/shout/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/in/do/out/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/in/do/out/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/echo/inputs
 values.txt
   perturbation/upper/in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/echo/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/shout/inputs
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/shout/inputs
 values.txt
   in/shout/out/values.txt
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/shout/outcome
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/shout/outcome
 passed
-$ cat testdata/hypercase/go/~/script/new/perturbation/upper/out/shout/values.txt
+$ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/shout/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/~/checks/cases.txt
+$ cat testdata/hypercase/go/_top/checks/cases.txt
 script/calm echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
 script/calm shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
 script/calm/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]

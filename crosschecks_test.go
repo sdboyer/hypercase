@@ -23,7 +23,7 @@ const crossCheckClosing = "Fix the code so that the tests agree, or change the c
 func TestCrossChecks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "cross-checks")
-	const values = "testdata/hypercase/go/~/checks/same-values.txt"
+	const values = "testdata/hypercase/go/_top/checks/same-values.txt"
 	differ := "the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.\n" +
 		"script/differs: values.txt differs (-echo +shout):\n- A1 6\n+ A1 7\n" +
 		"script/lacks: echo has values.txt, and shout has none.\n" + crossCheckClosing
@@ -34,7 +34,7 @@ func TestCrossChecks(t *testing.T) {
 	s.fails(r, differ)
 	s.contains(r, "--- PASS: TestCorpus/checks/same-files", "--- FAIL: TestCorpus/checks/same-values")
 	s.hasSections("testdata/script/differs.txtar", map[string]string{"out/echo/go/values.txt": "A1 6\n", "out/shout/go/values.txt": "A1 7\n"})
-	s.cat("testdata/hypercase/go/~/checks/same-files.txt")
+	s.cat("testdata/hypercase/go/_top/checks/same-files.txt")
 	if s.exists(values) {
 		t.Errorf("the update wrote %s, the findings of a cross-check that fails", values)
 	}
@@ -99,7 +99,7 @@ const crossCheckLater = "\nThe module's update runs packages at once, so another
 func TestCrossCheckUnsettled(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "cross-checks-shared")
-	const findings = "testdata/hypercase/go/~/checks/same-values.txt"
+	const findings = "testdata/hypercase/go/_top/checks/same-values.txt"
 	notWritten := func() {
 		t.Helper()
 		if s.exists(findings) {
@@ -154,7 +154,7 @@ func TestCrossCheckPatterns(t *testing.T) {
 	r := s.update("cross-check-patterns")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/checks/twins")
-	s.cat("testdata/hypercase/go/~/checks/twins.txt")
+	s.cat("testdata/hypercase/go/_top/checks/twins.txt")
 	s.passes(s.normal("cross-check-patterns"))
 
 	// No package registers lone, nor a test *-twice matches, so another

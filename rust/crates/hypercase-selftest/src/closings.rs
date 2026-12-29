@@ -1327,9 +1327,9 @@ pub struct CaseAt {
 }
 
 /// `cl`, what a closing says, with each file it says the update writes,
-/// adds, leaves or removes named as an archive merged with the files of
-/// harness directories names it, as the judge reads archives: a closing
-/// names a file by its path below the archive's directory in the Rust
+/// adds, leaves or removes named as an archive merged with the members of
+/// packed files names it, as the judge reads archives: a closing names a
+/// file by its member's name in the archive's packed file in the Rust
 /// harness directory. may_write stays as the note names its file. Go:
 /// inMergedNames.
 fn in_merged_names(cl: &Claims) -> Claims {

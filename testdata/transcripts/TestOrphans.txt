@@ -1,5 +1,5 @@
 $ go test  # echo
-    testdata/hypercase/go/~/script/gone/out/other/ is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.
+    testdata/hypercase/go/_top/script/gone.hypercase/out/other/ is left by an update, and no update of the package writes it any longer: the package owns no test other over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     script/gone: The run no longer writes old.txt, and no test named other is registered.
         echo: Does what the input's do/ tree says.

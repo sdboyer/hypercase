@@ -5,7 +5,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-echo
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ cat testdata/hypercase/go/~/registry.json
+$ cat testdata/hypercase/go/_top/registry.json
 {
   "format": 23,
   "corpusRoot": ".",

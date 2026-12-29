@@ -672,15 +672,73 @@ impl Sandbox {
         text
     }
 
-    /// Returns a file in the sandbox. Go: read.
+    /// Returns a file in the sandbox, or a member of a packed file, by its
+    /// location, as [`subtree::split_member`] splits it. Go: read.
     pub fn read(&self, rel: &str) -> Vec<u8> {
+        if let Some(data) = self.member(rel) {
+            return data;
+        }
         std::fs::read(self.path(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
     }
 
-    /// Writes a file in the sandbox, as a person's edit, and notes it. Go:
-    /// write.
+    /// The bytes of the member of a packed file at `rel`, by its location,
+    /// as [`subtree::split_member`] splits it, where `rel` is a member's
+    /// location. It panics where the packed file has no such member. Go:
+    /// member.
+    fn member(&self, rel: &str) -> Option<Vec<u8>> {
+        let (file, name) = subtree::split_member(rel)?;
+        let data = self.packed(file).remove(name);
+        Some(data.unwrap_or_else(|| panic!("{file} has no member {name}")))
+    }
+
+    /// The members of the packed file at `rel`, by name, or none where it
+    /// isn't there. Go: packed.
+    pub fn packed(&self, rel: &str) -> BTreeMap<String, Vec<u8>> {
+        let data = match std::fs::read(self.path(rel)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return BTreeMap::new(),
+            Err(e) => panic!("{rel}: {e}"),
+            Ok(data) => data,
+        };
+        subtree::unpack(&data)
+            .unwrap_or_else(|e| panic!("{rel}: {e}"))
+            .into_iter()
+            .map(|m| (m.name, m.data))
+            .collect()
+    }
+
+    /// Sets the member at `loc`, a location as [`subtree::split_member`]
+    /// splits it, to `data` in its packed file in a snapshot. Go:
+    /// setMember.
+    pub fn set_member(&self, files: &mut BTreeMap<String, Vec<u8>>, loc: &str, data: &[u8]) {
+        let (file, name) =
+            subtree::split_member(loc).unwrap_or_else(|| panic!("{loc} is no member of a packed file"));
+        let old = files.get(file).map(Vec::as_slice).unwrap_or_default();
+        let mut members: BTreeMap<String, Vec<u8>> = subtree::unpack(old)
+            .unwrap_or_else(|e| panic!("{file}: {e}"))
+            .into_iter()
+            .map(|m| (m.name, m.data))
+            .collect();
+        members.insert(name.to_owned(), data.to_vec());
+        let packed = subtree::pack(&members).unwrap_or_else(|e| panic!("{e}"));
+        files.insert(file.to_owned(), packed);
+    }
+
+    /// Rewrites the packed file at `file`, a slash path from the sandbox's
+    /// top, as `edit` changes its members.
+    fn rewrite(&self, file: &str, edit: impl FnOnce(&mut BTreeMap<String, Vec<u8>>)) {
+        subtree::rewrite(utf8(&self.path(file)), edit).unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    /// Writes a file in the sandbox, or a member of a packed file, by its
+    /// location, as [`subtree::split_member`] splits it, as a person's
+    /// edit, and notes it. Go: write.
     pub fn write(&mut self, rel: &str, data: &[u8], why: &str) {
-        self.put(".", rel, data);
+        match subtree::split_member(rel) {
+            Some((file, name)) => self.rewrite(file, |m| {
+                m.insert(name.to_owned(), data.to_vec());
+            }),
+            None => self.put(".", rel, data),
+        }
         self.steps.push(Step::Edit {
             path: rel.to_owned(),
             why: why.to_owned(),
@@ -711,16 +769,26 @@ impl Sandbox {
         });
     }
 
-    /// Removes a file in the sandbox, or an empty directory, as a person's
-    /// edit, and notes it. Go: remove.
+    /// Removes a file in the sandbox, an empty directory, or a member of a
+    /// packed file, by its location, as [`subtree::split_member`] splits
+    /// it, as a person's edit, and notes it. Go: remove.
     pub fn remove(&mut self, rel: &str, why: &str) {
-        let p = self.path(rel);
-        let removed = if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
-            std::fs::remove_dir(&p)
+        if let Some((file, name)) = subtree::split_member(rel) {
+            if !self.packed(file).contains_key(name) {
+                panic!("{file} has no member {name}");
+            }
+            self.rewrite(file, |m| {
+                m.remove(name);
+            });
         } else {
-            std::fs::remove_file(&p)
-        };
-        removed.unwrap_or_else(|e| panic!("removing {rel}: {e}"));
+            let p = self.path(rel);
+            let removed = if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
+                std::fs::remove_dir(&p)
+            } else {
+                std::fs::remove_file(&p)
+            };
+            removed.unwrap_or_else(|e| panic!("removing {rel}: {e}"));
+        }
         self.steps.push(Step::Remove {
             path: rel.to_owned(),
             why: why.to_owned(),
@@ -741,8 +809,12 @@ impl Sandbox {
         }
     }
 
-    /// Whether a file is in the sandbox. Go: exists.
+    /// Whether a file is in the sandbox, or a member of a packed file, by
+    /// its location, as [`subtree::split_member`] splits it. Go: exists.
     pub fn exists(&self, rel: &str) -> bool {
+        if let Some((file, name)) = subtree::split_member(rel) {
+            return self.packed(file).contains_key(name);
+        }
         std::fs::metadata(self.path(rel)).is_ok()
     }
 
@@ -904,26 +976,29 @@ impl Sandbox {
         }
     }
 
-    /// Checks a file of the sandbox has exactly the bytes `want`. Go:
-    /// bytesAre.
+    /// Checks a file of the sandbox, or a member of a packed file, has
+    /// exactly the bytes `want`. Go: bytesAre.
     pub fn bytes_are(&mut self, rel: &str, want: &str) {
-        match std::fs::read(self.path(rel)) {
-            Err(e) => self.error(format!("{rel} should have been written: {e}")),
-            Ok(got) if got != want.as_bytes() => self.error(format!(
+        if !self.exists(rel) {
+            self.error(format!("{rel} should have been written"));
+            return;
+        }
+        let got = self.read(rel);
+        if got != want.as_bytes() {
+            self.error(format!(
                 "{rel} is {:?}, want {want:?}",
                 String::from_utf8_lossy(&got)
-            )),
-            Ok(_) => {}
+            ));
         }
     }
 
-    /// Rewrites an archive in the sandbox, and the files of its directory
-    /// in the harness directories, as a person's edit: `f` changes the
-    /// archive merged with those files, as [`Sandbox::merged_from`] merges
-    /// them. The sections people write go back to the archive, and each
-    /// update-written one to its file, in the harness directory it came
-    /// from, or, for one `f` adds, that of the package whose update writes
-    /// it. Go: step7_test.go's edit.
+    /// Rewrites an archive in the sandbox, and the members of its packed
+    /// files in the harness directories, as a person's edit: `f` changes
+    /// the archive merged with those members, as [`Sandbox::merged_from`]
+    /// merges them. The sections people write go back to the archive, and
+    /// each update-written one to its member, in the harness directory it
+    /// came from, or, for one `f` adds, that of the package whose update
+    /// writes it. Go: step7_test.go's edit.
     pub fn edit(&mut self, rel: &str, why: &str, f: impl FnOnce(&mut Archive)) {
         let (mut a, from) = self.merged_from(rel);
         let before: BTreeMap<String, Vec<u8>> = a
@@ -953,7 +1028,12 @@ impl Sandbox {
                 .get(n)
                 .cloned()
                 .unwrap_or_else(|| s.owner_of(corpus, &m));
-            format!("{}/{corpus}/{name}/{}", h.dir, m.harness_path())
+            format!(
+                "{}/{}/{}",
+                h.dir,
+                subtree::packed_file(corpus, name),
+                m.harness_path()
+            )
         };
         let data = hand.format();
         if data != self.read(rel) {
@@ -963,7 +1043,6 @@ impl Sandbox {
             if !after.contains_key(n) {
                 let p = file_of(self, n);
                 self.remove(&p, why);
-                self.prune_above(&p);
             }
         }
         for (n, data) in &after {
@@ -974,20 +1053,7 @@ impl Sandbox {
         }
     }
 
-    /// Removes each directory above the file `p`, a slash path from the
-    /// sandbox's top, that is empty, up to its harness directory, as an
-    /// update prunes them.
-    fn prune_above(&self, p: &str) {
-        let mut d = jenny::fs::dir(p);
-        while d.matches('/').count() > 3 {
-            if std::fs::remove_dir(self.path(&d)).is_err() {
-                break;
-            }
-            d = jenny::fs::dir(&d);
-        }
-    }
-
-    /// Puts an archive and the files of its directory in the harness
+    /// Puts an archive and the members of its packed files in the harness
     /// directories back to what was, an archive merged with them as
     /// [`Sandbox::merged`] returns it, as a person's edit. Go:
     /// step7_test.go's restoreMerged.
@@ -998,7 +1064,7 @@ impl Sandbox {
         });
     }
 
-    /// Checks an archive merged with the files of its directory in the
+    /// Checks an archive merged with the members of its packed files in the
     /// harness directories is what it was. Go: step7_test.go's sameMerged.
     pub fn same_merged(&mut self, rel: &str, before: &Archive) {
         let (got, want) = (self.merged(rel).format(), before.format());
@@ -1010,16 +1076,18 @@ impl Sandbox {
         }
     }
 
-    /// The slash path, from the sandbox's top, of the file of `name`, an
-    /// update-written section of the archive at `rel`, in the harness
-    /// directory of the package whose update writes it, as
-    /// [`Sandbox::owner_of`] finds it. Go: step7_test.go's harnessFile.
+    /// The location, from the sandbox's top, of the member of `name`, an
+    /// update-written section of the archive at `rel`, in its packed file in
+    /// the harness directory of the package whose update writes it, as
+    /// [`Sandbox::owner_of`] finds it, and as [`subtree::split_member`]
+    /// splits it. Go: step7_test.go's harnessFile.
     pub fn harness_file(&self, rel: &str, name: &str) -> String {
         let m = archive::parse_member(name).unwrap_or_else(|e| panic!("{name}: {e}"));
         let (corpus, base) = corpus_and_name(rel);
         format!(
-            "{}/{corpus}/{base}/{}",
+            "{}/{}/{}",
             self.owner_of(corpus, &m).dir,
+            subtree::packed_file(corpus, base),
             m.harness_path()
         )
     }
@@ -1050,16 +1118,16 @@ impl Sandbox {
         }
     }
 
-    /// Removes an archive in the sandbox, and its directory in every
+    /// Removes an archive in the sandbox, and its packed file in every
     /// harness directory, as a person's edit that deletes an input and the
     /// files updates wrote for it. Go: step7_test.go's removeArchive.
     pub fn remove_archive(&mut self, rel: &str, why: &str) {
         self.remove(rel, why);
         let (corpus, name) = corpus_and_name(rel);
         for h in self.harness_dirs() {
-            let dir = format!("{}/{corpus}/{name}", h.dir);
-            if self.exists(&dir) {
-                self.remove_all(&dir, why);
+            let file = format!("{}/{}", h.dir, subtree::packed_file(corpus, name));
+            if self.exists(&file) {
+                self.remove(&file, why);
             }
         }
     }
@@ -1194,19 +1262,21 @@ impl Sandbox {
         }
     }
 
-    /// The files of an archive's directory in every harness directory of
-    /// the sandbox, by path from the sandbox's top, in order. Go:
+    /// The members of an archive's packed file in every harness directory
+    /// of the sandbox, by location from the sandbox's top, in order. Go:
     /// catfiles_test.go's harnessFilesOf.
     pub fn harness_files_of(&self, rel: &str) -> Vec<String> {
         let (corpus, name) = corpus_and_name(rel);
         self.harness_dirs()
             .into_iter()
-            .flat_map(|h| self.files_under(&format!("{}/{corpus}/{name}", h.dir)))
+            .flat_map(|h| {
+                self.files_under(&format!("{}/{}", h.dir, subtree::packed_file(corpus, name)))
+            })
             .collect()
     }
 
-    /// An archive and the files of its directory in every harness
-    /// directory of the sandbox, by path from the sandbox's top. Go:
+    /// An archive and the members of its packed file in every harness
+    /// directory of the sandbox, by location from the sandbox's top. Go:
     /// catfiles_test.go's filesOf.
     pub fn files_of(&self, rel: &str) -> BTreeMap<String, Vec<u8>> {
         let mut files = BTreeMap::from([(rel.to_owned(), self.read(rel))]);
@@ -1217,7 +1287,7 @@ impl Sandbox {
         files
     }
 
-    /// Checks an archive and the files of its directory in the harness
+    /// Checks an archive and the members of its packed file in the harness
     /// directories are those [`Sandbox::files_of`] gave before, byte for
     /// byte, with none added and none gone. Go: catfiles_test.go's
     /// sameFiles.
@@ -1239,21 +1309,28 @@ impl Sandbox {
         }
     }
 
-    /// Writes an archive and the files of its directory in the harness
-    /// directories back to those [`Sandbox::files_of`] gave before, as a
-    /// person's edit, and removes each file of its directory that was
-    /// written since, then notes it. Go: catfiles_test.go's restore.
+    /// Writes an archive and the members of its packed files in the
+    /// harness directories back to those [`Sandbox::files_of`] gave before,
+    /// as a person's edit, and removes each member written since, then
+    /// notes it. A packed file left with no members goes, as an update
+    /// removes it. Go: catfiles_test.go's restore.
     pub fn restore(&mut self, rel: &str, before: &BTreeMap<String, Vec<u8>>, why: &str) {
         for p in self.harness_files_of(rel) {
             if !before.contains_key(&p) {
-                std::fs::remove_file(self.path(&p)).unwrap_or_else(|e| panic!("removing {p}: {e}"));
-                // The directories it empties go too, up to its harness
-                // directory, as an update prunes them.
-                self.prune_above(&p);
+                let (file, name) = subtree::split_member(&p)
+                    .unwrap_or_else(|| panic!("{p} is no member of a packed file"));
+                self.rewrite(file, |m| {
+                    m.remove(name);
+                });
             }
         }
         for (p, data) in before {
-            self.put(".", p, data);
+            match subtree::split_member(p) {
+                Some((file, name)) => self.rewrite(file, |m| {
+                    m.insert(name.to_owned(), data.clone());
+                }),
+                None => self.put(".", p, data),
+            }
         }
         self.steps.push(Step::Edit {
             path: format!("{rel} and its files"),
@@ -1261,9 +1338,9 @@ impl Sandbox {
         });
     }
 
-    /// An archive and the files of its directory in the harness
-    /// directories as one text to diff: each file under a line that names
-    /// it by its path from the sandbox's top. Go: catfiles_test.go's
+    /// An archive and the members of its packed files in the harness
+    /// directories as one text to diff: each under a line that names it by
+    /// its location from the sandbox's top. Go: catfiles_test.go's
     /// filesText.
     pub fn files_text(&self, rel: &str) -> Vec<u8> {
         let mut b = Vec::new();
@@ -1274,16 +1351,29 @@ impl Sandbox {
         b
     }
 
-    /// The sandbox's files below a directory, by slash path from the
-    /// sandbox, sorted. Go: subtree_test.go's filesUnder.
+    /// The sandbox's files below a directory, or in a packed file, by
+    /// slash path from the sandbox, sorted. A packed file under
+    /// testdata/hypercase/ is given as the locations of its members. Go:
+    /// subtree_test.go's filesUnder.
     pub fn files_under(&self, dir: &str) -> Vec<String> {
         let p = self.path(dir);
-        if !p.is_dir() {
-            return Vec::new();
-        }
         let mut files = Vec::new();
-        walk(&p, dir, &mut files);
+        if p.is_dir() {
+            walk(&p, dir, &mut files);
+        } else if p.is_file() {
+            files.push(dir.to_owned());
+        }
         files
+            .into_iter()
+            .flat_map(|f| {
+                if f.starts_with("testdata/hypercase/") && f.ends_with(subtree::EXT) {
+                    let names: Vec<String> = self.packed(&f).into_keys().collect();
+                    names.into_iter().map(|n| format!("{f}/{n}")).collect()
+                } else {
+                    vec![f]
+                }
+            })
+            .collect()
     }
 
     /// Checks no file under the sandbox's testdata/hypercase/ has a path
@@ -1421,7 +1511,7 @@ impl Sandbox {
     /// The diff of the findings between the last two commits. Go: step
     /// 12's findingsDiff.
     pub fn findings_diff(&mut self) -> String {
-        self.git(&["diff", "HEAD~1", "HEAD", "--", "testdata/hypercase/rust/~/checks"])
+        self.git(&["diff", "HEAD~1", "HEAD", "--", "testdata/hypercase/rust/_top/checks"])
     }
 
     /// Runs the update, its packages at once, until a pass changes nothing,

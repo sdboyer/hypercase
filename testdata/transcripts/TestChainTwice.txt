@@ -16,27 +16,27 @@ $ cat testdata/grid/sheet.txtar
 A grid that export makes an export of, whose import makes a script of one quoted cell.
 -- in/export/out/import/out/quote/A1 --
 3
-$ cat testdata/hypercase/go/~/grid/sheet/out/export/inputs
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/export/inputs
 via/export/import/out/quote/A1
   in/export/out/import/out/quote/A1
-$ cat testdata/hypercase/go/~/grid/sheet/out/export/outcome
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/export/outcome
 passed
-$ cat testdata/hypercase/go/~/grid/sheet/out/import/inputs
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/import/inputs
 via/import/quote/A1
   via/export/import/out/quote/A1
-$ cat testdata/hypercase/go/~/grid/sheet/out/import/outcome
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/import/outcome
 passed
-$ cat testdata/hypercase/go/~/grid/sheet/out/list/files.txt
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/list/files.txt
 1 files
 quote/A1 "3\n"
-$ cat testdata/hypercase/go/~/grid/sheet/out/list/inputs
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/list/inputs
 files.txt
   via/import/quote/A1
-$ cat testdata/hypercase/go/~/grid/sheet/out/list/outcome
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/out/list/outcome
 passed
-$ cat testdata/hypercase/go/~/grid/sheet/via/export/import/out/quote/A1
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/via/export/import/out/quote/A1
 3
-$ cat testdata/hypercase/go/~/grid/sheet/via/import/quote/A1
+$ cat testdata/hypercase/go/_top/grid/sheet.hypercase/via/import/quote/A1
 3
 $ go test  # chain-twice
     what ran, in order:
@@ -51,7 +51,7 @@ $ go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ rm testdata/hypercase/go/~/grid/sheet/out/export/outcome  # export's case has no committed outcome
+$ rm testdata/hypercase/go/_top/grid/sheet.hypercase/out/export/outcome  # export's case has no committed outcome
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.
@@ -118,7 +118,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/~/grid/sheet/via/import/quote/A1  # import's product back by hand
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/via/import/quote/A1  # import's product back by hand
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
@@ -186,7 +186,7 @@ $ go test  # chain-twice
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ rm testdata/hypercase/go/~/grid/sheet/out/export/error.txt  # export's error deleted by hand, as its message says
+$ rm testdata/hypercase/go/_top/grid/sheet.hypercase/out/export/error.txt  # export's error deleted by hand, as its message says
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
@@ -201,7 +201,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase/go/~/grid/sheet/out/import/outcome  # import's committed outcome names no converter, by hand
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/out/import/outcome  # import's committed outcome names no converter, by hand
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
@@ -247,7 +247,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/hypercase/go/~/grid/sheet/out/import/outcome  # import's committed outcome says blocked, by hand
+$ edit testdata/hypercase/go/_top/grid/sheet.hypercase/out/import/outcome  # import's committed outcome says blocked, by hand
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.

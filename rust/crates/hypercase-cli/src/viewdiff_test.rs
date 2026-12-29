@@ -9,7 +9,8 @@ use hypercase::internal::view::{self, Model, Rev, Unchanged, Unreached};
 use hypercase::toolchain::MANIFEST;
 
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, fails, harness_file, module, remove_archive, revisions, write,
+    WORKSPACE_MANIFEST, cases, fails, harness_file, module, read_member, remove_archive,
+    revisions, write,
 };
 use crate::ranges_test::ranges_module;
 use crate::ranks_test::{rank_cases, rank_module};
@@ -339,17 +340,20 @@ fn test_view_unreached() {
 
     const PRICES: &str = "step11/testdata/csv/prices.txtar";
     let mapping = harness_file(&g, PRICES, "out/import/go/inputs");
-    let p = format!("{}/{mapping}", g.dir);
-    let data = std::fs::read_to_string(&p).unwrap_or_else(|err| panic!("{p}: {err}"));
+    let data = read_member(&g, &mapping).unwrap_or_else(|err| panic!("{mapping}: {err}"));
+    let data = String::from_utf8(data).unwrap_or_else(|err| panic!("{mapping}: {err}"));
     const A1: &str = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n";
     assert!(
         data.contains(A1),
         "{PRICES} maps no A1 of import's to its first line"
     );
-    g.write(&files(&[(
-        &mapping,
-        &data.replacen(A1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1),
-    )]));
+    write(
+        &g,
+        &files(&[(
+            &mapping,
+            &data.replacen(A1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1),
+        )]),
+    );
     let ch = model(&g, "step11", &["--base", "HEAD"])
         .changes
         .expect("with --base, the model has changes");

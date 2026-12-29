@@ -734,7 +734,7 @@ fn test_page_bad_link() {
         &[
             r#"<h2>Problems <span class="count">1</span></h2>"#,
             &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
-            r"<li>testdata/hypercase/go/~/registry.json and testdata/hypercase/go/pkg/registry.json give the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
+            r"<li>testdata/hypercase/go/_top/registry.json and testdata/hypercase/go/pkg/registry.json give the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
         ],
     );
     let (head, _) = matrix_row(&page, "sheet", "sheet/x");
@@ -772,7 +772,7 @@ fn test_page_bad_link() {
         ps,
         &[
             r#"<h2>Problems <span class="count">1</span></h2>"#,
-            r"<li>testdata/hypercase/go/~/registry.json gives the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
+            r"<li>testdata/hypercase/go/_top/registry.json gives the issue link pattern &#34;calc-lib#(\\d&#43;&#34;, which is not a regular expression (error parsing regexp: missing closing ): `calc-lib#(\d&#43;`), so the report links no text through it.</li>",
         ],
     );
 }

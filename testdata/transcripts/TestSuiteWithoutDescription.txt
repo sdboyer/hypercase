@@ -13,12 +13,12 @@ A1 is twice B1, with no golden yet.
 -- in/do/out/values.txt --
 A1 6
 B1 3
-$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
-$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome
 passed
-$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+$ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt
 A1 6
 B1 3
 $ go test  # echo-nodesc

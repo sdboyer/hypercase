@@ -1,2 +1,0 @@
-"names/base/variant/\xff"
-  refused: "names/base/variant/\xff" is no case's address: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter

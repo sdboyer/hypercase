@@ -17,7 +17,7 @@ $ go test  # hyp-no-descriptions
         Add one: it says what the hypothesis claims, in prose.
     the hypothesis circular's predicate has no description.
         Add one: it says how the predicate classifies an input, in prose.
-    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
             "properties": [
               {
                 "name": "circular",
@@ -366,7 +366,7 @@ $ go test  # hyp-no-descriptions
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         perturbation/looped/out/resolve/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    testdata/hypercase/go/~/checks/circular.txt, the hypothesis circular's findings, has no golden.
+    testdata/hypercase/go/_top/checks/circular.txt, the hypothesis circular's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/cells

@@ -159,18 +159,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- PASS: TestCorpus/checks/shown
         --- PASS: TestCorpus/checks/shown-parsed
 PASS
-$ cat testdata/hypercase/go/~/checks/shown.txt
+$ cat testdata/hypercase/go/_top/checks/shown.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 polarity rows/two: unclassified
-$ cat testdata/hypercase/go/~/checks/shown-parsed.txt
+$ cat testdata/hypercase/go/_top/checks/shown-parsed.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 polarity rows/two: unclassified
 violation cells/twice/variant/cycle show: predicted "stopped parse" for P, stated; committed "passed"
-$ cat testdata/hypercase/go/~/checks/rowed.txt
+$ cat testdata/hypercase/go/_top/checks/rowed.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: unclassified
 polarity cells/twice: unclassified

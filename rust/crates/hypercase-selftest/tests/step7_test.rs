@@ -464,8 +464,8 @@ do/fail
             &[
                 "testdata/script/negative.txtar: gaps, line 3, names shout/rust, and no rust registry has a test named shout over the corpus script.",
                 "testdata/script/negative.txtar: gaps, line 4, names shout/rust, and no rust registry has a test named shout over the corpus script.",
-                "testdata/hypercase/rust/~/script/negative/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
-                "testdata/hypercase/rust/~/script/negative/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
+                "testdata/hypercase/rust/_top/script/negative.hypercase/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
+                "testdata/hypercase/rust/_top/script/negative.hypercase/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
             ],
         );
         let r = s.update("variants", &[]);
@@ -572,8 +572,8 @@ fn test_variant_root_check() {
                 "testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
                 "testdata/script/twice.txtar: variant/more/gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
                 "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
-                "testdata/hypercase/rust/~/script/twice/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
-                "testdata/hypercase/rust/~/script/twice/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
             ],
         );
         s.done();
@@ -723,7 +723,7 @@ fn test_perturbations() {
         for a in ["twice", "errs", "garbled"] {
             s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
-        s.cat("testdata/hypercase/rust/~/registry.json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
         s.done();
@@ -2114,7 +2114,7 @@ fn test_perturbation_unowned() {
             &r,
             &[
                 unowned,
-                "testdata/hypercase/rust/~/script/twice/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.",
             ],
         );
         let r = s.run("b", "tr-b", false, &[]);
@@ -2377,18 +2377,22 @@ fn test_perturbation_failures() {
             "script/panic/perturbation/poke/rust: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
             "script/same/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
             "script/flat/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
-            "script/question/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/do/out/a?b: a Go module can't have a file of that name: it has the character '?'",
-            "script/temp/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/do/out/.hypercase-tmp-p: its name starts with .hypercase-tmp-, a prefix hypercase reserves for the temp files of its writes",
             "script/nest/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
+            "script/newline/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      \"perturbation/poke/in/do/out/a\\nb.txt\": a packed file can't have a member of that name: it has a newline, which would end the member's header",
             "script/probe-panic/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
             "script/probe-none/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
             "script/probe-lines/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be a declined section's reason: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
         ];
         let r = s.update("poke", &[]);
         s.fails(&r, &want);
-        // A file in a harness directory is a file of its own, so a line shaped
-        // like a section marker is a line like any other.
+        // A member of a packed file is bytes of the length its header gives,
+        // so a line shaped like a section marker is a line like any other,
+        // and its name is any name, one a Go module can't have as a file's
+        // and one that starts with the prefix of hypercase's temp files among
+        // them.
         s.result(&r, "script/marker/perturbation/poke/rust/echo", Status::Pass);
+        s.result(&r, "script/question/perturbation/poke/rust/echo", Status::Pass);
+        s.result(&r, "script/temp/perturbation/poke/rust/echo", Status::Pass);
         let r = s.normal("poke", &[]);
         s.fails(&r, &want);
         s.fails(
@@ -2406,9 +2410,8 @@ fn test_perturbation_failures() {
             "panic",
             "same",
             "flat",
-            "question",
-            "temp",
             "nest",
+            "newline",
             "probe-panic",
             "probe-none",
             "probe-lines",

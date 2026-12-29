@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,24 +22,24 @@ import (
 	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
-// A harnessFS reads the files of archives in the harness directories of
-// the repository on disk, as subtree.Read reads them. It reads an
-// archive's files in the run's own harness directory once, and keeps
-// what it read: a run reads them for the root-package check, its stale
-// step, its cases' inputs and its corpus checks, so without it the run
-// would read each file once for each. It reads an archive's files in
-// another package's harness directory afresh each time, as that package's
-// update may write them whenever the run lets go of the corpus root's
-// lock: what it kept would be older than those writes. forget
+// A harnessFS reads the members of archives' packed files in the harness
+// directories of the repository on disk, as subtree.Read reads them. It
+// reads an archive's packed file in the run's own harness directory once,
+// and keeps what it read: a run reads it for the root-package check, its
+// stale step, its cases' inputs and its corpus checks, so without it the
+// run would read each packed file once for each. It reads an archive's
+// packed file in another package's harness directory afresh each time, as
+// that package's update may write it whenever the run lets go of the
+// corpus root's lock: what it kept would be older than that write. forget
 // forgets what it kept, once the run writes in its own directory.
 //
-// It keeps the run's own files for the whole run, though the run lets go
-// of the lock between its reads, on the assumption that only the
+// It keeps the run's own members for the whole run, though the run lets
+// go of the lock between its reads, on the assumption that only the
 // package's own update writes the package's harness directory. A strip,
 // or a second update of the same package, run at the same time breaks
-// that assumption: what it kept is then older than the files, and the run
-// can leave a file missing. The next normal run reports the file, and an
-// update writes it again.
+// that assumption: what it kept is then older than the packed file, and
+// the run can leave a member missing. The next normal run reports the
+// member, and an update writes it again.
 type harnessFS struct {
 	fsys fs.FS
 	dir  string // the run's own harness directory, a slash path
@@ -46,10 +47,9 @@ type harnessFS struct {
 	kept map[[2]string]*keptArchive // by corpus and archive
 }
 
-// A keptArchive is what reading one archive's files in the run's own
-// harness directory gave, once done is closed: its files, or an error,
-// which a harnessFS keeps too, since most archives have no directory in
-// most harness directories.
+// A keptArchive is what reading one archive's packed file in the run's
+// own harness directory gave, once done is closed: its members, or an
+// error, which a harnessFS keeps too.
 type keptArchive struct {
 	done chan struct{}
 	f    *subtree.Files
@@ -60,8 +60,9 @@ func newHarnessFS(fsys fs.FS, dir string) *harnessFS {
 	return &harnessFS{fsys: fsys, dir: dir, kept: map[[2]string]*keptArchive{}}
 }
 
-// read returns the files of the archive of the given name in the corpus,
-// in the harness directory dir of the language lng, as subtree.Read does.
+// read returns the members of the archive of the given name in the
+// corpus, in the harness directory dir of the language lng, as
+// subtree.Read does.
 // Each caller gets its own Files, whose sections' bytes it may read and
 // not change.
 func (h *harnessFS) read(dir, lng, corpus, name string) (*subtree.Files, error) {
@@ -85,16 +86,15 @@ func (h *harnessFS) read(dir, lng, corpus, name string) (*subtree.Files, error) 
 		return nil, ka.err
 	}
 	f := *ka.f
-	f.Sections, f.Unknown, f.Temps = slices.Clone(f.Sections), slices.Clone(f.Unknown), slices.Clone(f.Temps)
+	f.Sections, f.Unknown = slices.Clone(f.Sections), slices.Clone(f.Unknown)
 	return &f, nil
 }
 
-// prefetch reads the files of each archive of names in the corpus, in the
-// run's own harness directory, as read does, several archives at once,
-// and returns once it has read them all, so the reads of them that follow
-// find them kept. Each file is a system call or more, and an archive has
-// a file for each of its cases' outputs, which reads one after another
-// would wait on in turn.
+// prefetch reads the packed file of each archive of names in the corpus,
+// in the run's own harness directory, as read does, several archives at
+// once, and returns once it has read them all, so the reads of them that
+// follow find them kept. Each read is a few system calls, which reads one
+// after another would wait on in turn.
 func (h *harnessFS) prefetch(corpus string, names []string) {
 	var wg sync.WaitGroup
 	next := make(chan string)
@@ -212,10 +212,10 @@ func (w written) forArchive(a *archive.Archive, formOK bool) written {
 	return w
 }
 
-// stale returns the entry of an archive's directory in the package's
-// harness directory, a directory with a final slash or a file, that has the
-// file of m, where no update of the package writes it any longer, and
-// why; or "" where it does.
+// stale returns the member of an archive's packed file in the package's
+// harness directory that is m, or the prefix, with a final slash, of the
+// members' names it is one of, where no update of the package writes it
+// any longer, and why; or "" where it does.
 func (w written) stale(m archive.Member) (entry, why string) {
 	in := m.Input()
 	prefix := in.HarnessPrefix()
@@ -360,22 +360,26 @@ func (r *runner) ownedBy(corpus string, m archive.Member, o introot.RepoDir) boo
 	return false
 }
 
-// A staleEntry is a file or directory of the package's harness directory
-// that no update of the package writes any longer, by its slash path from
-// the harness directory, a directory's with a final slash, and why.
-type staleEntry struct{ path, why string }
+// A staleEntry is a file or directory of the package's harness directory,
+// or members of a packed file there, that no update of the package writes
+// any longer, and why. path is its slash path from the harness directory,
+// a directory's with a final slash, and members' their packed file's
+// path, a slash, and the member's name or the prefix, with a final slash,
+// of the members' names; file is the packed file's path of members, and
+// "" for a file or directory.
+type staleEntry struct{ path, why, file string }
 
 // staleFiles finds what the package's harness directory has that no
 // update of the package writes any longer, from what the package
 // registers and the archives read lists, which no -run or -skip changes: a
-// corpus the package registers no type of, an archive's directory whose
-// archive is gone, a hand-written variant the archive no longer lists, a
-// test, file converter or perturbation the package no longer registers or
-// owns, and a corpus check it no longer registers. An update deletes each
-// such stale entry, and a normal run fails on each, naming the update.
-// Both fail on a file the layout has no place for, or whose name a
-// checkout can't keep, which only a person deletes, as hypercase strip
-// does, and on a temp file a write left.
+// corpus the package registers no type of, a packed file whose archive is
+// gone, or that has no members, the members of a hand-written variant the
+// archive no longer lists, and of a test, file converter or perturbation
+// the package no longer registers or owns, and a corpus check it no
+// longer registers. An update deletes each such stale entry, and a normal
+// run fails on each, naming the update. Both fail on a file or a member
+// the layout has no place for, which only a person deletes, as hypercase
+// strip does, and on a temp file a write left.
 //
 // It runs before any case does, so no write of the update is in flight in
 // the harness directory while it deletes.
@@ -394,8 +398,8 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	for p := range read {
 		corpora[p.root.dir] = p
 	}
-	var stale, unportable []staleEntry
-	var unknown, temps []string
+	var stale []staleEntry
+	var unknown, members, temps []string
 	for _, e := range entries {
 		name := e.Name()
 		switch {
@@ -413,14 +417,14 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		case !e.IsDir() || !archive.ValidCorpusDir(name):
 			unknown = append(unknown, name)
 		case corpora[name] == nil:
-			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name))})
+			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name)), ""})
 		default:
-			s, u, tp, up, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
+			s, u, m, tp, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
 			if err != nil {
 				t.Errorf("reading %s: %v", r.inTop(path.Join(r.harness, name)), err)
 				return
 			}
-			stale, unknown, temps, unportable = append(stale, s...), append(unknown, u...), append(temps, tp...), append(unportable, up...)
+			stale, unknown, members, temps = append(stale, s...), append(unknown, u...), append(members, m...), append(temps, tp...)
 		}
 	}
 	shown := func(p string) string {
@@ -436,8 +440,8 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	for _, p := range unknown {
 		t.Errorf("%s is a file a harness directory has no place for: %s.\nDelete it, or run hypercase strip, which removes it.", shown(p), noPlace)
 	}
-	for _, e := range unportable {
-		t.Errorf("%s is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: %s.\nDelete it, or run hypercase strip, which removes it.", shown(e.path), e.why)
+	for _, p := range members {
+		t.Errorf("%s is a member a packed file has no place for: %s.\nDelete it, or run hypercase strip, which removes it.", shown(p), archive.NoPlace)
 	}
 	if !r.update {
 		for _, e := range stale {
@@ -461,13 +465,31 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		defer release()
 	}
 	emptied := map[string]bool{}
+	gone := map[string][]string{} // by packed file: the members, and the prefixes of members' names, to delete
 	for _, e := range stale {
+		if e.file != "" {
+			gone[e.file] = append(gone[e.file], strings.TrimPrefix(e.path, e.file+"/"))
+			continue
+		}
 		if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(e.path))); err != nil {
 			t.Errorf("deleting %s: %v", shown(e.path), err)
 			return
 		}
 		for d := path.Dir(strings.TrimSuffix(e.path, "/")); d != "."; d = path.Dir(d) {
 			emptied[d] = true
+		}
+	}
+	for _, file := range slices.Sorted(maps.Keys(gone)) {
+		err := subtree.Rewrite(filepath.Join(dir, filepath.FromSlash(file)), func(m map[string][]byte) {
+			for name := range m {
+				if slices.ContainsFunc(gone[file], func(g string) bool { return name == g || strings.HasSuffix(g, "/") && strings.HasPrefix(name, g) }) {
+					delete(m, name)
+				}
+			}
+		})
+		if err != nil {
+			t.Errorf("deleting the members of %s that no update writes: %v", shown(file), err)
+			return
 		}
 	}
 	if err := subtree.Prune(dir, emptied); err != nil {
@@ -477,14 +499,13 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 
 // noPlace says what a harness directory has, in a message about a file it
 // has no place for.
-const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the files of each archive's cases under <corpus>/<archive>/"
+const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase"
 
 // staleArchives finds the stale entries, the files the layout has no place
-// for, the temp files, and the files whose names a checkout can't keep,
-// each with why, under the directory of one corpus, that of the plan p, in
-// the harness directory dir, on disk, as staleFiles says, where read are
-// the corpus's archives.
-func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, temps []string, unportable []staleEntry, err error) {
+// for, the members it has no place for and the temp files under the
+// directory of one corpus, that of the plan p, in the harness directory
+// dir, on disk, as staleFiles says, where read are the corpus's archives.
+func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, members, temps []string, err error) {
 	corpus := p.root.dir
 	entries, err := os.ReadDir(filepath.Join(dir, corpus))
 	if err != nil {
@@ -496,25 +517,25 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 	}
 	var names []string
 	for _, e := range entries {
-		if ra, ok := listed[e.Name()]; ok && e.IsDir() && ra.a != nil {
-			names = append(names, e.Name())
+		if name, ok := subtree.ArchiveOf(e.Name()); ok && e.Type().IsRegular() && listed[name].a != nil {
+			names = append(names, name)
 		}
 	}
 	r.harnessFS.prefetch(corpus, names)
 	w := r.writtenFor(p)
 	for _, e := range entries {
-		name := e.Name()
-		rel := corpus + "/" + name
-		ra, ok := listed[name]
+		rel := corpus + "/" + e.Name()
+		name, ok := subtree.ArchiveOf(e.Name())
+		ra, isListed := listed[name]
 		switch {
-		case archive.IsTemp(name):
+		case archive.IsTemp(e.Name()):
 			temps = append(temps, rel)
 			continue
-		case !e.IsDir() || !archive.ValidName(name):
+		case !ok || !e.Type().IsRegular():
 			unknown = append(unknown, rel)
 			continue
-		case !ok:
-			stale = append(stale, staleEntry{rel + "/", fmt.Sprintf("%s is gone", r.root.Archive(corpus, name))})
+		case !isListed:
+			stale = append(stale, staleEntry{rel, fmt.Sprintf("%s is gone", r.root.Archive(corpus, name)), ""})
 			continue
 		case ra.a == nil:
 			continue
@@ -523,15 +544,12 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 		if err != nil {
 			return nil, nil, nil, nil, err
 		}
-		for _, u := range f.Unknown {
-			if why, ok := f.Unportable[u]; ok {
-				unportable = append(unportable, staleEntry{rel + "/" + u, why})
-				continue
-			}
-			unknown = append(unknown, rel+"/"+u)
+		if len(f.Sections)+len(f.Unknown) == 0 {
+			stale = append(stale, staleEntry{rel, "it has no members", ""})
+			continue
 		}
-		for _, tp := range f.Temps {
-			temps = append(temps, rel+"/"+tp)
+		for _, u := range f.Unknown {
+			members = append(members, rel+"/"+u)
 		}
 		wa := w.forArchive(ra.a, ra.formOK)
 		seen := map[string]bool{}
@@ -542,10 +560,10 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 				continue
 			}
 			seen[entry] = true
-			stale = append(stale, staleEntry{rel + "/" + entry, why})
+			stale = append(stale, staleEntry{rel + "/" + entry, why, rel})
 		}
 	}
-	return stale, unknown, temps, unportable, nil
+	return stale, unknown, members, temps, nil
 }
 
 // staleFindings finds the stale entries, the files the layout has no
@@ -566,14 +584,14 @@ func (r *runner) staleFindings(dir string) (stale []staleEntry, unknown, temps [
 		case !ok || !e.Type().IsRegular() || !archive.ValidName(name):
 			unknown = append(unknown, rel)
 		case !slices.ContainsFunc(r.checks, func(c Check) bool { return c.Name == name }):
-			stale = append(stale, staleEntry{rel, fmt.Sprintf("the package registers no corpus check, hypothesis or cross-check %s", name)})
+			stale = append(stale, staleEntry{rel, fmt.Sprintf("the package registers no corpus check, hypothesis or cross-check %s", name), ""})
 		}
 	}
 	return stale, unknown, temps, nil
 }
 
 // shown names a section of a merged input in a message: one an update
-// writes by its file's path below the archive's directory in a harness
+// writes by its member's name in the archive's packed file in a harness
 // directory, and any other by its name.
 func shown(name string) string {
 	if m, err := archive.ParseMember(name); err == nil && !m.HandWritten() {

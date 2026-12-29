@@ -72,7 +72,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
             --- FAIL: TestCorpus/script/ghost/echo
 FAIL
 [exit 1]
-$ rm -r testdata/hypercase/go/~/script/ghost  # delete the case's files
+$ rm testdata/hypercase/go/_top/script/ghost.hypercase  # delete the case's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

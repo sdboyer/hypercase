@@ -135,24 +135,24 @@ func (s *sandbox) settle(runs ...childRun) []result {
 // hand-written variant, a dropped perturbation's input, a dropped file
 // converter's product and a corpus check's findings.
 var staleFiles = map[string]string{
-	"testdata/hypercase/go/b/export/prices/out/nutrition/outcome":                    "passed\n",
-	"testdata/hypercase/go/b/export/prices/variant/doubled/out/nutrition/outcome":    "passed\n",
-	"testdata/hypercase/go/b/export/prices/perturbation/gone/in/import/out/quote/A1": "3\n",
-	"testdata/hypercase/go/~/export/prices/via/gone/quote/A1":                        "3\n",
-	"testdata/hypercase/go/b/checks/old.txt":                                         "export/prices old\n",
+	"testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/outcome":                    "passed\n",
+	"testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome":    "passed\n",
+	"testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/in/import/out/quote/A1": "3\n",
+	"testdata/hypercase/go/_top/export/prices.hypercase/via/gone/quote/A1":                     "3\n",
+	"testdata/hypercase/go/b/checks/old.txt":                                                   "export/prices old\n",
 }
 
 // leftFiles are files stale leaves that no update deletes, and what the
 // normal run of the package whose harness directory has each says of it:
-// an output list no longer produces, and three files the layout of a
-// harness directory has no place for, one of them a .DS_Store, which a
-// file manager leaves in a directory it shows. A harness directory skips
-// no name that starts with a dot, since a case's output may have one.
+// an output list no longer produces, a member a packed file has no place
+// for, and two files the layout of a harness directory has no place for,
+// one of them a .DS_Store, which a file manager leaves in a directory it
+// shows. A harness directory skips no name that starts with a dot.
 var leftFiles = map[string]struct{ data, says string }{
-	"testdata/hypercase/go/b/export/prices/out/list/old.txt": {"stale\n", "out/list/old.txt is an output the run no longer produces"},
-	"testdata/hypercase/go/b/export/prices/notes.txt":        {"Notes on prices.\n", "testdata/hypercase/go/b/export/prices/notes.txt is a file a harness directory has no place for"},
-	"testdata/hypercase/go/~/export/prices/.DS_Store":        {"Bud1\n", "testdata/hypercase/go/~/export/prices/.DS_Store is a file a harness directory has no place for"},
-	"testdata/hypercase/go/~/notes.txt":                      {"Notes.\n", "testdata/hypercase/go/~/notes.txt is a file a harness directory has no place for"},
+	"testdata/hypercase/go/b/export/prices.hypercase/out/list/old.txt": {"stale\n", "out/list/old.txt is an output the run no longer produces"},
+	"testdata/hypercase/go/b/export/prices.hypercase/notes.txt":        {"Notes on prices.\n", "testdata/hypercase/go/b/export/prices.hypercase/notes.txt is a member a packed file has no place for"},
+	"testdata/hypercase/go/_top/export/.DS_Store":                      {"Bud1\n", "testdata/hypercase/go/_top/export/.DS_Store is a file a harness directory has no place for"},
+	"testdata/hypercase/go/_top/notes.txt":                             {"Notes.\n", "testdata/hypercase/go/_top/notes.txt is a file a harness directory has no place for"},
 }
 
 // stale leaves the files of staleFiles and leftFiles.
@@ -189,7 +189,7 @@ func TestStripRegenerates(t *testing.T) {
 			t.Errorf("the update left %s", p)
 		}
 	}
-	runs := map[string]result{"testdata/hypercase/go/~/": alone.normal("strip-a"), "testdata/hypercase/go/b/": alone.run("b", "strip-b", false)}
+	runs := map[string]result{"testdata/hypercase/go/_top/": alone.normal("strip-a"), "testdata/hypercase/go/b/": alone.run("b", "strip-b", false)}
 	for _, p := range slices.Sorted(maps.Keys(leftFiles)) {
 		if !alone.exists(p) {
 			t.Errorf("the update removed %s", p)
@@ -270,7 +270,7 @@ func TestStaleViaKnownGap(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
 	s.settle(stripModule...)
-	const dir = "testdata/hypercase/go/~/export/prices/"
+	const dir = "testdata/hypercase/go/_top/export/prices.hypercase/"
 	s.write(dir+"via/nobody/quote/A1", []byte("3\n"), "a product of no test")
 	s.write(dir+"via/parse/quote/A1", []byte("3\n"), "a product parse, which is no file converter, doesn't make")
 	s.write(dir+"variant/doubled/via/nobody/quote/A1", []byte("3\n"), "a product of no test, in the variant doubled")
@@ -307,7 +307,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	}
 	g.Converters[i].File = true
 	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
-	s.write("testdata/hypercase/go/~/export/prices/via/parse/quote/A1", []byte("3\n"), "a product parse doesn't make, in parse's case, which a gap marks")
+	s.write("testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1", []byte("3\n"), "a product parse doesn't make, in parse's case, which a gap marks")
 	return s
 }
 
@@ -390,7 +390,7 @@ func TestUpdateDisagreeingRegistries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const reg = "testdata/hypercase/go/~/registry.json"
+	const reg = "testdata/hypercase/go/_top/registry.json"
 	settled := s.read(reg)
 	m := regexp.MustCompile(`"name": "circular",\s*"description": "([^"]*)"`).FindSubmatchIndex(settled)
 	if m == nil {
@@ -425,7 +425,7 @@ func TestStripUntestedRegistry(t *testing.T) {
 	t.Parallel()
 	const c = "testdata/hypercase/go/c/registry.json"
 	s := viaDisputed(t, c, true)
-	const variant = "testdata/hypercase/go/~/export/prices/variant/doubled/via/parse/quote/A1"
+	const variant = "testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/parse/quote/A1"
 	s.write(variant, []byte("6\n"), "a product parse doesn't make, in the variant's parse case, which its gap marks")
 	s.fails(s.normal("strip-a"), untestedRefusal(c))
 	before := s.snapshot()
@@ -438,8 +438,8 @@ func TestStripUntestedRegistry(t *testing.T) {
 	}
 	s.note("delete c's harness directory, with its registry, as its failure says")
 	s.fails(s.normal("strip-a"),
-		"testdata/hypercase/go/~/export/prices/via/parse/ is left by an update",
-		"testdata/hypercase/go/~/export/prices/variant/doubled/via/parse/ is left by an update")
+		"testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update",
+		"testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/parse/ is left by an update")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
@@ -460,7 +460,7 @@ func TestStaleRefusedNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const dir = "testdata/hypercase/go/~/export/prices/"
+	const dir = "testdata/hypercase/go/_top/export/prices.hypercase/"
 	files := []string{"via/Old/quote/A1", "via/perturbation/quote/A1", "out/Old/outcome", "out/my test/outcome", "out/variant/outcome"}
 	for _, f := range files {
 		s.write(dir+f, []byte("3\n"), "a file of a test whose name breaks the naming rule, or is reserved")
@@ -487,37 +487,6 @@ func TestStaleRefusedNames(t *testing.T) {
 	}
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
-	s.done()
-}
-
-// TestUnportableHarnessFile: a file of the root package's harness
-// directory, in import's product, whose name a checkout can't keep, which
-// no update writes, fails the root package's runs, normal and update, on a
-// problem that names it and says to delete it. No run reads it: not the
-// root package's, and not b's, which reads import's product from the root
-// package's harness directory. hypercase strip removes it.
-func TestUnportableHarnessFile(t *testing.T) {
-	t.Parallel()
-	s := newSandbox(t, "strip")
-	s.settle(stripModule...)
-	const p = "testdata/hypercase/go/~/export/prices/via/import/quote/con.txt"
-	s.write(p, []byte("3\n"), "a file in import's product whose name Windows reserves")
-	says := p + " is a file whose name a checkout can't keep, so no update wrote it, and no run reads it: a Go module can't have a file of that name: Windows reserves the name con.\nDelete it, or run hypercase strip, which removes it."
-	r := s.normal("strip-a")
-	s.fails(r, says)
-	s.lacks(r, "con.txt is a file of import's committed product")
-	s.passes(s.run("b", "strip-b", false))
-	s.fails(s.update("strip-a"), says)
-	if !s.exists(p) {
-		t.Errorf("the update removed %s", p)
-	}
-	s.passes(s.strip())
-	if s.exists(p) {
-		t.Errorf("hypercase strip left %s", p)
-	}
-	for _, r := range s.settle(stripModule...) {
-		s.passes(r)
-	}
 	s.done()
 }
 
@@ -548,7 +517,7 @@ func TestStripRefusedArchive(t *testing.T) {
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	if !s.exists("testdata/hypercase/go/~/export/copy/out/parse/outcome") {
+	if !s.exists("testdata/hypercase/go/_top/export/copy.hypercase/out/parse/outcome") {
 		t.Errorf("the update wrote no outcome of parse's case of %s", renamed)
 	}
 	s.passes(s.normal("strip-a"))
@@ -712,9 +681,11 @@ func TestUpdateLinks(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
 	const (
-		reg     = "testdata/hypercase/go/~/registry.json"
-		outcome = "testdata/hypercase/go/~/export/prices/out/parse/outcome"
-		values  = "testdata/hypercase/go/b/export/prices/out/evaluate/values.txt"
+		reg     = "testdata/hypercase/go/_top/registry.json"
+		ownFile = "testdata/hypercase/go/_top/export/prices.hypercase" // the root package's packed file of prices
+		bFile   = "testdata/hypercase/go/b/export/prices.hypercase"    // ./b's
+		outcome = ownFile + "/out/parse/outcome"
+		values  = bFile + "/out/evaluate/values.txt"
 	)
 	settledReg, settledOutcome, settledValues := s.read(reg), s.read(outcome), s.read(values)
 	type file struct {
@@ -751,10 +722,10 @@ func TestUpdateLinks(t *testing.T) {
 		{"testdata/export", "../shared/missing", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
 		{"testdata", "", a, outcomeOK, valuesOK, regStale, "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none"},
 		{"testdata/hypercase", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/hypercase is one"},
-		{"testdata/hypercase/go/~", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/hypercase/go/~ is one"},
-		{outcome, "", a, outcomeOK, valuesOK, regStale, "testdata/ holds no symbolic links: " + outcome + " is one"},
+		{"testdata/hypercase/go/_top", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/hypercase/go/_top is one"},
+		{ownFile, "", a, outcomeOK, valuesOK, regStale, "testdata/ holds no symbolic links: " + ownFile + " is one"},
 		{"testdata/export", "", b, outcomeOK, valuesStale, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
-		{values, "", b, outcomeOK, valuesStale, regOK, "testdata/ holds no symbolic links: " + values + " is one"},
+		{bFile, "", b, outcomeOK, valuesStale, regOK, "testdata/ holds no symbolic links: " + bFile + " is one"},
 	} {
 		put(outcome, l.outcome)
 		put(values, l.values)
@@ -776,9 +747,9 @@ func TestUpdateLinks(t *testing.T) {
 	put(values, valuesOK)
 	put(reg, regOK)
 	before := s.snapshot()
-	s.link(values, "")
-	s.fails(s.update("strip-a"), "reading the files of "+prices+": "+values+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
-	s.unlink(values)
+	s.link(bFile, "")
+	s.fails(s.update("strip-a"), "reading the files of "+prices+": "+bFile+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
+	s.unlink(bFile)
 	s.unchanged(before)
 	put(outcome, outcomeStale)
 	put(reg, regStale)
@@ -804,8 +775,8 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("testdata/export/testdata/hypercase/go/~/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
-	s.write("testdata/hypercase/go/~/export/prices/out/parse/outcome", []byte("failed\n"), "parse's outcome, wrong, which the root package's update writes again")
+	s.write("testdata/export/testdata/hypercase/go/_top/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
+	s.write("testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome", []byte("failed\n"), "parse's outcome, wrong, which the root package's update writes again")
 	before := s.snapshot()
 	s.link(prices, "")
 	s.fails(s.normal("strip-a"), "testdata/ holds no symbolic links: "+prices+" is one.\nRemove it, or replace it with a copy of what it names, if it names anything.")
@@ -852,7 +823,7 @@ func TestUpdateLinkInnerRoot(t *testing.T) {
 
 // TestReadLinkedHarnessDirs: ./b's normal run runs no root-package check,
 // which reports any symbolic link under testdata/. So its reads of its
-// harness directory refuse one: a link in place of prices's directory
+// harness directory refuse one: a link in place of prices's packed file
 // there, of its corpus's directory, or of the harness directory itself
 // fails the run, naming the link, though what it links to is a copy of
 // what it replaces. With the link replaced, the run passes.
@@ -860,7 +831,7 @@ func TestReadLinkedHarnessDirs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	for _, rel := range []string{"testdata/hypercase/go/b/export/prices", "testdata/hypercase/go/b/export", "testdata/hypercase/go/b"} {
+	for _, rel := range []string{"testdata/hypercase/go/b/export/prices.hypercase", "testdata/hypercase/go/b/export", "testdata/hypercase/go/b"} {
 		before := s.snapshot()
 		s.link(rel, "")
 		s.fails(s.run("b", "strip-b", false), "reading the files of "+prices+": "+rel+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
@@ -878,7 +849,7 @@ func TestUpdateUnreadTestdata(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("testdata/hypercase/go/~/export/prices/out/parse/outcome", []byte("failed\n"), "parse's outcome, wrong, which the root package's update writes again")
+	s.write("testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome", []byte("failed\n"), "parse's outcome, wrong, which the root package's update writes again")
 	before := s.snapshot()
 	locked := s.path("testdata/export/old")
 	if err := os.Mkdir(locked, 0); err != nil {

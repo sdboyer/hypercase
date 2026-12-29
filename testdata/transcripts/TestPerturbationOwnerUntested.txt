@@ -117,7 +117,7 @@ $ go test  # tr-owns-looped
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/b/script/twice/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand
+$ edit testdata/hypercase/go/b/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-owns-looped
     The update fails on none of the registries the run refuses:
           testdata/hypercase/go/b/registry.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers

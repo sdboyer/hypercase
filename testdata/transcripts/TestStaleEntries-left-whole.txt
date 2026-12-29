@@ -86,15 +86,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase/go/~/export/prices/via/gone/quote/A1  # a dropped file converter's product
-$ edit testdata/hypercase/go/b/export/prices/out/nutrition/outcome  # a dropped test's outcome
-$ edit testdata/hypercase/go/b/export/prices/variant/doubled/out/nutrition/outcome  # a dropped test's outcome in a variant
-$ edit testdata/hypercase/go/b/export/prices/perturbation/gone/in/import/out/quote/A1  # a dropped perturbation's input
-$ edit testdata/hypercase/go/~/recipes/soup/out/parse/outcome  # the outcome of a corpus no type is of
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/gone/quote/A1  # a dropped file converter's product
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/outcome  # a dropped test's outcome
+$ edit testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome  # a dropped test's outcome in a variant
+$ edit testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/in/import/out/quote/A1  # a dropped perturbation's input
+$ edit testdata/hypercase/go/_top/recipes/soup.hypercase/out/parse/outcome  # the outcome of a corpus no type is of
 $ go test  # strip-a
-    testdata/hypercase/go/~/export/prices/via/gone/ is left by an update, and no update of the package writes it any longer: the package owns no file converter gone over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/gone/ is left by an update, and no update of the package writes it any longer: the package owns no file converter gone over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/recipes/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/recipes/.
+    testdata/hypercase/go/_top/recipes/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/recipes/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran
@@ -136,11 +136,11 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ go test ./b  # strip-b
-    testdata/hypercase/go/b/export/prices/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
+    testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/export/prices/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation gone.
+    testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/export/prices/variant/doubled/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
+    testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         parse ran on prices

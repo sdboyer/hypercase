@@ -1,0 +1,22 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/error.txt 58 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+
+== out/resolve/inputs 46 ==
+error.txt
+  in/sheet/A1:1-1
+  in/sheet/B1:1-1
+
+== out/resolve/outcome 22 ==
+passed
+reads circular
+

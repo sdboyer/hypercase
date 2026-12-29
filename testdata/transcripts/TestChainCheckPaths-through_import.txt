@@ -197,7 +197,7 @@ $ go test  # chain-paths
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/paths
 PASS
-$ cat testdata/hypercase/go/~/checks/paths.txt
+$ cat testdata/hypercase/go/_top/checks/paths.txt
 export evaluate/go: through resolve/go, parse/go, import/go
 export import/go: through no converter
 export list/go: through import/go

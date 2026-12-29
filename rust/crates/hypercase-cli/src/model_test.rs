@@ -354,8 +354,8 @@ fn test_problems() {
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     let ps = section(&page, r#"<section id="problems">"#, "</section>");
     const X: &str = "<code>testdata/sheet/x.txtar";
-    const H: &str = "<code>testdata/hypercase/go/~/sheet/x/";
-    const UNWRITTEN: &str = "</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>";
+    const H: &str = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/";
+    const UNWRITTEN: &str = "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>";
     let want = [
         r#"<h2>Problems <span class="count">17</span></h2>"#.to_owned(),
         format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
@@ -365,7 +365,7 @@ fn test_problems() {
         format!("{H}perturbation/t/out/calc/inputs{UNWRITTEN}"),
         format!("{H}perturbation/t/out/calc/outcome{UNWRITTEN}"),
         format!(
-            "{H}via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>"
+            "{H}via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>"
         ),
         format!(
             "{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"
@@ -586,8 +586,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "bfc0fad25bb97a4f010faed76709bd449ff22c2f";
-    const GO_B: &str = "8515e91556c1b536619156af3b6fe308a0f66c31";
+    const GO_A: &str = "2b65a7a710e84a5fc1f87cbbc6a155e91f8c2370";
+    const GO_B: &str = "b11985d8253efb58d0619bccf92abbbc7eda5231";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -896,8 +896,8 @@ fn test_page_products() {
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
-            "<code>testdata/hypercase/go/~/csv/x/via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-            "<code>testdata/hypercase/go/~/sheet/y/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
             "<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
         ],
     );

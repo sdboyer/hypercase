@@ -58,7 +58,7 @@ stopped resolve
 ";
 
 /// The directory of the fixtures' archive in a harness directory.
-const DIR: &str = "testdata/hypercase/go/~/sheet/tricky/";
+const DIR: &str = "testdata/hypercase/go/_top/sheet/tricky/";
 
 /// The files of `a`'s update-written sections, as a harness directory of Go
 /// keeps them, each read or not as `read` says. Go: filesOf.

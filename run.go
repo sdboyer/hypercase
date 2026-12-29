@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	casemarks "github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -57,7 +58,7 @@ import (
 // directory, from the package's upward, with a .git, at registry.json in
 // its harness directory, testdata/hypercase/go/<dir>/, named by the
 // package's path from the top, each / written ~:
-// testdata/hypercase/go/~/registry.json for a package at the top, and
+// testdata/hypercase/go/_top/registry.json for a package at the top, and
 // testdata/hypercase/go/cmd~sheet/registry.json for one at cmd/sheet. It
 // records the package's corpus root, by its path from the top, and the
 // patterns of the package's test files, so that the report, the view,
@@ -153,6 +154,9 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 		whys := make([]string, len(errs))
 		for i, e := range errs {
 			whys[i] = fmt.Sprintf("  %s: %v", r.inTop(e.Path), e.Err)
+			if ce := (*conflict.Error)(nil); errors.As(e.Err, &ce) {
+				whys[i] = "  " + (&conflict.Error{Path: r.inTop(e.Path), Offset: ce.Offset}).Error()
+			}
 		}
 		t.Logf("The update fails on none of the registries the run refuses:\n%s\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", strings.Join(whys, "\n"))
 		return
@@ -162,7 +166,10 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 		// dir is the harness directory of a refused registry, whose other
 		// files go with it.
 		dir := r.inTop(path.Dir(e.Path)) + "/"
+		ce := (*conflict.Error)(nil)
 		switch {
+		case errors.As(e.Err, &ce):
+			t.Errorf("%s has git's conflict markers at byte %d. %s", reg, ce.Offset, conflict.Procedure)
 		case errors.As(e.Err, new(*registry.StaleError)):
 			t.Errorf("%s is a registry, and %v.\nDelete its harness directory, %s, or restore its package's tests.", reg, e.Err, dir)
 		case errors.As(e.Err, new(*registry.TempError)):
@@ -1083,14 +1090,15 @@ func (c *anInput) gapAt(g archive.Gap) string {
 var baseGaps = archive.InputID{}.Section(archive.Gaps).String()
 
 // outDir is the directory of a test's files in the input, which a
-// message names them under: its path below the archive's directory in a
-// harness directory, as out/<test>/ or perturbation/<name>/out/<test>/.
+// message names them under: the start of their members' names in the
+// archive's packed file in a harness directory, as out/<test>/ or
+// perturbation/<name>/out/<test>/.
 func (c *anInput) outDir(test string) string {
 	return c.id.HarnessPrefix() + archive.Out + "/" + test + "/"
 }
 
-// out names one of a test's files in the input, in a message, by its path
-// below the archive's directory in a harness directory.
+// out names one of a test's files in the input, in a message, by its
+// member's name in the archive's packed file in a harness directory.
 func (c *anInput) out(test, p string) string { return c.outDir(test) + p }
 
 // outName is the name of one of a test's files in the input, the merged
@@ -1309,24 +1317,25 @@ func (w *archiveWrites) replaced(section string) bool {
 	return m.Top() == archive.In || m.Top() == archive.Delete || m.Top() == archive.Declined
 }
 
-// write writes the files of one archive's cases that w gives in the
-// package's harness directory, under <corpus>/<archive>/: each whose
-// bytes differ from those the plan read, and it removes each the plan read
-// that it no longer writes.
+// write writes the members of one archive's cases that w gives in the
+// archive's packed file in the package's harness directory,
+// <corpus>/<archive>.hypercase: each whose bytes differ from those the
+// plan read, and it removes each the plan read that it no longer writes,
+// as subtree.Rewrite rewrites the file.
 //
 // It takes the corpus root's lock exclusively around the write, as
-// rootlock says, so a run that reads the archive's files in the
-// package's harness directory reads them before the write or after it.
+// rootlock says, so a run that reads the archive's packed file in the
+// package's harness directory reads it before the write or after it.
 //
 // The cases ran on the archive the plan read, and outputs written beside
 // other inputs would make an update that passed and a normal run that
 // fails, so write first reads the archive again, under the lock, and
-// writes nothing where its bytes differ. The files of the harness
-// directory need no such check, since only the package's own update
-// writes them. snapshot writes archives under the lock, so none of its
-// edits comes between that read and the writes. A person's edit can, and
-// goes unseen: the files written are of the archive before the edit, and
-// the next normal run reports each the edit changes.
+// writes nothing where its bytes differ. The packed file needs no such
+// check, since only the package's own update writes it. snapshot writes
+// archives under the lock, so none of its edits comes between that read
+// and the write. A person's edit can, and goes unseen: the members
+// written are of the archive before the edit, and the next normal run
+// reports each the edit changes.
 func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	t.Helper()
 	next := map[string][]byte{}
@@ -1367,17 +1376,21 @@ func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 		t.Errorf("%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun %s again.", rel, r.updateCmd())
 		return
 	}
-	dir := filepath.Join(r.top, filepath.FromSlash(r.harness), pc.corpus, pc.name)
-	slices.Sort(remove)
+	file := filepath.Join(r.top, filepath.FromSlash(r.harness), filepath.FromSlash(subtree.PackedFile(pc.corpus, pc.name)))
 	defer r.harnessFS.forget()
-	if err := subtree.Write(dir, set, remove); err != nil {
+	err = subtree.Rewrite(file, func(m map[string][]byte) {
+		for _, name := range remove {
+			delete(m, name)
+		}
+		maps.Copy(m, set)
+	})
+	if err != nil {
 		t.Errorf("writing the files of %s: %v", rel, err)
 	}
 }
 
-// harnessPath is where a harness directory keeps the file of the
-// update-written section of the given name, below its archive's
-// directory there.
+// harnessPath is the name of the update-written section of the given name
+// in its archive's packed file in a harness directory.
 func harnessPath(name string) string {
 	m, err := archive.ParseMember(name)
 	if err != nil {
@@ -2382,7 +2395,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		names = append(names, c.out(test.name, p))
 	}
-	for _, p := range append(archive.Conflicts(names), archive.Unportable(names)...) {
+	for _, p := range append(archive.Conflicts(names), archive.Unpackable(names)...) {
 		ns.add(aboutFault, fmt.Sprintf("%s can't be written: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
 		writable = false
 	}

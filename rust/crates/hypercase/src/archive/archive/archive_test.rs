@@ -9,7 +9,8 @@ use jenny::fs::Fs;
 
 use super::{Section, holds, holds_name, parse};
 use crate::archive::{
-    Statement, is_temp, is_temp_of, parse_properties, paths, valid_name, write, write_file,
+    InputId, Statement, TestId, check_via, is_temp, is_temp_of, parse_properties, paths,
+    unpackable, valid_name, write, write_file,
 };
 use crate::internal::hooks;
 use crate::internal::testutil::{TempDir, test_fs};
@@ -172,6 +173,46 @@ fn entries(dir: &str) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// A section name with a newline is one no packed file can have the member
+/// of, reported quoted, and a name of other odd characters is one it can
+/// have. check_via reports it for a product's file. A name that isn't
+/// UTF-8, which Go's twin reports too, is no `String`. Go: TestUnpackable.
+#[test]
+fn test_unpackable() {
+    const MSG: &str = "a packed file can't have a member of that name: it has a newline, which would end the member's header";
+    let names: Vec<String> = [
+        "out/x/rust/a",
+        "out/x/rust/a\nb",
+        "out/x/rust/ a:b?",
+        "out/x/rust/.hypercase-tmp-1",
+    ]
+    .iter()
+    .map(|n| (*n).to_owned())
+    .collect();
+    let got: Vec<(String, String)> = unpackable(&names)
+        .into_iter()
+        .map(|p| (p.section, p.msg))
+        .collect();
+    assert_eq!(
+        got,
+        [(r#""out/x/rust/a\nb""#.to_owned(), MSG.to_owned())],
+        "unpackable"
+    );
+    let got: Vec<(String, String)> = check_via(
+        &InputId::default(),
+        &TestId::new("import", "rust"),
+        &["quote/a".to_owned(), "quote/a\nb".to_owned()],
+    )
+    .into_iter()
+    .map(|p| (p.section, p.msg))
+    .collect();
+    assert_eq!(
+        got,
+        [(r#""via/import/rust/quote/a\nb""#.to_owned(), MSG.to_owned())],
+        "check_via"
+    );
 }
 
 /// Go: TestWriteRefusesWhatReadsBackDifferently.

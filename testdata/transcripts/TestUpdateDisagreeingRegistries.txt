@@ -85,7 +85,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase/go/~/registry.json  # the root package's registry, with another description of circular
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry, with another description of circular
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the flaw circular has two different entries:

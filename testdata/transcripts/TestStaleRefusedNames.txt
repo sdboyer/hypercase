@@ -85,21 +85,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/hypercase/go/~/export/prices/via/Old/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
-$ edit testdata/hypercase/go/~/export/prices/via/perturbation/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
-$ edit testdata/hypercase/go/~/export/prices/out/Old/outcome  # a file of a test whose name breaks the naming rule, or is reserved
-$ edit testdata/hypercase/go/~/export/prices/out/my test/outcome  # a file of a test whose name breaks the naming rule, or is reserved
-$ edit testdata/hypercase/go/~/export/prices/out/variant/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/Old/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/perturbation/quote/A1  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/Old/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/my test/outcome  # a file of a test whose name breaks the naming rule, or is reserved
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/variant/outcome  # a file of a test whose name breaks the naming rule, or is reserved
 $ go test  # strip-a
-    testdata/hypercase/go/~/export/prices/out/Old/ is left by an update, and no update of the package writes it any longer: the package owns no test Old over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/out/Old/ is left by an update, and no update of the package writes it any longer: the package owns no test Old over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/out/my test/ is left by an update, and no update of the package writes it any longer: the package owns no test my test over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/out/my test/ is left by an update, and no update of the package writes it any longer: the package owns no test my test over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/out/variant/ is left by an update, and no update of the package writes it any longer: the package owns no test variant over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/out/variant/ is left by an update, and no update of the package writes it any longer: the package owns no test variant over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/via/Old/ is left by an update, and no update of the package writes it any longer: the package owns no file converter Old over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/Old/ is left by an update, and no update of the package writes it any longer: the package owns no file converter Old over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/~/export/prices/via/perturbation/ is left by an update, and no update of the package writes it any longer: the package owns no file converter perturbation over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/perturbation/ is left by an update, and no update of the package writes it any longer: the package owns no file converter perturbation over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran

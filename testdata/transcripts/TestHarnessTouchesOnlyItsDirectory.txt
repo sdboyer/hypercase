@@ -33,9 +33,7 @@ PASS
 #   b/corpus_test.go
 #   testdata/.hypercase.lock
 #   testdata/hypercase/go/b/registry.json
-#   testdata/hypercase/go/b/script/twice/out/shout/inputs
-#   testdata/hypercase/go/b/script/twice/out/shout/outcome
-#   testdata/hypercase/go/b/script/twice/out/shout/values.txt
+#   testdata/hypercase/go/b/script/twice.hypercase
 $ edit b/corpus_test.go  # add the package b again
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
 --- PASS: TestCorpus
@@ -46,9 +44,7 @@ PASS
 # adding b, and its update changed:
 #   b/corpus_test.go
 #   testdata/hypercase/go/b/registry.json
-#   testdata/hypercase/go/b/script/twice/out/shout/inputs
-#   testdata/hypercase/go/b/script/twice/out/shout/outcome
-#   testdata/hypercase/go/b/script/twice/out/shout/values.txt
+#   testdata/hypercase/go/b/script/twice.hypercase
 $ go test  # pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

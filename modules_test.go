@@ -49,7 +49,7 @@ var skippedPackage = decl.Flaw{
 var (
 	underscored = decl.Perturbation[ModuleTree]{
 		Name:        "underscored",
-		Description: "Every file of the tree but its go.mod, its registries and any file named .git moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+		Description: "Every file of the tree but its go.mod and its registries moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
 		Gives:       []decl.Flaw{skippedPackage},
 		Probe:       probePackages,
 		Jenny: jenny.For[ModuleTree]().New("underscored", func(base ModuleTree) (jenny.Files, error) {
@@ -58,7 +58,7 @@ var (
 	}
 	inTestdata = decl.Perturbation[ModuleTree]{
 		Name:        "in-testdata",
-		Description: "Every file of the tree but its go.mod, its registries and any file named .git moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+		Description: "Every file of the tree but its go.mod and its registries moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
 		Gives:       []decl.Flaw{skippedPackage},
 		Probe:       probePackages,
 		Jenny: jenny.For[ModuleTree]().New("in-testdata", func(base ModuleTree) (jenny.Files, error) {
@@ -67,7 +67,7 @@ var (
 	}
 	nestedModule = decl.Perturbation[ModuleTree]{
 		Name:        "nested-module",
-		Description: "Every file of the tree but its go.mod, its registries and any file named .git moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
+		Description: "Every file of the tree but its go.mod and its registries moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
 		Keeps:       []decl.Flaw{skippedPackage},
 		Jenny: jenny.For[ModuleTree]().New("nested-module", func(base ModuleTree) (jenny.Files, error) {
 			return moveUnder(base, "inner", map[string]string{"inner/go.mod": "module example.com/sheets/inner\n"})
@@ -99,9 +99,6 @@ func probePackages(base ModuleTree) (string, bool) {
 // the tree, and extra's files, by their paths in the tree, added. Each
 // registry stays in the tree's testdata/hypercase/, renamed for its
 // package's path under dir, and names its corpus root's path under dir.
-// A file named .git, a nested repository's, is left out: the variant's
-// inputs are files in a harness directory, and git commits no file of
-// that name.
 func moveUnder(base ModuleTree, dir string, extra map[string]string) (jenny.Files, error) {
 	paths, err := archive.Paths(base)
 	if err != nil {
@@ -115,8 +112,6 @@ func moveUnder(base ModuleTree, dir string, extra map[string]string) (jenny.File
 		}
 		rel, ok := strings.CutPrefix(p, treeDir+"/")
 		switch l, pkg, reg := registryFile(rel); {
-		case path.Base(rel) == ".git":
-			continue
 		case !ok || rel == "go.mod":
 		case reg:
 			if p, data, err = moveRegistry(l, pkg, data, dir); err != nil {

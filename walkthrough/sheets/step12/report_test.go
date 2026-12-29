@@ -1,8 +1,6 @@
 package step12
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/sdboyer/hypercase/walkthrough/sheets/internal/reporttest"
@@ -32,13 +30,13 @@ var step = reporttest.Step{
 		// calc gains a classifier, which refines the outcome of each case
 		// where calc warns: outcome changed.
 		{Path: "step12/cli/corpus_test.go", Old: calcRun, New: calcRun + warned},
-		// blank is renamed empty, and its files in the harness
+		// blank is renamed empty, and its packed files in the harness
 		// directories go: the cases of blank disappear, and the cases of
 		// empty appear.
 		{Path: "step12/testdata/sheet/blank.txtar", To: "step12/testdata/sheet/empty.txtar"},
-		{Path: "testdata/hypercase/go/step12/sheet/blank", Delete: true},
-		{Path: "testdata/hypercase/go/step12~cli/sheet/blank", Delete: true},
-		{Path: "testdata/hypercase/go/step12~format/sheet/blank", Delete: true},
+		{Path: "testdata/hypercase/go/step12/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step12~cli/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step12~format/sheet/blank.hypercase", Delete: true},
 		// A file that is not a cell is worded otherwise, under the same
 		// outcome: bytes changed.
 		{Path: "sheet/sheet.go", Old: `"%s: not a cell name"`, New: `"%s: not the name of a cell"`},
@@ -70,19 +68,13 @@ var step = reporttest.Step{
 func TestReport(t *testing.T) { step.Report(t) }
 
 // stale makes a case of the copy differ from what the code writes for it:
-// it writes prices' calc stdout.txt, in the harness directory of
-// step12/cli, the package whose update writes it, as the line stale alone,
-// as a run before can leave a file. The update before main's commit
-// rewrites it, so the report shows no change in it.
+// it writes prices' calc stdout.txt, in its packed file in the harness
+// directory of step12/cli, the package whose update writes it, as the line
+// stale alone, as a run before can leave a member. The update before
+// main's commit rewrites it, so the report shows no change in it.
 func stale(t *testing.T, repo string) {
 	t.Helper()
-	p := filepath.Join(repo, "testdata", "hypercase", "go", "step12~cli", "sheet", "prices", "out", "calc", "stdout.txt")
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p, []byte("stale\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	reporttest.WriteMember(t, repo, "testdata/hypercase/go/step12~cli/sheet/prices.hypercase/out/calc/stdout.txt", []byte("stale\n"))
 }
 
 const calcRun = `	Run: func(t *hypercase.T, in sheetcorpus.Sheet) {
@@ -126,8 +118,8 @@ func TestCommit(t *testing.T) {
 		"testdata/hypercase/go/step12~cli/registry.json",
 		"testdata/hypercase/go/step12/checks/circular.txt",
 		"testdata/hypercase/go/step12/checks/codes.txt",
-		"testdata/hypercase/go/step12~cli/sheet/notes/out/calc/outcome",
+		"testdata/hypercase/go/step12~cli/sheet/notes.hypercase",
 		"step12/testdata/report.txt",
 		"step12/testdata/sheet/notes.txtar",
-	}, "go.mod\nstep12/cli/corpus_test.go\nstep12/corpus_test.go\nstep12/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step12/checks/circular.txt\ntestdata/hypercase/go/step12/checks/codes.txt\ntestdata/hypercase/go/step12/registry.json\ntestdata/hypercase/go/step12~cli/registry.json\ntestdata/hypercase/go/step12~cli/sheet/notes/out/calc/outcome\n")
+	}, "go.mod\nstep12/cli/corpus_test.go\nstep12/corpus_test.go\nstep12/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step12/checks/circular.txt\ntestdata/hypercase/go/step12/checks/codes.txt\ntestdata/hypercase/go/step12/registry.json\ntestdata/hypercase/go/step12~cli/registry.json\ntestdata/hypercase/go/step12~cli/sheet/notes.hypercase\n")
 }

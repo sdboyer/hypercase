@@ -1,0 +1,62 @@
+== out/evaluate/inputs 77 ==
+values.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/values.txt 16 ==
+A1 4
+B1 6
+C1 10
+
+== out/import/inputs 132 ==
+via/import/sheet/A1
+  in/csv/prices.csv:1-1
+via/import/sheet/B1
+  in/csv/prices.csv:1-1
+via/import/sheet/C1
+  in/csv/prices.csv:1-1
+
+== out/import/outcome 7 ==
+passed
+
+== out/parse/inputs 77 ==
+parsed.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
+
+== out/parse/outcome 7 ==
+passed
+
+== out/parse/parsed.txt 22 ==
+A1 4
+B1 6
+C1 =A1 + B1
+
+== out/resolve/inputs 76 ==
+order.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
+
+== out/resolve/order.txt 9 ==
+A1
+B1
+C1
+
+== out/resolve/outcome 7 ==
+passed
+
+== via/import/sheet/A1 2 ==
+4
+
+== via/import/sheet/B1 2 ==
+6
+
+== via/import/sheet/C1 7 ==
+=A1+B1
+

@@ -16,8 +16,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # trim
                 --- PASS: TestCorpus/script/twice/perturbation/trim/go/echo
 PASS
 $ edit testdata/script/twice.txtar  # rename the base's values.txt, which trim's delete names, and its golden
-$ rm testdata/hypercase/go/~/script/twice/out/echo/values.txt  # rename the base's values.txt, which trim's delete names, and its golden
-$ edit testdata/hypercase/go/~/script/twice/out/echo/v.txt  # rename the base's values.txt, which trim's delete names, and its golden
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt  # rename the base's values.txt, which trim's delete names, and its golden
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/v.txt  # rename the base's values.txt, which trim's delete names, and its golden
 $ go test  # trim
     script/garbled/perturbation/trim/go: trim declines the base: the base states malformed, which trim neither gives nor keeps
     script/twice: echo prints a1 six.
@@ -90,18 +90,18 @@ $ go test  # trim
             --- PASS: TestCorpus/script/twice/perturbation/trim/go
                 --- PASS: TestCorpus/script/twice/perturbation/trim/go/echo
 PASS
-$ rm testdata/hypercase/go/~/script/twice/perturbation/trim/in/do/out/k.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/twice/perturbation/trim/out/echo/inputs  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/twice/perturbation/trim/out/echo/k.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/twice/perturbation/trim/out/echo/outcome  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/twice/perturbation/trim/out/echo/v.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/delete  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/in/do/out/k.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/out/echo/error.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/out/echo/inputs  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/out/echo/k.txt  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/errs/perturbation/trim/out/echo/outcome  # drop trim's variant, which the next registrations don't list
-$ rm testdata/hypercase/go/~/script/garbled/perturbation/trim/declined  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/trim/in/do/out/k.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/trim/out/echo/inputs  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/trim/out/echo/k.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/trim/out/echo/outcome  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/trim/out/echo/v.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/delete  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/in/do/out/k.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/out/echo/error.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/out/echo/inputs  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/out/echo/k.txt  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/errs.hypercase/perturbation/trim/out/echo/outcome  # drop trim's variant, which the next registrations don't list
+$ rm testdata/hypercase/go/_top/script/garbled.hypercase/perturbation/trim/declined  # drop trim's variant, which the next registrations don't list
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
