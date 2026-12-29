@@ -446,7 +446,7 @@ func (s *sandbox) update(registration string, args ...string) result {
 }
 
 var (
-	runLine    = regexp.MustCompile(`^\s*=== (RUN|PAUSE|CONT|NAME)`)
+	runLine    = regexp.MustCompile(`^=== (RUN|PAUSE|CONT|NAME)`)
 	timing     = regexp.MustCompile(` \(\d+\.\d+s\)`)
 	location   = regexp.MustCompile(`^(\s*)[\w.-]+\.go:\d+: `)
 	stackStart = "stack of the panic:"
