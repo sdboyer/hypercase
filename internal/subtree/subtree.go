@@ -25,7 +25,6 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
-	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
@@ -307,9 +306,13 @@ func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive
 // directory on disk, each file of remove that is there, by its path below
 // it, and then each directory that emptied, up to dir itself, and none
 // above. It then writes the files of set, by their paths below dir, each
-// whose bytes differ from the file there. A file it writes goes through a
-// temp file beside it, renamed over it, unsynced, as tempwrite.Unsynced
-// writes one. It removes first, so a file can take the place of a
+// whose bytes differ from the file there, straight over that file,
+// unsynced. Only the update of the directory's package writes there, under
+// the corpus root's lock, taken exclusively, and every reader of another
+// package's files takes the lock shared, so no reader sees part of a file.
+// A write cut short, as by a crash, leaves the file cut short, and the
+// next normal run fails on it, as it compares the file with what its case
+// gives. It removes first, so a file can take the place of a
 // directory whose files it removes, and a directory that of a file, and a
 // file whose name changes only in case is written once its old name is
 // gone, on a disk that ignores case, which would find the old file under
@@ -344,7 +347,7 @@ func Write(dir string, set map[string][]byte, remove []string) error {
 			}
 			made[d] = true
 		}
-		if err := tempwrite.Unsynced(name, set[p]); err != nil {
+		if err := os.WriteFile(name, set[p], 0o644); err != nil {
 			return err
 		}
 	}
