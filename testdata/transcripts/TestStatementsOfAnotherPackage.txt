@@ -1,11 +1,25 @@
 $ edit testdata/script/loop.txtar  # an input that states a flaw only b registers
 $ edit testdata/script/gapped.txtar  # a gap naming b's test, whose case now differs
+$ edit testdata/hypercase/go/b/script/gapped/out/shout/failure  # b's committed case of it, from before the case changed
+$ edit testdata/hypercase/go/b/script/gapped/out/shout/outcome  # b's committed case of it, from before the case changed
+$ edit testdata/hypercase/go/b/script/gapped/out/shout/values.txt  # b's committed case of it, from before the case changed
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/gapped
+            --- PASS: TestCorpus/script/gapped/echo
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/go/values.txt differs (-committed +got):
+        out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -29,19 +43,19 @@ A1 is not SIX.
 A1 SEVEN
 -- gaps --
 shout/go A1 is SIX. Waits on sheets#15.
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/b/script/gapped/out/shout/failure
+A1 is not SIX.
+$ cat testdata/hypercase/go/b/script/gapped/out/shout/outcome
+failed
+$ cat testdata/hypercase/go/b/script/gapped/out/shout/values.txt
+A1 SIX
+$ cat testdata/hypercase/go/~/script/gapped/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/~/script/gapped/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/~/script/gapped/out/echo/values.txt
 A1 6
--- out/shout/go/failure --
-A1 is not SIX.
--- out/shout/go/outcome --
-failed
--- out/shout/go/values.txt --
-A1 SIX
 $ go test  # pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -57,7 +71,7 @@ $ go test ./b  # pkg-b-circular
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/go/values.txt differs (-committed +got):
+        out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.

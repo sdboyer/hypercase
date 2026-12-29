@@ -62,9 +62,12 @@ type Step struct {
 var keep = flag.String("reporttest.keep", "", "make the report's scratch repository in `dir`, which must not exist, and leave it there")
 
 // An Edit is one change to a file of the scratch module, by slash path from
-// its root: the file renamed to To, or else Old replaced by New, once.
+// its root: the file, or a directory and everything below it, deleted
+// where Delete says so, the file renamed to To, or else Old replaced by
+// New, once.
 type Edit struct {
 	Path     string
+	Delete   bool
 	To       string
 	Old, New string
 }
@@ -231,6 +234,15 @@ func (s Step) Commit(t *testing.T, files []string, want string) {
 func (e Edit) apply(t *testing.T, repo string) {
 	t.Helper()
 	p := filepath.Join(repo, filepath.FromSlash(e.Path))
+	if e.Delete {
+		if _, err := os.Lstat(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	if e.To != "" {
 		if err := os.Rename(p, filepath.Join(repo, filepath.FromSlash(e.To))); err != nil {
 			t.Fatal(err)

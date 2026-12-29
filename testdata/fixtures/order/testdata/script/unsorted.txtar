@@ -1,5 +1,0 @@
-The goldens are out of name order.
--- in/do/out/a.txt --
-a
--- in/do/out/b.txt --
-b

@@ -774,3 +774,17 @@ func (s *sandbox) done() {
 		s.t.Errorf("%s differs (-golden +got):\n%s\nIf the change is intended, run %s=1 go test ./... and read the diff.", golden, diff.Lines(want, got), transcriptsVar)
 	}
 }
+
+// catInput records in the transcript the archive at rel, then each file
+// of its directory in each harness directory of the sandbox, in path
+// order.
+func (s *sandbox) catInput(rel string) {
+	s.t.Helper()
+	s.cat(rel)
+	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
+	for _, h := range s.harnessDirs() {
+		for _, p := range s.filesUnder(path.Join(h.dir, corpus, name)) {
+			s.cat(p)
+		}
+	}
+}

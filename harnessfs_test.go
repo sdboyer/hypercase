@@ -2,6 +2,7 @@ package hypercase
 
 import (
 	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -37,17 +38,19 @@ func (c countingFS) ReadFile(name string) ([]byte, error) {
 }
 
 // TestHarnessFS shows what a run's reads of harness directories rest on:
-// a harnessFS reads each name once, and an archive's directory that
-// isn't there once too, gives each reader its own copy of what it read,
-// and reads again what drop forgot, which is a directory and what is under
-// it, and not another directory whose name starts with the same letters.
+// a harnessFS reads each name in the run's own harness directory once,
+// and an archive's directory that isn't there once too, gives each reader
+// its own copy of what it read, and reads again what forget forgot. It
+// reads each name in another package's harness directory, here h2, whose
+// name starts with the same letters, each time, so a read sees what that
+// package's update wrote since.
 func TestHarnessFS(t *testing.T) {
 	tree := fstest.MapFS{
 		"h/sheet/prices/out/parse/outcome":  {Data: []byte("ok\n")},
 		"h2/sheet/prices/out/parse/outcome": {Data: []byte("other\n")},
 	}
 	counts := map[string]int{}
-	h := newHarnessFS(countingFS{tree, counts})
+	h := newHarnessFS(countingFS{tree, counts}, "h")
 	outcome := func(dir string) string {
 		t.Helper()
 		f, err := subtree.Read(h, dir, lang.Go, "sheet", "prices")
@@ -59,14 +62,6 @@ func TestHarnessFS(t *testing.T) {
 		}
 		return string(f.Sections[0].Data)
 	}
-	once := func(when string) {
-		t.Helper()
-		for name, n := range counts {
-			if n != 1 {
-				t.Errorf("%s, the tree had %d reads of %s, not one", when, n, name)
-			}
-		}
-	}
 
 	for range 3 {
 		outcome("h")
@@ -75,9 +70,20 @@ func TestHarnessFS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	once("after three reads of each archive")
+	for name, n := range counts {
+		want := 1
+		if strings.Contains(name, "h2/") {
+			want = 3
+		}
+		if n != want {
+			t.Errorf("after three reads of each archive, the tree had %d reads of %s, not %d", n, name, want)
+		}
+	}
 	if counts["stat h/sheet/gone"] != 1 {
 		t.Errorf("the archive with no directory had %d stats, not one", counts["stat h/sheet/gone"])
+	}
+	if counts["readfile h2/sheet/prices/out/parse/outcome"] != 3 {
+		t.Errorf("the file of h2 had %d reads, not three", counts["readfile h2/sheet/prices/out/parse/outcome"])
 	}
 
 	data, err := h.ReadFile("h/sheet/prices/out/parse/outcome")
@@ -92,13 +98,13 @@ func TestHarnessFS(t *testing.T) {
 	tree["h/sheet/prices/out/parse/outcome"] = &fstest.MapFile{Data: []byte("new\n")}
 	tree["h2/sheet/prices/out/parse/outcome"] = &fstest.MapFile{Data: []byte("new\n")}
 	if got := outcome("h"); got != "ok\n" {
-		t.Errorf("before drop, a read gave %q, not what the first read gave, %q", got, "ok\n")
+		t.Errorf("before forget, a read of h gave %q, not what the first read gave, %q", got, "ok\n")
 	}
-	h.drop("h")
+	if got := outcome("h2"); got != "new\n" {
+		t.Errorf("before forget, a read of h2 gave %q, not the file's bytes now, %q", got, "new\n")
+	}
+	h.forget()
 	if got := outcome("h"); got != "new\n" {
-		t.Errorf("after drop of h, a read of h gave %q, not the file's bytes now, %q", got, "new\n")
-	}
-	if got := outcome("h2"); got != "other\n" {
-		t.Errorf("after drop of h, a read of h2 gave %q, not what its first read gave, %q", got, "other\n")
+		t.Errorf("after forget, a read of h gave %q, not the file's bytes now, %q", got, "new\n")
 	}
 }

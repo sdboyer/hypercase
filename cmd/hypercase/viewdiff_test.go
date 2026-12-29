@@ -25,7 +25,7 @@ func TestViewRanks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			c := revisions(t, g, module(tt.a), module(tt.b))
+			c := revisions(t, g, rankModule(tt.a), rankModule(tt.b))
 			r, err := report.Build(report.Options{Dir: g.Dir, Env: gittest.Env(), A: c[0], B: c[1]})
 			if err != nil {
 				t.Fatal(err)
@@ -207,7 +207,8 @@ func TestViewUnreached(t *testing.T) {
 	removeArchive(t, g, "step11/testdata/sheet/fresh.txtar")
 
 	const prices = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, prices))
+	mapping := harnessFile(t, g, prices, "out/import/go/inputs")
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(mapping)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func TestViewUnreached(t *testing.T) {
 	if !strings.Contains(string(data), a1) {
 		t.Fatalf("%s maps no A1 of import's to its first line", prices)
 	}
-	write(t, g, map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	g.Write(map[string]string{mapping: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
 	ch = model(t, g, "step11", "--base", "HEAD").Changes
 	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != goTest("import") {
 		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)

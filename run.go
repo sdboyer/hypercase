@@ -23,6 +23,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/shell"
 	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
@@ -242,18 +243,12 @@ func (r *runner) refuseLinks(t *testing.T) bool {
 			break
 		}
 	}
-	// The walk of the harness directory reads it through harnessFS, which
-	// keeps what it reads for the stale step and the cases' inputs.
 	if dir != "" {
-		err := fs.WalkDir(r.harnessFS, r.harness, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type()&fs.ModeSymlink != 0 {
-				links = append(links, filepath.Join(r.top, filepath.FromSlash(p)))
-			}
-			return err
-		})
+		found, err := walk.Links(dir)
 		if err != nil {
 			return refused(dir, err)
 		}
+		links = append(links, found...)
 	}
 	if len(links) > 0 {
 		slices.Sort(links)
@@ -579,7 +574,7 @@ func (r *runner) findRepo(t *testing.T) bool {
 	}
 	r.top = top
 	r.harness = registry.DirOf(lang.Go, r.pkgAt)
-	r.harnessFS = newHarnessFS(os.DirFS(top))
+	r.harnessFS = newHarnessFS(os.DirFS(top), r.harness)
 	ctop, crel, err := introot.RepoOnDisk(r.corpusRoot)
 	if err != nil && !errors.As(err, new(*introot.NoRepoError)) {
 		t.Errorf("finding the repository of %s: %v", r.rootName(), err)
@@ -645,6 +640,11 @@ func (r *runner) inTop(rel string) string {
 
 // abs returns rel, a slash path from the module root, on disk.
 func (r *runner) abs(rel string) string { return filepath.Join(r.moduleRoot, filepath.FromSlash(rel)) }
+
+// lockPath is the path of the corpus root's lock, on disk, which the run
+// takes around the writes and reads of harness directories, as rootlock
+// says.
+func (r *runner) lockPath() string { return introot.LockIn(r.corpusRoot) }
 
 // rootName names the corpus root in a message.
 func (r *runner) rootName() string {
@@ -1319,13 +1319,19 @@ func (w *archiveWrites) replaced(section string) bool {
 // bytes differ from those the plan read, and it removes each the plan read
 // that it no longer writes.
 //
+// It takes the corpus root's lock exclusively around the write, as
+// rootlock says, so a run that reads the archive's files in the
+// package's harness directory reads them before the write or after it.
+//
 // The cases ran on the archive the plan read, and outputs written beside
 // other inputs would make an update that passed and a normal run that
-// fails, so write first reads the archive again, and writes nothing where
-// its bytes differ. It takes no lock, so an edit of the
-// archive between that read and the writes goes unseen: the files
-// written are of the archive before the edit, and the next normal run
-// reports each the edit changes.
+// fails, so write first reads the archive again, under the lock, and
+// writes nothing where its bytes differ. The files of the harness
+// directory need no such check, since only the package's own update
+// writes them. snapshot writes archives under the lock, so none of its
+// edits comes between that read and the writes. A person's edit can, and
+// goes unseen: the files written are of the archive before the edit, and
+// the next normal run reports each the edit changes.
 func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	t.Helper()
 	next := map[string][]byte{}
@@ -1351,6 +1357,12 @@ func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 		return
 	}
 	rel := r.rel(pc.path)
+	release, err := rootlock.Exclusive(r.lockPath())
+	if err != nil {
+		t.Errorf("taking the lock of %s to write the files of %s: %v", r.rootName(), rel, err)
+		return
+	}
+	defer release()
 	data, err := os.ReadFile(pc.path)
 	if err != nil {
 		t.Errorf("reading %s again: %v", rel, err)
@@ -1362,7 +1374,7 @@ func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	}
 	dir := filepath.Join(r.top, filepath.FromSlash(r.harness), pc.corpus, pc.name)
 	slices.Sort(remove)
-	defer r.harnessFS.drop(r.harness)
+	defer r.harnessFS.forget()
 	if err := subtree.Write(dir, set, remove); err != nil {
 		t.Errorf("writing the files of %s: %v", rel, err)
 	}

@@ -43,27 +43,27 @@ $ cat testdata/script/six.txtar
 The script gives 6.
 -- in/calc/out/values.txt --
 6
--- out/calc/go/inputs --
+$ cat testdata/hypercase/go/~/script/six/out/calc/inputs
 values.txt
   in/calc/out/values.txt
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/calc/outcome
 passed
--- out/calc/go/values.txt --
+$ cat testdata/hypercase/go/~/script/six/out/calc/values.txt
 6
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/six/out/evaluate/outcome
 passed
--- out/format/go/inputs --
+$ cat testdata/hypercase/go/~/script/six/out/format/inputs
 trail.txt
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/format/outcome
 passed
--- out/format/go/trail.txt --
+$ cat testdata/hypercase/go/~/script/six/out/format/trail.txt
 parse
--- out/parse/go/inputs --
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/parse/inputs
+$ cat testdata/hypercase/go/~/script/six/out/parse/outcome
 passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/six/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/six/out/resolve/outcome
 passed
 $ go test  # ladder
     what ran, in order:

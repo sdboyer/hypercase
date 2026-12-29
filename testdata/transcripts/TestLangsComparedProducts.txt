@@ -97,20 +97,109 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
-$ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
-$ edit testdata/export/empty.txtar  # the other language's sections, a copy of the root package's language's
-$ edit testdata/export/looped.txtar  # the other language's sections, a copy of the root package's language's
-$ edit testdata/export/names.txtar  # the other language's sections, a copy of the root package's language's
-$ edit testdata/export/prices.txtar  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r/export/empty/out/evaluate/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/empty/perturbation/louder/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/resolve/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/perturbation/louder/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/looped/via/import/resolve/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/evaluate/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/perturbation/louder/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/via/import/inputs/x  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/via/import/names/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/names/via/import/names/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/evaluate/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/evaluate/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/in/import/out/evaluate/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/evaluate/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/evaluate/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/via/import/evaluate/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/via/import/quote/A1  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/perturbation/louder/via/import/quote/B1  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/evaluate/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/evaluate/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/list/files.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/list/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/parse/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/resolve/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/via/import/evaluate/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/via/import/quote/A1  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/doubled/via/import/quote/B1  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/evaluate/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/import/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/import/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/import/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/list/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/parse/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/variant/unclosed/out/resolve/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/via/import/evaluate/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/via/import/quote/A1  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/export/prices/via/import/quote/B1  # the other language's sections, a copy of the root package's language's
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -199,7 +288,7 @@ $ go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/prices.txtar  # the other language's import quotes B1 otherwise
+$ edit testdata/hypercase/rust/r/export/prices/via/import/quote/B1  # the other language's import quotes B1 otherwise
 $ go test  # chain
     testdata/export/prices.txtar: export/prices#import/go and export/prices#import/rust commit different files.
         via/import/go/quote/B1 and via/import/rust/quote/B1 differ (-go +rust):
@@ -207,13 +296,13 @@ $ go test  # chain
         + =A1*3
         A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty

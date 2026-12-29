@@ -2,3 +2,4 @@
 $ edit testdata/export/prices.txtar  # change an input both packages read
 $ edit testdata/script/plain.txtar  # change an input b reads
 # the two packages' updates, run at once
+# the update, run until a pass changes nothing

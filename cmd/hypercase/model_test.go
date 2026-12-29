@@ -219,7 +219,7 @@ func TestProblems(t *testing.T) {
 		h + "perturbation/t/in/sheet/A1" + unwritten,
 		h + "perturbation/t/out/calc/inputs" + unwritten,
 		h + "perturbation/t/out/calc/outcome" + unwritten,
-		h + "via/calc/sheet/A1" + unwritten,
+		h + "via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
@@ -437,7 +437,8 @@ func TestPageDescriptions(t *testing.T) {
 // via/<converter>/<pattern>. A product's file of a test the registries
 // declare over its corpus as no file converter, a suite, is a file no
 // update writes, as is one of a file converter over another corpus: each
-// is a problem, which the report leaves out. A file converter's case with
+// is a problem, which the report leaves out, and compares no product of
+// its case. A file converter's case with
 // its product and no outcome file is a problem too.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
@@ -467,7 +468,7 @@ func TestPageProducts(t *testing.T) {
 			fmt.Sprintf(`<li><code>%s</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`, revmap.Product(archive.InputID{}, "import", "sheet/*")))
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"<code>testdata/hypercase/go/~/csv/x/via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>",
-		"<code>testdata/hypercase/go/~/sheet/y/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/~/csv/x/via/calc/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/~/sheet/y/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		"<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
 }

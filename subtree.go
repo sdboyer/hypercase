@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -18,18 +17,23 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // A harnessFS is the tree at the top of the repository on disk, as a run
-// reads the files of harness directories from it: it reads each
-// directory's entries and each file once, and keeps them. A run reads its
-// own harness directory for its stale step, for its cases' inputs and for
-// its corpus checks, and its checks read every package's, so without it
-// the run would read each file up to three times. drop forgets what it
-// read under a directory the run then writes in.
+// reads the files of harness directories from it. It reads each
+// directory's entries and each file of the run's own harness directory
+// once, and keeps them: a run reads its own harness directory for its
+// stale step, for its cases' inputs and for its corpus checks, so without
+// it the run would read each file three times. It reads other packages'
+// harness directories afresh each time, as their updates may write them
+// while the run reads: what it kept of them would be older than those
+// writes, and a listing would name files they have since deleted. forget
+// forgets what it kept, once the run writes in its own directory.
 type harnessFS struct {
 	fsys  fs.FS
+	dir   string // the run's own harness directory, a slash path
 	mu    sync.Mutex
 	stats map[string]read[fs.FileInfo]
 	dirs  map[string]read[[]fs.DirEntry]
@@ -44,14 +48,18 @@ type read[T any] struct {
 	err error
 }
 
-func newHarnessFS(fsys fs.FS) *harnessFS {
-	return &harnessFS{fsys: fsys, stats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
+func newHarnessFS(fsys fs.FS, dir string) *harnessFS {
+	return &harnessFS{fsys: fsys, dir: dir, stats: map[string]read[fs.FileInfo]{}, dirs: map[string]read[[]fs.DirEntry]{}, files: map[string]read[[]byte]{}}
 }
 
-// kept returns what reading name gave, from m where h read it before, or
-// by reading it with get, and keeping what that gives. It reads under h's
-// lock, so a drop never comes between a read and its keeping.
+// kept returns what reading name gave. For a name in h's directory, it
+// returns it from m where h read it before, or reads it with get, and
+// keeps what that gives, under h's lock, so a forget never comes between
+// a read and its keeping. It reads any other name with get.
 func kept[T any](h *harnessFS, m map[string]read[T], name string, get func() (T, error)) (T, error) {
+	if name != h.dir && !strings.HasPrefix(name, h.dir+"/") {
+		return get()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if r, ok := m[name]; ok {
@@ -78,15 +86,13 @@ func (h *harnessFS) ReadFile(name string) ([]byte, error) {
 	return bytes.Clone(data), err
 }
 
-// drop forgets what h read of dir, a slash path, and of everything under
-// it.
-func (h *harnessFS) drop(dir string) {
+// forget forgets everything h kept.
+func (h *harnessFS) forget() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	under := func(name string) bool { return name == dir || strings.HasPrefix(name, dir+"/") }
-	maps.DeleteFunc(h.stats, func(name string, _ read[fs.FileInfo]) bool { return under(name) })
-	maps.DeleteFunc(h.dirs, func(name string, _ read[[]fs.DirEntry]) bool { return under(name) })
-	maps.DeleteFunc(h.files, func(name string, _ read[[]byte]) bool { return under(name) })
+	clear(h.stats)
+	clear(h.dirs)
+	clear(h.files)
 }
 
 // owners are the packages that own the file converters and the
@@ -219,9 +225,19 @@ func (w written) stale(m archive.Member) (entry, why string) {
 // the package that owns it. It returns the package's own files too, by
 // their members' names. What else a harness directory has is the
 // business of the stale check of the package whose directory it is.
+// Where it reads another package's directory, it takes the corpus root's
+// lock shared around its reads, as rootlock says.
 func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool) (*archive.Archive, map[string][]byte, error) {
 	fsys := r.harnessFS
 	corpus := p.root.dir
+	owners := r.ownersOf(corpus)
+	if len(owners) > 0 {
+		release, err := rootlock.Shared(r.lockPath())
+		if err != nil {
+			return nil, nil, fmt.Errorf("taking the lock of %s: %v", r.rootName(), err)
+		}
+		defer release()
+	}
 	own, err := subtree.Read(fsys, r.harness, lang.Go, corpus, name)
 	if err != nil {
 		return nil, nil, err
@@ -237,7 +253,7 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		}
 	}
 	files := [][]archive.Section{mine}
-	for _, o := range r.ownersOf(corpus) {
+	for _, o := range owners {
 		f, err := subtree.Read(fsys, registry.DirOf(lang.Go, o), lang.Go, corpus, name)
 		if err != nil {
 			return nil, nil, err
@@ -256,6 +272,20 @@ func (r *runner) readInput(p *plan, name string, a *archive.Archive, formOK bool
 		return nil, nil, err
 	}
 	return merged, ownFiles, nil
+}
+
+// readMerged returns the archive a, of the given name in the corpus,
+// merged with the files of every package's harness directory that d
+// declares, as subtree.ReadDeclared reads them, under the corpus root's
+// lock, shared, as rootlock says.
+func (r *runner) readMerged(d *registry.Declared, corpus, name string, a *archive.Archive) (*archive.Archive, error) {
+	release, err := rootlock.Shared(r.lockPath())
+	if err != nil {
+		return nil, fmt.Errorf("taking the lock of %s: %v", r.rootName(), err)
+	}
+	defer release()
+	merged, _, err := subtree.ReadDeclared(r.harnessFS, d, corpus, name, a)
+	return merged, err
 }
 
 // ownersOf returns the packages whose harness directories the run reads
@@ -376,8 +406,20 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		}
 		return
 	}
-	if len(stale) > 0 {
-		defer r.harnessFS.drop(r.harness)
+	if len(stale) == 0 {
+		return
+	}
+	defer r.harnessFS.forget()
+	// The lock is in the corpus root's testdata/. Where that is missing,
+	// the root has no archive whose files anyone reads, and the deletions
+	// take no lock.
+	if _, err := os.Stat(filepath.Dir(r.lockPath())); !errors.Is(err, fs.ErrNotExist) {
+		release, err := rootlock.Exclusive(r.lockPath())
+		if err != nil {
+			t.Errorf("taking the lock of %s to delete what no update writes: %v", r.rootName(), err)
+			return
+		}
+		defer release()
 	}
 	emptied := map[string]bool{}
 	for _, e := range stale {

@@ -1,13 +1,10 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
-	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -22,7 +19,7 @@ func TestRanks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			c := revisions(t, g, module(tt.a), module(tt.b))
+			c := revisions(t, g, rankModule(tt.a), rankModule(tt.b))
 			want := problemsText(c, tt.text) + tt.want
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -39,6 +36,22 @@ type rankCase struct {
 	want string
 	// text is the problem --format text writes at a and at b, if any.
 	text [2]string
+}
+
+// rankModule returns a module as module does, whose registry gives
+// testdata/sheet/ a corpus type, with the perturbations doubled and t
+// that the rank cases' variants are of, owned, so the package's update
+// writes their variants' inputs.
+func rankModule(archives map[string]string) map[string]string {
+	files := module(archives)
+	sheet := registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+		{Name: "doubled", Description: "Doubles A1.", Owned: true},
+		{Name: "t", Description: "Changes A1.", Owned: true},
+	}}}
+	files[regPath(".")] = regIn(".", consuming(reg, sheet))
+	return files
 }
 
 // rankCases are the cases of TestRanks.
@@ -106,7 +119,6 @@ func rankCases() []rankCase {
 			a:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/go/delete --\nsheet/B1\n-- perturbation/doubled/go/in/sheet/A1 --\n3\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			want: "",
-			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
 			name: "a test's case appears in an input",
@@ -127,7 +139,6 @@ func rankCases() []rankCase {
 			a:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\nskipped no formulas\n"},
 			want: "outcome changed\n  sheet/x/perturbation/doubled/go calc/go: passed -> skipped no formulas\n",
-			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
 			name: "by rank, then input, then test",
@@ -156,7 +167,6 @@ func rankCases() []rankCase {
 				"x-and": head + "-- out/calc/go/outcome --\npassed\n",
 			},
 			want: "appeared\n  sheet/x calc/go: passed\n  sheet/x/variant/v calc/go: passed\n  sheet/x/perturbation/t/go calc/go: passed\n  sheet/x-and calc/go: passed\n",
-			text: [2]string{"", unlisted("sheet", "t")},
 		},
 		{
 			name: "an input's description, inputs, flaws and gaps are no case's files",
@@ -226,12 +236,6 @@ func problemsText(c []string, text [2]string) string {
 	return "problems\n" + s
 }
 
-// unlisted is the problem of the Go perturbation's variant in
-// testdata/<typ>/x.txtar whose perturbation no corpus type lists.
-func unlisted(typ, perturbation string) string {
-	return fmt.Sprintf("testdata/%s/x.txtar, %s: no corpus type of testdata/%s/ in a go registry lists the perturbation %s, so the report can't say what its variant states.", typ, archive.PerturbationID(perturbation, lang.Go).Prefix(), typ, perturbation)
-}
-
 func TestProducts(t *testing.T) {
 	t.Parallel()
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
@@ -253,19 +257,19 @@ func TestProducts(t *testing.T) {
 			name: "the product alone",
 			a:    passed("4") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("=2*2") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
-			want: "bytes changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 changed\n",
+			want: "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "the product and a case past the converter, each its own case's",
 			a:    passed("4") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
-			want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 changed\n",
+			want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "a product's files added and removed",
 			a:    passed("4"),
 			b:    head + "-- via/import/go/sheet/B1 --\n4\n-- out/import/go/outcome --\npassed\n",
-			want: "bytes changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 removed\n    via/import/go/sheet/B1 added\n",
+			want: "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 removed\n    via/import/sheet/B1 added\n",
 		},
 		{
 			name: "the outcome and the product, ranked once",
@@ -273,13 +277,13 @@ func TestProducts(t *testing.T) {
 			b: head + "-- out/calc/go/outcome --\nstopped import\n" +
 				"-- out/import/go/error.txt --\nline 1: no\n-- out/import/go/outcome --\npassed\ncodes C101\n",
 			want: "outcome changed\n  csv/x calc/go: passed -> stopped import\n    stdout.txt removed\n" +
-				"  csv/x import/go: passed -> passed; codes C101\n    error.txt added\n    via/import/go/sheet/A1 removed\n",
+				"  csv/x import/go: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
 		},
 		{
 			name: "the case's own files, then its product's",
 			a:    passed("4"),
 			b:    passed("5") + "-- out/import/go/zz.txt --\nz\n",
-			want: "bytes changed\n  csv/x import/go: passed\n    zz.txt added\n    via/import/go/sheet/A1 changed\n",
+			want: "bytes changed\n  csv/x import/go: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "a variant's product and a perturbation's",
@@ -287,14 +291,13 @@ func TestProducts(t *testing.T) {
 				"-- perturbation/t/go/in/csv/x.csv --\n6\n-- perturbation/t/go/via/import/go/sheet/A1 --\n6\n-- perturbation/t/go/out/import/go/outcome --\npassed\n",
 			b: passed("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/go/sheet/A1 --\n=2+3\n-- variant/v/out/import/go/outcome --\npassed\n" +
 				"-- perturbation/t/go/in/csv/x.csv --\n6\n-- perturbation/t/go/via/import/go/sheet/A1 --\n=3+3\n-- perturbation/t/go/out/import/go/outcome --\npassed\n",
-			want: "bytes changed\n  csv/x/variant/v import/go: passed\n    via/import/go/sheet/A1 changed\n  csv/x/perturbation/t/go import/go: passed\n    via/import/go/sheet/A1 changed\n",
-			text: [2]string{unlisted("csv", "t"), unlisted("csv", "t")},
+			want: "bytes changed\n  csv/x/variant/v import/go: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t/go import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "a converter's case appears with its product",
 			a:    head,
 			b:    passed("4"),
-			want: "appeared\n  csv/x import/go: passed\n    via/import/go/sheet/A1 added\n",
+			want: "appeared\n  csv/x import/go: passed\n    via/import/sheet/A1 added\n",
 		},
 		{
 			// A product's file is mapped as via/<converter>/<path>.
@@ -347,7 +350,16 @@ func TestProducts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			c := revisions(t, g, productModule(map[string]string{"x": tt.a}), productModule(map[string]string{"x": tt.b}))
+			// csv's corpus type lists the perturbation t, owned, which a
+			// case's variant is of.
+			reg := productRegistry()
+			reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Changes the CSV.", Owned: true}}
+			var revs [2]map[string]string
+			for i, x := range []string{tt.a, tt.b} {
+				revs[i] = productModule(map[string]string{"x": x})
+				revs[i][regPath(".")] = regIn(".", reg)
+			}
+			c := revisions(t, g, revs[0], revs[1])
 			want := problemsText(c, tt.text) + tt.want
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
@@ -361,10 +373,12 @@ func TestProducts(t *testing.T) {
 }
 
 // TestProductsLeftOut: at a revision whose registries declare a converter
-// as no file converter, no update writes the converter's product, so its
-// case has none: each file of it in a harness directory is a problem at
-// that revision, on the page and in the plain text, and the report shows
-// the product's files added or removed, as the other revision has them.
+// as no file converter, no update writes the converter's product, so the
+// report leaves out each file of it in a harness directory, and compares
+// no product of its case with the other revision's, either way round, nor
+// the maps of its inputs file under via/<converter>/: a product only one
+// revision places is no change of its case. The report says so, as a
+// problem at that revision, on the page and in the plain text.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
@@ -383,16 +397,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at][regPath(".")] = regIn(".", plain)
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			const unwritten = "testdata/hypercase/go/~/csv/x/via/import/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it."
-			const unmapped = "testdata/csv/x.txtar, out/import/inputs: the inputs file maps via/import/sheet/A1, and the case has no such file."
-			want := "problems\n  at " + c[tt.at] + "\n    " + unwritten + "\n    " + unmapped + "\n" +
-				"bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 " + []string{"added", "removed"}[tt.at] + "\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/hypercase/go/~/csv/x/via/import/sheet/A1: no update writes the file, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n"
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
-				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/hypercase/go/~/csv/x/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>")
+				"<code>testdata/hypercase/go/~/csv/x/via/import/sheet/A1</code>: no update writes the file, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}
