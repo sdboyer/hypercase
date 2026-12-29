@@ -777,14 +777,12 @@ func (s *sandbox) done() {
 
 // catInput records in the transcript the archive at rel, then each file
 // of its directory in each harness directory of the sandbox, in path
-// order.
+// order: the archive's hand-written sections, and what the updates wrote
+// for its cases.
 func (s *sandbox) catInput(rel string) {
 	s.t.Helper()
 	s.cat(rel)
-	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
-	for _, h := range s.harnessDirs() {
-		for _, p := range s.filesUnder(path.Join(h.dir, corpus, name)) {
-			s.cat(p)
-		}
+	for _, p := range s.harnessFilesOf(rel) {
+		s.cat(p)
 	}
 }

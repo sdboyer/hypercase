@@ -195,7 +195,7 @@ func TestVariants(t *testing.T) {
 		"--- PASS: TestCorpus/script/twice/variant/cycle/echo",
 		"--- PASS: TestCorpus/script/twice/variant/blank/echo",
 		"--- PASS: TestCorpus/script/twice/variant/more/echo")
-	s.cat(twice)
+	s.catInput(twice)
 	s.hasSections(twice, map[string]string{
 		"out/echo/go/values.txt":               "a1 six\n",
 		"variant/cycle/out/echo/go/error.txt":  "A1 -> B1 -> A1: cycle\n",
@@ -296,7 +296,7 @@ func TestSharedGaps(t *testing.T) {
 	const negative = "testdata/script/negative.txtar"
 	s.write(negative, []byte(negativeShared), "a base whose gap its variants share")
 	s.passes(s.update("variants"))
-	s.cat(negative)
+	s.catInput(negative)
 	failure := "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n"
 	s.hasSections(negative, map[string]string{
 		"out/echo/go/failure":                 failure,
@@ -587,7 +587,7 @@ func TestPerturbations(t *testing.T) {
 	}, "perturbation/")
 	s.hasSections(twice, nil, "perturbation/looped/go/declined", "perturbation/upper/go/declined")
 	for _, a := range []string{"twice", "errs", "garbled"} {
-		s.cat("testdata/script/" + a + ".txtar")
+		s.catInput("testdata/script/" + a + ".txtar")
 	}
 	s.cat("testdata/hypercase/go/~/registry.json")
 	s.passes(s.normal("perturbations"))
@@ -1452,7 +1452,7 @@ func TestPerturbationFailures(t *testing.T) {
 	s.contains(u, "--- PASS: TestCorpus/script/marker/perturbation/poke/go/echo")
 	s.fails(s.normal("poke"), append(want, "script/probe-no/perturbation/poke/go: poke declines the base: the base is too small")...)
 	for _, a := range []string{"error", "same", "probe-no"} {
-		s.cat("testdata/script/" + a + ".txtar")
+		s.catInput("testdata/script/" + a + ".txtar")
 	}
 	// A package that doesn't own the perturbation skips the variant on every
 	// failure, in its update and in its normal run, and leaves the owner to
@@ -1640,7 +1640,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 `), "a base whose gap its variant shares")
 	only := "-test.run=TestCorpus/script/neg/"
 	s.update("ladder", only)
-	s.cat(neg)
+	s.catInput(neg)
 	written := s.merged(neg)
 	failure := "A1: unexpected \"-\"\n"
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
@@ -1653,7 +1653,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	r := s.update("ladder", only)
 	s.fails(r, stopped)
 	s.lacks(r, "and it marks none")
-	s.cat(neg)
+	s.catInput(neg)
 	s.hasSections(neg, map[string]string{"variant/doubled/out/evaluate/go/failure": failure})
 	s.restoreMerged(neg, written, "put it back")
 
@@ -1666,7 +1666,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	r = s.update("ladder", only)
 	s.fails(r, stopped)
 	s.lacks(r, "and it marks none")
-	s.cat(neg)
+	s.catInput(neg)
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
 	s.restoreMerged(neg, written, "put it back")
 

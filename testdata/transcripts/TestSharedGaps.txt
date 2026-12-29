@@ -57,6 +57,65 @@ A1 is positive, so echo errs on nothing.
 do/error
 -- variant/fixed/in/do/out/values.txt --
 a1 3
+$ cat testdata/hypercase/go/~/script/negative/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/negative/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/b.txt
+b1 is twice a1
+$ cat testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/inputs
+b.txt
+  variant/doubled/in/do/out/b.txt
+error.txt
+$ cat testdata/hypercase/go/~/script/negative/variant/doubled/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/~/script/negative/variant/fixed/out/echo/inputs
+values.txt
+  variant/fixed/in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/negative/variant/fixed/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/negative/variant/fixed/out/echo/values.txt
+a1 3
+$ cat testdata/hypercase/go/~/script/negative/variant/kept/out/echo/b.txt
+b1 4
+$ cat testdata/hypercase/go/~/script/negative/variant/kept/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/kept/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/kept/out/echo/inputs
+b.txt
+  variant/kept/in/do/out/b.txt
+error.txt
+$ cat testdata/hypercase/go/~/script/negative/variant/kept/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/~/script/negative/variant/moved/out/echo/error.txt
+B1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/moved/out/echo/failure
+an error, and the input states none of circular, dangling: B1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/moved/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/~/script/negative/variant/moved/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/~/script/negative/variant/summed/out/echo/c.txt
+c1 is a1 plus b1
+$ cat testdata/hypercase/go/~/script/negative/variant/summed/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/summed/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/~/script/negative/variant/summed/out/echo/inputs
+c.txt
+  variant/summed/in/do/out/c.txt
+error.txt
+$ cat testdata/hypercase/go/~/script/negative/variant/summed/out/echo/outcome
+failed
 $ go test  # variants
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

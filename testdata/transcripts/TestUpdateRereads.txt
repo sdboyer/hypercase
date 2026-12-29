@@ -90,6 +90,20 @@ A1 SIX
 -- in/do/edit --
 gaps
 format/go A1 prints as =6. Waits on sheets#8.
+$ cat testdata/hypercase/go/b/script/twice/out/shout/inputs
+values.txt
+  in/shout/out/values.txt
+$ cat testdata/hypercase/go/b/script/twice/out/shout/outcome
+passed
+$ cat testdata/hypercase/go/b/script/twice/out/shout/values.txt
+A1 SIX
+$ cat testdata/hypercase/go/~/script/twice/out/echo/inputs
+values.txt
+  in/do/out/values.txt
+$ cat testdata/hypercase/go/~/script/twice/out/echo/outcome
+passed
+$ cat testdata/hypercase/go/~/script/twice/out/echo/values.txt
+A1 6
 $ edit testdata/script/twice.txtar  # echo's run adds a line to b's file
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
