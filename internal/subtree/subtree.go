@@ -133,6 +133,16 @@ func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 // Unportable: first those it refuses alone, then each that differs only in
 // case from one before it, by path, or whose directory does.
 func (f *Files) leaveUnportable() {
+	// Most archives' files have no such path, which one check of them all
+	// finds.
+	paths := make([]string, len(f.Sections))
+	for i, s := range f.Sections {
+		m, _ := archive.ParseMember(s.Name)
+		paths[i] = m.HarnessPath()
+	}
+	if len(archive.Unportable(paths)) == 0 {
+		return
+	}
 	why := map[string]string{}
 	var rest []string
 	for _, s := range f.Sections {

@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use jenny::quote::{is_print, quote};
 
@@ -28,6 +28,10 @@ use crate::internal::tempwrite;
 pub fn unportable(names: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut seen: HashMap<String, String> = HashMap::new(); // a path or a directory, by its folded form
+    // The directories seen with no other of their fold before them, which
+    // a later path under them needs no fold of: an archive's files share
+    // most of their directories.
+    let mut kept: HashSet<String> = HashSet::new();
     for n in names {
         let shown = if n.chars().any(|c| !is_print(c)) {
             quote(n)
@@ -69,7 +73,11 @@ pub fn unportable(names: &[String]) -> Vec<Problem> {
             prefixes.push(d);
             d = up;
         }
-        for p in prefixes.iter().rev().chain([n]) {
+        for (i, p) in prefixes.iter().rev().chain([n]).enumerate() {
+            let dir = i < prefixes.len();
+            if dir && kept.contains(p) {
+                continue;
+            }
             let k = fold(p);
             if let Some(prev) = seen.get(&k).filter(|prev| *prev != p) {
                 ps.push(problem(
@@ -81,6 +89,9 @@ pub fn unportable(names: &[String]) -> Vec<Problem> {
                 break;
             }
             seen.insert(k, p.clone());
+            if dir {
+                kept.insert(p.clone());
+            }
         }
     }
     ps

@@ -29,6 +29,10 @@ import (
 func Unportable(names []string) []Problem {
 	var ps []Problem
 	seen := map[string]string{} // a path or a directory, by its folded form
+	// kept are the directories seen with no other of their fold before
+	// them, which a later path under them needs no fold of: an archive's
+	// files share most of their directories.
+	kept := map[string]bool{}
 	for _, n := range names {
 		shown := n
 		if !utf8.ValidString(n) || strings.ContainsFunc(n, func(r rune) bool { return !unicode.IsPrint(r) }) {
@@ -54,6 +58,9 @@ func Unportable(names []string) []Problem {
 			p := n
 			if i >= 0 {
 				p = prefixes[i]
+				if kept[p] {
+					continue
+				}
 			}
 			k := fold(p)
 			if prev, ok := seen[k]; ok && prev != p {
@@ -61,6 +68,9 @@ func Unportable(names []string) []Problem {
 				break
 			}
 			seen[k] = p
+			if i >= 0 {
+				kept[p] = true
+			}
 		}
 	}
 	return ps

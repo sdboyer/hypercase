@@ -152,6 +152,12 @@ impl Files {
                 .map(|m| m.harness_path())
                 .unwrap_or_default()
         };
+        // Most archives' files have no such path, which one check of them
+        // all finds.
+        let paths: Vec<String> = self.sections.iter().map(path_of).collect();
+        if archive::unportable(&paths).is_empty() {
+            return;
+        }
         let mut why = BTreeMap::new();
         let mut rest = Vec::new();
         for s in &self.sections {
