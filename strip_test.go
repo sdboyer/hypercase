@@ -392,11 +392,12 @@ func TestUpdateDisagreeingRegistries(t *testing.T) {
 	s.settle(stripModule...)
 	const reg = "testdata/hypercase/go/~/registry.json"
 	settled := s.read(reg)
-	const was = "Some cell's formula refers back to itself, directly or through other cells."
-	changed := bytes.Replace(settled, []byte(`"description": "`+was+`"`), []byte(`"description": "A formula refers back to itself."`), 1)
-	if bytes.Equal(changed, settled) {
+	m := regexp.MustCompile(`"name": "circular",\s*"description": "([^"]*)"`).FindSubmatchIndex(settled)
+	if m == nil {
 		t.Fatalf("%s has no description of circular to change", reg)
 	}
+	was := string(settled[m[2]:m[3]])
+	changed := slices.Concat(settled[:m[2]], []byte("A formula refers back to itself."), settled[m[3]:])
 	s.write(reg, changed, "the root package's registry, with another description of circular")
 	before := s.snapshot()
 	r := s.run("b", "strip-b", true)
