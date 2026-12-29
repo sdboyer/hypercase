@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/root"
 )
 
 // TestRead: the files of an archive's directory in a harness directory are
@@ -101,6 +104,123 @@ func TestMerge(t *testing.T) {
 	var de *DuplicateError
 	if !errors.As(err, &de) || de.Name != "variant/cycle/out/evaluate/go/error.txt" {
 		t.Errorf("Merge of a member twice gives %v, want a *DuplicateError naming it", err)
+	}
+}
+
+// TestReadDeclared: ReadDeclared merges the archive with the files of the
+// archive's directory that each package's update writes, by the
+// registries: a case's files in the harness directory of the package that
+// owns its test, a suite, a file converter or a value converter, whose
+// via/ only a file converter's has, of the base and of each of the
+// archive's hand-written variants; and a perturbation's variant's input in
+// the harness directory of the package that owns the perturbation, whose
+// cases' files are their tests' owners'. It leaves out, by their paths
+// from the top, every other file of the archive's directory in each
+// harness directory, a file the layout has no place for and a temp file
+// among them, and every file of the archive's directory of a corpus no
+// registry declares.
+func TestReadDeclared(t *testing.T) {
+	sheet := registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}
+	parsed := registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}
+	over := []string{"sheet"}
+	top := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops.", Owned: true}}}},
+		Converters: []registry.Converter{
+			{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
+			{Name: "copy", Description: "Copies.", Input: sheet, Product: sheet, Owned: true, File: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
+		},
+		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: over, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(false)}},
+	}
+	b := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops."}}}},
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+	}
+	var regs []registry.Reg
+	for dir, g := range map[string]*registry.Registry{".": top, "b": b} {
+		pkg, err := root.ParsePackage(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		regs = append(regs, registry.Reg{Lang: lang.Go, Dir: pkg, Package: root.HarnessOf(root.TopDir(), pkg), Registry: g})
+	}
+	slices.SortFunc(regs, func(x, y registry.Reg) int { return strings.Compare(x.Dir.Dir(), y.Dir.Dir()) })
+	d, err := registry.Declare(&registry.Set{Regs: regs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const tp, bp = "testdata/hypercase/go/~/", "testdata/hypercase/go/b/"
+	fsys := fstest.MapFS{}
+	for _, p := range []string{
+		tp + "sheet/x/out/evaluate/values.txt",
+		tp + "sheet/x/out/parse/error.txt",
+		tp + "sheet/x/out/copy/outcome",
+		tp + "sheet/x/via/copy/sheet/A1",
+		tp + "sheet/x/via/parse/sheet/A1",
+		tp + "sheet/x/via/evaluate/sheet/A1",
+		tp + "sheet/x/variant/v/out/evaluate/values.txt",
+		tp + "sheet/x/variant/gone/out/evaluate/values.txt",
+		tp + "sheet/x/perturbation/looped/in/sheet/A1",
+		tp + "sheet/x/perturbation/looped/out/evaluate/values.txt",
+		tp + "sheet/x/out/calc/outcome",
+		tp + "sheet/x/notes.txt",
+		tp + "sheet/x/out/evaluate/.hypercase-tmp-values.txt-1",
+		tp + "sheet/y/out/evaluate/values.txt",
+		tp + "nope/x/out/evaluate/values.txt",
+		tp + "checks/codes.txt",
+		bp + "sheet/x/out/calc/outcome",
+		bp + "sheet/x/out/evaluate/values.txt",
+		bp + "sheet/x/perturbation/looped/in/sheet/A1",
+		bp + "sheet/x/perturbation/looped/out/calc/outcome",
+	} {
+		fsys[p] = &fstest.MapFile{Data: []byte("x\n")}
+	}
+	a := archive.Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n"))
+	m, left, err := ReadDeclared(fsys, d, "sheet", "x", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range m.Sections {
+		names = append(names, s.Name)
+	}
+	want := []string{
+		"in/sheet/A1",
+		"via/copy/go/sheet/A1",
+		"out/calc/go/outcome",
+		"out/copy/go/outcome",
+		"out/evaluate/go/values.txt",
+		"out/parse/go/error.txt",
+		"variant/v/about",
+		"variant/v/in/sheet/A1",
+		"variant/v/out/evaluate/go/values.txt",
+		"perturbation/looped/go/in/sheet/A1",
+		"perturbation/looped/go/out/calc/go/outcome",
+		"perturbation/looped/go/out/evaluate/go/values.txt",
+	}
+	if !slices.Equal(names, want) {
+		t.Errorf("merged sections:\n%s\nwant:\n%s", strings.Join(names, "\n"), strings.Join(want, "\n"))
+	}
+	wantLeft := []string{
+		bp + "sheet/x/out/evaluate/values.txt",
+		bp + "sheet/x/perturbation/looped/in/sheet/A1",
+		tp + "sheet/x/notes.txt",
+		tp + "sheet/x/out/calc/outcome",
+		tp + "sheet/x/out/evaluate/.hypercase-tmp-values.txt-1",
+		tp + "sheet/x/variant/gone/out/evaluate/values.txt",
+		tp + "sheet/x/via/evaluate/sheet/A1",
+		tp + "sheet/x/via/parse/sheet/A1",
+	}
+	if !slices.Equal(left, wantLeft) {
+		t.Errorf("left out:\n%s\nwant:\n%s", strings.Join(left, "\n"), strings.Join(wantLeft, "\n"))
+	}
+	m, left, err = ReadDeclared(fsys, d, "nope", "x", a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Sections) != len(a.Sections) || !slices.Equal(left, []string{tp + "nope/x/out/evaluate/values.txt"}) {
+		t.Errorf("for a corpus no registry declares, ReadDeclared merges %d sections and leaves out %q; want the archive's %d and every file", len(m.Sections), left, len(a.Sections))
 	}
 }
 

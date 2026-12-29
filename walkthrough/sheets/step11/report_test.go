@@ -20,11 +20,10 @@ var step = reporttest.Step{
 	Dir:       "step11",
 	UpdateVar: sheetcorpus.Project.UpdateVar,
 	Read: []string{
-		":(glob)testdata/hypercase/*/step11.json",
-		":(glob)testdata/hypercase/*/step11~*.json",
+		":(glob)testdata/hypercase/*/step11/**",
+		":(glob)testdata/hypercase/*/step11~*/**",
 		":(glob)step11/**/*_test.go",
 		":(glob)step11/testdata/*/*.txtar",
-		":(glob)step11/**/testdata/checks/*",
 	},
 	Packages: "./step11/...",
 	Prepare:  stale,

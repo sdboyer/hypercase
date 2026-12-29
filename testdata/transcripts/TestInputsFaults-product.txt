@@ -109,7 +109,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         list: Lists the files of the script's input view, with their bytes.
@@ -133,7 +133,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave variant/doubled/via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave variant/doubled/via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         list: Lists the files of the script's input view, with their bytes.
@@ -153,7 +153,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave perturbation/louder/go/via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave perturbation/louder/via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
@@ -246,24 +246,24 @@ FAIL
 [exit 1]
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave variant/doubled/via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave variant/doubled/via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
-        The Inputs of import's product file quote/* gave perturbation/louder/go/via/import/go/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
+        The Inputs of import's product file quote/* gave perturbation/louder/via/import/quote/A1 the range decl.Range{Path: "import/out/quote/A1", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.
         Fix quote/*'s Inputs. An update writes nothing for this case.
     what ran, in order:
         parse ran on empty

@@ -100,7 +100,7 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
-	s, err := load(command, true, Rev{Name: name}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
+	s, err := loadHarnessed(t, command, true, Rev{Name: name}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestReportVariantGap(t *testing.T) {
 	at := func(name, x string) *snapshot {
 		t.Helper()
 		tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}
-		s, err := load(command, true, Rev{Name: name, Commit: name + "0000000000"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
+		s, err := loadHarnessed(t, command, true, Rev{Name: name, Commit: name + "0000000000"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +229,7 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
+		s, err := loadHarnessed(t, command, true, Rev{Name: name}, fstest.MapFS{}, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 		if err != nil {
 			t.Fatal(err)
 		}

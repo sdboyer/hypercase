@@ -148,15 +148,15 @@ func TestInputsFaults(t *testing.T) {
 		s.edit(twice, "echo's outputs, for the update to write", drop("out/echo/go/"))
 		faults := []struct{ name, archive, want string }{
 			{"range", "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-				"The Inputs of echo's output values.txt gave out/echo/go/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"failing", "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-				"The Inputs of echo's output values.txt failed on out/echo/go/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"panicking", "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-				"The Inputs of echo's output ?.txt panicked on out/echo/go/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
 			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
 				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."},
 			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-				"The project's Positions, on echo's error, gave out/echo/go/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
+				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
 		}
 		var want []string
 		for _, f := range faults {
@@ -193,7 +193,7 @@ func TestInputsFaults(t *testing.T) {
 		const prices = "testdata/export/prices.txtar"
 		s.edit(prices, "import's map of quote/A1 gives a range past its last line", insert("in/import/ranges/quote/A1", "1 5 import/out/quote/A1\n", "in/import/out/quote/"))
 		before := s.read(prices)
-		want := "The Inputs of import's product file quote/* gave via/import/go/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
+		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
 		s.fails(s.update("chain"), want)
 		s.same(prices, before)
 		s.fails(s.normal("chain"), want)
@@ -218,7 +218,7 @@ func TestKnownGapInputs(t *testing.T) {
 	before := s.read(loop)
 
 	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/go/inputs"))
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/go/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
@@ -226,13 +226,13 @@ func TestKnownGapInputs(t *testing.T) {
 		drop("out/echo/go/inputs")(a)
 		drop("out/echo/go/outcome")(a)
 	})
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/go/outcome or out/echo/go/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "flaws"))
 	edited := s.read(loop)
-	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/go/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
@@ -255,10 +255,10 @@ func TestInputsTwoPackages(t *testing.T) {
 		drop("out/shout/go/inputs")(a)
 	})
 	r := s.normal("pkg-a")
-	s.fails(r, "out/echo/go/inputs has no golden.")
+	s.fails(r, "out/echo/inputs has no golden.")
 	s.lacks(r, "out/shout/go/inputs")
 	r = s.run("b", "pkg-b", false)
-	s.fails(r, "out/shout/go/inputs has no golden.")
+	s.fails(r, "out/shout/inputs has no golden.")
 	s.lacks(r, "out/echo/go/inputs")
 	s.passes(s.update("pkg-a"))
 	s.hasSections(twice, map[string]string{"out/echo/go/inputs": "values.txt\n  in/do/out/values.txt\n"}, "out/shout/go/inputs")
@@ -310,7 +310,7 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
-	s.fails(s.run("b", "chain-b", true), "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
 	s.hasSections(prices, map[string]string{
 		"out/import/go/outcome":   "passed\n",
 		"out/evaluate/go/outcome": "stopped import\n",
@@ -561,15 +561,15 @@ func readViewRecords(t *testing.T, path string) []viewRecord {
 	return out
 }
 
-// TestInputsClash: a test's output under inputs/ is one no archive can
-// hold beside the case's inputs file, as one under outcome/ is beside its
-// outcome (TestOutcomeClash).
+// TestInputsClash: a test's output under inputs/ is one no harness
+// directory can keep beside the case's inputs file, as one under outcome/
+// is beside its outcome (TestOutcomeClash).
 func TestInputsClash(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a case whose output is inputs/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/go/inputs can't be held in an archive: the section is also the directory of out/echo/go/inputs/x.\n    Fix the code. An update writes nothing for this case.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

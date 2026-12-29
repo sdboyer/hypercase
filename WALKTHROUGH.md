@@ -313,15 +313,6 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/go/inputs --
-values.txt
-  in/sheet/A1
-  in/sheet/B1
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-A1 6
-B1 3
 ```
 
 `out/evaluate/outcome` is the case's outcome, the test's verdict on it,
@@ -691,15 +682,6 @@ A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/evaluate/go/error.txt --
-A1 -> B1 -> A1: cycle
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/A1:1-1
-  in/sheet/B1:1-1
--- out/evaluate/go/outcome --
-passed
-reads circular
 ```
 
 `testdata/sheet/negative.txtar` records a known gap, a case whose test
@@ -713,15 +695,6 @@ A1 is a negative number.
 -3
 -- gaps --
 evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/go/error.txt --
-A1: unexpected "-"
--- out/evaluate/go/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/evaluate/go/outcome --
-failed
 ```
 
 `hypercase.json` gains the flaw, and `evaluate`'s `error.txt`.
@@ -1052,29 +1025,6 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/calc/go/inputs --
-stdout.txt
-  all inputs
--- out/calc/go/outcome --
-passed
--- out/calc/go/stdout.txt --
-6,3
--- out/evaluate/go/inputs --
-values.txt
-  in/sheet/A1
-  in/sheet/B1
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-A1 6
-B1 3
--- out/format/go/formulas.txt --
-A1 =B1 * 2
--- out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
--- out/format/go/outcome --
-passed
 ```
 
 `testdata/sheet/stray.txtar`. Every test reads the raw cells, so each one
@@ -1094,30 +1044,6 @@ D1 holds a word, which is neither a number nor a formula.
 total
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-D1: not a number or a formula: "total"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/calc/go/outcome --
-passed
-reads malformed
--- out/evaluate/go/error.txt --
-D1: not a number or a formula: "total"
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/evaluate/go/outcome --
-passed
-reads malformed
--- out/format/go/error.txt --
-D1: not a number or a formula: "total"
--- out/format/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/format/go/outcome --
-passed
-reads malformed
 ```
 
 `testdata/sheet/negative.txtar`. A known gap marks one case, and `calc`
@@ -1133,26 +1059,6 @@ A1 is a negative number.
 -- gaps --
 evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/go/error.txt --
-A1: unexpected "-"
--- out/calc/go/failure --
-calc failed: A1: unexpected "-"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/go/outcome --
-failed
--- out/evaluate/go/error.txt --
-A1: unexpected "-"
--- out/evaluate/go/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/evaluate/go/outcome --
-failed
--- out/format/go/outcome --
-skipped no formulas
 ```
 
 The root package's registry, `step05/testdata/hypercase.json`, records the
@@ -1676,30 +1582,6 @@ D1 holds a word, which is neither a number nor a formula.
 total
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-D1: not a number or a formula: "total"
-  sheet/D1:1: total
--- out/calc/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/calc/go/outcome --
-passed
-reads malformed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-D1: not a number or a formula: "total"
-  sheet/D1:1: total
--- out/parse/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/parse/go/outcome --
-passed
-reads malformed
--- out/resolve/go/outcome --
-stopped parse
 ```
 
 `testdata/sheet/negative.txtar`:
@@ -1712,32 +1594,6 @@ A1 is a negative number.
 -- gaps --
 parse/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/go/error.txt --
-A1: unexpected "-"
-  sheet/A1:1: -3
--- out/calc/go/failure --
-calc failed: A1: unexpected "-"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/go/outcome --
-failed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-A1: unexpected "-"
-  sheet/A1:1: -3
--- out/parse/go/failure --
-can't parse the sheet: A1: unexpected "-"
--- out/parse/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/parse/go/outcome --
-failed
--- out/resolve/go/outcome --
-stopped parse
 ```
 
 ### Rules
@@ -2044,182 +1900,18 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/calc/go/inputs --
-stdout.txt
-  all inputs
--- out/calc/go/outcome --
-passed
--- out/calc/go/stdout.txt --
-6,3
--- out/evaluate/go/inputs --
-values.txt
-  in/sheet/A1
-  in/sheet/B1
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-A1 6
-B1 3
--- out/format/go/formulas.txt --
-A1 =B1 * 2
--- out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
--- out/format/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
-passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/calc/go/error.txt --
-A1 -> B1 -> A1: cycle
-  sheet/A1:1: =B1*2
-  sheet/B1:1: =A1
--- variant/cycle/out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
-  variant/cycle/in/sheet/B1:1-1
--- variant/cycle/out/calc/go/outcome --
-passed
-reads circular
--- variant/cycle/out/evaluate/go/outcome --
-stopped resolve
--- variant/cycle/out/format/go/formulas.txt --
-A1 =B1 * 2
-B1 =A1
--- variant/cycle/out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
-  variant/cycle/in/sheet/B1
--- variant/cycle/out/format/go/outcome --
-passed
--- variant/cycle/out/parse/go/inputs --
--- variant/cycle/out/parse/go/outcome --
-passed
--- variant/cycle/out/resolve/go/error.txt --
-A1 -> B1 -> A1: cycle
-  sheet/A1:1: =B1*2
-  sheet/B1:1: =A1
--- variant/cycle/out/resolve/go/inputs --
-error.txt
-  in/sheet/A1:1-1
-  variant/cycle/in/sheet/B1:1-1
--- variant/cycle/out/resolve/go/outcome --
-passed
-reads circular
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1
--- variant/missing/out/calc/go/error.txt --
-A1: B1 doesn't exist
-  sheet/A1:1: =B1*2
--- variant/missing/out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- variant/missing/out/calc/go/outcome --
-passed
-reads dangling
--- variant/missing/out/evaluate/go/outcome --
-stopped resolve
--- variant/missing/out/format/go/formulas.txt --
-A1 =B1 * 2
--- variant/missing/out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
--- variant/missing/out/format/go/outcome --
-passed
--- variant/missing/out/parse/go/inputs --
--- variant/missing/out/parse/go/outcome --
-passed
--- variant/missing/out/resolve/go/error.txt --
-A1: B1 doesn't exist
-  sheet/A1:1: =B1*2
--- variant/missing/out/resolve/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- variant/missing/out/resolve/go/outcome --
-passed
-reads dangling
--- perturbation/looped/go/in/sheet/A1 --
-=A1
--- perturbation/looped/go/out/calc/go/error.txt --
-A1 -> A1: cycle
-  sheet/A1:1: =A1
--- perturbation/looped/go/out/calc/go/inputs --
-error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/go/out/calc/go/outcome --
-passed
-reads circular
--- perturbation/looped/go/out/evaluate/go/outcome --
-stopped resolve
--- perturbation/looped/go/out/format/go/formulas.txt --
-A1 =A1
--- perturbation/looped/go/out/format/go/inputs --
-formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/go/out/format/go/outcome --
-passed
--- perturbation/looped/go/out/parse/go/inputs --
--- perturbation/looped/go/out/parse/go/outcome --
-passed
--- perturbation/looped/go/out/resolve/go/error.txt --
-A1 -> A1: cycle
-  sheet/A1:1: =A1
--- perturbation/looped/go/out/resolve/go/inputs --
-error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/go/out/resolve/go/outcome --
-passed
-reads circular
--- perturbation/renamed/go/in/sheet/A2 --
-=B2*2
--- perturbation/renamed/go/in/sheet/B2 --
-3
--- perturbation/renamed/go/delete --
-sheet/A1
-sheet/B1
--- perturbation/renamed/go/out/calc/go/inputs --
-stdout.txt
-  all inputs
--- perturbation/renamed/go/out/calc/go/outcome --
-passed
--- perturbation/renamed/go/out/calc/go/stdout.txt --
-,
-6,3
--- perturbation/renamed/go/out/evaluate/go/inputs --
-values.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/go/out/evaluate/go/outcome --
-passed
--- perturbation/renamed/go/out/evaluate/go/values.txt --
-A2 6
-B2 3
--- perturbation/renamed/go/out/format/go/formulas.txt --
-A2 =B2 * 2
--- perturbation/renamed/go/out/format/go/inputs --
-formulas.txt
-  perturbation/renamed/in/sheet/A2
--- perturbation/renamed/go/out/format/go/outcome --
-passed
--- perturbation/renamed/go/out/parse/go/inputs --
--- perturbation/renamed/go/out/parse/go/outcome --
-passed
--- perturbation/renamed/go/out/resolve/go/inputs --
--- perturbation/renamed/go/out/resolve/go/outcome --
-passed
 ```
 
 Where a perturbation declines a base, the update writes one section in place
@@ -2235,40 +1927,6 @@ A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
 =B1048576
 -- flaws --
 dangling
--- out/calc/go/error.txt --
-A1: B1048576 doesn't exist
-  sheet/A1:1: =B1048576
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/go/outcome --
-passed
-reads dangling
--- out/evaluate/go/outcome --
-stopped resolve
--- out/format/go/formulas.txt --
-A1 =B1048576
--- out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
--- out/format/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/error.txt --
-A1: B1048576 doesn't exist
-  sheet/A1:1: =B1048576
--- out/resolve/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/resolve/go/outcome --
-passed
-reads dangling
--- perturbation/looped/go/declined --
-the base states dangling, which looped neither gives nor keeps
--- perturbation/renamed/go/declined --
-A1: B1048576 is on the last row, so it can't move down
 ```
 
 `hypercase.json` gains each corpus type's perturbations, with `Gives`, `Keeps`,
@@ -2800,121 +2458,6 @@ A1 divides B1 by C1, which is zero.
 1
 -- in/sheet/C1 --
 0
--- out/calc/go/inputs --
-stderr.txt
-  all inputs
-stdout.txt
-  all inputs
--- out/calc/go/outcome --
-passed
--- out/calc/go/stderr.txt --
-A1: divides by zero
--- out/calc/go/stdout.txt --
-#DIV/0!,1,0
--- out/evaluate/go/inputs --
-values.txt
-  in/sheet/A1
-  in/sheet/B1
-  in/sheet/C1
--- out/evaluate/go/outcome --
-passed div-zero
--- out/evaluate/go/values.txt --
-A1 #DIV/0!
-B1 1
-C1 0
--- out/format/go/formulas.txt --
-A1 =B1 / C1
--- out/format/go/inputs --
-formulas.txt
-  in/sheet/A1
--- out/format/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
-passed
--- perturbation/looped/go/in/sheet/A1 --
-=A1
--- perturbation/looped/go/out/calc/go/error.txt --
-A1 -> A1: cycle
-  sheet/A1:1: =A1
--- perturbation/looped/go/out/calc/go/inputs --
-error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/go/out/calc/go/outcome --
-passed
-codes S201
-reads circular
--- perturbation/looped/go/out/evaluate/go/outcome --
-stopped resolve
--- perturbation/looped/go/out/format/go/formulas.txt --
-A1 =A1
--- perturbation/looped/go/out/format/go/inputs --
-formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/go/out/format/go/outcome --
-passed
--- perturbation/looped/go/out/parse/go/inputs --
--- perturbation/looped/go/out/parse/go/outcome --
-passed
--- perturbation/looped/go/out/resolve/go/error.txt --
-A1 -> A1: cycle
-  sheet/A1:1: =A1
--- perturbation/looped/go/out/resolve/go/inputs --
-error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/go/out/resolve/go/outcome --
-passed
-codes S201
-reads circular
--- perturbation/renamed/go/in/sheet/A2 --
-=B2/C2
--- perturbation/renamed/go/in/sheet/B2 --
-1
--- perturbation/renamed/go/in/sheet/C2 --
-0
--- perturbation/renamed/go/delete --
-sheet/A1
-sheet/B1
-sheet/C1
--- perturbation/renamed/go/out/calc/go/inputs --
-stderr.txt
-  all inputs
-stdout.txt
-  all inputs
--- perturbation/renamed/go/out/calc/go/outcome --
-passed
--- perturbation/renamed/go/out/calc/go/stderr.txt --
-A2: divides by zero
--- perturbation/renamed/go/out/calc/go/stdout.txt --
-,,
-#DIV/0!,1,0
--- perturbation/renamed/go/out/evaluate/go/inputs --
-values.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
-  perturbation/renamed/in/sheet/C2
--- perturbation/renamed/go/out/evaluate/go/outcome --
-passed div-zero
--- perturbation/renamed/go/out/evaluate/go/values.txt --
-A2 #DIV/0!
-B2 1
-C2 0
--- perturbation/renamed/go/out/format/go/formulas.txt --
-A2 =B2 / C2
--- perturbation/renamed/go/out/format/go/inputs --
-formulas.txt
-  perturbation/renamed/in/sheet/A2
--- perturbation/renamed/go/out/format/go/outcome --
-passed
--- perturbation/renamed/go/out/parse/go/inputs --
--- perturbation/renamed/go/out/parse/go/outcome --
-passed
--- perturbation/renamed/go/out/resolve/go/inputs --
--- perturbation/renamed/go/out/resolve/go/outcome --
-passed
 ```
 
 A sheet with no formulas has `format`'s outcome `skipped no formulas`, as
@@ -3058,7 +2601,7 @@ var codes = hypercase.Check{
 
 The check's findings, `testdata/checks/codes.txt`:
 
-<!-- source: walkthrough/sheets/step08/testdata/checks/codes.txt -->
+<!-- source: testdata/hypercase/go/walkthrough~sheets~step08/checks/codes.txt -->
 ```
 S101
 S201
@@ -3235,36 +2778,6 @@ A note kept beside the cells, in a file that is not a cell.
 remember the milk
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-notes: not a cell name
-  sheet/notes
--- out/calc/go/inputs --
-error.txt
-  in/sheet/notes
--- out/calc/go/outcome --
-passed
-codes S101
-reads malformed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-notes: not a cell name
-  sheet/notes
--- out/parse/go/inputs --
-error.txt
-  in/sheet/notes
--- out/parse/go/outcome --
-passed
-codes S101
-reads malformed
--- out/resolve/go/outcome --
-stopped parse
--- perturbation/looped/go/declined --
-the base states malformed, which looped neither gives nor keeps
--- perturbation/renamed/go/declined --
-the base states malformed, which renamed neither gives nor keeps
 ```
 
 and at `<b>`, each `error.txt` starts `notes: not the name of a cell`, under
@@ -3634,52 +3147,6 @@ the cases of `import` and of every test past it.
 Two prices and their total, exported as CSV.
 -- in/csv/prices.csv --
 4,6,=A1+B1
--- via/import/go/sheet/A1 --
-4
--- via/import/go/sheet/B1 --
-6
--- via/import/go/sheet/C1 --
-=A1+B1
--- out/calc/go/inputs --
-stdout.txt
-  all inputs
--- out/calc/go/outcome --
-passed
--- out/calc/go/stdout.txt --
-4,6,10
--- out/evaluate/go/inputs --
-values.txt
-  via/import/sheet/A1
-  via/import/sheet/B1
-  via/import/sheet/C1
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-A1 4
-B1 6
-C1 10
--- out/format/go/formulas.txt --
-C1 =A1 + B1
--- out/format/go/inputs --
-formulas.txt
-  via/import/sheet/C1
--- out/format/go/outcome --
-passed
--- out/import/go/inputs --
-via/import/sheet/A1
-  in/csv/prices.csv
-via/import/sheet/B1
-  in/csv/prices.csv
-via/import/sheet/C1
-  in/csv/prices.csv
--- out/import/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
-passed
 ```
 
 `testdata/csv/open-quote.txtar`. `import`'s test passes, since the CSV
@@ -3693,26 +3160,6 @@ A quoted field that never closes.
 4,"six,=A1+B1
 -- flaws --
 unterminated
--- out/calc/go/outcome --
-stopped import
--- out/evaluate/go/outcome --
-stopped import
--- out/format/go/outcome --
-stopped import
--- out/import/go/error.txt --
-import: line 1: quote never closes
-  csv/open-quote.csv:1: 4,"six,=A1+B1
--- out/import/go/inputs --
-error.txt
-  in/csv/open-quote.csv:1-1
--- out/import/go/outcome --
-passed
-codes C101
-reads unterminated
--- out/parse/go/outcome --
-stopped import
--- out/resolve/go/outcome --
-stopped import
 ```
 
 A jenny's error starts with the jenny's name, so `import`'s `error.txt` starts
@@ -3727,7 +3174,7 @@ So each of the importer's codes is the code of some CSV's error, and the
 `codes` check's findings, `testdata/checks/codes.txt`, list them beside the
 evaluator's:
 
-<!-- source: walkthrough/sheets/step10/testdata/checks/codes.txt -->
+<!-- source: testdata/hypercase/go/walkthrough~sheets~step10/checks/codes.txt -->
 ```
 C101
 C102
@@ -3749,55 +3196,6 @@ A1 and B1 refer to each other, exported as CSV.
 =B1,=A1
 -- flaws --
 circular
--- via/import/go/sheet/A1 --
-=B1
--- via/import/go/sheet/B1 --
-=A1
--- out/calc/go/error.txt --
-A1 -> B1 -> A1: cycle
-  sheet/A1:1: =B1
-  sheet/B1:1: =A1
--- out/calc/go/inputs --
-error.txt
-  via/import/sheet/A1:1-1
-  via/import/sheet/B1:1-1
--- out/calc/go/outcome --
-passed
-codes S201
-reads circular
--- out/evaluate/go/outcome --
-stopped resolve
--- out/format/go/formulas.txt --
-A1 =B1
-B1 =A1
--- out/format/go/inputs --
-formulas.txt
-  via/import/sheet/A1
-  via/import/sheet/B1
--- out/format/go/outcome --
-passed
--- out/import/go/inputs --
-via/import/sheet/A1
-  in/csv/loop.csv
-via/import/sheet/B1
-  in/csv/loop.csv
--- out/import/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/error.txt --
-A1 -> B1 -> A1: cycle
-  sheet/A1:1: =B1
-  sheet/B1:1: =A1
--- out/resolve/go/inputs --
-error.txt
-  via/import/sheet/A1:1-1
-  via/import/sheet/B1:1-1
--- out/resolve/go/outcome --
-passed
-codes S201
-reads circular
 ```
 
 `hypercase.json` gives every lift `"file"`, true for a file lift, and
@@ -4221,44 +3619,6 @@ A price and a formula the export wrapped onto a second line, in a quoted field.
 2"
 -- flaws --
 malformed
--- via/import/go/sheet/A1 --
-4
--- via/import/go/sheet/B1 --
-=A1*
-2
--- out/calc/go/error.txt --
-B1: more than one line
-  sheet/B1:2: 2
--- out/calc/go/inputs --
-error.txt
-  via/import/sheet/B1:2-2
--- out/calc/go/outcome --
-passed
-codes S101
-reads malformed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/import/go/inputs --
-via/import/sheet/A1
-  in/csv/wrapped.csv:1-1
-via/import/sheet/B1
-  in/csv/wrapped.csv:1-2
--- out/import/go/outcome --
-passed
--- out/parse/go/error.txt --
-B1: more than one line
-  sheet/B1:2: 2
--- out/parse/go/inputs --
-error.txt
-  via/import/sheet/B1:2-2
--- out/parse/go/outcome --
-passed
-codes S101
-reads malformed
--- out/resolve/go/outcome --
-stopped parse
 ```
 
 `parse`'s and `calc`'s `error.txt` point at line 2 of the product's
@@ -4644,7 +4004,7 @@ line for every input under the corpus root, its polarity and where the
 polarity came from, and one for each case that breaks a prediction, a
 **violation**. `step12/testdata/checks/circular.txt`:
 
-<!-- source: walkthrough/sheets/step12/testdata/checks/circular.txt -->
+<!-- source: testdata/hypercase/go/walkthrough~sheets~step12/checks/circular.txt -->
 ```
 polarity csv/loop: P, by the predicate through import, then parse
 polarity csv/open-quote: unclassified; converting stopped at import before the predicate

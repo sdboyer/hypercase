@@ -73,6 +73,75 @@ func declareRegs(t testing.TB, regs ...registry.Reg) *registry.Declared {
 	return d
 }
 
+// loadHarnessed loads tree as load does, once harnessed moves each file
+// an update writes out of the archives that have it.
+func loadHarnessed(t testing.TB, cmd string, compares bool, rev Rev, tree fstest.MapFS, loc located, d *registry.Declared) (*snapshot, error) {
+	t.Helper()
+	return load(cmd, compares, rev, harnessed(t, tree, d), loc, d)
+}
+
+// harnessed returns tree, a corpus root at the top of the repository, with
+// each update-written section of each archive of a corpus's directory
+// moved to the file an update writes of it, in the harness directory of
+// the package that d says writes it: the package that owns the test, for
+// a case's file, and the one that owns the perturbation, for a
+// perturbation's variant's in/, delete and declined. A section of a test
+// or perturbation no package owns goes to the harness directory of the
+// first registry of its language, where no update writes it.
+func harnessed(t testing.TB, tree fstest.MapFS, d *registry.Declared) fstest.MapFS {
+	t.Helper()
+	out := fstest.MapFS{}
+	for p, f := range tree {
+		rest, under := strings.CutPrefix(p, "testdata/")
+		corpus, file, inCorpus := strings.Cut(rest, "/")
+		name, isArchive := strings.CutSuffix(file, ".txtar")
+		if !under || !inCorpus || !isArchive || strings.Contains(name, "/") || !strings.HasSuffix(string(f.Data), "\n") {
+			out[p] = f
+			continue
+		}
+		a := archive.Parse(f.Data)
+		hand := &archive.Archive{Comment: a.Comment}
+		for _, sec := range a.Sections {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil || m.HandWritten() {
+				hand.Sections = append(hand.Sections, sec)
+				continue
+			}
+			g := writerOf(t, d, corpus, m)
+			out[registry.DirOf(g.Lang, g.Dir)+"/"+corpus+"/"+name+"/"+m.HarnessPath()] = &fstest.MapFile{Data: sec.Data}
+		}
+		out[p] = &fstest.MapFile{Data: hand.Format()}
+	}
+	return out
+}
+
+// writerOf returns the registry, of d, of the package whose update writes
+// the file of the member m of an archive of the corpus, as harnessed
+// says.
+func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Member) registry.Reg {
+	t.Helper()
+	in, l := m.Input(), m.Test().Lang()
+	if top := m.Top(); in.Kind() == archive.Perturbation && (top == archive.In || top == archive.Delete || top == archive.Declined) {
+		l = in.Lang()
+		if c := d.Corpus(corpus); c != nil {
+			for _, cp := range c.Perturbations {
+				if cp.ID == in {
+					return cp.Owner
+				}
+			}
+		}
+	} else if test := d.Test(m.Test()); test != nil && test.Owner != nil {
+		return *test.Owner
+	}
+	for _, g := range d.Regs {
+		if g.Lang == l {
+			return g
+		}
+	}
+	t.Fatalf("no %s registry for the harness directory of %s", l, m)
+	return registry.Reg{}
+}
+
 // endStateTests are tests of each kind a model holds: declared, as a suite
 // or a converter, with or without error.txt among its outputs, with paths
 // that have converters, paths that have none, or none recorded, and, for a
@@ -252,7 +321,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 		"-- out/calc/go/outcome --\nskipped no formulas\n" +
 		"-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n" +
 		"-- out/format/go/outcome --\nstopped parse\n"
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +371,7 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 	}
 	slices.Sort(want)
 	regs := declare(t, map[string]*registry.Registry{".": reg})
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +408,7 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 	}
 	x += "-- gaps --\n" + gaps + outs
 	regs := declare(t, map[string]*registry.Registry{".": reg})
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +473,7 @@ func TestViewCrossChecks(t *testing.T) {
 		// names, and twins pairs.
 		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1") + kase("", "format-iterative", "passed", "A1 1"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,12 +530,13 @@ func TestViewCrossChecks(t *testing.T) {
 
 // TestViewCrossCheckTestsInMatrix: each test of a group of a cross-check is
 // a test of the matrix, as the view's page finds each by the matrix: a
-// group pairs the tests that have cases, a case is in an archive of a
-// corpus a registry declares, and each test with a case in a corpus is the
-// corpus's, which the matrix has. Here the cross-check twins pairs
-// format-iterative, which no registry lists and whose cases only an archive
-// has, with format, and evaluate-iterative, which the registry lists over
-// no corpus, with evaluate.
+// group pairs the tests that have cases, a case is read only for a test
+// a package owns over a corpus a registry declares, and each test with a
+// case in a corpus is the corpus's, which the matrix has. Here the
+// cross-check twins pairs format-iterative with format, and
+// evaluate-iterative with evaluate. A file of a test that no registry
+// lists, stray-iterative, or that the registry lists over no corpus,
+// lone-iterative, is no case, so no group pairs its test.
 func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 	suite := func(name string, corpora ...string) registry.Suite {
 		ps := []registry.Path{}
@@ -478,7 +548,7 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 	reg := &registry.Registry{
 		Format: registry.Format,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Suites: []registry.Suite{suite("evaluate", "sheet"), suite("evaluate-iterative"), suite("format", "sheet")},
+		Suites: []registry.Suite{suite("evaluate", "sheet"), suite("evaluate-iterative", "sheet"), suite("format", "sheet"), suite("format-iterative", "sheet"), suite("lone-iterative")},
 		Checks: []registry.Check{
 			{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
 		},
@@ -488,9 +558,9 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 		return fmt.Sprintf("-- %s --\npassed\n", archive.InputID{}.Out(archive.NewTestID(test, lang.Go), archive.OutcomeFile))
 	}
 	files := fstest.MapFS{
-		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("evaluate") + kase("evaluate-iterative") + kase("format") + kase("format-iterative"))},
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("evaluate") + kase("evaluate-iterative") + kase("format") + kase("format-iterative") + kase("lone-iterative") + kase("stray-iterative"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -557,7 +627,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 			kase(rust, "evaluate", "A1 1") + kase(rust, "evaluate-iterative", "A1 2") +
 			kase(rust, "format", "A1 1") + kase(rust, "format-iterative", "A1 1"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +733,7 @@ func TestViewLangChecks(t *testing.T) {
 		"testdata/csv/p.txtar": {Data: []byte(fmt.Sprintf("A CSV.\n-- in/csv/data --\na\n-- %s --\npassed\n-- %s --\na\n-- %s --\npassed\n-- %s --\nb\n",
 			base.Out(importGo, archive.OutcomeFile), base.Via(importGo, "sheet/A1"), base.Out(importRust, archive.OutcomeFile), base.Via(importRust, "sheet/A1")))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -763,7 +833,7 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(lang.Go, "A1 1") + kase(rust, "A1 2") + variant(lang.Go, "=A1") + variant(rust, "=B1"))},
 		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(lang.Go, "A1 1") + kase(rust, "A1 1") + variant(lang.Go, "=A1") + variant(rust, "=A1"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -832,7 +902,7 @@ func TestViewLangChecksMarked(t *testing.T) {
 		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + kase(base, zig, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=A1"))},
 		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -891,7 +961,7 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	)
 	looped := archive.PerturbationID("looped", lang.Go)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte(fmt.Sprintf("A sheet.\n-- in/sheet/A1 --\n1\n-- %s --\n=A1\n", looped.In("sheet/A1")))}}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -941,7 +1011,7 @@ func TestViewVariantGap(t *testing.T) {
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\nperturbation/looped/go * looped declines a sheet of one formula. Waits on sheets#11.\nperturbation/renamed/go * renamed keeps A1. Waits on sheets#12.\nperturbation/spill/go * spill is no perturbation. Waits on sheets#13.\n" +
 		"-- perturbation/looped/go/declined --\nthe sheet has one formula\n"
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1003,7 +1073,10 @@ func TestViewVariantGapStates(t *testing.T) {
 		}
 	}
 	const rust = "rust"
-	regs := declareRegs(t, regAt(t, lang.Go, ".", reg()), regAt(t, rust, "sheets", reg()))
+	// calc, a Go suite, commits spare's case.
+	goReg := reg()
+	goReg.Suites = []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
+	regs := declareRegs(t, regAt(t, lang.Go, ".", goReg), regAt(t, rust, "sheets", reg()))
 	var gaps, sections strings.Builder
 	for _, n := range []string{"both", "dropped", "lone", "looped", "renamed", "spare", "upper"} {
 		fmt.Fprintf(&gaps, "perturbation/%s/go * %s waits on sheets#11.\n", n, n)
@@ -1022,7 +1095,7 @@ func TestViewVariantGapStates(t *testing.T) {
 		fmt.Fprintf(&sections, "-- %s --\n%s", s[0], s[1])
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- gaps --\n" + gaps.String() + sections.String()
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1102,7 +1175,7 @@ func TestViewTypesByLanguage(t *testing.T) {
 			registry.TypeName{Spelling: "Box<m::Parsed>", Path: "alloc::boxed::Box<m::Parsed>"})),
 	)
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1164,8 +1237,8 @@ func TestSnapshotNoProbe(t *testing.T) {
 // decides the files and inputs maps of a skipped case, and the model's,
 // Test.NoProbe, which decides whether the run fails it as a case, agree on
 // every test, over registries that declare it as an owned converter, one
-// another package uses too, a converter packages only use, a suite with a
-// probe and one with none, and over a test only a case names.
+// another package uses too, a converter packages only use, and a suite
+// with a probe and one with none.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
@@ -1187,15 +1260,15 @@ func TestNoProbeAgrees(t *testing.T) {
 		Converters: []registry.Converter{converter("ownedused", false), converter("usedtwice", false)},
 	}
 	regs := declare(t, map[string]*registry.Registry{"a": a, "b": b})
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n")}}
-	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
+	s, err := loadHarnessed(t, command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
 	want := map[string]bool{
 		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
-		"probed": false, "stray": false,
+		"probed": false,
 	}
 	if len(tests) != len(want) {
 		t.Fatalf("the tests are %v, want %v", slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare), slices.Sorted(maps.Keys(want)))
@@ -1235,7 +1308,7 @@ func TestViewClosedGap(t *testing.T) {
 		"-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n" +
 		"-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n" +
 		"-- out/lint/go/outcome --\nskipped nothing to check\n"
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
+	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1277,15 +1350,18 @@ func TestViewBaseLinks(t *testing.T) {
 			RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
+		harness := registry.DirOf(lang.Go, introot.TopDir())
 		files := map[string]string{
-			"go.mod":     "module example.com/m\n\ngo 1.27\n",
-			"m_test.go":  "package m\n",
-			rootRegistry: string(atRoot(reg).Marshal()),
-			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go " + gap + "\n" +
-				"-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
+			"go.mod":                              "module example.com/m\n\ngo 1.27\n",
+			"m_test.go":                           "package m\n",
+			rootRegistry:                          string(atRoot(reg).Marshal()),
+			"testdata/sheet/x.txtar":              "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go " + gap + "\n",
+			harness + "/sheet/x/out/calc/failure": "wrong\n",
+			harness + "/sheet/x/out/calc/inputs":  "",
+			harness + "/sheet/x/out/calc/outcome": "failed\n",
 		}
 		for _, c := range checks {
-			files["testdata/checks/"+c.Name+".txt"] = "x\n"
+			files[registry.FindingsOf(lang.Go, introot.TopDir())+"/"+c.Name+".txt"] = "x\n"
 		}
 		return files
 	}
@@ -1293,7 +1369,7 @@ func TestViewBaseLinks(t *testing.T) {
 	g.Write(rev([]registry.IssueLink{{Pattern: `base#(\d+)`, URL: "https://example.com/base/$1"}, {Pattern: "(", URL: "https://example.com/bad"}}, "calc should pass, base#4",
 		registry.Check{Name: "codes", Description: "Lists the codes, as base#3 asks."}))
 	g.Commit("the base")
-	g.Remove("testdata/checks")
+	g.Remove(registry.FindingsOf(lang.Go, introot.TopDir()))
 	g.Write(rev([]registry.IssueLink{{Pattern: `head#(\d+)`, URL: "https://example.com/head/$1"}}, "calc should pass, head#5"))
 	m, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Base: "HEAD"})
 	if err != nil {

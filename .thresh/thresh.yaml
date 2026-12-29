@@ -17,7 +17,7 @@ seams:
 
   archive:
     kind: shared-kernel
-    purpose: "The archive package, in both languages: the grammar of an archive's names (its top-level names, out/<test>/<lang>/, via/<converter>/<lang>/, perturbation/<name>/<lang>/ and a variant's sections) and of its sections' lines, and how each language reads and writes archives. Both languages read and write the same archives, the grammar's names are declared across the package's files, and doc comments in both languages spell these paths out."
+    purpose: "The archive package, in both languages: the grammar of what people write in an archive, its sections' names and lines, its refusal of a section an update writes, the names it gives the files an update writes, and where a harness directory keeps each of them. Both languages read the same archives and name the same files, the grammar's names are declared across the package's files, and doc comments in both languages spell these names out."
     paths:
       - "archive/*.go"
       - "rust/crates/hypercase/src/archive/*.rs"
@@ -25,6 +25,18 @@ seams:
       - "the other language's archive package, which must accept, refuse and write the same names and lines"
       - "every doc comment that spells a member's path, in both languages, which a search for out/<, via/< and perturbation/< finds"
       - "TUTORIAL.md and its examples under walkthrough/sheets/tutorial/, which show archives"
+
+  subtree:
+    kind: shared-kernel
+    purpose: "Where updates write, in both languages: each package's harness directory, testdata/hypercase/<lang>/<harness>/ at the top of its repository, what it has (its registry, its corpus checks' findings and its cases' files), and how a reader merges a case's files with the archive people write. Each language writes its own harness directories and reads the other's, and the tutorial, AGENTS.md's merge rule, .gitattributes and CI's report job each depend on where those files are."
+    paths:
+      - "internal/subtree/*.go"
+    consult:
+      - "the other language's subtree module, which must lay out, read and merge the same files"
+      - "TUTORIAL.md's step 3 and its example under walkthrough/sheets/tutorial/step03/, which show a harness directory"
+      - "AGENTS.md's rule 8, which says what an update writes and how a merge conflict in it is resolved"
+      - ".gitattributes, whose testdata/hypercase/** line keeps those files' bytes as written and folds them in diffs"
+      - "the report job of .github/workflows/ci.yml, which finds each walkthrough corpus root by its registry.json in a harness directory"
 
   view-model:
     kind: shared-kernel
@@ -47,7 +59,7 @@ seams:
       - "rust/crates/hypercase-selftest/tests/corpus/*.rs"
     consult:
       - "the other language's registration of the suite, which must describe it, its outputs and its corpus type alike"
-      - "the archives of testdata/names/ and testdata/listings/, whose committed files each language's update writes"
+      - "the archives of testdata/names/ and testdata/listings/, which people write, and the files each language's update writes for their cases, under names/ and listings/ in testdata/hypercase/go/~/ and testdata/hypercase/rust/rust~crates~hypercase-selftest/"
 
   langs-comparison:
     kind: shared-kernel
