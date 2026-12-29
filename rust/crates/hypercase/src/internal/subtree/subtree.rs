@@ -308,12 +308,19 @@ pub fn write(
     set: &BTreeMap<String, Vec<u8>>,
     remove: &[String],
 ) -> Result<(), jenny::Error> {
+    // Each directory a write made, or found there: an archive's directory
+    // has many files in each, and making one costs a system call.
+    let mut made = BTreeSet::new();
     for (p, data) in set {
         let name = jenny::fs::join(&[dir, p]);
         if osfs::read_file(&name).is_ok_and(|old| old == *data) {
             continue;
         }
-        osfs::mkdir_all(&jenny::fs::dir(&name), FileMode(0o755))?;
+        let d = jenny::fs::dir(&name);
+        if !made.contains(&d) {
+            osfs::mkdir_all(&d, FileMode(0o755))?;
+            made.insert(d);
+        }
         tempwrite::unsynced(&name, data)?;
     }
     let mut emptied = BTreeSet::new();

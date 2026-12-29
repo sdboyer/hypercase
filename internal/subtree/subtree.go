@@ -247,13 +247,19 @@ func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive
 // over it, unsynced, as tempwrite.Unsynced writes one. It then removes each
 // directory it emptied, up to dir itself, and none above.
 func Write(dir string, set map[string][]byte, remove []string) error {
+	// made has each directory a write made, or found there: an archive's
+	// directory has many files in each, and making one costs a system call.
+	made := map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(set)) {
 		name := filepath.Join(dir, filepath.FromSlash(p))
 		if old, err := os.ReadFile(name); err == nil && bytes.Equal(old, set[p]) {
 			continue
 		}
-		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
-			return err
+		if d := filepath.Dir(name); !made[d] {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				return err
+			}
+			made[d] = true
 		}
 		if err := tempwrite.Unsynced(name, set[p]); err != nil {
 			return err
