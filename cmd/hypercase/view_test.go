@@ -279,19 +279,19 @@ func TestViewBase(t *testing.T) {
 	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
-	const compares = ", and doesn't compare its case's product."
+	const compares = ", and doesn't compare its case's product. "
 	said := func(m *view.Model) bool {
-		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
+		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.Contains(p.Msg, compares) })
 	}
 	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
-		t.Errorf("without --base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
+		t.Errorf("without --base, the model has changes %+v, or a problem says %q: %q", m.Changes, compares, m.Problems)
 	}
 	m := model(t, g, "step11", "--base", "HEAD")
 	if m.Changes == nil {
 		t.Fatal("with --base, the model holds no changes")
 	}
 	if !said(m) {
-		t.Errorf("with --base, no problem ends %q: %q", compares, m.Problems)
+		t.Errorf("with --base, no problem says %q: %q", compares, m.Problems)
 	}
 	if want := (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)

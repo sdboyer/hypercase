@@ -505,7 +505,8 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		default:
 			ch.Rank, ch.Before, ch.After = BytesChanged, ca.line, cb.line
 		}
-		ch.Files = fileChanges([2]*snapshot{a, b}, k)
+		leftOut := a.leftOut[k] || b.leftOut[k]
+		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
 		onceDiffs(ch.Files)
 		var ia, ib *inputsFile
 		if ca != nil {
@@ -514,7 +515,14 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		if cb != nil {
 			ib = cb.inputs
 		}
-		ch.Inputs = inputsChange(ia, ib)
+		// An inputs file maps a product's files under productPrefix,
+		// which a revision that leaves the product out reads as no
+		// file of the case.
+		var product string
+		if leftOut {
+			product = productPrefix(k.test)
+		}
+		ch.Inputs = inputsChange(ia, ib, product)
 		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
 			if ch.Inputs == "" {
 				continue
@@ -539,8 +547,9 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 
 // inputsChange returns how a case's inputs file changed from a to b, as
 // a file's How says, or "" where it didn't: where both are absent, or
-// both present with the same bytes.
-func inputsChange(a, b *inputsFile) string {
+// both present with the same bytes, less the maps of the files under
+// product, where product isn't "".
+func inputsChange(a, b *inputsFile, product string) string {
 	switch {
 	case a == nil && b == nil:
 		return ""
@@ -548,7 +557,7 @@ func inputsChange(a, b *inputsFile) string {
 		return "added"
 	case b == nil:
 		return "removed"
-	case bytes.Equal(a.data, b.data):
+	case bytes.Equal(a.less(product), b.less(product)):
 		return ""
 	}
 	return "changed"
@@ -557,15 +566,18 @@ func inputsChange(a, b *inputsFile) string {
 // fileChanges returns a case's files, other than its outcome and its inputs
 // file, that differ between two revisions, or whose reverse maps alone
 // do, by path, then its product's, by path, each with its diff and its
-// input lines. snaps are the revisions, either of which may lack the
-// case.
-func fileChanges(snaps [2]*snapshot, k caseKey) []FileChange {
+// input lines, when products says to compare them. snaps are the
+// revisions, either of which may lack the case.
+func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	cases := [2]*caseAt{snaps[0].cases[k], snaps[1].cases[k]}
 	var files, product [2]map[string][]byte
 	for i, c := range cases {
 		if c != nil {
 			files[i], product[i] = c.files, c.product
 		}
+	}
+	if !products {
+		product = [2]map[string][]byte{}
 	}
 	return append(changedFiles(snaps, cases, k, files, false), changedFiles(snaps, cases, k, product, true)...)
 }
