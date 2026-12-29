@@ -2037,7 +2037,7 @@ fn test_chain_held_back() {
         for test in ["evaluate", "parse", "resolve"] {
             s.fails(
                 &u,
-                &[&format!("The case of the converter import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.")],
+                &[&format!("The case of the converter import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")],
             );
         }
         s.unchanged(&before);
@@ -2176,7 +2176,7 @@ fn test_chain_product_problems() {
 
 /// How an update fails names' list, which it holds back when it writes
 /// nothing for import's case. Go: listHeldBack.
-const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.";
+const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.";
 
 /// A file converter's jenny faults where its own check fails, as on two
 /// files at one path, or at paths that differ only by case, and where the

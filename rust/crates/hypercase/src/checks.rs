@@ -221,9 +221,9 @@ impl Registrations {
     }
 
     /// Refuses a second corpus check, hypothesis or cross-check of one name
-    /// in the package, whose findings share testdata/checks/: `kind` says
-    /// which the new one is, as [`RegisteredCheck::kind`] does. Go:
-    /// checkCheckName.
+    /// in the package, whose findings share checks/ in the package's harness
+    /// directory: `kind` says which the new one is, as
+    /// [`RegisteredCheck::kind`] does. Go: checkCheckName.
     pub(crate) fn check_check_name(&self, name: &Name, kind: &str) {
         for o in &self.checks {
             if o.name != *name {
@@ -244,12 +244,12 @@ impl Registrations {
                 ));
             } else if was != "cross-check" && kind != "cross-check" {
                 refuse(&format!(
-                    "a corpus check and a hypothesis are named {name}. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
+                    "a corpus check and a hypothesis are named {name}. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
                 ));
             } else {
                 let other = if was == "cross-check" { kind } else { was };
                 refuse(&format!(
-                    "a {other} and a cross-check are named {name}. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
+                    "a {other} and a cross-check are named {name}. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
                 ));
             }
         }

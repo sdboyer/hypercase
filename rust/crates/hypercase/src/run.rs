@@ -2650,7 +2650,7 @@ impl Runner {
                     ns.add(
                         NoteKind::Fault,
                         format!(
-                            "The case of the converter {}, on {}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for {}, so this case runs nothing.",
+                            "The case of the converter {}, on {}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of {}, so this case runs nothing.",
                             by.converter.name, test.name, by.converter.name
                         ),
                         Closing::new(
