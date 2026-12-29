@@ -390,7 +390,7 @@ fn test_broken_claims() {
         unwritten: "l2".to_owned(),
         ..Claims::default()
     });
-    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter l2, on echo's path.";
+    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter l2, on echo's path.";
     assert_eq!(got, want, "a broken fate's sentence");
     for cl in [
         Claims {
