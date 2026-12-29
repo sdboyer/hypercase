@@ -610,8 +610,11 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 // builds, rather than show it otherwise: one with a case of a Rust test on
 // Go's looped's variant, whose sections and gap line the archive's grammar
 // refuses (archive's TestVariantProblems and TestBaseGapsWithPerturbations),
-// and one whose test's path names a converter that is no test of the model,
-// which a registry's check refuses (registry's TestParse).
+// one whose test's path names a converter that is no test of the model,
+// which a registry's check refuses (registry's TestParse), and one whose
+// tests of one name consume two types, as Go's count over the raw input view
+// of grid and Rust's over those of grid and sheet, which the registries'
+// check refuses (registry's TestDeclareDisagreements).
 func TestNewMatrixRefuses(t *testing.T) {
 	for _, tt := range []struct {
 		what string
@@ -626,6 +629,13 @@ func TestNewMatrixRefuses(t *testing.T) {
 		{"a path through no test", func(m *Model) {
 			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Converters = []string{"reparse/go"}
 		}, "view: format/go's path from sheet names reparse/go, which is no test of the model"},
+		{"tests of one name of two types", func(m *Model) {
+			rawViews(m, "rust")
+			m.Types = append(m.Types, Type{ID: registry.RawInput})
+			c := &m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == archive.NewTestID("count", "rust") })]
+			c.Consumes, c.Corpora = registry.RawInput, []string{"grid", "sheet"}
+			c.Paths = append(c.Paths, Path{Corpus: "sheet", Converters: []string{}})
+		}, "view: count/go consumes raw:grid and count/rust raw, though a test of one name consumes one type"},
 	} {
 		func() {
 			defer func() {

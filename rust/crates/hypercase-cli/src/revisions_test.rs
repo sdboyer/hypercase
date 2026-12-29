@@ -690,7 +690,7 @@ fn test_registries_disagree_raw_views() {
     let mut disagreeing = module(&arch);
     disagreeing.insert(path_of(LANG.rust, &dir_at(".")), reg_in(".", &other));
     let disagree = format!(
-        " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 {} at the repository's top.\n",
+        " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 {} at the repository's top.\n",
         TEST_COMMAND.rust
     );
 

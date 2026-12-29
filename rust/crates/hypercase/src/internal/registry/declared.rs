@@ -552,7 +552,8 @@ pub fn read_declared(
 ///     or a converter in each, is declared alike in every language: its
 ///     description and its output declarations;
 ///   - that a suite of one name in more than one language, over raw input
-///     views in each, runs over the same corpora in every language;
+///     views in each, runs over the same corpora in every language: those
+///     are its input, as a typed suite's type is;
 ///   - that a perturbation of one name over one corpus directory in more
 ///     than one language is declared alike in every language: its
 ///     description and the flaws it gives and keeps;
@@ -1548,14 +1549,21 @@ impl Declared {
 
     /// Refuses each suite of one name in more than one language, over raw input
     /// views in every one, that runs over different corpora in different
-    /// languages: a test of one name is one test, which each language runs. A
-    /// name relates no raw input views, as [`Declared::relate_types`] says, so
-    /// nothing else refuses them. A name some of whose tests aren't suites over
-    /// raw input views isn't compared here: [`Declared::test_kinds`] refuses a
-    /// suite beside a converter, and [`Declared::relate_types`] a raw input
-    /// view beside a type. A disagreement lists the languages in the order of
-    /// the registries of the suites' owners, each with its corpora, sorted. Go:
-    /// rawCorpora.
+    /// languages. A test of one name is one test, which each language runs, so
+    /// it has one input. A typed suite's input is its type, and the corpora it
+    /// runs over may differ by language only through the converters by which
+    /// each language reaches its type from them. A suite over raw input views
+    /// has no converters, and its input is the corpora it reads, so the same
+    /// corpora in every language are, for it, what the same type in every
+    /// language is for a typed suite. The type graph's node of the raw input
+    /// views of more than one corpus, [`RAW_INPUT`], is one for any of them, so
+    /// it tells no two such inputs apart, and a name relates no raw input
+    /// views, as [`Declared::relate_types`] says: nothing else refuses them. A
+    /// name some of whose tests aren't suites over raw input views isn't
+    /// compared here: [`Declared::test_kinds`] refuses a suite beside a
+    /// converter, and [`Declared::relate_types`] a raw input view beside a
+    /// type. A disagreement lists the languages in the order of the registries
+    /// of the suites' owners, each with its corpora, sorted. Go: rawCorpora.
     fn raw_corpora(&self) -> Vec<Disagreement> {
         let mut es = Vec::new();
         for (name, ts) in self.by_name() {
@@ -1583,7 +1591,7 @@ impl Declared {
                 .collect();
             es.push(Disagreement {
                 fact: format!(
-                    "the suite {name} runs over the raw input views of different corpora in different languages:\n{}\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.",
+                    "the suite {name} runs over the raw input views of different corpora in different languages:\n{}\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.",
                     lines.join("\n")
                 ),
                 fix: format!(

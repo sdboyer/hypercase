@@ -1229,6 +1229,32 @@ fn test_new_matrix_refuses_path_through_no_test() {
     new_matrix(&m);
 }
 
+/// Go: TestNewMatrixRefuses, of a model whose tests of one name consume two
+/// types, as Go's count over the raw input view of grid and Rust's over those
+/// of grid and sheet, which the registries' check refuses (registry's
+/// test_declare_disagreements).
+#[test]
+#[should_panic(
+    expected = "view: count/go consumes raw:grid and count/rust raw, though a test of one name consumes one type"
+)]
+fn test_new_matrix_refuses_two_types() {
+    let mut m = sheets();
+    raw_views(&mut m, &["rust"]);
+    m.types.push(type_node(RAW_INPUT, "", false));
+    let c = m
+        .tests
+        .iter_mut()
+        .find(|c| c.id == TestId::new("count", "rust"))
+        .expect("count/rust");
+    c.consumes = RAW_INPUT.to_owned();
+    c.corpora = strs(&["grid", "sheet"]);
+    c.paths
+        .as_mut()
+        .expect("its paths")
+        .push(path("sheet", &[]));
+    new_matrix(&m);
+}
+
 /// sheets, with a second corpus of Sheet, sheet2, whose path to format
 /// goes through reparse, a converter from Sheet to Parsed over sheet2.
 fn two_paths() -> Model {

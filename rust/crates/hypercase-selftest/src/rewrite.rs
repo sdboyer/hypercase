@@ -562,7 +562,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1885,
+        1886,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1691,7 +1691,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 392,
+        fires: 394,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1775,7 +1775,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_ENTRY.go,
         to: LANG_ENTRY.rust,
         why: LANG_WHY,
-        fires: 38,
+        fires: 39,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2363,7 +2363,7 @@ pub const RULES: &[Rule] = &[
         from: "  # apart-go\n",
         to: "  # apart-rust\n",
         why: APART_WHY,
-        fires: 4,
+        fires: 5,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
@@ -2379,6 +2379,13 @@ pub const RULES: &[Rule] = &[
         why: APART_WHY,
         fires: 1,
     },
+    Rule {
+        scope: "testdata/transcripts/TestLangsApart.txt",
+        from: "$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone",
+        to: "$ edit testdata/hypercase/go/go.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
+        why: APART_WHY,
+        fires: 1,
+    },
     // The rules above leave both lines of the disagreement named for
     // Rust's harness, the first of them Go's, whose lines are in the order
     // of the registries' packages, go's before rust's.
@@ -2386,6 +2393,13 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLangsApart.txt",
         from: "          ./rust in rust: the raw input view, raw, which a suite's Corpus names\n          ./rust in rust: script::Script (script::Script): \"Scripts.\"\n",
         to: "          ./go in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Scripts.\"\n          ./rust in rust: the raw input view, raw, which a suite's Corpus names\n",
+        why: APART_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsApart.txt",
+        from: "          ./rust in rust: testdata/script/\n          ./rust in rust: testdata/more/ and testdata/script/\n",
+        to: "          ./go in go: testdata/more/ and testdata/script/\n          ./rust in rust: testdata/script/\n",
         why: APART_WHY,
         fires: 1,
     },
@@ -2401,7 +2415,7 @@ pub const RULES: &[Rule] = &[
         from: "run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace in go and ",
         to: "run FIXTURE_UPDATE_GOLDEN=1 go test ./... in go and ",
         why: OTHER_UPDATE_WHY,
-        fires: 1,
+        fires: 2,
     },
     Rule {
         scope: "testdata/fixtures/langs",

@@ -185,7 +185,9 @@
 // directory with two commands, two entries of one flaw, property, corpus
 // type or converter that differ, a test more than one package claims, a
 // perturbation no package owns or more than one does, a test that is a
-// suite in one language and a converter in another, a type one language
+// suite in one language and a converter in another, a test declared
+// otherwise in different languages, a suite that runs over the raw input
+// views of different corpora in different languages, a type one language
 // spells two ways, or names the project gives that relate two types of
 // one language, as a corpus directory and a test's name can. report says
 // each disagreement, then how to end it. At <a>, which can't be changed,

@@ -35,3 +35,16 @@ $ go test ./go  # apart-go
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
+$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone
+$ go test ./go  # apart-go
+    the registries of the corpus root .. disagree: the suite echo runs over the raw input views of different corpora in different languages:
+          ./go in go: testdata/script/
+          ./rust in rust: testdata/more/ and testdata/script/
+        A test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.
+        Make the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... in go and FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace in rust.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

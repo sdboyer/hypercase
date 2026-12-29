@@ -444,7 +444,8 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //     or a converter in each, is declared alike in every language: its
 //     description and its output declarations;
 //   - that a suite of one name in more than one language, over raw input
-//     views in each, runs over the same corpora in every language;
+//     views in each, runs over the same corpora in every language: those
+//     are its input, as a typed suite's type is;
 //   - that a perturbation of one name over one corpus directory in more
 //     than one language is declared alike in every language: its
 //     description and the flaws it gives and keeps;
@@ -1174,12 +1175,20 @@ func (d *Declared) testDeclarations() Disagreements {
 
 // rawCorpora refuses each suite of one name in more than one language, over raw
 // input views in every one, that runs over different corpora in different
-// languages: a test of one name is one test, which each language runs. A name
-// relates no raw input views, as relateTypes says, so nothing else refuses
-// them. A name some of whose tests aren't suites over raw input views isn't
-// compared here: testKinds refuses a suite beside a converter, and relateTypes
-// a raw input view beside a type. A disagreement lists the languages in the
-// order of the registries of the suites' owners, each with its corpora, sorted.
+// languages. A test of one name is one test, which each language runs, so it
+// has one input. A typed suite's input is its type, and the corpora it runs
+// over may differ by language only through the converters by which each
+// language reaches its type from them. A suite over raw input views has no
+// converters, and its input is the corpora it reads, so the same corpora in
+// every language are, for it, what the same type in every language is for a
+// typed suite. The type graph's node of the raw input views of more than one
+// corpus, RawInput, is one for any of them, so it tells no two such inputs
+// apart, and a name relates no raw input views, as relateTypes says: nothing
+// else refuses them. A name some of whose tests aren't suites over raw input
+// views isn't compared here: testKinds refuses a suite beside a converter, and
+// relateTypes a raw input view beside a type. A disagreement lists the
+// languages in the order of the registries of the suites' owners, each with
+// its corpora, sorted.
 func (d *Declared) rawCorpora() Disagreements {
 	byName := d.byName()
 	var es Disagreements
@@ -1203,7 +1212,7 @@ func (d *Declared) rawCorpora() Disagreements {
 			regs = append(regs, t.Regs()...)
 		}
 		es = append(es, &Disagreement{
-			Fact: fmt.Sprintf("the suite %s runs over the raw input views of different corpora in different languages:\n%s\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.", name, strings.Join(lines, "\n")),
+			Fact: fmt.Sprintf("the suite %s runs over the raw input views of different corpora in different languages:\n%s\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.", name, strings.Join(lines, "\n")),
 			Fix:  "Make the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 		})
 	}

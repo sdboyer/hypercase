@@ -862,7 +862,7 @@ const DECLARED_ALIKE: &str = "A test of one name is one test, which each languag
 /// The end of the disagreement of a suite that Rust's ./r runs over the raw
 /// input views of other corpora than Go's ./z does. Go: rawAlike, in
 /// TestDeclareDisagreements.
-const RAW_ALIKE: &str = "A test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and M_UPDATE_GOLDEN=1 go test ./... at the repository's top.";
+const RAW_ALIKE: &str = "A test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top and M_UPDATE_GOLDEN=1 go test ./... at the repository's top.";
 
 /// TestUnchecked: a language whose registries over the corpus root record
 /// no root-package check is unchecked, whatever other languages' record,
@@ -1275,6 +1275,22 @@ fn test_declare_disagreements() {
             },
             want: vec![format!(
                 "the suite tally runs over the raw input views of different corpora in different languages:\n  ./r in rust: testdata/heap/\n  ./z in go: testdata/loose/\n{RAW_ALIKE}",
+            )],
+        },
+        // Go's tally runs over the raw input views of loose and more, and
+        // Rust's over those of heap and loose. The type graph keys both by one
+        // node, RAW_INPUT, but the corpora a suite over raw input views reads
+        // are its input, so these are two inputs.
+        DisagreementCase {
+            name: "a suite over the raw input views of as many other corpora in another language",
+            edit: |tr| {
+                tr.z.suites[0].corpora = strs(&["loose", "more"]);
+                tr.z.suites[0].paths.extend(from("more"));
+                let s = raw_suite(tr, "tally", &["heap", "loose"]);
+                tr.r.suites.push(s);
+            },
+            want: vec![format!(
+                "the suite tally runs over the raw input views of different corpora in different languages:\n  ./r in rust: testdata/heap/ and testdata/loose/\n  ./z in go: testdata/loose/ and testdata/more/\n{RAW_ALIKE}",
             )],
         },
         DisagreementCase {

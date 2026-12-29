@@ -860,33 +860,34 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));
-    // Each language's test of either matrix, and its test of the matrix: a
-    // language's test the head has, the head's test it is a language of. One
-    // only the base has, the head's test of its name in the group the base has
-    // it in, where the head has one; else the head's test of its name, where
-    // the head has one in one group alone, as where the test's type changed;
-    // and otherwise the base's.
+    // Each language's test of either matrix, and its test of the matrix: the
+    // head's test of its name, where the head has one, though in another group,
+    // as where the test's type changed, and otherwise the base's. A matrix has
+    // the tests of a name in one group, as new_matrix groups them.
     let mut of: BTreeMap<String, MatrixTestAt> = BTreeMap::new();
-    let mut heads: BTreeMap<&str, Vec<MatrixTestAt>> = BTreeMap::new();
+    let mut named: BTreeMap<&str, MatrixTestAt> = BTreeMap::new();
     for g in &hm.test_groups {
         for mt in &g.tests {
-            let at = (g.r#type.clone(), mt.name.clone());
-            heads.entry(&mt.name).or_default().push(at.clone());
-            for l in &mt.langs {
-                of.insert(l.test.clone(), at.clone());
+            // new_matrix groups them so.
+            if let Some((typ, _)) = named.get(mt.name.as_str()) {
+                panic!(
+                    "view: the head's matrix has {} in the groups of {typ} and {}, though a matrix has the tests of a name in one group",
+                    mt.name, g.r#type
+                );
             }
+            named.insert(&mt.name, (g.r#type.clone(), mt.name.clone()));
         }
     }
-    for g in &bm.test_groups {
-        for mt in &g.tests {
-            let mut at = (g.r#type.clone(), mt.name.clone());
-            if let Some([h]) = heads.get(mt.name.as_str()).map(Vec::as_slice)
-                && *h != at
-            {
-                at = h.clone();
-            }
-            for l in &mt.langs {
-                of.entry(l.test.clone()).or_insert_with(|| at.clone());
+    for mx in [&bm, &hm] {
+        for g in &mx.test_groups {
+            for mt in &g.tests {
+                let at = named
+                    .get(mt.name.as_str())
+                    .cloned()
+                    .unwrap_or_else(|| (g.r#type.clone(), mt.name.clone()));
+                for l in &mt.langs {
+                    of.insert(l.test.clone(), at.clone());
+                }
             }
         }
     }

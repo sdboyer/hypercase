@@ -376,7 +376,7 @@ func TestRegistriesDisagreeRawViews(t *testing.T) {
 	disagreeing := module(arch)
 	disagreeing["tests/corpus.rs"] = "// A rust package.\n"
 	disagreeing[registry.PathOf("rust", dirAt("."))] = string(other.Marshal())
-	const disagree = " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so a suite over raw input views runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top.\n"
+	const disagree = " disagree: the suite calc runs over the raw input views of different corpora in different languages:\n  . in go: testdata/sheet/\n  . in rust: testdata/grid/\nA test of one name is one test, which each language runs, so it has one input. The input of a suite over raw input views is the corpora it reads, as a typed suite's is its type, so it runs over the same corpora in every language.\nMake the suites run over the same corpora in every language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run M_UPDATE_GOLDEN=1 go test ./... at the repository's top.\n"
 
 	g := gittest.New(t)
 	c := revisions(t, g, module(arch), disagreeing)
