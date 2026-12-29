@@ -241,15 +241,20 @@ func TestUnreadBase(t *testing.T) {
 	for _, base := range []struct {
 		name, registry string
 		format         int
+		path           string
 	}{
-		{"older", older, registry.Format - 1},
-		{"newer", fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1), registry.Format + 1},
+		{"older", older, registry.Format - 1, regPath(".")},
+		{"newer", fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1), registry.Format + 1, regPath(".")},
+		// A base of the layout before harness directories, whose registry
+		// is a file in its language's directory.
+		{"older layout", older, registry.Format - 1, "testdata/hypercase/go/..json"},
 	} {
 		t.Run(base.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
 			files := module(broken)
-			files[regPath(".")] = base.registry
+			delete(files, regPath("."))
+			files[base.path] = base.registry
 			// A check with no findings file, of which the report says what it
 			// says at a revision it compares with none.
 			head := module(arch)
@@ -258,7 +263,7 @@ func TestUnreadBase(t *testing.T) {
 			head[regPath(".")] = regIn(".", reg)
 			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
-				return fmt.Sprintf("testdata/hypercase/go/~/registry.json at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", c[0], base.format, registry.Format, cmd, c[0], head)
+				return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", base.path, c[0], base.format, registry.Format, cmd, c[0], head)
 			}
 			missing := "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here."
 			if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report", c[1])+"\nproblems\n  at "+c[1]+"\n    testdata/hypercase/go/~/checks/missing.txt: "+missing+"\n"; got != want {
@@ -278,7 +283,7 @@ func TestUnreadBase(t *testing.T) {
 			if m.Changes != nil {
 				t.Errorf("the view has changes since a base it can't read: %+v", m.Changes)
 			}
-			if want := (view.Problem{Where: "testdata/hypercase/go/~/registry.json", Msg: says("view", c[1])}); len(m.Problems) == 0 || m.Problems[0] != want {
+			if want := (view.Problem{Where: base.path, Msg: says("view", c[1])}); len(m.Problems) == 0 || m.Problems[0] != want {
 				t.Errorf("the view's problems are %+v, want first %+v", m.Problems, want)
 			}
 			ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
