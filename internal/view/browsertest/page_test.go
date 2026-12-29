@@ -4554,18 +4554,23 @@ func TestTestLanguagesOwnCrossChecksApart(t *testing.T) {
 }
 
 // TestSplitEntryGutter: in an entry that shows its languages' cases
-// apart, each line's language is a chip as wide as the widest language's,
-// and no narrower than 40px, its name centered, with a rule right of the
-// chips that runs down the entry's lines unbroken, and a line that wraps
-// wraps right of the rule. A language's chip in a test's header keeps the
-// width of its name. Here zig, whose update hasn't written its sections,
-// joins langsToy's tests, so parse's entry of negative's base shows go,
-// rust and zig apart; and then a language of a longer name does.
+// apart, each line's language is a chip as wide as the gutter the page
+// measures as it loads, --lang-w: the widest of its languages' names, or
+// the stylesheet's --lang-w where that is wider, so every name is drawn
+// whole. Its name is centered, a rule right of the chips runs down the
+// entry's lines unbroken, and a line that wraps wraps right of the rule.
+// A language's chip in a test's header keeps the width of its name. How
+// wide a name is depends on the browser's fonts, so the test compares what
+// the page measures with each other, and never a width with a number of
+// its own. Here zig, whose update hasn't written its sections, joins
+// langsToy's tests, so parse's entry of negative's base shows go, rust and
+// zig apart; and then typescript, a name longer than go's, does.
 func TestSplitEntryGutter(t *testing.T) {
 	t.Parallel()
 	type line struct {
 		Lang   string  `json:"lang"`
 		Width  float64 `json:"width"`
+		Whole  bool    `json:"whole"`
 		Align  string  `json:"align"`
 		Rule   string  `json:"rule"`
 		Before float64 `json:"before"` // from the chip's right to the rule
@@ -4579,21 +4584,46 @@ func TestSplitEntryGutter(t *testing.T) {
 		return eval[[]line](t, ctx, `[...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].map(s => {
 			const chip = s.firstElementChild, c = chip.getBoundingClientRect(), r = s.getBoundingClientRect(), b = getComputedStyle(s, '::before');
 			const rule = r.left + parseFloat(b.left), words = chip.nextElementSibling.getBoundingClientRect();
-			return { lang: chip.textContent, width: c.width, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
+			return { lang: chip.textContent, width: c.width, whole: chip.scrollWidth <= chip.clientWidth, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
 				before: rule - c.right, after: words.left - rule - parseFloat(b.borderLeftWidth), top: r.top, bottom: r.bottom, ruleY: b.top + ' ' + b.bottom };
 		})`)
 	}
-	header := func(ctx context.Context) map[string]float64 {
-		t.Helper()
-		return eval[map[string]float64](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => [x.textContent, x.getBoundingClientRect().width]))`)
+	// header is the width of each language's chip in parse's header, and
+	// whether its name is drawn whole.
+	type chip struct {
+		Width float64 `json:"width"`
+		Whole bool    `json:"whole"`
 	}
-	check := func(what string, got []line, langs []string, width float64) {
+	header := func(ctx context.Context) map[string]chip {
 		t.Helper()
+		return eval[map[string]chip](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => [x.textContent, { width: x.getBoundingClientRect().width, whole: x.scrollWidth <= x.clientWidth }]))`)
+	}
+	// gutter is the gutter's width the page measured, and the stylesheet's.
+	gutter := func(ctx context.Context) (float64, float64) {
+		t.Helper()
+		w := eval[[]float64](t, ctx, `[getComputedStyle(document.documentElement).getPropertyValue('--lang-w'), [...document.styleSheets].flatMap(s => [...s.cssRules]).find(r => r.selectorText === ':root' && r.style.getPropertyValue('--lang-w')).style.getPropertyValue('--lang-w')].map(parseFloat)`)
+		return w[0], w[1]
+	}
+	check := func(what string, ctx context.Context, x grid, langs []string) float64 {
+		t.Helper()
+		h := header(ctx)
+		measured, sheet := gutter(ctx)
+		want := sheet
+		for _, l := range langs {
+			if !h[l].Whole {
+				t.Errorf("%s: parse's header draws %s's chip, %+v, cut short", what, l, h[l])
+			}
+			want = max(want, math.Ceil(h[l].Width))
+		}
+		if measured != want {
+			t.Errorf("%s: the page measures the gutter %gpx wide, want %gpx: the stylesheet's %gpx, or the widest of the header's chips %v, rounded up", what, measured, want, sheet, h)
+		}
 		var names []string
+		got := lines(ctx, x)
 		for i, l := range got {
 			names = append(names, l.Lang)
-			if l.Width != width || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
-				t.Errorf("%s: %s's line is %+v, want its chip %gpx wide, centered, and a 2px solid rule from its top to its bottom, apart from the chip and the words", what, l.Lang, l, width)
+			if l.Width != measured || !l.Whole || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
+				t.Errorf("%s: %s's line is %+v, want its chip as wide as the gutter, %gpx, its name whole and centered, and a 2px solid rule from its top to its bottom, apart from the chip and the words", what, l.Lang, l, measured)
 			}
 			if i > 0 && got[i-1].Bottom != l.Top {
 				t.Errorf("%s: %s's line starts at %g, and the line above ends at %g, so the rule breaks between them", what, l.Lang, l.Top, got[i-1].Bottom)
@@ -4602,6 +4632,7 @@ func TestSplitEntryGutter(t *testing.T) {
 		if !slices.Equal(names, langs) {
 			t.Errorf("%s: the lines are %q, want %q", what, names, langs)
 		}
+		return measured
 	}
 
 	g := langsToy(t)
@@ -4610,21 +4641,12 @@ func TestSplitEntryGutter(t *testing.T) {
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-	h := header(ctx)
-	if h["go"] >= 40 || h["go"] == h["rust"] {
-		t.Errorf("parse's header has its languages' chips %v wide, want each its name's width, go's under 40px", h)
-	}
-	// How wide a name is depends on the browser's fonts, so the gutter's
-	// width comes from the header's chips, as wide as their names.
-	width := 40.0
-	for _, l := range []string{"go", "rust", "zig"} {
-		width = max(width, math.Ceil(h[l]))
-	}
-	check("go, rust and zig", lines(ctx, x), []string{"go", "rust", "zig"}, width)
-	// zig's line, narrowed, wraps its words right of the rule.
+	check("go, rust and zig", ctx, x, []string{"go", "rust", "zig"})
+	// zig's line, narrowed until its words have a pixel's width beside the
+	// gutter, wraps them right of the rule.
 	wrap := eval[[]float64](t, ctx, `(() => {
 		const s = [...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === 'zig');
-		s.style.width = (s.firstElementChild.getBoundingClientRect().width + 40) + 'px';
+		s.style.width = (parseFloat(getComputedStyle(s).paddingLeft) + 1) + 'px';
 		const b = getComputedStyle(s, '::before'), rule = s.getBoundingClientRect().left + parseFloat(b.left) + parseFloat(b.borderLeftWidth);
 		const range = document.createRange();
 		range.setStartAfter(s.firstElementChild);
@@ -4641,11 +4663,12 @@ func TestSplitEntryGutter(t *testing.T) {
 	withUnwrittenAs(t, g, long)
 	page, _ = serveAt(t, g, langsAt, "")
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-	h = header(ctx)
-	if h[long] <= 40 {
-		t.Fatalf("parse's header has %s's chip %gpx wide, and the test needs one wider than 40px", long, h[long])
+	measured := check("go, rust and "+long, ctx, x, []string{"go", "rust", long})
+	// go's chip in the header is narrower than typescript's, a longer name,
+	// and so narrower than the gutter, which typescript's fits.
+	if h := header(ctx); h["go"].Width >= h[long].Width || h[long].Width > measured {
+		t.Errorf("parse's header has its languages' chips %v wide, and the gutter is %gpx; want each its name's width, go's narrower than %s's, and %s's within the gutter", h, measured, long, long)
 	}
-	check("go, rust and "+long, lines(ctx, x), []string{"go", "rust", long}, math.Ceil(h[long]))
 }
 
 // TestEntrySignsCentered: an entry's signs stand at its right, centered
