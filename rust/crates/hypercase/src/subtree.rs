@@ -400,7 +400,7 @@ impl Runner {
         let _lock = rootlock::shared(&self.lock_path()).map_err(|err| {
             jenny::Error::new(format!("taking the lock of {}: {err}", self.root_name()))
         })?;
-        subtree::read_declared(self.harness_fs(), d, corpus, name, a)
+        subtree::read_declared(self.harness_fs(), d, corpus, name, a).map(|(merged, _)| merged)
     }
 
     /// The packages whose harness directories the run reads the files of

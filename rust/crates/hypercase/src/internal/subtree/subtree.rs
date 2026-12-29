@@ -176,41 +176,92 @@ pub fn merge(a: &Archive, files: &[Vec<Section>]) -> Result<Archive, jenny::Erro
 /// The archive `a`, which has only what people write, of the given name in
 /// the corpus, merged with the files of its cases that the registries `d`
 /// say each package's update writes, read from `fsys`, rooted at the top of
-/// the repository: of each test and file converter, those of the harness
-/// directory of the package that owns it, and of each perturbation's
-/// variants' inputs, those of the package that owns the perturbation, in
-/// every language. What else a harness directory has is the business of
-/// its package's run, which fails on it, as a stale entry or a file the
-/// layout has no place for. Go: ReadDeclared.
+/// the repository: of each test, those of the harness directory of the
+/// package that owns it, its via/ only a file converter's, and of each
+/// perturbation's variants' inputs, those of the package that owns the
+/// perturbation, in every language. It returns too the paths of the files
+/// it leaves out of the archive's directory in each registry's harness
+/// directory, slash paths from the top, sorted: those no update of the
+/// package writes, the files the layout has no place for, and temp files.
+/// What else a harness directory has is the business of its package's run,
+/// which fails on it, as a stale entry or a file the layout has no place
+/// for. Go: ReadDeclared.
 pub fn read_declared(
     fsys: &dyn Fs,
     d: &Declared,
     corpus: &str,
     name: &str,
     a: &Archive,
-) -> Result<Archive, jenny::Error> {
-    let Some(c) = d.corpus(corpus) else {
-        return merge(a, &[]);
-    };
-    let variants: HashSet<InputId> = archive::variants(a).into_iter().map(|v| v.id).collect();
-    let mut owners: HashMap<&TestId, &Reg> = HashMap::new();
-    for t in d.owned(corpus) {
-        if t.suite().is_some() || t.converter().is_some_and(|l| l.file) {
-            owners.insert(&t.id, t.owner.as_ref().expect("an owned test has an owner"));
+) -> Result<(Archive, Vec<String>), jenny::Error> {
+    let writes = d.corpus(corpus).map(|c| declared_writes(d, c, a));
+    let mut files = Vec::new();
+    let mut left = Vec::new();
+    for g in &d.regs {
+        let harness = registry::dir_of(&g.lang, &g.dir);
+        let dir = jenny::fs::join(&[harness.as_str(), &archive_dir(corpus, name)]);
+        let f = read(fsys, &harness, &g.lang, corpus, name)?;
+        let mut written = Vec::new();
+        for s in f.sections {
+            let m = parse_member(&s.name).expect("a member read named");
+            if writes.as_ref().is_some_and(|w| w.writes(g, &m)) {
+                written.push(s);
+            } else {
+                left.push(format!("{dir}/{}", m.harness_path()));
+            }
         }
+        for p in f.unknown.iter().chain(&f.temps) {
+            left.push(format!("{dir}/{p}"));
+        }
+        files.push(written);
     }
-    let perturbations: HashMap<&InputId, &Reg> = c
-        .perturbations
-        .iter()
-        .map(|cp| (&cp.id, &cp.owner))
-        .collect();
-    let same = |x: &Reg, y: &Reg| x.lang == y.lang && x.dir == y.dir;
-    let writes = |g: &Reg, m: &archive::Member| -> bool {
+    let m = merge(a, &files)?;
+    left.sort();
+    Ok((m, left))
+}
+
+/// Whether, by the registries, the update of a registry's package writes
+/// the file of a member of an archive of a corpus: [`DeclaredWrites::writes`].
+/// Go: the func declaredWrites returns.
+struct DeclaredWrites<'d> {
+    d: &'d Declared,
+    variants: HashSet<InputId>,
+    owners: HashMap<&'d TestId, &'d Reg>,
+    perturbations: HashMap<&'d InputId, &'d Reg>,
+}
+
+/// What the update of each registry's package writes of an archive `a` of
+/// the corpus `c`, by the registries `d`. Go: declaredWrites.
+fn declared_writes<'d>(
+    d: &'d Declared,
+    c: &'d registry::Corpus,
+    a: &Archive,
+) -> DeclaredWrites<'d> {
+    let mut owners = HashMap::new();
+    for t in d.owned(&c.dir) {
+        owners.insert(&t.id, t.owner.as_ref().expect("an owned test has an owner"));
+    }
+    DeclaredWrites {
+        d,
+        variants: archive::variants(a).into_iter().map(|v| v.id).collect(),
+        owners,
+        perturbations: c
+            .perturbations
+            .iter()
+            .map(|cp| (&cp.id, &cp.owner))
+            .collect(),
+    }
+}
+
+impl DeclaredWrites<'_> {
+    /// Whether the update of the package of the registry `g` writes the
+    /// file of the member `m`.
+    fn writes(&self, g: &Reg, m: &archive::Member) -> bool {
+        let same = |x: &Reg, y: &Reg| x.lang == y.lang && x.dir == y.dir;
         let r#in = m.input();
         match r#in.kind() {
-            Some(InputKind::Variant) if !variants.contains(r#in) => return false,
+            Some(InputKind::Variant) if !self.variants.contains(r#in) => return false,
             Some(InputKind::Perturbation) => {
-                let Some(o) = perturbations.get(r#in) else {
+                let Some(o) = self.perturbations.get(r#in) else {
                     return false;
                 };
                 if [IN, DELETE, DECLINED].contains(&m.top()) {
@@ -219,31 +270,20 @@ pub fn read_declared(
             }
             _ => {}
         }
-        let Some(o) = owners.get(m.test()) else {
+        let Some(o) = self.owners.get(m.test()) else {
             return false;
         };
-        if m.top() == VIA && d.test(m.test()).is_some_and(|t| t.suite().is_some()) {
+        if m.top() == VIA
+            && !self
+                .d
+                .test(m.test())
+                .and_then(|t| t.converter())
+                .is_some_and(|l| l.file)
+        {
             return false;
         }
         same(o, g)
-    };
-    let mut files = Vec::new();
-    for g in &d.regs {
-        let f = read(
-            fsys,
-            &registry::dir_of(&g.lang, &g.dir),
-            &g.lang,
-            corpus,
-            name,
-        )?;
-        let written: Vec<Section> = f
-            .sections
-            .into_iter()
-            .filter(|s| parse_member(&s.name).is_ok_and(|m| writes(g, &m)))
-            .collect();
-        files.push(written);
     }
-    merge(a, &files)
 }
 
 /// Writes, in `dir`, the directory of an archive in a harness directory on

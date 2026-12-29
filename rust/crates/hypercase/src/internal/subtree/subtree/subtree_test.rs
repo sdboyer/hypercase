@@ -6,9 +6,15 @@ use std::time::{Duration, SystemTime};
 
 use jenny::fs::MapFs;
 
-use super::{DuplicateError, LinkError, merge, read, write};
+use std::rc::Rc;
+
+use super::{DuplicateError, LinkError, merge, read, read_declared, write};
 use crate::archive::{Section, parse};
 use crate::internal::osfs;
+use crate::internal::registry::{
+    Converter, FORMAT, Path, Perturbation, Reg, Registry, Set, Suite, Type, TypeName, declare,
+};
+use crate::internal::root::{harness_of, parse_package, top_dir};
 use crate::internal::testutil::{TempDir, write as write_file};
 
 /// The files of an archive's directory in a harness directory are its
@@ -125,6 +131,190 @@ fn test_merge() {
                 .is_some_and(|de| de.name == "variant/cycle/out/evaluate/go/error.txt") => {}
         got => panic!("merge of a member twice gives {got:?}, want a DuplicateError naming it"),
     }
+}
+
+/// read_declared merges the archive with the files of the archive's
+/// directory that each package's update writes, by the registries: a
+/// case's files in the harness directory of the package that owns its
+/// test, a suite, a file converter or a value converter, whose via/ only a
+/// file converter's has, of the base and of each of the archive's
+/// hand-written variants; and a perturbation's variant's input in the
+/// harness directory of the package that owns the perturbation, whose
+/// cases' files are their tests' owners'. It leaves out, by their paths
+/// from the top, every other file of the archive's directory in each
+/// harness directory, a file the layout has no place for and a temp file
+/// among them, and every file of the archive's directory of a corpus no
+/// registry declares. Go: TestReadDeclared.
+#[test]
+fn test_read_declared() {
+    let name = |s: &str| TypeName {
+        spelling: s.to_owned(),
+        path: s.to_owned(),
+    };
+    let (sheet, parsed) = (name("a.Sheet"), name("a.Parsed"));
+    let over = vec!["sheet".to_owned()];
+    let path = |converters: &[&str]| Path {
+        corpus: "sheet".to_owned(),
+        converters: converters.iter().map(|c| c.to_string()).collect(),
+    };
+    let ty = |owned: bool| Type {
+        dir: "sheet".to_owned(),
+        description: "A sheet.".to_owned(),
+        r#type: sheet.clone(),
+        perturbations: vec![Perturbation {
+            name: "looped".to_owned(),
+            description: "Loops.".to_owned(),
+            owned,
+            ..Perturbation::default()
+        }],
+    };
+    let top = Registry {
+        format: FORMAT,
+        types: vec![ty(true)],
+        converters: vec![
+            Converter {
+                name: "parse".to_owned(),
+                description: "Parses.".to_owned(),
+                input: sheet.clone(),
+                product: parsed.clone(),
+                owned: true,
+                corpora: over.clone(),
+                paths: vec![path(&[])],
+                ..Converter::default()
+            },
+            Converter {
+                name: "copy".to_owned(),
+                description: "Copies.".to_owned(),
+                input: sheet.clone(),
+                product: sheet.clone(),
+                owned: true,
+                file: true,
+                corpora: over.clone(),
+                paths: vec![path(&[])],
+                ..Converter::default()
+            },
+        ],
+        suites: vec![Suite {
+            name: "evaluate".to_owned(),
+            description: "Evaluates.".to_owned(),
+            consumes: parsed.clone(),
+            corpora: over.clone(),
+            paths: vec![path(&["parse"])],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let b = Registry {
+        format: FORMAT,
+        types: vec![ty(false)],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: sheet.clone(),
+            corpora: over.clone(),
+            paths: vec![path(&[])],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let regs: Vec<Reg> = [(".", top), ("b", b)]
+        .into_iter()
+        .map(|(dir, g)| {
+            let pkg = parse_package(dir).unwrap_or_else(|err| panic!("{err}"));
+            Reg {
+                lang: "go".to_owned(),
+                package: harness_of(&top_dir(), &pkg),
+                dir: pkg,
+                registry: Rc::new(g),
+            }
+        })
+        .collect();
+    let d = declare(Set {
+        regs,
+        roots: Vec::new(),
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    const TP: &str = "testdata/hypercase/go/~/";
+    const BP: &str = "testdata/hypercase/go/b/";
+    let fsys: MapFs = [
+        "sheet/x/out/evaluate/values.txt",
+        "sheet/x/out/parse/error.txt",
+        "sheet/x/out/copy/outcome",
+        "sheet/x/via/copy/sheet/A1",
+        "sheet/x/via/parse/sheet/A1",
+        "sheet/x/via/evaluate/sheet/A1",
+        "sheet/x/variant/v/out/evaluate/values.txt",
+        "sheet/x/variant/gone/out/evaluate/values.txt",
+        "sheet/x/perturbation/looped/in/sheet/A1",
+        "sheet/x/perturbation/looped/out/evaluate/values.txt",
+        "sheet/x/out/calc/outcome",
+        "sheet/x/notes.txt",
+        "sheet/x/out/evaluate/.hypercase-tmp-values.txt-1",
+        "sheet/y/out/evaluate/values.txt",
+        "nope/x/out/evaluate/values.txt",
+        "checks/codes.txt",
+    ]
+    .iter()
+    .map(|p| format!("{TP}{p}"))
+    .chain(
+        [
+            "sheet/x/out/calc/outcome",
+            "sheet/x/out/evaluate/values.txt",
+            "sheet/x/perturbation/looped/in/sheet/A1",
+            "sheet/x/perturbation/looped/out/calc/outcome",
+        ]
+        .iter()
+        .map(|p| format!("{BP}{p}")),
+    )
+    .map(|p| (p, b"x\n".to_vec()))
+    .collect();
+    let a = parse(b"A sheet.\n-- in/sheet/A1 --\n1\n-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n");
+    let (m, left) =
+        read_declared(&fsys, &d, "sheet", "x", &a).unwrap_or_else(|err| panic!("{err}"));
+    let names: Vec<&str> = m.sections.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "in/sheet/A1",
+            "via/copy/go/sheet/A1",
+            "out/calc/go/outcome",
+            "out/copy/go/outcome",
+            "out/evaluate/go/values.txt",
+            "out/parse/go/error.txt",
+            "variant/v/about",
+            "variant/v/in/sheet/A1",
+            "variant/v/out/evaluate/go/values.txt",
+            "perturbation/looped/go/in/sheet/A1",
+            "perturbation/looped/go/out/calc/go/outcome",
+            "perturbation/looped/go/out/evaluate/go/values.txt",
+        ],
+        "merged sections"
+    );
+    let want_left: Vec<String> = [
+        format!("{BP}sheet/x/out/evaluate/values.txt"),
+        format!("{BP}sheet/x/perturbation/looped/in/sheet/A1"),
+        format!("{TP}sheet/x/notes.txt"),
+        format!("{TP}sheet/x/out/calc/outcome"),
+        format!("{TP}sheet/x/out/evaluate/.hypercase-tmp-values.txt-1"),
+        format!("{TP}sheet/x/variant/gone/out/evaluate/values.txt"),
+        format!("{TP}sheet/x/via/evaluate/sheet/A1"),
+        format!("{TP}sheet/x/via/parse/sheet/A1"),
+    ]
+    .into();
+    assert_eq!(left, want_left, "left out");
+    let (m, left) = read_declared(&fsys, &d, "nope", "x", &a).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        m.sections.len(),
+        a.sections.len(),
+        "for a corpus no registry declares, the sections merged"
+    );
+    assert_eq!(
+        left,
+        [format!("{TP}nope/x/out/evaluate/values.txt")],
+        "for a corpus no registry declares, the files left out"
+    );
 }
 
 /// Write writes each file whose bytes differ, leaves each that is as it
