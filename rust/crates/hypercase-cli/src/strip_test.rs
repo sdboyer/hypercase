@@ -1,52 +1,58 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip_test.go (14b8f25f).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip_test.go (4fe11265).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 //
 // As in main_test.rs, the fixtures are Cargo workspaces where Go's are Go
 // modules, and the messages name what stands for Go's toolchain, as
 // hypercase::toolchain says. A nested module's go.mod is a manifest with a
 // workspace table here, and a link to the fixture's go.mod is a link to its
-// manifest. Go's tests that set a hook don't run in parallel; here a hook
-// is the thread's, and a test's code runs on the test's thread, so those
-// tests run in parallel too.
+// manifest. A Go package's _test.go file is a package's tests here, by
+// with_tests.
 
-use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
-use std::rc::Rc;
+use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::thread::LocalKey;
+use std::time::Duration;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{self, Converter, Path, Registry, TypeName, Update};
+use hypercase::internal::registry::{
+    self, Check, Converter, Flaw, INPUTS_ALL, Output as Declared, Path, Perturbation, Registry,
+    Suite, Type, TypeName, Update,
+};
 use hypercase::internal::root::{self, REGISTRIES};
 use hypercase::internal::view::Problem;
-use hypercase::internal::{diff, hooks, osfs, walk};
+use hypercase::internal::{diff, osfs, rootlock, tempwrite};
 use hypercase::records;
 use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
 use jenny::Error;
-use jenny::fs::{self, FileMode, Step};
+use jenny::fs::{self, FileMode, MapFs, Step};
 use regex::Regex;
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    Output, WORKSPACE_MANIFEST, cases, dir_at, marshal, reg_in, reg_path, run_in, stale_why, suite,
-    temp_dir, type_name, with_tests,
+    Output, WORKSPACE_MANIFEST, cases, dir_at, marshal, module, reg_in, reg_path, run_in,
+    stale_why, temp_dir, type_name, with_tests, write, writer_of,
 };
 use crate::usage_test::usage_of;
 use crate::view_test::model;
 
 // The strip fixture: a workspace at the top of a repository, whose corpus
 // root is its root, with three packages over it, ., format and a/b/c, and
-// a second corpus root, step09, with a package of its own. Every
-// package's registry is in the top's testdata/hypercase/go/. Its archives
-// are the sheets': twice, a sheet with a hand-written variant, cycle, and
-// the variants of the perturbations looped and renamed; and prices, a CSV
-// that the file converter import makes a sheet of, with a hand-written
-// variant, doubled, and the variant of the perturbation padded. The
-// registries record only what strip reads, and two packages have findings
-// files.
+// a second corpus root, step09, with a package of its own. Over the corpus
+// root ., the root package owns the suite evaluate, the file converter
+// import and the perturbations, looped and renamed of the sheets and
+// padded of the CSVs; format owns the converter resolve; and a/b/c owns
+// nothing. step09's package owns evaluate, resolve, looped and renamed
+// over step09. The archives are the sheets': twice, a sheet with a
+// hand-written variant, cycle, and the variants of looped and renamed; and
+// prices, a CSV that import makes a sheet of, with a hand-written variant,
+// doubled, and the variant of padded. Each archive has only what people
+// write. The files updates write for its cases are in the harness
+// directory of the package whose update writes them, in the top's
+// testdata/hypercase/go/, beside the package's registry, and the root
+// package and format have the findings of a corpus check there too.
 
 const TWICE_FULL: &str = r#"A1 is twice B1.
 -- in/sheet/A1 --
@@ -171,18 +177,154 @@ pub(crate) fn sheets_update() -> Update {
     }
 }
 
-/// The registry of the package in `pkg` over the corpus root `c`, slash
-/// paths from the repository's top, that records the update `u`, and the
-/// root-package check where `pkg` is `c`. Go: stripRegistry.
-fn strip_registry(pkg: &str, c: &str, u: &Update) -> String {
+/// The types the strip fixture's converters go between: a sheet, which
+/// resolve resolves to a graph, and a CSV export, which import imports as a
+/// sheet. Go: stripSheet, stripGraph and stripCSV.
+fn strip_sheet() -> TypeName {
+    type_name("sheets.Sheet", "example.com/sheets.Sheet")
+}
+
+/// Go: stripGraph.
+fn strip_graph() -> TypeName {
+    type_name("*sheets.Graph", "*example.com/sheets.Graph")
+}
+
+/// Go: stripCSV.
+fn strip_csv() -> TypeName {
+    type_name("sheets.CSV", "example.com/sheets.CSV")
+}
+
+/// An output declaration of the pattern, whose inputs are all the case's.
+fn output(pattern: &str, description: &str) -> Declared {
+    Declared {
+        pattern: pattern.to_owned(),
+        description: description.to_owned(),
+        inputs: INPUTS_ALL.to_owned(),
+    }
+}
+
+/// A path from the corpus, through the converters.
+fn path(corpus: &str, converters: &[&str]) -> Path {
+    Path {
+        corpus: corpus.to_owned(),
+        converters: strings(converters),
+    }
+}
+
+/// The strip fixture's flaw, which twice's variant cycle has, as the
+/// registry of the package that owns it records it. Go: stripFlaws.
+fn strip_flaws() -> Vec<Flaw> {
+    vec![Flaw {
+        name: "circular".to_owned(),
+        description: "Some formula refers back to itself.".to_owned(),
+    }]
+}
+
+/// The file converter import, as the root package's registry records it.
+/// Go: stripImport.
+fn strip_import() -> Converter {
+    Converter {
+        name: "import".to_owned(),
+        description: "Imports the CSV as a sheet.".to_owned(),
+        input: strip_csv(),
+        product: strip_sheet(),
+        owned: true,
+        file: true,
+        corpora: strings(&["csv"]),
+        paths: vec![path("csv", &[])],
+        product_files: vec![output("sheet/*", "The sheet, a file for each value.")],
+        ..Converter::default()
+    }
+}
+
+/// The converter resolve, as format's registry records it. Go:
+/// stripResolve.
+fn strip_resolve() -> Converter {
+    Converter {
+        name: "resolve".to_owned(),
+        description: "Resolves the sheet's references.".to_owned(),
+        input: strip_sheet(),
+        product: strip_graph(),
+        owned: true,
+        corpora: strings(&["sheet"]),
+        paths: vec![path("sheet", &[])],
+        outputs: vec![output("error.txt", "Why the sheet can't be resolved.")],
+        ..Converter::default()
+    }
+}
+
+/// The suite evaluate, as the root package's registry records it. Go:
+/// stripEvaluate.
+fn strip_evaluate() -> Suite {
+    Suite {
+        name: "evaluate".to_owned(),
+        description: "Evaluates the sheet.".to_owned(),
+        consumes: strip_sheet(),
+        corpora: strings(&["csv", "sheet"]),
+        paths: vec![path("csv", &["import"]), path("sheet", &[])],
+        probe: Some(false),
+        outputs: vec![output("values.txt", "Each value of the sheet.")],
+        ..Suite::default()
+    }
+}
+
+/// The corpus type of the sheets, whose perturbations the package of the
+/// registry that records it owns where `owned` says so. Go: stripSheets.
+fn strip_sheets(owned: bool) -> Type {
+    let perturbation = |name: &str, description: &str| Perturbation {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        owned,
+        ..Perturbation::default()
+    };
+    Type {
+        dir: "sheet".to_owned(),
+        description: "A sheet.".to_owned(),
+        r#type: strip_sheet(),
+        perturbations: vec![
+            perturbation("looped", "Makes A1 refer to itself."),
+            perturbation("renamed", "Moves A1 and B1 to A2 and B2."),
+        ],
+    }
+}
+
+/// The registry of the package in `c`, a slash path from the repository's
+/// top, the one package over the corpus root `c`, which owns the sheets'
+/// perturbations, resolve, and evaluate over the sheets alone. Go:
+/// soloRegistry.
+fn solo_registry(c: &str) -> String {
+    let evaluate = Suite {
+        corpora: strings(&["sheet"]),
+        paths: vec![path("sheet", &[])],
+        ..strip_evaluate()
+    };
     reg_in(
         c,
         &Registry {
-            update: u.clone(),
-            root_package: pkg == c,
+            update: sheets_update(),
+            root_package: true,
+            flaws: strip_flaws(),
+            types: vec![strip_sheets(true)],
+            converters: vec![strip_resolve()],
+            suites: vec![evaluate],
             ..Registry::default()
         },
     )
+}
+
+/// The files of a corpus root in `c`, a slash path from the repository's
+/// top, with one package, whose registry [`solo_registry`] gives, and
+/// twice, written in full, as [`harnessed`] takes it. Go: soloRoot.
+fn solo_root(c: &str) -> BTreeMap<String, String> {
+    let mut files = BTreeMap::from([
+        (reg_path(c), solo_registry(c)),
+        (
+            format!("{c}/testdata/sheet/twice.txtar"),
+            TWICE_FULL.to_owned(),
+        ),
+    ]);
+    with_tests(&mut files, c);
+    files
 }
 
 /// A map of slash paths to file contents, from pairs.
@@ -193,64 +335,215 @@ fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The strip fixture's files, by slash path: the packages ., format and
-/// a/b/c over the corpus root at the top of the repository, and step09 over
-/// its own. Each package with a registry has tests, by [`with_tests`], as
-/// the update writes a registry only for one. Go: stripModule.
-fn strip_module() -> BTreeMap<String, String> {
-    let (root, format, abc) = (reg_path("."), reg_path("format"), reg_path("a/b/c"));
-    let step09 = reg_path("step09");
-    let mut files = files(&[
-        (MANIFEST.rust, WORKSPACE_MANIFEST),
-        (&root, &strip_registry(".", ".", &sheets_update())),
-        ("testdata/checks/located.txt", "sheet/twice evaluate\n"),
-        ("testdata/sheet/twice.txtar", TWICE_FULL),
-        ("testdata/csv/prices.txtar", PRICES_FULL),
-        (&format, &strip_registry("format", ".", &sheets_update())),
+/// The strip fixture's files, by slash path, with each archive written in
+/// full, as [`harnessed`] takes it. Each package with a registry has tests,
+/// by [`with_tests`], as the update writes a registry only for one. Go:
+/// stripFiles.
+fn strip_files() -> BTreeMap<String, String> {
+    let csv = Type {
+        dir: "csv".to_owned(),
+        description: "A CSV export.".to_owned(),
+        r#type: strip_csv(),
+        perturbations: vec![Perturbation {
+            name: "padded".to_owned(),
+            description: "Pads each field with spaces.".to_owned(),
+            owned: true,
+            ..Perturbation::default()
+        }],
+    };
+    let check = |name: &str, description: &str| Check {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        ..Check::default()
+    };
+    let root_reg = reg_in(
+        ".",
+        &Registry {
+            update: sheets_update(),
+            root_package: true,
+            flaws: strip_flaws(),
+            types: vec![csv, strip_sheets(true)],
+            converters: vec![strip_import()],
+            suites: vec![strip_evaluate()],
+            checks: Some(vec![check("located", "Names each case's input.")]),
+            ..Registry::default()
+        },
+    );
+    let format_reg = reg_in(
+        ".",
+        &Registry {
+            update: sheets_update(),
+            types: vec![strip_sheets(false)],
+            converters: vec![strip_resolve()],
+            checks: Some(vec![check("formulas", "Names each formula.")]),
+            ..Registry::default()
+        },
+    );
+    let abc_reg = reg_in(
+        ".",
+        &Registry {
+            update: sheets_update(),
+            ..Registry::default()
+        },
+    );
+    let mut files = BTreeMap::from([
+        (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
         (
-            "format/testdata/checks/formulas.txt",
-            "sheet/twice A1 =B1*2\n",
+            "testdata/sheet/twice.txtar".to_owned(),
+            TWICE_FULL.to_owned(),
         ),
         (
-            "format/testdata/checks/notes.md",
-            "Not a check's findings.\n",
+            "testdata/csv/prices.txtar".to_owned(),
+            PRICES_FULL.to_owned(),
         ),
-        (&abc, &strip_registry("a/b/c", ".", &sheets_update())),
+        (reg_path("."), root_reg),
         (
-            &step09,
-            &strip_registry("step09", "step09", &sheets_update()),
+            format!("{ROOT_HD}checks/located.txt"),
+            "sheet/twice evaluate\n".to_owned(),
         ),
-        ("step09/testdata/sheet/twice.txtar", TWICE_FULL),
+        (reg_path("format"), format_reg),
+        (
+            format!("{FORMAT_HD}checks/formulas.txt"),
+            "sheet/twice A1 =B1*2\n".to_owned(),
+        ),
+        (reg_path("a/b/c"), abc_reg),
     ]);
-    for dir in [".", "format", "a/b/c", "step09"] {
+    for dir in [".", "format", "a/b/c"] {
         with_tests(&mut files, dir);
     }
+    files.extend(solo_root("step09"));
     files
 }
 
-/// What a strip with no flags changes in the strip fixture: the
-/// workspace-root archives left with their hand-written sections, and the
-/// corpus root's registries and their packages' findings files removed.
-/// Go: the changes that strippedModule and the tests lay over the fixture.
-const STRIPPED: &[(&str, &str)] = &[
-    ("testdata/sheet/twice.txtar", TWICE_HAND),
-    ("testdata/csv/prices.txtar", PRICES_HAND),
-    (ROOT_REG, ""),
-    ("testdata/checks/located.txt", ""),
-    (FORMAT_REG, ""),
-    ("format/testdata/checks/formulas.txt", ""),
-    (ABC_REG, ""),
-];
+/// The harness directories of the strip fixture's packages, by their slash
+/// paths from the top, each ending in a slash. Go: rootHD, formatHD, abcHD
+/// and step09HD, by harnessDir.
+const ROOT_HD: &str = "testdata/hypercase/go/~/";
+const FORMAT_HD: &str = "testdata/hypercase/go/format/";
+const ABC_HD: &str = "testdata/hypercase/go/a~b~c/";
+const STEP09_HD: &str = "testdata/hypercase/go/step09/";
 
-/// The paths of the strip fixture's registries of the corpus root ., by
-/// [`reg_path`], of the packages ., format and a/b/c.
-const ROOT_REG: &str = "testdata/hypercase/go/..json";
-const FORMAT_REG: &str = "testdata/hypercase/go/format.json";
-const ABC_REG: &str = "testdata/hypercase/go/a~b~c.json";
+/// The harness directory of the Go package in `pkg`, a slash path from the
+/// repository's top, by its slash path from there, ending in a slash. Go:
+/// harnessDir.
+fn harness_dir(pkg: &str) -> String {
+    format!("{}/", fs::dir(&reg_path(pkg)))
+}
 
-/// The path of the strip fixture's registry of the corpus root step09, by
-/// [`reg_path`], of the package step09.
-const STEP09_REG: &str = "testdata/hypercase/go/step09.json";
+/// The harness directories are those of [`harness_dir`].
+#[test]
+fn test_harness_dirs() {
+    for (pkg, hd) in [
+        (".", ROOT_HD),
+        ("format", FORMAT_HD),
+        ("a/b/c", ABC_HD),
+        ("step09", STEP09_HD),
+    ] {
+        assert_eq!(harness_dir(pkg), hd, "the harness directory of {pkg}");
+    }
+}
+
+/// `files`, by slash path from the top of a repository, as updates leave
+/// them, as [`write`] leaves a repository: with each file an update writes
+/// moved out of each archive under a corpus root that the registries among
+/// `files` declare, into the harness directory of the package whose update
+/// writes it. Go: harnessed.
+fn harnessed(files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let fsys: MapFs = files
+        .iter()
+        .map(|(p, data)| (p.clone(), data.as_bytes().to_vec()))
+        .collect();
+    let mut out = files.clone();
+    let mut declared: BTreeMap<String, Option<registry::Declared>> = BTreeMap::new();
+    for (p, data) in files {
+        let parts: Vec<&str> = p.split('/').collect();
+        let Some(i) = parts.len().checked_sub(3) else {
+            continue;
+        };
+        let Some(name) = parts[parts.len() - 1].strip_suffix(".txtar") else {
+            continue;
+        };
+        if parts[i] != "testdata" || !archive::valid_corpus_dir(parts[i + 1]) {
+            continue;
+        }
+        let mut dir = vec!["."];
+        dir.extend(&parts[..i]);
+        let (c, corpus) = (fs::join(&dir), parts[i + 1]);
+        let d = declared
+            .entry(c.clone())
+            .or_insert_with(|| registry::read_declared(&fsys, &dir_at(&c), false).ok());
+        let Some(d) = d.as_ref().filter(|d| !d.regs.is_empty()) else {
+            continue;
+        };
+        let a = archive::parse(data.as_bytes());
+        let mut hand = Archive {
+            comment: a.comment.clone(),
+            sections: Vec::new(),
+        };
+        for sec in &a.sections {
+            let m = match archive::parse_member(&sec.name) {
+                Ok(m) if !m.hand_written() => m,
+                _ => {
+                    hand.sections.push(sec.clone());
+                    continue;
+                }
+            };
+            let w = writer_of(d, corpus, &m);
+            out.insert(
+                format!(
+                    "{}/{corpus}/{name}/{}",
+                    registry::dir_of(&w.lang, &w.dir),
+                    m.harness_path()
+                ),
+                String::from_utf8(sec.data.clone()).expect("a section of UTF-8"),
+            );
+        }
+        out.insert(
+            p.clone(),
+            String::from_utf8(hand.format()).expect("an archive of UTF-8"),
+        );
+    }
+    out
+}
+
+/// The strip fixture's files, by slash path, as updates leave them. Go:
+/// stripModule.
+fn strip_module() -> BTreeMap<String, String> {
+    harnessed(&strip_files())
+}
+
+/// `files`, the strip fixture's or a change of it, as a strip of the corpus
+/// root . with no flags leaves them: with no harness directory of a package
+/// over it. Go: strippedModule.
+fn stripped_module(files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    without(files, "^testdata/hypercase/go/(~|format|a~b~c)/")
+}
+
+/// `files` less each whose path matches `re`. Go: without.
+fn without(files: &BTreeMap<String, String>, re: &str) -> BTreeMap<String, String> {
+    let m = Regex::new(re).expect("a regexp");
+    files
+        .iter()
+        .filter(|(p, _)| !m.is_match(p))
+        .map(|(p, data)| (p.clone(), data.clone()))
+        .collect()
+}
+
+/// Strip's line for the harness directory `hd`, by its path from the corpus
+/// root, ending in a slash, when it removed `n` files from it. Go: removed.
+fn removed(hd: &str, n: usize) -> String {
+    if n == 1 {
+        return format!("{hd}: removed 1 file\n");
+    }
+    format!("{hd}: removed {n} files\n")
+}
+
+/// The registry `data`, changed by `change`. Go: edited.
+fn edited(data: &str, change: impl FnOnce(&mut Registry)) -> String {
+    let mut g = registry::parse(data.as_bytes()).unwrap_or_else(|err| panic!("{err}"));
+    change(&mut g);
+    marshal(&g)
+}
 
 /// A new, empty directory of a test's own, which it removes when dropped.
 /// Go: t.TempDir.
@@ -275,32 +568,15 @@ impl Drop for TempDir {
     }
 }
 
-/// Gives a file the mode it holds again when dropped, so that the temp
-/// dir's removal finds it as it was, whether or not the test got to give it
-/// back. Declared after the temp dir, it is dropped first. Go: the test's
+/// Gives a file the mode it had again when dropped, so that the temp dir's
+/// removal finds it as it was, whether or not the test got to give it back.
+/// Declared after the temp dir, it is dropped first. Go: the test's
 /// t.Cleanup that chmods it.
 struct Chmod(String, u32);
 
 impl Drop for Chmod {
     fn drop(&mut self) {
         let _ = osfs::chmod(&self.0, FileMode(self.1));
-    }
-}
-
-/// Sets a hook until the guard it returns is dropped, so that a test that
-/// fails leaves none set. Go: the test's assignment to the hook, and its
-/// nil assignment after the run.
-fn set_hook<T: 'static>(key: &'static LocalKey<RefCell<Option<T>>>, hook: T) -> Unset<T> {
-    key.with(|h| *h.borrow_mut() = Some(hook));
-    Unset(key)
-}
-
-/// Unsets the hook it holds when dropped.
-struct Unset<T: 'static>(&'static LocalKey<RefCell<Option<T>>>);
-
-impl<T: 'static> Drop for Unset<T> {
-    fn drop(&mut self) {
-        self.0.with(|h| *h.borrow_mut() = None);
     }
 }
 
@@ -342,13 +618,13 @@ fn tree(dir: &str) -> BTreeMap<String, String> {
     files
 }
 
-/// The file at `p` of `files`, or "" where it holds none, as Go's map
+/// The file at `p` of `files`, or "" where there is none, as Go's map
 /// index gives.
 fn at<'a>(files: &'a BTreeMap<String, String>, p: &str) -> &'a str {
     files.get(p).map_or("", String::as_str)
 }
 
-/// Fails the test unless `dir` holds exactly the files `want` holds, naming
+/// Fails the test unless `dir` has exactly the files `want` has, naming
 /// each that differs. Go: sameTree.
 #[track_caller]
 fn same_tree(dir: &str, want: &BTreeMap<String, String>) {
@@ -434,7 +710,7 @@ fn strip_fails(top: &str, dir: &str, code: i32, args: &[&str], want: &[&str]) {
     for w in want {
         assert!(
             r.stderr.contains(w),
-            "hypercase strip {}: stderr doesn't hold {w:?}:\n{}",
+            "hypercase strip {}: stderr doesn't say {w:?}:\n{}",
             args.join(" "),
             r.stderr
         );
@@ -456,47 +732,51 @@ pub(crate) fn filtered(data: &str, re: &str) -> String {
     String::from_utf8(next.format()).expect("an archive of UTF-8")
 }
 
-/// Go: sectionCount.
-fn section_count(data: &str) -> usize {
-    archive::parse(data.as_bytes()).sections.len()
-}
-
-/// The lines of a strip that removes every update-written section of the
-/// fixture's two workspace-root archives. Go: the fmt.Sprintf the tests
-/// give.
-fn both_removed() -> String {
-    format!(
-        "testdata/csv/prices.txtar: removed {} sections\ntestdata/sheet/twice.txtar: removed {} sections\n",
-        section_count(PRICES_FULL) - section_count(PRICES_HAND),
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    )
-}
-
 const NEXT_LINE: &str = "Next, run SHEETS_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and again until nothing changes.\n";
 
-/// Go: TestStripAll. With no flags, strip removes every update-written
-/// section of every archive under the corpus root, base, variants and
-/// perturbations' variants, via/ included, and leaves every hand-written
-/// section's bytes, in their order. It removes the registries that record
-/// the corpus root and the findings files in their packages'
-/// testdata/checks/, and nothing of the corpus root step09.
+/// What strip with no flags prints for the strip fixture's corpus root .:
+/// the files it removed from format's harness directory, twice's of resolve
+/// and formulas.txt, and from the root package's, the rest of twice's, all
+/// of prices's and located.txt. Go: stripAllOut.
+fn strip_all_out() -> String {
+    removed(FORMAT_HD, 7) + &removed(ROOT_HD, 24) + NEXT_LINE
+}
+
+/// Go: TestStripAll. With no flags, strip removes every file of each
+/// harness directory of a package over the corpus root but its registry:
+/// the files of each archive's cases, base, variants and perturbations'
+/// variants, via/ included, and the findings of corpus checks. Then it
+/// removes the registries, and the harness directories with them. It leaves
+/// each archive, which has only what people write, and everything of the
+/// corpus root step09.
 #[test]
 fn test_strip_all() {
-    for hand in [TWICE_HAND, PRICES_HAND] {
-        let a = archive::parse(hand.as_bytes());
+    let files = strip_module();
+    for (p, hand) in [
+        ("testdata/sheet/twice.txtar", TWICE_HAND),
+        ("testdata/csv/prices.txtar", PRICES_HAND),
+    ] {
         assert!(
-            a.check().is_ok() && a.hand_written_sections().len() == a.sections.len(),
-            "a hand-written form isn't one:\n{hand}"
+            at(&files, p) == hand,
+            "the fixture's {p} isn't its hand-written form (-want +got):\n{}",
+            diff::lines(hand.as_bytes(), at(&files, p).as_bytes())
         );
     }
-    let files = strip_module();
     let top = write_tree(&files);
-    strip_ok(&top.path, "", &(both_removed() + NEXT_LINE), &[]);
-    same_tree(&top.path, &with(&files, STRIPPED));
+    strip_ok(&top.path, "", &strip_all_out(), &[]);
+    same_tree(&top.path, &stripped_module(&files));
+    for hd in [ROOT_HD, FORMAT_HD, ABC_HD] {
+        let fi = osfs::lstat(&fs::join(&[top.path.as_str(), hd]));
+        assert!(
+            fi.as_ref().is_err_and(|err| err.is_not_exist()),
+            "strip left the directory {hd}: {:?}",
+            fi.err()
+        );
+    }
 
     // Again, with nothing left to strip and no registry to name the
     // corpus root or the update: strip finds no corpus root, and with
-    // --root, it strips nothing.
+    // --root, it removes nothing.
     strip_fails(&top.path, "", 1, &[], &[NO_ROOT]);
     strip_ok(&top.path, "", &no_registry_line("."), &["--root", "."]);
 }
@@ -513,43 +793,31 @@ fn no_registry_line(rel: &str) -> String {
 /// runs in upward as its corpus root. Go: noRootFound.
 const NO_ROOT: &str = "hypercase strip: no registry in testdata/hypercase/, at the top of the repository, names a directory from the current one upward as its corpus root.\nRun strip inside a corpus root, or name one with --root, relative to the current directory or by an absolute path.\n";
 
-/// Go: TestStripNoRegistry. With no registry that names a directory from
-/// the one strip runs in upward as its corpus root, strip finds no corpus
-/// root, so it fails, naming --root, and nothing is written. With --root,
-/// it removes the same sections from the archives, and its last line says
-/// to run the project's update.
+/// Go: TestStripNoRegistry. A harness directory with no registry, here
+/// format's with its registry gone, fails strip, as it fails every reader
+/// of the registries, and nothing is removed, run from the corpus root or
+/// with --root.
 #[test]
 fn test_strip_no_registry() {
-    let files = with(
-        &strip_module(),
-        &[(ROOT_REG, ""), (FORMAT_REG, ""), (ABC_REG, "")],
-    );
+    let files = with(&strip_module(), &[(&reg_path("format"), "")]);
     let top = write_tree(&files);
-    strip_fails(&top.path, "", 1, &[], &[NO_ROOT]);
-    same_tree(&top.path, &files);
-    strip_ok(
+    const WANT: &str = "hypercase strip: testdata/hypercase/go/format can't be read as a registry: it has no registry.json, the package's registry. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip ";
+    strip_fails(&top.path, "", 1, &[], &[&format!("{WANT}again.\n")]);
+    strip_fails(
         &top.path,
         "",
-        &(both_removed() + &no_registry_line(".")),
+        1,
         &["--root", "."],
+        &[&format!("{WANT}--root . again.\n")],
     );
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[
-                ("testdata/sheet/twice.txtar", TWICE_HAND),
-                ("testdata/csv/prices.txtar", PRICES_HAND),
-            ],
-        ),
-    );
+    same_tree(&top.path, &files);
 }
 
 /// A workspace whose root is a Go module's root too, as hypercase's own
 /// is, with a Go registry of the root package, as Go's update writes it:
 /// with its corpus root, the root; Go's test file patterns, which m_test.go
 /// matches; and the root-package check, which the root package registers.
-/// And an archive of its corpus.
+/// And an archive of its corpus, which has only what people write.
 pub(crate) fn go_module() -> BTreeMap<String, String> {
     let reg = Registry {
         corpus_root: dir_at("."),
@@ -562,31 +830,21 @@ pub(crate) fn go_module() -> BTreeMap<String, String> {
         (MANIFEST.rust, WORKSPACE_MANIFEST),
         ("go.mod", "module example.com/m\n"),
         ("m_test.go", "package m\n"),
-        (ROOT_REG, &marshal(&reg)),
-        ("testdata/sheet/twice.txtar", TWICE_FULL),
+        (&reg_path("."), &marshal(&reg)),
+        ("testdata/sheet/twice.txtar", TWICE_HAND),
     ])
 }
 
 /// Go has no counterpart. Strip in a workspace that is a Go module too, by
 /// [`go_module`], takes Go's registry as any other: Go's test file matches
-/// its patterns, so it is no stale registry. Strip strips the corpus, and
-/// removes the registry.
+/// its patterns, so it is no stale registry. Strip removes the registry,
+/// and leaves the archive.
 #[test]
 fn test_strip_go_module() {
     let files = go_module();
     let top = write_tree(&files);
-    let out = format!(
-        "testdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    );
-    strip_ok(&top.path, "", &out, &[]);
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[("testdata/sheet/twice.txtar", TWICE_HAND), (ROOT_REG, "")],
-        ),
-    );
+    strip_ok(&top.path, "", NEXT_LINE, &[]);
+    same_tree(&top.path, &with(&files, &[(&reg_path("."), "")]));
 }
 
 /// The test of the name that the Go hypercase runs, as strip's --test takes
@@ -601,350 +859,167 @@ fn go_perturbation(name: &str) -> String {
     InputId::perturbation(name, LANG.go).name_and_lang()
 }
 
-/// Go: TestStripTest. --test limits strip to the test's sections, at every
-/// level, a file converter's via/ among them, and leaves the registries and
-/// findings files.
+/// Go: TestStripTest. --test limits strip to the test's files, at every
+/// level, a file converter's via/ among them, in the harness directory of
+/// the package that owns it, and leaves the registries and findings.
 #[test]
 fn test_strip_test() {
-    let evaluate = r"^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?out/evaluate/go/";
+    let (root_hd, format_hd) = (regex::escape(ROOT_HD), regex::escape(FORMAT_HD));
+    // Each test, what strip prints, and the files it removes.
     let table = [
         (
             "evaluate",
-            filtered(TWICE_FULL, evaluate),
-            filtered(PRICES_FULL, evaluate),
-            6,
-            6,
+            removed(ROOT_HD, 12),
+            format!(r"^{root_hd}[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?out/evaluate/"),
         ),
         (
             "import",
-            TWICE_FULL.to_owned(),
-            filtered(
-                PRICES_FULL,
-                r"^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?(via|out)/import/go/",
+            removed(ROOT_HD, 6),
+            format!(
+                r"^{root_hd}[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?(via|out)/import/"
             ),
-            0,
-            6,
+        ),
+        (
+            "resolve",
+            removed(FORMAT_HD, 6),
+            format!(r"^{format_hd}[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?out/resolve/"),
         ),
     ];
-    cases(
-        table
-            .into_iter()
-            .map(|(test, twice, prices, twice_n, price_n)| {
-                let f: Box<dyn FnOnce()> = Box::new(move || {
-                    let files = strip_module();
-                    let top = write_tree(&files);
-                    let mut want = String::new();
-                    if price_n > 0 {
-                        want += &format!("testdata/csv/prices.txtar: removed {price_n} sections\n");
-                    }
-                    if twice_n > 0 {
-                        want +=
-                            &format!("testdata/sheet/twice.txtar: removed {twice_n} sections\n");
-                    }
-                    strip_ok(
-                        &top.path,
-                        "",
-                        &(want + NEXT_LINE),
-                        &["--test", &go_test(test)],
-                    );
-                    same_tree(
-                        &top.path,
-                        &with(
-                            &files,
-                            &[
-                                ("testdata/sheet/twice.txtar", &twice),
-                                ("testdata/csv/prices.txtar", &prices),
-                            ],
-                        ),
-                    );
-                });
-                (test.to_owned(), f)
-            }),
-    );
+    cases(table.into_iter().map(|(test, out, re)| {
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let files = strip_module();
+            let top = write_tree(&files);
+            strip_ok(
+                &top.path,
+                "",
+                &(out + NEXT_LINE),
+                &["--test", &go_test(test)],
+            );
+            same_tree(&top.path, &without(&files, &re));
+        });
+        (test.to_owned(), f)
+    }));
 }
 
-/// Go: TestStripPerturbation. --perturbation limits strip to the sections
-/// under the perturbation's variant, its inputs among them, and leaves the
-/// registries and findings files. With --test, only the test's sections
-/// under the variant go.
+/// Go: TestStripPerturbation. --perturbation limits strip to the files
+/// under the perturbation's variant, its in/ files among them, in every
+/// harness directory of its language, and leaves the registries and
+/// findings. With --test, only the test's files under the variant go.
 #[test]
 fn test_strip_perturbation() {
+    let (root_hd, format_hd) = (regex::escape(ROOT_HD), regex::escape(FORMAT_HD));
     let files = strip_module();
-    let top = write_tree(&files);
-    strip_ok(
-        &top.path,
-        "",
-        &format!("testdata/sheet/twice.txtar: removed 4 sections\n{NEXT_LINE}"),
-        &["--perturbation", &go_perturbation("looped")],
-    );
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[(
-                "testdata/sheet/twice.txtar",
-                &filtered(TWICE_FULL, "^perturbation/looped/go/"),
-            )],
+    let (looped, padded) = (go_perturbation("looped"), go_perturbation("padded"));
+    let (resolve, import) = (go_test("resolve"), go_test("import"));
+    let table: [(&[&str], String, String); 3] = [
+        (
+            &["--perturbation", &looped],
+            removed(FORMAT_HD, 2) + &removed(ROOT_HD, 2),
+            "^testdata/hypercase/go/(~|format)/sheet/twice/perturbation/looped/".to_owned(),
         ),
-    );
-
-    let top = write_tree(&files);
-    strip_ok(
-        &top.path,
-        "",
-        &format!("testdata/sheet/twice.txtar: removed 2 sections\n{NEXT_LINE}"),
-        &[
-            "--perturbation",
-            &go_perturbation("looped"),
-            "--test",
-            &go_test("resolve"),
-        ],
-    );
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[(
-                "testdata/sheet/twice.txtar",
-                &filtered(TWICE_FULL, "^perturbation/looped/go/out/resolve/go/"),
-            )],
+        (
+            &["--perturbation", &looped, "--test", &resolve],
+            removed(FORMAT_HD, 2),
+            format!("^{format_hd}sheet/twice/perturbation/looped/out/resolve/"),
         ),
-    );
-
-    let top = write_tree(&files);
-    strip_ok(
-        &top.path,
-        "",
-        &format!("testdata/csv/prices.txtar: removed 2 sections\n{NEXT_LINE}"),
-        &[
-            "--test",
-            &go_test("import"),
-            "--perturbation",
-            &go_perturbation("padded"),
-        ],
-    );
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[(
-                "testdata/csv/prices.txtar",
-                &filtered(PRICES_FULL, "^perturbation/padded/go/(via|out)/import/go/"),
-            )],
+        (
+            &["--test", &import, "--perturbation", &padded],
+            removed(ROOT_HD, 2),
+            format!("^{root_hd}csv/prices/perturbation/padded/(via|out)/import/"),
         ),
-    );
+    ];
+    for (args, out, re) in &table {
+        let top = write_tree(&files);
+        strip_ok(&top.path, "", &format!("{out}{NEXT_LINE}"), args);
+        same_tree(&top.path, &without(&files, re));
+    }
 }
 
-/// Go: TestStripNoMatch. A --test or --perturbation that matches no section
-/// under the corpus root fails, naming it, and nothing is written.
+/// Go: TestStripNoMatch. A --test that no package over the corpus root
+/// owns, and a --perturbation that matches no file in a harness directory
+/// of the corpus root, fail, naming it, and nothing is removed.
 #[test]
 fn test_strip_no_match() {
     let files = strip_module();
     let top = write_tree(&files);
+    let (nutrition, nope) = (go_test("nutrition"), go_perturbation("nope"));
+    let (import, looped, padded) = (
+        go_test("import"),
+        go_perturbation("looped"),
+        go_test("padded"),
+    );
     let table: [(&[&str], &str); 4] = [
         (
-            &["--test", &go_test("nutrition")],
-            "hypercase strip: --test nutrition/go matches no section under the corpus root .: no archive holds out/nutrition/go/… or via/nutrition/go/…, at any level.\nName a test or perturbation whose sections an archive holds.\n",
+            &["--test", &nutrition],
+            "hypercase strip: --test nutrition/go matches no file under the corpus root .: no registry of it lists nutrition/go as its package's own, so no harness directory has its files.\nName a test a package over the corpus root owns.\n",
         ),
         (
-            &["--perturbation", &go_perturbation("nope")],
-            "hypercase strip: --perturbation nope/go matches no section under the corpus root .: no archive holds perturbation/nope/go/….",
+            &["--perturbation", &nope],
+            "hypercase strip: --perturbation nope/go matches no file under the corpus root .: no harness directory of it has perturbation/nope/….\nName a test or perturbation whose files a harness directory has.\n",
         ),
         (
-            &[
-                "--test",
-                &go_test("import"),
-                "--perturbation",
-                &go_perturbation("looped"),
-            ],
-            "hypercase strip: --test import/go --perturbation looped/go matches no section under the corpus root .: no archive holds perturbation/looped/go/out/import/go/… or perturbation/looped/go/via/import/go/….",
+            &["--test", &import, "--perturbation", &looped],
+            "hypercase strip: --test import/go --perturbation looped/go matches no file under the corpus root .: no harness directory of it has perturbation/looped/out/import/… or perturbation/looped/via/import/….\nName a test or perturbation whose files a harness directory has.\n",
         ),
         (
-            &["--test", &go_test("padded")],
-            "hypercase strip: --test padded/go matches no section",
+            &["--test", &padded],
+            "hypercase strip: --test padded/go matches no file under the corpus root .: no registry of it lists padded/go as its package's own",
         ),
     ];
     for (args, want) in table {
         strip_fails(&top.path, "", 1, args, &[want]);
     }
-    let lock = fs::join(&[top.path.as_str(), "testdata", LOCK_FILE]);
-    match osfs::stat(&lock) {
-        Err(err) if err.is_not_exist() => {}
-        Err(err) => panic!("a strip that matched nothing took the lock: {err}"),
-        Ok(_) => panic!("a strip that matched nothing took the lock: <nil>"),
-    }
     same_tree(&top.path, &files);
-}
-
-/// Go: TestStripNoMatchLeft. When only archives that strip leaves as they
-/// are contain the sections --test names, the failure lists those archives,
-/// each with why, and no other, and nothing is written. An archive that
-/// can't be read is listed with them, since it may contain them.
-#[test]
-fn test_strip_no_match_left() {
-    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n-- out/nutrition/go/outcome --\npassed\n";
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n";
-    let x = STRAY.replace("nutrition", "evaluate");
-    let files = with(
-        &strip_module(),
-        &[
-            ("testdata/sheet/twin.txtar", TWIN),
-            ("testdata/sheet/old/y.txtar", STRAY),
-            ("testdata/x.txtar", &x),
-        ],
-    );
-    let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &["--test", &go_test("nutrition")]);
-    let want = r#"hypercase strip: --test nutrition/go matches no section that strip removes under the corpus root .. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:
-testdata/sheet/old/y.txtar: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it.
-testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/go/outcome: the section appears twice. Fix the archive by hand.
-Fix them, then run hypercase strip --test nutrition/go again.
-"#;
-    assert!(
-        r.code == 1 && r.stdout.is_empty() && r.stderr == want,
-        "strip --test nutrition/go exited {}, printing {:?}, with stderr (-want +got):\n{}",
-        r.code,
-        r.stdout,
-        diff::lines(want.as_bytes(), r.stderr.as_bytes())
-    );
-    same_tree(&top.path, &files);
-
-    // An archive that can't be read, one with no permissions, may hold
-    // them, and is listed with why.
-    let files = with(&strip_module(), &[("testdata/sheet/locked.txtar", STRAY)]);
-    let top = write_tree(&files);
-    let locked = fs::join(&[top.path.as_str(), "testdata", "sheet", "locked.txtar"]);
-    osfs::chmod(&locked, FileMode(0)).unwrap_or_else(|err| panic!("{err}"));
-    let _restore = Chmod(locked.clone(), 0o644);
-    if osfs::read_file(&locked).is_ok() {
-        eprintln!(
-            "skipped: a file with no permissions reads here, as it does for root, so no read fails on it"
-        );
-        return;
-    }
-    let r = strip_in(&top.path, "", &["--test", &go_test("nutrition")]);
-    let want = format!(
-        "hypercase strip: --test nutrition/go matches no section that strip removes under the corpus root .. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:\ntestdata/sheet/locked.txtar: reading it failed: open {locked}: permission denied.\nFix them, then run hypercase strip --test nutrition/go again.\n"
-    );
-    assert!(
-        r.code == 1 && r.stdout.is_empty() && r.stderr == want,
-        "strip --test nutrition/go exited {}, printing {:?}, with stderr (-want +got):\n{}",
-        r.code,
-        r.stdout,
-        diff::lines(want.as_bytes(), r.stderr.as_bytes())
-    );
-    osfs::chmod(&locked, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
-    same_tree(&top.path, &files);
-}
-
-/// Go: TestStripWalk. The walk for archives passes over a directory under
-/// testdata/ that a registry names as another corpus root, and over one
-/// with a testdata/hypercase/ of its own, the top of another repository's
-/// copy, and strip leaves their files as they are, and doesn't list them.
-/// A directory with a manifest with a workspace table, a nested workspace,
-/// is neither, so the walk reads it: strip lists its archive, which lies
-/// below a corpus's directory, as one it left as it was.
-#[test]
-fn test_strip_walk() {
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n";
-    let nested = format!("testdata/nested/{}", MANIFEST.rust);
-    let inner = format!("testdata/inner/{ROOT_REG}");
-    let mut files = with(
-        &strip_module(),
-        &[
-            (&nested, WORKSPACE_MANIFEST),
-            ("testdata/nested/sheet/b.txtar", STRAY),
-            (&inner, &strip_registry(".", ".", &sheets_update())),
-            ("testdata/inner/testdata/sheet/c.txtar", STRAY),
-            ("testdata/inner/testdata/sheet/d/e.txtar", STRAY),
-            ("testdata/inner/sheet/f.txtar", STRAY),
-            (
-                &reg_path("named"),
-                &strip_registry("named", "testdata/named", &sheets_update()),
-            ),
-            ("testdata/named/testdata/sheet/g.txtar", STRAY),
-            ("testdata/named/sheet/h.txtar", STRAY),
-        ],
-    );
-    with_tests(&mut files, "named");
-    let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &[]);
-    let want = format!(
-        "testdata/csv/prices.txtar: removed {} sections\n{}testdata/nested/sheet/b.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/nested/, so it is no input. Move it into a corpus's directory, or delete it, then run hypercase strip again.\ntestdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        section_count(PRICES_FULL) - section_count(PRICES_HAND),
-        kept_regs(KEPT),
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    );
-    assert!(
-        r.code == 1 && r.stderr.is_empty() && r.stdout == want,
-        "strip exited {}, with stderr {:?}, and printed (-want +got):\n{}",
-        r.code,
-        r.stderr,
-        diff::lines(want.as_bytes(), r.stdout.as_bytes())
-    );
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[
-                ("testdata/sheet/twice.txtar", TWICE_HAND),
-                ("testdata/csv/prices.txtar", PRICES_HAND),
-                ("testdata/checks/located.txt", ""),
-                ("format/testdata/checks/formulas.txt", ""),
-            ],
-        ),
-    );
 }
 
 /// Go: TestStripUpdates. Strip's last line names the update that each
 /// registry of the corpus root records, each once, in the registries'
 /// order: the root package's, which a/b/c's records too; format's, as a
-/// package of a workspace of its own in format records it; and that of
-/// r's Rust registry, of a workspace of its own in r. Strip removes every
-/// one of the registries, so each update writes its own again.
+/// package of a workspace of its own in format records it; and that of r's
+/// Rust registry, of a workspace of its own in r. Strip removes every one
+/// of the registries, so each update writes its own again.
 #[test]
 fn test_strip_updates() {
-    let format = strip_registry(
-        "format",
-        ".",
-        &Update {
-            dir: dir_at("format"),
-            command: format!("FORMAT_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
-        },
-    );
-    let rust_reg = registry::path_of(
-        LANG.rust,
-        &root::parse_package("r").unwrap_or_else(|err| panic!("{err}")),
-    );
-    let rust = marshal(&Registry {
+    let r = root::parse_package("r").unwrap_or_else(|err| panic!("{err}"));
+    let rust = Registry {
         update: Update {
             dir: dir_at("r"),
-            command: format!("{SHEETS_VAR}=1 {}", TEST_COMMAND.rust),
+            command: format!("{SHEETS_VAR}=1 cargo test --workspace"),
         },
         root_package: true,
         corpus_root: dir_at("."),
-        test_files: vec!["tests/[^.]*.rs".to_owned()],
+        test_files: strings(&["tests/[^.]*.rs"]),
         ..Registry::default()
+    };
+    let rust_at = registry::path_of(LANG.rust, &r);
+    let files = strip_module();
+    let format = edited(at(&files, &reg_path("format")), |g| {
+        g.update = Update {
+            dir: dir_at("format"),
+            command: format!("FORMAT_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
+        };
     });
     let files = with(
-        &strip_module(),
+        &files,
         &[
-            (FORMAT_REG, &format),
+            (&reg_path("format"), &format),
             ("r/tests/corpus.rs", "// A rust harness.\n"),
-            (&rust_reg, &rust),
+            (&rust_at, &marshal(&rust)),
         ],
     );
     let top = write_tree(&files);
     strip_ok(
         &top.path,
         "",
-        &(both_removed()
+        &(removed(FORMAT_HD, 7)
+            + &removed(ROOT_HD, 24)
             + "Next, run SHEETS_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, FORMAT_UPDATE_GOLDEN=1 cargo test --workspace in format and SHEETS_UPDATE_GOLDEN=1 cargo test --workspace in r, and again until nothing changes.\n"),
         &[],
     );
-    let mut stripped: Vec<(&str, &str)> = STRIPPED.to_vec();
-    stripped.push((&rust_reg, ""));
-    same_tree(&top.path, &with(&files, &stripped));
+    same_tree(
+        &top.path,
+        &with(&stripped_module(&files), &[(&rust_at, "")]),
+    );
 }
 
 /// Go: TestStripUsage. A repeated flag, an unknown flag, an argument and an
@@ -1053,11 +1128,11 @@ fn test_strip_usage() {
     same_tree(&top.path, &files);
 }
 
-// The gaps fixture: the strip fixture with four cases a gap marks,
-// evaluate's and perturbation/looped/resolve's in twice's gaps,
-// variant/cycle/resolve's in its variant's, and import's in prices's.
-const TWICE_GAPS: &str = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.\n";
-const CYCLE_GAPS: &str = "resolve/go Says which cell to break the cycle at. Waits on sheets#6.\n";
+// The gaps fixture: the strip fixture with four cases a gap marks. twice's
+// gaps mark evaluate/go and perturbation/looped/go resolve/go, its variant
+// cycle's mark resolve/go, and prices's mark import/go.
+const TWICE_GAPS: &str = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle. Waits on sheets#5.\n";
+const CYCLE_GAPS: &str = "resolve/go Says where to break the cycle. Waits on sheets#6.\n";
 const PRICES_GAPS: &str = "import/go Keeps the price's currency. Waits on sheets#7.\n";
 
 /// Go: gapsModule.
@@ -1077,156 +1152,101 @@ fn gaps_module() -> BTreeMap<String, String> {
         &format!("-- gaps --\n{PRICES_GAPS}-- via/import/go/sheet/A1 --"),
         1,
     );
-    with(
-        &strip_module(),
+    harnessed(&with(
+        &strip_files(),
         &[
             ("testdata/sheet/twice.txtar", &twice),
             ("testdata/csv/prices.txtar", &prices),
         ],
-    )
+    ))
 }
 
-/// Go: TestStripGaps. Strip leaves the sections of a case a gap marks in
+/// The files of the gaps fixture's marked cases, by slash path from the
+/// top. Go: gapsLeft.
+fn gaps_left() -> Vec<String> {
+    vec![
+        format!("{ROOT_HD}sheet/twice/out/evaluate/outcome"),
+        format!("{ROOT_HD}sheet/twice/out/evaluate/values.txt"),
+        format!("{FORMAT_HD}sheet/twice/variant/cycle/out/resolve/error.txt"),
+        format!("{FORMAT_HD}sheet/twice/variant/cycle/out/resolve/outcome"),
+        format!("{FORMAT_HD}sheet/twice/perturbation/looped/out/resolve/error.txt"),
+        format!("{FORMAT_HD}sheet/twice/perturbation/looped/out/resolve/outcome"),
+        format!("{ROOT_HD}csv/prices/via/import/sheet/A1"),
+        format!("{ROOT_HD}csv/prices/out/import/outcome"),
+    ]
+}
+
+/// `files` less the corpus root .'s harness directories, but for the
+/// registries and the files of `paths`. Go: kept.
+fn kept(files: &BTreeMap<String, String>, paths: &[String]) -> BTreeMap<String, String> {
+    let mut out = stripped_module(files);
+    let regs = [reg_path("."), reg_path("format"), reg_path("a/b/c")];
+    for p in regs.iter().chain(paths) {
+        out.insert(p.clone(), at(files, p).to_owned());
+    }
+    out
+}
+
+/// What strip says of each registry of the corpus root . that it leaves
+/// while it leaves files in the harness directories of the root package
+/// and format, after the registry's path.
+const REGS_KEPT: &str = ": left in place, since this run left files in testdata/hypercase/go/~/ and testdata/hypercase/go/format/, so that strip run again reads the registries as this run did.\n";
+
+/// Go: TestStripGaps. Strip leaves the files of a case a gap marks in
 /// place, a file converter's via/ among them, and lists the case, with the
-/// command that strips it, which names the corpus root, since a strip of
-/// every section removes the registries that name it; --gaps strips them
-/// too. Only the marked case's sections are left: a perturbation's inputs
-/// and the cases no gap marks are stripped. Every gaps section keeps its
-/// bytes.
+/// command that strips it, and keeps the registries while it leaves them;
+/// --gaps strips them too. Only the marked case's files are left: a
+/// perturbation's in/ files and the cases no gap marks are stripped. No
+/// archive changes.
 #[test]
 fn test_strip_gaps() {
     let files = gaps_module();
     let top = write_tree(&files);
-    strip_ok(
-        &top.path,
-        "",
-        &(r#"testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --root . --test import/go --gaps strips it, and import/go's other marked cases
-testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --root . --test evaluate/go --gaps strips it, and evaluate/go's other marked cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --root . --test resolve/go --gaps strips it, and resolve/go's other marked cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --root . --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/
-"#
-        .to_owned()
-            + NEXT_LINE),
-        &[],
+    let want = format!(
+        "testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked cases\n{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}{root_removed}{root}{REGS_KEPT}testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\ntestdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/\ntestdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n{NEXT_LINE}",
+        abc = reg_path("a/b/c"),
+        fmt_removed = removed(FORMAT_HD, 3),
+        fmt = reg_path("format"),
+        root_removed = removed(ROOT_HD, 20),
+        root = reg_path("."),
     );
-    let got = tree(&top.path);
-    let twice = format!(
-        r#"A1 is twice B1.
--- in/sheet/A1 --
-=B1*2
--- in/sheet/B1 --
-3
--- gaps --
-{TWICE_GAPS}-- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-A1 6
-B1 3
--- variant/cycle/about --
-B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/flaws --
-circular
--- variant/cycle/gaps --
-{CYCLE_GAPS}-- variant/cycle/in/sheet/B1 --
-=A1
--- variant/cycle/out/resolve/go/error.txt --
-A1 -> B1 -> A1: cycle
--- variant/cycle/out/resolve/go/outcome --
-failed
--- perturbation/looped/go/out/resolve/go/error.txt --
-A1 -> A1: cycle
--- perturbation/looped/go/out/resolve/go/outcome --
-failed
-"#
-    );
-    let prices = format!(
-        r#"A CSV of one price, which import makes a sheet of.
--- in/csv/prices.csv --
-A1,3
--- gaps --
-{PRICES_GAPS}-- via/import/go/sheet/A1 --
-3
--- out/import/go/outcome --
-passed
--- variant/doubled/about --
-The price is doubled.
--- variant/doubled/in/csv/prices.csv --
-A1,6
-"#
-    );
-    let mut errs = Vec::new();
-    for (path, want) in [
-        ("testdata/sheet/twice.txtar", twice.as_str()),
-        ("testdata/csv/prices.txtar", prices.as_str()),
-    ] {
-        if at(&got, path) != want {
-            errs.push(format!(
-                "{path} (-want +got):\n{}",
-                diff::lines(want.as_bytes(), at(&got, path).as_bytes())
-            ));
-        }
-    }
-    assert!(errs.is_empty(), "{}", errs.join("\n"));
+    strip_ok(&top.path, "", &want, &[]);
+    same_tree(&top.path, &kept(&files, &gaps_left()));
 
-    // --gaps strips the marked cases too, and leaves every gaps section.
-    // The strip of every section removed the registries, so --root names
-    // the corpus root.
+    // --gaps strips the marked cases too, and then the registries, which
+    // name the corpus root, so strip finds it with no --root.
     strip_ok(
         &top.path,
         "",
-        &("testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n".to_owned() + &no_registry_line(".")),
-        &["--root", ".", "--gaps"],
+        &(removed(FORMAT_HD, 4) + &removed(ROOT_HD, 4) + NEXT_LINE),
+        &["--gaps"],
     );
-    let got = tree(&top.path);
-    let gaps: [(&str, &[(&str, &str)]); 2] = [
-        (
-            "testdata/sheet/twice.txtar",
-            &[("gaps", TWICE_GAPS), ("variant/cycle/gaps", CYCLE_GAPS)],
-        ),
-        ("testdata/csv/prices.txtar", &[("gaps", PRICES_GAPS)]),
-    ];
-    for (path, gaps) in gaps {
-        let a = archive::parse(at(&got, path).as_bytes());
-        assert!(
-            a.sections.len() == a.hand_written_sections().len(),
-            "{path} keeps update-written sections:\n{}",
-            at(&got, path)
-        );
-        for (name, want) in gaps {
-            let data = a.section(name).unwrap_or_default();
-            assert!(
-                data == want.as_bytes(),
-                "{path}'s {name} is {:?}, not {want:?}",
-                String::from_utf8_lossy(data)
-            );
-        }
-    }
+    same_tree(&top.path, &stripped_module(&files));
 }
 
-/// Go: TestStripVariantGap. Strip leaves the in/ and delete of a
+/// Go: TestStripVariantGap. Strip leaves the in/ and delete files of a
 /// perturbation's variant a gap marks, and lists the variant, with the
-/// command that strips it: `--perturbation` with the variant, and `--gaps`.
-/// The cases on the variant, which no gap marks, go. That command strips
-/// the variant's sections, and those of the perturbation's variant of each
-/// other archive under the corpus root, which a gap marks too here, as the
-/// line says; and `--gaps` with no other flag strips them too.
+/// command that strips it: --perturbation with the variant, and --gaps. The
+/// cases of the variant, which no gap marks, go. That command strips the
+/// variant's files, and those of the perturbation's variant of each other
+/// archive under the corpus root, which a gap marks too here, as the line
+/// says; and --gaps with no other flag strips them too.
 #[test]
 fn test_strip_variant_gap() {
-    let gaps = "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n";
+    const GAPS: &str =
+        "perturbation/renamed/go * renamed keeps the names A1 and B1. Waits on sheets#8.\n";
     let twice = TWICE_FULL.replacen(
         "-- out/evaluate/go/outcome --",
-        &format!("-- gaps --\n{gaps}-- out/evaluate/go/outcome --"),
+        &format!("-- gaps --\n{GAPS}-- out/evaluate/go/outcome --"),
         1,
     );
-    let files = with(
-        &strip_module(),
+    let files = harnessed(&with(
+        &strip_files(),
         &[
             ("testdata/sheet/twice.txtar", &twice),
             ("testdata/sheet/again.txtar", &twice),
         ],
-    );
+    ));
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &[]);
     assert!(
@@ -1237,76 +1257,53 @@ fn test_strip_variant_gap() {
     );
     let left = |name: &str| {
         format!(
-            "testdata/sheet/{name}.txtar: removed 13 sections\ntestdata/sheet/{name}.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --root . --perturbation renamed/go --gaps strips it, with every other section under perturbation/renamed/go/, and renamed/go's variants of the other archives under the corpus root, those a gap marks among them\n"
+            "testdata/sheet/{name}.txtar: left the variant perturbation/renamed/go, which the gap on line 1 of gaps marks; hypercase strip --perturbation renamed/go --gaps strips it, with every other file under perturbation/renamed/, and renamed/go's variants of the other archives under the corpus root, those a gap marks among them\n"
         )
     };
     assert!(
-        r.stdout
-            .contains(&format!("{}{}", left("again"), left("twice"))),
-        "strip doesn't list the variants it left:\n{}",
+        r.stdout.contains(&removed(FORMAT_HD, 13))
+            && r.stdout.contains(&removed(ROOT_HD, 28))
+            && r.stdout.contains(&(left("again") + &left("twice"))),
+        "strip doesn't list the files it removed and the variants it left:\n{}",
         r.stdout
     );
-    let kept = filtered(
-        &twice,
-        "^(out/|variant/cycle/out/|perturbation/looped/go/|perturbation/renamed/go/out/)",
-    );
-    const BOTH: [&str; 2] = ["testdata/sheet/again.txtar", "testdata/sheet/twice.txtar"];
-    let got = tree(&top.path);
-    for p in BOTH {
-        assert!(
-            at(&got, p) == kept,
-            "{p} (-want +got):\n{}",
-            diff::lines(kept.as_bytes(), at(&got, p).as_bytes())
-        );
+    let mut variants = Vec::new();
+    for name in ["again", "twice"] {
+        for f in ["in/sheet/A2", "in/sheet/B2", "delete"] {
+            variants.push(format!("{ROOT_HD}sheet/{name}/perturbation/renamed/{f}"));
+        }
     }
-    let stripped = got;
-    let want = filtered(&kept, "^perturbation/renamed/go/");
-    let strips_both = format!(
-        "testdata/sheet/again.txtar: removed 3 sections\ntestdata/sheet/twice.txtar: removed 3 sections\n{}",
-        no_registry_line(".")
-    );
+    same_tree(&top.path, &kept(&files, &variants));
+    let stripped = tree(&top.path);
 
-    // The command strip printed strips the variant of each archive.
+    // The command strip printed strips the variant of each archive, and
+    // leaves the registries, as a strip limited to a perturbation does.
     strip_ok(
         &top.path,
         "",
-        &strips_both,
-        &[
-            "--root",
-            ".",
-            "--perturbation",
-            &go_perturbation("renamed"),
-            "--gaps",
-        ],
+        &(removed(ROOT_HD, 6) + NEXT_LINE),
+        &["--perturbation", &go_perturbation("renamed"), "--gaps"],
     );
-    let got = tree(&top.path);
-    for p in BOTH {
-        assert!(
-            at(&got, p) == want,
-            "{p} (-want +got):\n{}",
-            diff::lines(want.as_bytes(), at(&got, p).as_bytes())
-        );
-    }
+    same_tree(&top.path, &kept(&files, &[]));
 
-    // So does --gaps alone.
+    // So does --gaps alone, which then strips the registries.
     let top = write_tree(&stripped);
-    strip_ok(&top.path, "", &strips_both, &["--root", ".", "--gaps"]);
-    let got = tree(&top.path);
-    for p in BOTH {
-        assert!(
-            at(&got, p) == want,
-            "{p} (-want +got):\n{}",
-            diff::lines(want.as_bytes(), at(&got, p).as_bytes())
-        );
-    }
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(ROOT_HD, 6) + NEXT_LINE),
+        &["--gaps"],
+    );
+    same_tree(&top.path, &stripped_module(&files));
 }
 
 /// Go: TestStripGapCommand. The command strip prints for a marked case
 /// strips that case and the test's other marked cases, and no other. Each,
-/// run as its line says after a strip with no flags, leaves the marked cases
-/// of the other tests. perturbation/looped/resolve's, with --perturbation,
-/// leaves variant/cycle/resolve; variant/cycle/resolve's, which no flag
-/// limits to its variant, strips perturbation/looped/resolve too.
+/// run as its line says after a strip with no flags, leaves the marked
+/// cases of the other tests. perturbation/looped/go/resolve/go's, with
+/// --perturbation, leaves variant/cycle/resolve/go;
+/// variant/cycle/resolve/go's, which no flag limits to its variant, strips
+/// perturbation/looped/go/resolve/go too.
 #[test]
 fn test_strip_gap_command() {
     let top = write_tree(&gaps_module());
@@ -1321,251 +1318,141 @@ fn test_strip_gap_command() {
     let re =
         Regex::new(r"left the case (\S+), which [^;]* marks; hypercase strip (.*) strips it, ")
             .expect("a regexp");
-    let mut cmds: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for m in re.captures_iter(&r.stdout) {
-        cmds.insert(
-            m[1].to_owned(),
-            m[2].split_whitespace().map(str::to_owned).collect(),
-        );
-    }
+    let cmds: BTreeMap<String, Vec<String>> = re
+        .captures_iter(&r.stdout)
+        .map(|m| {
+            (
+                m[1].to_owned(),
+                m[2].split_whitespace().map(str::to_owned).collect(),
+            )
+        })
+        .collect();
     assert!(
         cmds.len() == 4,
         "strip printed the commands {cmds:?} for four marked cases:\n{}",
         r.stdout
     );
-    let table: [(String, &str, &[&str]); 4] = [
+    let left = gaps_left();
+    let table = [
+        (go_test("evaluate"), left[..2].to_vec()),
+        (go_test("import"), left[6..].to_vec()),
         (
-            go_test("evaluate"),
-            "testdata/sheet/twice.txtar",
-            &["out/evaluate/go/outcome", "out/evaluate/go/values.txt"],
+            format!(
+                "{}{}",
+                InputId::variant("cycle").prefix(),
+                go_test("resolve")
+            ),
+            left[2..6].to_vec(),
         ),
         (
-            go_test("import"),
-            "testdata/csv/prices.txtar",
-            &["via/import/go/sheet/A1", "out/import/go/outcome"],
-        ),
-        (
-            InputId::variant("cycle").prefix() + &go_test("resolve"),
-            "testdata/sheet/twice.txtar",
-            &[
-                "variant/cycle/out/resolve/go/error.txt",
-                "variant/cycle/out/resolve/go/outcome",
-                "perturbation/looped/go/out/resolve/go/error.txt",
-                "perturbation/looped/go/out/resolve/go/outcome",
-            ],
-        ),
-        (
-            InputId::perturbation("looped", LANG.go).prefix() + &go_test("resolve"),
-            "testdata/sheet/twice.txtar",
-            &[
-                "perturbation/looped/go/out/resolve/go/error.txt",
-                "perturbation/looped/go/out/resolve/go/outcome",
-            ],
+            format!(
+                "{}{}",
+                InputId::perturbation("looped", LANG.go).prefix(),
+                go_test("resolve")
+            ),
+            left[4..6].to_vec(),
         ),
     ];
-    let (stripped, cmds) = (&stripped, &cmds);
-    cases(table.iter().map(|(kase, archive, removed)| {
-        let (archive, removed) = (*archive, *removed);
+    let (cmds, stripped) = (&cmds, &stripped);
+    cases(table.into_iter().map(|(kase, removed)| {
+        let name = kase.replace('/', "_");
         let f: Box<dyn FnOnce() + '_> = Box::new(move || {
-            // The strip removed the registries, and left
-            // testdata/hypercase/, which tree reads no file of.
             let dir = write_tree(stripped);
-            osfs::mkdir_all(&fs::join(&[dir.path.as_str(), REGISTRIES]), FileMode(0o755))
-                .unwrap_or_else(|err| panic!("{err}"));
-            let args: Vec<&str> = cmds
-                .get(kase.as_str())
-                .map(|c| c.iter().map(String::as_str).collect())
-                .unwrap_or_default();
-            let r = strip_in(&dir.path, "", &args);
+            let cmd: Vec<&str> = cmds[&kase].iter().map(String::as_str).collect();
+            let r = strip_in(&dir.path, "", &cmd);
             assert!(
                 r.code == 0 && r.stderr.is_empty(),
                 "hypercase strip {} exited {}:\n{}",
-                args.join(" "),
+                cmd.join(" "),
                 r.code,
                 r.stderr
             );
-            let names: Vec<String> = removed.iter().map(|n| regex::escape(n)).collect();
-            let left = filtered(at(stripped, archive), &format!("^({})$", names.join("|")));
-            same_tree(&dir.path, &with(stripped, &[(archive, &left)]));
+            let mut want = stripped.clone();
+            for p in &removed {
+                want.remove(p);
+            }
+            same_tree(&dir.path, &want);
         });
-        (kase.replace('/', "_"), f)
+        (name, f)
     }));
 }
 
-/// Twice with a via/resolve/… in a case a gap marks, resolve's, where
-/// resolve is a converter. Go: resolveViaTwice.
-fn resolve_via_twice() -> String {
-    TWICE_FULL.replacen(
-        "-- out/evaluate/go/outcome --",
-        "-- gaps --\nresolve/go Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --",
-        1,
-    )
-}
-
-/// The types the strip fixture's converters go between: a sheet, which
-/// resolve resolves to a graph, and a CSV export, which import imports as a
-/// sheet. Go: stripSheet, stripGraph and stripCSV.
-fn strip_sheet() -> TypeName {
-    type_name("sheets.Sheet", "example.com/sheets.Sheet")
-}
-
-/// Go: stripGraph.
-fn strip_graph() -> TypeName {
-    type_name("*sheets.Graph", "*example.com/sheets.Graph")
-}
-
-/// Go: stripCSV.
-fn strip_csv() -> TypeName {
-    type_name("sheets.CSV", "example.com/sheets.CSV")
-}
-
-/// A converter, from one type to another, over the corpus sheet or csv,
-/// with one path from it.
-fn converter(
-    name: &str,
-    (input, product): (TypeName, TypeName),
-    file: bool,
-    corpus: &str,
-) -> Converter {
-    Converter {
-        name: name.to_owned(),
-        input,
-        product,
-        file,
-        corpora: strings(&[corpus]),
-        paths: vec![Path {
-            corpus: corpus.to_owned(),
-            ..Path::default()
-        }],
-        ..Converter::default()
-    }
-}
-
-/// The registry of the package in `pkg` over the corpus root at the top of
-/// the repository, recording the converters over the corpora: resolve,
-/// which makes no bytes, and import, a file converter, and the root-package
-/// check where `pkg` is the corpus root. Go: convertersRegistry.
-fn converters_registry(pkg: &str) -> String {
-    reg_in(
-        ".",
-        &Registry {
-            update: sheets_update(),
-            root_package: pkg == ".",
-            converters: vec![
-                converter("resolve", (strip_sheet(), strip_graph()), false, "sheet"),
-                converter("import", (strip_csv(), strip_sheet()), true, "csv"),
-            ],
-            ..Registry::default()
-        },
-    )
-}
-
-/// Go: TestStripGapsVia. A via/<test>/<lang>/… goes with a marked case only for
-/// a file converter, as the runner reads a case. Where the registries say the
-/// test is a converter of no bytes, resolve here, a via/resolve/… is part of no
-/// case, and --test resolve removes it while it leaves the marked case's
-/// out/resolve/…. Where no registry says, it may be a file converter's, and is
-/// left with the case. Registries that disagree on whether it is a file
-/// converter fail strip, as they fail every reader, and nothing is written. So
-/// does a registry that can't be read: one that isn't a registry, one of
+/// Go: TestStripGapsVia. A via/<test>/… goes with a marked case only for a
+/// file converter, as a reader reads a case. Where the registries say the
+/// test is a converter of no bytes, resolve here, no reader reads a
+/// via/resolve/… of its harness directory, which is part of no case, so
+/// --test resolve/go removes it while it leaves the marked case's
+/// out/resolve/…. Registries that disagree on whether it is a file
+/// converter fail strip, as they fail every reader, and nothing is removed.
+/// So does a registry that can't be read: one that isn't a registry, one of
 /// another format, and one whose paths don't follow its corpora.
 #[test]
 fn test_strip_gaps_via() {
-    let twice = resolve_via_twice();
-    let converters = converters_registry(".");
-    let older = converters.replacen(
-        &format!(r#""format": {}"#, registry::FORMAT),
-        &format!(r#""format": {}"#, registry::FORMAT - 1),
+    let twice = TWICE_FULL.replacen(
+        "-- out/evaluate/go/outcome --",
+        "-- gaps --\nresolve/go Names the cycle. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --",
         1,
     );
-    assert!(
-        older != converters,
-        "the registry holds no format {}",
-        registry::FORMAT
+    let files = harnessed(&with(
+        &strip_files(),
+        &[("testdata/sheet/twice.txtar", &twice)],
+    ));
+    let via = format!("{FORMAT_HD}sheet/twice/via/resolve/sheet/A1");
+    assert!(files.contains_key(&via), "the fixture has no {via}");
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(FORMAT_HD, 6)
+            + "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"
+            + NEXT_LINE),
+        &["--test", &go_test("resolve")],
     );
-    let bytes_resolve = |pkg: &str| {
-        reg_in(
-            ".",
-            &Registry {
-                update: sheets_update(),
-                root_package: pkg == ".",
-                converters: vec![converter(
-                    "resolve",
-                    (strip_sheet(), strip_graph()),
-                    true,
-                    "sheet",
-                )],
-                ..Registry::default()
-            },
-        )
-    };
-    const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n";
-    let unknown = strip_registry(".", ".", &sheets_update());
-    let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
-    let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
-    let table: [(&str, &str, &str, &str, &[&str]); 2] = [
-        ("known", &converters, "", &six, &["via/resolve/go/sheet/A1"]),
-        ("unknown", &unknown, "", &five, &[]),
-    ];
-    let twice_ref = &twice;
-    cases(table.iter().map(|&(name, reg, format, out, removed)| {
-        let f: Box<dyn FnOnce() + '_> = Box::new(move || {
-            let mut files = with(
-                &strip_module(),
-                &[(ROOT_REG, reg), ("testdata/sheet/twice.txtar", twice_ref)],
-            );
-            if !format.is_empty() {
-                files.insert(FORMAT_REG.to_owned(), format.to_owned());
-            }
-            let top = write_tree(&files);
-            strip_ok(&top.path, "", out, &["--test", &go_test("resolve")]);
-            let got = archive::parse(at(&tree(&top.path), "testdata/sheet/twice.txtar").as_bytes());
-            let left: Vec<&str> = got
-                .sections
-                .iter()
-                .filter(|s| !archive::hand_written(&s.name))
-                .map(|s| s.name.as_str())
-                .collect();
-            let want: Vec<&str> = [
-                "via/resolve/go/sheet/A1",
-                "out/evaluate/go/outcome",
-                "out/evaluate/go/values.txt",
-                "out/resolve/go/outcome",
-                "variant/cycle/out/evaluate/go/outcome",
-                "perturbation/looped/go/in/sheet/A1",
-                "perturbation/looped/go/out/evaluate/go/outcome",
-                "perturbation/renamed/go/in/sheet/A2",
-                "perturbation/renamed/go/in/sheet/B2",
-                "perturbation/renamed/go/delete",
-                "perturbation/renamed/go/out/evaluate/go/outcome",
-                "perturbation/renamed/go/out/evaluate/go/values.txt",
-            ]
-            .into_iter()
-            .filter(|n| !removed.contains(n))
-            .collect();
-            assert!(
-                left == want,
-                "strip --test resolve left the update-written sections {left:?}, not {want:?}"
-            );
-        });
-        (name.to_owned(), f)
-    }));
-
-    for (registry, format, root, other) in [
-        (&converters, &bytes_resolve("format"), "false", "true"),
-        (
-            &bytes_resolve("."),
-            &converters_registry("format"),
-            "true",
-            "false",
+    same_tree(
+        &top.path,
+        &without(
+            &files,
+            &format!(
+                "^{}sheet/twice/(via/|(variant/[^/]+/|perturbation/[^/]+/)out/)",
+                regex::escape(FORMAT_HD)
+            ),
         ),
-    ] {
+    );
+
+    // The root package uses resolve, as a file converter or not, where
+    // format, which owns it, says the other.
+    let used = |file: bool| {
+        move |g: &mut Registry| {
+            g.converters.push(Converter {
+                owned: false,
+                file,
+                ..strip_resolve()
+            });
+        }
+    };
+    let resolve = go_test("resolve");
+    let table: [(&str, String, String, &str); 2] = [
+        (
+            "a file converter to the root package",
+            edited(at(&files, &reg_path(".")), used(true)),
+            at(&files, &reg_path("format")).to_owned(),
+            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: true\n    ./format: false\n",
+        ),
+        (
+            "a file converter to format",
+            edited(at(&files, &reg_path(".")), used(false)),
+            edited(at(&files, &reg_path("format")), |g| {
+                g.converters[0].file = true;
+            }),
+            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: false\n    ./format: true\n",
+        ),
+    ];
+    for (_, root_reg, format_reg, want) in &table {
         let files = with(
-            &strip_module(),
+            &files,
             &[
-                (ROOT_REG, registry),
-                (FORMAT_REG, format),
-                ("testdata/sheet/twice.txtar", &twice),
+                (&reg_path("."), root_reg),
+                (&reg_path("format"), format_reg),
             ],
         );
         let top = write_tree(&files);
@@ -1573,134 +1460,108 @@ fn test_strip_gaps_via() {
             &top.path,
             "",
             1,
-            &["--test", &go_test("resolve")],
+            &["--test", &resolve],
             &[
-                &format!(
-                    "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: {root}\n    ./format: {other}\n"
-                ),
+                want,
                 "Nothing was removed. End each disagreement as it says, then run hypercase strip --test resolve/go again.\n",
             ],
         );
         same_tree(&top.path, &files);
     }
 
+    let reg = at(&files, &reg_path(".")).to_owned();
+    let older = reg.replacen(
+        &format!(r#""format": {}"#, registry::FORMAT),
+        &format!(r#""format": {}"#, registry::FORMAT - 1),
+        1,
+    );
+    assert!(
+        older != reg,
+        "the registry records no format {}",
+        registry::FORMAT
+    );
     // The decoder's text is serde_json's, where Go's is encoding/json's
-    // (`json: unknown field "nope"`).
-    {
-        let nope = converters.replacen("{\n", "{\n  \"nope\": 1,\n", 1);
-        let files = with(
-            &strip_module(),
-            &[(ROOT_REG, &nope), ("testdata/sheet/twice.txtar", &twice)],
-        );
+    // (json: unknown field "nope").
+    let table: [(&str, String, String); 3] = [
+        (
+            "no registry",
+            reg.replacen("{\n", "{\n  \"nope\": 1,\n", 1),
+            "hypercase strip: testdata/hypercase/go/~/registry.json can't be read as a registry: it is not a registry: unknown field `nope`".to_owned(),
+        ),
+        (
+            "another format",
+            older,
+            format!(
+                "hypercase strip: testdata/hypercase/go/~/registry.json can't be read as a registry: it holds format {}, and this hypercase reads format {}.",
+                registry::FORMAT - 1,
+                registry::FORMAT
+            ),
+        ),
+        (
+            "no paths",
+            edited(&reg, |g| g.converters[0].paths = Vec::new()),
+            "hypercase strip: testdata/hypercase/go/~/registry.json can't be read as a registry: the converter import runs over testdata/csv/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.".to_owned(),
+        ),
+    ];
+    for (_, registry, want) in &table {
+        let files = with(&files, &[(&reg_path("."), registry)]);
         let top = write_tree(&files);
         strip_fails(
             &top.path,
             "",
             1,
-            &["--test", &go_test("resolve")],
+            &["--test", &resolve],
             &[
-                "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `corpusRoot`, `testFiles`, `update`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
+                want,
+                " Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
             ],
         );
         same_tree(&top.path, &files);
     }
-
-    let files = with(
-        &strip_module(),
-        &[(ROOT_REG, &older), ("testdata/sheet/twice.txtar", &twice)],
-    );
-    let top = write_tree(&files);
-    strip_fails(
-        &top.path,
-        "",
-        1,
-        &["--test", &go_test("resolve")],
-        &[&format!(
-            "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it holds format {}, and this hypercase reads format {}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
-            registry::FORMAT - 1,
-            registry::FORMAT
-        )],
-    );
-    same_tree(&top.path, &files);
-
-    let no_paths = reg_in(
-        ".",
-        &Registry {
-            update: sheets_update(),
-            converters: vec![Converter {
-                name: "resolve".to_owned(),
-                input: strip_sheet(),
-                product: strip_graph(),
-                corpora: strings(&["sheet"]),
-                ..Converter::default()
-            }],
-            ..Registry::default()
-        },
-    );
-    let files = with(
-        &strip_module(),
-        &[
-            (ROOT_REG, &no_paths),
-            ("testdata/sheet/twice.txtar", &twice),
-        ],
-    );
-    let top = write_tree(&files);
-    strip_fails(
-        &top.path,
-        "",
-        1,
-        &["--test", &go_test("resolve")],
-        &[
-            "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
-        ],
-    );
-    same_tree(&top.path, &files);
 }
 
-/// What strip says of a registry it keeps while a *.txtar file is left as
-/// it was. Go: the tests' constant kept.
-const KEPT: &str = ": left in place, since this run left a *.txtar file as it was, so that strip, run again as that file's line says, reads the registry as this run did.\n";
-
-/// Strip's lines for the fixture's registries of the corpus root ., each
-/// with `kept`, the reason strip left it. Go: keptRegs.
-fn kept_regs(kept: &str) -> String {
-    format!("{ROOT_REG}{kept}{ABC_REG}{kept}{FORMAT_REG}{kept}")
-}
-
-/// Go: TestStripProblems. An archive with problems of form, a sheet with a
-/// section twice or with variant/cycle/notes, is left byte for byte as it
-/// was and listed with the reason, and so is an archive no corpus holds,
-/// testdata/x.txtar and testdata/sheet/old/y.txtar, each with an out/
-/// section. The other archives are stripped, and strip exits 1. The
-/// registries stay while any of them is left.
+/// Go: TestStripProblems. The files of an archive with problems of form, a
+/// sheet with a section twice, one with variant/cycle/notes, and one with a
+/// section an update writes, are left byte for byte as they were, and the
+/// archive is listed with the reason, since strip can't read which of its
+/// cases a gap marks. The files of the other archives are removed, and
+/// strip exits 1. The registries stay while any file is left.
 #[test]
 fn test_strip_problems() {
-    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n";
-    const NOTES: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n";
+    let twin = format!("{ROOT_HD}sheet/twin/out/evaluate/outcome");
+    let notes = format!("{ROOT_HD}sheet/notes/out/evaluate/outcome");
+    let written = format!("{FORMAT_HD}sheet/written/out/resolve/outcome");
     let files = with(
         &strip_module(),
         &[
-            ("testdata/sheet/twin.txtar", TWIN),
-            ("testdata/sheet/notes.txtar", NOTES),
-            ("testdata/x.txtar", STRAY),
-            ("testdata/sheet/old/y.txtar", STRAY),
-            ("testdata/sheet/old/y.golden", STRAY),
+            (
+                "testdata/sheet/twin.txtar",
+                "A1 is 3.\n-- in/sheet/A1 --\n3\n-- in/sheet/A1 --\n3\n",
+            ),
+            (&twin, "passed\n"),
+            (
+                "testdata/sheet/notes.txtar",
+                "A1 is 3.\n-- in/sheet/A1 --\n3\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n",
+            ),
+            (&notes, "passed\n"),
+            (
+                "testdata/sheet/written.txtar",
+                "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n",
+            ),
+            (&written, "passed\n"),
         ],
     );
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &[]);
+    const LEFT: &str = ": left its files in the harness directories as they are: the archive has problems of form, so no update writes its files: ";
+    const FIX: &str = " Fix the archive by hand, then run hypercase strip again.\n";
     let want = format!(
-        "testdata/csv/prices.txtar: removed {} sections
-{}testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
-testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it, then run hypercase strip again.
-testdata/sheet/twice.txtar: removed {} sections
-testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
-testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it, then run hypercase strip again.
-{NEXT_LINE}",
-        section_count(PRICES_FULL) - section_count(PRICES_HAND),
-        kept_regs(KEPT),
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
+        "{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}{root_removed}{root}{REGS_KEPT}testdata/sheet/notes.txtar{LEFT}variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out.{FIX}testdata/sheet/twin.txtar{LEFT}in/sheet/A1: the section appears twice.{FIX}testdata/sheet/written.txtar{LEFT}out/evaluate/go/outcome: its file goes in a harness directory under testdata/hypercase/, and an archive has only what people write.{FIX}{NEXT_LINE}",
+        abc = reg_path("a/b/c"),
+        fmt_removed = removed(FORMAT_HD, 7),
+        fmt = reg_path("format"),
+        root_removed = removed(ROOT_HD, 24),
+        root = reg_path("."),
     );
     assert!(
         r.code == 1 && r.stderr.is_empty() && r.stdout == want,
@@ -1709,60 +1570,21 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
         r.stderr,
         diff::lines(want.as_bytes(), r.stdout.as_bytes())
     );
-    // The registries are kept for a strip run again, once the archives
-    // are fixed or moved; the findings files go.
-    same_tree(
-        &top.path,
-        &with(
-            &files,
-            &[
-                ("testdata/sheet/twice.txtar", TWICE_HAND),
-                ("testdata/csv/prices.txtar", PRICES_HAND),
-                ("testdata/checks/located.txt", ""),
-                ("format/testdata/checks/formulas.txt", ""),
-            ],
-        ),
-    );
+    same_tree(&top.path, &kept(&files, &[twin, notes, written]));
 }
 
 /// Go: TestStripCorpusEntries. Strip lists the inputs of each corpus a
 /// registry declares, sheet and csv here, as every reader of a corpus does.
-/// It passes over an entry whose name the Go toolchain ignores, an editor's
-/// lock file .#twice.txtar and a directory of drafts _old/, and leaves them
-/// as they are. Any other entry that is no input fails strip before it
-/// removes anything: a file that is no archive, a directory, and an archive
-/// whose name breaks the naming rule. Go's test names that archive
-/// Prices.txtar, beside prices.txtar, which a file system that ignores
-/// case, as macOS's does by default, takes for the same file; Euros.txtar
-/// breaks the rule alike.
+/// It passes over an entry whose name starts with . or _, an editor's lock
+/// file .#twice.txtar and a directory of drafts _old/, and leaves them as
+/// they are. Any other entry that is no input fails strip before it removes
+/// anything: a file that is no archive, a directory, and an archive whose
+/// name breaks the naming rule.
 #[test]
 fn test_strip_corpus_entries() {
-    let declares = reg_in(
-        ".",
-        &Registry {
-            update: sheets_update(),
-            root_package: true,
-            types: vec![
-                registry::Type {
-                    dir: "csv".to_owned(),
-                    description: "A CSV export of a sheet.".to_owned(),
-                    r#type: strip_csv(),
-                    perturbations: Vec::new(),
-                },
-                registry::Type {
-                    dir: "sheet".to_owned(),
-                    description: "A sheet.".to_owned(),
-                    r#type: strip_sheet(),
-                    perturbations: Vec::new(),
-                },
-            ],
-            ..Registry::default()
-        },
-    );
     let files = with(
         &strip_module(),
         &[
-            (ROOT_REG, &declares),
             (
                 "testdata/sheet/.#twice.txtar",
                 "someone@host.1234:1700000000",
@@ -1772,13 +1594,8 @@ fn test_strip_corpus_entries() {
         ],
     );
     let top = write_tree(&files);
-    strip_ok(
-        &top.path,
-        "",
-        &format!("{}{NEXT_LINE}", both_removed()),
-        &[],
-    );
-    same_tree(&top.path, &with(&files, STRIPPED));
+    strip_ok(&top.path, "", &strip_all_out(), &[]);
+    same_tree(&top.path, &stripped_module(&files));
 
     let table: [(&str, &str, String); 3] = [
         (
@@ -1788,14 +1605,14 @@ fn test_strip_corpus_entries() {
         ),
         (
             "testdata/sheet/old/twice.txtar",
-            TWICE_FULL,
+            TWICE_HAND,
             "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n".to_owned(),
         ),
         (
-            "testdata/csv/Euros.txtar",
-            PRICES_FULL,
+            "testdata/csv/Prices.txtar",
+            PRICES_HAND,
             format!(
-                "hypercase strip: testdata/csv/Euros.txtar is no archive a run reads: the archive's name, \"Euros\", breaks the naming rule: {}, so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.\n",
+                "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: {}, so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n",
                 archive::NAME_RULE
             ),
         ),
@@ -1808,55 +1625,68 @@ fn test_strip_corpus_entries() {
     }
 }
 
-/// Go: TestViaOfUnnamedTest. A via/gone/go/… of a test no registry names
-/// over the corpus may be a file converter's product, so hypercase strip
-/// and the view both take it as part of gone's case, as
-/// [`cases::part`](hypercase::internal::cases::part) has it. The view
-/// places it in the case, and drops no section, and its problem is that no
-/// go registry claims a test named gone over it; strip --test gone/go
-/// removes it with the case's outcome.
+/// Go: TestViaOfUnnamedTest. The files of a test no registry names over the
+/// corpus, gone here, out/gone/… and via/gone/…, in a harness directory,
+/// are files no update writes, so no reader reads them. The view lists them
+/// as a problem, and drops no section of the archive. Strip with no flags
+/// removes them, with the rest, and strip --test gone/go fails, since no
+/// package owns gone, so no harness directory has its files.
 #[test]
 fn test_via_of_unnamed_test() {
-    let files = crate::main_test::module(&[(
+    let files = module(&[(
         "x",
         "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/gone/go/outcome --\npassed\n-- via/gone/go/sheet/A1 --\n1\n",
     )]);
     let g = Repo::new();
-    g.write(&files);
+    write(&g, &files);
+    let written = tree(&g.dir);
+    for p in [
+        format!("{ROOT_HD}sheet/x/out/gone/outcome"),
+        format!("{ROOT_HD}sheet/x/via/gone/sheet/A1"),
+    ] {
+        assert!(written.contains_key(&p), "the fixture has no {p}");
+    }
     let m = model(&g, "", &[]);
     for a in &m.archives {
         for sec in &a.sections {
             assert!(!sec.dropped, "the view drops {} of {}", sec.name, a.path);
         }
     }
-    let claims = Problem {
-        r#where: "testdata/sheet/".to_owned(),
-        msg: "the directory holds 1 case of the test gone/go, and no go registry claims a test named gone over it.".to_owned(),
-        ..Problem::default()
-    };
+    let unread: Vec<Problem> = ["out/gone/inputs", "out/gone/outcome", "via/gone/sheet/A1"]
+        .iter()
+        .map(|f| Problem {
+            r#where: format!("{ROOT_HD}sheet/x/{f}"),
+            msg: "no update writes the file, by what the registries say, so the view leaves it out. Delete it, or run hypercase strip, which removes it.".to_owned(),
+            ..Problem::default()
+        })
+        .collect();
     assert!(
-        m.problems == [claims.clone()],
-        "the view's problems are {:?}, want {claims:?} alone",
+        m.problems == unread,
+        "the view's problems are {:?}, want {unread:?}",
         m.problems
     );
 
-    let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &["--test", &go_test("gone")]);
-    assert!(
-        r.code == 0 && r.stderr.is_empty(),
-        "hypercase strip --test gone/go exited {}, printing:\n{}{}",
-        r.code,
-        r.stdout,
-        r.stderr
+    strip_fails(
+        &g.dir,
+        "",
+        1,
+        &["--test", &go_test("gone")],
+        &[
+            "hypercase strip: --test gone/go matches no file under the corpus root .: no registry of it lists gone/go as its package's own, so no harness directory has its files.\nName a test a package over the corpus root owns.\n",
+        ],
     );
-    let a = archive::parse(at(&tree(&top.path), "testdata/sheet/x.txtar").as_bytes());
-    for sec in &a.sections {
-        assert!(
-            !sec.name.starts_with("out/gone/go/") && !sec.name.starts_with("via/gone/go/"),
-            "hypercase strip --test gone/go left {}",
-            sec.name
-        );
-    }
+    same_tree(&g.dir, &written);
+    strip_ok(
+        &g.dir,
+        "",
+        &(removed(ROOT_HD, 5)
+            + "Next, run M_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and again until nothing changes.\n"),
+        &[],
+    );
+    same_tree(
+        &g.dir,
+        &without(&written, &format!("^{}", regex::escape(ROOT_HD))),
+    );
 }
 
 /// Go: TestStripRegistries. Strip reads every registry in the repository's
@@ -1868,115 +1698,115 @@ fn test_via_of_unnamed_test() {
 /// corpus root records the root-package check, here rust's beside a go
 /// root package that records it, and go's and rust's both, in language
 /// order, as every reader but an update refuses them. It names each, and
-/// nothing is written.
+/// nothing is removed.
 #[test]
 fn test_strip_registries() {
     let calc = Registry {
         update: sheets_update(),
-        suites: vec![registry::Suite {
+        types: vec![strip_sheets(false)],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: strip_sheet(),
+            corpora: strings(&["sheet"]),
+            paths: vec![path("sheet", &[])],
             probe: Some(true),
-            ..suite("calc", "Runs calc.", "sheet")
+            ..Suite::default()
         }],
         ..Registry::default()
     };
-    let (format_calc, abc_calc) = (reg_in(".", &calc), reg_in(".", &calc));
-    let recorded = strip_registry("a/b/c", ".", &sheets_update()).replacen(
-        "{\n",
-        "{\n  \"harness\": \"a/b/c\",\n",
-        1,
-    );
-    // The decoder's text is serde_json's, where Go's is encoding/json's
-    // (unexpected end of JSON input, and json: unknown field "harness").
-    const EOF: &str = "it is not a registry: EOF while parsing an object at line 2 column 0";
-    let unreadable = format!(
-        "hypercase strip: {ABC_REG} can't be read as a registry: {EOF}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n"
-    );
-    let several = format!(
-        "hypercase strip: {ABC_REG} can't be read as a registry: {EOF}.\n{FORMAT_REG} is a registry, and {}.\n{STEP09_REG} is a registry, and {}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
-        stale_why(),
-        stale_why()
-    );
-    let rust_reg = registry::path_of(
+    let rust = Registry {
+        update: sheets_update(),
+        corpus_root: dir_at("."),
+        test_files: strings(&["tests/[^.]*.rs", "tests/[^.]*/main.rs"]),
+        ..Registry::default()
+    };
+    let rust_at = registry::path_of(
         LANG.rust,
         &root::parse_package("r").unwrap_or_else(|err| panic!("{err}")),
-    );
-    let rust = reg_in(
-        ".",
-        &Registry {
-            update: sheets_update(),
-            ..Registry::default()
-        },
-    );
-    let go_unchecked = reg_in(
-        ".",
-        &Registry {
-            update: sheets_update(),
-            ..Registry::default()
-        },
     );
     let unchecked = |lang: &str| {
         format!(
             "for the corpus root ., no {lang} registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one {lang} package over the corpus root, then run that package's update, which records the check in its registry.\n"
         )
     };
+    let files = strip_module();
+    let (root_reg, format_reg, abc_reg, step09_reg) = (
+        reg_path("."),
+        reg_path("format"),
+        reg_path("a/b/c"),
+        reg_path("step09"),
+    );
+    let calc = reg_in(".", &calc);
+    let rust = marshal(&rust);
+    let harness = at(&files, &abc_reg).replacen("{\n", "{\n  \"harness\": \"a/b/c\",\n", 1);
+    let go_unchecked = edited(at(&files, &root_reg), |g| g.root_package = false);
+    // The decoder's text is serde_json's, where Go's is encoding/json's
+    // (unexpected end of JSON input, and json: unknown field "harness").
+    const EOF: &str = "it is not a registry: EOF while parsing an object at line 2 column 0";
     const UNCHECKED: &str =
         "Nothing was removed. Register each check as it says, then run hypercase strip again.\n";
-    let rust_unchecked = format!("hypercase strip: {}{UNCHECKED}", unchecked(LANG.rust));
-    let each_unchecked = format!(
-        "hypercase strip: {}{}{UNCHECKED}",
-        unchecked(LANG.go),
-        unchecked(LANG.rust)
-    );
-    // Each case's name, the files it writes, and what strip says.
-    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
-    let table: [Case; 6] = [
+    // Each case's name, the files it changes, and what strip says.
+    let table: Vec<(&str, Vec<(&str, &str)>, String)> = vec![
         (
             "a test twice",
-            &[(FORMAT_REG, &format_calc), (ABC_REG, &abc_calc)],
-            &[
-                "hypercase strip: the registries of the corpus root . disagree: the test calc/go is owned by ./a/b/c and ./format, each as a suite. Test names are unique per language per corpus root, and one package owns each test.\nRename one of the suites, or remove one.\nNothing was removed. End each disagreement as it says, then run hypercase strip again.\n",
-            ],
+            vec![(&format_reg, &calc), (&abc_reg, &calc)],
+            "hypercase strip: the registries of the corpus root . disagree: the test calc/go is owned by ./a/b/c and ./format, each as a suite. Test names are unique per language per corpus root, and one package owns each test.\nRename one of the suites, or remove one.\nNothing was removed. End each disagreement as it says, then run hypercase strip again.\n".to_owned(),
         ),
-        ("unreadable", &[(ABC_REG, "{\n")], &[&unreadable]),
+        (
+            "unreadable",
+            vec![(&abc_reg, "{\n")],
+            format!(
+                "hypercase strip: {abc_reg} can't be read as a registry: {EOF}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n"
+            ),
+        ),
         (
             "a harness",
-            &[(ABC_REG, &recorded)],
-            &[
-                "hypercase strip: testdata/hypercase/go/a~b~c.json can't be read as a registry: it is not a registry: unknown field `harness`, expected one of `format`, `corpusRoot`, `testFiles`, `update`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 11. Nothing was removed.\n",
-            ],
+            vec![(&abc_reg, &harness)],
+            format!(
+                "hypercase strip: {abc_reg} can't be read as a registry: it is not a registry: unknown field `harness`"
+            ),
         ),
         (
             "several",
-            &[
-                (ABC_REG, "{\n"),
+            vec![
+                (&abc_reg, "{\n"),
                 ("format/tests/x.rs", ""),
                 ("step09/tests/x.rs", ""),
             ],
-            &[&several],
+            format!(
+                "hypercase strip: {abc_reg} can't be read as a registry: {EOF}.\n{format_reg} is a registry, and {why}.\n{step09_reg} is a registry, and {why}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
+                why = stale_why()
+            ),
         ),
         (
             "a language unchecked",
-            &[
+            vec![
                 ("r/tests/corpus.rs", "// A rust harness.\n"),
-                (&rust_reg, &rust),
+                (&rust_at, &rust),
             ],
-            &[&rust_unchecked],
+            format!("hypercase strip: {}{UNCHECKED}", unchecked(LANG.rust)),
         ),
         (
             "each language unchecked",
-            &[
-                (ROOT_REG, &go_unchecked),
+            vec![
+                (&root_reg, &go_unchecked),
                 ("r/tests/corpus.rs", "// A rust harness.\n"),
-                (&rust_reg, &rust),
+                (&rust_at, &rust),
             ],
-            &[&each_unchecked],
+            format!(
+                "hypercase strip: {}{}{UNCHECKED}",
+                unchecked(LANG.go),
+                unchecked(LANG.rust)
+            ),
         ),
     ];
-    cases(table.iter().map(|&(name, changes, want)| {
+    let files = &files;
+    cases(table.into_iter().map(|(name, changes, want)| {
         let f: Box<dyn FnOnce() + '_> = Box::new(move || {
-            let files = with(&strip_module(), changes);
+            let files = with(files, &changes);
             let top = write_tree(&files);
-            strip_fails(&top.path, "", 1, &[], want);
+            strip_fails(&top.path, "", 1, &[], &[&want]);
             same_tree(&top.path, &files);
         });
         (name.to_owned(), f)
@@ -1989,54 +1819,35 @@ fn test_strip_registries() {
 /// testdata/hypercase/ names as its corpus root: run from a/b/c or a/b,
 /// below the corpus root ., or from .x or testdata/p, it strips the corpus
 /// root ., and from step09 or step09/testdata, the corpus root step09.
-/// With no such directory, it asks for --root.
+/// With no such directory, it asks for --root. Each line names a harness
+/// directory by its path from the corpus root.
 #[test]
 fn test_strip_root() {
     let mut files = strip_module();
     with_tests(&mut files, ".x");
     with_tests(&mut files, "testdata/p");
-    let module = with(&files, STRIPPED);
-    let step09 = with(
-        &files,
-        &[
-            ("step09/testdata/sheet/twice.txtar", TWICE_HAND),
-            (STEP09_REG, ""),
-        ],
-    );
-    let module_out = both_removed() + NEXT_LINE;
-    let step09_out = format!(
-        "testdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    );
-    struct Case<'a> {
-        dir: &'a str,
-        args: &'a [&'a str],
-        out: &'a str,
-        want: &'a BTreeMap<String, String>,
-    }
-    let case = |dir, args, out, want| Case {
-        dir,
-        args,
-        out,
-        want,
-    };
-    let table = [
-        case("", &["--root", "step09"], &step09_out, &step09),
-        case("format", &["--root", "../step09"], &step09_out, &step09),
-        case("step09", &[], &step09_out, &step09),
-        case("step09/testdata", &[], &step09_out, &step09),
-        case("step09/testdata", &["--root", ".."], &step09_out, &step09),
-        case("a/b/c", &[], &module_out, &module),
-        case("a/b", &[], &module_out, &module),
-        case(".x", &[], &module_out, &module),
-        case("testdata/p", &[], &module_out, &module),
-        case("a/b", &["--root", "../.."], &module_out, &module),
-        case("step09", &["--root", ".."], &module_out, &module),
+    let module = stripped_module(&files);
+    let step09_re = format!("^{}", regex::escape(STEP09_HD));
+    let step09 = without(&files, &step09_re);
+    let step09_out = removed(&format!("../{STEP09_HD}"), 16) + NEXT_LINE;
+    let module_out = strip_all_out();
+    let table: [(&str, &[&str], &str, &BTreeMap<String, String>); 11] = [
+        ("", &["--root", "step09"], &step09_out, &step09),
+        ("format", &["--root", "../step09"], &step09_out, &step09),
+        ("step09", &[], &step09_out, &step09),
+        ("step09/testdata", &[], &step09_out, &step09),
+        ("step09/testdata", &["--root", ".."], &step09_out, &step09),
+        ("a/b/c", &[], &module_out, &module),
+        ("a/b", &[], &module_out, &module),
+        (".x", &[], &module_out, &module),
+        ("testdata/p", &[], &module_out, &module),
+        ("a/b", &["--root", "../.."], &module_out, &module),
+        ("step09", &["--root", ".."], &module_out, &module),
     ];
-    for tt in table {
+    for (dir, args, out, want) in table {
         let top = write_tree(&files);
-        strip_ok(&top.path, tt.dir, tt.out, tt.args);
-        same_tree(&top.path, tt.want);
+        strip_ok(&top.path, dir, out, args);
+        same_tree(&top.path, want);
     }
     // An absolute --root names the root as a relative one does.
     let abs = write_tree(&files);
@@ -2045,12 +1856,12 @@ fn test_strip_root() {
     same_tree(&abs.path, &step09);
 
     // A directory no registry names is no corpus root, though it has
-    // tests: from step09, with step09's registry gone, strip finds the
-    // corpus root . above it.
-    let no09 = with(&files, &[(STEP09_REG, "")]);
+    // tests: from step09, with step09's harness directory gone, strip finds
+    // the corpus root . above it.
+    let no09 = without(&files, &step09_re);
     let top = write_tree(&no09);
     strip_ok(&top.path, "step09", &module_out, &[]);
-    same_tree(&top.path, &with(&module, &[(STEP09_REG, "")]));
+    same_tree(&top.path, &stripped_module(&no09));
 
     let top = write_tree(&files);
     let no_testdata = format!(
@@ -2085,13 +1896,14 @@ fn test_strip_root() {
     same_tree(&top.path, &files);
 
     // A registry whose corpus root can't be told, one above the
-    // repository's top, is refused, and nothing is written.
-    let above = strip_registry("format", ".", &sheets_update()).replacen(
+    // repository's top, is refused, and nothing is removed.
+    let mut files = strip_module();
+    let above = at(&files, &reg_path("format")).replacen(
         r#""corpusRoot": ".""#,
         r#""corpusRoot": "..""#,
         1,
     );
-    let files = with(&strip_module(), &[(FORMAT_REG, &above)]);
+    files.insert(reg_path("format"), above);
     let top = write_tree(&files);
     strip_fails(
         &top.path,
@@ -2099,8 +1911,7 @@ fn test_strip_root() {
         1,
         &[],
         &[
-            r#"hypercase strip: testdata/hypercase/go/format.json can't be read as a registry: it is not a registry: the corpus root ".." is no clean slash path from the repository's top, such as walkthrough/sheets or .. Nothing was removed."#,
-            "\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
+            "hypercase strip: testdata/hypercase/go/format/registry.json can't be read as a registry: it is not a registry: the corpus root \"..\" is no clean slash path from the repository's top, such as walkthrough/sheets or .. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
         ],
     );
     same_tree(&top.path, &files);
@@ -2108,39 +1919,28 @@ fn test_strip_root() {
     // A corpus root inside a nested workspace is a corpus root like any
     // other: strip run in it strips it.
     let sub_manifest = format!("sub/{}", MANIFEST.rust);
-    let corp_reg = reg_path("sub/corp");
-    let mut files = with(
-        &strip_module(),
-        &[
-            (&sub_manifest, WORKSPACE_MANIFEST),
-            (
-                &corp_reg,
-                &strip_registry("sub/corp", "sub/corp", &sheets_update()),
-            ),
-            ("sub/corp/testdata/sheet/twice.txtar", TWICE_FULL),
-        ],
-    );
-    with_tests(&mut files, "sub/corp");
+    let mut nested = solo_root("sub/corp");
+    nested.insert(sub_manifest, WORKSPACE_MANIFEST.to_owned());
+    let mut files = strip_files();
+    files.extend(nested);
+    let files = harnessed(&files);
     let top = write_tree(&files);
-    strip_ok(&top.path, "sub/corp", &step09_out, &[]);
+    let corp_hd = harness_dir("sub/corp");
+    strip_ok(
+        &top.path,
+        "sub/corp",
+        &(removed(&format!("../../{corp_hd}"), 16) + NEXT_LINE),
+        &[],
+    );
     same_tree(
         &top.path,
-        &with(
-            &files,
-            &[
-                ("sub/corp/testdata/sheet/twice.txtar", TWICE_HAND),
-                (&corp_reg, ""),
-            ],
-        ),
+        &without(&files, &format!("^{}", regex::escape(&corp_hd))),
     );
 
     // A directory at the top of a repository whose registries name no
     // corpus root at or above it fails strip run from it, and named with
     // --root is stripped as a corpus root with no registries.
-    let bare = write_tree(&BTreeMap::from([(
-        "testdata/sheet/twice.txtar".to_owned(),
-        TWICE_HAND.to_owned(),
-    )]));
+    let bare = write_tree(&self::files(&[("testdata/sheet/twice.txtar", TWICE_HAND)]));
     strip_fails(&bare.path, "", 1, &[], &[NO_ROOT]);
     strip_ok(&bare.path, "", &no_registry_line("."), &["--root", "."]);
 
@@ -2180,21 +1980,23 @@ fn test_strip_root() {
 
 /// Go: TestStripOtherTop. A directory below the top with a
 /// testdata/hypercase/ of its own is the top of another repository, or of a
-/// copy of one, as each of hypercase's fixtures is in place. strip run in it,
-/// or below it, finds no corpus root: it refuses there, though the registry
-/// at the outer top names the top as a corpus root, and removes nothing, of
-/// the copy's archives or of the outer corpus root's.
+/// copy of one, as each of hypercase's fixtures is in place. strip run in
+/// it, or below it, finds no corpus root: it refuses there, though the
+/// registry at the outer top names the top as a corpus root, and removes
+/// nothing, of the copy's harness directories or of the outer corpus
+/// root's.
 #[test]
 fn test_strip_other_top() {
     let mut files = strip_module();
     with_tests(&mut files, "testdata/fx");
+    files.insert(format!("testdata/fx/{}", reg_path(".")), solo_registry("."));
     files.insert(
-        format!("testdata/fx/{}", reg_path(".")),
-        strip_registry(".", ".", &sheets_update()),
+        format!("testdata/fx/{ROOT_HD}sheet/twice/out/evaluate/outcome"),
+        "passed\n".to_owned(),
     );
     files.insert(
         "testdata/fx/testdata/sheet/twice.txtar".to_owned(),
-        TWICE_FULL.to_owned(),
+        TWICE_HAND.to_owned(),
     );
     const WANT: &str = "hypercase strip: finding the corpus root failed: testdata/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it. Nothing was removed.\nRun strip in that repository, or name a corpus root of this one with --root, relative to the current directory or by an absolute path.\n";
     let top = write_tree(&files);
@@ -2215,11 +2017,12 @@ fn test_strip_other_top() {
 /// strip the case, and that command, run from the same directory, strips
 /// the same corpus root, and no other. It names the root with --root
 /// unless strip, run there without it, finds the same root after the run.
-/// A strip of every section removes the registries that name the corpus
-/// root, so no registry names it after the run, and the command names the
-/// root: run from step09, from a/b/c below the corpus root ., or at the
-/// root, as well as from step09 with --root .., which names another root
-/// than strip finds there.
+/// Strip keeps the registries that name the corpus root while it leaves
+/// any file, as it does the marked case's, so strip run again finds the
+/// root it finds before the run: from step09, from a/b/c below the corpus
+/// root ., and at the root, the command names no root, and from step09
+/// with --root .., which names another root than strip finds there, it
+/// names that root.
 #[test]
 fn test_strip_rerun() {
     const GAPS: &str = "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n";
@@ -2228,56 +2031,58 @@ fn test_strip_rerun() {
         &format!("{GAPS}-- out/evaluate/go/outcome --"),
         1,
     );
-    struct Case<'a> {
-        name: &'a str,
-        dir: &'a str,
-        args: &'a [&'a str],
-        cmd: &'a str,     // the marked case's command, past hypercase strip
-        archive: &'a str, // the archive whose marked case the command strips
-    }
-    let table = [
-        Case {
-            name: "from step09",
-            dir: "step09",
-            args: &[],
-            cmd: "--root . --test evaluate/go --gaps",
-            archive: "step09/testdata/sheet/twice.txtar",
-        },
-        Case {
-            name: "from a/b/c",
-            dir: "a/b/c",
-            args: &[],
-            cmd: "--root ../../.. --test evaluate/go --gaps",
-            archive: "testdata/sheet/twice.txtar",
-        },
-        Case {
-            name: "from step09 with --root ..",
-            dir: "step09",
-            args: &["--root", ".."],
-            cmd: "--root .. --test evaluate/go --gaps",
-            archive: "testdata/sheet/twice.txtar",
-        },
-        Case {
-            name: "at the corpus root",
-            dir: "",
-            args: &[],
-            cmd: "--root . --test evaluate/go --gaps",
-            archive: "testdata/sheet/twice.txtar",
-        },
+    let step09_out = format!("../{STEP09_HD}");
+    // Each case's name, the directory strip runs in, its arguments, the
+    // marked case's command past hypercase strip, the harness directory
+    // whose files of the marked case the command strips, and the line for
+    // it, by its path from the corpus root.
+    let table: [(&str, &str, &[&str], &str, &str, &str); 4] = [
+        (
+            "from step09",
+            "step09",
+            &[],
+            "--test evaluate/go --gaps",
+            STEP09_HD,
+            &step09_out,
+        ),
+        (
+            "from a/b/c",
+            "a/b/c",
+            &[],
+            "--test evaluate/go --gaps",
+            ROOT_HD,
+            ROOT_HD,
+        ),
+        (
+            "from step09 with --root ..",
+            "step09",
+            &["--root", ".."],
+            "--root .. --test evaluate/go --gaps",
+            ROOT_HD,
+            ROOT_HD,
+        ),
+        (
+            "at the corpus root",
+            "",
+            &[],
+            "--test evaluate/go --gaps",
+            ROOT_HD,
+            ROOT_HD,
+        ),
     ];
-    let twice_ref = &twice;
+    let twice = &twice;
     cases(
         table
-            .iter()
-            .map(|&Case { name, dir, args, cmd, archive }| {
+            .into_iter()
+            .map(|(name, dir, args, cmd, hd, out)| {
                 let f: Box<dyn FnOnce() + '_> = Box::new(move || {
-                    let files = with(
-                        &strip_module(),
+                    let files = harnessed(&with(
+                        &strip_files(),
                         &[
-                            ("step09/testdata/sheet/twice.txtar", twice_ref),
-                            ("testdata/sheet/twice.txtar", twice_ref),
+                            ("step09/testdata/sheet/twice.txtar", twice),
+                            ("testdata/sheet/twice.txtar", twice),
                         ],
-                    );
+                    ));
                     let top = write_tree(&files);
                     let r = strip_in(&top.path, dir, args);
                     let line = format!(
@@ -2293,29 +2098,24 @@ fn test_strip_rerun() {
                     );
                     let after = tree(&top.path);
                     let fields: Vec<&str> = cmd.split_whitespace().collect();
-                    let r = strip_in(&top.path, dir, &fields);
-                    assert!(
-                        r.code == 0
-                            && r.stderr.is_empty()
-                            && r.stdout
-                                .starts_with("testdata/sheet/twice.txtar: removed 2 sections\n"),
-                        "hypercase strip {cmd} from {dir:?} exited {}, printing:\n{}{}",
-                        r.code,
-                        r.stdout,
-                        r.stderr
+                    strip_ok(&top.path, dir, &(removed(out, 2) + NEXT_LINE), &fields);
+                    same_tree(
+                        &top.path,
+                        &without(
+                            &after,
+                            &format!("^{}sheet/twice/out/evaluate/", regex::escape(hd)),
+                        ),
                     );
-                    let left = filtered(at(&after, archive), "^out/evaluate/");
-                    same_tree(&top.path, &with(&after, &[(archive, &left)]));
                 });
                 (name.replace('/', "_"), f)
             }),
     );
 }
 
-/// The path of the program `name` in the first directory of $PATH that
-/// holds it as a file someone may execute, or None where none does. An
-/// empty directory in $PATH is the current one. Go: exec.LookPath, for a
-/// name with no slash, less its refusal of a path relative to the current
+/// The path of the program `name` in the first directory of $PATH that has
+/// it as a file someone may execute, or None where none does. An empty
+/// directory in $PATH is the current one. Go: exec.LookPath, for a name
+/// with no slash, less its refusal of a path relative to the current
 /// directory.
 fn look_path(name: &str) -> Option<String> {
     osfs::getenv("PATH").split(':').find_map(|dir| {
@@ -2338,21 +2138,18 @@ fn test_strip_rerun_quoted() {
         );
         return;
     };
-    let twice = TWICE_FULL.replacen(
-        "-- out/evaluate/go/outcome --",
-        "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --",
-        1,
+    let mut corp = solo_root("my corp");
+    corp.insert(
+        "my corp/testdata/sheet/twice.txtar".to_owned(),
+        TWICE_FULL.replacen(
+            "-- out/evaluate/go/outcome --",
+            "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --",
+            1,
+        ),
     );
-    let reg = strip_registry("my corp", "my corp", &sheets_update());
-    let my_reg = reg_path("my corp");
-    let mut files = with(
-        &strip_module(),
-        &[
-            (&my_reg, &reg),
-            ("my corp/testdata/sheet/twice.txtar", &twice),
-        ],
-    );
-    with_tests(&mut files, "my corp");
+    let mut files = strip_files();
+    files.extend(corp);
+    let files = harnessed(&files);
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["--root", "my corp"]);
     let re = Regex::new(
@@ -2387,358 +2184,324 @@ fn test_strip_rerun_quoted() {
     let want = ["--root", "my corp", "--test", &evaluate, "--gaps"];
     assert!(args == want, "sh reads {cmd} as {args:?}, not {want:?}");
     let after = tree(&top.path);
+    let hd = harness_dir("my corp");
     strip_ok(
         &top.path,
         "",
-        &("testdata/sheet/twice.txtar: removed 2 sections\n".to_owned()
-            + &no_registry_line("my corp")),
+        &(removed(&format!("../{hd}"), 2) + NEXT_LINE),
         &args,
     );
-    const P: &str = "my corp/testdata/sheet/twice.txtar";
-    let left = filtered(at(&after, P), "^out/evaluate/");
-    same_tree(&top.path, &with(&after, &[(P, &left)]));
+    same_tree(
+        &top.path,
+        &without(
+            &after,
+            &format!("^{}sheet/twice/out/evaluate/", regex::escape(&hd)),
+        ),
+    );
 }
 
-/// Go: TestStripFailedWrite. A write made to fail once its temp file is
-/// written leaves that archive as it was, with no temp file, and strip goes
-/// on to strip the next archive, keeps the registries, and exits 1. It sets
-/// a hook, which is its thread's.
+/// Takes the write permission from the directory `rel`, under `top`, so
+/// that no file in it can be removed, and returns the guard that gives it
+/// back when dropped. It returns None, saying the test is skipped, where
+/// that doesn't stop a removal, as for root, and the test returns. Go:
+/// readOnly, which skips the test then.
+#[must_use]
+fn read_only(top: &str, rel: &str) -> Option<Chmod> {
+    let dir = fs::join(&[top, rel]);
+    osfs::chmod(&dir, FileMode(0o555)).unwrap_or_else(|err| panic!("{err}"));
+    let restore = Chmod(dir.clone(), 0o755);
+    let probe = fs::join(&[dir.as_str(), "probe"]);
+    if osfs::write_file(&probe, b"", FileMode(0o644)).is_ok() {
+        let _ = osfs::remove(&probe);
+        eprintln!(
+            "skipped: a directory with no write permission takes a new file here, as it does for root, so no removal fails in it"
+        );
+        return None;
+    }
+    Some(restore)
+}
+
+/// Go: TestStripFailedRemoval. A file whose removal fails is left, with a
+/// line that says why, and strip exits 1, having removed the rest. It keeps
+/// the registries while it leaves the file, so that strip run again, once
+/// what failed is fixed, reads them as this run did, and removes the file,
+/// then them. A registry whose removal fails is left too, with the registry
+/// that records the root-package check of its language, so that strip run
+/// again finds the check. Each removal is made to fail by taking the write
+/// permission from the directory the file is in.
 #[test]
-fn test_strip_failed_write() {
+fn test_strip_failed_removal() {
     let files = strip_module();
+    let files = &files;
+    let subtests: Vec<(String, Box<dyn FnOnce() + '_>)> = vec![
+        (
+            "a file".to_owned(),
+            Box::new(move || {
+                const DIR: &str = "sheet/twice/out/resolve";
+                let top = write_tree(files);
+                let Some(restore) = read_only(&top.path, &format!("{FORMAT_HD}{DIR}")) else {
+                    return;
+                };
+                let r = strip_in(&top.path, "", &[]);
+                let regs_kept = format!(
+                    ": left in place, since this run left files in {FORMAT_HD}, so that strip run again reads the registries as this run did.\n"
+                );
+                let want = format!(
+                    "{abc}{regs_kept}{fmt_removed}{fmt}{regs_kept}{FORMAT_HD}{DIR}/outcome: left in place: removing it failed: remove {full}: permission denied. Fix what failed, then run hypercase strip again.\n{root_removed}{root}{regs_kept}{NEXT_LINE}",
+                    abc = reg_path("a/b/c"),
+                    fmt_removed = removed(FORMAT_HD, 6),
+                    fmt = reg_path("format"),
+                    full = fs::join(&[top.path.as_str(), FORMAT_HD, DIR, "outcome"]),
+                    root_removed = removed(ROOT_HD, 24),
+                    root = reg_path("."),
+                );
+                assert!(
+                    r.code == 1 && r.stderr.is_empty() && r.stdout == want,
+                    "strip exited {}, with stderr {:?}, and printed (-want +got):\n{}",
+                    r.code,
+                    r.stderr,
+                    diff::lines(want.as_bytes(), r.stdout.as_bytes())
+                );
+                same_tree(
+                    &top.path,
+                    &kept(files, &[format!("{FORMAT_HD}{DIR}/outcome")]),
+                );
+                drop(restore);
+                strip_ok(&top.path, "", &(removed(FORMAT_HD, 1) + NEXT_LINE), &[]);
+                same_tree(&top.path, &stripped_module(files));
+            }),
+        ),
+        (
+            "a registry".to_owned(),
+            Box::new(move || {
+                let top = write_tree(files);
+                let Some(restore) = read_only(&top.path, ABC_HD) else {
+                    return;
+                };
+                let r = strip_in(&top.path, "", &[]);
+                let want = format!(
+                    "{abc}: left in place: removing it failed: remove {full}: permission denied. Fix what failed, then run hypercase strip again.\n{fmt_removed}{root_removed}{root}: left in place, since this run left another go registry, so that strip run again finds the root-package check this one records.\n{NEXT_LINE}",
+                    abc = reg_path("a/b/c"),
+                    full = fs::join(&[top.path.as_str(), &reg_path("a/b/c")]),
+                    fmt_removed = removed(FORMAT_HD, 7),
+                    root_removed = removed(ROOT_HD, 24),
+                    root = reg_path("."),
+                );
+                assert!(
+                    r.code == 1 && r.stderr.is_empty() && r.stdout == want,
+                    "strip exited {}, with stderr {:?}, and printed (-want +got):\n{}",
+                    r.code,
+                    r.stderr,
+                    diff::lines(want.as_bytes(), r.stdout.as_bytes())
+                );
+                let (root, abc) = (reg_path("."), reg_path("a/b/c"));
+                same_tree(
+                    &top.path,
+                    &with(
+                        &stripped_module(files),
+                        &[(&root, at(files, &root)), (&abc, at(files, &abc))],
+                    ),
+                );
+                drop(restore);
+                strip_ok(&top.path, "", NEXT_LINE, &[]);
+                same_tree(&top.path, &stripped_module(files));
+            }),
+        ),
+    ];
+    cases(subtests);
+}
+
+/// Go: TestStripUnknownEntries. With no flags, strip removes each entry of
+/// a harness directory the layout has no place for, as no update writes
+/// one: a file beside the registry, a directory whose name is no corpus's,
+/// a file in a corpus's directory, a directory whose name is no archive's,
+/// and a file in an archive's directory that is no file of a case or a
+/// perturbation's variant. With --test, it leaves them.
+#[test]
+fn test_strip_unknown_entries() {
+    let entries: Vec<(String, &str)> = vec![
+        (format!("{FORMAT_HD}notes.md"), "Notes.\n"),
+        (
+            format!("{FORMAT_HD}Sheet/twice/out/resolve/outcome"),
+            "passed\n",
+        ),
+        (format!("{FORMAT_HD}sheet/notes.md"), "Notes.\n"),
+        (
+            format!("{FORMAT_HD}sheet/Twice/out/resolve/outcome"),
+            "passed\n",
+        ),
+        (format!("{FORMAT_HD}sheet/twice/notes.md"), "Notes.\n"),
+    ];
+    let changes: Vec<(&str, &str)> = entries.iter().map(|(p, d)| (p.as_str(), *d)).collect();
+    let files = with(&strip_module(), &changes);
     let top = write_tree(&files);
-    let temps: Rc<RefCell<Vec<String>>> = Rc::default();
-    let hook: hooks::FailHook = {
-        let temps = Rc::clone(&temps);
-        Rc::new(move |tmp: &str| -> Result<(), Error> {
-            temps.borrow_mut().push(fs::base(tmp).to_owned());
-            if temps.borrow().len() == 1 {
-                return Err(Error::new("disk full"));
-            }
-            Ok(())
-        })
-    };
-    let hook = set_hook(&hooks::AFTER_TEMP, hook);
-    let r = strip_in(&top.path, "", &[]);
-    drop(hook);
-    let temps = temps.borrow();
-    assert!(
-        temps.len() == 2 && temps[0].starts_with(".hypercase-tmp-prices.txtar-"),
-        "the writes' temp files were {temps:?}, not prices's and then twice's"
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(FORMAT_HD, 12) + &removed(ROOT_HD, 24) + NEXT_LINE),
+        &[],
     );
-    let want = format!(
-        "testdata/csv/prices.txtar: left as it was: stripping it failed, and the archive is as it was: disk full. Fix what failed, then run hypercase strip again.\n{}testdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        kept_regs(KEPT),
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
+    same_tree(&top.path, &stripped_module(&files));
+
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(FORMAT_HD, 6) + NEXT_LINE),
+        &["--test", &go_test("resolve")],
     );
-    assert!(
-        r.code == 1 && r.stderr.is_empty() && r.stdout == want,
-        "strip exited {}, with stderr {:?}, and printed (-want +got):\n{}",
-        r.code,
-        r.stderr,
-        diff::lines(want.as_bytes(), r.stdout.as_bytes())
+    same_tree(
+        &top.path,
+        &without(
+            &files,
+            &format!(
+                "^{}sheet/twice/(variant/[^/]+/|perturbation/[^/]+/)?out/resolve/",
+                regex::escape(FORMAT_HD)
+            ),
+        ),
     );
-    // tree reads every file, so a temp file left behind is one more.
+}
+
+/// Go: TestStripTempFiles. With no flags, strip removes the temp files an
+/// update that stopped part way left, named as tempwrite names them: in an
+/// archive's directory, below it, and beside a registry. With --test, it
+/// leaves them.
+#[test]
+fn test_strip_temp_files() {
+    let temps: Vec<String> = vec![
+        format!("{ROOT_HD}sheet/twice/{}1", tempwrite::PREFIX),
+        format!("{ROOT_HD}sheet/twice/out/evaluate/{}2", tempwrite::PREFIX),
+        format!("{ROOT_HD}{}3", tempwrite::PREFIX),
+    ];
+    for p in &temps {
+        assert!(archive::is_temp(fs::base(p)), "{p} is no temp file");
+    }
+    let changes: Vec<(&str, &str)> = temps.iter().map(|p| (p.as_str(), "half\n")).collect();
+    let files = with(&strip_module(), &changes);
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(FORMAT_HD, 7) + &removed(ROOT_HD, 27) + NEXT_LINE),
+        &[],
+    );
+    same_tree(&top.path, &stripped_module(&files));
+
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(ROOT_HD, 12) + NEXT_LINE),
+        &["--test", &go_test("evaluate")],
+    );
+    same_tree(
+        &top.path,
+        &without(
+            &files,
+            &format!(
+                "^{}[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?out/evaluate/[^.]",
+                regex::escape(ROOT_HD)
+            ),
+        ),
+    );
+}
+
+/// Go: TestStripStaleEntries. Strip removes the files no update writes any
+/// longer, even where a gap marks the case they would be files of: the
+/// directory of an archive that is gone, that of an archive of a corpus no
+/// registry declares, and the files of a test in the harness directory of a
+/// package that doesn't own it, here format's of evaluate, where the gaps
+/// fixture's gap marks evaluate/go of twice. --test removes those in the
+/// harness directory of the package that owns the test, and leaves the
+/// marked case's files there.
+#[test]
+fn test_strip_stale_entries() {
+    let format_evaluate = format!("{FORMAT_HD}sheet/twice/out/evaluate/outcome");
+    let gone = format!("{ROOT_HD}sheet/gone/out/evaluate/outcome");
+    let tsv = format!("{ROOT_HD}tsv/x/out/evaluate/outcome");
+    let files = with(
+        &gaps_module(),
+        &[
+            (&gone, "passed\n"),
+            (&tsv, "passed\n"),
+            (&format_evaluate, "passed\n"),
+        ],
+    );
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &(removed(ROOT_HD, 12)
+            + "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\n"
+            + NEXT_LINE),
+        &["--test", &go_test("evaluate")],
+    );
+    let left = gaps_left();
     same_tree(
         &top.path,
         &with(
-            &files,
+            &without(
+                &files,
+                &format!(
+                    "^{}[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?out/evaluate/",
+                    regex::escape(ROOT_HD)
+                ),
+            ),
             &[
-                ("testdata/sheet/twice.txtar", TWICE_HAND),
-                ("testdata/checks/located.txt", ""),
-                ("format/testdata/checks/formulas.txt", ""),
+                (&left[0], at(&files, &left[0])),
+                (&left[1], at(&files, &left[1])),
+                (&format_evaluate, at(&files, &format_evaluate)),
             ],
         ),
     );
-}
-
-/// Go: TestStripFailedWriteRerun. After a failed write, strip run again as
-/// its line says ends where one strip that fails nothing does. The
-/// registries the first run kept tell the second that resolve makes no
-/// bytes, so it removes the via/resolve/… of resolve's marked case, and it
-/// names the update by their variable. The test sets a hook, which is its
-/// thread's.
-#[test]
-fn test_strip_failed_write_rerun() {
-    let files = with(
-        &strip_module(),
-        &[
-            (ROOT_REG, &converters_registry(".")),
-            ("testdata/sheet/twice.txtar", &resolve_via_twice()),
-        ],
-    );
-    let once = write_tree(&files);
-    let want = strip_in(&once.path, "", &[]);
-    assert!(
-        want.code == 0
-            && want.stderr.is_empty()
-            && want
-                .stdout
-                .contains("testdata/sheet/twice.txtar: left the case resolve"),
-        "strip exited {}, printing:\n{}{}",
-        want.code,
-        want.stdout,
-        want.stderr
-    );
-    assert!(
-        archive::parse(at(&tree(&once.path), "testdata/sheet/twice.txtar").as_bytes())
-            .section("via/resolve/go/sheet/A1")
-            .is_none(),
-        "strip left via/resolve/go/sheet/A1, a section of no case"
-    );
 
     let top = write_tree(&files);
-    let failed = Rc::new(Cell::new(false));
-    let hook: hooks::FailHook = {
-        let failed = Rc::clone(&failed);
-        Rc::new(move |tmp: &str| -> Result<(), Error> {
-            if !failed.get() && fs::base(tmp).starts_with(".hypercase-tmp-twice.txtar-") {
-                failed.set(true);
-                return Err(Error::new("disk full"));
-            }
-            Ok(())
-        })
-    };
-    let hook = set_hook(&hooks::AFTER_TEMP, hook);
     let r = strip_in(&top.path, "", &[]);
-    drop(hook);
-    let re = Regex::new(
-        r"(?m)^testdata/sheet/twice\.txtar: left as it was: .*disk full\. Fix what failed, then run hypercase strip(.*) again\.$",
-    )
-    .expect("a regexp");
-    let m = match re.captures(&r.stdout) {
-        Some(m) if r.code == 1 => m,
-        _ => panic!(
-            "strip exited {}, printing no failed write of twice:\n{}{}",
-            r.code, r.stdout, r.stderr
-        ),
-    };
-    let args: Vec<&str> = m[1].split_whitespace().collect();
-    let again = strip_in(&top.path, "", &args);
-    assert!(
-        again.code == 0 && again.stderr.is_empty() && again.stdout.ends_with(NEXT_LINE),
-        "hypercase strip{} exited {}, printing:\n{}{}",
-        &m[1],
-        again.code,
-        again.stdout,
-        again.stderr
-    );
-    same_tree(&top.path, &tree(&once.path));
-}
-
-/// Go: TestStripMisplacedRerun. An archive strip leaves for its place,
-/// below a corpus's directory, keeps every registry, as one left for its
-/// form or a failed write does. Moved into the corpus's directory, and
-/// stripped again as its line says, it ends where one strip of it in place
-/// does: the registries the first run kept tell the second that resolve
-/// makes no bytes, so it removes the via/resolve/… of resolve's marked
-/// case, and it names the update by their variable.
-#[test]
-fn test_strip_misplaced_rerun() {
-    let files = with(
-        &strip_module(),
-        &[
-            (ROOT_REG, &converters_registry(".")),
-            ("testdata/sheet/twice.txtar", &resolve_via_twice()),
-        ],
-    );
-    let once = write_tree(&files);
-    let r = strip_in(&once.path, "", &[]);
     assert!(
         r.code == 0 && r.stderr.is_empty(),
-        "strip exited {}, printing:\n{}{}",
+        "strip exited {}:\n{}{}",
         r.code,
         r.stdout,
         r.stderr
     );
-    assert!(
-        archive::parse(at(&tree(&once.path), "testdata/sheet/twice.txtar").as_bytes())
-            .section("via/resolve/go/sheet/A1")
-            .is_none(),
-        "strip left via/resolve/go/sheet/A1, a section of no case"
-    );
+    same_tree(&top.path, &kept(&files, &left));
+}
 
-    let top = write_tree(&with(
-        &files,
-        &[
-            ("testdata/sheet/twice.txtar", ""),
-            ("testdata/sheet/old/twice.txtar", &resolve_via_twice()),
-        ],
-    ));
-    let r = strip_in(&top.path, "", &[]);
-    for reg in [ROOT_REG, FORMAT_REG, ABC_REG] {
-        assert!(
-            r.stdout.contains(&format!("{reg}{KEPT}")),
-            "strip printed no line keeping {reg}:\n{}",
-            r.stdout
-        );
-    }
-    let re = Regex::new(
-        r"(?m)^testdata/sheet/old/twice\.txtar: left as it was: .*, so it is no input\. Move it into a corpus's directory, or delete it, then run hypercase strip(.*) again\.$",
-    )
-    .expect("a regexp");
-    let args: Vec<&str> = match re.captures(&r.stdout) {
-        Some(m) if r.code == 1 => m
-            .get(1)
-            .map_or("", |g| g.as_str())
-            .split_whitespace()
-            .collect(),
-        _ => panic!(
-            "strip exited {}, printing no line that leaves testdata/sheet/old/twice.txtar and says to run strip again:\n{}{}",
+/// Go: TestStripLock. Strip takes the corpus root's lock exclusively to
+/// remove files, so it waits for a run that has the lock shared, as a run
+/// that reads the harness directories has it, and finishes once the run
+/// releases it. With the test in place of the run, strip, with files to
+/// remove, is still running a second after it starts. The test's lock and
+/// strip's are each a descriptor of their own, as two processes' are.
+#[test]
+fn test_strip_lock() {
+    let files = strip_module();
+    let top = write_tree(&files);
+    let lock = rootlock::shared(&root::lock_in(&top.path)).unwrap_or_else(|err| panic!("{err}"));
+    let (done, finished) = mpsc::channel();
+    let path = top.path.clone();
+    let strip = std::thread::spawn(move || {
+        let _ = done.send(strip_in(&path, "", &[]));
+    });
+    if let Ok(r) = finished.recv_timeout(Duration::from_secs(1)) {
+        drop(lock);
+        panic!(
+            "strip finished while the test had the lock shared, exiting {}:\n{}{}",
             r.code, r.stdout, r.stderr
-        ),
-    };
-    let old = fs::join(&[top.path.as_str(), "testdata", "sheet", "old", "twice.txtar"]);
-    let moved = fs::join(&[top.path.as_str(), "testdata", "sheet", "twice.txtar"]);
-    osfs::rename(&old, &moved).unwrap_or_else(|err| panic!("{err}"));
-    osfs::remove(&fs::dir(&old)).unwrap_or_else(|err| panic!("{err}"));
-    let again = strip_in(&top.path, "", &args);
-    assert!(
-        again.code == 0 && again.stderr.is_empty() && again.stdout.ends_with(NEXT_LINE),
-        "hypercase strip {} exited {}, printing:\n{}{}",
-        args.join(" "),
-        again.code,
-        again.stdout,
-        again.stderr
-    );
-    same_tree(&top.path, &tree(&once.path));
-}
-
-/// Go: TestStripFailedRemoval. A registry whose removal fails is left in
-/// place and listed, and so is the registry that records the root-package
-/// check of its language, so that strip run again finds the check. The
-/// others are removed, and strip exits 1. The removal is made to fail by
-/// putting a directory with a file in it where the registry was, the first
-/// time strip holds the lock, which is for the first archive it strips,
-/// testdata/csv/prices.txtar, before it removes any registry. So the test
-/// sets a hook, which is its thread's.
-#[test]
-fn test_strip_failed_removal() {
-    let files = strip_module();
-    let top = write_tree(&files);
-    let reg = fs::join(&[top.path.as_str(), FORMAT_REG]);
-    let hook: hooks::StepHook = {
-        let reg = reg.clone();
-        Rc::new(move |step: &str| {
-            if step != "locked" || !walk::is_file(&reg) {
-                return;
-            }
-            osfs::remove(&reg).unwrap_or_else(|err| panic!("{err}"));
-            osfs::mkdir_all(&fs::join(&[reg.as_str(), "x"]), FileMode(0o755))
-                .unwrap_or_else(|err| panic!("{err}"));
-        })
-    };
-    let hook = set_hook(&hooks::MODIFY, hook);
-    let r = strip_in(&top.path, "", &[]);
-    drop(hook);
-    assert!(
-        r.code == 1 && r.stderr.is_empty(),
-        "strip exited {}, with stderr {:?}",
-        r.code,
-        r.stderr
-    );
-    for line in [
-        format!("{ROOT_REG}: {KEPT_CHECK}"),
-        format!(
-            "{FORMAT_REG}: left in place: removing it failed: remove {reg}: directory not empty. Fix what failed, then run hypercase strip again.\n"
-        ),
-    ] {
-        assert!(
-            r.stdout.contains(&line) && r.stdout.ends_with(NEXT_LINE),
-            "strip printed:\n{}\nwhich lacks the line {line:?}, or doesn't end with the next step",
-            r.stdout
         );
     }
-    let got = tree(&top.path);
+    drop(lock);
+    let r = finished.recv().expect("strip's result");
+    strip.join().expect("strip's thread");
+    let want = strip_all_out();
     assert!(
-        got.get(ROOT_REG) == files.get(ROOT_REG),
-        "{ROOT_REG} is removed or changed, and should be left as it was"
-    );
-    for p in [ABC_REG, "format/testdata/checks/formulas.txt"] {
-        assert!(!got.contains_key(p), "{p} is left, and should be removed");
-    }
-}
-
-/// What strip says of the registry it leaves in place because it left
-/// another registry of its language, go here, after the registry's path.
-const KEPT_CHECK: &str = "left in place, since this run left another go registry, so that strip run again finds the root-package check this one records.\n";
-
-/// The strip fixture as a strip with no flags leaves it. Go:
-/// strippedModule.
-fn stripped_module() -> BTreeMap<String, String> {
-    with(&strip_module(), STRIPPED)
-}
-
-/// Go: TestStripFailedFindings. A package's findings file whose removal
-/// fails keeps the package's registry, and the registry that records the
-/// root-package check of its language, so that strip run again, as its line
-/// says, finds the file and removes it, and then the registries. The
-/// removal is made to fail by putting a directory with a file in it where
-/// the findings file was, once strip holds the lock to remove it. Strip
-/// removes the registries' packages' files in the registries' path order,
-/// those that record the root-package check last, so that is the first time
-/// it holds the lock once a/b/c's registry is gone. The test sets a hook,
-/// which is its thread's.
-#[test]
-fn test_strip_failed_findings() {
-    let files = strip_module();
-    let top = write_tree(&files);
-    let f = fs::join(&[
-        top.path.as_str(),
-        "format",
-        "testdata",
-        "checks",
-        "formulas.txt",
-    ]);
-    let abc = fs::join(&[top.path.as_str(), ABC_REG]);
-    let hook: hooks::StepHook = {
-        let f = f.clone();
-        Rc::new(move |step: &str| {
-            if step != "locked" || walk::is_file(&abc) || !walk::is_file(&f) {
-                return;
-            }
-            osfs::remove(&f).unwrap_or_else(|err| panic!("{err}"));
-            osfs::mkdir_all(&fs::join(&[f.as_str(), "x"]), FileMode(0o755))
-                .unwrap_or_else(|err| panic!("{err}"));
-        })
-    };
-    let hook = set_hook(&hooks::MODIFY, hook);
-    let r = strip_in(&top.path, "", &[]);
-    drop(hook);
-    let want = format!(
-        "format/testdata/checks/formulas.txt: left in place: removing it failed: remove {f}: directory not empty. Fix what failed, then run hypercase strip again.\ntestdata/csv/prices.txtar: removed {} sections\n{ROOT_REG}: {KEPT_CHECK}{FORMAT_REG}: left in place, so that strip run again finds the findings files of its package that this run left.\ntestdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        section_count(PRICES_FULL) - section_count(PRICES_HAND),
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    );
-    assert!(
-        r.code == 1 && r.stderr.is_empty() && r.stdout == want,
+        r.code == 0 && r.stderr.is_empty() && r.stdout == want,
         "strip exited {}, with stderr {:?}, and printed (-want +got):\n{}",
         r.code,
         r.stderr,
         diff::lines(want.as_bytes(), r.stdout.as_bytes())
     );
-    // tree reads files alone, so formulas.txt, a directory, is no file.
-    same_tree(
-        &top.path,
-        &with(
-            &stripped_module(),
-            &[
-                (ROOT_REG, at(&files, ROOT_REG)),
-                (FORMAT_REG, at(&files, FORMAT_REG)),
-            ],
-        ),
-    );
-
-    // What failed is fixed, and strip run again.
-    osfs::remove_all(&f).unwrap_or_else(|err| panic!("{err}"));
-    osfs::write_file(
-        &f,
-        at(&files, "format/testdata/checks/formulas.txt").as_bytes(),
-        FileMode(0o644),
-    )
-    .unwrap_or_else(|err| panic!("{err}"));
-    strip_ok(&top.path, "", NEXT_LINE, &[]);
-    same_tree(&top.path, &stripped_module());
+    same_tree(&top.path, &stripped_module(&files));
 }
 
 /// Puts a symbolic link in place of `rel`, under `top`, moving what it
@@ -2783,33 +2546,31 @@ fn unlink_in(top: &str, rel: &str) {
 /// Go: TestStripLinks. Nothing under the corpus root's testdata/ is a
 /// symbolic link, so one there fails strip, exit 1, before it removes
 /// anything, the registries included, whatever it names: a corpus's
-/// directory, an archive, testdata/checks/, nothing or itself. A link in
-/// place of testdata/hypercase/, the repository's registries at its top,
-/// fails strip as a failure to read the registries. test_strip_testdata_link
-/// covers testdata/ itself.
+/// directory, an archive, nothing or itself. Nor is anything in a harness
+/// directory, as every reader of one refuses a link, since a revision's
+/// tree has no files under one: a directory of checks' findings and an
+/// archive's directory each fail strip too. A link in place of
+/// testdata/hypercase/, the repository's registries at its top, fails strip
+/// as a failure to read the registries. test_strip_testdata_link covers
+/// testdata/ itself.
 #[test]
 fn test_strip_links() {
     const ONE: &str = ". Nothing was removed.\nRemove it, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.\n";
+    let files = strip_module();
+    let (checks, twice) = (
+        format!("{FORMAT_HD}checks"),
+        format!("{ROOT_HD}sheet/twice"),
+    );
     // Each link's path and target, where a target of "" names what the
-    // link replaces.
-    let table: [(&[(&str, &str)], String); 7] = [
+    // link replaces, and what strip says.
+    let table: [(&[(&str, &str)], String); 8] = [
         (
             &[("testdata/sheet", "")],
-            format!(
-                "hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"
-            ),
+            format!("hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"),
         ),
         (
             &[("testdata/sheet/twice.txtar", "")],
-            format!(
-                "hypercase strip: testdata/ holds no symbolic links: testdata/sheet/twice.txtar is one{ONE}"
-            ),
-        ),
-        (
-            &[("testdata/checks", "")],
-            format!(
-                "hypercase strip: testdata/ holds no symbolic links: testdata/checks is one{ONE}"
-            ),
+            format!("hypercase strip: testdata/ holds no symbolic links: testdata/sheet/twice.txtar is one{ONE}"),
         ),
         (
             &[("testdata/hypercase", "")],
@@ -2817,30 +2578,33 @@ fn test_strip_links() {
         ),
         (
             &[("testdata/sheet", "../shared/missing")],
-            format!(
-                "hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"
-            ),
+            format!("hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"),
         ),
         (
             &[("testdata/sheet", "sheet")],
-            format!(
-                "hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"
-            ),
+            format!("hypercase strip: testdata/ holds no symbolic links: testdata/sheet is one{ONE}"),
         ),
         (
             &[("testdata/csv", ""), ("testdata/sheet", "")],
             "hypercase strip: testdata/ holds no symbolic links: testdata/csv and testdata/sheet are links. Nothing was removed.\nRemove each, or replace it with a copy of what it names, if it names anything, then run hypercase strip again.\n".to_owned(),
         ),
+        (
+            &[(&checks, "")],
+            format!("hypercase strip: testdata/ holds no symbolic links: {checks} is one{ONE}"),
+        ),
+        (
+            &[(&twice, "")],
+            format!("hypercase strip: testdata/ holds no symbolic links: {twice} is one{ONE}"),
+        ),
     ];
     for (links, want) in &table {
-        let files = strip_module();
         let top = write_tree(&files);
         for (rel, target) in *links {
             if !link_in(&top.path, rel, target) {
                 return;
             }
         }
-        strip_fails(&top.path, "", 1, &[], &[want.as_str()]);
+        strip_fails(&top.path, "", 1, &[], &[want]);
         for (rel, _) in *links {
             unlink_in(&top.path, rel);
         }
@@ -2848,16 +2612,16 @@ fn test_strip_links() {
     }
 }
 
-/// Go: TestStripTestdataLink. A symbolic link in place of the corpus
-/// root's testdata/ fails strip, exit 1, before it reads anything through
-/// it, whatever the link names: a directory, nothing, itself or a file.
-/// That is so at a corpus root and below one, with --root and without, and
-/// the line that says to run strip again names --root where strip run
-/// without it would find another corpus root, or none. The repository's
-/// registries are in its testdata/, which no reader reads through a link,
-/// so a link in place of it fails strip of any corpus root, found or named
-/// with --root, as a failure to read the registries. With no registry once
-/// the link is gone, strip run again says that none names a corpus root.
+/// Go: TestStripTestdataLink. A symbolic link in place of the corpus root's
+/// testdata/ fails strip, exit 1, before it reads anything through it,
+/// whatever the link names: a directory, nothing, itself or a file. That is
+/// so at a corpus root and below one, with --root and without, and the line
+/// that says to run strip again names --root where strip run without it
+/// would find another corpus root, or none. The repository's registries are
+/// in its testdata/, which no reader reads through a link, so a link in
+/// place of it fails strip of any corpus root, found or named with --root,
+/// as a failure to read the registries. With no registry once the link is
+/// gone, strip run again says that none names a corpus root.
 #[test]
 fn test_strip_testdata_link() {
     const LINKED_REGISTRIES: &str = "testdata is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find the repository's registries under it";
@@ -2905,6 +2669,8 @@ fn test_strip_testdata_link() {
             linked_root("hypercase strip --root step09 again."),
         ),
     ];
+    let files = strip_module();
+    let files = &files;
     let mut subtests: Vec<(String, Box<dyn FnOnce() + '_>)> = Vec::new();
     for (link, dir, args, want) in &table {
         for names in ["a directory", "nothing", "itself", "a file"] {
@@ -2918,8 +2684,7 @@ fn test_strip_testdata_link() {
             subtests.push((
                 name,
                 Box::new(move || {
-                    let files = strip_module();
-                    let top = write_tree(&files);
+                    let top = write_tree(files);
                     let target = match names {
                         "a directory" => String::new(),
                         "nothing" => "missing".to_owned(),
@@ -2935,7 +2700,7 @@ fn test_strip_testdata_link() {
                     }
                     strip_fails(&fs::join(&[top.path.as_str(), dir]), "", 1, args, &[want]);
                     unlink_in(&top.path, link);
-                    same_tree(&top.path, &files);
+                    same_tree(&top.path, files);
                 }),
             ));
         }
@@ -2944,7 +2709,7 @@ fn test_strip_testdata_link() {
     subtests.push((
         "testdata naming a directory, with no testdata/hypercase/".to_owned(),
         Box::new(move || {
-            let files = files(&[("testdata/sheet/twice.txtar", TWICE_FULL)]);
+            let files = self::files(&[("testdata/sheet/twice.txtar", TWICE_HAND)]);
             let top = write_tree(&files);
             if !link_in(&top.path, "testdata", "") {
                 return;
@@ -2966,10 +2731,7 @@ fn test_strip_testdata_link() {
 /// strip strips step09 and leaves the link and its target as they were.
 #[test]
 fn test_strip_root_past_link() {
-    let out = format!(
-        "testdata/sheet/twice.txtar: removed {} sections\n{NEXT_LINE}",
-        section_count(TWICE_FULL) - section_count(TWICE_HAND)
-    );
+    let out = removed(&format!("../{STEP09_HD}"), 16) + NEXT_LINE;
     let manifest = format!("../../../{}", MANIFEST.rust);
     let table = [
         ("a directory", ""),
@@ -3002,49 +2764,21 @@ fn test_strip_root_past_link() {
             unlink_in(&top.path, "a/b/c/testdata");
             same_tree(
                 &top.path,
-                &with(
-                    &files,
-                    &[
-                        ("step09/testdata/sheet/twice.txtar", TWICE_HAND),
-                        (STEP09_REG, ""),
-                    ],
-                ),
+                &without(&files, &format!("^{}", regex::escape(STEP09_HD))),
             );
         });
         (names.to_owned(), f)
     }));
 }
 
-/// Go: TestStripHarnessLink. A symbolic link in place of the testdata/ of
-/// a harness, format, which is no corpus root's, fails nothing when strip
-/// runs from the corpus root: strip removes the harness's findings file
-/// through the link, in its target, and leaves the link (#57).
-#[test]
-fn test_strip_harness_link() {
-    let files = strip_module();
-    let top = write_tree(&files);
-    if !link_in(&top.path, "format/testdata", "") {
-        return;
-    }
-    strip_ok(&top.path, "", &(both_removed() + NEXT_LINE), &[]);
-    let fi = osfs::lstat(&fs::join(&[top.path.as_str(), "format", "testdata"]));
-    assert!(
-        fi.as_ref()
-            .is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0),
-        "format/testdata is no symbolic link after strip: {:?}",
-        fi.err()
-    );
-    unlink_in(&top.path, "format/testdata");
-    same_tree(&top.path, &stripped_module());
-}
-
 /// Go: TestStripRegistryUnread. A registry's file that can't be read fails
-/// strip, which names it, and nothing is written: a directory in its
-/// place, and a file with no permissions.
+/// strip, which names it, and nothing is removed: a directory in its place,
+/// and a file with no permissions.
 #[test]
 fn test_strip_registry_unread() {
-    let in_place = format!("{ROOT_REG}/x");
-    let files = with(&strip_module(), &[(ROOT_REG, ""), (&in_place, "x\n")]);
+    let reg = reg_path(".");
+    let in_place = format!("{reg}/x");
+    let files = with(&strip_module(), &[(&reg, ""), (&in_place, "x\n")]);
     let top = write_tree(&files);
     strip_fails(
         &top.path,
@@ -3052,17 +2786,17 @@ fn test_strip_registry_unread() {
         1,
         &[],
         &[
-            "hypercase strip: testdata/hypercase/go/..json can't be read as a registry: it is no registry's file: a registry is a regular file, named by its package's path from the repository's top, each / written ~, then .json. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
+            "hypercase strip: testdata/hypercase/go/~/registry.json can't be read as a registry: it is no registry: a registry is a regular file. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip again.\n",
         ],
     );
     same_tree(&top.path, &files);
 
     let files = strip_module();
     let top = write_tree(&files);
-    let reg = fs::join(&[top.path.as_str(), ROOT_REG]);
-    osfs::chmod(&reg, FileMode(0)).unwrap_or_else(|err| panic!("{err}"));
-    let _restore = Chmod(reg.clone(), 0o644);
-    if osfs::read_file(&reg).is_ok() {
+    let full = fs::join(&[top.path.as_str(), &reg]);
+    osfs::chmod(&full, FileMode(0)).unwrap_or_else(|err| panic!("{err}"));
+    let _restore = Chmod(full.clone(), 0o644);
+    if osfs::read_file(&full).is_ok() {
         eprintln!(
             "skipped: a file with no permissions reads here, as it does for root, so no read fails on it"
         );
@@ -3074,10 +2808,10 @@ fn test_strip_registry_unread() {
         1,
         &[],
         &[
-            "hypercase strip: reading the repository's registries failed: reading testdata/hypercase/go/..json: permission denied. Nothing was removed.\nFix what failed, then run hypercase strip again.\n",
+            "hypercase strip: reading the repository's registries failed: reading testdata/hypercase/go/~/registry.json: permission denied. Nothing was removed.\nFix what failed, then run hypercase strip again.\n",
         ],
     );
-    osfs::chmod(&reg, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
+    osfs::chmod(&full, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
     same_tree(&top.path, &files);
 }
 
@@ -3115,80 +2849,27 @@ fn test_strip_unread_testdata() {
     same_tree(&top.path, &files);
 }
 
-/// Go: TestStripUnreadFindings. A package whose testdata/checks/ can't be
-/// read, a file in its place, keeps its registry, and the registry that
-/// records the root-package check of its language, so that strip run again,
-/// once it is a directory, removes the findings files in it, and then the
-/// registries.
-#[test]
-fn test_strip_unread_findings() {
-    let files = with(
-        &strip_module(),
-        &[
-            ("format/testdata/checks/formulas.txt", ""),
-            ("format/testdata/checks/notes.md", ""),
-            ("format/testdata/checks", "not a directory\n"),
-        ],
-    );
-    let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &[]);
-    const LINE: &str = "format/testdata/checks: left as it was: reading it failed: ";
-    const FIX: &str = ". Fix what failed, then run hypercase strip again.\n";
-    const KEPT_FINDINGS: &str = "testdata/hypercase/go/format.json: left in place, so that strip run again finds the findings files of its package that this run left.\n";
-    assert!(
-        r.code == 1
-            && r.stderr.is_empty()
-            && r.stdout.contains(LINE)
-            && r.stdout.contains(FIX)
-            && r.stdout.contains(KEPT_FINDINGS)
-            && r.stdout.contains(&format!("{ROOT_REG}: {KEPT_CHECK}"))
-            && r.stdout.ends_with(NEXT_LINE),
-        "strip exited {}, with stderr {:?}, and printed:\n{}",
-        r.code,
-        r.stderr,
-        r.stdout
-    );
-    same_tree(
-        &top.path,
-        &with(
-            &stripped_module(),
-            &[
-                (ROOT_REG, at(&files, ROOT_REG)),
-                (FORMAT_REG, at(&files, FORMAT_REG)),
-                (
-                    "format/testdata/checks",
-                    at(&files, "format/testdata/checks"),
-                ),
-                ("format/testdata/checks/notes.md", ""),
-            ],
-        ),
-    );
-
-    let checks = fs::join(&[top.path.as_str(), "format", "testdata", "checks"]);
-    osfs::remove(&checks).unwrap_or_else(|err| panic!("{err}"));
-    osfs::mkdir_all(&checks, FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
-    osfs::write_file(
-        &fs::join(&[checks.as_str(), "formulas.txt"]),
-        b"sheet/twice A1 =B1*2\n",
-        FileMode(0o644),
+/// The harness directory of the toy's Rust package in `pkg`, a slash path
+/// from the toy's directory, by its slash path from the repository's
+/// testdata/hypercase/, ending in a slash. Go: the harness function of
+/// TestStripToys, of the toy's Go packages.
+fn toy_harness(pkg: &str) -> String {
+    let hd = registry::dir_of(LANG.rust, &dir_at(&fs::join(&[TOY_AT, pkg])));
+    format!(
+        "{}/",
+        hd.strip_prefix(&format!("{REGISTRIES}/")).unwrap_or(&hd)
     )
-    .unwrap_or_else(|err| panic!("{err}"));
-    strip_ok(&top.path, "", NEXT_LINE, &[]);
-    same_tree(
-        &top.path,
-        &with(
-            &stripped_module(),
-            &[("format/testdata/checks/notes.md", "")],
-        ),
-    );
 }
 
 /// Go: TestStripToys. On a copy of the walkthrough's toy workspace,
 /// stripping each of its corpus roots, then running the update over the
 /// whole workspace until it changes nothing, gives back every file as it
-/// was. Stale files a person left are gone: a removed suite's sections, in
-/// an archive of each root, and a findings file no check writes. The toy's
-/// known gaps keep their committed files.
+/// was. Strip removes files of the harness directories and changes nothing
+/// else. Stale files a person left are gone after strip: a removed suite's
+/// files, in twice's directory in the harness directory of each root's
+/// package at the root, and a findings file no check writes. The toy's
+/// known gaps keep their files: step04's negative's are all of cases a gap
+/// marks.
 ///
 /// The update builds the toy, and every crate it depends on, in the copy's
 /// target directory of its own, and the copy's report tests build the
@@ -3203,37 +2884,59 @@ fn test_strip_toys() {
     let (want, want_regs) = (tree(dir), tree(&regs));
     let roots = corpus_roots(&toy.top);
 
-    let mut stale = files(&[("step06/testdata/checks/gone.txt", "sheet/twice gone\n")]);
+    let mut stale = BTreeMap::from([(
+        format!("{}checks/gone.txt", toy_harness("step06")),
+        "sheet/twice gone\n".to_owned(),
+    )]);
     for r in &roots {
-        let p = format!("{r}/testdata/sheet/twice.txtar");
-        let data = format!(
-            "{}-- out/gone/{}/outcome --\npassed\n",
-            at(&want, &p),
-            LANG.rust
+        let hd = toy_harness(r);
+        assert!(
+            want_regs.contains_key(&format!("{hd}{}", root::REGISTRY_FILE)),
+            "the toy has no package at its corpus root {r}"
         );
-        stale.insert(p, data);
+        stale.insert(
+            format!("{hd}sheet/twice/out/gone/outcome"),
+            "passed\n".to_owned(),
+        );
     }
     for (p, data) in &stale {
-        let full = fs::join(&[dir, p]);
+        let full = fs::join(&[regs.as_str(), p]);
         osfs::mkdir_all(&fs::dir(&full), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
         osfs::write_file(&full, data.as_bytes(), FileMode(0o644))
             .unwrap_or_else(|err| panic!("{err}"));
     }
     strip_toy(dir, &roots);
-    let stripped = tree(dir);
-    let left = tree(&regs);
-    assert!(
-        left.is_empty(),
-        "strip left the registries {:?}",
-        left.keys().collect::<Vec<_>>()
-    );
-    let negative = "step04/testdata/sheet/negative.txtar";
-    let (got, w) = (at(&stripped, negative), at(&want, negative));
-    assert!(
-        got == w,
-        "strip changed step04's negative.txtar, whose only update-written case is a known gap (-want +got):\n{}",
-        diff::lines(w.as_bytes(), got.as_bytes())
-    );
+    same_tree(dir, &want);
+    let stripped_regs = tree(&regs);
+    let mut errs = Vec::new();
+    for (p, data) in &stripped_regs {
+        if want_regs.get(p) != Some(data) {
+            errs.push(format!(
+                "strip left {p}, which the toy doesn't commit, or changed it"
+            ));
+        }
+    }
+    let step04 = toy_harness("step04");
+    let negative = Regex::new(&format!(
+        "^{}(~[^/]+)?/sheet/negative/",
+        regex::escape(step04.strip_suffix('/').unwrap_or(&step04))
+    ))
+    .expect("a regexp");
+    let mut n = 0;
+    for p in want_regs.keys() {
+        if negative.is_match(p) {
+            n += 1;
+            if !stripped_regs.contains_key(p) {
+                errs.push(format!(
+                    "strip removed {p}, a file of a case of step04's negative, each of which a gap marks"
+                ));
+            }
+        }
+    }
+    if n == 0 {
+        errs.push("step04's negative has no files in a harness directory".to_owned());
+    }
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
 
     let mut pass = 1;
     loop {
@@ -3254,15 +2957,15 @@ fn test_strip_toys() {
 
 /// Go: TestStripToysReportFirst. On a copy of the walkthrough's toy
 /// workspace, with each of its corpus roots stripped, the report tests, run
-/// in the update before the packages that write prices' calc sections back,
+/// in the update before the packages that write prices' calc files back,
 /// write every report as it was. A report test copies its corpus root as it
 /// finds it, and in the update of the whole workspace, the other packages
-/// over the root write their sections back while it runs (#74). The report
+/// over the root write their files back while it runs (#74). The report
 /// tests run twice, each time with the committed reports removed: first
 /// alone, with every corpus stripped, then after the update of their own
-/// packages alone, as cargo test --workspace can order them, where
-/// prices.txtar holds its own package's sections and none of calc's, which
-/// each root's cli package writes.
+/// packages alone, as cargo test --workspace can order them, where prices
+/// has the files of its own package's cases and none of calc's, which each
+/// root's cli package writes.
 ///
 /// Go runs a package's TestReport, of its report_test.go, with go test
 /// -run=^TestReport$, and its TestCorpus so, which is of corpus_test.go in
@@ -3342,25 +3045,25 @@ fn test_strip_toys_report_first() {
 
     reports_first("With every corpus stripped");
     toy.cargo(&update, &targets(&["corpus_test", "evaluate_test"]));
-    let files = tree(dir);
+    let files = tree(&toy.top);
     for pkg in &pkgs {
-        let p = format!("{pkg}/testdata/sheet/prices.txtar");
-        let a = archive::parse(at(&files, &p).as_bytes());
-        let (own_name, calc_name) = (
-            format!("out/evaluate/{}/outcome", LANG.rust),
-            format!("out/calc/{}/outcome", LANG.rust),
+        let own = format!(
+            "{REGISTRIES}/{}sheet/prices/out/evaluate/outcome",
+            toy_harness(pkg)
         );
-        let own = a.section(&own_name).is_some();
-        let calc = a.section(&calc_name).is_some();
+        let calc = format!(
+            "{REGISTRIES}/{}sheet/prices/out/calc/outcome",
+            toy_harness(&format!("{pkg}/cli"))
+        );
+        let (has_own, has_calc) = (files.contains_key(&own), files.contains_key(&calc));
         assert!(
-            own && !calc,
-            "after the update of {} alone, {p} holds {own_name}: {own}, and {calc_name}: {calc}, where the report tests are to find the first and not the second",
+            has_own && !has_calc,
+            "after the update of {} alone, {own} is there: {has_own}, and {calc}: {has_calc}, where the report tests are to find the first and not the second",
             pkgs.join(" ")
         );
     }
     reports_first("After the update of the report tests' own packages alone");
 }
-
 /// The name of the package whose directory is `pkg` in the toy's `files`,
 /// as its manifest gives it.
 fn package_name(files: &BTreeMap<String, String>, pkg: &str) -> String {
