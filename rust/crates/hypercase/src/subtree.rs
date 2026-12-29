@@ -123,8 +123,9 @@ pub(crate) struct Owners {
 /// written.
 #[derive(Clone)]
 struct Written {
-    /// The corpus's directory.
-    dir: String,
+    /// The corpus's directory from the workspace root, with a final slash,
+    /// as a message names it. Go: shown.
+    shown: String,
     tests: HashSet<String>,
     files: HashSet<String>,
     listed: HashSet<String>,
@@ -158,7 +159,7 @@ impl Written {
         let prefix = input.harness_prefix();
         let not_owned = || {
             format!(
-                "the package doesn't own the perturbation {}, so another package writes its variants' inputs",
+                "the package doesn't own the perturbation {}, so its update writes none of its variants' inputs",
                 input.name()
             )
         };
@@ -178,8 +179,8 @@ impl Written {
                     return Some((
                         prefix,
                         format!(
-                            "the corpus type of testdata/{}/ lists no perturbation {}",
-                            self.dir,
+                            "the corpus type of {} lists no perturbation {}",
+                            self.shown,
                             input.name()
                         ),
                     ));
@@ -199,10 +200,7 @@ impl Written {
             let name = m.test().name();
             return Some((
                 format!("{prefix}{OUT}/{name}/"),
-                format!(
-                    "the package owns no test {name} over testdata/{}/",
-                    self.dir
-                ),
+                format!("the package owns no test {name} over {}", self.shown),
             ));
         }
         if m.top() == VIA && !self.files.contains(m.test().name()) {
@@ -210,8 +208,8 @@ impl Written {
             return Some((
                 format!("{prefix}{VIA}/{name}/"),
                 format!(
-                    "the package owns no file converter {name} over testdata/{}/",
-                    self.dir
+                    "the package owns no file converter {name} over {}",
+                    self.shown
                 ),
             ));
         }
@@ -296,7 +294,7 @@ impl Runner {
     /// writtenFor.
     fn written_for(&self, p: &CorpusPlan) -> Written {
         let mut w = Written {
-            dir: p.root.dir.clone(),
+            shown: format!("{}/", self.root.corpus(&p.root.dir)),
             tests: HashSet::new(),
             files: HashSet::new(),
             listed: HashSet::new(),
@@ -514,7 +512,10 @@ impl Runner {
             } else {
                 found.stale.push(StaleEntry {
                     path: format!("{name}/"),
-                    why: format!("the package registers no corpus type of testdata/{name}/"),
+                    why: format!(
+                        "the package registers no corpus type of {}/",
+                        self.root.corpus(name)
+                    ),
                 });
             }
         }
@@ -624,7 +625,7 @@ impl Runner {
             let Some(ra) = listed.get(name) else {
                 found.stale.push(StaleEntry {
                     path: format!("{rel}/"),
-                    why: format!("testdata/{corpus}/{} is gone", introot::archive_file(name)),
+                    why: format!("{} is gone", self.root.archive(corpus, name)),
                 });
                 continue;
             };
