@@ -2491,6 +2491,14 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         )],
     ),
     (
+        "Runner::refuse_target",
+        &[(
+            "error",
+            "{} was written by the run of the test target {}, and this run is of {}, a test target of the crate of {}. A crate has one test target that calls hypercase::main, so the run writes nothing. Where {} is another target of the crate, call hypercase::main from one of the two alone. Where {} is {} renamed, give it its name {} again, or delete {}/ and run {} to write it again.",
+            "a registry in the package's harness directory that another test target's run wrote",
+        )],
+    ),
+    (
         "Runner::check_registry",
         &[
             (
@@ -3158,6 +3166,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{} is set to {}. Set it to 1 to run an update, or unset it.",
                 "an update variable set to other than 1",
+            ),
+            (
+                "error",
+                "finding the test target's binary: {}",
+                "the test target's binary, which can't be found, so the run has no target's name to record",
             ),
             (
                 "error",

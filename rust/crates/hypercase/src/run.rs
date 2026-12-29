@@ -118,8 +118,11 @@ use crate::{Registration, RunResult, records};
 /// file outside the package's directory. And it refuses a package none of
 /// whose files the patterns match, as one whose registration runs from a
 /// unit test with no tests directory, whose registry every reader would
-/// refuse as stale. A run finds its corpus root by its directory, and it
-/// fails where none is there, saying where it looked.
+/// refuse as stale. A crate has one test target that calls `main`, and the
+/// registry records that target's name: the run of another target of the
+/// crate, an update or a normal run, fails on the registry, and writes
+/// nothing. A run finds its corpus root by its directory, and it fails
+/// where none is there, saying where it looked.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -260,6 +263,9 @@ pub(crate) struct Runner {
     pub(crate) top: String,
     /// The package's harness directory, a slash path from the top.
     pub(crate) harness: String,
+    /// The name of the test target the run is of, by [`target_of`]. Go has
+    /// no counterpart: a Go package has one test binary.
+    pub(crate) target: String,
     /// The tree at the top, which the run reads harness directories from.
     pub(crate) harness_fs: Option<crate::subtree::HarnessFs>,
     /// The package's directory, from the top of its repository, which names
@@ -365,6 +371,9 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, sel: &Selection) -> Pla
     };
     r.check_descriptions(t);
     r.check_statements(t);
+    if r.refuse_target(t) {
+        return Plan::new(r);
+    }
     if r.update && r.refuse_links(t) {
         return Plan::new(r);
     }
@@ -521,6 +530,28 @@ impl Runner {
     }
 }
 
+/// The name of the test target whose binary is at `exe`: the binary's file
+/// name, less the `-` and 16 hex digits after it that Cargo adds to the
+/// name of a test target's binary. Cargo names that binary after the
+/// target's crate, the target's name with each `-` written `_`, and a
+/// binary target's after the target. A running program has no other
+/// record of its target. Go has no counterpart: a Go package has one test
+/// binary.
+fn target_of(exe: &str) -> String {
+    let name = jenny::fs::base(exe);
+    match name.rsplit_once('-') {
+        Some((target, hash))
+            if hash.len() == 16
+                && hash
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) =>
+        {
+            target.to_owned()
+        }
+        _ => name.to_owned(),
+    }
+}
+
 /// The runner of a registration, or none, once it has failed the run:
 /// Go's newRunner. A runner whose registrations disagree, or whose paths
 /// don't plan, is none.
@@ -587,6 +618,13 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     }
+    r.target = match std::env::current_exe() {
+        Ok(exe) => target_of(&exe.to_string_lossy()),
+        Err(err) => {
+            t.error(format_args!("finding the test target's binary: {}", err));
+            return None;
+        }
+    };
     let wd = match osfs::getwd() {
         Ok(wd) => wd,
         Err(err) => {
@@ -4248,6 +4286,44 @@ mod tests {
     use std::fmt;
 
     use super::*;
+
+    /// A test target's name is its binary's file name, less the hash Cargo
+    /// adds to a test target's binary, and the whole file name of a binary
+    /// target's binary, or of one whose last `-` comes before anything but
+    /// 16 lowercase hex digits.
+    #[test]
+    fn test_target_of() {
+        for (exe, want) in [
+            (
+                "/w/target/debug/deps/corpus_test-0123456789abcdef",
+                "corpus_test",
+            ),
+            (
+                "/w/target/debug/deps/my_corpus-9f9ed85d6cd86922",
+                "my_corpus",
+            ),
+            (
+                "/w/target/debug/hypercase-selftest-child",
+                "hypercase-selftest-child",
+            ),
+            ("/w/target/debug/step10-throwaway", "step10-throwaway"),
+            (
+                "/w/target/debug/deps/x-0123456789ABCDEF",
+                "x-0123456789ABCDEF",
+            ),
+            (
+                "/w/target/debug/deps/x-0123456789abcde",
+                "x-0123456789abcde",
+            ),
+            (
+                "/w/target/debug/deps/x-0123456789abcdefa",
+                "x-0123456789abcdefa",
+            ),
+            ("/w/second_target", "second_target"),
+        ] {
+            assert_eq!(target_of(exe), want, "the target of {exe}");
+        }
+    }
     use crate::archive::{Name, View};
     use crate::suite::Suite;
 

@@ -81,6 +81,14 @@ pub struct Registry {
     /// regular file or a symbolic link to one, is stale, as [`read_set`]
     /// reads it. Adding a test file changes no pattern. JSON: `testFiles`.
     pub test_files: Vec<String>,
+    /// The name of the test target whose run wrote the registry, for a
+    /// Rust package: a crate has one test target that calls
+    /// hypercase::main, and the run of another target fails on the
+    /// package's harness directory. A Go package has one test binary, so
+    /// Go writes none. JSON: `target`, left out where it is empty, as Go's
+    /// omitempty leaves it out.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub target: String,
     /// The update that writes the registry. JSON: `update`.
     pub update: Update,
     /// The package runs the root-package check for its corpus root. JSON:

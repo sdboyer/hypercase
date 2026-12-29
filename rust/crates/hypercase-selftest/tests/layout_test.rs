@@ -14,6 +14,7 @@ use hypercase::internal::registry::{self, Update};
 use hypercase::internal::root::top_dir;
 use hypercase::toolchain::TEST_COMMAND;
 use hypercase_selftest::fixtures::FIXTURE_UPDATE;
+use hypercase_selftest::sandbox::rust_registry;
 
 /// The refusal of a package in a directory where hypercase registers none,
 /// after why it skips it.
@@ -812,4 +813,41 @@ fn test_run_no_corpus_root() {
         s.passes(&r);
         s.finish();
     });
+}
+
+/// A crate has one test target that calls hypercase::main. Once the run of
+/// one target, here the child, writes the registry in the package's
+/// harness directory, the run of a second target of the crate, here a copy
+/// of the child under another name, fails at its first update and at its
+/// first normal run alike, naming both targets and the crate, and writes
+/// nothing. Go has no counterpart: a Go package has one test binary.
+#[test]
+fn test_run_second_target() {
+    let mut s = sandbox("TestRunSecondTarget", "basic");
+    let r = s.update("layout-echo", &[]);
+    s.passes(&r);
+    let reg = rust_registry(".");
+    let g = registry::parse(&s.read(&reg)).unwrap_or_else(|err| panic!("{reg}: {err}"));
+    assert_eq!(
+        g.target, "hypercase-selftest-child",
+        "the registry records the target {:?}, want the child's",
+        g.target
+    );
+
+    let second = s.temp_dir().join("second_target");
+    std::fs::copy(CHILD, &second).unwrap_or_else(|err| panic!("copying the child: {err}"));
+    s.set_child(&second);
+    let want = format!(
+        "{reg} was written by the run of the test target hypercase-selftest-child, and this run is of second_target, a test target of the crate of Cargo.toml. A crate has one test target that calls hypercase::main, so the run writes nothing.\nWhere hypercase-selftest-child is another target of the crate, call hypercase::main from one of the two alone. Where second_target is hypercase-selftest-child renamed, give it its name hypercase-selftest-child again, or delete {}/ and run {FIXTURE_UPDATE}=1 {} to write it again.",
+        jenny::fs::dir(&reg),
+        TEST_COMMAND.rust
+    );
+    let before = s.snapshot();
+    let r = s.update("layout-echo", &[]);
+    s.fails(&r, &[&want]);
+    s.unchanged(&before);
+    let r = s.normal("layout-echo", &[]);
+    s.fails(&r, &[&want]);
+    s.unchanged(&before);
+    s.finish();
 }

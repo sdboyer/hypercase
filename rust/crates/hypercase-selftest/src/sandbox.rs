@@ -435,6 +435,13 @@ impl Sandbox {
         self.bound = bound;
     }
 
+    /// Runs each later run with the binary `child` in place of the child the
+    /// sandbox was made with, as another test target of the same crate
+    /// would run. Go has no counterpart: a Go package has one test binary.
+    pub fn set_child(&mut self, child: &Path) {
+        self.child = child.to_owned();
+    }
+
     /// A directory of the test's own, beside the sandbox, which goes with
     /// it: Go's t.TempDir.
     pub fn temp_dir(&self) -> PathBuf {
