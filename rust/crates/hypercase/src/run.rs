@@ -3927,7 +3927,10 @@ impl Runner {
             .map(|p| c.out(&test.name, p))
             .collect();
         names.extend(files.keys().map(|p| c.out(&test.name, p)));
-        for p in archive::conflicts(&names) {
+        for p in archive::conflicts(&names)
+            .into_iter()
+            .chain(archive::unportable(&names))
+        {
             ns.add(
                 NoteKind::Fault,
                 format!("{} can't be written: {}.", p.section, p.msg),

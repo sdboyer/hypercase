@@ -10,7 +10,7 @@ use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_p
 use super::variants::variant_order;
 use super::{
     DECLINED, DELETE, InputId, InputKind, NameError, TestId, View, parse_member, split_input,
-    valid_name,
+    unportable, valid_name,
 };
 use crate::internal::{txtar, utf8};
 
@@ -112,7 +112,8 @@ impl Archive {
     /// perturbation's variant as a run makes it, or an archive merged with
     /// the files of harness directories. It refuses a perturbation's
     /// declined section that isn't UTF-8, since a reason, which
-    /// [`check_declined`](super::check_declined) judges, is text. Go:
+    /// [`check_declined`](super::check_declined) judges, is text, and the
+    /// sections whose files [`unportable`](super::unportable) reports. Go:
     /// CheckWithWritten, which returns the problems alone.
     pub fn check_with_written(&self) -> Result<CheckedArchive, Vec<Problem>> {
         self.checked(true)
@@ -137,6 +138,7 @@ impl Archive {
         let mut ps = Vec::new();
         let mut seen = HashSet::new();
         let mut names = Vec::new();
+        let mut files = Vec::new(); // the sections whose files are in a harness directory
         for s in &self.sections {
             if !seen.insert(s.name.as_str()) {
                 ps.push(problem(&s.name, "the section appears twice".to_owned()));
@@ -160,6 +162,9 @@ impl Archive {
                 ));
                 continue;
             }
+            if !m.hand_written() {
+                files.push(s.name.clone());
+            }
             match m.top() {
                 FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
                 PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
@@ -173,6 +178,7 @@ impl Archive {
             }
         }
         ps.extend(conflicts(&names));
+        ps.extend(unportable(&files));
         if ps.is_empty() {
             ps = self.check_variants();
         }
@@ -278,8 +284,9 @@ pub(super) fn problem(section: &str, msg: String) -> Problem {
 /// The problems of form that the sections of a file converter's product
 /// would have: the product's files are at paths in its input view, and its
 /// sections are `via/<converter>/<lang>/<path>`, in the input `id`. It
-/// reports a file outside any tree or in the tree params, and one that is
-/// also the directory of another. Go: CheckVia.
+/// reports a file outside any tree or in the tree params, one that is also
+/// the directory of another, and one [`unportable`](super::unportable)
+/// reports. Go: CheckVia.
 pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
@@ -291,6 +298,7 @@ pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Prob
         names.push(name);
     }
     ps.extend(conflicts(&names));
+    ps.extend(unportable(&names));
     ps
 }
 
