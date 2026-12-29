@@ -209,12 +209,14 @@ fn test_testdata_links() {
     );
 }
 
-/// links returns each symbolic link under a directory, in lexical order,
-/// and passes over no directory: it returns the links in the repository's
-/// registries, testdata/hypercase/, and in another corpus root below it,
-/// which testdata passes over, besides the one testdata returns too. It
-/// returns a link in place of the directory alone, and the walk's error,
-/// as for a directory that doesn't exist. Go: TestLinks.
+/// links returns each symbolic link under a directory, in lexical order, a
+/// directory's links before those of a name that follows the directory's
+/// but sorts before its links' paths, and passes over no directory: it
+/// returns the links in the repository's registries, testdata/hypercase/,
+/// and in another corpus root below it, which testdata passes over,
+/// besides those testdata returns too. It returns a link in place of the
+/// directory alone, and the walk's error, as for a directory that doesn't
+/// exist. Go: TestLinks.
 #[test]
 fn test_links() {
     let dir = TempDir::new();
@@ -229,6 +231,7 @@ fn test_links() {
     let td = dir.join("td");
     for (link, target) in [
         ("td/a/y.txtar", "x.txtar"),
+        ("td/a-z.txtar", "a/x.txtar"),
         ("td/hypercase/go/b.json", "..json"),
         ("td/nested/n.txtar", "m.txtar"),
         ("linked", "td"),
@@ -237,14 +240,19 @@ fn test_links() {
     }
     let rels = |links: &[String]| -> Vec<String> { links.iter().map(|l| rel(&td, l)).collect() };
     let (got, err) = links(&td);
-    let want = ["a/y.txtar", "hypercase/go/b.json", "nested/n.txtar"];
+    let want = [
+        "a/y.txtar",
+        "a-z.txtar",
+        "hypercase/go/b.json",
+        "nested/n.txtar",
+    ];
     assert!(
         err.is_none() && rels(&got) == want,
         "links gave {:?} and the error {err:?}; want {want:?}",
         rels(&got)
     );
     let (got, err) = testdata(&td, &[], &mut |_, _| {});
-    let want = ["a/y.txtar"];
+    let want = ["a/y.txtar", "a-z.txtar"];
     assert!(
         err.is_none() && rels(&got) == want,
         "testdata gave the links {:?} and the error {err:?}; want {want:?}",
@@ -261,6 +269,41 @@ fn test_links() {
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()),
         "links of a missing directory gave the error {err:?}, want one that it doesn't exist"
+    );
+}
+
+/// Of two directories links can't read, it returns the error of the one a
+/// walk in lexical order reaches first, though it lies deeper than the
+/// other, and no links. Go: TestLinksFirstError.
+#[test]
+fn test_links_first_error() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let dir = TempDir::new();
+    let td = dir.path();
+    write(&dir.join("uid"), b"");
+    if std::fs::metadata(dir.join("uid")).expect("stat the file").uid() == 0 {
+        eprintln!("skipped: root reads a directory of mode 0");
+        return;
+    }
+    let (deep, shallow) = (dir.join("a/b/x"), dir.join("c"));
+    for d in [&deep, &shallow] {
+        std::fs::create_dir_all(d).expect("make a directory");
+    }
+    std::os::unix::fs::symlink("x", dir.join("a/b/y")).expect("make a symbolic link");
+    for d in [&deep, &shallow] {
+        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+    }
+    let (got, err) = links(td);
+    for d in [&deep, &shallow] {
+        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    let path = err
+        .as_ref()
+        .and_then(|err| err.find::<PathError>())
+        .map(|pe| pe.path.clone());
+    assert!(
+        got.is_empty() && path.as_ref() == Some(&deep),
+        "links gave {got:?} and the error {err:?}; want none, and the error that it can't read {deep}"
     );
 }
 

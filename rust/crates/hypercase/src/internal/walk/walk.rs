@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 use std::error::Error as StdError;
 use std::fmt;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jenny::fs::{DirEntry, FileMode, PathError as FsPathError, Step};
 use jenny::quote::{quote, quote_bytes};
@@ -48,16 +50,92 @@ pub fn others(top: &str, own: &root::RepoDir, roots: &[root::RepoDir]) -> Vec<St
         .collect()
 }
 
-/// Each symbolic link under `dir`, `dir` included, and the walk's error,
-/// which ends it. It follows none, and passes over no directory: an update
-/// writes in the repository's `testdata/hypercase/` and in each corpus's
-/// directory, which may have another corpus root in it, and a run reads a
-/// corpus's directory whole, so each refuses a link anywhere under the
-/// directory it writes in or reads. Go: Links, which returns the links
-/// found before an error with the error; here the error is the second of
-/// the pair.
+/// Each symbolic link under `dir`, `dir` included, in lexical order, or
+/// else the first error a walk in that order meets. It follows none, and
+/// passes over no directory: an update writes in the repository's
+/// `testdata/hypercase/` and in each corpus's directory, which may have
+/// another corpus root in it, and a run reads a corpus's directory whole,
+/// so each refuses a link anywhere under the directory it writes in or
+/// reads.
+///
+/// It reads the directories at each depth several at once: a harness
+/// directory has a directory for each case of each archive, which reads
+/// one after another would wait on in turn. Go: Links; here the error is
+/// the second of the pair.
 pub fn links(dir: &str) -> (Vec<String>, Option<jenny::Error>) {
-    walk_testdata(dir, &[], false, &mut |_, _| {})
+    match osfs::lstat(dir) {
+        Err(err) => return (Vec::new(), Some(err)),
+        Ok(fi) if (fi.mode() & FileMode::SYMLINK).0 != 0 => return (vec![dir.to_owned()], None),
+        Ok(fi) if !fi.is_dir() => return (Vec::new(), None),
+        Ok(_) => {}
+    }
+    let mut links = Vec::new();
+    // The first directory, in lexical order, that couldn't be read, and
+    // why.
+    let mut failed: Option<(String, jenny::Error)> = None;
+    let mut level = vec![dir.to_owned()];
+    while !level.is_empty() {
+        let mut below = Vec::new();
+        for (d, read) in level.iter().zip(read_dirs(&level)) {
+            let entries = match read {
+                Ok(entries) => entries,
+                Err(err) => {
+                    if failed.as_ref().is_none_or(|(at, _)| lexical(d, at).is_lt()) {
+                        failed = Some((d.clone(), err));
+                    }
+                    continue;
+                }
+            };
+            for e in entries {
+                let p = jenny::fs::join(&[d, e.name()]);
+                if (e.type_bits() & FileMode::SYMLINK).0 != 0 {
+                    links.push(p);
+                } else if e.is_dir() {
+                    below.push(p);
+                }
+            }
+        }
+        level = below;
+    }
+    if let Some((_, err)) = failed {
+        return (Vec::new(), Some(err));
+    }
+    links.sort_by(|a, b| lexical(a, b));
+    (links, None)
+}
+
+/// What [`osfs::read_dir`] gives for each of `dirs`, in their order, read
+/// several at once. Go: readDirs.
+fn read_dirs(dirs: &[String]) -> Vec<Result<Vec<DirEntry>, jenny::Error>> {
+    let read: Vec<OnceLock<Result<Vec<DirEntry>, jenny::Error>>> =
+        dirs.iter().map(|_| OnceLock::new()).collect();
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(dirs.len());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(d) = dirs.get(i) else {
+                        break;
+                    };
+                    let _ = read[i].set(osfs::read_dir(d));
+                }
+            });
+        }
+    });
+    read.into_iter()
+        .map(|r| r.into_inner().expect("each directory read"))
+        .collect()
+}
+
+/// Compares two paths on disk in the order a walk in lexical order reaches
+/// them: each directory before what is under it, and the entries of a
+/// directory in the order of their names. Go: lexical.
+fn lexical(a: &str, b: &str) -> std::cmp::Ordering {
+    a.split('/').cmp(b.split('/'))
 }
 
 /// Each symbolic link under `dir`, `dir` included, as [`links`] finds them,
