@@ -18,9 +18,9 @@ use hypercase::internal::registry::{
     self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
 };
 use hypercase::internal::view::{self, Model, Rev, page};
-use hypercase::internal::{base64, diff, revmap, root};
+use hypercase::internal::{base64, diff, osfs, revmap, root};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
-use jenny::fs::OsError;
+use jenny::fs::{OsError, Step};
 use jenny::quote::quote;
 use regex::Regex;
 
@@ -113,11 +113,12 @@ pub(crate) fn toy() -> Repo {
     g
 }
 
-/// The registries, in this repository's working tree, of the toy's packages
-/// in `dir` or below it, a slash path from the toy's module root, each as it
-/// is in a repository whose top is the toy's module root: at the path that
-/// names its package from there, recording its corpus root's path from
-/// there. Go: toyRegistries.
+/// The files of the harness directories, in this repository's working
+/// tree, of the toy's packages in `dir` or below it, a slash path from the
+/// toy's module root, each as it is in a repository whose top is the toy's
+/// module root: in the harness directory that names its package from
+/// there, a registry recording its corpus root's path from there. Go:
+/// toyRegistries.
 fn toy_registries(dir: &str) -> BTreeMap<String, String> {
     // `p`, a slash path from this repository's top, from the toy's module
     // root, if it is there or below it.
@@ -128,26 +129,25 @@ fn toy_registries(dir: &str) -> BTreeMap<String, String> {
         p.strip_prefix(&format!("{TOY_AT}/")).map(str::to_owned)
     };
     let mut files = BTreeMap::new();
-    let regs = hc_top().join(root::REGISTRIES);
-    let read_dir = |d: &std::path::Path| -> Vec<std::fs::DirEntry> {
-        let mut entries: Vec<_> = std::fs::read_dir(d)
-            .unwrap_or_else(|err| panic!("{}: {err}", d.display()))
-            .map(|e| e.unwrap_or_else(|err| panic!("{}: {err}", d.display())))
+    let top = hc_top();
+    let top = top.to_str().expect("this repository's path is UTF-8");
+    let regs = jenny::fs::join(&[top, root::REGISTRIES]);
+    let read_dir = |d: &str| -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(d)
+            .unwrap_or_else(|err| panic!("{d}: {err}"))
+            .map(|e| {
+                e.unwrap_or_else(|err| panic!("{d}: {err}"))
+                    .file_name()
+                    .into_string()
+                    .expect("a harness directory's name is UTF-8")
+            })
             .collect();
-        entries.sort_by_key(|e| e.file_name());
-        entries
+        names.sort();
+        names
     };
     for l in read_dir(&regs) {
-        let l = l
-            .file_name()
-            .into_string()
-            .expect("a language's name is UTF-8");
-        for e in read_dir(&regs.join(&l)) {
-            let name = e
-                .file_name()
-                .into_string()
-                .expect("a registry's name is UTF-8");
-            let Some(pkg) = root::package_of_file(&name) else {
+        for name in read_dir(&jenny::fs::join(&[&regs, &l])) {
+            let Some(pkg) = root::package_of_harness_dir(&name) else {
                 continue;
             };
             let Some(rel) = from_toy(pkg.dir()) else {
@@ -156,22 +156,38 @@ fn toy_registries(dir: &str) -> BTreeMap<String, String> {
             if rel != dir && !rel.starts_with(&format!("{dir}/")) {
                 continue;
             }
-            let path = regs.join(&l).join(&name);
-            let data =
-                std::fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
-            let mut g =
-                registry::parse(&data).unwrap_or_else(|err| panic!("the registry {name}: {err}"));
-            let c = from_toy(g.corpus_root.dir()).unwrap_or_else(|| {
-                panic!(
-                    "the registry {name} names the corpus root {}, outside the toy",
-                    g.corpus_root
-                )
-            });
-            g.corpus_root = dir_at(&c);
-            files.insert(
-                registry::path_of(&l, &dir_at(&rel)),
-                String::from_utf8(g.marshal()).expect("a registry is UTF-8"),
-            );
+            let from = jenny::fs::join(&[root::REGISTRIES, &l, &name]);
+            let to = registry::dir_of(&l, &dir_at(&rel));
+            jenny::fs::walk_dir(&osfs::dir_fs(top), &from, &mut |p, d, err| {
+                if let Some(err) = err {
+                    return Err(err);
+                }
+                if d.is_some_and(|d| d.is_dir()) {
+                    return Ok(Step::Continue);
+                }
+                let data = osfs::read_file(&jenny::fs::join(&[top, p]))?;
+                let rest = p.strip_prefix(&format!("{from}/")).unwrap_or(p);
+                if rest != root::REGISTRY_FILE {
+                    let data = String::from_utf8(data).expect("the toy's files are UTF-8");
+                    files.insert(format!("{to}/{rest}"), data);
+                    return Ok(Step::Continue);
+                }
+                let mut g = registry::parse(&data)
+                    .map_err(|err| jenny::Error::new(format!("the registry {p}: {err}")))?;
+                let Some(c) = from_toy(g.corpus_root.dir()) else {
+                    return Err(jenny::Error::new(format!(
+                        "the registry {p} names the corpus root {}, outside the toy",
+                        g.corpus_root
+                    )));
+                };
+                g.corpus_root = dir_at(&c);
+                files.insert(
+                    format!("{to}/{rest}"),
+                    String::from_utf8(g.marshal()).expect("a registry is UTF-8"),
+                );
+                Ok(Step::Continue)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
         }
     }
     assert!(

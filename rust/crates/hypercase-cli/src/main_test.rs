@@ -21,7 +21,7 @@ use hypercase::internal::registry::{
     Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite, TypeName, Update,
 };
 use hypercase::internal::root::{
-    self, RepoDir, package_of_file, parse_package, parse_repo_dir, top_dir,
+    self, RepoDir, package_of_harness_dir, parse_package, parse_repo_dir, top_dir,
 };
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND, TEST_FILES};
@@ -114,27 +114,30 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
 /// `files`, those of a workspace whose corpus root is its root and the top
 /// of its repository, as they are with the workspace in `dir`, a slash path
 /// from the top, below a workspace at the top: each file under `dir`, and
-/// each registry at the top, named by its package's path from there,
-/// recording its corpus root's. Go: under.
+/// each harness directory's at the top, named by its package's path from
+/// there, its registry recording its corpus root's. Go: under.
 pub(crate) fn under(dir: &str, files: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
     let prefix = format!("{}/", root::REGISTRIES);
     for (p, data) in files {
-        let found = p.strip_prefix(&prefix).and_then(|rest| {
-            let (l, file) = rest.split_once('/')?;
-            Some((l, package_of_file(file)?))
-        });
-        let Some((l, pkg)) = found else {
+        let parts: Vec<&str> = p
+            .strip_prefix(&prefix)
+            .map_or(Vec::new(), |rest| rest.splitn(3, '/').collect());
+        let [l, harness, rest] = parts[..] else {
             out.insert(format!("{dir}/{p}"), data.clone());
             continue;
         };
+        let pkg = package_of_harness_dir(harness)
+            .unwrap_or_else(|| panic!("{p} is in no package's harness directory"));
+        let moved = registry::dir_of(l, &dir_at(&fs::join(&[dir, pkg.dir()])));
+        if rest != root::REGISTRY_FILE {
+            out.insert(format!("{moved}/{rest}"), data.clone());
+            continue;
+        }
         let mut g = registry::parse(data.as_bytes())
             .unwrap_or_else(|err| panic!("the registry {p}: {err}"));
         g.corpus_root = dir_at(&fs::join(&[dir, g.corpus_root.dir()]));
-        out.insert(
-            registry::path_of(l, &dir_at(&fs::join(&[dir, pkg.dir()]))),
-            marshal(&g),
-        );
+        out.insert(format!("{moved}/{rest}"), marshal(&g));
     }
     out
 }

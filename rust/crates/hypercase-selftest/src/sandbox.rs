@@ -44,7 +44,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use hypercase::archive::{self, Archive, Section};
-use hypercase::internal::root::{GIT_ENTRY, package_of_file, parse_package};
+use hypercase::internal::root::{GIT_ENTRY, REGISTRIES, package_of_harness_dir, parse_package};
 use hypercase::internal::{diff, gittest, osfs, registry};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
@@ -120,20 +120,11 @@ pub const PACKAGE_TEST_PATH: &str = "tests/corpus.rs";
 /// sandbox writes [`PACKAGE_TEST_PATH`] and a manifest in its place.
 const GO_TEST_FILE: (&str, &str) = ("corpus_test.go", "package fixture\n");
 
-/// Where Go's fixtures commit the registries of their Go packages, below
-/// a fixture's root, the top of its repository. The sandbox writes each as
-/// the registry of the Rust package in its place, in [`RUST_REGISTRIES`].
-const GO_REGISTRIES: &str = "testdata/hypercase/go/";
-
-/// Where the sandbox writes the Rust registries of a fixture's packages,
-/// each named as Go's of its package is.
-const RUST_REGISTRIES: &str = "testdata/hypercase/rust/";
-
 /// The fixtures with a harness of each language, each named with the
 /// directory of its Go harness, a module of its own, and that of its Rust
 /// harness, a package of its own. The sandbox copies the Go harness's
-/// files as they are, as the other language's harness, and Go's registry
-/// of it as Rust's of the Rust harness. It writes no manifest at its root,
+/// files as they are, as the other language's harness, and Go's harness
+/// directory of it as Rust's of the Rust harness. It writes no manifest at its root,
 /// where such a fixture commits none, as it commits no go.mod there, so
 /// the Rust harness's directory is its workspace's root. Go:
 /// fixtureModules, which names the Go harness's directory.
@@ -147,6 +138,35 @@ pub fn rust_registry(dir: &str) -> String {
     let pkg = parse_package(&jenny::fs::clean(&format!("./{dir}")))
         .unwrap_or_else(|e| panic!("{dir}: {e}"));
     registry::path_of(toolchain::LANG.rust, &pkg)
+}
+
+/// The path of `f`, a file of a Go fixture by its slash path from the
+/// fixture's root, in the sandbox, where it is in a harness directory under
+/// `testdata/hypercase/`, a language's: the same path in the other
+/// language's harness directory of the same package, Go's being Rust's and
+/// Rust's Go's, since the sandbox runs Rust's harness where the fixture's
+/// test runs Go's. In a fixture of [`APART`], `apart`, the package is the
+/// other harness's too. It is `None` for a file in no harness directory.
+fn other_harness(f: &str, apart: Option<&(&str, &str, &str)>) -> Option<String> {
+    let rest = f.strip_prefix(&format!("{REGISTRIES}/"))?;
+    let [l, harness, rest] = rest.splitn(3, '/').collect::<Vec<_>>()[..] else {
+        panic!("{f} is in no harness directory");
+    };
+    let other = match l {
+        l if l == toolchain::LANG.go => toolchain::LANG.rust,
+        l if l == toolchain::LANG.rust => toolchain::LANG.go,
+        _ => panic!("{f} is in the harness directory of a language neither Go nor Rust"),
+    };
+    let mut pkg = package_of_harness_dir(harness)
+        .unwrap_or_else(|| panic!("{f} is in no package's harness directory"));
+    if let Some((_, go, rust)) = apart {
+        if pkg.dir() == *go {
+            pkg = parse_package(rust).unwrap_or_else(|e| panic!("{e}"));
+        } else if pkg.dir() == *rust {
+            pkg = parse_package(go).unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
+    Some(format!("{}/{rest}", registry::dir_of(other, &pkg)))
 }
 
 /// A package's manifest, for a package of the workspace below its root.
@@ -354,8 +374,9 @@ impl Sandbox {
 
     /// Copies Go's fixture into the sandbox, the rewrite table applied to
     /// each file's text, each of Go's package test files written as a
-    /// package's manifest and test file, and each of Go's registries
-    /// written as Rust's, as [`GO_REGISTRIES`] and [`APART`] say.
+    /// package's manifest and test file, and each file of a harness
+    /// directory written in the other language's harness directory of the
+    /// same package, as [`other_harness`] and [`APART`] say.
     fn copy_fixture(&self, fixture: &str) {
         let rel = format!("testdata/fixtures/{fixture}");
         let src = crate::go_tree().join(&rel);
@@ -390,19 +411,7 @@ impl Sandbox {
                 }
                 Err(e) => e.into_bytes(),
             };
-            let f = match f.strip_prefix(GO_REGISTRIES) {
-                Some(name) => {
-                    let mut pkg = package_of_file(name)
-                        .unwrap_or_else(|| panic!("{rel}/{f} is no registry's file"));
-                    if let Some((_, go, rust)) = apart
-                        && pkg.dir() == *go
-                    {
-                        pkg = parse_package(rust).unwrap_or_else(|e| panic!("{e}"));
-                    }
-                    format!("{RUST_REGISTRIES}{}", pkg.file())
-                }
-                None => f,
-            };
+            let f = other_harness(&f, apart).unwrap_or(f);
             self.put(".", &f, &data);
         }
     }

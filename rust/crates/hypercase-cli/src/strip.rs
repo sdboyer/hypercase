@@ -268,7 +268,7 @@ pub(crate) fn strip_root(
         .iter()
         .map(|g| OwnRegistry {
             path: join(&[top.as_str(), &g.path()]),
-            findings: on_disk(&g.package.findings()),
+            findings: join(&[top.as_str(), &registry::findings_of(&g.lang, &g.dir)]),
             lang: g.lang.clone(),
             checked: g.registry.root_package,
         })

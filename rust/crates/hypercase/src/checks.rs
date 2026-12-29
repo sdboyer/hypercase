@@ -257,9 +257,10 @@ impl Registrations {
 }
 
 impl Runner {
-    /// The directory of the package's findings. Go: findingsDir.
+    /// The directory of the package's findings, `checks/` in its harness
+    /// directory. Go: findingsDir.
     fn findings_dir(&self) -> String {
-        self.abs(&self.pkg.findings())
+        jenny::fs::join(&[&self.top, &registry::findings_of(LANG.rust, &self.pkg_at)])
     }
 }
 

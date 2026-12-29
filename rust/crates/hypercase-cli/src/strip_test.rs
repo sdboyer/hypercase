@@ -3510,8 +3510,7 @@ fn toy_copy() -> Toy {
     for (p, data) in toy_registries_at(&ws) {
         let full = fs::join(&[copy.as_str(), &p]);
         osfs::mkdir_all(&fs::dir(&full), FileMode(0o755)).unwrap_or_else(|err| panic!("{err}"));
-        osfs::write_file(&full, data.as_bytes(), FileMode(0o644))
-            .unwrap_or_else(|err| panic!("{err}"));
+        osfs::write_file(&full, &data, FileMode(0o644)).unwrap_or_else(|err| panic!("{err}"));
     }
     let target = fs::join(&[top.path.as_str(), "target"]);
     Toy {
@@ -3528,24 +3527,33 @@ fn toy_copy() -> Toy {
 /// Go: toyAt.
 const TOY_AT: &str = "rust/crates/hypercase/walkthrough/sheets";
 
-/// The registries of the toy's packages in the repository whose top is
-/// `ws`, by their slash paths from there. Go: toyRegistriesAt.
-fn toy_registries_at(ws: &str) -> BTreeMap<String, String> {
+/// The files of the harness directories of the toy's packages in the
+/// repository whose top is `ws`, their registries among them, by their
+/// slash paths from there. Go: toyRegistriesAt.
+fn toy_registries_at(ws: &str) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
     let regs = fs::join(&[ws, REGISTRIES]);
     for l in osfs::read_dir(&regs).unwrap_or_else(|err| panic!("{err}")) {
         let dir = fs::join(&[regs.as_str(), l.name()]);
         for e in osfs::read_dir(&dir).unwrap_or_else(|err| panic!("{err}")) {
-            let Some(pkg) = root::package_of_file(e.name()) else {
+            let Some(pkg) = root::package_of_harness_dir(e.name()) else {
                 continue;
             };
             if !format!("{}/", pkg.dir()).starts_with(&format!("{TOY_AT}/")) {
                 continue;
             }
-            let data = osfs::read_file(&fs::join(&[dir.as_str(), e.name()]))
-                .unwrap_or_else(|err| panic!("{err}"));
-            let data = String::from_utf8(data).expect("a registry is UTF-8");
-            files.insert(format!("{REGISTRIES}/{}/{}", l.name(), e.name()), data);
+            let dir = fs::join(&[REGISTRIES, l.name(), e.name()]);
+            fs::walk_dir(&osfs::dir_fs(ws), &dir, &mut |p, d, err| {
+                if let Some(err) = err {
+                    return Err(err);
+                }
+                if d.is_some_and(|d| d.is_dir()) {
+                    return Ok(Step::Continue);
+                }
+                files.insert(p.to_owned(), osfs::read_file(&fs::join(&[ws, p]))?);
+                Ok(Step::Continue)
+            })
+            .unwrap_or_else(|err| panic!("{err}"));
         }
     }
     files

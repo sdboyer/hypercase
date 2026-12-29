@@ -11,14 +11,14 @@ use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
 use crate::archive::{
-    CHECKS_DIR, NAME_RULE, REGISTRIES_DIR, is_temp, valid_corpus_dir, valid_name,
+    CHECKS_DIR, NAME_RULE, REGISTRIES_DIR, is_temp, is_temp_of, valid_corpus_dir, valid_name,
 };
 use crate::internal::crosscheck;
 use crate::internal::gitfs;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{
-    FILE_RULE, GIT_ENTRY, Harness, REGISTRIES, RepoDir, compare_harness, harness_of,
-    package_of_file, parse_repo_dir, top_dir,
+    GIT_ENTRY, HARNESS_DIR_RULE, Harness, REGISTRIES, REGISTRY_FILE, RepoDir, compare_harness,
+    harness_of, package_of_harness_dir, parse_repo_dir, top_dir,
 };
 
 use super::declared::and_list;
@@ -31,16 +31,32 @@ use super::declared::and_list;
 // default, as Go leaves a field at its zero value, and a key no field
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
-/// The version of what a registry holds and of what an update writes in an
-/// archive. It changes on any change to either.
-pub const FORMAT: i64 = 22;
+/// The version of what a registry records and of what an update writes,
+/// in its harness directory, and where. It changes on any change to
+/// either. Go: Format.
+pub const FORMAT: i64 = 23;
+
+/// The harness directory of the package in `pkg`, of the language `lang`,
+/// where its update writes everything it writes, a slash path from the
+/// repository's top: `testdata/hypercase/<lang>/<harness>`, named as
+/// [`RepoDir::harness_dir`] names it. Go: DirOf.
+pub fn dir_of(lang: &str, pkg: &RepoDir) -> String {
+    jenny::fs::join(&[REGISTRIES, lang, &pkg.harness_dir()])
+}
 
 /// The path of the registry of the package in `pkg`, of the language
-/// `lang`, a slash path from the repository's top:
-/// `testdata/hypercase/<lang>/<file>`, its file named as [`RepoDir::file`]
-/// names it. Go: PathOf.
+/// `lang`, a slash path from the repository's top: the `registry.json` of
+/// its harness directory, as [`dir_of`] names it. Go: PathOf.
 pub fn path_of(lang: &str, pkg: &RepoDir) -> String {
-    jenny::fs::join(&[REGISTRIES, lang, &pkg.file()])
+    jenny::fs::join(&[&dir_of(lang, pkg), REGISTRY_FILE])
+}
+
+/// The directory of the findings of the corpus checks of the package in
+/// `pkg`, of the language `lang`, a slash path from the repository's top:
+/// the `checks/` of its harness directory, as [`dir_of`] names it. Go:
+/// FindingsOf.
+pub fn findings_of(lang: &str, pkg: &RepoDir) -> String {
+    jenny::fs::join(&[&dir_of(lang, pkg), CHECKS_DIR])
 }
 
 /// What one package registers. Its path gives its language, the language
@@ -1470,6 +1486,55 @@ impl From<TempError> for jenny::Error {
     }
 }
 
+/// Why a [`Set`] refuses a regular file in a language's directory under
+/// `testdata/hypercase/`, where each package's registry is the
+/// `registry.json` of its harness directory. `err` is the [`FormatError`]
+/// of a registry of another format, or `None` for a file that is no
+/// registry. Go: FlatError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FlatError {
+    pub err: Option<FormatError>,
+}
+
+/// Go: `*FlatError`'s Error method.
+impl fmt::Display for FlatError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.err {
+            Some(fe) => write!(
+                f,
+                "it is a registry, of another format: {fe}, and a language's directory has only a harness directory for each package, with the package's registry, {REGISTRY_FILE}, in it"
+            ),
+            None => write!(
+                f,
+                "it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, {REGISTRY_FILE}, in it"
+            ),
+        }
+    }
+}
+
+/// Go: `*FlatError`'s Unwrap method.
+impl StdError for FlatError {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        self.err.as_ref().map(|fe| fe as &(dyn StdError + 'static))
+    }
+}
+
+impl From<FlatError> for jenny::Error {
+    fn from(e: FlatError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// Why a regular file in a language's directory, of the bytes `data`, is
+/// no registry, as a [`FlatError`]: of another format, as [`peek`] finds
+/// it, or no registry at all. Go: flat.
+fn flat(data: &[u8]) -> jenny::Error {
+    let err = peek(data)
+        .err()
+        .and_then(|err| err.find::<FormatError>().cloned());
+    FlatError { err }.into()
+}
+
 /// Why a [`Set`] refuses a registry whose package's path from the
 /// repository's top goes through a symbolic link, as [`package_link`]
 /// finds one: a reader of the files on disk follows the link to the
@@ -1760,8 +1825,8 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
             );
             continue;
         }
-        let files = fsys.read_dir(&lp).map_err(|err| read_err(&lp, err))?;
-        for f in files {
+        let entries = fsys.read_dir(&lp).map_err(|err| read_err(&lp, err))?;
+        for f in entries {
             let fp = jenny::fs::join(&[&lp, f.name()]);
             if is_temp(f.name()) {
                 if !in_flight {
@@ -1769,24 +1834,62 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
                 }
                 continue;
             }
-            let pkg = match package_of_file(f.name()) {
-                Some(pkg) if f.type_bits().is_regular() => pkg,
+            if f.type_bits().is_regular() {
+                let data = fsys.read_file(&fp).map_err(|err| read_err(&fp, err))?;
+                unowned(&mut errs, fp, flat(&data));
+                continue;
+            }
+            let pkg = match package_of_harness_dir(f.name()) {
+                Some(pkg) if f.is_dir() => pkg,
                 _ => {
                     unowned(
                         &mut errs,
                         fp,
                         jenny::Error::new(format!(
-                            "it is no registry's file: a registry is a regular file, named by {FILE_RULE}"
+                            "it is no harness directory: a package's harness directory is a directory, named by {HARNESS_DIR_RULE}"
                         )),
                     );
                     continue;
                 }
             };
-            let data = fsys.read_file(&fp).map_err(|err| read_err(&fp, err))?;
+            let rp = jenny::fs::join(&[&fp, REGISTRY_FILE]);
+            match fsys.lstat(&rp) {
+                Err(err) if err.is_not_exist() => {
+                    unowned(
+                        &mut errs,
+                        fp,
+                        jenny::Error::new(format!(
+                            "it has no {REGISTRY_FILE}, the package's registry"
+                        )),
+                    );
+                    continue;
+                }
+                Err(err) => return Err(read_err(&rp, err)),
+                Ok(fi) if !fi.mode().is_regular() => {
+                    unowned(
+                        &mut errs,
+                        rp,
+                        jenny::Error::new("it is no registry: a registry is a regular file"),
+                    );
+                    continue;
+                }
+                Ok(_) => {}
+            }
+            let temps = fsys.read_dir(&fp).map_err(|err| read_err(&fp, err))?;
+            for e in temps {
+                if is_temp_of(e.name(), REGISTRY_FILE) && !in_flight {
+                    unowned(
+                        &mut errs,
+                        jenny::fs::join(&[&fp, e.name()]),
+                        TempError.into(),
+                    );
+                }
+            }
+            let data = fsys.read_file(&rp).map_err(|err| read_err(&rp, err))?;
             let h = match peek(&data) {
                 Err(err) if err.find::<FormatError>().is_some() => {
                     errs.push(SetError {
-                        path: fp,
+                        path: rp,
                         why: Refusal::Parse(err),
                         lang: l.name().to_owned(),
                         package: pkg,
@@ -1794,7 +1897,7 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
                     continue;
                 }
                 Err(err) => {
-                    unowned(&mut errs, fp, err);
+                    unowned(&mut errs, rp, err);
                     continue;
                 }
                 Ok(h) => h,
@@ -1836,8 +1939,8 @@ fn roots_of(heads: &[Read]) -> Vec<RepoDir> {
 /// Reads the registries of the corpus root `c`, a directory of the
 /// repository whose top is `fsys`'s root, from the repository's
 /// `testdata/hypercase/`: every language's, in a directory there named by
-/// the language, each in a file named by its package, as
-/// [`package_of_file`] reads the name. It walks no tree, and knows no
+/// the language, each the `registry.json` of a harness directory named by
+/// its package, as [`package_of_harness_dir`] reads the name. It walks no tree, and knows no
 /// language: what it needs of a registry, the registry and its path
 /// record. It reads and checks every registry there, whatever corpus root
 /// it names, and takes those that name `c`, so a file it can't take fails
