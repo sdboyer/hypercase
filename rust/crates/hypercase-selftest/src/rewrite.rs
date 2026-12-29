@@ -591,9 +591,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/",
-        from: TEST_FILES_JSON.go,
-        to: TEST_FILES_JSON.rust,
-        why: TEST_FILES_WHY,
+        from: SANDBOX_TEST_FILES_JSON.go,
+        to: SANDBOX_TEST_FILES_JSON.rust,
+        why: SANDBOX_TEST_FILES_WHY,
         fires: 9,
     },
     Rule {
@@ -605,9 +605,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/fixtures/",
-        from: TEST_FILES_JSON.go,
-        to: TEST_FILES_JSON.rust,
-        why: TEST_FILES_WHY,
+        from: SANDBOX_TEST_FILES_JSON.go,
+        to: SANDBOX_TEST_FILES_JSON.rust,
+        why: SANDBOX_TEST_FILES_WHY,
         fires: 69,
     },
     // The command of the update each fixture's registry records.
@@ -2509,6 +2509,26 @@ const TEST_FILES_JSON: Fact = Fact {
         "\",\n    \"",
         toolchain::TEST_FILES.rust[1],
         "\"\n  ]"
+    ),
+};
+
+/// The test target of each run in a self-test's sandbox: the child, the
+/// self-test crate's binary hypercase-selftest-child.
+const CHILD_TARGET: &str = "hypercase-selftest-child";
+
+/// Why a rule names a registry's test file patterns, and the target after
+/// them, as Rust's run in a self-test's sandbox records them.
+const SANDBOX_TEST_FILES_WHY: &str = "a registry records the patterns of its harness's test files, toolchain::TEST_FILES, which Rust's run writes as its package's tests directory's files and main.rs files, where Go's writes its _test.go files, and Rust's run writes after them the test target that ran, which in a self-test's sandbox is the child, hypercase-selftest-child, where Go's writes no target";
+
+/// [`TEST_FILES_JSON`] in a registry of a self-test's sandbox, followed in
+/// Rust's by the target the child's run writes.
+const SANDBOX_TEST_FILES_JSON: Fact = Fact {
+    go: TEST_FILES_JSON.go,
+    rust: joined!(
+        TEST_FILES_JSON.rust,
+        ",\n  \"target\": \"",
+        CHILD_TARGET,
+        "\""
     ),
 };
 
