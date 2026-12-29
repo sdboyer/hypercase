@@ -1,0 +1,408 @@
+# list moves from ./b to the root package
+# the update, run until a pass changes nothing; that pass:
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
+                --- PASS: TestCorpus/export/prices/variant/doubled/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/evaluate
+            --- PASS: TestCorpus/script/plain/list
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/evaluate
+                --- PASS: TestCorpus/script/plain/variant/more/list
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/products
+PASS
+# list moves from b to the root package
+$ go test  # strip-a-list
+    testdata/hypercase/go/~/registry.json differs from what the package registers (-committed +registered):
+                "productFiles": []
+              }
+            ],
+        -   "suites": [],
+        +   "suites": [
+        +     {
+        +       "name": "list",
+        +       "description": "Lists the files of the script's input view, with their bytes.",
+        +       "consumes": {
+        +         "spelling": "hypercase_test.Script",
+        +         "path": "github.com/sdboyer/hypercase_test.Script"
+        +       },
+        +       "corpora": [
+        +         "export",
+        +         "script"
+        +       ],
+        +       "paths": [
+        +         {
+        +           "corpus": "export",
+        +           "converters": [
+        +             "import"
+        +           ]
+        +         },
+        +         {
+        +           "corpus": "script",
+        +           "converters": []
+        +         }
+        +       ],
+        +       "probe": false,
+        +       "outputs": [
+        +         {
+        +           "pattern": "files.txt",
+        +           "description": "How many files the view holds, then each one's path and bytes, quoted.",
+        +           "inputs": "func"
+        +         }
+        +       ],
+        +       "classifier": null
+        +     }
+        +   ],
+            "checks": [
+              {
+                "name": "cases",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        list: Lists the files of the script's input view, with their bytes.
+        out/list/files.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/list/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/list/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    export/prices/variant/doubled: The prices are doubled.
+        list: Lists the files of the script's input view, with their bytes.
+        variant/doubled/out/list/files.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/doubled/out/list/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/doubled/out/list/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
+        list: Lists the files of the script's input view, with their bytes.
+        perturbation/louder/out/list/files.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/louder/out/list/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        perturbation/louder/out/list/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    script/plain: A script, not an export, which evaluate and list run on directly.
+        list: Lists the files of the script's input view, with their bytes.
+        out/list/files.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/list/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/list/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    script/plain/variant/more: The script evaluates to a second value too.
+        list: Lists the files of the script's input view, with their bytes.
+        variant/more/out/list/files.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/more/out/list/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/more/out/list/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- FAIL: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- FAIL: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- FAIL: TestCorpus/export/prices/variant/doubled/list
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/plain
+            --- FAIL: TestCorpus/script/plain/list
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- FAIL: TestCorpus/script/plain/variant/more
+                --- FAIL: TestCorpus/script/plain/variant/more/list
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+FAIL
+[exit 1]
+$ go test ./b  # strip-b-nolist
+    testdata/hypercase/go/b/registry.json differs from what the package registers (-committed +registered):
+                  }
+                ],
+                "classifier": null
+        -     },
+        -     {
+        -       "name": "list",
+        -       "description": "Lists the files of the script's input view, with their bytes.",
+        -       "consumes": {
+        -         "spelling": "hypercase_test.Script",
+        -         "path": "github.com/sdboyer/hypercase_test.Script"
+        -       },
+        -       "corpora": [
+        -         "export",
+        -         "script"
+        -       ],
+        -       "paths": [
+        -         {
+        -           "corpus": "export",
+        -           "converters": [
+        -             "import"
+        -           ]
+        -         },
+        -         {
+        -           "corpus": "script",
+        -           "converters": []
+        -         }
+        -       ],
+        -       "probe": false,
+        -       "outputs": [
+        -         {
+        -           "pattern": "files.txt",
+        -           "description": "How many files the view holds, then each one's path and bytes, quoted.",
+        -           "inputs": "func"
+        -         }
+        -       ],
+        -       "classifier": null
+              }
+            ],
+            "checks": [
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/hypercase/go/b/export/prices/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/b/export/prices/perturbation/louder/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/b/export/prices/variant/doubled/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/b/script/plain/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/b/script/plain/variant/more/out/list/ is left by an update, and no update of the package writes it any longer: the package owns no test list over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/evaluate
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/evaluate
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/products
+FAIL
+[exit 1]
+# an update filtered to no input
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^none$  # strip-a-list
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test list/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+testing: warning: no tests to run
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b -run=^TestCorpus$/^none$  # strip-b-nolist
+--- PASS: TestCorpus
+testing: warning: no tests to run
+PASS
+# the update, run until a pass changes nothing; that pass:
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-list
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/list
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/list
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/list
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-nolist
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/evaluate
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/evaluate
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/products
+PASS
