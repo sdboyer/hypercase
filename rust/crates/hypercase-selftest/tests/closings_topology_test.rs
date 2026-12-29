@@ -20,7 +20,7 @@ use hypercase_selftest::fixtures::topology::{
     MAX_CHAIN, Topology, UsedRefusal, branchings, refusal_lines, sort_refusals,
     third_package_candidates, third_package_topologies, topologies, used_path_topologies,
 };
-use hypercase_selftest::sandbox::{drop_sections, show};
+use hypercase_selftest::sandbox::show;
 
 /// Fails the test with every error, if there is one.
 fn report(errors: Vec<String>) {
@@ -335,13 +335,9 @@ fn test_topology_used_path_left() {
 
         let mut left = tp.clone();
         left.third = 2;
-        s.edit(
-            "testdata/top0/base.txtar",
-            "delete ./c's cases of top0's base, which no package writes now",
-            drop_sections("out/listc/rust/"),
-        );
         let r = s.run("c", &left.registration(b'c'), true, &[]);
         s.passes(&r);
+        s.none_match("/top0/base/out/listc/", "./c writes no case of top0's base now");
         let r = s.normal(&left.registration(b'a'), &[]);
         s.passes(&r);
         let r = s.run("b", &left.registration(b'b'), false, &[]);
@@ -401,16 +397,10 @@ fn test_used_path_way_closes_cycle() {
             &r,
             &["which the converter l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path"],
         );
-        s.edit(
-            "testdata/top0/base.txtar",
-            "delete l1's cases, which no package writes now",
-            |a| {
-                drop_sections("out/l1/rust/")(a);
-                drop_sections("via/l1/rust/")(a);
-            },
-        );
         let r = s.update("cycle-a-l2b-no-l1", &[]);
         s.passes(&r);
+        s.none_match("/top0/base/out/l1/", "no package registers l1 now");
+        s.none_match("/top0/base/via/l1/", "no package registers l1 now");
         let r = s.normal("cycle-a-l2b-no-l1", &[]);
         s.passes(&r);
         let r = s.run("b", "cycle-b", false, &[]);

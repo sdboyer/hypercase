@@ -10,7 +10,7 @@ mod common;
 use std::panic::{self, AssertUnwindSafe};
 
 use hypercase::internal::diff;
-use hypercase::internal::root::REGISTRIES;
+use hypercase::internal::root::{REGISTRIES, REGISTRY_FILE};
 use hypercase_selftest::fixtures::{
     self, FIXTURE_PACKAGES, FIXTURE_UPDATE, FixturePkg, SCRIPT_SPELLING, SCRIPT_TYPE,
     TEMP_DIR_PREFIX, raw::raw_form,
@@ -129,14 +129,28 @@ fn raw_form_pair(p: &Pair) {
     let test = format!("TestRawForm/{}/{}", p.fixture, p.raw[0].registration);
     let typed = sandbox(&test, p.fixture);
     let raw = sandbox(&test, p.fixture);
+    let regs = sandbox(&test, p.fixture);
     let update = format!("{FIXTURE_UPDATE}=1");
     let update: &[&str] = &[&update];
     let mut errors = Vec::new();
     // The raw form's registries: an update that runs no case writes them,
-    // and nothing else.
+    // in a sandbox of their own, since it deletes the stale files of its
+    // harness directory too, and raw's takes them alone.
     for pkg in &p.raw {
-        raw.exec(pkg.dir, pkg.registration, update, &["--exact", ""]);
+        regs.exec(pkg.dir, pkg.registration, update, &["--exact", ""]);
     }
+    for (f, data) in regs.snapshot() {
+        if !format!("/{f}").contains(&format!("/{REGISTRIES}/"))
+            || jenny::fs::base(&f) != REGISTRY_FILE
+        {
+            continue;
+        }
+        let to = raw.path(&f);
+        std::fs::create_dir_all(to.parent().expect("a registry's directory"))
+            .unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(&to, data).unwrap_or_else(|e| panic!("{e}"));
+    }
+    regs.finish();
     let steps: [(&str, &[&str]); 3] = [
         ("a normal run", &[]),
         ("an update", update),
@@ -214,7 +228,7 @@ fn test_raw_registry() {
         let mut s = sandbox("TestRawRegistry", "basic");
         let r = s.update("raw-echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/~/registry.json");
         let r = s.normal("raw-echo", &[]);
         s.passes(&r);
         s.write(

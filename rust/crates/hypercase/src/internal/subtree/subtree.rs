@@ -69,7 +69,8 @@ impl From<LinkError> for jenny::Error {
 /// The files the harness directory `dir`, a slash path in `fsys`, of the
 /// language `lang`, has for the archive of the given name in the corpus:
 /// those under `<corpus>/<archive>/`. An archive's directory that isn't
-/// there has no files. A symbolic link anywhere under it is a
+/// there has no files. A symbolic link anywhere under it, or in place of
+/// it, of the corpus's directory or of the harness directory, is a
 /// [`LinkError`], and a declined file that isn't UTF-8, which a reason is
 /// not, is unknown. Go: Read.
 pub fn read(
@@ -81,6 +82,16 @@ pub fn read(
 ) -> Result<Files, jenny::Error> {
     let top = jenny::fs::join(&[dir, &archive_dir(corpus, name)]);
     let mut f = Files::default();
+    for p in [dir.to_owned(), jenny::fs::join(&[dir, corpus]), top.clone()] {
+        match fsys.lstat(&p) {
+            Err(err) if err.is_not_exist() => return Ok(f),
+            Err(err) => return Err(err),
+            Ok(fi) if fi.mode().0 & FileMode::SYMLINK.0 != 0 => {
+                return Err(LinkError { path: p }.into());
+            }
+            Ok(_) => {}
+        }
+    }
     jenny::fs::walk_dir(fsys, &top, &mut |p, d, err| {
         let d = match (d, err) {
             (_, Some(err)) if err.is_not_exist() && p == top => return Ok(Step::SkipAll),

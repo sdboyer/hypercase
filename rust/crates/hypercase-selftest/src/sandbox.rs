@@ -1381,6 +1381,15 @@ impl Sandbox {
     /// and records the command and what it wrote, which it returns. A git
     /// that fails stops the test. Go: step 12's git.
     pub fn git(&mut self, args: &[&str]) -> String {
+        let (output, ok) = self.git_may(args);
+        assert!(ok, "git {}: it failed\n{output}", args.join(" "));
+        output
+    }
+
+    /// Runs git in the sandbox as [`Sandbox::git`] does, and records it,
+    /// but returns whether it exited 0, where a git that fails stops the
+    /// test there. Go: subtree_test.go's gitMay.
+    pub fn git_may(&mut self, args: &[&str]) -> (String, bool) {
         let line = format!("git {}", args.join(" "));
         let mut cmd = Command::new("git");
         cmd.args(args)
@@ -1390,13 +1399,13 @@ impl Sandbox {
             .stdin(Stdio::null());
         let (status, out) = combined_output(cmd).unwrap_or_else(|e| panic!("running {line}: {e}"));
         let output = String::from_utf8_lossy(&out).into_owned();
-        assert!(status.success(), "{line}: {status}\n{output}");
+        let ok = status.success();
         self.steps.push(Step::Command {
             line,
             output: output.clone(),
-            ok: true,
+            ok,
         });
-        output
+        (output, ok)
     }
 
     /// Commits everything in the sandbox, in a repository it makes on the

@@ -101,6 +101,35 @@ fn test_read_link() {
     }
 }
 
+/// A symbolic link in place of the archive's directory, the corpus's
+/// directory or the harness directory fails the read, naming it, though
+/// what it links to is a directory of files. Go: TestReadLinkAbove.
+#[test]
+fn test_read_link_above() {
+    const DIR: &str = "testdata/hypercase/go/~";
+    for link in [format!("{DIR}/sheet/twice"), format!("{DIR}/sheet"), DIR.to_owned()] {
+        let top = TempDir::new();
+        for f in [
+            "elsewhere/out/evaluate/table.txt",
+            "elsewhere/twice/out/evaluate/table.txt",
+            "elsewhere/sheet/twice/out/evaluate/table.txt",
+        ] {
+            write_file(&top.join(f), b"x\n");
+        }
+        osfs::mkdir_all(
+            &jenny::fs::dir(&top.join(&link)),
+            jenny::fs::FileMode(0o755),
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
+        let target = format!("{}elsewhere", "../".repeat(link.matches('/').count()));
+        osfs::symlink(&target, &top.join(&link)).unwrap_or_else(|err| panic!("{err}"));
+        match read(&osfs::dir_fs(top.path()), DIR, "go", "sheet", "twice") {
+            Err(err) if err.find::<LinkError>().is_some_and(|le| le.path == link) => {}
+            got => panic!("with {link} a link, read gives {got:?}, want a LinkError naming it"),
+        }
+    }
+}
+
 /// The archive's sections and the harness directories' files merge into
 /// one archive with each section in its place, and a member two of them
 /// have is a [`DuplicateError`]. Go: TestMerge.
