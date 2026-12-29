@@ -30,17 +30,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
-$ edit testdata/script/twice.txtar  # upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file
+$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/delete  # upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file
+$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/out/evaluate/stray.txt  # upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file
 $ go test  # tr-ladder-eval
-    script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         upper's variant of the base differs from its committed inputs:
-        perturbation/upper/go/delete is no longer made
+        perturbation/upper/delete is no longer made
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/upper/go/out/evaluate/go/stray.txt is an output the run no longer produces.
-        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/upper/out/evaluate/stray.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -73,8 +74,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/upper/go/out/evaluate/go/stray.txt is an output the run no longer produces.
-        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/upper/out/evaluate/stray.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         parse ran on twice
         resolve ran on twice

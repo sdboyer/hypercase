@@ -25,37 +25,6 @@ $ cat testdata/script/twice.txtar
 echo prints a1 six.
 -- in/do/out/values.txt --
 a1 six
--- out/echo/go/inputs --
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
--- out/echo/go/values.txt --
-a1 six
--- perturbation/looped/go/in/do/error --
-A1 -> A1: cycle
--- perturbation/looped/go/in/resolve/error --
-A1 -> A1: cycle
--- perturbation/looped/go/out/echo/go/error.txt --
-A1 -> A1: cycle
--- perturbation/looped/go/out/echo/go/inputs --
-error.txt
-values.txt
-  in/do/out/values.txt
--- perturbation/looped/go/out/echo/go/outcome --
-passed
-reads circular
--- perturbation/looped/go/out/echo/go/values.txt --
-a1 six
--- perturbation/upper/go/in/do/out/values.txt --
-A1 SIX
--- perturbation/upper/go/out/echo/go/inputs --
-values.txt
-  perturbation/upper/in/do/out/values.txt
--- perturbation/upper/go/out/echo/go/outcome --
-passed
--- perturbation/upper/go/out/echo/go/values.txt --
-A1 SIX
 $ cat testdata/script/errs.txtar
 echo errs on a cycle, and prints part of its values.
 -- in/do/error --
@@ -64,52 +33,15 @@ A1 -> A1: cycle
 partial
 -- flaws --
 circular
--- out/echo/go/error.txt --
-A1 -> A1: cycle
--- out/echo/go/inputs --
-error.txt
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
-reads circular
--- out/echo/go/values.txt --
-partial
--- perturbation/looped/go/declined --
-the base's do/ tree already errs
--- perturbation/upper/go/in/do/out/values.txt --
-PARTIAL
--- perturbation/upper/go/out/echo/go/error.txt --
-A1 -> A1: cycle
--- perturbation/upper/go/out/echo/go/inputs --
-error.txt
-values.txt
-  perturbation/upper/in/do/out/values.txt
--- perturbation/upper/go/out/echo/go/outcome --
-passed
-reads circular
--- perturbation/upper/go/out/echo/go/values.txt --
-PARTIAL
 $ cat testdata/script/garbled.txtar
 An input that states malformed, which no perturbation gives or keeps.
 -- in/do/out/values.txt --
 x
 -- flaws --
 malformed
--- out/echo/go/inputs --
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
--- out/echo/go/values.txt --
-x
--- perturbation/looped/go/declined --
-the base states malformed, which looped neither gives nor keeps
--- perturbation/upper/go/declined --
-the base states malformed, which upper neither gives nor keeps
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/~/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

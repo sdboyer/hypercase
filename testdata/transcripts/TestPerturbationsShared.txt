@@ -88,20 +88,20 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/twice.txtar  # edit upper's input by hand
+$ edit testdata/hypercase/go/~/script/twice/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand
 $ go test ./b  # tr-b
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        perturbation/upper/go/out/copy/go/values.txt differs (-golden +got):
+        perturbation/upper/out/copy/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
-        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
+        A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/out/values.txt differs (-committed +made):
         - A1 SEVEN
         + A1 SIX
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
@@ -152,13 +152,13 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        perturbation/upper/go/out/copy/go/values.txt differs (-golden +got):
+        perturbation/upper/out/copy/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
-        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
+        A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/out/values.txt differs (-committed +made):
         - A1 SEVEN
         + A1 SIX
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.

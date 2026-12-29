@@ -44,13 +44,14 @@ import (
 // files the cross-check compares, and the cross-check is skipped, with no
 // findings written, until they settle.
 //
-// Its findings are a golden, testdata/checks/<Name>.txt in the package's
+// Its findings are a golden, checks/<Name>.txt in the package's harness
 // directory, as a corpus check's are: for each group, the address of the
 // first test's case of each input the group agrees on, one per line.
 type CrossCheck struct {
 	// Name names the cross-check, and its findings' file, under the naming
 	// rule. It is unique among the package's corpus checks, hypotheses and
-	// cross-checks, whose findings share testdata/checks/.
+	// cross-checks, whose findings share checks/ in the package's harness
+	// directory.
 	Name string
 	// Description says what the tests have in common. It is required.
 	Description string
