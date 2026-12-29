@@ -39,7 +39,7 @@
       "perturbations": [
         {
           "name": "in-testdata",
-          "description": "Every file of the tree but its go.mod and its registries moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+          "description": "Every file of the tree but its go.mod, its registries and any file named .git moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [
             "skipped-package"
           ],
@@ -49,7 +49,7 @@
         },
         {
           "name": "nested-module",
-          "description": "Every file of the tree but its go.mod and its registries moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
+          "description": "Every file of the tree but its go.mod, its registries and any file named .git moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [],
           "keeps": [
             "skipped-package"
@@ -59,7 +59,7 @@
         },
         {
           "name": "underscored",
-          "description": "Every file of the tree but its go.mod and its registries moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+          "description": "Every file of the tree but its go.mod, its registries and any file named .git moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
           "gives": [
             "skipped-package"
           ],

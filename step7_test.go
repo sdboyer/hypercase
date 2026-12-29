@@ -1440,6 +1440,7 @@ func TestPerturbationFailures(t *testing.T) {
 		"script/panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
 		"script/same/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
 		"script/flat/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
+		"script/question/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/do/out/a?b: a Go module can't have a file of that name: it has the character '?'",
 		"script/nest/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
 		"script/probe-panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
 		"script/probe-none/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
@@ -1458,7 +1459,7 @@ func TestPerturbationFailures(t *testing.T) {
 	// failure, in its update and in its normal run, and leaves the owner to
 	// report why.
 	var skipped []string
-	for _, a := range []string{"error", "panic", "same", "flat", "nest", "probe-panic", "probe-none", "probe-lines"} {
+	for _, a := range []string{"error", "panic", "same", "flat", "question", "nest", "probe-panic", "probe-none", "probe-lines"} {
 		skipped = append(skipped, fmt.Sprintf("script/%s/%s: the perturbation poke failed on the base, and the package that owns it reports why.", a, archive.PerturbationID("poke", lang.Go)))
 	}
 	for _, update := range []bool{true, false} {

@@ -6,10 +6,21 @@ $ edit testdata/script/via.txtar  # a case the run can't write, which also gives
 $ edit testdata/script/render.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/render-nonl.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/conflict.txtar  # a case the run can't write, which also gives values.txt
+$ edit testdata/script/case.txtar  # a case the run can't write, which also gives values.txt
+$ edit testdata/script/colon.txtar  # a case the run can't write, which also gives values.txt
+$ edit testdata/script/git.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/undeclared.txtar  # a case the run can't write, which also gives values.txt
 $ edit testdata/script/matched.txtar  # a case the run can't write, which also gives values.txt
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -22,6 +33,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
     script/matched: The run returns an output two declarations match.
         echo: Does what the input's do/ tree says.
         out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.
@@ -48,12 +63,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl
@@ -69,6 +90,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
 FAIL
 [exit 1]
 $ go test  # unwritable
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -81,6 +110,10 @@ $ go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
     script/matched: The run returns an output two declarations match.
         echo: Does what the input's do/ tree says.
         out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.
@@ -107,12 +140,18 @@ $ go test  # unwritable
         Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl
@@ -134,9 +173,28 @@ $ edit testdata/hypercase/go/~/script/via/out/echo/values.txt  # commit a values
 $ edit testdata/hypercase/go/~/script/render/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ edit testdata/hypercase/go/~/script/render-nonl/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ edit testdata/hypercase/go/~/script/conflict/out/echo/values.txt  # commit a values.txt the run no longer gives
+$ edit testdata/hypercase/go/~/script/case/out/echo/values.txt  # commit a values.txt the run no longer gives
+$ edit testdata/hypercase/go/~/script/colon/out/echo/values.txt  # commit a values.txt the run no longer gives
+$ edit testdata/hypercase/go/~/script/git/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ edit testdata/hypercase/go/~/script/undeclared/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ edit testdata/hypercase/go/~/script/matched/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ go test  # unwritable
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -157,6 +215,14 @@ $ go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
         out/echo/values.txt differs (-golden +got):
         - A1 7
         + A1 6
@@ -211,12 +277,18 @@ $ go test  # unwritable
         Fix the problems above first. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl
@@ -233,6 +305,14 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -245,6 +325,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
     script/matched: The run returns an output two declarations match.
         echo: Does what the input's do/ tree says.
         out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.
@@ -271,12 +355,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         Write the file outside via/. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl
@@ -298,9 +388,32 @@ $ edit testdata/hypercase/go/~/script/via/out/echo/g.txt  # commit a file the ru
 $ edit testdata/hypercase/go/~/script/render/out/echo/g.txt  # commit a file the run doesn't give
 $ edit testdata/hypercase/go/~/script/render-nonl/out/echo/g.txt  # commit a file the run doesn't give
 $ edit testdata/hypercase/go/~/script/conflict/out/echo/g.txt  # commit a file the run doesn't give
+$ edit testdata/hypercase/go/~/script/case/out/echo/g.txt  # commit a file the run doesn't give
+$ edit testdata/hypercase/go/~/script/colon/out/echo/g.txt  # commit a file the run doesn't give
+$ edit testdata/hypercase/go/~/script/git/out/echo/g.txt  # commit a file the run doesn't give
 $ edit testdata/hypercase/go/~/script/undeclared/out/echo/g.txt  # commit a file the run doesn't give
 $ edit testdata/hypercase/go/~/script/matched/out/echo/g.txt  # commit a file the run doesn't give
 $ go test  # unwritable
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -325,6 +438,16 @@ $ go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+        out/echo/values.txt differs (-golden +got):
+        - A1 7
+        + A1 6
+        Fix the problems above first. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
         out/echo/values.txt differs (-golden +got):
         - A1 7
         + A1 6
@@ -393,12 +516,18 @@ $ go test  # unwritable
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl
@@ -415,6 +544,18 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/case: The run returns B.txt and b.txt, whose names differ only in case.
+        echo: Does what the input's do/ tree says.
+        out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one.
+        Fix the code. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/colon: The run returns an output whose name has a colon.
+        echo: Does what the input's do/ tree says.
+        out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'.
+        Fix the code. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/conflict: The run returns c.txt, and c.txt/d below it.
         echo: Does what the input's do/ tree says.
         out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d.
@@ -431,6 +572,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         echo: Does what the input's do/ tree says.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
         Rename the file. An update writes nothing for this case.
+        out/echo/g.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/git: The run returns an output in a directory named .git.
+        echo: Does what the input's do/ tree says.
+        out/echo/.git/x can't be written: git commits no file whose path has an element named ".git".
+        Fix the code. An update writes nothing for this case.
         out/echo/g.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/matched: The run returns an output two declarations match.
@@ -471,12 +618,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # unwritable
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/case
+            --- FAIL: TestCorpus/script/case/echo
+        --- FAIL: TestCorpus/script/colon
+            --- FAIL: TestCorpus/script/colon/echo
         --- FAIL: TestCorpus/script/conflict
             --- FAIL: TestCorpus/script/conflict/echo
         --- FAIL: TestCorpus/script/doubled
             --- FAIL: TestCorpus/script/doubled/echo
         --- FAIL: TestCorpus/script/framework
             --- FAIL: TestCorpus/script/framework/echo
+        --- FAIL: TestCorpus/script/git
+            --- FAIL: TestCorpus/script/git/echo
         --- FAIL: TestCorpus/script/matched
             --- FAIL: TestCorpus/script/matched/echo
         --- FAIL: TestCorpus/script/render-nonl

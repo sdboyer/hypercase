@@ -66,6 +66,9 @@ func steeredPerturbation(name, description string, change func(files map[string]
 			if _, ok := files["tr/flat"]; ok {
 				files["flat"] = []byte("x\n")
 			}
+			if _, ok := files["tr/question"]; ok {
+				files["do/out/a?b"] = []byte("x\n")
+			}
 			if _, ok := files["tr/marker"]; ok {
 				files["do/out/m.txt"] = []byte("a\n-- x --\n")
 			}

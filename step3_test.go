@@ -131,6 +131,9 @@ func TestUnwritableCase(t *testing.T) {
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d."},
+		{"case", "The run returns B.txt and b.txt, whose names differ only in case.", "-- in/do/out/B.txt --\nx\n-- in/do/out/b.txt --\nx\n", "out/echo/b.txt can't be written: it differs from out/echo/B.txt only in case, and a disk that ignores case keeps the two as one."},
+		{"colon", "The run returns an output whose name has a colon.", "-- in/do/out/:.txt --\nx\n", "out/echo/:.txt can't be written: a Go module can't have a file of that name: it has the character ':'."},
+		{"git", "The run returns an output in a directory named .git.", "-- in/do/out/.git/x --\nx\n", "out/echo/.git/x can't be written: git commits no file whose path has an element named \".git\"."},
 		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/notes.txt is not declared."},
 		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
 	}

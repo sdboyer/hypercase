@@ -1003,7 +1003,7 @@ func TestChainHeldBack(t *testing.T) {
 	u := s.update("chain-render")
 	s.fails(u, "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.")
 	for _, test := range []string{"evaluate", "parse", "resolve"} {
-		s.fails(u, "The case of the converter import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.")
+		s.fails(u, "The case of the converter import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")
 	}
 	s.unchanged(before)
 	s.done()
@@ -1072,30 +1072,31 @@ func TestChainProductProblems(t *testing.T) {
 	s.done()
 }
 
-// TestChainProductOddNames records what an update does with a product
-// file whose name ends in a space, or has a newline in it: it writes the
-// file by that name, and a normal run passes then.
+// TestChainProductOddNames: an update writes a product file whose name
+// ends in a space, which a Go module may have, and a normal run passes
+// then. It refuses one with a newline in its name, which a Go module
+// can't have, naming the file quoted, and writes nothing for import's
+// case, nor for the cases past it.
 func TestChainProductOddNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	clean := s.filesOf(names)
-	for _, tt := range []struct{ why, section, file string }{
-		{"a name with a space after it", "in/import/space/quote/x", "x "},
-		{"a name with a newline", "in/import/newline/quote/x", "x\nx"},
-	} {
-		s.edit(names, "import makes "+tt.why, insert(tt.section, "x\n", "via/"))
-		s.passes(s.update("chain"))
-		s.bytesAre(harnessDir(".")+"export/names/via/import/quote/"+tt.file, "x\n")
-		s.passes(s.normal("chain"))
-		s.restore(names, clean, "restore it")
-	}
+	s.edit(names, "import makes a name with a space after it", insert("in/import/space/quote/x", "x\n", "via/"))
+	s.passes(s.update("chain"))
+	s.bytesAre(harnessDir(".")+"export/names/via/import/quote/x ", "x\n")
+	s.passes(s.normal("chain"))
+	s.restore(names, clean, "restore it")
+	s.edit(names, "import makes a name with a newline", insert("in/import/newline/quote/x", "x\n", "via/"))
+	before := s.snapshot()
+	s.fails(s.update("chain"), `"via/import/quote/x\nx": a Go module can't have a file of that name: it has the character '\n'.`+"\nFix import's jenny", listHeldBack)
+	s.unchanged(before)
 	s.done()
 }
 
 // listHeldBack is how an update fails names' list, which it holds back
 // when it writes nothing for import's case.
-const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports."
+const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports."
 
 // TestChainJennyFaults: a file converter's jenny faults where its own check
 // fails, as on two files at one path, or at paths that differ only by

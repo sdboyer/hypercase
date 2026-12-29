@@ -1625,7 +1625,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			// this.
 			var ns notes
 			ns.add(aboutFault,
-				fmt.Sprintf("The case of the converter %s, on %s's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for %s, so this case runs nothing.", by.converter.name, test.name, by.converter.name),
+				fmt.Sprintf("The case of the converter %s, on %s's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of %s, so this case runs nothing.", by.converter.name, test.name, by.converter.name),
 				closing{advice: fmt.Sprintf("Fix what %s's case reports.", by.converter.name), claims: claims{Unwritten: by.converter.name}})
 			report(t, header, ns, r.staging(c, test, res.fate, false, cf.markedWithFiles(marked), nil))
 			return
@@ -2381,7 +2381,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		names = append(names, c.out(test.name, p))
 	}
-	for _, p := range archive.Conflicts(names) {
+	for _, p := range append(archive.Conflicts(names), archive.Unportable(names)...) {
 		ns.add(aboutFault, fmt.Sprintf("%s can't be written: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
 		writable = false
 	}
