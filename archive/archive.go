@@ -92,8 +92,8 @@ const (
 const ParamsTree = "params"
 
 // ChecksDir is the directory name reserved for corpus checks' findings,
-// testdata/checks/ in the package that owns the checks, so no corpus
-// directory has it.
+// checks/ in the harness directory of the package that owns the checks,
+// beside its corpus directories, so no corpus directory has it.
 const ChecksDir = "checks"
 
 // RegistriesDir is the directory name reserved for a repository's

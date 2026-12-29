@@ -160,9 +160,10 @@ func IsFile(p string) bool {
 // CheckPath reports why path is no archive of the corpus root, or nil
 // when it is one: a file of a corpus's directory,
 // testdata/<corpus>/<archive>.txtar under the root, where the corpus's
-// directory is not testdata/checks/, which holds corpus checks' findings,
-// and each name follows the naming rule. Only such an archive's cases
-// run, so only it is one an update writes. The error ends with the fix:
+// directory is not checks, the name of a harness directory's directory of
+// corpus checks' findings, and each name follows the naming rule. Only
+// such an archive's cases run, so only its cases' files are ones an update
+// writes. The error ends with the fix:
 // it is a [*PathError], but where the path can't be made relative to the
 // root.
 func CheckPath(root, path string) error {
