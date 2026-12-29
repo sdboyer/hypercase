@@ -144,8 +144,10 @@ func prefix(in archive.InputID) string {
 // converter's case after via/<converter>/ in an input. Any other name is
 // left as it is, and so is one that isn't UTF-8, as no section's name is.
 // A name of a section the archive doesn't commit in that language resolves
-// to a section the archive doesn't have, and so does a name an inputs file
-// wrote with the languages in it.
+// to a section the archive doesn't have. A name an inputs file wrote with
+// the languages in it resolves with them twice, which no section's name
+// has but where a product has a top-level directory of a language's name.
+// It takes no two paths to one.
 func (f File) Resolve(test archive.TestID, product bool) File {
 	out := File{Path: f.Path, All: f.All}
 	if p, ok := strings.CutPrefix(f.Path, Product(archive.InputID{}, test.Name(), "")); product && ok && p != "" && utf8.ValidString(p) {

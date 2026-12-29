@@ -88,9 +88,11 @@ impl File {
     /// file converter's case after `via/<converter>/` in an input. Any
     /// other name is left as it is, and so is one that isn't UTF-8, as no
     /// section's name is. A name of a section the archive doesn't commit in
-    /// that language resolves to a section the archive doesn't have, and so
-    /// does a name an inputs file wrote with the languages in it. Go:
-    /// File.Resolve.
+    /// that language resolves to a section the archive doesn't have. A name
+    /// an inputs file wrote with the languages in it resolves with them
+    /// twice, which no section's name has but where a product has a
+    /// top-level directory of a language's name. It takes no two paths to
+    /// one. Go: File.Resolve.
     pub fn resolve(&self, test: &TestId, product: bool) -> File {
         let mut out = File {
             path: self.path.clone(),

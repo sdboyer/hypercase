@@ -251,6 +251,38 @@ func TestInputsOutputUnderVia(t *testing.T) {
 		`<code>via/calc/x</code> changed`, `<div class="excerpt"><code>in/sheet/A1</code> at <span class="rev">`+c[1]+`</span>`+"\n"+`<pre class="lines"><span class="ctx">   1  w</span></pre></div>`)
 }
 
+// TestInputsNamedTwoWays: a product with a top-level directory named as a
+// language, go/, has files whose names an inputs file writes as names of
+// other files of the product were written before registry format 22:
+// via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1 then.
+// The report reads such a name as it is written now, and gives a problem
+// that names both readings, of a file of the case and of a range's
+// section alike, though the name as read now names a file and a section
+// the archive holds.
+func TestInputsNamedTwoWays(t *testing.T) {
+	t.Parallel()
+	reg := productRegistry()
+	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	out := [][2]string{{"stdout.txt", "4\n"}}
+	arc := "A CSV.\n-- in/csv/data --\na\n" +
+		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+		"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n" +
+		caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines("via/import/go/sheet/A1", 0, 0)}})
+	var revs [2]map[string]string
+	for i := range revs {
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, revs[0], revs[1])
+	const fix = " If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the "
+	const x = "    testdata/csv/x.txtar, "
+	problems := x + "out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which reads as two of the case's files: via/import/go/go/sheet/A1, as inputs files name files since registry format 22, and via/import/go/sheet/A1, as they did before, with a language in the name. The report reads it as the first." + fix + "file via/import/sheet/A1 in the inputs file.\n" +
+		x + "out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which reads as two sections: via/import/go/go/sheet/A1, as inputs files name sections since registry format 22, and via/import/go/sheet/A1, as they did before, with a language in the name. The report shows the lines of the first." + fix + "section via/import/sheet/A1 in the inputs file.\n"
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problems+"  at "+c[0]+"\n"+problems; got != want {
+		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestInputsNamedWithLanguage: a case a gap marks keeps its inputs file,
 // as no update rewrites it, and one written before registry format 22
 // names sections with a language in the name: a file of the case's own

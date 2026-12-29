@@ -2220,6 +2220,9 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 			case slices.Contains(frameworkFiles, f.path):
 				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %s, a name the framework owns under %s.", f.path, c.outDir(test.name)), closing{"Rename the file.", claims{Nothing: true}})
 				writable = false
+			case strings.HasPrefix(f.path, archive.Via+"/"):
+				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %s, under via/, where an inputs file names a file converter's product.", f.path), closing{"Write the file outside via/.", claims{Nothing: true}})
+				writable = false
 			case files[f.path] != nil:
 				ns.add(aboutFault, fmt.Sprintf("The test wrote two files at %s.", f.path), closing{"Fix the test.", claims{Nothing: true}})
 				writable = false

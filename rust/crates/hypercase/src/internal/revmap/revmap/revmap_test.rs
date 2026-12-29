@@ -683,9 +683,73 @@ fn test_resolve_leaves() {
     }
 }
 
+/// Resolve takes no two paths of files to one, in a case of a file
+/// converter or of any other test, in either language: over paths of its
+/// own product, written as product writes them and with a language in
+/// them, of another converter's, of the case's own files, and ones resolve
+/// leaves as they are. An inputs file maps no path twice, as parse refuses
+/// one, so a reader's map of an inputs file's files, by their resolved
+/// paths, has one entry for each. Go: TestResolveOneToOne.
+#[test]
+fn test_resolve_one_to_one() {
+    let mut paths: Vec<Vec<u8>> = Vec::new();
+    for top in [
+        &b""[..],
+        b"via/",
+        b"via/parse/",
+        b"via/parse/go/",
+        b"via/parse/rust/",
+        b"via/parse/go/go/",
+        b"via/import/",
+        b"via/import/go/",
+        b"out/",
+        b"values.txt/",
+    ] {
+        for tail in [
+            &b""[..],
+            b"A1",
+            b"go/A1",
+            b"rust/A1",
+            b"cells/A1",
+            b"parse/A1",
+            b"\xff",
+            b"go/\xff",
+        ] {
+            paths.push([top, tail].concat());
+        }
+    }
+    for p in [&b"via/parse"[..], b"via", b"via//A1"] {
+        paths.push(p.to_vec());
+    }
+    for lang in ["go", "rust"] {
+        let test = TestId::new("parse", lang);
+        for product in [true, false] {
+            let mut from: BTreeMap<Vec<u8>, &[u8]> = BTreeMap::new();
+            for p in &paths {
+                let f = File {
+                    path: p.clone(),
+                    ..File::default()
+                };
+                let r = f.resolve(&test, product).path;
+                if let Some(q) = from.get(&r) {
+                    assert!(
+                        q == p,
+                        "resolve, in a {lang} case (product {product}), takes both {:?} and {:?} to {:?}",
+                        String::from_utf8_lossy(q),
+                        String::from_utf8_lossy(p),
+                        String::from_utf8_lossy(&r)
+                    );
+                }
+                from.insert(r, p);
+            }
+        }
+    }
+}
+
 /// A name an inputs file wrote with a language in it, as one did before
-/// registry format 22, resolves to a name no section has, its language
-/// given twice, so a reader finds no such section. Go:
+/// registry format 22, resolves with its language given twice: a name no
+/// section has, but where a product has a top-level directory of the
+/// language's name, which the report's checks name. Go:
 /// TestResolveWithLanguage.
 #[test]
 fn test_resolve_with_language() {

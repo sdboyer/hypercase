@@ -1423,11 +1423,14 @@ impl Snapshot {
     /// [`revmap::product`] names them, except where the report leaves the
     /// product out, whose files it doesn't compare. Each problem names a
     /// file and a section as the archive does, as each resolves in the
-    /// case's language, but one an inputs file names as it did before
-    /// registry format 22, with a language in the name, which resolves to no
-    /// file or section: its problem says how to name it, as a case a gap
-    /// marks keeps such a file, which no update rewrites. `p` is the
-    /// archive's path. Go: snapshot.checkInputs.
+    /// case's language. A name read as inputs files wrote names before
+    /// registry format 22, with a language in the name, may name a file of
+    /// the case's product, or a section the archive holds, too: its problem
+    /// names it both ways, or the old way alone where the name as read now
+    /// names nothing, and says how to name it, as a case a gap marks keeps
+    /// such a file, which no update rewrites. A product with a top-level
+    /// directory named as a language makes such a name of each of its files
+    /// there. `p` is the archive's path. Go: snapshot.checkInputs.
     fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
         let dir = format!("{p}, {}", ck.c.input.out_dir(&ck.test));
         let inputs_path = format!("{dir}{}", revmap::NAME);
@@ -1504,36 +1507,61 @@ impl Snapshot {
         for (f, m) in maps {
             let w = &written[f];
             let name = String::from_utf8_lossy(f);
-            let was = w.path.strip_prefix(via.as_bytes());
-            if files.contains(f) || self.left_out.contains(ck) && f.starts_with(own.as_bytes()) {
-            } else if let Some(p) = was.filter(|_| w.path != *f && files.contains(&w.path)) {
-                old.insert(w.path.clone());
-                msgs.push(format!(
-                    "the inputs file maps {}, which names the case's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
-                    String::from_utf8_lossy(&w.path),
-                    self.cmd,
+            // A name read as inputs files wrote it before format 22, as
+            // the section's name, may name a file of the case's product
+            // too, whether or not the name as read now names another.
+            let before = w
+                .path
+                .strip_prefix(via.as_bytes())
+                .filter(|_| w.path != *f && files.contains(&w.path))
+                .map(|p| {
                     revmap::product(&InputId::BASE, ck.test.name(), &String::from_utf8_lossy(p))
-                ));
-            } else {
-                msgs.push(format!(
+                });
+            let wp = String::from_utf8_lossy(&w.path);
+            match before {
+                Some(fix) if files.contains(f) => {
+                    old.insert(w.path.clone());
+                    msgs.push(format!(
+                        "the inputs file maps {wp}, which reads as two of the case's files: {name}, as inputs files name files since registry format 22, and {wp}, as they did before, with a language in the name. The {} reads it as the first. If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the file {fix} in the inputs file.",
+                        self.cmd
+                    ));
+                }
+                Some(fix) => {
+                    old.insert(w.path.clone());
+                    msgs.push(format!(
+                        "the inputs file maps {wp}, which names the case's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {fix}.",
+                        self.cmd
+                    ));
+                }
+                None if files.contains(f)
+                    || self.left_out.contains(ck) && f.starts_with(own.as_bytes()) => {}
+                None => msgs.push(format!(
                     "the inputs file maps {name}, and the case has no such file."
-                ));
+                )),
             }
             for (r, wr) in m.ranges.iter().zip(&w.ranges) {
                 let why = bad_range(r, sections);
-                if why.is_empty() {
-                    continue;
-                }
-                let renamed = std::str::from_utf8(&wr.section)
+                // The range's section, read as inputs files wrote it
+                // before format 22, may name a section the archive holds
+                // too, whether or not the name as read now names another.
+                let before = std::str::from_utf8(&wr.section)
                     .ok()
                     .filter(|_| wr.section != r.section && sections.contains_key(&wr.section))
                     .and_then(|s| archive::parse_member(s).ok());
-                match renamed {
+                match before {
+                    Some(m) if why.is_empty() => msgs.push(format!(
+                        "the inputs file maps {name} to {wr}, which reads as two sections: {}, as inputs files name sections since registry format 22, and {}, as they did before, with a language in the name. The {} shows the lines of the first. If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the section {} in the inputs file.",
+                        String::from_utf8_lossy(&r.section),
+                        String::from_utf8_lossy(&wr.section),
+                        self.cmd,
+                        revmap::written(&m)
+                    )),
                     Some(m) => msgs.push(format!(
                         "the inputs file maps {name} to {wr}, which names its section as inputs files did before registry format 22, with a language in the name, so the {} shows no lines of the range. {KEPT_INPUTS}, name the section {}.",
                         self.cmd,
                         revmap::written(&m)
                     )),
+                    None if why.is_empty() => {}
                     None => msgs.push(format!(
                         "the inputs file maps {name} to {r}, and {why}, so the {} shows no lines of the range.",
                         self.cmd

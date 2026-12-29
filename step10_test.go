@@ -152,6 +152,24 @@ func TestFileConverterWriteFile(t *testing.T) {
 	s.done()
 }
 
+// TestFileConverterWriteUnderVia: a file converter that writes a file
+// under via/, as a pattern that matches paths there and elsewhere lets it,
+// at the name an inputs file gives a file of its product, via/import/quote/A1,
+// fails its case on that file, before the case's inputs are mapped. The
+// update writes nothing for the case.
+func TestFileConverterWriteUnderVia(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain")
+	s.passes(s.update("chain"))
+	s.edit(prices, "import writes a file at the name of one of its product's", insert("in/import/write/via/import/quote/A1", "3\n", "via/"))
+	before := s.read(prices)
+	const wrote = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file converter's product."
+	s.fails(s.normal("chain-via-writes"), wrote)
+	s.fails(s.update("chain-via-writes"), wrote)
+	s.same(prices, before)
+	s.done()
+}
+
 // TestChainExpectedErrors: a file converter's test judges the converter's
 // error through its t, as a suite's test judges its code's, and the tests
 // an input reaches through the converter read its flaws, as any other test

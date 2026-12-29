@@ -427,6 +427,13 @@ var chainRegistrations = map[string]func(){
 		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
+	// chain-via-writes's import declares an output whose pattern matches
+	// paths under via/ and elsewhere, which registration leaves to the run.
+	"chain-via-writes": func() {
+		l := importConverter
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*/import/quote/*", Description: "A quote, again.", Inputs: decl.AllInputs})
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
 	// chain-uncalled's import returns its pipeline's files and records no
 	// call of it.
 	"chain-uncalled": func() {

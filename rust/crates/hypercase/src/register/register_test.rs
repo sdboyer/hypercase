@@ -269,6 +269,89 @@ fn suites() {
             vec![own([l.into()]).into()]
         },
     );
+    for under in ["[v]ia/s/*", "\\via/s/*"] {
+        refused(
+            &format!(
+                "the suite s declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                super::quote(under)
+            ),
+            move || {
+                let mut s = suite::<Sheet>("s");
+                s.outputs = vec![output(under, Some(Inputs::All))];
+                vec![s.into()]
+            },
+        );
+    }
+}
+
+/// matches_only reports a pattern of one path segment that matches a name
+/// and nothing else, as path.Match has it: a pattern of the name's
+/// characters, each as itself, escaped, or in a class that admits it
+/// alone. A pattern of a wildcard, a negated class, or a class of more than
+/// one character matches other names too, and so does one of other
+/// characters. Each answer agrees with path.Match over the name and the
+/// names one edit away from it. Go: TestMatchesOnly.
+#[test]
+fn matches_only() {
+    const NAME: &str = "via";
+    let mut near: Vec<String> = vec![String::new(), "Via".into(), "via/x".into()];
+    const LETTERS: &str = "abhijkuvwx";
+    for i in 0..=NAME.len() {
+        if i < NAME.len() {
+            near.push(format!("{}{}", &NAME[..i], &NAME[i + 1..]));
+        }
+        for c in LETTERS.chars() {
+            near.push(format!("{}{c}{}", &NAME[..i], &NAME[i..]));
+            if i < NAME.len() && c != NAME.as_bytes()[i] as char {
+                near.push(format!("{}{c}{}", &NAME[..i], &NAME[i + 1..]));
+            }
+        }
+    }
+    for (pattern, want) in [
+        ("via", true),
+        ("\\via", true),
+        ("v\\i\\a", true),
+        ("[v]ia", true),
+        ("v[i]a", true),
+        ("[v][i][a]", true),
+        ("[vv]ia", true),
+        ("[v-v]ia", true),
+        ("[\\v]ia", true),
+        ("[\\v-v]i[a-\\a]", true),
+        ("*", false),
+        ("*/parse", false),
+        ("via*", false),
+        ("*via", false),
+        ("v?a", false),
+        ("[^x]ia", false),
+        ("[u-v]ia", false),
+        ("[v-w]ia", false),
+        ("[uv]ia", false),
+        ("vi", false),
+        ("vias", false),
+        ("xvia", false),
+        ("Via", false),
+        ("[V]ia", false),
+        ("ia", false),
+        ("", false),
+    ] {
+        assert_eq!(
+            super::matches_only(pattern, NAME),
+            want,
+            "matches_only({pattern:?}, {NAME:?})"
+        );
+        let ok = jenny::fs::r#match(pattern, NAME)
+            .unwrap_or_else(|err| panic!("path.Match({pattern:?}, {NAME:?}): {err}"));
+        let others: Vec<&String> = near
+            .iter()
+            .filter(|n| jenny::fs::r#match(pattern, n).unwrap_or(false))
+            .collect();
+        assert_eq!(
+            ok && others.is_empty(),
+            want,
+            "{pattern:?} matches {NAME} alone, as path.Match has it over {NAME:?} and the names one edit away (it matches {others:?})"
+        );
+    }
 }
 
 #[test]

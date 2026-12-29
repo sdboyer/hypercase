@@ -410,9 +410,40 @@ func TestResolveLeaves(t *testing.T) {
 	}
 }
 
+// TestResolveOneToOne: Resolve takes no two paths of files to one, in a
+// case of a file converter or of any other test, in either language: over
+// paths of its own product, written as Product writes them and with a
+// language in them, of another converter's, of the case's own files, and
+// ones Resolve leaves as they are. An inputs file maps no path twice, as
+// Parse refuses one, so a reader's map of an inputs file's files, by
+// their resolved paths, has one entry for each.
+func TestResolveOneToOne(t *testing.T) {
+	var paths []string
+	for _, top := range []string{"", "via/", "via/parse/", "via/parse/go/", "via/parse/rust/", "via/parse/go/go/", "via/import/", "via/import/go/", "out/", "values.txt/"} {
+		for _, tail := range []string{"", "A1", "go/A1", "rust/A1", "cells/A1", "parse/A1", "\xff", "go/\xff"} {
+			paths = append(paths, top+tail)
+		}
+	}
+	paths = append(paths, "via/parse", "via", "via//A1")
+	for _, lang := range []string{"go", "rust"} {
+		test := archive.NewTestID("parse", lang)
+		for _, product := range []bool{true, false} {
+			from := map[string]string{}
+			for _, p := range paths {
+				r := (File{Path: p}).Resolve(test, product).Path
+				if q, ok := from[r]; ok && q != p {
+					t.Errorf("Resolve, in a %s case (product %v), takes both %q and %q to %q", lang, product, q, p, r)
+				}
+				from[r] = p
+			}
+		}
+	}
+}
+
 // TestResolveWithLanguage: a name an inputs file wrote with a language in
-// it, as one did before registry format 22, resolves to a name no section
-// has, its language given twice, so a reader finds no such section.
+// it, as one did before registry format 22, resolves with its language
+// given twice: a name no section has, but where a product has a top-level
+// directory of the language's name, which the report's checks name.
 func TestResolveWithLanguage(t *testing.T) {
 	test := archive.NewTestID("parse", "go")
 	for written, want := range map[string]string{
