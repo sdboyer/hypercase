@@ -74,13 +74,13 @@ are stored, not the point.
   expand into their variants and its tests into theirs, where there is more than
   one, and every variant that is no case says why. A test of one name is one
   test, whichever languages run it, and where the matrix's tests are in more
-  than one language, each test's header names its languages.
-  Where a test's languages' cases of an input agree, and the cross-checks each
-  language registers mark them alike, the input's entry shows them once, and
-  where they don't, it shows each language's case on a line of its own. Under
-  each test's name are its cross-checks: those the project registers, and, for a
-  test whose name more than one language runs, the one hypercase has built in,
-  which compares the test's cases in each language, as a normal run does. A
+  than one language, each test's header names its languages. Where a test's
+  languages' cases of an input agree, and the cross-checks each language
+  registers mark them alike, the input's entry shows them once, and where they
+  don't, it shows each language's case on a line of its own. Under each test's
+  name are its cross-checks: those the project registers, and, for a test whose
+  name more than one language runs, the one hypercase has built in, which
+  compares the test's cases in each language, as a normal run does. A
   cross-check the project registers marks each case it compares = where the
   tests' cases commit the same files, ≠ where some file differs, and ? where
   only some of the tests have a case, and the built-in one marks a case only ≠
