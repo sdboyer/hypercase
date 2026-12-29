@@ -1992,6 +1992,13 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: LANGS,
+        from: LANGS_DIR_R.rust,
+        to: LANGS_DIR_R.go,
+        why: LANGS_WHY,
+        fires: 3,
+    },
+    Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",
         from: STALE_ORDER.go,
         to: STALE_ORDER.rust,
@@ -2024,7 +2031,21 @@ pub const RULES: &[Rule] = &[
         from: LANGS_REGISTRY_Q.rust,
         to: LANGS_REGISTRY_Q.go,
         why: LANGS_WHY,
-        fires: 2,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_REMOVE_Q.rust,
+        to: LANGS_REMOVE_Q.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_UNREGISTERED_R.rust,
+        to: LANGS_UNREGISTERED_R.go,
+        why: LANGS_WHY,
+        fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsRootPackages.txt",
@@ -2039,6 +2060,20 @@ pub const RULES: &[Rule] = &[
         to: LANGS_REGISTRY_R.go,
         why: LANGS_WHY,
         fires: 12,
+    },
+    Rule {
+        scope: LANGS,
+        from: LANGS_SCRIPT_R.rust,
+        to: LANGS_SCRIPT_R.go,
+        why: LANGS_WHY,
+        fires: 150,
+    },
+    Rule {
+        scope: LANGS,
+        from: LANGS_EXPORT_R.rust,
+        to: LANGS_EXPORT_R.go,
+        why: LANGS_WHY,
+        fires: 94,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsNames.txt",
@@ -2352,7 +2387,7 @@ pub const RULES: &[Rule] = &[
     // rust/, each named for its language: Rust's self-test runs the Rust
     // harness, and gives the corpus root Go's registry of the Go harness.
     Rule {
-        scope: "testdata/fixtures/langs-apart/testdata/hypercase/go/go.json",
+        scope: "testdata/fixtures/langs-apart/testdata/hypercase/go/go/registry.json",
         from: "\"dir\": \"go\",",
         to: "\"dir\": \"rust\",",
         why: APART_WHY,
@@ -2360,10 +2395,17 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ rm testdata/hypercase/rust/go.json  # Go's registry, which its update writes",
-        to: "$ rm testdata/hypercase/rust/rust.json  # Rust's registry, which its update writes",
+        from: "$ rm testdata/hypercase/rust/go/registry.json  # Go's registry, which its update writes",
+        to: "$ rm testdata/hypercase/rust/rust/registry.json  # Rust's registry, which its update writes",
         why: APART_WHY,
         fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsApart.txt",
+        from: "../testdata/hypercase/rust/rust",
+        to: "../testdata/hypercase/go/go",
+        why: APART_WHY,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
@@ -2374,22 +2416,22 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the registry the other language's update writes for its harness in rust/",
-        to: "$ edit testdata/hypercase/go/go.json  # the registry the other language's update writes for its harness in go/",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the registry the other language's update writes for its harness in rust/",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the registry the other language's update writes for its harness in go/",
         why: APART_WHY,
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views",
-        to: "$ edit testdata/hypercase/go/go.json  # the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
         why: APART_WHY,
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsApart.txt",
-        from: "$ edit testdata/hypercase/rust/rust.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone",
-        to: "$ edit testdata/hypercase/go/go.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
+        from: "$ edit testdata/hypercase/rust/rust/registry.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone",
+        to: "$ edit testdata/hypercase/go/go/registry.json  # the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Rust's runs over script's alone",
         why: APART_WHY,
         fires: 1,
     },
@@ -2657,13 +2699,13 @@ const OTHER_STALE: Fact = Fact {
     go: joined!(
         "testdata/hypercase/",
         toolchain::LANG.go,
-        "/r.json is a registry, and ",
+        "/r/registry.json is a registry, and ",
         STALE_PATTERNS.go
     ),
     rust: joined!(
         "testdata/hypercase/",
         toolchain::LANG.rust,
-        "/r.json is a registry, and ",
+        "/r/registry.json is a registry, and ",
         STALE_PATTERNS.rust
     ),
 };
@@ -2671,13 +2713,13 @@ const OTHER_STALE_LISTED: Fact = Fact {
     go: joined!(
         "testdata/hypercase/",
         toolchain::LANG.go,
-        "/r.json: ",
+        "/r/registry.json: ",
         STALE_PATTERNS.go
     ),
     rust: joined!(
         "testdata/hypercase/",
         toolchain::LANG.rust,
-        "/r.json: ",
+        "/r/registry.json: ",
         STALE_PATTERNS.rust
     ),
 };
@@ -2687,8 +2729,13 @@ const OTHER_STALE_LISTED: Fact = Fact {
 const STALE_ORDER_WHY: &str = "a run refuses stale registries in the order of their paths, and the corpus root's registries of Go's harnesses are in testdata/hypercase/go/, before Rust's in testdata/hypercase/rust/, so where Go's test refuses its own registry of b before the other language's of r, Rust's refuses the other language's of r, Go's, before its own of b";
 
 /// What follows the test file patterns in the refusal of a stale registry,
-/// to the end of the refusal's message.
-const STALE_REST: &str = " no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore its package's tests.\n";
+/// to the path of the registry's harness directory, whose language and
+/// package follow, then [`STALE_TAIL`].
+const STALE_REST: &str = " no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\n        Delete its harness directory, testdata/hypercase/";
+
+/// What follows the language and package of the stale registry's harness
+/// directory, to the end of the refusal's message.
+const STALE_TAIL: &str = "/, or restore its package's tests.\n";
 
 /// The refusals of TestLangsTestFiles' two stale registries, b's of the
 /// test's own language and r's of the other, once the rules of
@@ -2698,22 +2745,34 @@ const STALE_ORDER: Fact = Fact {
     go: joined!(
         "    testdata/hypercase/",
         toolchain::LANG.rust,
-        "/b.json is a registry, and ",
+        "/b/registry.json is a registry, and ",
         STALE_PATTERNS.rust,
         STALE_REST,
+        toolchain::LANG.rust,
+        "/b",
+        STALE_TAIL,
         "    ",
         OTHER_STALE.go,
-        STALE_REST
+        STALE_REST,
+        toolchain::LANG.go,
+        "/r",
+        STALE_TAIL
     ),
     rust: joined!(
         "    ",
         OTHER_STALE.go,
         STALE_REST,
+        toolchain::LANG.go,
+        "/r",
+        STALE_TAIL,
         "    testdata/hypercase/",
         toolchain::LANG.rust,
-        "/b.json is a registry, and ",
+        "/b/registry.json is a registry, and ",
         STALE_PATTERNS.rust,
-        STALE_REST
+        STALE_REST,
+        toolchain::LANG.rust,
+        "/b",
+        STALE_TAIL
     ),
 };
 /// [`toolchain::LANG`] where the TestLangs transcripts name the other
@@ -2724,20 +2783,37 @@ const STALE_ORDER: Fact = Fact {
 /// same harness, as TestLangsOneDirectory's removal of r's registry does.
 const LANGS_REGISTRY_R: Fact = lang!(
     "testdata/hypercase/",
-    "/r.json  # the registry the other language's update writes"
+    "/r/registry.json  # the registry the other language's update writes"
 );
-const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q.json");
+const LANGS_REGISTRY_Q: Fact = lang!("testdata/hypercase/", "/q/registry.json");
+const LANGS_REMOVE_Q: Fact = lang!("testdata/hypercase/", "/q  # remove the second");
 const LANGS_DESCRIBED_R: Fact = lang!(
     "testdata/hypercase/",
-    "/r.json  # the other language's echo, described"
+    "/r/registry.json  # the other language's echo, described"
 );
-const LANGS_REMOVE_R: Fact = lang!("testdata/hypercase/", "/r.json  # remove the first");
-const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r.json");
-const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r.json  # a damaged");
-const LANGS_LATER_R: Fact = lang!("testdata/hypercase/", "/r.json  # a registry of the other");
+const LANGS_REMOVE_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json  # remove the first"
+);
+const LANGS_NESTED_R: Fact = lang!("n/testdata/hypercase/", "/r/registry.json");
+const LANGS_DAMAGED_R: Fact = lang!("testdata/hypercase/", "/r/registry.json  # a damaged");
+const LANGS_LATER_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json  # a registry of the other"
+);
 const LANGS_UPDATE_R: Fact = lang!("the update of the ", " package in r ");
-const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r.json can't be read");
-const LANGS_REFUSED_R: Fact = lang!("testdata/hypercase/", "/r.json: it is not a registry");
+const LANGS_UNREAD_R: Fact = lang!("testdata/hypercase/", "/r/registry.json can't be read");
+const LANGS_REFUSED_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r/registry.json: it is not a registry"
+);
+const LANGS_DIR_R: Fact = lang!("its harness directory, testdata/hypercase/", "/r/");
+const LANGS_UNREGISTERED_R: Fact = lang!(
+    "testdata/hypercase/",
+    "/r can't be read: it has no registry.json"
+);
+const LANGS_SCRIPT_R: Fact = lang!("testdata/hypercase/", "/r/script/");
+const LANGS_EXPORT_R: Fact = lang!("testdata/hypercase/", "/r/export/");
 const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");
 const LANGS_SHOUT_SLASH: Fact = lang!("shout/", "/");
 const LANGS_SHOUT_SPACE: Fact = lang!("shout/", " ");
