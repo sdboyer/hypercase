@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::marker::PhantomData;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::Files;
 
@@ -23,7 +23,7 @@ fn test_stated() {
         ("none", None, Statement::None),
         (
             "an InputsFunc",
-            Some(Inputs::Func(Rc::new(|_: &View, _: &str| Ok(Vec::new())))),
+            Some(Inputs::Func(Arc::new(|_: &View, _: &str| Ok(Vec::new())))),
             Statement::Func,
         ),
         ("AllInputs", Some(Inputs::All), Statement::All),
@@ -52,7 +52,7 @@ fn output(pattern: &str, description: &str, inputs: Option<Inputs>) -> Output {
 /// declared it, AllInputs, FromPositions, and none.
 #[test]
 fn test_converter_inputs_round_trip() {
-    let mapped = Inputs::Func(Rc::new(|_: &View, p: &str| {
+    let mapped = Inputs::Func(Arc::new(|_: &View, p: &str| {
         Ok(vec![Range {
             path: format!("src/{p}"),
             start: 1,
@@ -72,7 +72,7 @@ fn test_converter_inputs_round_trip() {
             output("u/*", "Whole.", Some(Inputs::All)),
             output("v/*", "Neither.", None),
         ],
-        run: Rc::new(|_, _| Ok(Files::default())),
+        run: Arc::new(|_, _| Ok(Files::default())),
         product_type: PhantomData,
     };
     for owned in [true, false] {

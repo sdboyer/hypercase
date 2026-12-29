@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::quote::quote;
 
@@ -135,7 +135,7 @@ impl Registrations {
         self.checks.push(RegisteredCheck {
             name: c.name,
             description: c.description,
-            of: CheckOf::CrossCheck(Rc::new(RegisteredCrossCheck {
+            of: CheckOf::CrossCheck(Arc::new(RegisteredCrossCheck {
                 tests: c.tests,
                 files,
             })),

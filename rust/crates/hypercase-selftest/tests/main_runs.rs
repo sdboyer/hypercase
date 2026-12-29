@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output, Project, UpdateVar};
@@ -41,7 +41,7 @@ fn registration() -> Registration {
             description: "The message.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t, view: &View| {
+        run: Arc::new(|t, view: &View| {
             use jenny::fs::Fs;
             use std::io::Write;
             match view.read_file("greeting/msg") {
@@ -57,7 +57,7 @@ fn registration() -> Registration {
     let outcomes = Check {
         name: Name::new("outcomes"),
         description: "Lists each case's outcome.".to_owned(),
-        run: Rc::new(|cases| {
+        run: Arc::new(|cases| {
             Ok(cases
                 .iter()
                 .map(|c| {

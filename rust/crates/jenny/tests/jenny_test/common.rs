@@ -6,7 +6,7 @@ use std::any::type_name;
 use std::collections::BTreeMap;
 use std::error::Error as _;
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jenny::{
@@ -159,8 +159,8 @@ impl NamedJenny for Src {
     }
 }
 
-pub fn src(s: &str) -> Rc<dyn NamedJenny> {
-    Rc::new(Src(s.to_owned()))
+pub fn src(s: &str) -> Arc<dyn NamedJenny> {
+    Arc::new(Src(s.to_owned()))
 }
 
 pub fn fs_with(fl: &[File]) -> FS {

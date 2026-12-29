@@ -37,14 +37,14 @@
 //! in a package that only reads its product.":
 //!
 //! ```compile_fail,E0277
-//! # use std::rc::Rc;
+//! # use std::sync::Arc;
 //! # use hypercase::archive::Name;
 //! # use hypercase::{Converter, Registration};
 //! let parse: Converter<String, usize> = Converter {
 //!     name: Name::new("parse"),
 //!     description: "Counts.".to_owned(),
 //!     outputs: Vec::new(),
-//!     run: Rc::new(|_, input: &String| Ok(input.len())),
+//!     run: Arc::new(|_, input: &String| Ok(input.len())),
 //! };
 //! Registration::new().register([parse.into()]);
 //! ```
@@ -142,14 +142,14 @@
 //! returns its product, or an error:
 //!
 //! ```compile_fail,E0308
-//! # use std::rc::Rc;
+//! # use std::sync::Arc;
 //! # use hypercase::archive::Name;
 //! # use hypercase::Converter;
 //! let parse: Converter<String, Vec<String>> = Converter {
 //!     name: Name::new("parse"),
 //!     description: "Splits.".to_owned(),
 //!     outputs: Vec::new(),
-//!     run: Rc::new(|_, _| Ok(None)),
+//!     run: Arc::new(|_, _| Ok(None)),
 //! };
 //! ```
 //!

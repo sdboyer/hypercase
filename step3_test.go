@@ -401,7 +401,7 @@ func TestTMisuse(t *testing.T) {
 	misuses := []struct{ name, instruction, want string }{
 		{"subtest", "-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
 		{"subtest-marked", "-- gaps --\necho/go Runs a subtest, which no gap excuses.\n-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
-		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\nFix the test. An update writes nothing for this case."},
+		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\nFix the test. An update writes nothing for this case."},
 		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case."},
 		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case."},
 		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case."},

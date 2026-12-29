@@ -8,7 +8,7 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use common::*;
 use hypercase::archive::{self, View};
@@ -852,7 +852,7 @@ fn test_recording_views() {
     let dir = s.temp_dir();
     let view = View::new(BTreeMap::from([("do/a".to_owned(), b"a\n".to_vec())]));
     type Render = Option<hypercase::decl::RenderErrorFn>;
-    let project_render: Render = Some(Rc::new(|input: &View, err| {
+    let project_render: Render = Some(Arc::new(|input: &View, err| {
         let data = input.read_file("do/a").unwrap_or_default();
         format!("{err} on {}", String::from_utf8_lossy(&data)).into_bytes()
     }));
@@ -862,7 +862,7 @@ fn test_recording_views() {
     ] {
         let path = dir.join(format!("{name}.jsonl"));
         let p = Project {
-            positions: Some(Rc::new(|_: &View, _| Vec::new())),
+            positions: Some(Arc::new(|_: &View, _| Vec::new())),
             render_error: render,
             ..project_no_positions()
         };

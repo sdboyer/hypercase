@@ -382,7 +382,7 @@ func (r *runner) markedNotes(c *anInput, pc plannedArchive, v *plannedVariant) n
 // which mark a hand-written variant's cases.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, base *anInput, shared []archive.Gap, w *archiveWrites) *anInput {
 	c := r.newInput(p, pc, v.id, v.about, v.gapsAt, v.flaws, v.gaps)
-	r.ran[c.name] = true
+	r.setRan(c.name, true)
 	c.tr = v.tr
 	if v.tr == nil {
 		c.base, c.shared = base, map[string]archive.Gap{}
@@ -408,7 +408,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		// The package that owns the perturbation reports why, and this
 		// one runs none of the variant's cases, as if -run had left them
 		// out.
-		delete(r.ran, c.name)
+		r.setRan(c.name, false)
 		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.id.Name())
 	case v.marked && !v.committed.Inputs:
 		// A gap marks the variant, and the archive records that the

@@ -5,7 +5,7 @@
 //! suite that lists its inputs, as every reader of a corpus lists them. Go:
 //! listings_test.go.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
@@ -47,7 +47,7 @@ pub fn listing() -> Suite<CorpusDir> {
             description: "The inputs listed, by name and path, outside an update and during one; or the refusal of the first entry that is no input, with its fix.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t: &T, input: &CorpusDir| {
+        run: Arc::new(|t: &T, input: &CorpusDir| {
             let mut b = String::new();
             for (when, in_flight) in [("outside an update", false), ("during an update", true)] {
                 b += &format!("{when}:\n");

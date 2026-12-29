@@ -1,0 +1,25 @@
+echo errs on a cycle, and shout prints B1 CYCLE.
+-- in/do/error --
+A1 -> A1: cycle
+-- in/shout/out/values.txt --
+B1 CYCLE
+-- flaws --
+circular
+-- out/echo/go/error.txt --
+A1 -> A1: cycle
+-- out/echo/go/inputs --
+error.txt
+-- out/echo/go/outcome --
+passed
+reads circular
+-- out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/go/outcome --
+passed
+-- out/shout/go/values.txt --
+B1 CYCLE
+-- perturbation/looped/go/declined --
+the base's do/ tree already errs
+-- perturbation/upper/go/declined --
+the base's do/ tree has no output

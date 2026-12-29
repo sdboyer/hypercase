@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/jenny/tree_test.go (0b7b485).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::cell::Cell;
-use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jenny::{
     Error, File, FileMapper, Files, Jenny, bytes_mapper, bytes_of, r#move, new_file, new_tree,
@@ -17,11 +17,11 @@ use crate::common::{
 /// Go: TestTreeIsNotRenderedUntilNeeded.
 #[test]
 fn test_tree_is_not_rendered_until_needed() {
-    let renders = Rc::new(Cell::new(0));
+    let renders = Arc::new(AtomicUsize::new(0));
     let render = {
         let renders = renders.clone();
         move |w: &Words| {
-            renders.set(renders.get() + 1);
+            renders.fetch_add(1, Ordering::Relaxed);
             render_words(w)
         }
     };
@@ -40,7 +40,11 @@ fn test_tree_is_not_rendered_until_needed() {
         .prefix("out");
 
     let fl = must_gen(&j, &ab());
-    assert_eq!(renders.get(), 0, "Generate rendered Trees");
+    assert_eq!(
+        renders.load(Ordering::Relaxed),
+        0,
+        "Generate rendered Trees"
+    );
     assert!(
         tree_of::<Words>(&fl[0]).is_some(),
         "got {:?}, want a Tree of Words",
@@ -54,7 +58,11 @@ fn test_tree_is_not_rendered_until_needed() {
     );
 
     let jfs = j.generate_fs(&ab()).unwrap();
-    assert_eq!(renders.get(), 2, "GenerateFS rendered Trees");
+    assert_eq!(
+        renders.load(Ordering::Relaxed),
+        2,
+        "GenerateFS rendered Trees"
+    );
     assert_eq!(
         contents(&jfs.as_files()),
         strmap(&[("out/a.txt", "hello a"), ("out/b.txt", "hello b")])
@@ -262,11 +270,11 @@ fn test_tree_errors() {
 /// Go: TestMove.
 #[test]
 fn test_move() {
-    let renders = Rc::new(Cell::new(0));
+    let renders = Arc::new(AtomicUsize::new(0));
     let render = {
         let renders = renders.clone();
         move |w: &Words| {
-            renders.set(renders.get() + 1);
+            renders.fetch_add(1, Ordering::Relaxed);
             render_words(w)
         }
     };
@@ -290,7 +298,7 @@ fn test_move() {
         .prefix("out");
 
     let fl = must_gen(&j, &ab()[..1]);
-    assert_eq!(renders.get(), 0, "Move rendered the Tree");
+    assert_eq!(renders.load(Ordering::Relaxed), 0, "Move rendered the Tree");
     assert!(
         tree_of::<Words>(&fl[0]).is_some()
             && fl[0].path() == "out/tests/a.txt"

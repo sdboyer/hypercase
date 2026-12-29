@@ -4,7 +4,7 @@
 //! Step 7's declarations: perturbations over Script.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, Flaw, Perturbation, Type};
@@ -55,7 +55,7 @@ pub fn steered_perturbation(
         description: description.to_owned(),
         gives: Vec::new(),
         keeps: Vec::new(),
-        probe: Some(Rc::new(move |base: &Script| {
+        probe: Some(Arc::new(move |base: &Script| {
             steered_probe(base.view(), "tr")?;
             match decline {
                 Some(decline) => decline(base.view()),

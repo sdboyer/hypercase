@@ -1,0 +1,4 @@
+$ go test  # concurrent-twice
+panic: hypercase: Register was given hypercase.ConcurrentInputs a second time. Pass it once.
+[stack]
+[exit 2]

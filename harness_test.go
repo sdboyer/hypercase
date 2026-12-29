@@ -87,6 +87,9 @@ func init() {
 		register, ok = layoutRegistrations[name]
 	}
 	if !ok {
+		register, ok = concurrentRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {
@@ -300,6 +303,119 @@ func (s *sandbox) execRaw(pkg, registration string, extra []string, args ...stri
 		r.code, r.err = -1, err
 	}
 	return r
+}
+
+// runByTest runs the child as run does, and records its output by test,
+// as byTest gives it: the output of a package that runs its inputs at
+// once.
+func (s *sandbox) runByTest(registration string, update bool, args ...string) result {
+	s.t.Helper()
+	var env []string
+	if update {
+		env = []string{fixtureUpdate + "=1"}
+	}
+	r := s.execByTest(registration, env, args...)
+	s.record("", registration, env, args, r)
+	return r
+}
+
+// execByTest runs the child in the sandbox's root as exec does, and
+// returns its output by test, as byTest gives it. It records nothing.
+func (s *sandbox) execByTest(registration string, extra []string, args ...string) result {
+	r := s.execRaw("", registration, extra, args...)
+	out := s.byTest(r.out)
+	if r.err != nil {
+		out += fmt.Sprintf("running the child: %v\n", r.err)
+	}
+	return result{out: out, code: r.code}
+}
+
+var (
+	framingLine = regexp.MustCompile(`^=== (?:RUN|PAUSE|CONT|NAME) +(.+)$`)
+	resultLine  = regexp.MustCompile(`^((?:    )*)--- (PASS|FAIL|SKIP): (.+?)(?: \(\d+\.\d+s\))?$`)
+)
+
+// byTest is a child's output with each message under the test that gave
+// it, so it is the same however the runs of its tests interleave, as where
+// a package runs its inputs at once. go test -v names the test whose
+// messages follow in a line of its own, === RUN, PAUSE, CONT or NAME, which
+// normalize drops. byTest gives the messages of each test that gave any,
+// under the line === NAME  <test>, the tests in the order of their names,
+// by the names' parts between slashes, and each test's messages in the
+// order it gave them; then the tree of results, each test's subtests in the
+// order of their names, as go test -v gives the tree in the order they
+// ended; then the lines after the tree. Each part is as normalize leaves
+// it.
+func (s *sandbox) byTest(out []byte) string {
+	text := string(out)
+	for _, dir := range s.dirs {
+		text = strings.ReplaceAll(text, dir, "$SANDBOX")
+	}
+	type node struct {
+		line, name string
+		subtests   []*node
+	}
+	var tree node
+	var open []*node // the nodes of the tree last given at each depth
+	messages := map[string]*strings.Builder{}
+	var tests []string
+	var after strings.Builder
+	current := ""
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if line == "" {
+			continue
+		}
+		bare := strings.TrimSuffix(line, "\n")
+		if m := framingLine.FindStringSubmatch(bare); m != nil && len(open) == 0 {
+			current = m[1]
+			continue
+		}
+		if m := resultLine.FindStringSubmatch(bare); m != nil {
+			depth := len(m[1]) / 4
+			if depth > len(open) {
+				s.t.Fatalf("the child's tree of results skips a level at %q", bare)
+			}
+			n := &node{line: "--- " + m[2] + ": " + m[3] + "\n", name: m[3]}
+			parent := &tree
+			if depth > 0 {
+				parent = open[depth-1]
+			}
+			parent.subtests = append(parent.subtests, n)
+			open = append(open[:depth], n)
+			continue
+		}
+		if len(open) > 0 {
+			after.WriteString(line)
+			continue
+		}
+		b, ok := messages[current]
+		if !ok {
+			b = &strings.Builder{}
+			messages[current] = b
+			tests = append(tests, current)
+		}
+		b.WriteString(line)
+	}
+	byName := func(a, b string) int { return slices.Compare(strings.Split(a, "/"), strings.Split(b, "/")) }
+	slices.SortFunc(tests, byName)
+	var b strings.Builder
+	for _, name := range tests {
+		if name != "" {
+			fmt.Fprintf(&b, "=== NAME  %s\n", name)
+		}
+		b.WriteString(s.normalize([]byte(messages[name].String())))
+	}
+	var write func(n *node, depth int)
+	write = func(n *node, depth int) {
+		slices.SortFunc(n.subtests, func(x, y *node) int { return byName(x.name, y.name) })
+		for _, sub := range n.subtests {
+			b.WriteString(strings.Repeat("    ", depth) + sub.line)
+			write(sub, depth+1)
+		}
+	}
+	write(&tree, 0)
+	b.WriteString(s.normalize([]byte(after.String())))
+	return b.String()
 }
 
 func (s *sandbox) record(pkg, registration string, extra, args []string, r result) {

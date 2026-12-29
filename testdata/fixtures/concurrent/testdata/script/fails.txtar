@@ -1,0 +1,34 @@
+echo fails on purpose, after it prints a1 fails, and shout prints A1 FAILS.
+-- in/do/errorf --
+echo fails on purpose
+-- in/do/out/values.txt --
+a1 fails
+-- in/shout/out/values.txt --
+A1 FAILS
+-- out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/go/outcome --
+passed
+-- out/shout/go/values.txt --
+A1 FAILS
+-- perturbation/looped/go/in/do/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/in/resolve/error --
+A1 -> A1: cycle
+-- perturbation/looped/go/out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- perturbation/looped/go/out/shout/go/outcome --
+passed
+-- perturbation/looped/go/out/shout/go/values.txt --
+A1 FAILS
+-- perturbation/upper/go/in/do/out/values.txt --
+A1 FAILS
+-- perturbation/upper/go/out/shout/go/inputs --
+values.txt
+  in/shout/out/values.txt
+-- perturbation/upper/go/out/shout/go/outcome --
+passed
+-- perturbation/upper/go/out/shout/go/values.txt --
+A1 FAILS

@@ -16,9 +16,9 @@
 // its Validate reports them in map order.
 
 use std::any::Any;
-use std::cell::RefCell;
 use std::panic::{self, AssertUnwindSafe};
 use std::slice;
+use std::sync::Mutex;
 
 use jenny::{
     Call, Error, File, Files, Jenny, Kind, bytes_mapper, r#move, new_file, pipeline, tree_mapper,
@@ -761,24 +761,24 @@ fn test_generate_with_order() {
 /// TestGenerateWithReportsAsCallsReturn.
 #[test]
 fn test_generate_with_reports_as_calls_return() {
-    let log = RefCell::new(Vec::<String>::new());
+    let log = Mutex::new(Vec::<String>::new());
     let r#gen = |t: &Type| -> Result<Option<File>, Error> {
-        log.borrow_mut().push(format!("called {}", t.name));
+        log.lock().unwrap().push(format!("called {}", t.name));
         o2o(t)
     };
     let adapt = |g: &Group| -> Result<Vec<Type>, Error> {
-        log.borrow_mut().push(format!("called {}", g.name));
+        log.lock().unwrap().push(format!("called {}", g.name));
         Ok(g.types.clone())
     };
     let mapper = |f: File| -> Result<File, Error> {
-        log.borrow_mut().push(format!("called {}", f.path()));
+        log.lock().unwrap().push(format!("called {}", f.path()));
         Ok(f)
     };
     let j = gr().adapt(adapt, [ty().new("O2O", r#gen).map(mapper)]);
-    j.generate_with(|c| log.borrow_mut().push(c.kind.to_string()), &groups())
+    j.generate_with(|c| log.lock().unwrap().push(c.kind.to_string()), &groups())
         .unwrap();
     assert_eq!(
-        *log.borrow(),
+        *log.lock().unwrap(),
         [
             "called g1",
             "adapter",

@@ -4,6 +4,7 @@
 use std::any::Any;
 use std::marker::PhantomData;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::archive::Name;
 use crate::decl::{CorpusType, Error, Output};
@@ -20,14 +21,14 @@ use crate::t::T;
 /// rendering of its product. Go: Converter.
 ///
 /// ```
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
 /// # use hypercase::Converter;
 /// let count: Converter<String, usize> = Converter {
 ///     name: Name::new("count"),
 ///     description: "Counts the lines.".to_owned(),
 ///     outputs: Vec::new(),
-///     run: Rc::new(|_t, input: &String| Ok(input.lines().count())),
+///     run: Arc::new(|_t, input: &String| Ok(input.lines().count())),
 /// };
 /// ```
 ///
@@ -65,7 +66,7 @@ pub struct Converter<In: 'static, Out: 'static> {
 }
 
 /// A value converter's function: [`Converter::run`].
-pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
+pub type ConverterRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Send + Sync>;
 
 /// A file converter: a converter whose product is files, the input view of the
 /// corpus type `Out`. Its product is committed in the input's archive under
@@ -78,7 +79,7 @@ pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 ///
 /// ```
 /// # use std::marker::PhantomData;
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::{Name, View};
 /// # use hypercase::decl::{CorpusType, CorpusView};
 /// # use hypercase::FileConverter;
@@ -94,7 +95,7 @@ pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 ///     description: "Makes a grid of the lines.".to_owned(),
 ///     outputs: Vec::new(),
 ///     product: Vec::new(),
-///     run: Rc::new(move |t, input: &String| {
+///     run: Arc::new(move |t, input: &String| {
 ///         Ok(grid.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
 ///     }),
 ///     product_type: PhantomData,
@@ -127,7 +128,7 @@ pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 ///
 /// ```compile_fail,E0277
 /// # use std::marker::PhantomData;
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
 /// # use hypercase::FileConverter;
 /// let import: FileConverter<String, usize> = FileConverter {
@@ -135,7 +136,7 @@ pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 ///     description: "Makes a grid of the lines.".to_owned(),
 ///     outputs: Vec::new(),
 ///     product: Vec::new(),
-///     run: Rc::new(|_t, _input: &String| Ok(jenny::Files::default())),
+///     run: Arc::new(|_t, _input: &String| Ok(jenny::Files::default())),
 ///     product_type: PhantomData,
 /// };
 /// ```
@@ -170,7 +171,7 @@ pub struct FileConverter<In: 'static, Out: CorpusType> {
 }
 
 /// A file converter's function: [`FileConverter::run`].
-pub type FileConverterRunFn<In> = Rc<dyn Fn(&T, &In) -> Result<jenny::Files, Error>>;
+pub type FileConverterRunFn<In> = Arc<dyn Fn(&T, &In) -> Result<jenny::Files, Error> + Send + Sync>;
 
 impl<In: 'static, Out: 'static> Converter<In, Out> {
     /// The converter's registered form, which its registration owns or only
@@ -184,7 +185,7 @@ impl<In: 'static, Out: 'static> Converter<In, Out> {
             input: Ty::of::<In>(),
             output: Ty::of::<Out>(),
             owned: false,
-            run: Some(Rc::new(move |t: &T, input: &dyn Any| {
+            run: Some(Arc::new(move |t: &T, input: &dyn Any| {
                 let out = run(t, typed::<In>(input))?;
                 Ok(Rc::new(out) as Rc<dyn Any>)
             }) as ValueRunFn),
@@ -210,7 +211,7 @@ impl<In: 'static, Out: CorpusType> FileConverter<In, Out> {
             run: None,
             file: true,
             files: Some(
-                Rc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as FileRunFn,
+                Arc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as FileRunFn,
             ),
             product: self.product,
         }

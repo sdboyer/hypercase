@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step04/sheetcorpus/project.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::{Flaw, Project, UpdateVar};
@@ -15,7 +15,7 @@ pub fn project() -> Project {
         update_var: UpdateVar::new("SHEETS_UPDATE_GOLDEN"),
         render_error: None,
         codes: None,
-        positions: Some(Rc::new(positions)),
+        positions: Some(Arc::new(positions)),
         issue_links: Vec::new(),
     }
 }

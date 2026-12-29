@@ -7,6 +7,7 @@
 
 use std::any::{Any, TypeId, type_name};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{CorpusType, Perturbation, Type};
 use crate::archive::View;
@@ -59,7 +60,7 @@ impl<T: CorpusType> Type<T> {
             description: self.description.clone(),
             type_id: TypeId::of::<T>(),
             type_name: type_name::<T>(),
-            new: Rc::new(|view: View| Rc::new(new_corpus::<T>(view)) as Rc<dyn Any>),
+            new: Arc::new(|view: View| Rc::new(new_corpus::<T>(view)) as Rc<dyn Any>),
             perturbations: self.perturbations.iter().map(Perturbation::erase).collect(),
         }
     }
@@ -69,11 +70,11 @@ impl<T: CorpusType> Perturbation<T> {
     /// The perturbation's erased declaration.
     pub(crate) fn erase(&self) -> erase::Perturbation {
         let probe = self.probe.clone().map(|probe| {
-            Rc::new(move |view: &View| probe(&new_corpus::<T>(view.clone()))) as erase::ProbeFn
+            Arc::new(move |view: &View| probe(&new_corpus::<T>(view.clone()))) as erase::ProbeFn
         });
         let generate = (!self.jenny.is_zero()).then(|| {
             let j = self.jenny.clone();
-            Rc::new(move |view: &View| j.generate_fs(&[new_corpus::<T>(view.clone())]))
+            Arc::new(move |view: &View| j.generate_fs(&[new_corpus::<T>(view.clone())]))
                 as erase::GenerateFn
         });
         erase::Perturbation {

@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step11/cli/tests/corpus_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::{CorpusType, Inputs, Output};
@@ -48,7 +48,7 @@ fn calc() -> Suite<Sheet> {
                 inputs: Some(Inputs::FromPositions),
             },
         ],
-        run: Rc::new(|t: &T, input: &Sheet| {
+        run: Arc::new(|t: &T, input: &Sheet| {
             let err = sheet::calc(input.view(), &mut t.stdout(), &mut t.stderr()).err();
             let msg = err.as_ref().map(|err| err.to_string());
             if let Some(err) = err {

@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step05/tests/corpus_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output};
@@ -41,7 +41,7 @@ fn evaluate() -> RawSuite {
                 inputs: Some(Inputs::FromPositions),
             },
         ],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let values = sheet::eval(input);
             let bad = t.has(&[step05::malformed(), step05::circular(), step05::dangling()]);
             let values = match values {

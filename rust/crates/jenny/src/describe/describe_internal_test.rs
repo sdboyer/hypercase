@@ -189,7 +189,7 @@ fn test_describe_composition() {
     let new_one = || new_node("One", "gen_one", false, false);
     let new_all = || new_node("All", "gen_all", true, false);
     let with = |op: Op, children: Vec<Node>| Node {
-        children: children.into_iter().map(std::rc::Rc::new).collect(),
+        children: children.into_iter().map(std::sync::Arc::new).collect(),
         ..string_node(op)
     };
 
@@ -307,7 +307,7 @@ fn test_describe_composition() {
                 },
                 many_in,
                 many_out,
-                children: vec![std::rc::Rc::new(num_shape())],
+                children: vec![std::sync::Arc::new(num_shape())],
                 ..string_node(Op::Adapt)
             },
         );

@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::describe::{Node, Op, Symbol};
 use crate::jenny::Jenny;
@@ -93,7 +93,7 @@ struct Scope {
 }
 
 impl Diagram {
-    fn render(&mut self, root: &Rc<Node>) -> String {
+    fn render(&mut self, root: &Arc<Node>) -> String {
         let from = self.id();
         self.line(&format!(
             "{from}([\"`**{}** ×n`\"])",
@@ -134,7 +134,7 @@ impl Diagram {
         b
     }
 
-    fn item(&mut self, n: &Rc<Node>, mut sc: Scope) {
+    fn item(&mut self, n: &Arc<Node>, mut sc: Scope) {
         match n.op {
             Op::Prefix => {
                 sc.path = path_join(&sc.path, &n.dir);
@@ -170,7 +170,7 @@ impl Diagram {
     }
 
     /// Draws the one jenny that n, a Prefix, Map or With, decorates.
-    fn decorated(&mut self, n: &Rc<Node>, sc: Scope) {
+    fn decorated(&mut self, n: &Arc<Node>, sc: Scope) {
         for c in n.children.iter().take(1) {
             self.item(c, sc.clone());
         }
@@ -178,7 +178,7 @@ impl Diagram {
 
     /// items draws the jennies ns, flattening the Pipelines among them, or
     /// an empty jenny if there are none.
-    fn items(&mut self, ns: &[Rc<Node>], sc: &Scope) {
+    fn items(&mut self, ns: &[Arc<Node>], sc: &Scope) {
         let ns = flatten(ns);
         if ns.is_empty() {
             self.empty(sc);
@@ -190,7 +190,7 @@ impl Diagram {
 
     /// adapt draws an Adapt as the type it converts to, and the jennies it
     /// runs over that type.
-    fn adapt(&mut self, n: &Rc<Node>, sc: &Scope) {
+    fn adapt(&mut self, n: &Arc<Node>, sc: &Scope) {
         let id = self.id();
         let label = format!(
             "**{}**\n*{}*{}",
@@ -206,7 +206,7 @@ impl Diagram {
             sc.card.clone()
         };
         let inner = Scope {
-            card: times(&calls, self.factors.get(&Rc::as_ptr(n))),
+            card: times(&calls, self.factors.get(&Arc::as_ptr(n))),
             from: id,
             calls,
             path: sc.path.clone(),
@@ -214,13 +214,13 @@ impl Diagram {
         self.items(&n.children, &inner);
     }
 
-    fn leaf(&mut self, n: &Rc<Node>, sc: &Scope) {
+    fn leaf(&mut self, n: &Arc<Node>, sc: &Scope) {
         let id = self.id();
         let factor = self.factor(n);
         self.line(&format!("{id}[\"`**{}**{factor}`\"]", esc_label(&n.name)));
         self.feed(&sc.from, &id, n.many_in);
         let count = if n.many_in { &sc.calls } else { &sc.card };
-        let count = times(count, self.factors.get(&Rc::as_ptr(n)));
+        let count = times(count, self.factors.get(&Arc::as_ptr(n)));
         self.output(&id, &count, &sc.path);
     }
 
@@ -232,8 +232,8 @@ impl Diagram {
 
     /// factor is the mark of the factor n multiplies what it's given by, if
     /// it can return many.
-    fn factor(&self, n: &Rc<Node>) -> String {
-        match self.factors.get(&Rc::as_ptr(n)) {
+    fn factor(&self, n: &Arc<Node>) -> String {
+        match self.factors.get(&Arc::as_ptr(n)) {
             Some(f) if !f.is_empty() => format!(" ×{f}"),
             _ => String::new(),
         }
@@ -297,7 +297,7 @@ impl Diagram {
 
 /// flatten returns ns with every Pipeline among them replaced by the
 /// jennies it runs, which is the same thing.
-fn flatten(ns: &[Rc<Node>]) -> Vec<Rc<Node>> {
+fn flatten(ns: &[Arc<Node>]) -> Vec<Arc<Node>> {
     let mut out = Vec::new();
     for n in ns {
         if n.op == Op::Pipeline {
@@ -323,10 +323,10 @@ pub(crate) fn mapper_name(r#fn: &Symbol) -> String {
 /// fanOuts names the factor that each jenny that returns Files, and each
 /// adapter that returns a Vec, multiplies what it's given by: k if there's
 /// one, and otherwise k₁, k₂ and so on, in the order they're drawn.
-fn fan_outs(root: &Rc<Node>) -> HashMap<*const Node, String> {
-    fn walk(n: &Rc<Node>, many: &mut Vec<*const Node>) {
-        if n.many_out && !many.contains(&Rc::as_ptr(n)) {
-            many.push(Rc::as_ptr(n));
+fn fan_outs(root: &Arc<Node>) -> HashMap<*const Node, String> {
+    fn walk(n: &Arc<Node>, many: &mut Vec<*const Node>) {
+        if n.many_out && !many.contains(&Arc::as_ptr(n)) {
+            many.push(Arc::as_ptr(n));
         }
         for c in &n.children {
             walk(c, many);

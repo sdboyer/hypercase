@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step04/tests/evaluate_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Inputs, Output};
@@ -39,7 +39,7 @@ fn evaluate() -> RawSuite {
                 inputs: Some(Inputs::FromPositions),
             },
         ],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let values = sheet::eval(input); // as in step 3
             let values = match values {
                 Ok(values) => values,

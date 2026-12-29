@@ -567,7 +567,7 @@ pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
 /// The run's messages, joined: what [`used_failures`] reads, as Go's reads
 /// the run's output.
 pub fn messages(r: &Run) -> String {
-    r.records.messages.join("\n")
+    r.records.messages.all().join("\n")
 }
 
 /// The first message of a run that a node gives other than the failed

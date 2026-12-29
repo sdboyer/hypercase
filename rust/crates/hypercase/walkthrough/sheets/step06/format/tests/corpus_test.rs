@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/step06/format/tests/corpus_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::Name;
 use hypercase::decl::Output;
@@ -26,7 +26,7 @@ fn format() -> Suite<sheet::Parsed> {
     Suite {
         name: Name::new("format"),
         description: "Prints each formula back in canonical form.".to_owned(),
-        probe: Some(Rc::new(|p: &sheet::Parsed| {
+        probe: Some(Arc::new(|p: &sheet::Parsed| {
             if p.formulas().is_empty() {
                 return Err("no formulas".to_owned());
             }
@@ -37,7 +37,7 @@ fn format() -> Suite<sheet::Parsed> {
             description: "Each formula cell and its formula, in cell order.".to_owned(),
             inputs: Some(step06::formulas()),
         }],
-        run: Rc::new(|t: &T, p: &sheet::Parsed| {
+        run: Arc::new(|t: &T, p: &sheet::Parsed| {
             t.write_file("formulas.txt", sheet::format(p));
         }),
         classifier: None,
