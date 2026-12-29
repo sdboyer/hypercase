@@ -38,9 +38,9 @@ $ go test  # ladder-a-paths
         --- PASS: TestCorpus/checks/paths
 PASS
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
-$ edit testdata/hypercase/go/b.json  # drop the paths of b's converters, by hand
+$ edit testdata/hypercase/go/b/registry.json  # drop the paths of b's converters, by hand
 $ go test  # ladder-a-paths
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+    testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
         Delete it, or restore its package's tests.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
@@ -57,7 +57,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
     The update fails on none of the registries the run refuses:
-          testdata/hypercase/go/b.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+          testdata/hypercase/go/b/registry.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the corpus check paths can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
@@ -75,7 +75,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
     The update fails on none of the registries the run refuses:
-          testdata/hypercase/go/b.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+          testdata/hypercase/go/b/registry.json: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     the corpus check paths can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
@@ -91,23 +91,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
     --- PASS: TestCorpus/checks
         --- SKIP: TestCorpus/checks/paths
 PASS
-$ rm testdata/hypercase/go/b.json  # delete b's registry, which no update writes
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    what ran, in order:
-        parse ran on x
-        resolve ran on x
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/parse
-            --- PASS: TestCorpus/script/x/resolve
-    --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/paths
-PASS
+$ rm testdata/hypercase/go/b/registry.json  # delete b's registry, which no update writes
 $ go test  # ladder-a-paths
-    testdata/script/x.txtar: no registry claims out/evaluate/go/inputs, out/evaluate/go/outcome and out/evaluate/go/values.txt: no go test named evaluate runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate/go at the module root. It removes evaluate/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+    testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
+        Fix the file, or delete it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -116,12 +104,13 @@ $ go test  # ladder-a-paths
         --- PASS: TestCorpus/script/x
             --- PASS: TestCorpus/script/x/parse
             --- PASS: TestCorpus/script/x/resolve
-    --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/paths
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/paths
 FAIL
 [exit 1]
-$ edit testdata/script/x.txtar  # delete ./b's cases, which no package writes
-$ go test  # ladder-a-paths
+$ rm -r testdata/hypercase/go/b  # delete b's harness directory, which no update writes
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -133,8 +122,7 @@ $ go test  # ladder-a-paths
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/paths
 PASS
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+$ go test  # ladder-a-paths
     what ran, in order:
         parse ran on x
         resolve ran on x

@@ -60,8 +60,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-render
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a
-    export/quoted: converting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
-    export/quoted: converting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
@@ -89,8 +89,8 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b-render
-    export/quoted: converting stopped at import, on evaluate's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
-    export/quoted: converting stopped at import, on list's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on evaluate's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on list's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         parse ran on prices
