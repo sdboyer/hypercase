@@ -465,7 +465,7 @@ func TestOutcomeClash(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under outcome/.\n-- in/do/out/outcome/x --\nx\n"), "a case whose output is outcome/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome can't be written: the section is also the directory of out/echo/outcome/x.\n    Fix the code. An update writes nothing for this case.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome can't be written: it is also the directory of out/echo/outcome/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

@@ -14,7 +14,7 @@ $ go test  # echo
     testdata/script/shape.txtar has problems of form, so none of its cases run, and no update writes its files:
           in/A1: an input belongs in a tree, as in/<tree>/<file>
           out/values.txt: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
-          in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x
+          in/do/out/values.txt: it is also the directory of in/do/out/values.txt/x
         Fix the archive by hand.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:
           ni/do/out/values.txt: ni is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)

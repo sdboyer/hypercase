@@ -9,7 +9,7 @@ $ go test  # judged
           flaws: the section is empty; an input with no flaws has no flaws section
           flaws/x: flaws is one section, with nothing below it
           gaps/x: gaps is one section, with nothing below it
-          flaws: the section is also the directory of flaws/x
+          flaws: it is also the directory of flaws/x
         Fix the archive by hand.
     testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
     testdata/script/sections.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
