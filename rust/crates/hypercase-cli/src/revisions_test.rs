@@ -15,7 +15,7 @@ use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, dir_at, fails, hypercase, m_sheet, m_update, mapped,
     module, module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, type_name, under,
-    with_tests,
+    with_tests, write,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -35,18 +35,21 @@ pub(crate) fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn test_object_store() {
     let (g, a, b) = sheets();
     let want = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
-    g.write(&files(&[
-        (
-            &format!("{SHEET_DIR}loop.txtar"),
-            "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
-        ),
-        (
-            &format!("{SHEET_DIR}new.txtar"),
-            "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
-        ),
-        (&reg_path("step09"), r#"{"format": 99}"#),
-        (&reg_path("step09/cli"), "not json"),
-    ]));
+    write(
+        &g,
+        &files(&[
+            (
+                &format!("{SHEET_DIR}loop.txtar"),
+                "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
+            ),
+            (
+                &format!("{SHEET_DIR}new.txtar"),
+                "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
+            ),
+            (&reg_path("step09"), r#"{"format": 99}"#),
+            (&reg_path("step09/cli"), "not json"),
+        ]),
+    );
     g.remove(&[&format!("{SHEET_DIR}div.txtar"), "step09/format"]);
     let got = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
     assert!(
@@ -291,12 +294,12 @@ fn test_linked_test_file() {
     let test = files.remove("tests/x.rs").expect("the package's test file");
     files.insert("shared/x.rs".to_owned(), test);
     g.remove(&["tools/tests/x.rs"]);
-    g.write(&under("tools", &files));
     let link = format!("{}/tools/tests/x.rs", g.dir);
     if let Err(err) = std::os::unix::fs::symlink("../shared/x.rs", &link) {
         eprintln!("skipped: no symbolic links here: {err}");
         return;
     }
+    write(&g, &under("tools", &files));
     c.push(g.commit("a linked test file"));
     let want = "appeared\n  sheet/x calc/go: passed\n";
     let got = ok(&g, "tools", &["report", "--format", "text", &c[0], &c[1]]);
@@ -332,7 +335,7 @@ fn test_recorded_harness() {
     let c = revisions(&g, &[files.clone(), files]);
     let refused = |rev: &str| {
         format!(
-            "testdata/hypercase/go/..json at {rev} can't be read: it is not a registry: unknown field `harness`, expected one of"
+            "testdata/hypercase/go/~/registry.json at {rev} can't be read: it is not a registry: unknown field `harness`, expected one of"
         )
     };
     fails(
@@ -386,12 +389,24 @@ fn test_unread_base() {
         "{{\"format\": {}, \"corpusRoot\": \".\", \"a field of a later hypercase\": {{}}}}\n",
         FORMAT + 1
     );
-    let table = [("older", older, FORMAT - 1), ("newer", newer, FORMAT + 1)];
-    cases(table.into_iter().map(|(name, base, format)| {
+    let table = [
+        ("older", older.clone(), FORMAT - 1, reg_path(".")),
+        ("newer", newer, FORMAT + 1, reg_path(".")),
+        // A base of the layout before harness directories, whose registry
+        // is a file in its language's directory.
+        (
+            "older layout",
+            older,
+            FORMAT - 1,
+            "testdata/hypercase/go/..json".to_owned(),
+        ),
+    ];
+    cases(table.into_iter().map(|(name, base, format, path)| {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             let mut files = module(&broken);
-            files.insert(reg_path("."), base);
+            files.remove(&reg_path("."));
+            files.insert(path.clone(), base);
             // A check with no findings file, of which the report says what
             // it says at a revision it compares with none.
             let mut head = module(&arch);
@@ -405,14 +420,14 @@ fn test_unread_base() {
             let c = revisions(&g, &[files, head]);
             let says = |cmd: &str, head: &str| {
                 format!(
-                    "testdata/hypercase/go/..json at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
+                    "{path} at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
                     c[0], c[0]
                 )
             };
-            let missing = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
+            let missing = "testdata/hypercase/go/~/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             let want = format!(
-                "{}\nproblems\n  at {}\n    testdata/checks/missing.txt: {missing}\n",
+                "{}\nproblems\n  at {}\n    testdata/hypercase/go/~/checks/missing.txt: {missing}\n",
                 says("report", &c[1]),
                 c[1]
             );
@@ -456,7 +471,7 @@ fn test_unread_base() {
                 m.changes
             );
             let want = Problem {
-                r#where: "testdata/hypercase/go/..json".to_owned(),
+                r#where: path.clone(),
                 msg: says("view", &c[1]),
                 ..Problem::default()
             };
@@ -970,10 +985,10 @@ fn test_corpus_entry_refused() {
 #[test]
 fn test_corpus_dir_link() {
     let g = Repo::new();
-    g.write(&module(&[(
-        "x",
-        "An input.\n-- out/calc/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]),
+    );
     let base = g.commit("the workspace");
     let sheet = format!("{}/testdata/sheet", g.dir);
     std::fs::rename(&sheet, format!("{}/shared", g.dir)).unwrap_or_else(|err| panic!("{err}"));
@@ -1015,7 +1030,7 @@ fn test_untested_registry() {
     let c = revisions(&g, &[module(&[]), files]);
     let refused = |rev: &str| {
         format!(
-            "testdata/hypercase/go/z.json at {rev} is a registry, and {}.\n",
+            "testdata/hypercase/go/z/registry.json at {rev} is a registry, and {}.\n",
             stale_why()
         )
     };
@@ -1107,40 +1122,42 @@ fn test_unread_base_refused() {
                 ),
             ],
             true,
-            format!("testdata/hypercase/go/z.json at {{a}} {older1}. The"),
+            format!("testdata/hypercase/go/z/registry.json at {{a}} {older1}. The"),
         ),
         (
             "older, of no corpus root",
             vec![(root_reg.as_str(), older_rootless.as_str())],
             false,
-            format!("testdata/hypercase/go/..json at {{a}} {older1}. The"),
+            format!("testdata/hypercase/go/~/registry.json at {{a}} {older1}. The"),
         ),
         (
             "no registry",
             vec![(root_reg.as_str(), "not json\n")],
             false,
-            format!("testdata/hypercase/go/..json at {{a}} can't be read: {NOT_JSON}. The"),
-        ),
-        (
-            "no registry after",
-            vec![
-                (root_reg.as_str(), older.as_str()),
-                (z_reg.as_str(), "not json\n"),
-            ],
-            true,
             format!(
-                "testdata/hypercase/go/..json at {{a}} {older1}; testdata/hypercase/go/z.json at {{a}} can't be read: it is not a registry"
+                "testdata/hypercase/go/~/registry.json at {{a}} can't be read: {NOT_JSON}. The"
             ),
         ),
         (
-            "no registry before",
+            "no registry after",
             vec![
                 (root_reg.as_str(), "not json\n"),
                 (z_reg.as_str(), z_older.as_str()),
             ],
             true,
             format!(
-                "testdata/hypercase/go/..json at {{a}} can't be read: {NOT_JSON}; testdata/hypercase/go/z.json at {{a}} {older1}. The"
+                "testdata/hypercase/go/z/registry.json at {{a}} {older1}; testdata/hypercase/go/~/registry.json at {{a}} can't be read: it is not a registry"
+            ),
+        ),
+        (
+            "no registry before",
+            vec![
+                (root_reg.as_str(), older.as_str()),
+                (z_reg.as_str(), "not json\n"),
+            ],
+            true,
+            format!(
+                "testdata/hypercase/go/z/registry.json at {{a}} can't be read: {NOT_JSON}; testdata/hypercase/go/~/registry.json at {{a}} {older1}. The"
             ),
         ),
         (
@@ -1148,7 +1165,7 @@ fn test_unread_base_refused() {
             vec![(sib_reg.as_str(), newer_rootless.as_str())],
             false,
             format!(
-                "testdata/hypercase/go/sib.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
+                "testdata/hypercase/go/sib/registry.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
                 FORMAT + 1
             ),
         ),
@@ -1157,7 +1174,7 @@ fn test_unread_base_refused() {
             vec![(z_reg.as_str(), z_today.as_str())],
             false,
             format!(
-                "testdata/hypercase/go/z.json at {{a}} is a registry, and {}. The",
+                "testdata/hypercase/go/z/registry.json at {{a}} is a registry, and {}. The",
                 stale_why()
             ),
         ),
@@ -1273,7 +1290,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: testdata/hypercase/go/sib.json at {} has registry format {later}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/sib/registry.json at {} has registry format {later}, and this hypercase reads format {FORMAT}.\n",
             c[1]
         )],
     );
@@ -1300,7 +1317,7 @@ fn test_formats() {
         let c = revisions(&g, &[module(&broken), with_registry(module(&arch), &data)]);
         // A newer format is read by the revision's own hypercase.
         let mut want = format!(
-            "hypercase report: testdata/hypercase/go/..json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/~/registry.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
             c[1]
         );
         if format > FORMAT {
@@ -1337,7 +1354,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase/go/..json at {} can't be read: it is not a registry",
+            "testdata/hypercase/go/~/registry.json at {} can't be read: it is not a registry",
             c[1]
         )],
     );
@@ -1357,7 +1374,7 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "testdata/hypercase/go/..json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
+            "testdata/hypercase/go/~/registry.json at {} can't be read: the suite calc runs over testdata/sheet/, and has paths from none,",
             c[1]
         )],
     );
@@ -1377,16 +1394,16 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: testdata/hypercase/go/sib.json at {} can't be read: it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top",
+            "hypercase report: testdata/hypercase/go/sib/registry.json at {} can't be read: it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top",
             c[1]
         )],
     );
 }
 
-/// Go: TestDeclinedSection. A perturbation's declined section says the
+/// Go: TestDeclinedSection. A perturbation's declined file says the
 /// perturbation makes no variant of the base, so the report places it in
 /// no input, shows no row for the variant, and finds no problem, unless no
-/// corpus type lists the perturbation.
+/// corpus type lists the perturbation, when no update writes the file.
 #[test]
 fn test_declined_section() {
     let mut reg = module_registry();
@@ -1430,7 +1447,7 @@ fn test_declined_section() {
         &["perturbation/looped/go"],
     );
     let want = format!(
-        "problems\n  at {}\n    testdata/sheet/x.txtar, perturbation/gone/go/: no corpus type of testdata/sheet/ in a go registry lists the perturbation gone, and the archive records that it declines the base.\n",
+        "problems\n  at {}\n    testdata/hypercase/go/~/sheet/x/perturbation/gone/declined: no update writes the file, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.\n",
         c[1]
     );
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
