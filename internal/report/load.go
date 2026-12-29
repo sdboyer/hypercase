@@ -902,14 +902,11 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 // doesn't hold, or lines past its last. A product's files are mapped as
 // revmap.Product names them, except where the report leaves the product
 // out, whose files it doesn't compare. Each problem names a file and a
-// section as the archive does, as each resolves in the case's language.
-// A name read as inputs files wrote names before registry format 22, with
-// a language in the name, may name a file of the case's product, or a
-// section the archive holds, too: its problem names it both ways, or the
-// old way alone where the name as read now names nothing, and says how to
-// name it, as a case a gap marks keeps such a file, which no update
-// rewrites. A product with a top-level directory named as a language
-// makes such a name of each of its files there. p is the archive's path.
+// section as the archive does, as each resolves in the case's language,
+// but one an inputs file names as it did before registry format 22, with
+// a language in the name, which resolves to no file or section: its
+// problem says how to name it, as a case a gap marks keeps such a file,
+// which no update rewrites. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	dir := p + ", " + ck.c.in.OutDir(ck.test)
 	switch {
@@ -949,42 +946,28 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	old := map[string]bool{}
 	for _, f := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 		w := c.inputs.written[f]
-		// A name read as inputs files wrote it before format 22, as the
-		// section's name, may name a file of the case's product too,
-		// whether or not the name as read now names another.
-		p, ok := strings.CutPrefix(w.Path, via)
-		before := ok && w.Path != f && files[w.Path]
-		switch {
-		case before && files[f]:
-			old[w.Path] = true
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which reads as two of the case's files: %s, as inputs files name files since registry format 22, and %s, as they did before, with a language in the name. The "+s.cmd+" reads it as the first. If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the file %s in the inputs file.", w.Path, f, w.Path, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
-		case before:
+		switch p, ok := strings.CutPrefix(w.Path, via); {
+		case files[f], s.leftOut[ck] && strings.HasPrefix(f, revmap.Product(archive.InputID{}, ck.test.Name(), "")):
+		case ok && w.Path != f && files[w.Path]:
 			old[w.Path] = true
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the case's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
-		case files[f], s.leftOut[ck] && strings.HasPrefix(f, revmap.Product(archive.InputID{}, ck.test.Name(), "")):
 		default:
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", f))
 		}
 		for i, r := range c.inputs.maps[f].Ranges {
 			why := badRange(r, sections)
-			// The range's section, read as inputs files wrote it before
-			// format 22, may name a section the archive holds too,
-			// whether or not the name as read now names another.
-			was := w.Ranges[i]
-			var before *archive.Member
-			if _, ok := sections[was.Section]; ok && was.Section != r.Section {
-				if m, err := archive.ParseMember(was.Section); err == nil {
-					before = &m
+			if why == "" {
+				continue
+			}
+			if was := w.Ranges[i]; was.Section != r.Section {
+				if _, ok := sections[was.Section]; ok {
+					if m, err := archive.ParseMember(was.Section); err == nil {
+						s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(m)))
+						continue
+					}
 				}
 			}
-			switch {
-			case before != nil && why == "":
-				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which reads as two sections: %s, as inputs files name sections since registry format 22, and %s, as they did before, with a language in the name. The "+s.cmd+" shows the lines of the first. If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the section %s in the inputs file.", f, was, r.Section, was.Section, revmap.Written(*before)))
-			case before != nil:
-				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(*before)))
-			case why != "":
-				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
-			}
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {

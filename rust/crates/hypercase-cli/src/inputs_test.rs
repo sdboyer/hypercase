@@ -683,10 +683,8 @@ fn test_inputs_output_under_via() {
 /// as a language, go/, has files whose names an inputs file writes as
 /// names of other files of the product were written before registry format
 /// 22: via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1
-/// then. The report reads such a name as it is written now, and gives a
-/// problem that names both readings, of a file of the case and of a range's
-/// section alike, though the name as read now names a file and a section
-/// the archive holds.
+/// then. The report reads such a name only as it is written now, as a file
+/// of the case and as a range's section alike, and finds no problem in it.
 #[test]
 fn test_inputs_named_two_ways() {
     let mut reg = product_registry();
@@ -698,53 +696,54 @@ fn test_inputs_named_two_ways() {
             inputs: hypercase::internal::registry::INPUTS_FUNC.to_owned(),
         });
     let out = [("stdout.txt", "4\n")];
-    let arc = format!(
-        "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n{}",
-        case_of(
-            "",
-            "import",
-            "passed",
-            &[],
-            &[
-                file_map("via/import/go/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
-                file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
-            ]
-        ),
-        case_of(
-            "",
-            "calc",
-            "passed",
-            &out,
-            &[file_map(
-                "stdout.txt",
-                vec![lines("via/import/go/sheet/A1", 0, 0)]
-            )]
+    let arc = |product: Range, calc: Range| {
+        format!(
+            "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n{}",
+            case_of(
+                "",
+                "import",
+                "passed",
+                &[],
+                &[
+                    file_map("via/import/go/sheet/A1", vec![product]),
+                    file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+                ]
+            ),
+            case_of(
+                "",
+                "calc",
+                "passed",
+                &out,
+                &[file_map("stdout.txt", vec![calc])]
+            )
         )
-    );
-    let revs: Vec<BTreeMap<String, String>> = (0..2)
-        .map(|i| {
-            let mut rev = BTreeMap::new();
-            rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
-            with_tests(&mut rev, ".");
-            rev.insert("tests/x.rs".to_owned(), format!("// Revision {i}.\n"));
-            rev.insert(reg_path("."), reg_in(".", &reg));
-            rev.insert("testdata/csv/x.txtar".to_owned(), arc.clone());
-            rev
-        })
-        .collect();
+    };
+    let revs: Vec<BTreeMap<String, String>> = [
+        arc(
+            lines("in/csv/data", 1, 1),
+            lines("via/import/go/sheet/A1", 0, 0),
+        ),
+        arc(
+            lines("in/csv/data", 0, 0),
+            lines("via/import/go/sheet/A1", 1, 1),
+        ),
+    ]
+    .into_iter()
+    .map(|a| {
+        let mut rev = BTreeMap::new();
+        rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+        with_tests(&mut rev, ".");
+        rev.insert(reg_path("."), reg_in(".", &reg));
+        rev.insert("testdata/csv/x.txtar".to_owned(), a);
+        rev
+    })
+    .collect();
     let g = Repo::new();
     let c = revisions(&g, &revs);
-    const FIX: &str = " If it means the second, as the inputs file of a case a gap marks may, which an update doesn't rewrite, name the ";
-    const X: &str = "    testdata/csv/x.txtar, ";
-    let problems = format!(
-        "{X}out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which reads as two of the case's files: via/import/go/go/sheet/A1, as inputs files name files since registry format 22, and via/import/go/sheet/A1, as they did before, with a language in the name. The report reads it as the first.{FIX}file via/import/sheet/A1 in the inputs file.\n\
-         {X}out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which reads as two sections: via/import/go/go/sheet/A1, as inputs files name sections since registry format 22, and via/import/go/sheet/A1, as they did before, with a language in the name. The report shows the lines of the first.{FIX}section via/import/sheet/A1 in the inputs file.\n"
-    );
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
-    let want = format!(
-        "problems\n  at {}\n{problems}  at {}\n{problems}",
-        c[1], c[0]
-    );
+    let want = "ranges changed\n  \
+                csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/go/sheet/A1\n      + via/import/go/go/sheet/A1:1-1\n  \
+                csv/x import/go: passed\n    via/import/go/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n";
     assert_eq!(text, want, "the text list");
 }
 

@@ -749,8 +749,7 @@ fn test_resolve_one_to_one() {
 /// A name an inputs file wrote with a language in it, as one did before
 /// registry format 22, resolves with its language given twice: a name no
 /// section has, but where a product has a top-level directory of the
-/// language's name, which the report's checks name. Go:
-/// TestResolveWithLanguage.
+/// language's name. Go: TestResolveWithLanguage.
 #[test]
 fn test_resolve_with_language() {
     let test = TestId::new("parse", "go");
