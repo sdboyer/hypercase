@@ -3,9 +3,8 @@
 
 //! Removes update-written sections from archives: what an update writes,
 //! and never what a person writes. The command `hypercase strip` is built
-//! on it, and a project's own command can call it as that command does. A
-//! person runs it; no update does, and no package's tests run it as
-//! [`main`](crate::main) runs them.
+//! on it. A person runs it; no update does, and no package's tests run it
+//! as [`main`](crate::main) runs them.
 //!
 //! It tells the sections apart by name alone, as
 //! [`hand_written`](crate::archive::hand_written) does: it reads no registry
@@ -17,7 +16,7 @@
 //! it knows in [`Selection::file_converters`].
 //!
 //! The module uses nothing of the test harness, and the runner uses
-//! nothing of it. Go: `github.com/sdboyer/hypercase/strip`.
+//! nothing of it. Go: `github.com/sdboyer/hypercase/internal/strip`.
 
 #[allow(clippy::module_inception)]
 mod strip;

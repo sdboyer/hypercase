@@ -7,7 +7,7 @@ use std::io::Write;
 use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, valid_name};
 use hypercase::internal::registry;
 use hypercase::internal::{osfs, root, shell, walk};
-use hypercase::strip::{self, Selection};
+use hypercase::internal::strip::{self, Selection};
 use jenny::Error;
 use jenny::fs::{FileMode, is_abs, join};
 

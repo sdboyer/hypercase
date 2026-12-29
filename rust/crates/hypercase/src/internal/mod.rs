@@ -25,6 +25,7 @@ pub mod report;
 pub mod revmap;
 pub mod root;
 pub mod shell;
+pub mod strip;
 pub mod subtree;
 pub mod tempwrite;
 #[cfg(test)]
