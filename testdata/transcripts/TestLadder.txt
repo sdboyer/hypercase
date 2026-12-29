@@ -76,43 +76,43 @@ evaluate 1
 format 1
 -- in/parse/archive --
 yes
--- out/calc/go/inputs --
+$ cat testdata/hypercase/go/~/script/fine/out/calc/inputs
 values.txt
   in/calc/out/values.txt
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/fine/out/calc/outcome
 passed
--- out/calc/go/values.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/calc/values.txt
 calc 1
--- out/evaluate/go/archive.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/evaluate/archive.txt
 fine
--- out/evaluate/go/inputs --
+$ cat testdata/hypercase/go/~/script/fine/out/evaluate/inputs
 archive.txt
   in/evaluate/archive
 values.txt
   in/evaluate/out/values.txt
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/fine/out/evaluate/outcome
 passed
--- out/evaluate/go/values.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/evaluate/values.txt
 evaluate 1
--- out/format/go/inputs --
+$ cat testdata/hypercase/go/~/script/fine/out/format/inputs
 trail.txt
 values.txt
   in/format/out/values.txt
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/fine/out/format/outcome
 passed
--- out/format/go/trail.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/format/trail.txt
 parse
--- out/format/go/values.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/format/values.txt
 format 1
--- out/parse/go/inputs --
+$ cat testdata/hypercase/go/~/script/fine/out/parse/inputs
 stderr.txt
   all inputs
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/fine/out/parse/outcome
 passed
--- out/parse/go/stderr.txt --
+$ cat testdata/hypercase/go/~/script/fine/out/parse/stderr.txt
 archive: fine
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/fine/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/fine/out/resolve/outcome
 passed
 $ cat testdata/script/stray.txtar
 parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
@@ -124,25 +124,25 @@ D1: not a number or a formula: "total"
 evaluate's probe says no, if it is called.
 -- flaws --
 malformed
--- out/calc/go/error.txt --
+$ cat testdata/hypercase/go/~/script/stray/out/calc/error.txt
 D1: not a number or a formula: "total"
--- out/calc/go/inputs --
+$ cat testdata/hypercase/go/~/script/stray/out/calc/inputs
 error.txt
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/stray/out/calc/outcome
 passed
 reads malformed
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/stray/out/evaluate/outcome
 stopped parse
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/stray/out/format/outcome
 stopped parse
--- out/parse/go/error.txt --
+$ cat testdata/hypercase/go/~/script/stray/out/parse/error.txt
 D1: not a number or a formula: "total"
--- out/parse/go/inputs --
+$ cat testdata/hypercase/go/~/script/stray/out/parse/inputs
 error.txt
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/stray/out/parse/outcome
 passed
 reads malformed
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/stray/out/resolve/outcome
 stopped parse
 $ cat testdata/script/loop.txtar
 resolve errs on the script, which states circular. format reads the parsed script, and runs.
@@ -152,29 +152,29 @@ A1 -> A1: cycle
 format 2
 -- flaws --
 circular
--- out/calc/go/inputs --
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/loop/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/loop/out/calc/outcome
 passed
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/loop/out/evaluate/outcome
 stopped resolve
--- out/format/go/inputs --
+$ cat testdata/hypercase/go/~/script/loop/out/format/inputs
 trail.txt
 values.txt
   in/format/out/values.txt
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/loop/out/format/outcome
 passed
--- out/format/go/trail.txt --
+$ cat testdata/hypercase/go/~/script/loop/out/format/trail.txt
 parse
--- out/format/go/values.txt --
+$ cat testdata/hypercase/go/~/script/loop/out/format/values.txt
 format 2
--- out/parse/go/inputs --
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/loop/out/parse/inputs
+$ cat testdata/hypercase/go/~/script/loop/out/parse/outcome
 passed
--- out/resolve/go/error.txt --
+$ cat testdata/hypercase/go/~/script/loop/out/resolve/error.txt
 A1 -> A1: cycle
--- out/resolve/go/inputs --
+$ cat testdata/hypercase/go/~/script/loop/out/resolve/inputs
 error.txt
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/loop/out/resolve/outcome
 passed
 reads circular
 $ cat testdata/script/both.txtar
@@ -188,60 +188,60 @@ D1: not a number
 -- flaws --
 malformed
 circular
--- out/calc/go/error.txt --
+$ cat testdata/hypercase/go/~/script/both/out/calc/error.txt
 D1: not a number
--- out/calc/go/inputs --
+$ cat testdata/hypercase/go/~/script/both/out/calc/inputs
 error.txt
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/both/out/calc/outcome
 passed
 reads malformed
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/both/out/evaluate/outcome
 stopped parse
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/both/out/format/outcome
 stopped parse
--- out/parse/go/error.txt --
+$ cat testdata/hypercase/go/~/script/both/out/parse/error.txt
 D1: not a number
--- out/parse/go/inputs --
+$ cat testdata/hypercase/go/~/script/both/out/parse/inputs
 error.txt
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/both/out/parse/outcome
 passed
 reads malformed
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/both/out/resolve/outcome
 stopped parse
 $ cat testdata/script/noisy.txtar
 parse warns on stderr, and goes on.
 -- in/parse/stderr --
 parse: a warning
--- out/calc/go/inputs --
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/~/script/noisy/out/calc/inputs
+$ cat testdata/hypercase/go/~/script/noisy/out/calc/outcome
 passed
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/~/script/noisy/out/evaluate/inputs
+$ cat testdata/hypercase/go/~/script/noisy/out/evaluate/outcome
 passed
--- out/format/go/inputs --
+$ cat testdata/hypercase/go/~/script/noisy/out/format/inputs
 trail.txt
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/~/script/noisy/out/format/outcome
 passed
--- out/format/go/trail.txt --
+$ cat testdata/hypercase/go/~/script/noisy/out/format/trail.txt
 parse
--- out/parse/go/inputs --
+$ cat testdata/hypercase/go/~/script/noisy/out/parse/inputs
 stderr.txt
   all inputs
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/~/script/noisy/out/parse/outcome
 passed
--- out/parse/go/stderr.txt --
+$ cat testdata/hypercase/go/~/script/noisy/out/parse/stderr.txt
 parse: a warning
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/~/script/noisy/out/resolve/inputs
+$ cat testdata/hypercase/go/~/script/noisy/out/resolve/outcome
 passed
 $ go test  # ladder
-    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
-    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
-    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
-    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.
-    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
-    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
-    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
+    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both

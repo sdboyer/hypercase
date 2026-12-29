@@ -83,7 +83,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
             --- PASS: TestCorpus/script/some/walk
 FAIL
 [exit 1]
-$ edit testdata/script/marked.txtar  # commit an outcome for the marked case
+$ edit testdata/hypercase/go/~/script/marked/out/pick/outcome  # commit an outcome for the marked case
 $ go test  # picked
     script/marked: converting stopped at pick, on format's path, where the converter has no product for the input: it returned no product and no error.
     script/marked: pick returns no product, and a gap marks its case.

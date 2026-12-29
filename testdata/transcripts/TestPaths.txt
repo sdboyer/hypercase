@@ -52,8 +52,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # split-second
             --- PASS: TestCorpus/script/stray/direct
             --- SKIP: TestCorpus/script/stray/evaluate
 PASS
-$ edit testdata/script/both.txtar  # delete the inputs of evaluate's case, before which converting stops under ladder
-$ edit testdata/script/loop.txtar  # delete the inputs of evaluate's case, before which converting stops under ladder
+$ rm testdata/hypercase/go/~/script/both/out/evaluate/inputs  # delete the inputs of evaluate's case, before which converting stops under ladder
+$ rm testdata/hypercase/go/~/script/loop/out/evaluate/inputs  # delete the inputs of evaluate's case, before which converting stops under ladder
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
