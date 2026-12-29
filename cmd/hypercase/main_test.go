@@ -58,8 +58,9 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 // give a case's files in its archive, and gives all of them: an archive
 // with any such file loses what its directory in each harness directory
 // had. An archive that doesn't end with a newline stays as it is, as one
-// under a corpus root whose registries can't be read does: no command
-// reads an archive there.
+// whose name Go ignores, starting with . or _, does, and one under a
+// corpus root whose registries can't be read: no command reads an archive
+// there.
 func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 	t.Helper()
 	g.Write(files)
@@ -69,7 +70,7 @@ func write(t testing.TB, g *gittest.Repo, files map[string]string) {
 		parts := strings.Split(p, "/")
 		i := len(parts) - 3
 		name, isArchive := strings.CutSuffix(parts[len(parts)-1], ".txtar")
-		if i < 0 || parts[i] != "testdata" || !isArchive || !archive.ValidCorpusDir(parts[i+1]) || !strings.HasSuffix(files[p], "\n") {
+		if i < 0 || parts[i] != "testdata" || !isArchive || strings.ContainsAny(name[:1], "._") || !archive.ValidCorpusDir(parts[i+1]) || !strings.HasSuffix(files[p], "\n") {
 			continue
 		}
 		c, corpus := path.Join(append([]string{"."}, parts[:i]...)...), parts[i+1]

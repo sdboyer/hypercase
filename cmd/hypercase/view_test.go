@@ -996,10 +996,11 @@ func TestViewLockFile(t *testing.T) {
 
 // TestViewUsedConverter: a converter no registry owns, which two packages
 // use, each over its own corpus, runs over both, with both packages' paths,
-// so a case stopped at a converter on one package's path is stopped as its
-// test predicts. Its users, in their packages' order, list the rest of its
-// declaration alike. No registry claims the test, as the loader's problem
-// says, since a converter is claimed by the package that owns it.
+// and its users, in their packages' order, list the rest of its
+// declaration alike. A package runs, writes and judges only the tests it
+// owns, so no update writes such a converter's cases: it has none, and the
+// view predicts each end state it could reach with no case of it, stopped
+// at the converter before it on one package's path among them.
 func TestViewUsedConverter(t *testing.T) {
 	t.Parallel()
 	sheet2 := registry.TypeName{Spelling: "m.Sheet2", Path: "example.com/m.Sheet2"}
@@ -1026,11 +1027,11 @@ func TestViewUsedConverter(t *testing.T) {
 		},
 		used("sheet2", "convert"),
 	}
-	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n"})
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files[regPath(".")] = regIn(".", reg)
 	files["b/x_test.go"] = "package b\n"
 	files[regPath("b")] = regIn(".", other)
-	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n")
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n")
 	g := gittest.New(t)
 	write(t, g, files)
 	m := model(t, g, "")
@@ -1052,14 +1053,21 @@ func TestViewUsedConverter(t *testing.T) {
 	if got := plainText(c.Description); got != "Resolves a sheet." {
 		t.Errorf("resolve's description is %q, want its users'", got)
 	}
-	var problems []string
-	for _, p := range m.Problems {
-		problems = append(problems, p.Where+": "+p.Msg)
+	if len(m.Problems) != 0 {
+		t.Errorf("the problems are %+v, want none", m.Problems)
 	}
-	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 case of the test resolve/go, and no go registry claims a test named resolve over it.")
+	for _, corpus := range m.Corpora {
+		for _, row := range corpus.Rows {
+			for _, kase := range row.Cases {
+				if kase.Test == goTest("resolve") && kase.Present {
+					t.Errorf("%s has a case of resolve, which no update writes: %+v", row.Input, kase)
+				}
+			}
+		}
+	}
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Converter == goTest("convert") })
-	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 1 {
-		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one case", c.EndStates)
+	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 0 {
+		t.Errorf("resolve's end states are %+v, want stopped convert possible, with no case", c.EndStates)
 	}
 }
 
