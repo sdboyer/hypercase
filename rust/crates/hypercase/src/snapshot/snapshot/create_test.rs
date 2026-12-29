@@ -786,7 +786,10 @@ fn test_create_nested_corpus_root() {
     );
     write_test_file(&join(corp.workspace(), "pkg"));
     write_file(
-        &join(corp.workspace(), "testdata/hypercase/rust/pkg/registry.json"),
+        &join(
+            corp.workspace(),
+            "testdata/hypercase/rust/pkg/registry.json",
+        ),
         format!(
             r#"{{"format": {}, "corpusRoot": "sub", "testFiles": ["tests/[^.]*.rs"]}}"#,
             registry::FORMAT
@@ -1102,8 +1105,8 @@ fn with_lock() -> Vec<String> {
 
 /// A create whose write fails once the temp file is written leaves neither
 /// the input nor the temp file, and keeps testdata/sheet/, whether it made
-/// the directory or found it. The corpus root's lock file stays, as an
-/// update leaves it. The next create completes. Go:
+/// the directory or found it. The corpus root's lock file stays, as
+/// rewrite_inputs leaves it. The next create completes. Go:
 /// TestCreateFailsPartWay.
 #[test]
 fn test_create_fails_part_way() {

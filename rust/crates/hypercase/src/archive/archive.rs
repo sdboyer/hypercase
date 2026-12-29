@@ -481,18 +481,6 @@ impl Archive {
     }
 }
 
-/// Whether the archive's bytes are what an update writes: its
-/// update-written sections in their place, in txtar's canonical form.
-pub fn placed(data: &[u8]) -> bool {
-    parse(data).place().format() == data
-}
-
-/// Whether two archives have the same comment and the same hand-written
-/// sections, in the same order, byte for byte.
-pub fn hand_written_equal(a: &Archive, b: &Archive) -> bool {
-    a.comment == b.comment && a.hand_written_sections() == b.hand_written_sections()
-}
-
 /// The archive of one section, named `name` and holding `data`, as txtar
 /// writes it.
 fn one_section(name: &str, data: &[u8]) -> Vec<u8> {

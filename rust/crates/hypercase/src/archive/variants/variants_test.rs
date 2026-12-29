@@ -8,9 +8,7 @@ use jenny::quote::quote;
 
 use super::{InputId, check_declined, split_input};
 use crate::archive::TestId;
-use crate::archive::{
-    Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
-};
+use crate::archive::{Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in};
 use crate::internal::testutil::test_fs;
 use crate::toolchain::LANG;
 
@@ -1021,4 +1019,11 @@ fn test_declined_utf8() {
     {
         panic!("a declined section that is UTF-8 has problems: {ps:?}");
     }
+}
+
+/// Whether the archive's bytes are its sections in their places, as
+/// [`place`](Archive::place) places them, in txtar's canonical form. Go:
+/// placed, of archive_test.go.
+fn placed(data: &[u8]) -> bool {
+    parse(data).place().format() == data
 }

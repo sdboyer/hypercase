@@ -2357,11 +2357,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel} has update-written sections out of their place. Run {} to put them in place.",
-                "an archive's update-written sections out of place, in the root-package check",
-            ),
-            (
-                "error",
                 "{rel}: {section} states {name}, and no registry under {} lists a flaw of that name. Declare the flaw, or correct the line.",
                 "a flaws line naming no registered flaw, in the root-package check",
             ),
@@ -2382,13 +2377,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
-                "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
-            ),
-            (
-                "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
-                "sections no registry claims, in the root-package check",
+                "reading the files of {rel} in the harness directories: {err}",
+                "the files of an archive's cases in the harness directories of the corpus root's registries, which can't be read, in the root-package check",
             ),
         ],
     ),
@@ -2649,26 +2639,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         )],
     ),
     (
-        "Runner::orphan_findings",
-        &[
-            (
-                "error",
-                "reading {}: {}",
-                "the findings directory, which can't be read",
-            ),
-            (
-                "error",
-                "{} is a temp file left by a write that was cut short. Delete it.",
-                "a findings temp file a write left",
-            ),
-            (
-                "error",
-                "{} is the findings of no corpus check or hypothesis the package registers. If a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
-                "a findings file of no registered corpus check or hypothesis",
-            ),
-        ],
-    ),
-    (
         "Runner::list_corpora",
         &[
             (
@@ -2701,13 +2671,21 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     (
         "Runner::plan_corpus",
         &[
-            ("error", "reading {}: {}", "an archive that can't be read"),
             (
                 "log",
-                "{} has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.",
+                "{} has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.",
                 "an archive whose problems of form keep its cases from running, which the root-package check reports",
             ),
+            (
+                "error",
+                "reading the files of {}: {}",
+                "the files of an archive's cases in the harness directories the package reads, which can't be read",
+            ),
         ],
+    ),
+    (
+        "Runner::read_archives",
+        &[("error", "reading {}: {}", "an archive that can't be read")],
     ),
     (
         "Runner::plan_paths",
@@ -3024,6 +3002,51 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
+        "Runner::stale_files",
+        &[
+            (
+                "error",
+                "reading {}: {}",
+                "the package's harness directory, which can't be read, before any case runs",
+            ),
+            (
+                "error",
+                "reading {}: {}",
+                "the checks/ directory of the package's harness directory, which can't be read, before any case runs",
+            ),
+            (
+                "error",
+                "reading {}: {}",
+                "a corpus's directory in the package's harness directory, which can't be read, before any case runs",
+            ),
+            (
+                "error",
+                "{} is a temp file left by a write that was cut short. Delete it.",
+                "a temp file a write left in the package's harness directory, before any case runs",
+            ),
+            (
+                "error",
+                "{} is a file a harness directory has no place for: {NO_PLACE}. Delete it, or run hypercase strip, which removes it.",
+                "an entry of the package's harness directory that the layout has no place for, before any case runs",
+            ),
+            (
+                "error",
+                "{} is left by an update, and no update of the package writes it any longer: {}. Run {} to delete it.",
+                "a stale entry of the package's harness directory, in a normal run, before any case runs",
+            ),
+            (
+                "error",
+                "deleting {}: {}",
+                "a stale entry of the package's harness directory, which the update can't delete",
+            ),
+            (
+                "error",
+                "deleting the directories it emptied in {}: {}",
+                "the directories of the package's harness directory that the update emptied, which it can't delete",
+            ),
+        ],
+    ),
+    (
         "Runner::used_paths",
         &[
             (
@@ -3043,13 +3066,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{rel} changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run {} again.",
-                "an archive that changed while the update ran, which it doesn't write",
+                "reading {rel} again: {err}",
+                "an archive the update can't read again before it writes the files of its cases",
             ),
             (
                 "error",
-                "writing {rel}: {}",
-                "an archive the update can't write",
+                "{rel} changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it. Run {} again.",
+                "an archive that changed while the update ran, for which it writes nothing",
+            ),
+            (
+                "error",
+                "writing the files of {rel}: {err}",
+                "the files of an archive's cases, which the update can't write in the package's harness directory",
             ),
         ],
     ),

@@ -22,9 +22,10 @@ use crate::regfile::flaw_names;
 use crate::register::{Registrations, check_listed, refuse};
 use crate::run::{
     AnInput, ArchiveWrites, PlannedArchive, Runner, Stop, and_list, call, check_registered,
-    emit_cases, new_input, problem_list,
+    emit_cases, new_input,
 };
 use crate::stages::CorpusPlan;
+use crate::subtree::{shown, shown_problems};
 use crate::suite::{RegisteredType, Ty, own_gaps, test_id};
 use crate::toolchain::LANG;
 
@@ -258,10 +259,10 @@ pub(crate) enum VariantRun {
         owner: bool,
         invalid: Vec<archive::Problem>,
     },
-    /// The archive's inputs for the variant are invalid, and no case runs
+    /// The committed inputs for the variant are invalid, and no case runs
     /// on them.
     Invalid(Vec<archive::Problem>),
-    /// A normal run's cases run on the inputs the archive holds.
+    /// A normal run's cases run on the committed inputs.
     Committed { owner: bool },
 }
 
@@ -483,7 +484,6 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
     }
     let made = made.expect("the jenny's FS");
     let mut files = BTreeMap::new();
-    let mut held = Vec::new();
     for f in made.as_files() {
         // A jenny's FS renders each file it adds, and as_files gives each
         // one as Bytes, so no perturbation reaches this, and no test does: it
@@ -499,19 +499,7 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
             v.fix = "An FS renders each file it adds, so this is a bug in hypercase or jenny: report it to hypercase.".to_owned();
             return;
         };
-        if let Err(err) = archive::holds(data) {
-            held.push(format!("  {}: {}", f.path(), err));
-        }
         files.insert(f.path().to_owned(), data.to_vec());
-    }
-    if !held.is_empty() {
-        v.problem = format!(
-            "{} made files an archive can't hold:\n{}",
-            tr.name,
-            held.join("\n")
-        );
-        v.fix = "Fix its jenny.".to_owned();
-        return;
     }
     let ns = archive::nested(&files);
     if !ns.is_empty() {
@@ -539,11 +527,11 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
         comment: Vec::new(),
         sections: sections.clone(),
     };
-    if let Err(ps) = own.check() {
+    if let Err(ps) = own.check_with_written() {
         v.problem = format!(
-            "{} made a variant an archive can't hold:\n{}",
+            "{} made a variant with problems of form:\n{}",
             tr.name,
-            problem_list(&ps)
+            shown_problems(&ps)
         );
         v.fix = "Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.".to_owned();
         return;
@@ -617,10 +605,10 @@ fn section_diffs(recorded: &[&Section], made: &[Section]) -> String {
     let mut lines = Vec::new();
     for s in made {
         match committed.get(s.name.as_str()) {
-            None => lines.push(format!("{} is new", s.name)),
+            None => lines.push(format!("{} is new", shown(&s.name))),
             Some(g) if *g != s.data.as_slice() => lines.push(format!(
                 "{} differs (-committed +made):\n{}",
-                s.name,
+                shown(&s.name),
                 trim_newline(&diff::lines(g, &s.data))
             )),
             Some(_) => {}
@@ -628,7 +616,7 @@ fn section_diffs(recorded: &[&Section], made: &[Section]) -> String {
         committed.remove(s.name.as_str());
     }
     for name in committed.keys() {
-        lines.push(format!("{name} is no longer made"));
+        lines.push(format!("{} is no longer made", shown(name)));
     }
     lines.join("\n")
 }
@@ -682,13 +670,13 @@ impl Runner {
             ns.add(
                 NoteKind::Inputs,
                 format!(
-                    "{} marks the variant: {}\nIts committed sections record today's behavior, and {} now gives different ones:\n{d}",
+                    "{} marks the variant: {}\nIts committed files record today's behavior, and {} now gives different ones:\n{d}",
                     c.gap_at(&v.gap),
                     quote_bytes(&v.gap.raw),
                     v.id.name()
                 ),
                 Closing::advice(
-                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.",
+                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.",
                 ),
             );
         }
@@ -719,11 +707,11 @@ impl Runner {
                 NoteKind::Inputs,
                 format!(
                     "{} is written, and {} doesn't decline the base: it makes its variant.",
-                    v.declined_section(),
+                    shown(&v.declined_section()),
                     v.id.name()
                 ),
                 Closing::claims(Claims {
-                    removes: v.declined_section(),
+                    removes: shown(&v.declined_section()),
                     ..Claims::default()
                 }),
             );
@@ -732,7 +720,7 @@ impl Runner {
             ns.add(
                 NoteKind::Inputs,
                 format!(
-                    "{}'s variant of the base isn't written: the archive holds none of its inputs.",
+                    "{}'s variant of the base isn't written: its owner's harness directory has none of its inputs.",
                     v.id.name()
                 ),
                 Closing::claims(Claims {
@@ -806,7 +794,7 @@ impl Runner {
         } else if owner {
             let ins = v.inputs(a);
             if !ins.is_empty() {
-                let names: Vec<String> = ins.iter().map(|s| s.name.clone()).collect();
+                let names: Vec<String> = ins.iter().map(|s| shown(&s.name)).collect();
                 ns.add(
                     NoteKind::Inputs,
                     format!(
@@ -827,12 +815,12 @@ impl Runner {
                     NoteKind::Inputs,
                     format!(
                         "{} has no golden, and {} declines the base: {}",
-                        v.declined_section(),
+                        shown(&v.declined_section()),
                         v.id.name(),
                         why
                     ),
                     Closing::claims(Claims {
-                        writes: v.declined_section(),
+                        writes: shown(&v.declined_section()),
                         ..Claims::default()
                     }),
                 ),
@@ -840,7 +828,7 @@ impl Runner {
                     NoteKind::Inputs,
                     format!(
                         "{} differs (-golden +got):\n{}",
-                        v.declined_section(),
+                        shown(&v.declined_section()),
                         trim_newline(&diff::lines(g, &v.declined_data()))
                     ),
                     Closing::advice(format!(
@@ -876,7 +864,7 @@ impl Runner {
                         v.id.name(), why
                     ),
                     Closing::new(
-                        "If the perturbation should make the variant, fix it. If not, delete the section by hand;",
+                        "If the perturbation should make the variant, fix it. If not, delete the file by hand;",
                         Claims {
                             leaves: out,
                             ..Claims::default()
@@ -1081,9 +1069,9 @@ pub(crate) fn emit_variant(
                         ns.add(
                             NoteKind::Inputs,
                             format!(
-                                "The archive's inputs for {}'s variant are invalid, and no case runs on them:\n{}",
+                                "The committed inputs for {}'s variant are invalid, and no case runs on them:\n{}",
                                 v.id.name(),
-                                problem_list(&invalid)
+                                shown_problems(&invalid)
                             ),
                             Closing::advice("A gap marks the variant: fix them by hand."),
                         );
@@ -1117,9 +1105,9 @@ pub(crate) fn emit_variant(
             ns.add(
                 NoteKind::Inputs,
                 format!(
-                    "The archive's inputs for {}'s variant are invalid, and no case runs on them:\n{}",
+                    "The committed inputs for {}'s variant are invalid, and no case runs on them:\n{}",
                     v.id.name(),
-                    problem_list(&invalid)
+                    shown_problems(&invalid)
                 ),
                 Closing::claims(r.rewrites_inputs(tr)),
             );
@@ -1192,7 +1180,7 @@ pub(crate) fn emit_variant(
                 ns.add(
                     NoteKind::Inputs,
                     format!(
-                        "A case of the variant failed, and the archive's inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
+                        "A case of the variant failed, and the committed inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
                         v.id.name(), v.id.name()
                     ),
                     Closing::claims(r.rewrites_inputs(tr)),

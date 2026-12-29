@@ -324,19 +324,24 @@ fn test_extract_variant() {
 }
 
 /// extract to an existing dir fails, naming it, and leaves it as it was.
-/// extract of a variant the archive lacks fails, naming it, and creates no
-/// dir; so does extract of looped, which only a perturbation's variant is,
-/// and the message says a perturbation's variant isn't extracted, and of a
-/// perturbation's variant whose decline the archive records, and the message
-/// says the perturbation declines the base, unless another language's
-/// hypercase made a variant, which the message names. So does extract to a
-/// dir whose parent is missing, of an archive load refuses, of an empty
-/// path, named as such, and of an archive in testdata/checks/ or in a
-/// directory whose name breaks the naming rule. Go: TestExtractRefuses.
+/// extract of a variant the archive lacks fails, naming it and the
+/// archive's hand-written variants, and creates no dir; so does extract of
+/// looped, a perturbation's variant, whose inputs are in the top package's
+/// harness directory, which extract doesn't read. So does extract to a dir
+/// whose parent is missing, of an archive load refuses, of an empty path,
+/// named as such, and of an archive in testdata/checks/ or in a directory
+/// whose name breaks the naming rule. Go: TestExtractRefuses.
 #[test]
 fn test_extract_refuses() {
     let t = Temps::default();
-    let (_, path) = corpus(&t);
+    let (c, path) = corpus(&t);
+    write_file(
+        &join(
+            c.workspace(),
+            "testdata/hypercase/rust/~/sheet/twice/perturbation/looped/in/sheet/A1",
+        ),
+        b"=A1\n",
+    );
     let dir = join(&t.dir(), "x");
     write_file(&join(&dir, "mine"), b"a person's file\n");
     fails(
@@ -361,7 +366,7 @@ fn test_extract_refuses() {
         (
             "looped",
             format!(
-                "{path} has no variant/looped/, only perturbation/looped/go/, and a perturbation's variant isn't extracted"
+                "{path} has no variant/looped/.\nName one of its hand-written variants: cycle, missing."
             ),
         ),
     ] {
@@ -369,43 +374,6 @@ fn test_extract_refuses() {
         fails(extract(&path, variant, &dir), &[&want]);
         absent(&dir);
     }
-    let declined = join(&t.dir(), "testdata/sheet/last-row.txtar");
-    write_file(
-        &declined,
-        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n",
-    );
-    let dir = join(&t.dir(), "x");
-    fails(
-        extract(&declined, "renamed", &dir),
-        &[&format!(
-            "{declined} has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant."
-        )],
-    );
-    absent(&dir);
-    // Where one language's hypercase declines the base and another's made
-    // a variant, the archive holds that variant, and the message names it.
-    write_file(
-        &declined,
-        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/in/sheet/A1 --\n1\n-- perturbation/renamed/rust/delete --\nsheet/A1048576\n",
-    );
-    fails(
-        extract(&declined, "renamed", &dir),
-        &[&format!(
-            "{declined} has no variant/renamed/, only perturbation/renamed/rust/, and a perturbation's variant isn't extracted"
-        )],
-    );
-    absent(&dir);
-    write_file(
-        &declined,
-        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/declined --\nA1048576 is on the last row, so it can't move down\n",
-    );
-    fails(
-        extract(&declined, "renamed", &dir),
-        &[&format!(
-            "{declined} has no variant/renamed/, and perturbation/renamed/go/declined and perturbation/renamed/rust/declined record that the perturbation declines the base, so the archive holds no variant of it."
-        )],
-    );
-    absent(&dir);
     let dir = join(&t.dir(), "no/x");
     fails(extract(&path, "", &dir), &[&format!("creating {dir}")]);
     absent(&dir);

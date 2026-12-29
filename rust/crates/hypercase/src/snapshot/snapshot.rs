@@ -8,9 +8,9 @@ use jenny::fs::{FileMode, Fs, valid_path};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, Archive, CheckedArchive, DECLINED, IN, InputId, InputKind, Member, NAME_RULE,
-    PARAMS_TREE, Problem, Section, TreeError, VariantInput, View, holds, holds_name, parse_member,
-    placed, reserved_for, split_input, valid_corpus_dir, valid_name,
+    self, Archive, CheckedArchive, IN, InputId, Member, NAME_RULE, PARAMS_TREE, Problem, Section,
+    TreeError, VariantInput, View, holds, holds_name, parse_member, reserved_for, split_input,
+    valid_corpus_dir, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
 use crate::internal::{hooks, osfs, registry, root as introot, walk};
@@ -160,7 +160,7 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// The archive is written with
 /// [`create_file`](crate::archive::create_file), under the corpus root's
 /// lock, `testdata/.hypercase.lock` under the corpus root, which
-/// [`rewrite_inputs`] and every update take too. Under the lock, an archive
+/// [`rewrite_inputs`] takes too. Under the lock, an archive
 /// that exists is refused, and otherwise the archive is written to a temp
 /// file beside it and renamed to its name. So create never replaces an
 /// archive that is there when it takes the lock, one another create made
@@ -272,8 +272,8 @@ pub fn create<T: CorpusType>(
     Ok(file)
 }
 
-/// The path of the lock of the corpus root `c`, which [`create`],
-/// [`rewrite_inputs`] and every update take.
+/// The path of the lock of the corpus root `c`, which [`create`] and
+/// [`rewrite_inputs`] take.
 fn lock_path(c: &Corpus) -> String {
     under(c, &c.corpus_root().lock())
 }
@@ -595,7 +595,8 @@ fn problem_list(ps: &[Problem]) -> String {
 /// `variant` names the hand-written variant `variant/<variant>/`, whose
 /// overlay and deletions extract lays over the base, as the runner does. A
 /// perturbation's variant isn't extracted: its inputs are what the perturbation
-/// makes, which an update writes.
+/// makes, which an update writes in a harness directory, and the archive
+/// hasn't.
 ///
 /// `dir` must not exist, and its parent must. Each of these fails before
 /// `dir` is created, naming the path or the variant: what load refuses, a
@@ -670,52 +671,21 @@ fn in_variant(section: &str, variant: &str) -> bool {
 }
 
 /// The archive's hand-written variant of the given name, or why it has
-/// none. Go: handWritten.
+/// none. An archive has no perturbation's variant, whose inputs are what the
+/// perturbation makes, in a harness directory. Go: handWritten.
 fn hand_written(
     path: &str,
     a: &CheckedArchive,
     variant: &str,
 ) -> Result<VariantInput, jenny::Error> {
     let mut names = Vec::new();
-    // The variants of a perturbation of that name, one a language, in the
-    // order of their languages: those made, and those whose declined
-    // section, beside no inputs, records that the perturbation declines the
-    // base.
-    let (mut made, mut declined) = (Vec::new(), Vec::new());
     for v in a.variants() {
         if v.id == InputId::variant(variant) {
             return Ok(v);
-        } else if v.id.kind() == Some(InputKind::Variant) {
-            names.push(v.id.name().to_owned());
-        } else if v.id.name() == variant {
-            let at = v.id.section(DECLINED).to_string();
-            if a.archive().section(&at).is_some() && !v.inputs {
-                declined.push(at);
-            } else {
-                made.push(v.id.prefix());
-            }
         }
+        names.push(v.id.name().to_owned());
     }
     let hand = InputId::variant(variant);
-    if !made.is_empty() {
-        return Err(jenny::Error::new(format!(
-            "{path} has no {}, only {}, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.",
-            hand.prefix(),
-            and_list(&made)
-        )));
-    }
-    if !declined.is_empty() {
-        let records = if declined.len() > 1 {
-            "record"
-        } else {
-            "records"
-        };
-        return Err(jenny::Error::new(format!(
-            "{path} has no {}, and {} {records} that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.",
-            hand.prefix(),
-            and_list(&declined)
-        )));
-    }
     if names.is_empty() {
         return Err(jenny::Error::new(format!(
             "{path} has no {}, and no hand-written variant at all.\nExtract the base, with no variant named.",
@@ -792,18 +762,17 @@ fn write_view(view: &View, dir: &str) -> Result<(), jenny::Error> {
 /// nothing. It reads no registry, so it works before a project's first
 /// update.
 ///
-/// It writes as an update does: it takes the corpus root's lock,
-/// `testdata/.hypercase.lock` under the corpus root, re-reads the archive,
-/// replaces the sections, writes the result to a temp file beside the
-/// archive, renames it over the archive, and releases the lock. Each
-/// refusal writes nothing: no corpus root; a section outside in/, named
-/// twice, or that an archive can't hold; an archive outside
-/// `testdata/<dir>/` under the corpus root, a path there with no archive to
-/// read, or an archive with a problem of form, before or after the
-/// rewrite; one that isn't in the form an update writes, since rewriting it
-/// would change other bytes; a variant it lacks, and a perturbation's variant,
-/// whose inputs are update-written; and a section it lacks. A write that
-/// fails leaves the archive as it was.
+/// It takes the corpus root's lock, `testdata/.hypercase.lock` under the
+/// corpus root, which [`create`] takes too, re-reads the archive, replaces
+/// the sections, writes the result to a temp file beside the archive,
+/// renames it over the archive, and releases the lock. Each refusal writes
+/// nothing: no corpus root; a section outside in/, named twice, or that an
+/// archive can't hold; an archive outside `testdata/<dir>/` under the
+/// corpus root, a path there with no archive to read, or an archive with a
+/// problem of form, before or after the rewrite; one that isn't in txtar's
+/// canonical form, since rewriting it would change other bytes; a variant
+/// it lacks, a perturbation's among them, whose inputs are update-written;
+/// and a section it lacks. A write that fails leaves the archive as it was.
 pub fn rewrite_inputs(
     c: &Corpus,
     project: &Project,
@@ -872,11 +841,9 @@ pub fn rewrite_inputs(
             Err(ps) => return refuse(form_error(path, &ps)),
         };
         // The form judged is that of the bytes current was parsed from.
-        if !placed(read) {
+        if current.format() != read {
             return refuse(jenny::Error::new(format!(
-                "{path} isn't in the form an update writes, so rewriting its inputs would change other bytes too.\nRun the update, {}=1 {}, then rewrite the inputs.",
-                project.update_var.as_str(),
-                TEST_COMMAND.rust
+                "{path} isn't in txtar's canonical form, so rewriting its inputs would change other bytes too.\nCorrect its form by hand, so that each section's name line reads -- <name> -- and the comment and each section end in a newline, then rewrite the inputs."
             )));
         }
         if !variant.is_empty()
@@ -943,15 +910,6 @@ fn same_file(a: &str, b: &str) -> bool {
         return false;
     };
     osfs::stat_id(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
-}
-
-/// Items, as a list in prose: "a", "a and b", "a, b and c". Go: andList.
-fn and_list(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [init @ .., last] => format!("{} and {last}", init.join(", ")),
-    }
 }
 
 #[cfg(test)]

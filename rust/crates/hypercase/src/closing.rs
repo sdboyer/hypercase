@@ -535,7 +535,7 @@ impl Staging<'_> {
                 }
                 if !f.skip().is_empty() {
                     return Closing::new(
-                        "If the suite should run on the input, fix the probe. If not, delete the section by hand;",
+                        "If the suite should run on the input, fix the probe. If not, delete the file by hand;",
                         Claims {
                             leaves: n.file.clone(),
                             ..Claims::default()
@@ -544,7 +544,7 @@ impl Staging<'_> {
                 }
                 return Closing::new(
                     format!(
-                        "If the case should run, fix the converter or {}. If not, delete the section by hand;",
+                        "If the case should run, fix the converter or {}. If not, delete the file by hand;",
                         self.c.inputs_at()
                     ),
                     Claims {

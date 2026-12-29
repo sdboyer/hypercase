@@ -41,6 +41,7 @@ mod register;
 mod rootcheck;
 mod run;
 mod stages;
+mod subtree;
 mod suite;
 mod t;
 

@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use jenny::fs::Fs;
 
-use super::{Section, holds, holds_name, parse, placed};
+use super::{Section, holds, holds_name, parse};
 use crate::archive::{
     Statement, is_temp, is_temp_of, parse_properties, paths, valid_name, write, write_file,
 };
@@ -541,4 +541,11 @@ fn test_is_temp_of() {
             "is_temp_of({name:?}, {file:?})"
         );
     }
+}
+
+/// Whether the archive's bytes are its sections in their places, as
+/// [`place`](super::Archive::place) places them, in txtar's canonical form.
+/// Go: placed.
+fn placed(data: &[u8]) -> bool {
+    parse(data).place().format() == data
 }

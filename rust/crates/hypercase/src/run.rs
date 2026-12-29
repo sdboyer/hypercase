@@ -27,7 +27,7 @@ use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::root::{self as introot, CorpusRoot, Pkg, RepoDir};
-use crate::internal::{cases, diff, osfs, registry, shell, walk};
+use crate::internal::{cases, diff, osfs, registry, subtree, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -258,6 +258,8 @@ pub(crate) struct Runner {
     pub(crate) corpus_root: String,
     /// The top of the package's repository, on disk, where its registry is.
     pub(crate) top: String,
+    /// The package's harness directory, a slash path from the top.
+    pub(crate) harness: String,
     /// The package's directory, from the top of its repository, which names
     /// its registry. Go: pkgAt.
     pub(crate) pkg_at: RepoDir,
@@ -280,6 +282,10 @@ pub(crate) struct Runner {
     pub(crate) types: Vec<Arc<RegisteredType>>,
     /// The converters, owned and used.
     pub(crate) converters: Vec<Arc<RegisteredConverter>>,
+    /// The packages that own the file converters and the perturbations the
+    /// package uses, as the corpus root's registries record them, whose
+    /// harness directories a run reads those files from.
+    pub(crate) owners: crate::subtree::Owners,
     /// The owned suites and converters, sorted by name.
     pub(crate) tests: Vec<Arc<Test>>,
     /// One per corpus type and per suite's Corpus, by directory.
@@ -347,8 +353,11 @@ impl RootMsg {
 /// messages, appliesToNoInput and runChecks'. The selection tells which
 /// cases the harness runs; a case it leaves out runs nothing, so it lowers
 /// testStats.ran just as Go's -run does, and appliesToNoInput gives no
-/// verdict on a suite whose cases it leaves out.
-fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Plan<Runner> {
+/// verdict on a suite whose cases it leaves out. Once the archives are
+/// read, and before any case runs, it finds the stale files of the
+/// package's harness directory, as [`Runner::stale_files`] does, unless the
+/// harness only lists its tests.
+fn plan(registration: Registration, t: &mut NodeRun<'_>, sel: &Selection) -> Plan<Runner> {
     let Some(mut r) = new_runner(t, registration.into_registrations()) else {
         return Plan::new(Runner::default());
     };
@@ -369,6 +378,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
     if let Err(err) = &declared {
         r.refuse_registries(t, err);
     }
+    r.set_owners(declared.as_ref().ok());
     if !r.update
         && let Ok(d) = &declared
     {
@@ -385,7 +395,10 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
             r.root_check(t, d);
         }
     }
-    let corpora = r.plan_corpora(&listed);
+    let (read, corpora) = r.plan_corpora(t, &listed);
+    if !sel.listing() {
+        r.stale_files(t, &read);
+    }
     let concurrent = r.concurrent_inputs;
     let mut plan = Plan::new(r);
     if concurrent {
@@ -773,25 +786,6 @@ impl Runner {
         }
     }
 
-    /// The hypercase strip command, run at the workspace root, that removes
-    /// the sections the flag given selects under the corpus root, or, with
-    /// no flag, every section an update writes there. It names the root
-    /// with --root, the workspace-root corpus too: without it, strip takes
-    /// the nearest directory at or above the workspace root that a registry
-    /// names as its corpus root, which needn't be this one. It quotes the
-    /// root's path for a shell where the path needs it. Go: stripCmd.
-    pub(crate) fn strip_cmd(&self, flag: &str) -> String {
-        let mut cmd = format!(
-            "hypercase strip --root {}",
-            shell::quote(self.root.as_str())
-        );
-        if !flag.is_empty() {
-            cmd += " ";
-            cmd += flag;
-        }
-        cmd
-    }
-
     /// A path relative to the workspace root, with slashes, so a message
     /// reads the same wherever the tests ran. Go: rel.
     pub(crate) fn rel(&self, p: &str) -> String {
@@ -863,6 +857,7 @@ impl Runner {
             }
         };
         self.top = top;
+        self.harness = registry::dir_of(LANG.rust, &self.pkg_at);
         let (ctop, crel) = match introot::repo_on_disk(&self.corpus_root) {
             Ok(found) => (Some(found.0), found.1),
             Err(err) if err.find::<introot::NoRepoError>().is_some() => (None, String::new()),
@@ -963,10 +958,6 @@ impl Runner {
             return format!("the {} corpus", ROOT_MODIFIER.rust);
         }
         format!("the corpus root {}", self.root)
-    }
-
-    pub(crate) fn lock_path(&self) -> String {
-        self.abs(&self.root.lock())
     }
 
     fn check_descriptions(&self, t: &mut NodeRun<'_>) {
@@ -1212,9 +1203,17 @@ impl Runner {
 pub(crate) struct PlannedArchive {
     /// The archive's name.
     pub(crate) name: String,
+    /// Its corpus's directory.
+    pub(crate) corpus: String,
     pub(crate) path: String,
     pub(crate) data: Vec<u8>,
+    /// The archive merged with the files of the package's harness
+    /// directory, and of those of the packages that own the file converters
+    /// and perturbations it uses, as [`Runner::read_input`] merges them.
     pub(crate) a: Arc<CheckedArchive>,
+    /// The files of the package's own harness directory, by their members'
+    /// names, as the update found them before it wrote.
+    pub(crate) own: BTreeMap<String, Vec<u8>>,
     /// Read once, for the base's cases and the variants'.
     pub(crate) base: Base,
     pub(crate) variants: Vec<PlannedVariant>,
@@ -1229,8 +1228,23 @@ impl PlannedArchive {
 }
 
 /// A corpus as the plan runs it: its plan, the messages its archives'
-/// reading gives the run's root, and its archives whose cases run.
+/// planning gives the run's root, and its archives whose cases run.
 type PlannedCorpus = (Arc<CorpusPlan>, Vec<RootMsg>, Vec<Arc<PlannedArchive>>);
+
+/// An archive [`Runner::list_corpora`] listed, as [`Runner::read_archives`]
+/// read it: `a`, with `form_ok` saying whether its check passed, or none
+/// where it couldn't be read. Go: readArchive.
+pub(crate) struct ReadArchive {
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) data: Vec<u8>,
+    pub(crate) a: Option<Archive>,
+    pub(crate) form_ok: bool,
+}
+
+/// The archives of each corpus the package reads, as
+/// [`Runner::read_archives`] read them, by the corpus's directory.
+pub(crate) type ReadCorpora = BTreeMap<String, Vec<ReadArchive>>;
 
 impl Runner {
     /// Whether the package reads the plan's corpus: whether its tests run
@@ -1321,15 +1335,29 @@ impl Runner {
     /// [`Runner::list_corpora`] lists them. It reads every archive first,
     /// as the run is planned, and makes each perturbation's variants, so
     /// the count of each suite's cases doesn't depend on the harness's
-    /// filter. Go: the part of runCorpora before its subtests.
-    fn plan_corpora(&self, listed: &BTreeMap<String, Vec<walk::Input>>) -> Vec<PlannedCorpus> {
+    /// filter. It returns the archives read too, by the corpus's directory.
+    /// Go: the part of runCorpora before its subtests.
+    fn plan_corpora(
+        &self,
+        t: &mut NodeRun<'_>,
+        listed: &BTreeMap<String, Vec<walk::Input>>,
+    ) -> (ReadCorpora, Vec<PlannedCorpus>) {
+        let mut read = ReadCorpora::new();
+        for p in &self.plans {
+            if self.reads(p) {
+                read.insert(
+                    p.root.dir.clone(),
+                    self.read_archives(t, &listed[&p.root.dir]),
+                );
+            }
+        }
         let mut out = Vec::new();
         for p in &self.plans {
             if !self.reads(p) {
                 continue;
             }
             let mut msgs = Vec::new();
-            let archives = self.plan_corpus(&mut msgs, p, &listed[&p.root.dir]);
+            let archives = self.plan_corpus(&mut msgs, p, &read[&p.root.dir]);
             for test in &p.tests {
                 if test.converter.is_none() {
                     for pc in &archives {
@@ -1343,49 +1371,89 @@ impl Runner {
                 archives.into_iter().map(Arc::new).collect(),
             ));
         }
-        out
+        (read, out)
     }
 
     /// Reads the archives [`Runner::list_corpora`] listed in a corpus,
-    /// `inputs`. One with problems of form is left out, with a line in the
-    /// log: the root-package check reports it. Go: planCorpus, whose
-    /// messages go to the run's root as it reads.
+    /// `inputs`. One that can't be read fails the run. Go: readArchives.
+    fn read_archives(&self, t: &mut NodeRun<'_>, inputs: &[walk::Input]) -> Vec<ReadArchive> {
+        let mut read = Vec::new();
+        for input in inputs {
+            let path = self.under_root(&input.path);
+            let mut ra = ReadArchive {
+                name: input.name.clone(),
+                path: path.clone(),
+                data: Vec::new(),
+                a: None,
+                form_ok: false,
+            };
+            match osfs::read_file(&path) {
+                Ok(data) => {
+                    let a = archive::parse(&data);
+                    ra.form_ok = a.check().is_ok();
+                    ra.data = data;
+                    ra.a = Some(a);
+                }
+                Err(err) => t.error(format_args!("reading {}: {}", self.rel(&path), err)),
+            }
+            read.push(ra);
+        }
+        read
+    }
+
+    /// Plans the archives of a corpus [`Runner::read_archives`] read, each
+    /// merged with the files of the harness directories the package reads,
+    /// as [`Runner::read_input`] merges them. One with problems of form is
+    /// left out, with a line in the log: the root-package check reports it.
+    /// Go: planCorpus, whose messages go to the run's root as it plans.
     fn plan_corpus(
         &self,
         msgs: &mut Vec<RootMsg>,
         p: &CorpusPlan,
-        inputs: &[walk::Input],
+        read: &[ReadArchive],
     ) -> Vec<PlannedArchive> {
         let mut archives = Vec::new();
-        for input in inputs {
-            let (path, name) = (self.under_root(&input.path), input.name.clone());
-            let data = match osfs::read_file(&path) {
-                Ok(data) => data,
-                Err(err) => {
-                    let (rel, err) = (self.rel(&path), err.to_string());
-                    msgs.push(RootMsg::new(move |t| {
-                        t.error(format_args!("reading {}: {}", rel, err))
-                    }));
-                    continue;
-                }
+        for ra in read {
+            let Some(a) = &ra.a else {
+                continue;
             };
-            let Ok(a) = archive::parse(&data).check() else {
-                let rel = self.rel(&path);
+            if !ra.form_ok {
+                let rel = self.rel(&ra.path);
                 msgs.push(RootMsg::new(move |t| {
                     t.log(format_args!(
-                        "{} has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.",
+                        "{} has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.",
                         rel
                     ))
                 }));
                 continue;
+            }
+            let (merged, own) = match self.read_input(p, &ra.name, a, ra.form_ok) {
+                Ok(found) => found,
+                Err(err) => {
+                    let (rel, err) = (self.rel(&ra.path), err.to_string());
+                    msgs.push(RootMsg::new(move |t| {
+                        t.error(format_args!("reading the files of {}: {}", rel, err))
+                    }));
+                    continue;
+                }
             };
+            // The archive's check passed, and each file merged is a member
+            // a harness directory's layout has a place for, of a test, file
+            // converter or perturbation the archive's sections don't name,
+            // with a declined file's reason UTF-8, so the merge has no
+            // problem of form either. Go reads the merge unchecked.
+            let a = merged
+                .check_with_written()
+                .expect("an archive whose check passed, merged with harness directories");
             let base = a.archive().base();
             let variants = self.plan_variants(p, &a, &base);
             archives.push(PlannedArchive {
-                name,
-                path,
-                data,
+                name: ra.name.clone(),
+                corpus: p.root.dir.clone(),
+                path: ra.path.clone(),
+                data: ra.data.clone(),
                 a: Arc::new(a),
+                own,
                 base,
                 variants,
             });
@@ -1698,7 +1766,7 @@ impl AnInput {
         }
         self.a
             .archive()
-            .section(&self.out(test, FAILURE_FILE))
+            .section(&self.out_name(test, FAILURE_FILE))
             .map(<[u8]>::to_vec)
     }
 
@@ -1750,25 +1818,41 @@ impl AnInput {
         put(&mut seen.panics, test, out.panicked && !out.in_probe);
     }
 
-    /// The prefix of a test's files in the input, which a message names
-    /// them under.
+    /// The directory of a test's files in the input, which a message names
+    /// them under: its path below the archive's directory in a harness
+    /// directory, as `out/<test>/` or `perturbation/<name>/out/<test>/`.
+    /// Go: outDir.
     pub(crate) fn out_dir(&self, test: &str) -> String {
-        self.id.out_dir(&test_id(test))
+        format!("{}{}/{}/", self.id.harness_prefix(), archive::OUT, test)
     }
 
-    /// One of a test's files in the input.
+    /// One of a test's files in the input, in a message, by its path below
+    /// the archive's directory in a harness directory. Go: out.
     pub(crate) fn out(&self, test: &str, p: &str) -> String {
+        self.out_dir(test) + p
+    }
+
+    /// The name of one of a test's files in the input, the merged input's
+    /// section of it. Go: outName.
+    pub(crate) fn out_name(&self, test: &str, p: &str) -> String {
         self.id.out(&test_id(test), p).to_string()
     }
 
-    /// One of a file converter's product's files in the input. Go: via.
+    /// The directory of a file converter's product in the input, in a
+    /// message, as [`AnInput::out_dir`] names a test's. Go: viaDir.
+    pub(crate) fn via_dir(&self, converter: &str) -> String {
+        format!("{}{}/{}/", self.id.harness_prefix(), VIA, converter)
+    }
+
+    /// One of a file converter's product's files in the input, in a
+    /// message, as [`AnInput::out`] names a test's. Go: via.
     pub(crate) fn via(&self, l: &RegisteredConverter, p: &str) -> String {
-        self.id.via(&test_id(&l.name), p).to_string()
+        self.via_dir(&l.name) + p
     }
 
     /// A test's committed files, by path under its directory.
     pub(crate) fn goldens(&self, test: &str) -> BTreeMap<String, Vec<u8>> {
-        cases::committed(self.a.archive(), &self.out_dir(test))
+        cases::committed(self.a.archive(), &self.id.out_dir(&test_id(test)))
     }
 
     /// The input's name and description, which head each of its cases'
@@ -2035,10 +2119,10 @@ fn collect_cases(
         }
         if res.ran && res.writable {
             for (p, data) in &res.files {
-                w.set.insert(c.out(&test.name, p), data.clone());
+                w.set.insert(c.out_name(&test.name, p), data.clone());
             }
             if !res.files.contains_key(FAILURE_FILE) && !res.upgrade {
-                w.verdicts.push(c.out(&test.name, FAILURE_FILE));
+                w.verdicts.push(c.out_name(&test.name, FAILURE_FILE));
             }
             if res.via {
                 let l = test.converter.as_ref().expect("a converter's test");
@@ -2130,70 +2214,79 @@ impl ArchiveWrites {
 }
 
 impl Runner {
-    /// Writes the package's own sections of one archive: a
-    /// read-modify-write under the corpus root's lock. The bytes of every
-    /// section the package doesn't own come back as they were, though a
-    /// section may move to its place. Go: write.
+    /// Writes the files of one archive's cases that `w` gives in the
+    /// package's harness directory, under `<corpus>/<archive>/`: each whose
+    /// bytes differ from those the plan read, and it removes each the plan
+    /// read that it no longer writes.
+    ///
+    /// The cases ran on the archive the plan read, and outputs written
+    /// beside other inputs would make an update that passed and a normal
+    /// run that fails, so write first reads the archive again, and writes
+    /// nothing where its bytes differ. It takes no lock, so an edit of the
+    /// archive between that read and the writes goes unseen: the files
+    /// written are of the archive before the edit, and the next normal run
+    /// reports each the edit changes. Go: write.
     fn write(&self, t: &mut NodeRun<'_>, pc: &PlannedArchive, w: &ArchiveWrites) {
-        let apply = |a: &Archive| -> Archive {
-            let mut next = Archive {
-                comment: a.comment.clone(),
-                sections: a
-                    .sections
-                    .iter()
-                    .filter(|s| !w.replaced(&s.name))
-                    .cloned()
-                    .collect(),
-            };
-            for (name, data) in &w.set {
-                set_section(&mut next, name, data.clone());
+        let mut next: BTreeMap<String, Vec<u8>> = pc
+            .own
+            .iter()
+            .filter(|(name, _)| !w.replaced(name))
+            .map(|(name, data)| (name.clone(), data.clone()))
+            .collect();
+        next.extend(
+            w.set
+                .iter()
+                .map(|(name, data)| (name.clone(), data.clone())),
+        );
+        let mut set = BTreeMap::new();
+        for (name, data) in &next {
+            if pc.own.get(name) != Some(data) {
+                set.insert(harness_path(name), data.clone());
             }
-            next.place()
-        };
-        if apply(pc.a.archive()).format() == pc.data {
+        }
+        let mut remove: Vec<String> = pc
+            .own
+            .keys()
+            .filter(|name| !next.contains_key(*name))
+            .map(|name| harness_path(name))
+            .collect();
+        if set.is_empty() && remove.is_empty() {
             return;
         }
         let rel = self.rel(&pc.path);
-        // Go: errChanged, which modify returns as f returned it.
-        let mut changed = false;
-        let err = archive::modify(&self.lock_path(), &pc.path, |current, _| {
-            // The cases ran on the hand-written sections first read.
-            // Outputs written beside other inputs would make an update that
-            // passed and a normal run that fails.
-            if !archive::hand_written_equal(pc.a.archive(), current) {
-                changed = true;
-                return Err(jenny::Error::new(
-                    "the archive's hand-written sections changed",
-                ));
+        let data = match osfs::read_file(&pc.path) {
+            Ok(data) => data,
+            Err(err) => {
+                t.error(format_args!("reading {rel} again: {err}"));
+                return;
             }
-            if let Err(ps) = current.check() {
-                return Err(jenny::Error::new(format!(
-                    "it gained problems of form while the update ran:\n{}",
-                    problem_list(&ps)
-                )));
-            }
-            Ok(Some(apply(current)))
-        });
-        match err {
-            Err(_) if changed => t.error(format_args!(
-                "{rel} changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.\nRun {} again.",
+        };
+        if data != pc.data {
+            t.error(format_args!(
+                "{rel} changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun {} again.",
                 self.update_cmd()
-            )),
-            Err(err) => t.error(format_args!("writing {rel}: {}", err)),
-            Ok(()) => {}
+            ));
+            return;
+        }
+        let dir = jenny::fs::join(&[
+            self.top.as_str(),
+            &self.harness,
+            &subtree::archive_dir(&pc.corpus, &pc.name),
+        ]);
+        remove.sort();
+        if let Err(err) = subtree::write(&dir, &set, &remove) {
+            t.error(format_args!("writing the files of {rel}: {err}"));
         }
     }
 }
 
-fn set_section(a: &mut Archive, name: &str, data: Vec<u8>) {
-    if let Some(s) = a.sections.iter_mut().find(|s| s.name == name) {
-        s.data = data;
-        return;
+/// Where a harness directory keeps the file of the update-written section
+/// of the given name, below its archive's directory there. Go: harnessPath.
+fn harness_path(name: &str) -> String {
+    match parse_member(name) {
+        Ok(m) => m.harness_path(),
+        Err(err) => panic!("hypercase: the update writes {name}, which the grammar refuses: {err}"),
     }
-    a.sections.push(Section {
-        name: name.to_owned(),
-        data,
-    });
 }
 
 /// What a case leaves for its input's update. Go: caseResult.
@@ -2583,7 +2676,7 @@ impl Runner {
                     cl.advice = format!(
                         "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under {} and {}.",
                         c.out_dir(&test.name),
-                        c.id.via_dir(&test_id(&l.name))
+                        c.via_dir(&l.name)
                     );
                 }
                 if !could_write {
@@ -2983,7 +3076,7 @@ impl Runner {
                         test.name
                     ),
                     Closing::new(
-                        "If the suite should run on the input, fix the probe. If not, delete the section by hand;",
+                        "If the suite should run on the input, fix the probe. If not, delete the file by hand;",
                         Claims {
                             leaves: out,
                             ..Claims::default()
@@ -3145,7 +3238,7 @@ impl Runner {
                     format!("{out} is recorded, and {why}."),
                     Closing::new(
                         format!(
-                            "If the case should run, fix the converter or {}. If not, delete the section by hand;",
+                            "If the case should run, fix the converter or {}. If not, delete the file by hand;",
                             c.inputs_at()
                         ),
                         Claims {
@@ -3246,7 +3339,7 @@ impl Runner {
         } else if !self.update
             && c.a
                 .archive()
-                .section(&c.out(&b.failed, ERROR_FILE))
+                .section(&c.out_name(&b.failed, ERROR_FILE))
                 .is_some()
         {
             // An update's archive may be another package's to write, in its
@@ -3714,7 +3807,7 @@ impl Runner {
         for p in archive::conflicts(&names) {
             ns.add(
                 NoteKind::Fault,
-                format!("{} can't be held in an archive: {}.", p.section, p.msg),
+                format!("{} can't be written: {}.", p.section, p.msg),
                 Closing::new("Fix the code.", nothing()),
             );
             writable = false;
@@ -3763,23 +3856,6 @@ impl Runner {
                     writable = false;
                     unjudged.insert(p.clone());
                 }
-            }
-        }
-        for (p, data) in &files {
-            if let Err(err) = archive::holds(data)
-                && !unjudged.contains(p)
-            {
-                ns.add(
-                    NoteKind::Fault,
-                    format!(
-                        "{} can't be held in an archive: {}.",
-                        c.out(&test.name, p),
-                        err
-                    ),
-                    Closing::new("Fix the code so the output can be held.", nothing()),
-                );
-                writable = false;
-                unjudged.insert(p.clone());
             }
         }
         (files, unjudged, writable)
@@ -3914,7 +3990,7 @@ impl Runner {
                 out.clone(),
                 format!("{out} {what}."),
                 Closing::new(
-                    "If the run should still write it, fix the code. If not, delete the section by hand;",
+                    "If the run should still write it, fix the code. If not, delete the file by hand;",
                     Claims {
                         leaves: out,
                         ..Claims::default()
