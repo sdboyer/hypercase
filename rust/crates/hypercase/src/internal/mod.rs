@@ -6,6 +6,7 @@ pub mod base64;
 pub mod brand;
 pub mod bytepath;
 pub mod cases;
+pub mod conflict;
 pub mod crosscheck;
 pub mod diff;
 pub mod dirs;
