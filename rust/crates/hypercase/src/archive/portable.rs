@@ -6,18 +6,20 @@ use std::collections::HashMap;
 
 use jenny::quote::{is_print, quote};
 
-use super::Problem;
 use super::archive::problem;
+use super::Problem;
 
-/// Each of names, the paths of files an update writes, that a commit can't
-/// carry to every checkout: one with a path element git refuses, .git or
-/// its Windows short name git~1, in any case and with any trailing spaces
-/// or dots; one a Go module can't have, by the rule of
+/// Each of names, the paths of files an update writes, that one of three
+/// checks refuses: one with a path element git refuses, .git or its Windows
+/// short name git~1, in any case and with any trailing spaces or dots; one
+/// a Go module can't have, by the rule of
 /// golang.org/x/mod/module.CheckFilePath, such as a name Windows reserves
 /// or one with a character like ':'; and one that differs only in case
 /// from another, or from another's directory, which a disk that ignores
-/// case keeps as one file. A name that has a character that isn't
-/// printable is quoted. Go: Unportable, which also refuses a name that
+/// case keeps as one file. It checks nothing else: a name that ends in a
+/// space passes, and so do two names that differ only in their Unicode
+/// normal form, where neither has a character a Go module refuses. A name
+/// that has a character that isn't printable is quoted. Go: Unportable, which also refuses a name that
 /// isn't UTF-8, where a Rust string is always UTF-8.
 pub fn unportable(names: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();

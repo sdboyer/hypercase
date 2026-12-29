@@ -3,7 +3,7 @@
 
 use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
 
-use super::{LETTER, WINDOWS_NAMES, unportable};
+use super::{unportable, LETTER, WINDOWS_NAMES};
 
 /// Each rule of unportable refuses the names it names, and takes the names
 /// beside them that every checkout keeps. Go: TestUnportable, whose row of
@@ -115,6 +115,19 @@ fn test_unportable() {
             ],
         ),
         (&["out/a/x", "out/b/X"], &[]),
+        // é composed and as e with a combining accent differ only in their
+        // Unicode normal form, and a Go module refuses the accent, which is
+        // no letter.
+        (
+            &["out/a/\u{e9}", "out/a/e\u{301}"],
+            &["out/a/e\u{301}: a Go module can't have a file of that name: it has the character '\u{301}'"],
+        ),
+        // Names unportable passes, though a disk may not keep them as they
+        // are: one that ends in a space, and two that differ only in their
+        // Unicode normal form, the Hangul syllable 한 composed and as its
+        // three letters. Whether it refuses them is open in hypercase#248.
+        (&["out/a/x "], &[]),
+        (&["out/a/\u{d55c}", "out/a/\u{1112}\u{1161}\u{11ab}"], &[]),
         // The rows past Go's.
         (
             &["out/a/x\"y"],
