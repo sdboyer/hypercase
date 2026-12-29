@@ -1,22 +1,22 @@
 $ go test  # echo
-    testdata/script/duplicate.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/duplicate.txtar has problems of form, so none of its cases run, and no update writes its files:
           in/do/out/values.txt: the section appears twice
         Fix the archive by hand.
-    testdata/script/paths.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/paths.txtar has problems of form, so none of its cases run, and no update writes its files:
           in/../x: the name is not a valid slash path
           in//x: the name is not a valid slash path
         Fix the archive by hand.
-    testdata/script/products.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/products.txtar has problems of form, so none of its cases run, and no update writes its files:
           via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
           via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>
           via/import/go/params/x: the tree name params is reserved in every input view, a product's included
         Fix the archive by hand.
-    testdata/script/shape.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/shape.txtar has problems of form, so none of its cases run, and no update writes its files:
           in/A1: an input belongs in a tree, as in/<tree>/<file>
           out/values.txt: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
-          in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x
+          in/do/out/values.txt: it is also the directory of in/do/out/values.txt/x
         Fix the archive by hand.
-    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:
           ni/do/out/values.txt: ni is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
         Fix the archive by hand.
     testdata/script/duplicate.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.

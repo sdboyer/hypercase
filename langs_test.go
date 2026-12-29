@@ -119,7 +119,7 @@ func TestLangsTestFiles(t *testing.T) {
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove("r/tests/more/main.rs", "remove the second")
 	s.write("r/tests/.more.rs", []byte("// No test of the harness.\n"), "a file that no pattern of the harness's registry matches")
-	const otherStale = "testdata/hypercase/rust/r/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore its package's tests."
+	const otherStale = "testdata/hypercase/rust/r/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete its harness directory, testdata/hypercase/rust/r/, or restore its package's tests."
 	s.fails(s.normal("raw-pkg-a"), otherStale)
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b of the root package's language")
 	s.passes(s.run("b", "raw-pkg-b", true))
@@ -187,7 +187,7 @@ func TestLangsAnyLanguage(t *testing.T) {
 	}
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove(s.registryOf("py", "p"), "remove py's registry")
-	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/py/p can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/py/p can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json.")
 	s.done()
 }
 
@@ -212,7 +212,7 @@ func TestLangsOneDirectory(t *testing.T) {
 	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry of the other language's harness in r, from a later hypercase")
 	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r/registry.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
 	s.write(s.registryOf(otherLang, "r"), []byte("{}\n"), "a damaged registry of the other language's harness in r")
-	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, testdata/hypercase/rust/r/.")
 	s.remove(s.registryOf(lang.Go, "r"), "remove r's registry")
 	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r/registry.json: it is not a registry: it holds no format version"))
 	if !s.exists(s.registryOf(lang.Go, "r")) {
@@ -269,7 +269,7 @@ func TestLangsRootPackages(t *testing.T) {
 	s.fails(s.normal("raw-pkg-a"), "./q and ./r, each in a rust registry, register the root-package check for the module-root corpus. It runs once per corpus root in each language.\nRegister it in one package of the language.")
 	s.removeAll(registry.DirOf(otherLang, s.pkgOf("q")), "remove the second, and its harness directory")
 	s.remove(s.registryOf(otherLang, "r"), "remove the first's registry")
-	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/rust/r can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.normal("raw-pkg-a"), "testdata/hypercase/rust/r can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json.")
 	s.done()
 }
 
@@ -297,7 +297,7 @@ func TestLangsApart(t *testing.T) {
 	if !s.exists(reg) {
 		t.Fatalf("the update in go/ wrote no registry at %s", reg)
 	}
-	s.fails(s.run("go", "apart-go", false), "../testdata/hypercase/rust/rust can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.")
+	s.fails(s.run("go", "apart-go", false), "../testdata/hypercase/rust/rust can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json.")
 	g, err := registry.Parse(s.read(reg))
 	if err != nil {
 		t.Fatal(err)

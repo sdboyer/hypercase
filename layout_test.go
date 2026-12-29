@@ -161,7 +161,7 @@ func TestRunNestedRepository(t *testing.T) {
 	s.unchanged(before)
 	s.fails(s.run("sub/pkg", "pkg-b", false), refusal)
 	s.write(nested, fmt.Appendf(nil, `{"format": %d, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry of the package, as another hypercase may have written it")
-	s.fails(s.normal("echo"), nested+" is a registry, and its package's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.")
+	s.fails(s.normal("echo"), nested+" is a registry, and its package's directory, sub/pkg, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nDelete its harness directory, "+path.Dir(nested)+"/, and pass hypercase.Root, in its package, a corpus root in the package's repository.")
 	s.remove("sub/.git", "sub is a repository no more")
 	s.passes(s.run("sub/pkg", "pkg-b", true))
 	s.passes(s.run("sub/pkg", "pkg-b", false))
@@ -324,7 +324,7 @@ func TestRunLinkedPackage(t *testing.T) {
 	}
 	s.passes(s.run("real", "pkg-b", false))
 	s.write("testdata/hypercase/go/link/registry.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry named by the link's path")
-	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link/registry.json is a registry, and "+why+".\nDelete it, and run its package's tests by the package's real path.")
+	s.fails(s.run("real", "pkg-b", false), "testdata/hypercase/go/link/registry.json is a registry, and "+why+".\nDelete its harness directory, testdata/hypercase/go/link/, and run its package's tests by the package's real path.")
 }
 
 // TestRunLinkedCorpusRoot: a corpus root reached through a symbolic link,
@@ -352,7 +352,7 @@ func TestRunLinkedCorpusRoot(t *testing.T) {
 	}
 	s.fails(s.run("p", "pkg-b-other", false), refusal)
 	s.write("testdata/hypercase/go/p/registry.json", fmt.Appendf(nil, `{"format": %d, "corpusRoot": "other", "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format), "a registry that names the link's path, as another hypercase may have written it")
-	s.fails(s.normal("echo"), "testdata/hypercase/go/p/registry.json is a registry, and "+why+".\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
+	s.fails(s.normal("echo"), "testdata/hypercase/go/p/registry.json is a registry, and "+why+".\nDelete its harness directory, testdata/hypercase/go/p/, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
 }
 
 // TestRunNoTestFile: a run refuses a package none of whose files its

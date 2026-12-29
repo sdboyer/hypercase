@@ -41,7 +41,7 @@ $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ edit testdata/hypercase/go/b/registry.json  # drop the paths of b's converters, by hand
 $ go test  # ladder-a-paths
     testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         parse ran on x
@@ -91,24 +91,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
     --- PASS: TestCorpus/checks
         --- SKIP: TestCorpus/checks/paths
 PASS
-$ rm testdata/hypercase/go/b/registry.json  # delete b's registry, which no update writes
-$ go test  # ladder-a-paths
-    testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
-    what ran, in order:
-        parse ran on x
-        resolve ran on x
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/parse
-            --- PASS: TestCorpus/script/x/resolve
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/paths
-FAIL
-[exit 1]
-$ rm -r testdata/hypercase/go/b  # delete b's harness directory, which no update writes
+$ rm -r testdata/hypercase/go/b  # delete b's harness directory, as the message says
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:

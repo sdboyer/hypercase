@@ -1,8 +1,8 @@
 $ go test  # judged
-    testdata/script/empty.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/empty.txtar has problems of form, so none of its cases run, and no update writes its files:
           gaps: the section is empty; an input with no known gaps has no gaps section
         Fix the archive by hand.
-    testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes its files:
           gaps, line 1: the line names echo/go and has no text: say what is right, and the issue it waits on
           gaps, line 2: the test is followed by more than one space
           gaps, line 3: the line is blank

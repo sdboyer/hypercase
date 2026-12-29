@@ -537,7 +537,7 @@ func TestVariantForm(t *testing.T) {
 	})
 	before := s.merged(twice)
 	s.fails(s.normal("variants"),
-		"testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
+		"testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
 	s.contains(s.update("variants"), "testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
 	s.sameMerged(twice, before)
 	s.done()
@@ -1439,7 +1439,7 @@ func TestPerturbationFailures(t *testing.T) {
 		"script/error/perturbation/poke/go: Adds do/out/p.txt.\n    poke failed on the base: poke: the base is too big\n    Fix its jenny, or make its probe decline such a base.",
 		"script/panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
 		"script/same/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
-		"script/flat/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/go/in/flat: an input belongs in a tree, as perturbation/poke/go/in/<tree>/<file>",
+		"script/flat/perturbation/poke/go: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
 		"script/nest/perturbation/poke/go: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
 		"script/probe-panic/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
 		"script/probe-none/perturbation/poke/go: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",

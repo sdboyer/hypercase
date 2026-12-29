@@ -675,8 +675,14 @@ func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]b
 	}
 	at := func(p string) string { return in.HarnessPrefix() + archive.Via + "/" + l.name + "/" + p }
 	paths := slices.Sorted(maps.Keys(files))
+	// CheckVia names the product's files by their sections' names, with
+	// the language, which a message leaves out, as the harness directory
+	// does.
+	section := in.ViaDir(testID(l.name))
 	for _, p := range archive.CheckVia(in, testID(l.name), paths) {
-		problems.add(aboutFault, shownProblem(p)+".",
+		p.Section = strings.Replace(p.Section, section, at(""), 1)
+		p.Msg = strings.ReplaceAll(p.Msg, section, at(""))
+		problems.add(aboutFault, p.String()+".",
 			closing{fmt.Sprintf("Fix %s's jenny: what it makes is its product's input view, with the trees as its top-level directories.", l.name), claims{Nothing: true}})
 	}
 	for _, p := range paths {

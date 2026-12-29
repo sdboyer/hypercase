@@ -24,7 +24,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/rootlock"
-	"github.com/sdboyer/hypercase/internal/shell"
 	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
@@ -159,17 +158,27 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 	}
 	for _, e := range errs {
 		reg := r.inTop(e.Path)
+		// dir is the harness directory of a refused registry, whose other
+		// files go with it.
+		dir := r.inTop(path.Dir(e.Path)) + "/"
 		switch {
 		case errors.As(e.Err, new(*registry.StaleError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, or restore its package's tests.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete its harness directory, %s, or restore its package's tests.", reg, e.Err, dir)
 		case errors.As(e.Err, new(*registry.TempError)):
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
 		case errors.As(e.Err, new(*registry.LinkError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, and run its package's tests by the package's real path.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete its harness directory, %s, and run its package's tests by the package's real path.", reg, e.Err, dir)
 		case errors.As(e.Err, new(*registry.OutsideError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err, dir)
 		case errors.As(e.Err, new(*registry.RootError)):
-			t.Errorf("%s is a registry, and %v.\nDelete it, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err)
+			t.Errorf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err, dir)
+		case errors.As(e.Err, new(*registry.NoRegistryError)) && e.Path == r.harness:
+			// The package's own registry is missing, which checkRegistry
+			// reports, with the update that writes it.
+		case errors.As(e.Err, new(*registry.NoRegistryError)):
+			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its %s.", reg, e.Err, introot.RegistryFile)
+		case e.Unowned && path.Base(e.Path) == introot.RegistryFile:
+			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, %s.", reg, e.Err, dir)
 		case e.Unowned:
 			t.Errorf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
 		case e.Lang == lang.Go && e.Package == r.pkgAt:
@@ -508,21 +517,6 @@ func (r *runner) updateCmd() string {
 // in updateAt.
 func (r *runner) ownUpdate() registry.Update {
 	return registry.Update{Dir: r.updateAt, Command: r.updateCmd()}
-}
-
-// stripCmd is the hypercase strip command, run at the module root, that
-// removes the sections the flag given selects under the corpus root, or,
-// with no flag, every section an update writes there. It names the root
-// with --root, the module-root corpus too: without it, strip takes the
-// nearest directory at or above the module root that a registry names as
-// its corpus root, which needn't be this one. It quotes the root's path for
-// a shell where the path needs it.
-func (r *runner) stripCmd(flag string) string {
-	cmd := "hypercase strip --root " + shell.Quote(r.root.String())
-	if flag != "" {
-		cmd += " " + flag
-	}
-	return cmd
 }
 
 // rel returns a path relative to the module root, with slashes, so a

@@ -190,8 +190,6 @@ $ rm testdata/hypercase/go/~/registry.json  # the registry is lost
 $ go test  # echo-shout
     testdata/hypercase/go/~/registry.json is missing. It records what the package registers, for tools and for the root-package check.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    testdata/hypercase/go/~ can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -208,8 +206,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/twice/shout  # echo-sho
 PASS
 $ edit testdata/hypercase/go/b/.hypercase-tmp-registry.json-99  # a write of b's registry, killed after b was removed
 $ go test  # echo-shout
-    testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
+    testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, only a temp file a write of it left, so the run can't tell what corpus root it names, or the update that writes it.
+        Delete it, or run the update that writes its registry.json.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -219,7 +217,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
     The update fails on none of the registries the run refuses:
-          testdata/hypercase/go/b: it has no registry.json, the package's registry
+          testdata/hypercase/go/b: it has no registry.json, the package's registry, only a temp file a write of it left
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

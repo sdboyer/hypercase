@@ -36,7 +36,7 @@ FAIL
 $ edit testdata/hypercase/rust/r/registry.json  # a damaged registry of the other language's harness in r
 $ go test ./r  # raw-pkg-b
     testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.
-        Fix the file, or delete it.
+        Fix the file, or delete its harness directory, testdata/hypercase/rust/r/.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

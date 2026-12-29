@@ -219,7 +219,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		t.Errorf("%s has problems of form, so none of its cases run, and no update writes it:\n%s\nFix the archive by hand.", rel, problemList(ps))
+		t.Errorf("%s has problems of form, so none of its cases run, and no update writes its files:\n%s\nFix the archive by hand.", rel, problemList(ps))
 		return
 	}
 	if ps := a.Description(); len(ps) > 0 {
@@ -333,20 +333,6 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 			t.Errorf("%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed.\nRemove the line.", rel, m.Gaps, m.Line, addr(x), andList(others))
 		}
 	}
-}
-
-// rootUpdates says to run the updates that write the registries of the
-// corpus root, d's, after hypercase strip removes them: the package's own
-// update, whose registry a normal run may not have yet, then each other
-// update d's registries record.
-func (r *runner) rootUpdates(d *registry.Declared) string {
-	us := []registry.Update{r.ownUpdate()}
-	for _, u := range registry.Updates(d.Regs) {
-		if !slices.Contains(us, u) {
-			us = append(us, u)
-		}
-	}
-	return registry.RunUpdates(us)
 }
 
 // pkgName names a package by its directory, as go test does: ., ./format,

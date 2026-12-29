@@ -130,7 +130,7 @@ func TestUnwritableCase(t *testing.T) {
 		{"via", "The run returns an output under via/.", "-- in/do/out/via/echo/b.txt --\nx\n", "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product."},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
-		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: the section is also the directory of out/echo/c.txt/d."},
+		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d."},
 		{"undeclared", "The run returns an output no declaration matches.", "-- in/do/out/notes.txt --\nx\n", "out/echo/notes.txt is not declared."},
 		{"matched", "The run returns an output two declarations match.", "-- in/do/out/a.txt --\nx\n", "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt."},
 	}
@@ -303,7 +303,7 @@ func TestProblemsOfForm(t *testing.T) {
 		before[n] = s.read("testdata/script/" + n + ".txtar")
 	}
 	want := []string{
-		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
 		"ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
 		"via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>",
@@ -313,7 +313,7 @@ func TestProblemsOfForm(t *testing.T) {
 		"in//x: the name is not a valid slash path",
 		"in/A1: an input belongs in a tree",
 		"out/values.txt: an output belongs under its test",
-		"in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
+		"in/do/out/values.txt: it is also the directory of in/do/out/values.txt/x",
 	}
 	r := s.normal("echo")
 	s.fails(r, want...)
@@ -337,8 +337,8 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	before := map[string][]byte{"stream": s.read("testdata/script/stream.txtar"), "outputs": s.read("testdata/script/outputs.txtar")}
 	want := []string{
-		"out/echo/stdout.txt can't be written: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
-		"out/echo/a.txt can't be written: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
+		"out/echo/stdout.txt can't be written: it is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+		"out/echo/a.txt can't be written: it is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
 	}
 	r := s.normal("nested")
 	s.fails(r, want...)
@@ -563,7 +563,7 @@ func TestArchiveNameRule(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.write("testdata/script/Twice.txtar", []byte("An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n"), "an archive whose name breaks the naming rule")
-	const want = `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.` + "\nRename the archive."
+	const want = `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.` + "\nRename the archive."
 	s.fails(s.normal("echo"), want)
 	before := s.snapshot()
 	s.fails(s.update("no-root-check"), want)

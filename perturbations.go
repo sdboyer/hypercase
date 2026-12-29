@@ -307,6 +307,14 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 	// of form. The base's are left out: the archive's check passed them,
 	// and it reads a perturbation's variant apart from the base.
 	if ps := (&archive.Archive{Sections: sections}).CheckWithWritten(); len(ps) > 0 {
+		// A section the grammar refuses keeps the language in its name,
+		// and in its problem's, which a message leaves out, as the
+		// harness directory does.
+		id := archive.PerturbationID(tr.name, lang.Go)
+		for i := range ps {
+			ps[i].Section = strings.Replace(ps[i].Section, id.Prefix(), id.HarnessPrefix(), 1)
+			ps[i].Msg = strings.ReplaceAll(ps[i].Msg, id.Prefix(), id.HarnessPrefix())
+		}
 		v.problem, v.fix = fmt.Sprintf("%s made a variant with problems of form:\n%s", tr.name, shownProblems(ps)), "Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories."
 		return
 	}
