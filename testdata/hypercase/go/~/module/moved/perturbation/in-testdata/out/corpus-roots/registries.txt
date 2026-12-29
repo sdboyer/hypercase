@@ -1,0 +1,3 @@
+testdata/hypercase/go/testdata~format.json, of the corpus root testdata
+  the readers refuse it: its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+  its package's directory, testdata/format, is no directory of the tree

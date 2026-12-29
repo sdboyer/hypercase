@@ -2,23 +2,3 @@ No corpus's directory at all: the tree has only other/, so dir/ doesn't
 exist, and lists no input.
 -- in/other/a.txtar --
 An archive elsewhere.
--- out/listing/go/inputs --
-listing.txt
-  all inputs
--- out/listing/go/listing.txt --
-outside an update:
-  no input
-during an update:
-  no input
--- out/listing/go/outcome --
-passed
--- out/listing/rust/inputs --
-listing.txt
-  all inputs
--- out/listing/rust/listing.txt --
-outside an update:
-  no input
-during an update:
-  no input
--- out/listing/rust/outcome --
-passed

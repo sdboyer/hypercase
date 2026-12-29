@@ -1,0 +1,2 @@
+import: line 1: quote inside an unquoted field
+  csv/stray-quote.csv:1: 4,6",=A1+B1

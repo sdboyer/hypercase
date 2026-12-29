@@ -1,0 +1,6 @@
+module/format/csv/csv_test.go
+module/format/format_test.go
+module/sheets_test.go
+module/testdata/hypercase/go/..json
+module/testdata/hypercase/go/format.json
+module/testdata/hypercase/go/format~csv.json

@@ -1,0 +1,8 @@
+testdata/hypercase/go/testdata.json, of the corpus root testdata
+  the readers take it
+  the run of the package at testdata passes "testdata" to hypercase.Root, and writes its registry at testdata/hypercase/go/testdata.json
+  a command run at testdata finds the corpus root testdata
+testdata/hypercase/go/testdata~fx~pkg.json, of the corpus root testdata
+  the readers take it
+  the run of the package at testdata/fx/pkg passes "testdata" to hypercase.Root, and writes its registry at testdata/hypercase/go/testdata~fx~pkg.json
+  a command run at testdata/fx/pkg finds no corpus root: testdata/fx has a testdata/hypercase/ of its own, so it is the top of another repository, or of a copy of one, and no corpus root of this repository has it in it

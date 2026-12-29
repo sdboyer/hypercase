@@ -1,0 +1,2 @@
+"variant/\xff"
+  refused: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter

@@ -1,0 +1,5 @@
+outside an update:
+  refused: dir/.hypercase-tmp-a.txtar-1234 is a temp file left by a write that was cut short.
+  Delete it.
+during an update:
+  a, at dir/a.txtar

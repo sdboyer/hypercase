@@ -4,13 +4,3 @@ Two prices and their total.
 --+---------+---------+
 1 | 4       | 6       |
 2 | =A1+B1  |         |
--- out/evaluate/go/inputs --
-table.txt
-  all inputs
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/table.txt --
-  |    A    |    B    |
---+---------+---------+
-1 | 4       | 6       |
-2 | 10      |         |

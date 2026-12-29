@@ -5,14 +5,3 @@ B1 3.0
 C1 9
 D1 12
 E1 15
--- out/echo/go/inputs --
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
--- out/echo/go/values.txt --
-A1 6
-B1 3
-C1 9
-D1 12
-E1 15

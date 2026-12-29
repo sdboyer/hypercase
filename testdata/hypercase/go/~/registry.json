@@ -1,0 +1,205 @@
+{
+  "format": 23,
+  "corpusRoot": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "update": {
+    "dir": ".",
+    "command": "HYPERCASE_UPDATE_GOLDEN=1 go test ./..."
+  },
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "skipped-package",
+      "description": "A directory with a test file lies where go test ./... skips it: in or below a directory named testdata or vendor, or one whose name starts with . or _."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "listings",
+      "description": "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",
+      "type": {
+        "spelling": "hypercase_test.CorpusDir",
+        "path": "github.com/sdboyer/hypercase_test.CorpusDir"
+      },
+      "perturbations": []
+    },
+    {
+      "dir": "module",
+      "description": "A Go module's directory tree, under in/module/, the top of a git repository: its go.mod, the test files that make its packages, its registries in its testdata/hypercase/, and any module nested in it.",
+      "type": {
+        "spelling": "hypercase_test.ModuleTree",
+        "path": "github.com/sdboyer/hypercase_test.ModuleTree"
+      },
+      "perturbations": [
+        {
+          "name": "in-testdata",
+          "description": "Every file of the tree but its go.mod and its registries moved under testdata/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+          "gives": [
+            "skipped-package"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        },
+        {
+          "name": "nested-module",
+          "description": "Every file of the tree but its go.mod and its registries moved under inner/, with a go.mod of its own, so they make a module nested in the tree's, and each registry renamed for its package's new path, naming its corpus root's.",
+          "gives": [],
+          "keeps": [
+            "skipped-package"
+          ],
+          "probe": false,
+          "owned": true
+        },
+        {
+          "name": "underscored",
+          "description": "Every file of the tree but its go.mod and its registries moved under _x/, a directory go test ./... skips, and each registry renamed for its package's new path, naming its corpus root's.",
+          "gives": [
+            "skipped-package"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        }
+      ]
+    },
+    {
+      "dir": "names",
+      "description": "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a case names, each a test's name and a language; and addresses, the addresses of cases.",
+      "type": {
+        "spelling": "hypercase_test.NameLists",
+        "path": "github.com/sdboyer/hypercase_test.NameLists"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [],
+  "suites": [
+    {
+      "name": "corpus-roots",
+      "description": "For each registry in the tree's testdata/hypercase/, whether the readers of the corpus root it names take it, where the run of its package, passing the corpus root to hypercase.Root, would write it, and the corpus root a command run in the package's directory finds. It fails where the readers take a registry the run would write elsewhere.",
+      "consumes": {
+        "spelling": "hypercase_test.ModuleTree",
+        "path": "github.com/sdboyer/hypercase_test.ModuleTree"
+      },
+      "corpora": [
+        "module"
+      ],
+      "paths": [
+        {
+          "corpus": "module",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "registries.txt",
+          "description": "Each registry of the tree, the corpus root it names, or why that can't be told, whether the readers take it, or why they refuse it, where the run of its package would write it, or why it writes none, and the corpus root a command run in the package's directory finds.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "listing",
+      "description": "Lists the inputs of the corpus's directory with walk.Inputs, the one listing every reader of a corpus shares, as a normal run lists them and as an update does, while other packages' writes may be in flight.",
+      "consumes": {
+        "spelling": "hypercase_test.CorpusDir",
+        "path": "github.com/sdboyer/hypercase_test.CorpusDir"
+      },
+      "corpora": [
+        "listings"
+      ],
+      "paths": [
+        {
+          "corpus": "listings",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "listing.txt",
+          "description": "The inputs listed, by name and path, outside an update and during one; or the refusal of the first entry that is no input, with its fix.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "names",
+      "description": "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
+      "consumes": {
+        "spelling": "hypercase_test.NameLists",
+        "path": "github.com/sdboyer/hypercase_test.NameLists"
+      },
+      "corpora": [
+        "names"
+      ],
+      "paths": [
+        {
+          "corpus": "names",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "addresses.txt",
+          "description": "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no case's address.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "inputs.txt",
+          "description": "Each name of the inputs list, with the input it names and the prefix of that input's sections; or why it names none.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "sections.txt",
+          "description": "Each name of the sections list, with its input, its top-level name, its test or converter and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "tests.txt",
+          "description": "Each test of the tests list, with its name and its language; or why it names no test.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "packages",
+      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would take a package there, and, over its module root and each corpus root at or above it that a registry of the tree names, where the run writes the package's registry and whether the readers of that corpus root take a registry written there. It fails where the run takes a package with a test file whose registry the readers refuse. The readers know no language, so they take registries of directories the run refuses too.",
+      "consumes": {
+        "spelling": "hypercase_test.ModuleTree",
+        "path": "github.com/sdboyer/hypercase_test.ModuleTree"
+      },
+      "corpora": [
+        "module"
+      ],
+      "paths": [
+        {
+          "corpus": "module",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "dirs.txt",
+          "description": "Each directory of the tree, its module, why the run refuses a package there, if it does, and over each corpus root, where the run writes its registry, or why it names none, and whether the readers take a registry written there, or why they refuse it.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

@@ -1,0 +1,2 @@
+import: line 1: quote never closes
+  csv/open-quote.csv:1: 4,"six,=A1+B1

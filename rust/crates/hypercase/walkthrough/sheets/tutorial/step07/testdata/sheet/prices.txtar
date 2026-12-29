@@ -4,28 +4,3 @@ Two prices and their total.
 --+---------+---------+
 1 | 4       | 6       |
 2 | =A1+B1  |         |
--- via/parse/rust/cells/A1 --
-4
--- via/parse/rust/cells/A2 --
-=A1+B1
--- via/parse/rust/cells/B1 --
-6
--- out/evaluate/rust/inputs --
-table.txt
-  all inputs
--- out/evaluate/rust/outcome --
-passed
--- out/evaluate/rust/table.txt --
-  |    A    |    B    |
---+---------+---------+
-1 | 4       | 6       |
-2 | 10      |         |
--- out/parse/rust/inputs --
-via/parse/cells/A1
-  all inputs
-via/parse/cells/A2
-  all inputs
-via/parse/cells/B1
-  all inputs
--- out/parse/rust/outcome --
-passed

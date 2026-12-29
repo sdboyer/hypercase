@@ -9,27 +9,3 @@ D1 holds a word, which is neither a number nor a formula.
 total
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-D1: not a number or a formula: "total"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/calc/go/outcome --
-passed
-reads malformed
--- out/evaluate/go/error.txt --
-D1: not a number or a formula: "total"
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/evaluate/go/outcome --
-passed
-reads malformed
--- out/format/go/error.txt --
-D1: not a number or a formula: "total"
--- out/format/go/inputs --
-error.txt
-  in/sheet/D1:1-1
--- out/format/go/outcome --
-passed
-reads malformed

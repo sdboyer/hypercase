@@ -1,0 +1,4 @@
+testdata/hypercase/go/inner.json, of the corpus root inner
+  the readers take it
+  the run of the package at inner passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/inner.json
+  a command run at inner finds the corpus root inner
