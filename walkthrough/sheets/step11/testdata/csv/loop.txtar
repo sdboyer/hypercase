@@ -13,8 +13,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/calc/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/calc/go/outcome --
 passed
 codes S201
@@ -26,21 +26,21 @@ A1 =B1
 B1 =A1
 -- out/format/go/inputs --
 formulas.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/format/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/sheet/A1
+via/import/sheet/A1
   in/csv/loop.csv:1-1
-via/import/go/sheet/B1
+via/import/sheet/B1
   in/csv/loop.csv:1-1
 -- out/import/go/outcome --
 passed
 -- out/parse/go/inputs --
 parsed.txt
-  via/import/go/sheet/A1
-  via/import/go/sheet/B1
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/parse/go/outcome --
 passed
 -- out/parse/go/parsed.txt --
@@ -52,8 +52,8 @@ A1 -> B1 -> A1: cycle
   sheet/B1:1: =A1
 -- out/resolve/go/inputs --
 error.txt
-  via/import/go/sheet/A1:1-1
-  via/import/go/sheet/B1:1-1
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
 -- out/resolve/go/outcome --
 passed
 codes S201

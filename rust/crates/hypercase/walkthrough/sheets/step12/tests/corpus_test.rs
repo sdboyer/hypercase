@@ -4,7 +4,7 @@
 // walkthrough/sheets/step12/tests/corpus_test.rs
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, Outcome};
 use hypercase::decl::{Output, Property};
@@ -55,13 +55,13 @@ fn evaluate() -> Suite<sheet::Graph> {
             description: "Each cell's value, one per line, in cell order.".to_owned(),
             inputs: Some(step12::cells()),
         }],
-        run: Rc::new(|t: &T, g: &sheet::Graph| {
+        run: Arc::new(|t: &T, g: &sheet::Graph| {
             t.write_file("values.txt", g.evaluate().format());
         }),
         classifier: Some(Classifier {
             name: Name::new("div-zero"),
             description: "Adds div-zero when some cell divides by zero.".to_owned(),
-            classify: Rc::new(|_g: &sheet::Graph, got: &RunResult| {
+            classify: Arc::new(|_g: &sheet::Graph, got: &RunResult| {
                 const DIV_ZERO: &[u8] = b"#DIV/0!";
                 let values = got.file("values.txt").unwrap_or_default();
                 if values.windows(DIV_ZERO.len()).any(|w| w == DIV_ZERO) {
@@ -77,7 +77,7 @@ fn codes() -> Check {
     Check {
         name: Name::new("codes"),
         description: "Every code the formula evaluator and the CSV importer define is the code of some case's error.".to_owned(),
-        run: Rc::new(|cases: &[Case]| {
+        run: Arc::new(|cases: &[Case]| {
             let mut seen = BTreeSet::new();
             for c in cases {
                 // empty unless the case's test wrote an error
@@ -145,7 +145,7 @@ fn circular() -> Hypothesis {
 fn has_cycle() -> Predicate<sheet::Parsed> {
     Predicate {
         description: "Neither where a formula refers to a missing cell, which resolve reports before any cycle; P where the formulas make a cycle; anti-P otherwise.".to_owned(),
-        classify: Rc::new(|p: &sheet::Parsed| {
+        classify: Arc::new(|p: &sheet::Parsed| {
             let refs = p.refs();
             if refs.values().flatten().any(|r| !refs.contains_key(r)) {
                 return Ok(Polarity::Neither);

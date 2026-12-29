@@ -39,7 +39,7 @@ pub trait AdaptFunc<'a, P, A, S> {
 
 impl<'a, P, A, F> AdaptFunc<'a, P, A, OneToOne> for F
 where
-    F: Fn(&P) -> Result<A, Error> + 'a,
+    F: Fn(&P) -> Result<A, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, P, A, Vec<A>> {
         Shape::OneToOne(Box::new(self))
@@ -48,7 +48,7 @@ where
 
 impl<'a, P, A, F> AdaptFunc<'a, P, A, OneToMany> for F
 where
-    F: Fn(&P) -> Result<Vec<A>, Error> + 'a,
+    F: Fn(&P) -> Result<Vec<A>, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, P, A, Vec<A>> {
         Shape::OneToMany(Box::new(self))
@@ -57,7 +57,7 @@ where
 
 impl<'a, P, A, F> AdaptFunc<'a, P, A, ManyToOne> for F
 where
-    F: Fn(&[P]) -> Result<A, Error> + 'a,
+    F: Fn(&[P]) -> Result<A, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, P, A, Vec<A>> {
         Shape::ManyToOne(Box::new(self))
@@ -66,7 +66,7 @@ where
 
 impl<'a, P, A, F> AdaptFunc<'a, P, A, ManyToMany> for F
 where
-    F: Fn(&[P]) -> Result<Vec<A>, Error> + 'a,
+    F: Fn(&[P]) -> Result<Vec<A>, Error> + Send + Sync + 'a,
 {
     fn into_shape(self) -> Shape<'a, P, A, Vec<A>> {
         Shape::ManyToMany(Box::new(self))

@@ -237,7 +237,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTMisuse.txt",
-        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
+        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
         to: "",
         why: T_RUN_PARALLEL,
         fires: 2,
@@ -294,7 +294,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTCleanup.txt",
-        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
+        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
         to: "",
         why: T_RUN_PARALLEL,
         fires: 1,
@@ -562,19 +562,19 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1885,
+        1921,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        739,
+        746,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        75,
+        77,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -608,14 +608,14 @@ pub const RULES: &[Rule] = &[
         from: TEST_FILES_JSON.go,
         to: TEST_FILES_JSON.rust,
         why: TEST_FILES_WHY,
-        fires: 67,
+        fires: 69,
     },
     // The command of the update each fixture's registry records.
     Rule::fact(
         "testdata/fixtures/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        67,
+        69,
     ),
     Rule {
         scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06.json",
@@ -723,7 +723,7 @@ pub const RULES: &[Rule] = &[
         "hypercase_test.Script",
         fixtures::SCRIPT_SPELLING,
         SPELLING,
-        166
+        171
     ),
     spelled!(
         "testdata/",
@@ -824,7 +824,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 142,
+        fires: 147,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1104,21 +1104,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6ac2663465afaccb0433450e22a1e24201e4617f",
+        from: "85f290f5180313f193ec52a873224bb243b14b36",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "6ac2663465af",
+        from: "85f290f51803",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "720dee296d61",
+        from: "7b1845631cda",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1157,21 +1157,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 10's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "480689214ced070b3d439288f311d0c0abf5fc12",
+        from: "b38440823bce4854c4e5189fb260896466bcddc5",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "480689214ced",
+        from: "b38440823bce",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "554dd97482b7",
+        from: "6c42995a4b49",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1207,21 +1207,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 11's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c76481aad0afd405b2a18160a212a27a97389e5f",
+        from: "5ebaa7ed013fd739f0410880dda8840053cb789f",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c76481aad0af",
+        from: "5ebaa7ed013f",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c05b08e6179e",
+        from: "fb3d3816fcf8",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1261,21 +1261,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 12's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "31a818a8bb3c16c7440c41634e16439cfed4f88a",
+        from: "8d25f7e6a8af40db5b55cd4cc512159e039bb2ac",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "31a818a8bb3c",
+        from: "8d25f7e6a8af",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "c5900b81c610",
+        from: "85dd921f37fe",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1577,21 +1577,21 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "5aa44914494b3bdf5d21b5d0fad842428d8ec1ca",
+        from: "daee778e432bf365c381dce8b20612618656fc19",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "5aa44914494b",
+        from: "daee778e432b",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "c72307a8a284",
+        from: "4be38da5491f",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1670,28 +1670,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 6902,
+        fires: 6881,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2685,
+        fires: 2741,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 1970,
+        fires: 2059,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 392,
+        fires: 422,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1705,7 +1705,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_QUOTE.go,
         to: LANG_QUOTE.rust,
         why: LANG_WHY,
-        fires: 60,
+        fires: 62,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1726,7 +1726,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_TEST.go,
         to: LANG_NO_TEST.rust,
         why: LANG_WHY,
-        fires: 49,
+        fires: 51,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1796,14 +1796,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 312,
+        fires: 446,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 31,
+        fires: 52,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_COLON.go,
+        to: LANG_COLON.rust,
+        why: LANG_WHY,
+        fires: 36,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1817,7 +1824,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 4387,
+        fires: 3964,
     },
     Rule {
         scope: "walkthrough/sheets/",
@@ -2859,10 +2866,12 @@ const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it,
 /// each matched unanchored; the harness's filter matches a substring of a
 /// test's whole name, and `--skip` leaves out each test whose name holds
 /// its text. Each pattern here selects, among the names its fixture's
-/// runs have, the tests the arguments do.
+/// runs have, the tests the arguments do. Go's `-parallel`, which selects
+/// how many tests run at once, has a selection too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Selection {
-    /// Go's argument, `-run=<pattern>`.
+    /// Go's argument, `-run=<pattern>`, `-skip=<pattern>` or
+    /// `-parallel=<n>`.
     pub go: &'static str,
     /// The Rust run's arguments.
     pub rust: &'static [&'static str],
@@ -3003,6 +3012,11 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/ghost/",
         rust: &["script/ghost/"],
         why: "the cases of the input script/ghost",
+    },
+    Selection {
+        go: "-parallel=2",
+        rust: &["--test-threads=2"],
+        why: "two inputs at once, in a package that runs its inputs at once: Go's -parallel bounds how many tests that call t.Parallel run at once, and the harness's --test-threads how many threads hypercase runs inputs on",
     },
 ];
 

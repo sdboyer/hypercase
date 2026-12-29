@@ -121,7 +121,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
@@ -132,7 +132,7 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
@@ -143,7 +143,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
@@ -165,8 +165,8 @@ passed
 6,3
 -- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
 -- perturbation/renamed/go/out/evaluate/go/values.txt --
@@ -176,7 +176,7 @@ B2 3
 A2 =B2 * 2
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --

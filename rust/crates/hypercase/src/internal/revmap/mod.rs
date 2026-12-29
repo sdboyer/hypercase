@@ -18,6 +18,19 @@
 //! it is printable ASCII, holds no colon, double quote or backslash,
 //! neither starts nor ends with a space, doesn't start with a hyphen, which
 //! a section's marker line starts with, and isn't `all inputs`.
+//!
+//! The file names a section without the language of the hypercase that
+//! wrote it, as [`written`] writes it: a file of a file converter's product
+//! without the language of the converter's case, `via/parse/cells/A1` for
+//! the section `via/parse/go/cells/A1` in Go's inputs file, and for
+//! `via/parse/rust/cells/A1` in Rust's; and a section of a perturbation's
+//! variant without the variant's language, `perturbation/looped/in/sheet/A1`
+//! for `perturbation/looped/go/in/sheet/A1` in Go's, and for
+//! `perturbation/looped/rust/in/sheet/A1` in Rust's. A case reads its own
+//! language's product, and the hypercase that makes a perturbation's
+//! variant runs its cases, so a reader resolves each name in the case's
+//! language, as [`File::resolve`] does, and two languages' cases that read
+//! the same lines write the same inputs file.
 
 #[allow(clippy::module_inception)]
 mod revmap;

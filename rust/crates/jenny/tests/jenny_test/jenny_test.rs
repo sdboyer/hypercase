@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/jenny/jenny_test.go (f3af700).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jenny::{Bytes, Error, File, FileMapper, Files, Jenny, bytes_mapper, new_file, pipeline};
 
@@ -71,14 +71,14 @@ fn test_new_empty_outputs() {
 /// Go: TestNoInputsNoCall.
 #[test]
 fn test_no_inputs_no_call() {
-    let called = Cell::new(false);
+    let called = AtomicBool::new(false);
     let j = ty().new("M2O", |_: &[Type]| -> Result<Option<File>, Error> {
-        called.set(true);
+        called.store(true, Ordering::Relaxed);
         Ok(None)
     });
     must_gen(&j, &[]);
     assert!(
-        !called.get(),
+        !called.load(Ordering::Relaxed),
         "many-input jenny was called with zero inputs"
     );
 }

@@ -114,18 +114,18 @@ b1 6
 =A1*2
 -- out/evaluate/go/inputs --
 values.txt
-  via/import/go/evaluate/out/values.txt
+  via/import/evaluate/out/values.txt
 -- out/evaluate/go/outcome --
 passed
 -- out/evaluate/go/values.txt --
 a1 3
 b1 6
 -- out/import/go/inputs --
-via/import/go/evaluate/out/values.txt
+via/import/evaluate/out/values.txt
   in/import/out/evaluate/out/values.txt
-via/import/go/quote/A1
+via/import/quote/A1
   in/import/out/quote/A1
-via/import/go/quote/B1
+via/import/quote/B1
   in/import/out/quote/B1
 -- out/import/go/outcome --
 passed
@@ -136,9 +136,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- out/list/go/inputs --
 files.txt
-  via/import/go/evaluate/out/values.txt
-  via/import/go/quote/A1
-  via/import/go/quote/B1
+  via/import/evaluate/out/values.txt
+  via/import/quote/A1
+  via/import/quote/B1
 -- out/list/go/outcome --
 passed
 -- out/parse/go/inputs --
@@ -182,18 +182,18 @@ b1 12
 =A1*2
 -- variant/doubled/out/evaluate/go/inputs --
 values.txt
-  variant/doubled/via/import/go/evaluate/out/values.txt
+  variant/doubled/via/import/evaluate/out/values.txt
 -- variant/doubled/out/evaluate/go/outcome --
 passed
 -- variant/doubled/out/evaluate/go/values.txt --
 a1 6
 b1 12
 -- variant/doubled/out/import/go/inputs --
-via/import/go/evaluate/out/values.txt
+via/import/evaluate/out/values.txt
   variant/doubled/in/import/out/evaluate/out/values.txt
-via/import/go/quote/A1
+via/import/quote/A1
   in/import/out/quote/A1
-via/import/go/quote/B1
+via/import/quote/B1
   in/import/out/quote/B1
 -- variant/doubled/out/import/go/outcome --
 passed
@@ -204,9 +204,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- variant/doubled/out/list/go/inputs --
 files.txt
-  variant/doubled/via/import/go/evaluate/out/values.txt
-  variant/doubled/via/import/go/quote/A1
-  variant/doubled/via/import/go/quote/B1
+  variant/doubled/via/import/evaluate/out/values.txt
+  variant/doubled/via/import/quote/A1
+  variant/doubled/via/import/quote/B1
 -- variant/doubled/out/list/go/outcome --
 passed
 -- variant/doubled/out/parse/go/inputs --
@@ -227,18 +227,18 @@ B1 6
 =A1*2
 -- perturbation/louder/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/louder/go/via/import/go/evaluate/out/values.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
 -- perturbation/louder/go/out/evaluate/go/outcome --
 passed
 -- perturbation/louder/go/out/evaluate/go/values.txt --
 A1 3
 B1 6
 -- perturbation/louder/go/out/import/go/inputs --
-via/import/go/evaluate/out/values.txt
-  perturbation/louder/go/in/import/out/evaluate/out/values.txt
-via/import/go/quote/A1
+via/import/evaluate/out/values.txt
+  perturbation/louder/in/import/out/evaluate/out/values.txt
+via/import/quote/A1
   in/import/out/quote/A1
-via/import/go/quote/B1
+via/import/quote/B1
   in/import/out/quote/B1
 -- perturbation/louder/go/out/import/go/outcome --
 passed
@@ -249,9 +249,9 @@ quote/A1 "3\n"
 quote/B1 "=A1*2\n"
 -- perturbation/louder/go/out/list/go/inputs --
 files.txt
-  perturbation/louder/go/via/import/go/evaluate/out/values.txt
-  perturbation/louder/go/via/import/go/quote/A1
-  perturbation/louder/go/via/import/go/quote/B1
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
 -- perturbation/louder/go/out/list/go/outcome --
 passed
 -- perturbation/louder/go/out/parse/go/inputs --
@@ -278,11 +278,11 @@ not an outcome
 -- out/evaluate/go/outcome --
 passed
 -- out/import/go/inputs --
-via/import/go/inputs/x
+via/import/inputs/x
   in/import/out/inputs/x
-via/import/go/names/error.txt
+via/import/names/error.txt
   in/import/out/names/error.txt
-via/import/go/names/outcome
+via/import/names/outcome
   in/import/out/names/outcome
 -- out/import/go/outcome --
 passed
@@ -293,9 +293,9 @@ names/error.txt "not an error\n"
 names/outcome "not an outcome\n"
 -- out/list/go/inputs --
 files.txt
-  via/import/go/inputs/x
-  via/import/go/names/error.txt
-  via/import/go/names/outcome
+  via/import/inputs/x
+  via/import/names/error.txt
+  via/import/names/outcome
 -- out/list/go/outcome --
 passed
 -- out/parse/go/inputs --
@@ -332,7 +332,7 @@ passed
 the export makes no output of evaluate
 $ cat testdata/hypercase/go/..json
 {
-  "format": 21,
+  "format": 22,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

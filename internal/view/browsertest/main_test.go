@@ -326,6 +326,16 @@ const langsAt, langsRust = "tutorial/step11", "tutorial/step11/rust"
 // module root the scratch repository's top.
 func langsToy(t *testing.T) *gittest.Repo {
 	t.Helper()
+	return langsToyAt(t, langsAt, langsRust)
+}
+
+// langsToyAt makes a scratch repository of the toy's corpus root at, a
+// slash path from the toy's module root, in both languages, as one corpus,
+// as langsToy makes tutorial step 11's: Go's packages in at and below it,
+// and the Rust port's, each in rustAt and below it as it is in at in the
+// Rust toy, its registry naming at as its corpus root.
+func langsToyAt(t *testing.T, at, rustAt string) *gittest.Repo {
+	t.Helper()
 	files := map[string]string{}
 	read := func(dir, p string) []byte {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
@@ -335,8 +345,8 @@ func langsToy(t *testing.T) *gittest.Repo {
 		return data
 	}
 	files["go.mod"] = string(read(toyDir, "go.mod"))
-	walk := func(dir, at string, add func(p string)) {
-		err := fs.WalkDir(os.DirFS(dir), at, func(p string, d fs.DirEntry, err error) error {
+	walk := func(dir, root string, add func(p string)) {
+		err := fs.WalkDir(os.DirFS(dir), root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
@@ -347,7 +357,7 @@ func langsToy(t *testing.T) *gittest.Repo {
 			t.Fatal(err)
 		}
 	}
-	walk(toyDir, langsAt, func(p string) {
+	walk(toyDir, at, func(p string) {
 		dir := path.Dir(p)
 		switch {
 		case strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata":
@@ -357,15 +367,15 @@ func langsToy(t *testing.T) *gittest.Repo {
 			files[p] = string(read(toyDir, p))
 		}
 	})
-	walk(rustToyDir, langsAt, func(p string) {
-		rel := strings.TrimPrefix(p, langsAt+"/")
+	walk(rustToyDir, at, func(p string) {
+		rel := strings.TrimPrefix(p, at+"/")
 		dir := path.Dir(p)
 		if strings.HasSuffix(p, ".rs") && path.Base(dir) == "tests" || strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks" {
-			files[path.Join(langsRust, rel)] = string(read(rustToyDir, p))
+			files[path.Join(rustAt, rel)] = string(read(rustToyDir, p))
 		}
 	})
-	maps.Copy(files, registriesOf(t, lang.Go, toyAt, langsAt, func(pkg string) string { return pkg }))
-	maps.Copy(files, registriesOf(t, rust, rustToyAt, langsAt, func(pkg string) string { return langsRust + strings.TrimPrefix(pkg, langsAt) }))
+	maps.Copy(files, registriesOf(t, lang.Go, toyAt, at, func(pkg string) string { return pkg }))
+	maps.Copy(files, registriesOf(t, rust, rustToyAt, at, func(pkg string) string { return rustAt + strings.TrimPrefix(pkg, at) }))
 	g := gittest.New(t)
 	g.Write(files)
 	return g

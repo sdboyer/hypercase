@@ -2282,8 +2282,30 @@ const STARTS: &[(&str, &[&str])] = &[
 /// panic past a Goexit through that embedded testing.TB: a T here holds no
 /// handle, so none of these is a site. And Go's runner.stopped skips a case
 /// past a converter that returned no product and no error, which a Rust
-/// converter can't: its run returns one or the other.
+/// converter can't: its run returns one or the other. The rows of a corpus
+/// type's from_view that panics, and of the archive it stops, have no row
+/// in Go, whose corpus type's constructor is hypercase's own and can't
+/// panic.
 const MESSAGE_SITES: &[(&str, &[Row])] = &[
+    (
+        "AnInput::view_or_stop",
+        &[
+            (
+                "error",
+                "The corpus type {}'s from_view panicked on {}: {}",
+                "a corpus type's from_view's panic, on the input whose view it was given, which stops the archive",
+            ),
+            ("log", "stack of the panic: {}", "the stack of that panic"),
+        ],
+    ),
+    (
+        "run::emit_cases",
+        &[(
+            "skip",
+            "{}: {}'s case doesn't run, since {why}.",
+            "a case of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
+        )],
+    ),
     (
         "AnInput::run_converter_cleanups",
         &[
@@ -3196,10 +3218,17 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     ),
     (
         "perturbations::emit_variant",
-        &[(
-            "skip",
-            "{}: the perturbation {} failed on the base, and the package that owns it reports why.",
-            "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing",
-        )],
+        &[
+            (
+                "skip",
+                "{}: the perturbation {} failed on the base, and the package that owns it reports why.",
+                "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing",
+            ),
+            (
+                "skip",
+                "{} doesn't run, since {why}.",
+                "a variant of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
+            ),
+        ],
     ),
 ];

@@ -211,11 +211,11 @@ func TestViewUnreached(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const a1 = "via/import/go/sheet/A1\n  in/csv/prices.csv:1-1\n"
+	const a1 = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n"
 	if !strings.Contains(string(data), a1) {
 		t.Fatalf("%s maps no A1 of import's to its first line", prices)
 	}
-	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/go/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
 	ch = model(t, g, "step11", "--base", "HEAD").Changes
 	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != goTest("import") {
 		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)

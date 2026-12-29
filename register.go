@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
@@ -71,8 +72,9 @@ func Register(items ...any) {
 }
 
 // An Option is a registration that isn't a declaration: the tests the
-// package owns, the converters it uses, where its corpus root is, or that
-// it runs the root-package check. [Register] takes it.
+// package owns, the converters it uses, where its corpus root is, that it
+// runs the root-package check, or that it runs its inputs at once.
+// [Register] takes it.
 type Option struct {
 	apply func(r *registrations)
 }
@@ -223,6 +225,34 @@ func RootPackage() Option {
 	}}
 }
 
+// ConcurrentInputs is the option that runs the inputs of each corpus the
+// package reads at once: [Test] runs each archive's subtest in parallel with
+// the corpus's other archives, as a test that calls t.Parallel runs, so
+// go test's -parallel flag bounds how many run at once. An archive's own
+// inputs run in order on its subtest, as without the option: its base's
+// cases, then each variant's, then, in an update, the write of what they
+// made. An input's tests run in order too, since they share its converters'
+// products. The corpora run one after another, and what runs before them,
+// such as the root-package check, and after them, such as the corpus
+// checks, runs as without the option.
+//
+// What the run writes is what a run of one input at a time writes, byte for
+// byte, and each case's messages are its subtest's. The package's suites,
+// converters, probes, predicates and Project hooks then run on several
+// inputs at once, so each must be safe to call so. Go's testing refuses
+// t.Setenv and t.Chdir in a test below one that runs in parallel, so under
+// the option, a test's call of either, through the testing.TB a [T]
+// embeds, panics with testing's message, which fails the case as any panic
+// does.
+func ConcurrentInputs() Option {
+	return Option{apply: func(r *registrations) {
+		if r.concurrentInputs {
+			refuse("Register was given hypercase.ConcurrentInputs a second time. Pass it once.")
+		}
+		r.concurrentInputs = true
+	}}
+}
+
 // reg holds what the package registered. A test binary is one package, so
 // the registry is the package's.
 var reg = registrations{root: introot.ModuleRoot()}
@@ -243,6 +273,7 @@ type registrations struct {
 	root               introot.CorpusRoot
 	rootSet            bool
 	rootPackage        bool
+	concurrentInputs   bool
 }
 
 func (r *registrations) addProject(p decl.Project) {
@@ -401,7 +432,91 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 		if _, err := path.Match(o.Pattern, ""); err != nil || !fs.ValidPath(o.Pattern) || o.Pattern == "." {
 			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, which is not a pattern of slash paths under out/%s/ in the syntax of path.Match. Fix the pattern.", kind, name, o.Pattern, name))
 		}
+		// A pattern that may match a path under via/, as */x may, and
+		// other paths too, is left to the run, which fails a case on an
+		// output there.
+		if first, _, ok := strings.Cut(o.Pattern, "/"); ok && matchesOnly(first, archive.Via) {
+			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, under via/, where an inputs file names a file converter's product. Declare the output outside via/.", kind, name, o.Pattern))
+		}
 	}
+}
+
+// matchesOnly reports whether the path.Match pattern of one path segment,
+// pattern, matches name and nothing else: whether each of its terms
+// matches one character, name's, as a character, an escaped one, or a
+// class that admits only it does. A pattern it can't read, which
+// path.Match refuses, matches nothing only.
+func matchesOnly(pattern, name string) bool {
+	var got []rune
+	for pattern != "" {
+		var c rune
+		switch pattern[0] {
+		case '*', '?':
+			return false
+		case '[':
+			var ok bool
+			if c, pattern, ok = onlyInClass(pattern[1:]); !ok {
+				return false
+			}
+		default:
+			var ok bool
+			if c, pattern, ok = patternChar(pattern); !ok {
+				return false
+			}
+		}
+		got = append(got, c)
+	}
+	return string(got) == name
+}
+
+// onlyInClass reads a character class, after its [, and returns the one
+// character it admits, and the pattern after its ]. ok is false for a
+// class that admits more than one character, or none, as a negated one
+// does, and for one it can't read.
+func onlyInClass(pattern string) (c rune, rest string, ok bool) {
+	if strings.HasPrefix(pattern, "^") {
+		return 0, "", false
+	}
+	n := 0
+	for {
+		if pattern == "" {
+			return 0, "", false
+		}
+		if pattern[0] == ']' && n > 0 {
+			return c, pattern[1:], true
+		}
+		lo, after, ok := patternChar(pattern)
+		if !ok {
+			return 0, "", false
+		}
+		hi := lo
+		if strings.HasPrefix(after, "-") {
+			if hi, after, ok = patternChar(after[1:]); !ok {
+				return 0, "", false
+			}
+		}
+		if lo != hi || n > 0 && lo != c {
+			return 0, "", false
+		}
+		c, pattern, n = lo, after, n+1
+	}
+}
+
+// patternChar reads one character of a pattern, or an escaped one, and
+// returns it and the pattern after it. ok is false at a \ that ends the
+// pattern, and at a byte that is no UTF-8.
+func patternChar(pattern string) (c rune, rest string, ok bool) {
+	if pattern[0] == '\\' {
+		pattern = pattern[1:]
+		if pattern == "" {
+			return 0, "", false
+		}
+	}
+	c, size := utf8.DecodeRuneInString(pattern)
+	if c == utf8.RuneError && size <= 1 {
+		return 0, "", false
+	}
+	return c, pattern[size:], true
 }
 
 // checkProductPatterns refuses a file converter's product declaration whose

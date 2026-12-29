@@ -4,7 +4,7 @@
 use std::any::{type_name, type_name_of_val};
 use std::mem::size_of_val;
 use std::panic::Location;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::jenny::Jenny;
 
@@ -52,7 +52,7 @@ pub(crate) struct Node {
 
     /// children are the jennies a Pipeline, Adapt or PrefixBy runs, or the
     /// one jenny a Prefix, Map or With decorates.
-    pub(crate) children: Vec<Rc<Node>>,
+    pub(crate) children: Vec<Arc<Node>>,
 }
 
 /// A node for op over input type `in`, with every other field empty.
@@ -84,15 +84,15 @@ pub(crate) struct Symbol {
 
 impl<I> Jenny<'_, I> {
     /// describe returns the node recording how j was composed.
-    pub(crate) fn describe(&self) -> Rc<Node> {
+    pub(crate) fn describe(&self) -> Arc<Node> {
         match self.desc() {
             Some(n) => n.clone(),
-            None => Rc::new(node(Op::Empty, type_name::<I>())),
+            None => Arc::new(node(Op::Empty, type_name::<I>())),
         }
     }
 }
 
-pub(crate) fn describe_all<I>(js: &[Jenny<'_, I>]) -> Vec<Rc<Node>> {
+pub(crate) fn describe_all<I>(js: &[Jenny<'_, I>]) -> Vec<Arc<Node>> {
     js.iter().map(Jenny::describe).collect()
 }
 

@@ -109,7 +109,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/calc/rust/outcome --
 passed
 codes S201
@@ -120,12 +120,12 @@ stopped resolve
 A1 =A1
 -- perturbation/looped/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/format/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/inputs --
 parsed.txt
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/parse/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/parsed.txt --
@@ -135,7 +135,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/resolve/rust/outcome --
 passed
 codes S201
@@ -151,7 +151,7 @@ A2: unexpected "-"
 calc failed: A2: unexpected "-"
 -- perturbation/renamed/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/rust/out/calc/rust/outcome --
 failed
 codes S101
@@ -166,7 +166,7 @@ A2: unexpected "-"
 can't parse the sheet: A2: unexpected "-"
 -- perturbation/renamed/rust/out/parse/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/rust/out/parse/rust/outcome --
 failed
 codes S101

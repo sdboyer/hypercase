@@ -52,7 +52,7 @@ func TestRangesRank(t *testing.T) {
 	const product = "-- via/calc/go/sheet/A1 --\n4\n"
 	const leftOut = "testdata/sheet/x.txtar, via/calc/go/sheet/A1: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
 	productMap := func(stdout, via string) string {
-		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/go/sheet/A1\n  " + via + "\n")
+		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}
 	for _, tt := range []struct {
 		name string

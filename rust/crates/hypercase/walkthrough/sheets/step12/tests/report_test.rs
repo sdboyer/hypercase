@@ -133,7 +133,7 @@ fn stale(repo: &str) {
     archive::write(&p, &a.place()).unwrap_or_else(|err| panic!("{err}"));
 }
 
-const CALC_RUN: &str = r#"        run: Rc::new(|t: &T, input: &Sheet| {
+const CALC_RUN: &str = r#"        run: Arc::new(|t: &T, input: &Sheet| {
             let err = sheet::calc(input.view(), &mut t.stdout(), &mut t.stderr()).err();
             let msg = err.as_ref().map(|err| err.to_string());
             if let Some(err) = err {
@@ -154,7 +154,7 @@ const NO_CLASSIFIER: &str = "        classifier: None,
 const WARNED: &str = r#"        classifier: Some(hypercase::Classifier {
             name: Name::new("warned"),
             description: "Adds warned when calc writes a warning.".to_owned(),
-            classify: Rc::new(|_input: &Sheet, got: &hypercase::RunResult| {
+            classify: Arc::new(|_input: &Sheet, got: &hypercase::RunResult| {
                 if !got.file("stderr.txt").unwrap_or_default().is_empty() {
                     return Ok(Some("warned".to_owned()));
                 }

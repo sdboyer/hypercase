@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{
@@ -102,7 +102,7 @@ pub fn hyp_project() -> Project {
     Project {
         update_var: UpdateVar::new(FIXTURE_UPDATE),
         render_error: None,
-        codes: Some(Rc::new(|err| match err.downcast_ref::<HypError>() {
+        codes: Some(Arc::new(|err| match err.downcast_ref::<HypError>() {
             Some(e) => vec![e.code.clone()],
             None => Vec::new(),
         })),
@@ -181,7 +181,7 @@ pub fn hyp_parse(b: HypBreaks) -> Converter<Cells, HypParsed> {
             description: "Why some cell can't be read.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(move |t, input: &Cells| {
+        run: Arc::new(move |t, input: &Cells| {
             let mut p = HypParsed::default();
             for name in cell_names(input.view())? {
                 let data = input.view().read_file(&format!("c/{name}"))?;
@@ -222,7 +222,7 @@ pub fn hyp_resolve(b: HypBreaks) -> Converter<HypParsed, HypResolved> {
             description: "Why the sheet's references can't be resolved.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(move |_, p: &HypParsed| {
+        run: Arc::new(move |_, p: &HypParsed| {
             if !b.accept_cycles && hyp_cycle(p) {
                 return Err(hyp_error("S201", "a cell refers back to itself".to_owned()).into());
             }
@@ -284,7 +284,7 @@ pub fn hyp_evaluate() -> Suite<HypResolved> {
             description: "Each cell and its text, one per line.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t, r: &HypResolved| {
+        run: Arc::new(|t, r: &HypResolved| {
             let mut out = String::new();
             for (c, text) in &r.0.cells {
                 out.push_str(&format!("{c} {text}\n"));
@@ -309,7 +309,7 @@ pub fn hyp_format(b: HypBreaks) -> Suite<HypParsed> {
     Suite {
         name: Name::new("format"),
         description: "Prints each formula of the sheet.".to_owned(),
-        probe: Some(Rc::new(move |p: &HypParsed| {
+        probe: Some(Arc::new(move |p: &HypParsed| {
             let fs = hyp_formulas(p);
             let Some(first) = fs.first() else {
                 return Err("no formulas".to_owned());
@@ -324,7 +324,7 @@ pub fn hyp_format(b: HypBreaks) -> Suite<HypParsed> {
             description: "Each formula cell and its formula, one per line.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t, p: &HypParsed| {
+        run: Arc::new(|t, p: &HypParsed| {
             let mut out = String::new();
             for c in hyp_formulas(p) {
                 out.push_str(&format!("{c} {}\n", p.cells[c]));
@@ -343,7 +343,7 @@ pub fn hyp_looped() -> Perturbation<Cells> {
         description: "The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.".to_owned(),
         gives: Vec::new(),
         keeps: Vec::new(),
-        probe: Some(Rc::new(|base: &Cells| {
+        probe: Some(Arc::new(|base: &Cells| {
             if hyp_first_formula(base).is_none() {
                 return Err("no formula to loop".to_owned());
             }
@@ -409,7 +409,7 @@ fn classify(b: HypBreaks, p: &HypParsed) -> Result<Polarity, hypercase::Error> {
 pub fn hyp_predicate(b: HypBreaks) -> Predicate<HypParsed> {
     Predicate {
         description: "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.".to_owned(),
-        classify: Rc::new(move |p: &HypParsed| classify(b, p)),
+        classify: Arc::new(move |p: &HypParsed| classify(b, p)),
     }
 }
 
@@ -479,7 +479,7 @@ pub fn hyp_count() -> RawSuite {
             description: "How many rows the input lists.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        run: Rc::new(|t, input: &View| {
+        run: Arc::new(|t, input: &View| {
             let rows = input.read_dir("rows").unwrap_or_else(|err| t.fatal(err));
             t.write_file("count.txt", format!("{}\n", rows.len()));
         }),
@@ -601,7 +601,7 @@ fn with_predictions(ps: Vec<Prediction>) -> Hypothesis {
 fn panicking() -> Predicate<HypParsed> {
     Predicate {
         description: "Panics.".to_owned(),
-        classify: Rc::new(|_: &HypParsed| panic!("predicate boom")),
+        classify: Arc::new(|_: &HypParsed| panic!("predicate boom")),
     }
 }
 
@@ -685,7 +685,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let p = Predicate {
             description: "As circular's predicate, from the references in the cells' text."
                 .to_owned(),
-            classify: Rc::new(|input: &Cells| {
+            classify: Arc::new(|input: &Cells| {
                 let mut p = HypParsed::default();
                 for name in cell_names(input.view())? {
                     let data = input.view().read_file(&format!("c/{name}"))?;
@@ -713,7 +713,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("hyp-predicate-unreached", || {
         let p = Predicate {
             description: "Unreached.".to_owned(),
-            classify: Rc::new(|_: &HypError| Ok(Polarity::P)),
+            classify: Arc::new(|_: &HypError| Ok(Polarity::P)),
         };
         let h = Hypothesis {
             predicate: Some(p.into()),
@@ -815,7 +815,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             description: "Tallies an input of testdata/tallies/, which holds none.".to_owned(),
             probe: None,
             outputs: Vec::new(),
-            run: Rc::new(|_, _: &View| {}),
+            run: Arc::new(|_, _: &View| {}),
             classifier: None,
         }
         .raw(Name::new("tallies"));

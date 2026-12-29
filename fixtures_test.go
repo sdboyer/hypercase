@@ -75,6 +75,8 @@ var (
 //	                       optionally a line: the run adds the line, or
 //	                       "edited", to it on disk, as a person's edit
 //	                       during the run would
+//	<tree>/meet            names a meeting, then how many cases meet there:
+//	                       the run waits until that many have come
 //	<tree>/probe           read by withProbe's probe, and ignored by the run
 //	<tree>/probe-panic     read by withProbe's probe, and ignored by the run
 //	<tree>/ranges/<path>   read by steeredInputs, as steeredRanges reads it,
@@ -224,9 +226,18 @@ var (
 	shout = steered[Script]("shout", "shout")
 )
 
-// steeredErr is the error the last steered run wrote, or nil, which
-// withJudge reads. A test binary runs one case at a time.
-var steeredErr error
+// steeredErrs are the errors steered runs wrote, by the T of each, which
+// withJudge reads through steeredErrOf. A package that registers
+// hypercase.ConcurrentInputs runs several steered runs at once.
+var steeredErrs sync.Map
+
+// steeredErrOf is the error the steered run of t wrote, or nil.
+func steeredErrOf(t *hypercase.T) error {
+	if err, ok := steeredErrs.Load(t); ok {
+		return err.(error)
+	}
+	return nil
+}
 
 // runSteered runs the instructions of an input's tree, by the file under it
 // each is in: out/<path> writes <path>, error writes the error, errorf
@@ -256,9 +267,9 @@ var steeredErr error
 // cleanup-tb-failnow-panic one that panics with its text, before the run
 // calls the FailNow of the testing.TB T embeds; and cleanup-tb-failnow
 // one that calls that FailNow. tb-skipnow calls the SkipNow of that
-// testing.TB, and tb-errorf its Errorf, with its text.
+// testing.TB, and tb-errorf its Errorf, with its text. meet waits at the
+// meeting its text names, as meet does.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
-	steeredErr = nil
 	var failOn string
 	wrote := map[string][]byte{}
 	paths, err := archive.Paths(in)
@@ -302,8 +313,9 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "stderr":
 			fmt.Fprint(t.Stderr(), string(data))
 		case "error":
-			steeredErr = errors.New(text)
-			t.WriteError(steeredErr)
+			err := errors.New(text)
+			steeredErrs.Store(t, err)
+			t.WriteError(err)
 		case "panic":
 			panic(text)
 		case "fatal":
@@ -433,6 +445,8 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.WriteFile("archive.txt", []byte(t.Archive()+"\n"))
 		case "edit":
 			editArchive(t, t.Archive(), text)
+		case "meet":
+			meet(t, text)
 		case "probe", "probe-panic", "ranges":
 		default:
 			t.Fatalf("%s: no instruction %s", tree, p)
@@ -538,7 +552,7 @@ func withJudge[T any](s hypercase.Suite[T], ps ...decl.Flaw) hypercase.Suite[T] 
 	run := s.Run
 	s.Run = func(t *hypercase.T, in T) {
 		run(t, in)
-		judgeErr(t, steeredErr, ps...)
+		judgeErr(t, steeredErrOf(t), ps...)
 	}
 	return s
 }
@@ -643,6 +657,12 @@ var registrations = map[string]func(){
 	},
 	"bad-pattern-path": func() {
 		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "../values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+	},
+	"via-pattern": func() {
+		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "via/echo/values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+	},
+	"via-class": func() {
+		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "[v]ia/echo/*", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
 	"corpus-set":        func() { hypercase.Register(project, scriptType, own(withCorpus(echo, "script"))) },
 	"bad-dir":           func() { hypercase.Register(project, decl.Type[Script]{Dir: "Script", Description: "A script."}) },
@@ -775,6 +795,9 @@ var fixturePackages = map[string][]fixturePkg{
 
 	"langs":       {{".", "raw-pkg-a"}},
 	"langs-apart": {{"go", "apart-go"}},
+
+	"concurrent":      {{".", "concurrent"}},
+	"concurrent-meet": {{".", "concurrent-meet"}},
 }
 
 // fixtureModules names, for each fixture whose Go harness isn't at its

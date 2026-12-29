@@ -9,7 +9,7 @@
 use std::any::type_name;
 use std::marker::PhantomData;
 use std::panic::{self, AssertUnwindSafe};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::{Files, Jenny, r#for};
 
@@ -76,7 +76,7 @@ fn suite<T: 'static>(name: &'static str) -> Suite<T> {
         description: "A suite.".to_owned(),
         probe: None,
         outputs: Vec::new(),
-        run: Rc::new(|_, _| {}),
+        run: Arc::new(|_, _| {}),
         classifier: None,
     }
 }
@@ -107,7 +107,7 @@ fn stage(name: &'static str) -> Converter<Sheet, String> {
         name: Name::new(name),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
-        run: Rc::new(|_, _| Ok(String::new())),
+        run: Arc::new(|_, _| Ok(String::new())),
     }
 }
 
@@ -117,7 +117,7 @@ fn file_converter(name: &'static str) -> FileConverter<Sheet, Grid> {
         description: "Lays it out.".to_owned(),
         outputs: Vec::new(),
         product: vec![output("grid/*", Some(Inputs::All))],
-        run: Rc::new(|_, _| Ok(Files::default())),
+        run: Arc::new(|_, _| Ok(Files::default())),
         product_type: PhantomData,
     }
 }
@@ -126,7 +126,7 @@ fn check(name: &'static str) -> Check {
     Check {
         name: Name::new(name),
         description: "Asserts.".to_owned(),
-        run: Rc::new(|_| Ok(Vec::new())),
+        run: Arc::new(|_| Ok(Vec::new())),
     }
 }
 
@@ -253,6 +253,105 @@ fn suites() {
             },
         );
     }
+    refused(
+        "the suite s declares an output with the pattern \"via/s/x\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        || {
+            let mut s = suite::<Sheet>("s");
+            s.outputs = vec![output("via/s/x", Some(Inputs::All))];
+            vec![s.into()]
+        },
+    );
+    refused(
+        "the converter layout declares an output with the pattern \"via/layout/grid/*\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        || {
+            let mut l = file_converter("layout");
+            l.outputs = vec![output("via/layout/grid/*", Some(Inputs::All))];
+            vec![own([l.into()]).into()]
+        },
+    );
+    for under in ["[v]ia/s/*", "\\via/s/*"] {
+        refused(
+            &format!(
+                "the suite s declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                super::quote(under)
+            ),
+            move || {
+                let mut s = suite::<Sheet>("s");
+                s.outputs = vec![output(under, Some(Inputs::All))];
+                vec![s.into()]
+            },
+        );
+    }
+}
+
+/// matches_only reports a pattern of one path segment that matches a name
+/// and nothing else, as path.Match has it: a pattern of the name's
+/// characters, each as itself, escaped, or in a class that admits it
+/// alone. A pattern of a wildcard, a negated class, or a class of more than
+/// one character matches other names too, and so does one of other
+/// characters. Each answer agrees with path.Match over the name and the
+/// names one edit away from it. Go: TestMatchesOnly.
+#[test]
+fn matches_only() {
+    const NAME: &str = "via";
+    let mut near: Vec<String> = vec![String::new(), "Via".into(), "via/x".into()];
+    const LETTERS: &str = "abhijkuvwx";
+    for i in 0..=NAME.len() {
+        if i < NAME.len() {
+            near.push(format!("{}{}", &NAME[..i], &NAME[i + 1..]));
+        }
+        for c in LETTERS.chars() {
+            near.push(format!("{}{c}{}", &NAME[..i], &NAME[i..]));
+            if i < NAME.len() && c != NAME.as_bytes()[i] as char {
+                near.push(format!("{}{c}{}", &NAME[..i], &NAME[i + 1..]));
+            }
+        }
+    }
+    for (pattern, want) in [
+        ("via", true),
+        ("\\via", true),
+        ("v\\i\\a", true),
+        ("[v]ia", true),
+        ("v[i]a", true),
+        ("[v][i][a]", true),
+        ("[vv]ia", true),
+        ("[v-v]ia", true),
+        ("[\\v]ia", true),
+        ("[\\v-v]i[a-\\a]", true),
+        ("*", false),
+        ("*/parse", false),
+        ("via*", false),
+        ("*via", false),
+        ("v?a", false),
+        ("[^x]ia", false),
+        ("[u-v]ia", false),
+        ("[v-w]ia", false),
+        ("[uv]ia", false),
+        ("vi", false),
+        ("vias", false),
+        ("xvia", false),
+        ("Via", false),
+        ("[V]ia", false),
+        ("ia", false),
+        ("", false),
+    ] {
+        assert_eq!(
+            super::matches_only(pattern, NAME),
+            want,
+            "matches_only({pattern:?}, {NAME:?})"
+        );
+        let ok = jenny::fs::r#match(pattern, NAME)
+            .unwrap_or_else(|err| panic!("path.Match({pattern:?}, {NAME:?}): {err}"));
+        let others: Vec<&String> = near
+            .iter()
+            .filter(|n| jenny::fs::r#match(pattern, n).unwrap_or(false))
+            .collect();
+        assert_eq!(
+            ok && others.is_empty(),
+            want,
+            "{pattern:?} matches {NAME} alone, as path.Match has it over {NAME:?} and the names one edit away (it matches {others:?})"
+        );
+    }
 }
 
 #[test]
@@ -265,7 +364,7 @@ fn inputs() {
             vec![s.into()]
         },
     );
-    let func = || Some(Inputs::Func(Rc::new(|_: &View, _: &str| Ok(Vec::new()))));
+    let func = || Some(Inputs::Func(Arc::new(|_: &View, _: &str| Ok(Vec::new()))));
     refused(
         "the suite s declares the output error.txt with a decl.InputsFunc. Its ranges come from where the error points, through the project's Positions, or from the whole input view: state decl.FromPositions or decl.AllInputs.",
         || {
@@ -439,7 +538,7 @@ fn a_value_converter_to_a_corpus_type() {
         name: Name::new("parse"),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
-        run: Rc::new(|_, _| panic!("never run")),
+        run: Arc::new(|_, _| panic!("never run")),
     };
     let want = format!(
         "the converter parse is a hypercase.Converter, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."

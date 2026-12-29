@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
-use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use hypercase::archive::{self, View};
 use hypercase::decl::{Inputs, InputsFn, Output, Project, Range, UpdateVar};
@@ -34,7 +33,7 @@ use crate::{own, register};
 
 /// An inputs map that maps each file to no range. Go: mapsNothing.
 pub fn maps_nothing() -> InputsFn {
-    Rc::new(|_, _| Ok(Vec::new()))
+    Arc::new(|_, _| Ok(Vec::new()))
 }
 
 /// The declarations with each one's Inputs set to `inputs`. Go: stating.
@@ -117,7 +116,7 @@ pub fn recording_views(mut p: Project, path: &str) -> Project {
     };
     let render = p.render_error.clone();
     let path = path.to_owned();
-    p.positions = Some(Rc::new(move |input: &View, err| {
+    p.positions = Some(Arc::new(move |input: &View, err| {
         let rendered = match &render {
             Some(render) => render(input, err),
             None => format!("{err}\n").into_bytes(),
@@ -207,7 +206,7 @@ pub fn shared_stderr() -> Output {
     Output {
         pattern: "stderr.txt".to_owned(),
         description: "What parse/stderr says to write to stderr.".to_owned(),
-        inputs: Some(Inputs::Func(Rc::new(|_, _| {
+        inputs: Some(Inputs::Func(Arc::new(|_, _| {
             Ok(vec![Range {
                 path: "parse/stderr".to_owned(),
                 start: 0,

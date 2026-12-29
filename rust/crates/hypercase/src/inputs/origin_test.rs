@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::marker::PhantomData;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::Fs;
 use jenny::{Files, r#for};
@@ -19,7 +20,7 @@ use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
-use crate::stages::{CorpusPlan, key};
+use crate::stages::{ConverterKey, CorpusPlan, key};
 use crate::suite::{RegisteredConverter, RegisteredType, Ty, test_id};
 use crate::toolchain::LANG;
 
@@ -82,17 +83,18 @@ fn made() -> InputId {
 }
 
 /// Where a case of each kind commits a file of each status, with no bytes
-/// converter on the path: the base's in/, or the input's own in/. A deleted
-/// file has none.
+/// converter on the path, as an inputs file names it: the base's in/, or
+/// the input's own in/, a perturbation's variant's without its language. A
+/// deleted file has none.
 fn own_section(kind: &str, status: &str) -> String {
     match (kind, status) {
         (KIND_BASE, INHERITED) => "in/".to_owned(),
         (KIND_VARIANT, INHERITED) => "in/".to_owned(),
         (KIND_VARIANT, REPLACED | SAME | ADDED) => "variant/v/in/".to_owned(),
         (KIND_MADE, INHERITED | SAME) => "in/".to_owned(),
-        (KIND_MADE, REPLACED | ADDED) => made().in_dir(),
+        (KIND_MADE, REPLACED | ADDED) => "perturbation/t/in/".to_owned(),
         (KIND_COMMITTED, INHERITED) => "in/".to_owned(),
-        (KIND_COMMITTED, REPLACED | SAME | ADDED) => made().in_dir(),
+        (KIND_COMMITTED, REPLACED | SAME | ADDED) => "perturbation/t/in/".to_owned(),
         _ => String::new(),
     }
 }
@@ -108,7 +110,7 @@ fn copies(view: &View) -> Result<Files, jenny::Error> {
 }
 
 /// A file converter from In to Out whose product copies its input view.
-fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<RegisteredConverter> {
+fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<RegisteredConverter> {
     let j = r#for::<In>([]).new(name, |input: &In| copies(input.view()));
     let l: FileConverter<In, Out> = FileConverter {
         name: Name::new(name),
@@ -119,23 +121,23 @@ fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<Reg
             description: "The copy.".to_owned(),
             inputs: None,
         }],
-        run: Rc::new(move |t, input: &In| {
+        run: Arc::new(move |t, input: &In| {
             Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
         }),
         product_type: PhantomData,
     };
     let mut l = l.converter();
     l.owned = true;
-    Rc::new(l)
+    Arc::new(l)
 }
 
 /// A registered corpus type T, of no directory.
-fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
-    Rc::new(RegisteredType {
+fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
+    Arc::new(RegisteredType {
         dir: String::new(),
         description: String::new(),
         go_type: Ty::of::<T>(),
-        new: Rc::new(|v| Rc::new(new_corpus::<T>(v)) as Rc<dyn Any>),
+        new: Arc::new(|v| Rc::new(new_corpus::<T>(v)) as Rc<dyn Any>),
         perturbations: Vec::new(),
     })
 }
@@ -146,7 +148,10 @@ fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
 /// generated over every kind of input, every status of a path against the
 /// base, zero, one and two file converters on the path, and both runs, and
 /// checked against own_section: past a file converter, every file is the
-/// last one's product's, under <prefix>via/<converter>/<lang>/.
+/// last one's product's, under <prefix>via/<converter>/<lang>/, which the
+/// origin names without the language, <prefix>via/<converter>/<path>, as an
+/// inputs file does, and without a perturbation's variant's language in the
+/// prefix.
 #[test]
 fn test_origins() {
     let (t_in, t_a, t_b) = (
@@ -156,7 +161,7 @@ fn test_origins() {
     );
     let la = copy_converter::<OriginIn, OriginA>("a");
     let lb = copy_converter::<OriginA, OriginB>("b");
-    let p = Rc::new(CorpusPlan {
+    let p = Arc::new(CorpusPlan {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
         tests: Vec::new(),
@@ -179,6 +184,11 @@ fn test_origins() {
             KIND_BASE => String::new(),
             KIND_VARIANT => "variant/v/".to_owned(),
             _ => made().prefix(),
+        };
+        let named = match kind {
+            KIND_BASE => "",
+            KIND_VARIANT => "variant/v/",
+            _ => "perturbation/t/",
         };
         for status in [INHERITED, REPLACED, SAME, ADDED, DELETED] {
             if kind == KIND_BASE && status != INHERITED {
@@ -244,8 +254,8 @@ fn test_origins() {
                     assert_eq!(paths, want, "{name}: the view's paths");
                     for (path, st) in &status_of {
                         let mut want = format!(
-                            "{prefix}{}{path}",
-                            InputId::BASE.via_dir(&test_id(last_converter[n]))
+                            "{named}{}",
+                            revmap::product(&InputId::BASE, last_converter[n], path)
                         );
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));
@@ -299,8 +309,8 @@ impl Staged<'_> {
     /// stageOrigin.
     fn origin(
         &self,
-        p: &Rc<CorpusPlan>,
-        products: &HashMap<*const RegisteredConverter, Rc<RegisteredType>>,
+        p: &Arc<CorpusPlan>,
+        products: &HashMap<ConverterKey, Arc<RegisteredType>>,
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);
@@ -387,7 +397,7 @@ impl Staged<'_> {
             id,
             about: Vec::new(),
             gaps_at: String::new(),
-            a: Rc::new(a),
+            a: Arc::new(a),
             flaws: Vec::new(),
             gaps: Vec::new(),
             shared: Default::default(),
@@ -397,7 +407,7 @@ impl Staged<'_> {
             tr: None,
             converter_cleanups: RefCell::new(Vec::new()),
         };
-        c.set_view(&r, p, from);
+        assert!(c.set_view(&r, p, from).is_ok(), "the view");
         match c.state().stage(&r, &c, typ) {
             Ok((_, got)) => Some(got),
             Err(stop) => panic!("{name}: converting stopped at {}", stop.failed),

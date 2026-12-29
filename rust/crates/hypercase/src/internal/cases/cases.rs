@@ -51,10 +51,14 @@ pub fn of(m: &Member) -> Option<Case> {
 /// doesn't hold may be a file converter, so a `via/` of one is part of its
 /// case; an empty map, Go's nil, knows no test.
 pub fn part(m: &Member, file_converters: &BTreeMap<TestId, bool>) -> bool {
-    if m.top() != VIA {
-        return true;
-    }
-    file_converters.get(m.test()).copied().unwrap_or(true)
+    m.top() != VIA || product(m.test(), file_converters)
+}
+
+/// Whether a case of `test` may have a product, its `via/<test>/<lang>/…`
+/// sections, as [`part`] takes them: unless `file_converters` gives `test`
+/// false. Go: Product.
+pub fn product(test: &TestId, file_converters: &BTreeMap<TestId, bool>) -> bool {
+    file_converters.get(test).copied().unwrap_or(true)
 }
 
 /// The sections an archive commits under `dir`, by their paths below it:

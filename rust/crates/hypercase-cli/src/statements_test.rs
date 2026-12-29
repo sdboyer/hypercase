@@ -396,7 +396,7 @@ fn test_input_lines_kept() {
                         "import",
                         "passed",
                         &[],
-                        &[file_map("via/import/go/sheet/A1", vec![])]
+                        &[file_map("via/import/sheet/A1", vec![])]
                     )
                 ),
             ),

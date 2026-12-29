@@ -134,6 +134,7 @@ func TestUnwritableCase(t *testing.T) {
 		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/go/."},
 		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
 		{"up", "The run returns an output outside its case's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/go/.`},
+		{"via", "The run returns an output under via/.", "-- in/do/out/via/echo/b.txt --\nx\n", "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product."},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/go/c.txt can't be held in an archive: the section is also the directory of out/echo/go/c.txt/d."},
@@ -401,7 +402,7 @@ func TestTMisuse(t *testing.T) {
 	misuses := []struct{ name, instruction, want string }{
 		{"subtest", "-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
 		{"subtest-marked", "-- gaps --\necho/go Runs a subtest, which no gap excuses.\n-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
-		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\nFix the test. An update writes nothing for this case."},
+		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.\nFix the test. An update writes nothing for this case."},
 		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case."},
 		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case."},
 		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case."},

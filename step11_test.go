@@ -115,7 +115,7 @@ func TestInputsRequired(t *testing.T) {
 		s.fails(s.update("inputs-none-product-a"), want...)
 		s.hasSections(prices, map[string]string{"via/import/go/quote/A1": "3\n", "out/parse/go/inputs": ""}, "out/import/go/inputs")
 		s.fails(s.run("b", "inputs-none-product-b", true), want...)
-		s.hasSections(prices, map[string]string{"out/list/go/files.txt": "3 files\n", "out/list/go/inputs": "files.txt\n  via/import/go/evaluate/out/values.txt\n  via/import/go/quote/A1\n"})
+		s.hasSections(prices, map[string]string{"out/list/go/files.txt": "3 files\n", "out/list/go/inputs": "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n"})
 		s.fails(s.normal("inputs-none-product-a"), want...)
 		s.fails(s.run("b", "inputs-none-product-b", false), want...)
 		s.done()

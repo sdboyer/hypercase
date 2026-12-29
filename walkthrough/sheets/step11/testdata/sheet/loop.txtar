@@ -56,7 +56,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
@@ -69,13 +69,13 @@ B1 =A1
 -- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
   in/sheet/B1
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/format/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/inputs --
 parsed.txt
   in/sheet/B1
-  perturbation/looped/go/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/go/out/parse/go/outcome --
 passed
 -- perturbation/looped/go/out/parse/go/parsed.txt --
@@ -86,7 +86,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/go/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
@@ -104,8 +104,8 @@ A2 -> B2 -> A2: cycle
   sheet/B2:1: =A2
 -- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
-  perturbation/renamed/go/in/sheet/B2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/go/out/calc/go/outcome --
 passed
 codes S201
@@ -117,14 +117,14 @@ A2 =B2
 B2 =A2
 -- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/go/out/format/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/inputs --
 parsed.txt
-  perturbation/renamed/go/in/sheet/A2
-  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/go/out/parse/go/outcome --
 passed
 -- perturbation/renamed/go/out/parse/go/parsed.txt --
@@ -136,8 +136,8 @@ A2 -> B2 -> A2: cycle
   sheet/B2:1: =A2
 -- perturbation/renamed/go/out/resolve/go/inputs --
 error.txt
-  perturbation/renamed/go/in/sheet/A2:1-1
-  perturbation/renamed/go/in/sheet/B2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 codes S201

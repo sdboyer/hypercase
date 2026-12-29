@@ -217,7 +217,7 @@ fn test_input_lines() {
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("perturbation/t/go/in/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("perturbation/t/in/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -231,7 +231,7 @@ fn test_input_lines() {
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("perturbation/u/go/in/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("perturbation/u/in/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -255,8 +255,10 @@ fn test_input_lines() {
             ],
         ),
     ];
-    // A CSV's case past its import reads the product import makes.
+    // A CSV's case past its import reads the product import makes, which
+    // its inputs file names without the language.
     let csv = |prefix: &str, gap: &str| {
+        let (input, _) = split_input(prefix);
         let via = format!("{prefix}via/import/go/sheet/A1");
         format!(
             "-- {prefix}in/csv/data --\na\n{gap}{}-- {via} --\n4\n{}",
@@ -265,14 +267,18 @@ fn test_input_lines() {
                 "import",
                 "passed",
                 &[],
-                &[file_map("via/import/go/sheet/A1", vec![])]
+                &[file_map("via/import/sheet/A1", vec![])]
             ),
             case_of(
                 prefix,
                 "calc",
                 "passed",
                 &out("V\n"),
-                &[std(vec![lines(&via, 0, 0)])]
+                &[std(vec![lines(
+                    &revmap::product(&input, "import", "sheet/A1"),
+                    0,
+                    0
+                )])]
             )
         )
     };
@@ -328,7 +334,7 @@ fn test_input_lines() {
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("via/import/go/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("via/import/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -341,11 +347,7 @@ fn test_input_lines() {
                     "A CSV.\n{}",
                     csv("", "-- gaps --\nimport/go Waits on sheets#4.\n")
                 ))[1]
-                    .replacen(
-                        "  via/import/go/sheet/A1\n",
-                        "  via/import/go/sheet/A1:1-1\n",
-                        1,
-                    ),
+                    .replacen("  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
             ],
         ),
     ];
@@ -625,4 +627,252 @@ fn test_input_lines() {
         "the text list is\n{text}\nwant it to start with\n{want}"
     );
     lacks("the text list", &text, &["   1  w", "input lines"]);
+}
+
+/// Go: TestInputsOutputUnderVia. An output of a test that is no file
+/// converter, at a path under via/ and its test's name, as a file of a
+/// product is, is the case's output, and its inputs file maps it by that
+/// path: the report finds no problem in the map, and shows the output's
+/// ranges. No test registers such an output, but an archive may commit one
+/// from before hypercase refused it.
+#[test]
+fn test_inputs_output_under_via() {
+    let arc = |v: &str| {
+        format!(
+            "A sheet.\n-- in/sheet/A1 --\nw\nx\n{}",
+            case_of(
+                "",
+                "calc",
+                "passed",
+                &[("via/calc/x", &format!("{v}\n"))],
+                &[file_map("via/calc/x", vec![lines("in/sheet/A1", 1, 1)])]
+            )
+        )
+    };
+    let revs: Vec<BTreeMap<String, String>> = ["1", "2"]
+        .iter()
+        .map(|v| {
+            let mut rev = BTreeMap::new();
+            rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+            with_tests(&mut rev, ".");
+            rev.insert(reg_path("."), reg_in(".", &product_registry()));
+            rev.insert("testdata/sheet/x.txtar".to_owned(), arc(v));
+            rev
+        })
+        .collect();
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = "bytes changed\n  sheet/x calc/go: passed\n    via/calc/x changed\n";
+    assert_eq!(text, want, "the text list");
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    holds(
+        "x calc's change",
+        change(&page, "sheet/x", "calc"),
+        &[
+            "<code>via/calc/x</code> changed",
+            &format!(
+                "<div class=\"excerpt\"><code>in/sheet/A1</code> at <span class=\"rev\">{}</span>\n<pre class=\"lines\"><span class=\"ctx\">   1  w</span></pre></div>",
+                c[1]
+            ),
+        ],
+    );
+}
+
+/// Go: TestInputsNamedTwoWays. A product with a top-level directory named
+/// as a language, go/, has files whose names an inputs file writes as
+/// names of other files of the product were written before registry format
+/// 22: via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1
+/// then. The report reads such a name only as it is written now, as a file
+/// of the case and as a range's section alike, and finds no problem in it.
+#[test]
+fn test_inputs_named_two_ways() {
+    let mut reg = product_registry();
+    reg.converters[0]
+        .product_files
+        .push(hypercase::internal::registry::Output {
+            pattern: "go/sheet/*".to_owned(),
+            description: "One file per cell, under go/.".to_owned(),
+            inputs: hypercase::internal::registry::INPUTS_FUNC.to_owned(),
+        });
+    let out = [("stdout.txt", "4\n")];
+    let arc = |product: Range, calc: Range| {
+        format!(
+            "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n{}",
+            case_of(
+                "",
+                "import",
+                "passed",
+                &[],
+                &[
+                    file_map("via/import/go/sheet/A1", vec![product]),
+                    file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+                ]
+            ),
+            case_of(
+                "",
+                "calc",
+                "passed",
+                &out,
+                &[file_map("stdout.txt", vec![calc])]
+            )
+        )
+    };
+    let revs: Vec<BTreeMap<String, String>> = [
+        arc(
+            lines("in/csv/data", 1, 1),
+            lines("via/import/go/sheet/A1", 0, 0),
+        ),
+        arc(
+            lines("in/csv/data", 0, 0),
+            lines("via/import/go/sheet/A1", 1, 1),
+        ),
+    ]
+    .into_iter()
+    .map(|a| {
+        let mut rev = BTreeMap::new();
+        rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+        with_tests(&mut rev, ".");
+        rev.insert(reg_path("."), reg_in(".", &reg));
+        rev.insert("testdata/csv/x.txtar".to_owned(), a);
+        rev
+    })
+    .collect();
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = "ranges changed\n  \
+                csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/go/sheet/A1\n      + via/import/go/go/sheet/A1:1-1\n  \
+                csv/x import/go: passed\n    via/import/go/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n";
+    assert_eq!(text, want, "the text list");
+}
+
+/// Go: TestInputsNamedTwoWaysPastEnd. A range into a product with a
+/// top-level directory named as a language, go/, whose section is written
+/// as the name of another of the product's files was written before
+/// registry format 22, and which runs past the end of the section it names
+/// now, is a range past a section's end, as any other is: its problem says
+/// so, and not that the inputs file names the section as it did before.
+#[test]
+fn test_inputs_named_two_ways_past_end() {
+    let mut reg = product_registry();
+    reg.converters[0]
+        .product_files
+        .push(hypercase::internal::registry::Output {
+            pattern: "go/sheet/*".to_owned(),
+            description: "One file per cell, under go/.".to_owned(),
+            inputs: hypercase::internal::registry::INPUTS_FUNC.to_owned(),
+        });
+    let out = [("stdout.txt", "4\n")];
+    let arc = format!(
+        "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n{}",
+        case_of(
+            "",
+            "import",
+            "passed",
+            &[],
+            &[
+                file_map("via/import/go/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+                file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
+            ]
+        ),
+        case_of(
+            "",
+            "calc",
+            "passed",
+            &out,
+            &[file_map(
+                "stdout.txt",
+                vec![lines("via/import/go/sheet/A1", 2, 2)]
+            )]
+        )
+    );
+    let revs: Vec<BTreeMap<String, String>> = (0..2)
+        .map(|i| {
+            let mut rev = BTreeMap::new();
+            rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+            with_tests(&mut rev, ".");
+            rev.insert("tests/x.rs".to_owned(), format!("// Revision {i}.\n"));
+            rev.insert(reg_path("."), reg_in(".", &reg));
+            rev.insert("testdata/csv/x.txtar".to_owned(), arc.clone());
+            rev
+        })
+        .collect();
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    const PROBLEM: &str = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n";
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!("problems\n  at {}\n{PROBLEM}  at {}\n{PROBLEM}", c[1], c[0]);
+    assert_eq!(text, want, "the text list");
+}
+
+/// Go: TestInputsNamedWithLanguage. A case a gap marks keeps its inputs
+/// file, as no update rewrites it, and one written before registry format
+/// 22 names sections with a language in the name: a file of the case's own
+/// product, a range into a product, in the base and in a perturbation's
+/// variant, and a range into a perturbation's variant's own inputs. Each
+/// such name is a problem at its revision, which says so, and how to name
+/// it, and the case's file it names is no second problem.
+#[test]
+fn test_inputs_named_with_language() {
+    let mut reg = product_registry();
+    reg.types[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    let out = [("stdout.txt", "4\n")];
+    let std = |section: &str| file_map("stdout.txt", vec![lines(section, 0, 0)]);
+    let arc = format!(
+        "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\ncalc/go Waits on sheets#5.\nperturbation/t/go import/go Waits on sheets#4.\nperturbation/t/go calc/go Waits on sheets#5.\n{}-- via/import/go/sheet/A1 --\n4\n{}-- perturbation/t/go/in/csv/data --\nb\n{}-- perturbation/t/go/via/import/go/sheet/A1 --\n4\n{}",
+        case_of(
+            "",
+            "import",
+            "passed",
+            &[],
+            &[file_map("via/import/go/sheet/A1", vec![])]
+        ),
+        case_of("", "calc", "passed", &out, &[std("via/import/go/sheet/A1")]),
+        case_of(
+            "perturbation/t/go/",
+            "import",
+            "passed",
+            &[],
+            &[file_map(
+                "via/import/sheet/A1",
+                vec![lines("perturbation/t/go/in/csv/data", 1, 1)]
+            )]
+        ),
+        case_of(
+            "perturbation/t/go/",
+            "calc",
+            "passed",
+            &out,
+            &[std("perturbation/t/go/via/import/go/sheet/A1")]
+        )
+    );
+    let revs: Vec<BTreeMap<String, String>> = (0..2)
+        .map(|i| {
+            let mut rev = BTreeMap::new();
+            rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+            with_tests(&mut rev, ".");
+            rev.insert("tests/x.rs".to_owned(), format!("// Revision {i}.\n"));
+            rev.insert(reg_path("."), reg_in(".", &reg));
+            rev.insert("testdata/csv/x.txtar".to_owned(), arc.clone());
+            rev
+        })
+        .collect();
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    const FIX: &str = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the ";
+    const X: &str = "    testdata/csv/x.txtar, ";
+    let problems = format!(
+        "{X}out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
+         {X}out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
+         {X}perturbation/t/go/out/import/go/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
+         {X}perturbation/t/go/out/calc/go/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"
+    );
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!(
+        "problems\n  at {}\n{problems}  at {}\n{problems}",
+        c[1], c[0]
+    );
+    assert_eq!(text, want, "the text list");
 }

@@ -1,0 +1,5 @@
+echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
+-- in/do/out/values.txt --
+a1 new
+-- in/shout/out/values.txt --
+A1 NEW

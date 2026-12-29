@@ -66,8 +66,8 @@ func module(archives map[string]string) map[string]string {
 
 // mapped returns an archive with an inputs file for each case that ran and
 // has none, as the update writes one for a case whose output declarations
-// give no ranges: each of the case's files, its product's named
-// via/<converter>/<lang>/<path>, by its path line alone. So a fixture written
+// give no ranges: each of the case's files, its product's named as
+// revmap.Product names them, by its path line alone. So a fixture written
 // without inputs files is what an update would commit, and the report finds
 // no case that ran without one. Each inputs file is added after the
 // archive's last section, and an archive that doesn't end with a newline is
@@ -112,7 +112,7 @@ func mapped(data string) string {
 			}
 		case archive.Via:
 			c := caseOf(m)
-			c.files = append(c.files, revmap.File{Path: archive.InputID{}.Via(m.Test(), m.Path()).String()})
+			c.files = append(c.files, revmap.File{Path: revmap.Product(archive.InputID{}, m.Test().Name(), m.Path())})
 		}
 	}
 	for _, dir := range order {

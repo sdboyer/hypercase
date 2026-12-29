@@ -113,9 +113,9 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         out/import/go/inputs differs (-golden +got):
             in/import/out/names/error.txt
-          via/import/go/names/outcome
+          via/import/names/outcome
             in/import/out/names/outcome
-        + via/import/go/resolve/error
+        + via/import/resolve/error
         +   in/import/out/resolve/error
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         out/import/go/outcome differs (-golden +got):
@@ -620,11 +620,11 @@ $ go test  # chain
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/go/inputs differs (-golden +got):
-        + via/import/go/evaluate/fatal
+        + via/import/evaluate/fatal
         +   in/import/out/evaluate/fatal
-          via/import/go/evaluate/out/values.txt
+          via/import/evaluate/out/values.txt
             in/import/out/evaluate/out/values.txt
-          via/import/go/quote/A1
+          via/import/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         out/import/go/outcome differs (-golden +got):
         - panicked
@@ -665,22 +665,22 @@ $ go test  # chain
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/go/inputs differs (-golden +got):
-        + via/import/go/evaluate/fatal
+        + via/import/evaluate/fatal
         +   in/import/out/evaluate/fatal
-          via/import/go/evaluate/out/values.txt
+          via/import/evaluate/out/values.txt
             variant/doubled/in/import/out/evaluate/out/values.txt
-          via/import/go/quote/A1
+          via/import/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         variant/doubled/via/import/go/evaluate/fatal has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         perturbation/louder/go/out/import/go/inputs differs (-golden +got):
-        + via/import/go/evaluate/fatal
+        + via/import/evaluate/fatal
         +   in/import/out/evaluate/fatal
-          via/import/go/evaluate/out/values.txt
-            perturbation/louder/go/in/import/out/evaluate/out/values.txt
-          via/import/go/quote/A1
+          via/import/evaluate/out/values.txt
+            perturbation/louder/in/import/out/evaluate/out/values.txt
+          via/import/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         perturbation/louder/go/via/import/go/evaluate/fatal has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.

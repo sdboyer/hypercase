@@ -1,12 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/register.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::valid_path;
 use jenny::quote::quote;
 
-use crate::archive::{PARAMS_TREE, reserved_for, valid_corpus_dir, valid_test_name};
+use crate::archive::{PARAMS_TREE, VIA, reserved_for, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
@@ -37,14 +37,14 @@ use crate::{Check, Converter, CrossCheck, FileConverter, Hypothesis, RawSuite, S
 /// initializes:
 ///
 /// ```compile_fail,E0277
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
 /// # use hypercase::{Converter, Registration};
 /// let parse: Converter<String, Vec<String>> = Converter {
 ///     name: Name::new("parse"),
 ///     description: "Splits.".to_owned(),
 ///     outputs: Vec::new(),
-///     run: Rc::new(|_, s: &String| Ok(vec![s.clone()])),
+///     run: Arc::new(|_, s: &String| Ok(vec![s.clone()])),
 /// };
 /// Registration::new().register([parse.into()]);
 /// ```
@@ -166,8 +166,8 @@ impl From<RegisterOption> for Item {
 }
 
 /// A registration that isn't a declaration: the tests the package owns,
-/// the converters it uses, where its corpus root is, or that it runs the
-/// root-package check. Go: Option.
+/// the converters it uses, where its corpus root is, that it runs the
+/// root-package check, or that it runs its inputs at once. Go: Option.
 pub struct RegisterOption {
     apply: Box<dyn FnOnce(&mut Registrations)>,
 }
@@ -242,7 +242,7 @@ impl From<CrossCheck> for Owned {
 /// compile:
 ///
 /// ```compile_fail,E0277
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
 /// # use hypercase::{r#use, Suite};
 /// let echo: Suite<String> = Suite {
@@ -250,7 +250,7 @@ impl From<CrossCheck> for Owned {
 ///     description: "Echoes.".to_owned(),
 ///     probe: None,
 ///     outputs: Vec::new(),
-///     run: Rc::new(|_, _| {}),
+///     run: Arc::new(|_, _| {}),
 ///     classifier: None,
 /// };
 /// r#use([echo.into()]);
@@ -304,7 +304,7 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
                         r.add_converter(l)
                     }
                     OwnedKind::Perturbation(e) => {
-                        r.own_perturbation(Rc::new(perturbations::Perturbation::new(e)))
+                        r.own_perturbation(Arc::new(perturbations::Perturbation::new(e)))
                     }
                 }
             }
@@ -411,6 +411,57 @@ pub fn root_package() -> RegisterOption {
     }
 }
 
+/// The option that runs the inputs of each corpus the package reads at once:
+/// [`main`](crate::main) runs each archive's inputs on a thread of its own,
+/// beside the corpus's other archives, as many at once as the harness's
+/// `--test-threads` gives, or, without it, `RUST_TEST_THREADS`, or, without
+/// that, as many as [`std::thread::available_parallelism`] counts.
+/// `--test-threads 0`, a `RUST_TEST_THREADS` that isn't a whole number of 1 or
+/// more, and, without either, a machine whose parallelism can't be counted each
+/// fail the run, saying why, unless it only lists its tests. An archive's own
+/// inputs run in order on its thread, as without the option: its base's cases,
+/// then each variant's, then, in an update, the write of what they made. An
+/// input's tests run in order too, since they share its converters' products.
+/// The corpora run one after another, and what runs before them, such as the
+/// root-package check, and after them, such as the corpus checks, runs as
+/// without the option.
+///
+/// Each archive's thread is named after the archive, `<corpus>/<archive>`,
+/// and has a stack of 8 MiB, the main thread's on Linux and macOS, where the
+/// cases run without the option. A panic on it that nothing catches prints
+/// where the harness reports the step it struck in, as without the option,
+/// under the thread's name, in the form std's panic hook gives it as
+/// `RUST_BACKTRACE` asks: unset or `0`, std's note on backtraces follows the
+/// first such panic; `full`, a backtrace in std's full form follows each;
+/// and any other value, one in std's short form, with std's note on what
+/// that form leaves out. The backtrace's frames aren't those std's hook
+/// prints.
+///
+/// What the run writes is what a run of one input at a time writes, byte for
+/// byte, and the harness reports each case, with its messages, in the order
+/// such a run does. A bug in hypercase can make the two runs differ
+/// ([sdboyer/hypercase#268](https://github.com/sdboyer/hypercase/issues/268)):
+/// where one of hypercase's own steps panics right after a case that panicked,
+/// a run one at a time doesn't run the archive's next case, and the archive's
+/// thread runs it, before the archive's write. The package's suites,
+/// converters, probes, predicates and project hooks then run on several threads
+/// at once, which is why each function a package registers is `Send + Sync`;
+/// the values of an archive's inputs, and what its converters make of them, are
+/// made and read on its thread alone. Registering it panics with hypercase's
+/// refusal when the registration already has it. Go: ConcurrentInputs.
+pub fn concurrent_inputs() -> RegisterOption {
+    RegisterOption {
+        apply: Box::new(|r: &mut Registrations| {
+            if r.concurrent_inputs {
+                refuse(
+                    "Register was given hypercase.ConcurrentInputs a second time. Pass it once.",
+                );
+            }
+            r.concurrent_inputs = true;
+        }),
+    }
+}
+
 /// What the package registered. Go: registrations, held in the package
 /// global reg; here the [`Registration`] value holds it, so it has no
 /// mutex and no "started" flag.
@@ -418,19 +469,20 @@ pub(crate) struct Registrations {
     pub(crate) project: Option<Project>,
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
-    pub(crate) types: Vec<Rc<RegisteredType>>,
+    pub(crate) types: Vec<Arc<RegisteredType>>,
     /// The converters, owned and used.
-    pub(crate) converters: Vec<Rc<RegisteredConverter>>,
+    pub(crate) converters: Vec<Arc<RegisteredConverter>>,
     /// The owned suites and converters.
-    pub(crate) tests: Vec<Rc<Test>>,
+    pub(crate) tests: Vec<Arc<Test>>,
     /// The perturbations given to [`own`].
-    pub(crate) owned_perturbations: Vec<Rc<perturbations::Perturbation>>,
+    pub(crate) owned_perturbations: Vec<Arc<perturbations::Perturbation>>,
     /// The corpus checks, the hypotheses and the cross-checks.
     pub(crate) checks: Vec<RegisteredCheck>,
     /// The corpus root, relative to the workspace root.
     pub(crate) root: CorpusRoot,
     pub(crate) root_set: bool,
     pub(crate) root_package: bool,
+    pub(crate) concurrent_inputs: bool,
 }
 
 impl Default for Registrations {
@@ -447,6 +499,7 @@ impl Default for Registrations {
             root: CorpusRoot::workspace_root(),
             root_set: false,
             root_package: false,
+            concurrent_inputs: false,
         }
     }
 }
@@ -505,7 +558,7 @@ impl Registrations {
         check_patterns("suite", &c.name, &c.outputs);
         check_inputs("suite", &c.name, &c.outputs);
         self.check_test_name("suite", &c.name, &c.describe());
-        self.tests.push(Rc::new(c));
+        self.tests.push(Arc::new(c));
     }
 
     /// Go: addConverter. A converter's name is a Name, and its run a
@@ -557,10 +610,10 @@ impl Registrations {
             }
         }
         self.check_test_name("converter", &l.name, &l.describe());
-        let l = Rc::new(l);
+        let l = Arc::new(l);
         self.converters.push(l.clone());
         if l.owned {
-            self.tests.push(Rc::new(converter_test(&l)));
+            self.tests.push(Arc::new(converter_test(&l)));
         }
     }
 
@@ -604,7 +657,7 @@ impl Registrations {
             perturbations: e
                 .perturbations
                 .into_iter()
-                .map(|tr| Rc::new(perturbations::Perturbation::new(tr)))
+                .map(|tr| Arc::new(perturbations::Perturbation::new(tr)))
                 .collect(),
         };
         // Go refuses a value converter whose product is a corpus type as
@@ -651,7 +704,7 @@ impl Registrations {
             }
         }
         check_perturbations(&t);
-        self.types.push(Rc::new(t));
+        self.types.push(Arc::new(t));
     }
 }
 
@@ -690,7 +743,78 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
                 quote(&o.pattern)
             ));
         }
+        // A pattern that may match a path under via/, as */x may, and
+        // other paths too, is left to the run, which fails a case on an
+        // output there.
+        if o.pattern
+            .split_once('/')
+            .is_some_and(|(first, _)| matches_only(first, VIA))
+        {
+            refuse(&format!(
+                "the {kind} {name} declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                quote(&o.pattern)
+            ));
+        }
     }
+}
+
+/// Whether the path.Match pattern of one path segment, `pattern`, matches
+/// `name` and nothing else: whether each of its terms matches one
+/// character, `name`'s, as a character, an escaped one, or a class that
+/// admits only it does. A pattern it can't read, which path.Match refuses,
+/// matches nothing only. Go: matchesOnly.
+pub(crate) fn matches_only(pattern: &str, name: &str) -> bool {
+    let mut got = String::new();
+    let mut rest = pattern;
+    while let Some(first) = rest.chars().next() {
+        let read = match first {
+            '*' | '?' => return false,
+            '[' => only_in_class(&rest[1..]),
+            _ => pattern_char(rest),
+        };
+        let Some((c, after)) = read else {
+            return false;
+        };
+        got.push(c);
+        rest = after;
+    }
+    got == name
+}
+
+/// The one character a character class admits, read after its `[`, and the
+/// pattern after its `]`; or none, for a class that admits more than one
+/// character, or none, as a negated one does, and for one it can't read.
+/// Go: onlyInClass.
+fn only_in_class(pattern: &str) -> Option<(char, &str)> {
+    if pattern.starts_with('^') {
+        return None;
+    }
+    let (mut c, mut rest, mut n) = ('\0', pattern, 0);
+    loop {
+        if rest.is_empty() {
+            return None;
+        }
+        if n > 0 && rest.starts_with(']') {
+            return Some((c, &rest[1..]));
+        }
+        let (lo, mut after) = pattern_char(rest)?;
+        let mut hi = lo;
+        if let Some(range) = after.strip_prefix('-') {
+            (hi, after) = pattern_char(range)?;
+        }
+        if lo != hi || n > 0 && lo != c {
+            return None;
+        }
+        (c, rest, n) = (lo, after, n + 1);
+    }
+}
+
+/// One character of a pattern, or an escaped one, and the pattern after
+/// it; or none, at a `\` that ends the pattern. Go: patternChar.
+fn pattern_char(pattern: &str) -> Option<(char, &str)> {
+    let pattern = pattern.strip_prefix('\\').unwrap_or(pattern);
+    let c = pattern.chars().next()?;
+    Some((c, &pattern[c.len_utf8()..]))
 }
 
 fn check_product_patterns(l: &RegisteredConverter) {

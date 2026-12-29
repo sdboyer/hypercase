@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/jenny/adapt_test.go (0b7b485).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jenny::{Builder, Error, File, Jenny, new_file, pipeline};
 
@@ -104,16 +104,19 @@ fn test_adapt_drops_nil() {
     assert_eq!(paths(&must_gen(&j, &groups()[..1])), ["zero"]);
 
     // all dropped means subtree does not run
-    let called = Cell::new(false);
+    let called = AtomicBool::new(false);
     let j = gr().adapt(
         |_: &Group| -> Result<Vec<Type>, Error> { Ok(Vec::new()) },
         [ty().new("M", |_: &[Type]| -> Result<Option<File>, Error> {
-            called.set(true);
+            called.store(true, Ordering::Relaxed);
             Ok(None)
         })],
     );
     must_gen(&j, &groups());
-    assert!(!called.get(), "subtree ran with zero inputs");
+    assert!(
+        !called.load(Ordering::Relaxed),
+        "subtree ran with zero inputs"
+    );
 }
 
 /// Go: TestAdaptErrors.

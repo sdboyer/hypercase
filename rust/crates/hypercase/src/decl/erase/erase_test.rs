@@ -6,7 +6,7 @@
 
 use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jenny::fs::Fs;
 use jenny::{Files, Jenny, r#for, new_file};
@@ -50,7 +50,7 @@ fn doubled() -> Perturbation<Sheet> {
         description: "Doubles A1.".to_owned(),
         gives: vec![flaw("doubled")],
         keeps: vec![flaw("circular")],
-        probe: Some(Rc::new(|s: &Sheet| match s.view().read_file("sheet/A1") {
+        probe: Some(Arc::new(|s: &Sheet| match s.view().read_file("sheet/A1") {
             Ok(_) => Ok(()),
             Err(_) => Err("it has no A1".to_owned()),
         })),

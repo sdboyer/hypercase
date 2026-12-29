@@ -3,7 +3,7 @@
 
 // walkthrough/sheets/tutorial/step05/tests/evaluate_test.rs
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{Flaw, Inputs, Output};
@@ -47,7 +47,7 @@ fn evaluate() -> RawSuite {
                 inputs: Some(Inputs::All),
             },
         ],
-        run: Rc::new(|t: &T, input: &View| {
+        run: Arc::new(|t: &T, input: &View| {
             let out = match sheet::eval_table_fs(input) {
                 Ok(out) => out,
                 Err(err) => {

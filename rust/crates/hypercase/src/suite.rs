@@ -4,6 +4,7 @@
 use std::any::{Any, TypeId, type_name};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::Error;
 use crate::archive::{Gap, Name, TestId, View};
@@ -69,7 +70,7 @@ pub struct Suite<In: 'static> {
 
 /// A suite's function: [`Suite::run`]. It receives the case's [`T`] and
 /// the value of the type the suite consumes. Go: `func(t *T, in In)`.
-pub type RunFn<In> = Rc<dyn Fn(&T, &In)>;
+pub type RunFn<In> = Arc<dyn Fn(&T, &In) + Send + Sync>;
 
 /// A suite over the raw input views of the archives of one directory,
 /// `testdata/<corpus>/` under the corpus root, which no corpus type declares.
@@ -81,7 +82,7 @@ pub type RunFn<In> = Rc<dyn Fn(&T, &In)>;
 /// [`View`] makes a RawSuite:
 ///
 /// ```compile_fail,E0599
-/// # use std::rc::Rc;
+/// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
 /// # use hypercase::Suite;
 /// let echo: Suite<String> = Suite {
@@ -89,7 +90,7 @@ pub type RunFn<In> = Rc<dyn Fn(&T, &In)>;
 ///     description: "Echoes.".to_owned(),
 ///     probe: None,
 ///     outputs: Vec::new(),
-///     run: Rc::new(|_, _| {}),
+///     run: Arc::new(|_, _| {}),
 ///     classifier: None,
 /// };
 /// let raw = echo.raw(Name::new("script"));
@@ -171,10 +172,10 @@ pub(crate) fn own_gaps(gaps: Vec<Gap>) -> Vec<Gap> {
 
 /// An erased probe, of a suite's test: Go's `func(in any) (string,
 /// bool)`.
-pub(crate) type ErasedProbe = Rc<dyn Fn(&dyn Any) -> Result<(), String>>;
+pub(crate) type ErasedProbe = Arc<dyn Fn(&dyn Any) -> Result<(), String> + Send + Sync>;
 
 /// An erased suite's function.
-pub(crate) type ErasedRun = Rc<dyn Fn(&T, &dyn Any)>;
+pub(crate) type ErasedRun = Arc<dyn Fn(&T, &dyn Any) + Send + Sync>;
 
 /// A test with its type erased: a suite's, or a converter's. Go: aTest.
 pub(crate) struct Test {
@@ -190,7 +191,7 @@ pub(crate) struct Test {
     /// A suite's classifier, if it has one.
     pub(crate) classifier: Option<ErasedClassifier>,
     /// The test's converter, for a converter's test.
-    pub(crate) converter: Option<Rc<RegisteredConverter>>,
+    pub(crate) converter: Option<Arc<RegisteredConverter>>,
 }
 
 impl Test {
@@ -244,9 +245,9 @@ impl<In: 'static> Suite<In> {
     fn erase(self, corpus: String) -> Test {
         let probe = self
             .probe
-            .map(|probe| Rc::new(move |input: &dyn Any| probe(typed::<In>(input))) as ErasedProbe);
+            .map(|probe| Arc::new(move |input: &dyn Any| probe(typed::<In>(input))) as ErasedProbe);
         let run = self.run;
-        let run = Rc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as ErasedRun;
+        let run = Arc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as ErasedRun;
         Test {
             name: self.name.as_str().to_owned(),
             description: self.description,
@@ -289,15 +290,15 @@ pub(crate) struct RegisteredType {
     pub(crate) description: String,
     pub(crate) go_type: Ty,
     /// Makes a value of the type from its input view.
-    pub(crate) new: Rc<dyn Fn(View) -> Rc<dyn Any>>,
-    pub(crate) perturbations: Vec<Rc<Perturbation>>,
+    pub(crate) new: Arc<dyn Fn(View) -> Rc<dyn Any> + Send + Sync>,
+    pub(crate) perturbations: Vec<Arc<Perturbation>>,
 }
 
 /// An erased value converter's function. Go: converter.run.
-pub(crate) type ValueRunFn = Rc<dyn Fn(&T, &dyn Any) -> Result<Rc<dyn Any>, Error>>;
+pub(crate) type ValueRunFn = Arc<dyn Fn(&T, &dyn Any) -> Result<Rc<dyn Any>, Error> + Send + Sync>;
 
 /// An erased file converter's function. Go: converter.files.
-pub(crate) type FileRunFn = Rc<dyn Fn(&T, &dyn Any) -> Result<jenny::Files, Error>>;
+pub(crate) type FileRunFn = Arc<dyn Fn(&T, &dyn Any) -> Result<jenny::Files, Error> + Send + Sync>;
 
 /// A registered [`Converter`](crate::Converter) or
 /// [`FileConverter`](crate::FileConverter), owned or used. Go: converter,
@@ -341,7 +342,7 @@ impl RegisteredConverter {
 }
 
 /// The converter's test, in the package that owns it. Go: converter.test.
-pub(crate) fn converter_test(l: &Rc<RegisteredConverter>) -> Test {
+pub(crate) fn converter_test(l: &Arc<RegisteredConverter>) -> Test {
     Test {
         name: l.name.clone(),
         description: l.description.clone(),

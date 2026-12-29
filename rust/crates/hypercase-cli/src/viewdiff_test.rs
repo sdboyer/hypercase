@@ -335,14 +335,14 @@ fn test_view_unreached() {
     const PRICES: &str = "step11/testdata/csv/prices.txtar";
     let p = format!("{}/{PRICES}", g.dir);
     let data = std::fs::read_to_string(&p).unwrap_or_else(|err| panic!("{p}: {err}"));
-    const A1: &str = "via/import/go/sheet/A1\n  in/csv/prices.csv:1-1\n";
+    const A1: &str = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n";
     assert!(
         data.contains(A1),
         "{PRICES} maps no A1 of import's to its first line"
     );
     g.write(&files(&[(
         PRICES,
-        &data.replacen(A1, "via/import/go/sheet/A1\n  in/csv/prices.csv\n", 1),
+        &data.replacen(A1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1),
     )]));
     let ch = model(&g, "step11", &["--base", "HEAD"])
         .changes

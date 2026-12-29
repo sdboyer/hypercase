@@ -48,7 +48,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/calc/rust/outcome --
 passed
 reads circular
@@ -60,7 +60,7 @@ B1 =A1
 -- perturbation/looped/rust/out/format/rust/inputs --
 formulas.txt
   in/sheet/B1
-  perturbation/looped/rust/in/sheet/A1
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/rust/out/format/rust/outcome --
 passed
 -- perturbation/looped/rust/out/parse/rust/inputs --
@@ -71,7 +71,7 @@ A1 -> A1: cycle
   sheet/A1:1: =A1
 -- perturbation/looped/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/looped/rust/in/sheet/A1:1-1
+  perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/rust/out/resolve/rust/outcome --
 passed
 reads circular
@@ -88,8 +88,8 @@ A2 -> B2 -> A2: cycle
   sheet/B2:1: =A2
 -- perturbation/renamed/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
-  perturbation/renamed/rust/in/sheet/B2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/rust/out/calc/rust/outcome --
 passed
 reads circular
@@ -100,8 +100,8 @@ A2 =B2
 B2 =A2
 -- perturbation/renamed/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/renamed/rust/in/sheet/A2
-  perturbation/renamed/rust/in/sheet/B2
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/rust/out/format/rust/outcome --
 passed
 -- perturbation/renamed/rust/out/parse/rust/inputs --
@@ -113,8 +113,8 @@ A2 -> B2 -> A2: cycle
   sheet/B2:1: =A2
 -- perturbation/renamed/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/renamed/rust/in/sheet/A2:1-1
-  perturbation/renamed/rust/in/sheet/B2:1-1
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/rust/out/resolve/rust/outcome --
 passed
 reads circular

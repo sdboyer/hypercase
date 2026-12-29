@@ -55,9 +55,10 @@ the repository's root, which Go's root package runs too. The `corpus` test
 target of `hypercase-selftest` registers the suites `names`, over
 `testdata/names/`, and `listing`, over `testdata/listings/`, with the
 root-package check, which it registers from its crate by naming the
-workspace root as its corpus root, `hypercase::root(".")`. The suites
-`packages` and `corpus-roots` are Go's alone: they test how Go finds its
-modules and packages.
+workspace root as its corpus root, `hypercase::root(".")`. It registers
+`hypercase::concurrent_inputs()` too, so the corpus's inputs run at once,
+as Go's root package's do. The suites `packages` and `corpus-roots` are
+Go's alone: they test how Go finds its modules and packages.
 
 A test of one name is one test in both languages, so `names` and `listing`
 describe themselves, their outputs and their corpus types as Go's do, and
