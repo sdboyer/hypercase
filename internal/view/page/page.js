@@ -1553,7 +1553,7 @@
     const v = input.variants[r.v];
     const row = rows.get(v.input);
     const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : '';
-    const name = `<span class="vname" title="${esc(variantLabel(v))}${made(v) && row ? ': its input' : ''}">${vlabel(v, made(v) && row ? data('open', [input.archive, v.input, '']) : '')}</span>`;
+    const name = `<span class="vname" title="${esc(variantLabel(v))}${made(v) ? ': its input' : ''}">${vlabel(v, made(v) ? data('open', [input.archive, v.input, '']) : '')}</span>`;
     return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}${gapChip(row)}${flawsChip([row])}</th>`;
   }
 
