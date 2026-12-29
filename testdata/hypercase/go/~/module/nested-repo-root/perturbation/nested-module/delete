@@ -1,4 +1,4 @@
 module/format/format_test.go
 module/sub/.git
 module/sub/corp/README
-module/testdata/hypercase/go/format.json
+module/testdata/hypercase/go/format/registry.json

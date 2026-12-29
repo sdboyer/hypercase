@@ -37,9 +37,8 @@ var sheetType = decl.Type[Sheet]{
 var sheetTypeName = registry.TypeName{Spelling: "snapshot.Sheet", Path: "github.com/sdboyer/hypercase/snapshot.Sheet"}
 
 // twice is the archive the tests work on, testdata/sheet/twice.txtar: a
-// base with its comment, flaws, gaps and outputs; the hand-written
-// variants cycle, which replaces B1, adds C1 and deletes D1, and missing;
-// and the perturbation looped's variant.
+// base with its comment, flaws and gaps, and the hand-written variants
+// cycle, which replaces B1, adds C1 and deletes D1, and missing.
 func twice(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "sheet", "twice.txtar"))

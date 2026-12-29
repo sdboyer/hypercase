@@ -306,7 +306,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
 	s.settle(stripModule...)
-	const b = "testdata/hypercase/go/b.json"
+	const b = "testdata/hypercase/go/b/registry.json"
 	g, err := registry.Parse(s.read(b))
 	if err != nil {
 		t.Fatal(err)
@@ -360,7 +360,7 @@ var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", la
 // in gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "testdata/hypercase/go/b.json", false)
+	s := viaDisputed(t, "testdata/hypercase/go/b/registry.json", false)
 	const claims = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
 	const disagree = "disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
 	r := s.normal("strip-a")
@@ -401,7 +401,7 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 // leaves the check passing.
 func TestStripRootCheckViaUntested(t *testing.T) {
 	t.Parallel()
-	s := viaDisputed(t, "testdata/hypercase/go/c.json", true)
+	s := viaDisputed(t, "testdata/hypercase/go/c/registry.json", true)
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/go/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
 		claims      = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
@@ -409,13 +409,13 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	)
 	gaps := map[string]string{"gaps": viaGaps, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/c.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/c/registry.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "testdata/hypercase/go/c.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
+	s.fails(r, "testdata/hypercase/go/c/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
 	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
-	s.remove("testdata/hypercase/go/c.json", "delete c's registry, as its failure says")
+	s.remove("testdata/hypercase/go/c/registry.json", "delete c's registry, as its failure says")
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
 	s.lacks(r, "remove the gap")
@@ -695,59 +695,69 @@ func TestRootCheckLinks(t *testing.T) {
 }
 
 // TestUpdateLinks: an update writes nothing when its walk finds a
-// symbolic link under the corpus root's testdata/. Every write there would
-// go through it, outside the corpus root or in the link's place, and the
-// root-package check runs in normal runs alone. So the update refuses at
-// its start, the root package's and another's alike, whatever the link
-// names and whatever the update has to write: an archive, the root
-// package's registry, or nothing. It fails with the check's reason, and
-// leaves the corpus root and the link's target as they were, with no lock
-// file in either. With the link replaced, each update writes what it has
-// to.
+// symbolic link under the corpus root's testdata/, or in its package's
+// harness directory, or in place of a directory on the way to it. The
+// root-package check runs in normal runs alone, and a write in the harness
+// directory would go through such a link, outside it or in the link's
+// place. So the update refuses at its start, the root package's and
+// another's alike, whatever the link names and whatever the update has to
+// write: a case's file, the package's registry, or nothing. It fails with
+// the check's reason, and leaves the tree and the link's target as they
+// were. A link in another package's harness directory is in no place
+// the update writes, but a run that reads that package's files refuses it
+// there, as every reader does. With the link replaced, each update writes
+// what it has to.
 func TestUpdateLinks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	const reg = "testdata/hypercase/go/..json"
-	settled, settledReg := s.read(prices), s.read(reg)
-	staleA, staleB := archive.Parse(settled), archive.Parse(settled)
-	move("out/parse/go/outcome", "out/import/go/")(staleA)
-	set("out/evaluate/go/values.txt", "a1 0\nb1 0\n")(staleB)
+	const (
+		reg     = "testdata/hypercase/go/~/registry.json"
+		outcome = "testdata/hypercase/go/~/export/prices/out/parse/outcome"
+		values  = "testdata/hypercase/go/b/export/prices/out/evaluate/values.txt"
+	)
+	settledReg, settledOutcome, settledValues := s.read(reg), s.read(outcome), s.read(values)
 	type file struct {
 		data []byte
 		why  string
 	}
 	var (
-		archiveA  = file{staleA.Format(), "parse's outcome, out of its place, where the root package's update puts it back"}
-		archiveB  = file{staleB.Format(), "evaluate's values, wrong, which ./b's update writes again"}
-		archiveOK = file{settled, "the archive as the updates leave it"}
-		regStale  = file{append(slices.Clone(settledReg), '\n'), "the root package's registry, with a blank line its update removes"}
-		regOK     = file{settledReg, "the root package's registry as its update leaves it"}
-		a, b      = childRun{"", "strip-a", true}, childRun{"b", "strip-b", true}
+		outcomeStale = file{[]byte("failed\n"), "parse's outcome, wrong, which the root package's update writes again"}
+		outcomeOK    = file{settledOutcome, "parse's outcome as the root package's update leaves it"}
+		valuesStale  = file{[]byte("a1 0\nb1 0\n"), "evaluate's values, wrong, which ./b's update writes again"}
+		valuesOK     = file{settledValues, "evaluate's values as ./b's update leaves them"}
+		regStale     = file{append(slices.Clone(settledReg), '\n'), "the root package's registry, with a blank line its update removes"}
+		regOK        = file{settledReg, "the root package's registry as its update leaves it"}
+		a, b         = childRun{"", "strip-a", true}, childRun{"b", "strip-b", true}
 	)
 	put := func(rel string, f file) {
 		if !bytes.Equal(s.read(rel), f.data) {
 			s.write(rel, f.data, f.why)
 		}
 	}
-	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	const fix = ", so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again."
 	for _, l := range []struct {
 		rel, target string
 		update      childRun
-		archive     file // prices, as the update reads it
+		outcome     file // parse's outcome, which the root package writes
+		values      file // evaluate's values, which ./b writes
 		registry    file // the root package's registry
 		why         string
 	}{
-		{"testdata/export", "", a, archiveA, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
-		{prices, "", a, archiveA, regOK, "testdata/ holds no symbolic links: " + prices + " is one"},
-		{"testdata", "", a, archiveA, regOK, "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none"},
-		{"testdata/export", "", a, archiveOK, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
-		{"testdata/export", "../shared/missing", a, archiveA, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
-		{"testdata", "", a, archiveOK, regStale, "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none"},
-		{"testdata/export", "", b, archiveB, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
+		{"testdata/export", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
+		{prices, "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: " + prices + " is one"},
+		{"testdata", "", a, outcomeStale, valuesOK, regOK, "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none"},
+		{"testdata/export", "", a, outcomeOK, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
+		{"testdata/export", "../shared/missing", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
+		{"testdata", "", a, outcomeOK, valuesOK, regStale, "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none"},
+		{"testdata/hypercase", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/hypercase is one"},
+		{"testdata/hypercase/go/~", "", a, outcomeStale, valuesOK, regOK, "testdata/ holds no symbolic links: testdata/hypercase/go/~ is one"},
+		{outcome, "", a, outcomeOK, valuesOK, regStale, "testdata/ holds no symbolic links: " + outcome + " is one"},
+		{"testdata/export", "", b, outcomeOK, valuesStale, regOK, "testdata/ holds no symbolic links: testdata/export is one"},
+		{values, "", b, outcomeOK, valuesStale, regOK, "testdata/ holds no symbolic links: " + values + " is one"},
 	} {
-		put(prices, l.archive)
+		put(outcome, l.outcome)
+		put(values, l.values)
 		put(reg, l.registry)
 		before := s.snapshot()
 		s.link(l.rel, l.target)
@@ -758,14 +768,26 @@ func TestUpdateLinks(t *testing.T) {
 		s.unlink(l.rel)
 		s.unchanged(before)
 	}
-	put(prices, archiveA)
+	// A link in ./b's harness directory is in no place the root package's
+	// update writes, so its walk passes over it, but the run reads ./b's
+	// files of prices, and refuses the link there as every reader does,
+	// since a revision's tree has no file under it.
+	put(outcome, outcomeOK)
+	put(values, valuesOK)
+	put(reg, regOK)
+	before := s.snapshot()
+	s.link(values, "")
+	s.fails(s.update("strip-a"), "reading the files of "+prices+": "+values+" is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")
+	s.unlink(values)
+	s.unchanged(before)
+	put(outcome, outcomeStale)
 	put(reg, regStale)
 	s.passes(s.update("strip-a"))
-	s.same(prices, settled)
+	s.same(outcome, settledOutcome)
 	s.same(reg, settledReg)
-	put(prices, archiveB)
+	put(values, valuesStale)
 	s.passes(s.run(b.pkg, b.registration, true))
-	s.same(prices, settled)
+	s.same(values, settledValues)
 	s.passes(s.normal("strip-a"))
 	s.done()
 }
@@ -782,7 +804,7 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("testdata/export/testdata/hypercase/go/..json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
+	s.write("testdata/export/testdata/hypercase/go/~/registry.json", registry.Registry{CorpusRoot: introot.TopDir(), TestFiles: []string{introot.TestFiles}, Update: registry.Update{Dir: introot.TopDir(), Command: fixtureUpdate + "=1 go test ./..."}}.Marshal(), "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy")
 	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()

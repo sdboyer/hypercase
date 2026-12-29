@@ -266,7 +266,7 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
 	s.passes(s.run("b", "grid-converter", true))
-	if !s.exists("testdata/hypercase/go/b.json") {
+	if !s.exists("testdata/hypercase/go/b/registry.json") {
 		t.Fatal("b's first update wrote no registry")
 	}
 	trees := map[string]fs.FS{"cells": fstest.MapFS{"A1": {Data: []byte("6\n")}}}
@@ -290,9 +290,9 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	s.unchanged(before)
 	undeclared := "testdata/grid/ holds archives, and no registry declares the directory"
 	r := s.normal("ladder")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, undeclared)
-	s.remove("testdata/hypercase/go/b.json", "delete b's registry")
+	s.remove("testdata/hypercase/go/b/registry.json", "delete b's registry")
 	s.fails(s.normal("ladder"), undeclared)
 	s.done()
 }

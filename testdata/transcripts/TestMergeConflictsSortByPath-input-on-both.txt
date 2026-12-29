@@ -1,0 +1,63 @@
+# main and the branch each change the input
+$ edit .gitattributes  # what the repository says of its files
+$ edit testdata/script/twice.txtar  # an input
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-do
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git init -q -b main --object-format=sha1
+$ git add -A
+$ git commit -q -m the base
+$ git checkout -q -b branch
+$ edit testdata/script/twice.txtar  # change the input on the branch
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-do
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m the branch
+$ git checkout -q main
+$ edit testdata/script/twice.txtar  # change the input on main
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-do
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m main
+$ git checkout -q branch
+$ git merge -q main
+Auto-merging testdata/hypercase/go/~/script/twice/out/echo/values.txt
+CONFLICT (content): Merge conflict in testdata/hypercase/go/~/script/twice/out/echo/values.txt
+Auto-merging testdata/script/twice.txtar
+CONFLICT (content): Merge conflict in testdata/script/twice.txtar
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git diff --name-only --diff-filter=U
+testdata/hypercase/go/~/script/twice/out/echo/values.txt
+testdata/script/twice.txtar
+$ git checkout --ours -- testdata/script/twice.txtar
+$ git checkout --theirs -- testdata/hypercase
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-do
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m merge main
+$ go test  # merge-do
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS

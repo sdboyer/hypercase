@@ -653,13 +653,11 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s has problems of form, so none of its cases run, and no update writes it: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
 		{"Errorf", "%s: %s Write the input's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
-		{"Errorf", "%s has update-written sections out of their place. Run %s to put them in place.", "an archive's update-written sections out of place, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a flaw of that name. Declare the flaw, or correct the line.", "a flaws line naming no registered flaw, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases and variants a gap marks, and lists what it leaves. Then %s until nothing changes, and read what each run reports.", "sections no registry claims, in the root-package check"},
+		{"Errorf", "reading the files of %s in the harness directories: %v", "the files of an archive's cases in the harness directories of the corpus root's registries, which can't be read, in the root-package check"},
 	},
 	"runner.compareLangs": {
 		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
@@ -727,11 +725,6 @@ var messageSites = map[string][]messageSite{
 	"runner.declined": {
 		{"Skipf", "%s: %s declines the base: %s", "a variant its perturbation declines, with no note, which it skips: it fails nothing"},
 	},
-	"runner.orphanFindings": {
-		{"Errorf", "reading %s: %v", "the findings directory, which can't be read"},
-		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a findings temp file a write left"},
-		{"Errorf", "%s is the findings of no corpus check or hypothesis the package registers. If a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", "a findings file of no registered corpus check or hypothesis"},
-	},
 	"runner.listCorpora": {
 		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in a normal run, before any case runs"},
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, before any case runs"},
@@ -740,8 +733,11 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk.LinkReason words them, before any case runs"},
 	},
 	"runner.planCorpus": {
+		{"Logf", "%s has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.", "an archive whose problems of form keep its cases from running, which the root-package check reports"},
+		{"Errorf", "reading the files of %s: %v", "the files of an archive's cases in the harness directories the package reads, which can't be read"},
+	},
+	"runner.readArchives": {
 		{"Errorf", "reading %s: %v", "an archive that can't be read"},
-		{"Logf", "%s has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.", "an archive whose problems of form keep its cases from running, which the root-package check reports"},
 	},
 	"runner.planPaths": {
 		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
@@ -836,13 +832,24 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter has no product for the input: its run ended before it returned.", "a case before which converting stopped at a converter whose run ended through FailNow, which the converter's own case reports, and which it skips: it fails nothing"},
 		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter panicked on the input.", "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing"},
 	},
+	"runner.staleFiles": {
+		{"Errorf", "reading %s: %v", "the package's harness directory, which can't be read, before any case runs"},
+		{"Errorf", "reading %s: %v", "the checks/ directory of the package's harness directory, which can't be read, before any case runs"},
+		{"Errorf", "reading %s: %v", "a corpus's directory in the package's harness directory, which can't be read, before any case runs"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left in the package's harness directory, before any case runs"},
+		{"Errorf", "%s is a file a harness directory has no place for: %s. Delete it, or run hypercase strip, which removes it.", "an entry of the package's harness directory that the layout has no place for, before any case runs"},
+		{"Errorf", "%s is left by an update, and no update of the package writes it any longer: %s. Run %s to delete it.", "a stale entry of the package's harness directory, in a normal run, before any case runs"},
+		{"Errorf", "deleting %s: %v", "a stale entry of the package's harness directory, which the update can't delete"},
+		{"Errorf", "deleting the directories it emptied in %s: %v", "the directories of the package's harness directory that the update emptied, which it can't delete"},
+	},
 	"runner.usedPaths": {
 		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a converter used from a corpus its owner doesn't run it over, in the root-package check"},
 		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a converter used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
-		{"Errorf", "%s changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run %s again.", "an archive that changed while the update ran, which it doesn't write"},
-		{"Errorf", "writing %s: %v", "an archive the update can't write"},
+		{"Errorf", "reading %s again: %v", "an archive the update can't read again before it writes the files of its cases"},
+		{"Errorf", "%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it. Run %s again.", "an archive that changed while the update ran, for which it writes nothing"},
+		{"Errorf", "writing the files of %s: %v", "the files of an archive's cases, which the update can't write in the package's harness directory"},
 	},
 }
 

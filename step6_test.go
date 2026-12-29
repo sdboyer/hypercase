@@ -262,7 +262,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
 	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/~/registry.json")
 	s.done()
 }
 
@@ -473,7 +473,7 @@ func TestConverterRelations(t *testing.T) {
 	s := newSandbox(t, "no-archive")
 	s.passes(s.normal("converter-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/~/registry.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("converter-only"))
 	s.fails(s.normal("converter-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")

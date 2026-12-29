@@ -1,4 +1,4 @@
-testdata/hypercase/go/..json, of the corpus root .
+testdata/hypercase/go/~/registry.json, of the corpus root .
   the readers take it
-  the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/..json
+  the run of the package at . passes "." to hypercase.Root, and writes its registry at testdata/hypercase/go/~/registry.json
   a command run at . finds the corpus root .

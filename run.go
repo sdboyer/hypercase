@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
@@ -182,49 +183,74 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 // when it does: when a walk of the corpus root's testdata/, as the
 // root-package check walks it but into the directories it passes over
 // too, finds a symbolic link there, testdata/ itself included, or can't
-// finish, and likewise the repository's testdata/hypercase/, where the
-// update writes the package's registry, and the testdata/ it is in. Every
-// write the update makes there, the lock's included, would go through
-// such a link, and the check runs in normal runs alone, so the update
-// walks before it writes anything. A link made while the update runs is
-// left to the next normal run's check.
+// finish, and likewise the package's harness directory, where the update
+// writes, and each directory on the way to it from the repository's top.
+// Every write the update makes would go through such a link, and the check
+// runs in normal runs alone, so the update walks before it writes
+// anything. A link made while the update runs is left to the next normal
+// run's check.
 //
 // The check passes over the repository's registries, and leaves another
-// corpus root to that root's check. The update writes in both: the
-// package's registry, and a corpus's directory with another corpus root
-// in it. So the update refuses every link under this root's testdata/,
-// some that no check reports among them: one in another corpus root's
-// directory, outside that root's own testdata/.
+// corpus root to that root's check. The update's walk of testdata/ passes
+// over the repository's testdata/hypercase/ alone, where it walks only the
+// package's harness directory, so it refuses every link under this root's
+// testdata/, some that no check reports among them: one in another corpus
+// root's directory, outside that root's own testdata/.
 func (r *runner) refuseLinks(t *testing.T) bool {
 	t.Helper()
 	td := r.abs(r.root.Testdata())
-	var links []string
-	walked := map[string]bool{} // the directories walked, on disk
-	for _, dir := range []string{td, introot.TestdataIn(r.top)} {
-		if walked[dir] {
-			continue
+	// The repository's testdata/hypercase/, by its path under td, where td
+	// is the repository's testdata/, the walk of td passes over.
+	var registries string
+	if a, err := os.Stat(td); err == nil {
+		if b, err := os.Stat(filepath.Join(r.top, filepath.FromSlash(path.Dir(introot.Registries)))); err == nil && os.SameFile(a, b) {
+			registries = filepath.Join(td, path.Base(introot.Registries))
 		}
-		walked[dir] = true
+	}
+	var links []string
+	refused := func(dir string, err error) bool {
+		t.Errorf("reading %s: %v, so the update wrote nothing.\nFix what failed, then run %s again.", r.rel(dir), err, r.updateCmd())
+		return true
+	}
+	if _, err := os.Lstat(td); err == nil {
+		found, err := walk.LinksOutside(td, registries)
+		if err != nil {
+			return refused(td, err)
+		}
+		links = append(links, found...)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return refused(td, err)
+	}
+	// The harness directory, and each directory on the way to it, but one
+	// the walk of testdata/ found already.
+	dir := r.top
+	for _, name := range strings.Split(r.harness, "/") {
+		dir = filepath.Join(dir, name)
 		fi, err := os.Lstat(dir)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			continue
-		case err == nil && dir != td && fi.Mode()&fs.ModeSymlink == 0:
-			// Of the repository's testdata/, the update writes only in
-			// its hypercase/.
-			dir = filepath.Join(r.top, filepath.FromSlash(introot.Registries))
-			if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
-				continue
+			dir = ""
+		case err != nil:
+			return refused(dir, err)
+		case fi.Mode()&fs.ModeSymlink != 0:
+			if !slices.Contains(links, dir) {
+				links = append(links, dir)
 			}
+			dir = ""
 		}
+		if dir == "" {
+			break
+		}
+	}
+	if dir != "" {
 		found, err := walk.Links(dir)
 		if err != nil {
-			t.Errorf("reading %s: %v, so the update wrote nothing.\nFix what failed, then run %s again.", r.rel(dir), err, r.updateCmd())
-			return true
+			return refused(dir, err)
 		}
 		links = append(links, found...)
 	}
 	if len(links) > 0 {
+		slices.Sort(links)
 		reason, it := walk.LinkReason(td, links, r.rel)
 		t.Errorf("%s, so the update wrote nothing.\n"+walk.LinkFix+", then run %s again.", reason, it, r.updateCmd())
 		return true

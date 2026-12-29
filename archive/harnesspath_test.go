@@ -107,7 +107,7 @@ func TestCheckRefusesWritten(t *testing.T) {
 			{Name: tt.name, Data: []byte("x\n")},
 		}}
 		ps := a.Check()
-		if len(ps) != 1 || ps[0].Section != tt.name || !strings.Contains(ps[0].Msg, "an update writes this file") {
+		if len(ps) != 1 || ps[0].Section != tt.name || !strings.Contains(ps[0].Msg, "its file goes in a harness directory") {
 			t.Errorf("Check of an archive with %s gives %v, want one problem of that section", tt.name, ps)
 		}
 		if strings.HasPrefix(tt.name, "perturbation/") || strings.Contains(tt.name, "/cycle/") {
