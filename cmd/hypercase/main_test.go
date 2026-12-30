@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
@@ -42,10 +45,198 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 				g.Remove(e.Name())
 			}
 		}
-		g.Write(files)
+		write(t, g, files)
 		commits = append(commits, g.Commit(fmt.Sprint("revision ", i)))
 	}
 	return commits
+}
+
+// write writes files to the repository as g.Write does, but a member of a
+// packed file, by its location, as subtree.SplitMember splits it, into its
+// packed file, then moves each section an update writes out of each
+// archive among them, into the archive's packed file in the harness
+// directory of the package whose update writes it, by the registries in
+// the repository, as an update leaves it: a perturbation's variant's
+// input in its owner's, a case's files in its test's owner's, and the
+// rest in the first registry's of the file's language. So a fixture can
+// give a case's files in its archive, and gives all of them: an archive
+// with any such file loses what its directory in each harness directory
+// had. An archive that doesn't end with a newline stays as it is, as one
+// whose name Go ignores, starting with . or _, does, and one under a
+// corpus root whose registries can't be read: no command reads an archive
+// there.
+func write(t testing.TB, g *gittest.Repo, files map[string]string) {
+	t.Helper()
+	plain := map[string]string{}
+	members := map[string]map[string]string{} // by packed file: the members to write, by name
+	setMember := func(file, name, data string) {
+		if members[file] == nil {
+			members[file] = map[string]string{}
+		}
+		members[file][name] = data
+	}
+	for p, data := range files {
+		if file, name, ok := subtree.SplitMember(p); ok {
+			setMember(file, name, data)
+			continue
+		}
+		plain[p] = data
+	}
+	g.Write(plain)
+	declared := map[string]*registry.Declared{}
+	moved := map[string]string{}
+	for _, p := range slices.Sorted(maps.Keys(plain)) {
+		parts := strings.Split(p, "/")
+		i := len(parts) - 3
+		name, isArchive := strings.CutSuffix(parts[len(parts)-1], ".txtar")
+		if i < 0 || parts[i] != "testdata" || !isArchive || strings.ContainsAny(name[:1], "._") || !archive.ValidCorpusDir(parts[i+1]) || !strings.HasSuffix(files[p], "\n") {
+			continue
+		}
+		c, corpus := path.Join(append([]string{"."}, parts[:i]...)...), parts[i+1]
+		d, read := declared[c]
+		if !read {
+			d, _ = registry.ReadDeclared(os.DirFS(g.Dir), dirAt(c), false)
+			declared[c] = d
+		}
+		if d == nil || len(d.Regs) == 0 {
+			continue
+		}
+		a := archive.Parse([]byte(files[p]))
+		hand := &archive.Archive{Comment: a.Comment}
+		for _, sec := range a.Sections {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil || m.HandWritten() {
+				hand.Sections = append(hand.Sections, sec)
+				continue
+			}
+			w := writerOf(t, d, corpus, m)
+			setMember(registry.DirOf(w.Lang, w.Dir)+"/"+subtree.PackedFile(corpus, name), m.HarnessPath(), string(sec.Data))
+		}
+		if len(hand.Sections) < len(a.Sections) {
+			removeHarnessed(t, g, corpus, name)
+		}
+		moved[p] = string(hand.Format())
+	}
+	g.Write(moved)
+	for _, file := range slices.Sorted(maps.Keys(members)) {
+		err := subtree.Rewrite(filepath.Join(g.Dir, filepath.FromSlash(file)), func(m map[string][]byte) {
+			for name, data := range members[file] {
+				m[name] = []byte(data)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// readMember returns the bytes of the member at p, a member's location
+// from the top of g, as subtree.SplitMember splits it, or an error that is
+// fs.ErrNotExist where its packed file has no such member.
+func readMember(t testing.TB, g *gittest.Repo, p string) ([]byte, error) {
+	t.Helper()
+	file, name, ok := subtree.SplitMember(p)
+	if !ok {
+		t.Fatalf("%s is no member's location", p)
+	}
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(file)))
+	if err != nil {
+		return nil, err
+	}
+	ms, err := subtree.Unpack(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		if m.Name == name {
+			return m.Data, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: %w", p, fs.ErrNotExist)
+}
+
+// removeMember removes the member at p, a member's location from the top
+// of g, from its packed file.
+func removeMember(t testing.TB, g *gittest.Repo, p string) {
+	t.Helper()
+	file, name, ok := subtree.SplitMember(p)
+	if !ok {
+		t.Fatalf("%s is no member's location", p)
+	}
+	if err := subtree.Rewrite(filepath.Join(g.Dir, filepath.FromSlash(file)), func(m map[string][]byte) { delete(m, name) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// removeHarnessed removes the packed file of the archive of the given name
+// in the corpus from every harness directory in the repository.
+func removeHarnessed(t testing.TB, g *gittest.Repo, corpus, name string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(root.Registries), "*", "*", filepath.FromSlash(subtree.PackedFile(corpus, name))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// removeArchive removes the archive at p, a slash path from the top, and
+// its packed file in every harness directory, as removing the archive and
+// running the updates leaves the tree.
+func removeArchive(t testing.TB, g *gittest.Repo, p string) {
+	t.Helper()
+	g.Remove(p)
+	removeHarnessed(t, g, path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar"))
+}
+
+// harnessFile returns the location, from the top of g, of the member, as
+// the archive's grammar names it, of the archive at p, a slash path from
+// the top: in its packed file in the harness directory of the package
+// whose update writes it, as write puts it, and as subtree.SplitMember
+// splits it.
+func harnessFile(t testing.TB, g *gittest.Repo, p, member string) string {
+	t.Helper()
+	m, err := archive.ParseMember(member)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(p, "/")
+	corpus, name := parts[len(parts)-2], strings.TrimSuffix(parts[len(parts)-1], ".txtar")
+	d, err := registry.ReadDeclared(os.DirFS(g.Dir), dirAt(path.Join(append([]string{"."}, parts[:len(parts)-3]...)...)), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := writerOf(t, d, corpus, m)
+	return registry.DirOf(w.Lang, w.Dir) + "/" + subtree.PackedFile(corpus, name) + "/" + m.HarnessPath()
+}
+
+// writerOf returns the registry, of d, of the package whose update writes
+// the file of the member m of an archive of the corpus, as write says.
+func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Member) registry.Reg {
+	t.Helper()
+	in, l := m.Input(), m.Test().Lang()
+	if top := m.Top(); in.Kind() == archive.Perturbation && (top == archive.In || top == archive.Delete || top == archive.Declined) {
+		l = in.Lang()
+		if c := d.Corpus(corpus); c != nil {
+			for _, cp := range c.Perturbations {
+				if cp.ID == in {
+					return cp.Owner
+				}
+			}
+		}
+	} else if test := d.Test(m.Test()); test != nil && test.Owner != nil {
+		return *test.Owner
+	}
+	for _, g := range d.Regs {
+		if g.Lang == l {
+			return g
+		}
+	}
+	t.Fatalf("no %s registry for the harness directory of %s", l, m)
+	return registry.Reg{}
 }
 
 // module returns a module whose corpus root is its root, with one
@@ -126,16 +317,25 @@ func mapped(data string) string {
 // under returns files, those of a module whose corpus root is its root
 // and the top of its repository, as they are with the module in dir, a
 // slash path from the top, below a module at the top: each file under dir,
-// and each registry at the top, named by its package's path from there,
-// recording its corpus root's.
+// and each harness directory's at the top, named by its package's path
+// from there, its registry recording its corpus root's.
 func under(t *testing.T, dir string, files map[string]string) map[string]string {
 	t.Helper()
 	out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
 	for p, data := range files {
-		l, file, ok := strings.Cut(strings.TrimPrefix(p, root.Registries+"/"), "/")
-		pkg, named := root.PackageOfFile(file)
-		if !strings.HasPrefix(p, root.Registries+"/") || !ok || !named {
+		parts := strings.SplitN(strings.TrimPrefix(p, root.Registries+"/"), "/", 3)
+		if !strings.HasPrefix(p, root.Registries+"/") || len(parts) != 3 {
 			out[dir+"/"+p] = data
+			continue
+		}
+		l, rest := parts[0], parts[2]
+		pkg, named := root.PackageOfHarnessDir(parts[1])
+		if !named {
+			t.Fatalf("%s is in no package's harness directory", p)
+		}
+		moved := registry.DirOf(l, dirAt(path.Join(dir, pkg.Dir())))
+		if rest != root.RegistryFile {
+			out[moved+"/"+rest] = data
 			continue
 		}
 		g, err := registry.Parse([]byte(data))
@@ -143,7 +343,7 @@ func under(t *testing.T, dir string, files map[string]string) map[string]string 
 			t.Fatalf("the registry %s: %v", p, err)
 		}
 		g.CorpusRoot = dirAt(path.Join(dir, g.CorpusRoot.Dir()))
-		out[registry.PathOf(l, dirAt(path.Join(dir, pkg.Dir())))] = string(g.Marshal())
+		out[moved+"/"+rest] = string(g.Marshal())
 	}
 	return out
 }

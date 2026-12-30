@@ -49,7 +49,7 @@ use crate::suite::test_id;
 /// yet write the files the cross-check compares, and the cross-check is
 /// skipped, with no findings written, until they settle.
 ///
-/// Its findings are a golden, `testdata/checks/<name>.txt` in the package's
+/// Its findings are a golden, `checks/<name>.txt` in the package's harness
 /// directory, as a corpus check's are: for each group, the address of the
 /// first test's case of each input the group agrees on, one per line.
 ///
@@ -59,7 +59,8 @@ use crate::suite::test_id;
 pub struct CrossCheck {
     /// The cross-check's name, and that of its findings' file, under the
     /// naming rule. It is unique among the package's corpus checks,
-    /// hypotheses and cross-checks, whose findings share `testdata/checks/`.
+    /// hypotheses and cross-checks, whose findings share `checks/` in the
+    /// package's harness directory.
     pub name: Name,
     /// What the tests have in common. It is required.
     pub description: String,

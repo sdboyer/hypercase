@@ -129,6 +129,17 @@ impl InputId {
         format!("{self}/")
     }
 
+    /// What the names of the input's members in its archive's packed file
+    /// in a harness directory start with: "" for the base,
+    /// `variant/<name>/`, or `perturbation/<name>/`, as
+    /// [`Member::harness_path`] gives them. Go: InputID.HarnessPrefix.
+    pub fn harness_prefix(&self) -> String {
+        match self.kind {
+            None => String::new(),
+            Some(k) => format!("{}/{}/", k.as_str(), self.name),
+        }
+    }
+
     /// What the names of the input's in/ sections start with: in/, after
     /// the input's prefix. Go: InputID.InDir.
     pub fn in_dir(&self) -> String {
@@ -522,6 +533,24 @@ impl Member {
         &self.path
     }
 
+    /// The name of an update-written member in its archive's packed file in
+    /// a harness directory: its name less each language, since a harness
+    /// directory is one language's. The base's `out/<test>/<lang>/<file>` is
+    /// `out/<test>/<file>`, a hand-written variant's
+    /// `variant/<name>/via/<converter>/<lang>/<tree>/<file>` is
+    /// `variant/<name>/via/<converter>/<tree>/<file>`, and a perturbation's
+    /// `perturbation/<name>/<lang>/out/<test>/<lang>/<file>` is
+    /// `perturbation/<name>/out/<test>/<file>`. [`parse_harness_path`]
+    /// takes it back. Go: Member.HarnessPath.
+    pub fn harness_path(&self) -> String {
+        let prefix = self.input.harness_prefix();
+        match self.top {
+            IN => format!("{prefix}{IN}/{}", self.path),
+            OUT | VIA => format!("{prefix}{}/{}/{}", self.top, self.test.name(), self.path),
+            _ => format!("{prefix}{}", self.top),
+        }
+    }
+
     /// Whether the member is written by a person and never touched by an
     /// update: any member of the base or a hand-written variant but its
     /// out/ and via/. Go: Member.HandWritten.
@@ -539,6 +568,40 @@ impl fmt::Display for Member {
             VIA => write!(f, "{}{}", self.input.via_dir(&self.test), self.path),
             _ => write!(f, "{}{}", self.input.prefix(), self.top),
         }
+    }
+}
+
+/// Which members an archive's packed file has, in a message about one it
+/// has no place for, and [`parse_harness_path`]'s refusal of a name that is
+/// no update-written member's. Go: NoPlace, errNoPlace.
+pub const NO_PLACE: &str = "an archive's packed file has out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too";
+
+/// The update-written member of the name `p` in its archive's packed file
+/// in a harness directory of the language `lang`, as
+/// [`Member::harness_path`] gives it. It refuses a name that is no
+/// update-written member's. Go: ParseHarnessPath.
+pub fn parse_harness_path(lang: &str, p: &str) -> Result<Member, jenny::Error> {
+    let (mut prefix, mut rest) = (String::new(), p.to_owned());
+    match cut(p, "/") {
+        (VARIANT, r) => {
+            let (n, below) = cut(r, "/");
+            (prefix, rest) = (format!("{VARIANT}/{n}/"), below.to_owned());
+        }
+        (PERTURBATION, r) => {
+            let (n, below) = cut(r, "/");
+            (prefix, rest) = (format!("{PERTURBATION}/{n}/{lang}/"), below.to_owned());
+        }
+        _ => {}
+    }
+    let (top, r) = cut(&rest, "/");
+    if (top == OUT || top == VIA)
+        && let Some((test, file)) = r.split_once('/')
+    {
+        rest = format!("{top}/{test}/{lang}/{file}");
+    }
+    match parse_member(&format!("{prefix}{rest}")) {
+        Ok(m) if !m.hand_written() && m.harness_path() == p => Ok(m),
+        _ => Err(jenny::Error::new(NO_PLACE)),
     }
 }
 
@@ -749,3 +812,6 @@ pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
 
 #[cfg(test)]
 mod names_test;
+
+#[cfg(test)]
+mod harnesspath_test;

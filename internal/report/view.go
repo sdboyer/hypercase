@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -18,8 +20,21 @@ import (
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
+
+// workingLock returns the lock of the corpus root root in the working tree
+// whose top is top, on disk, or "" where the corpus root has no testdata/
+// directory, whose lock file is in it: there, no update writes, and the
+// view takes no lock.
+func workingLock(top string, root introot.RepoDir) string {
+	dir := filepath.Join(top, filepath.FromSlash(root.Dir()))
+	if fi, err := os.Lstat(introot.TestdataIn(dir)); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return introot.LockIn(dir)
+}
 
 // WorkingTree is the name a view gives the working tree, its revision when
 // it is given none.
@@ -87,12 +102,12 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	}
 	rev := Rev{Name: WorkingTree}
 	var tree fs.FS
+	var workTop string // the working tree's top on disk, where the view shows it
 	if opts.Rev == "" {
-		top, err := repo.Top()
-		if err != nil {
+		if workTop, err = repo.Top(); err != nil {
 			return nil, err
 		}
-		tree = gitfs.WorkTree(top)
+		tree = gitfs.WorkTree(workTop)
 	} else if rev, tree, err = commitOf(opts.Rev); err != nil {
 		return nil, err
 	}
@@ -107,6 +122,9 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	var unread *unreadSet
 	for i := range revs {
 		locs[i] = locate(root)
+		if i == head && opts.Rev == "" {
+			locs[i].lock = workingLock(workTop, root)
+		}
 		if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
 			continue
 		} else if err != nil {
@@ -296,7 +314,7 @@ func viewPackages(s *snapshot, d *registry.Declared, text func(string) view.Text
 // viewCrossChecks returns each cross-check the registries list, by package,
 // in the packages' order, then by name, with the groups of tests it pairs among the tests that have cases,
 // and the standing of each input that some test of a group has a case of.
-// A case's files are those it commits under out/<test>/<lang>/, its outcome and
+// A case's files are those it commits under out/<test>/, its outcome and
 // its inputs file among them, as the run compares them.
 func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.Text) []view.CrossCheck {
 	out := []view.CrossCheck{}
@@ -672,7 +690,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
 		if c.File {
-			c.ProductDir = archive.InputID{}.ViaDir(t.ID)
+			c.ProductDir = productPrefix(t.ID)
 		}
 	}
 	for id, corpora := range named {
@@ -905,10 +923,10 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 			if c.inputs != nil && c.inputs.maps != nil {
 				kase.Inputs = []view.Map{}
 				for _, p := range slices.Sorted(maps.Keys(c.inputs.maps)) {
-					f := c.inputs.maps[p]
-					mp := view.Map{Path: f.Path, All: f.All, Ranges: []view.Range{}}
-					for _, r := range f.Ranges {
-						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, sections)})
+					f, w := c.inputs.maps[p], c.inputs.written[p]
+					mp := view.Map{Path: w.Path, All: f.All, Ranges: []view.Range{}}
+					for i, r := range f.Ranges {
+						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, w.Ranges[i].Section, sections)})
 					}
 					kase.Inputs = append(kase.Inputs, mp)
 				}

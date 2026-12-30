@@ -4,27 +4,3 @@ A1 is a cell file with nothing in it.
 2
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-A1: not a number or a formula: ""
-  sheet/A1
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1
--- out/calc/go/outcome --
-passed
-reads malformed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-A1: not a number or a formula: ""
-  sheet/A1
--- out/parse/go/inputs --
-error.txt
-  in/sheet/A1
--- out/parse/go/outcome --
-passed
-reads malformed
--- out/resolve/go/outcome --
-stopped parse

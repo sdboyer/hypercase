@@ -48,7 +48,7 @@ $ go test  # check-gaps
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/located
 PASS
-$ cat testdata/checks/located.txt
+$ cat testdata/hypercase/go/_top/checks/located.txt
 script/loop/perturbation/looped/go echo/go is a known gap: A cycle's error starts with the cell where it starts. Waits on sheets#4.
 script/loop/variant/neg echo/go is a known gap: A negative number is valid, and evaluates to itself. Waits on sheets#3.
 script/negative echo/go is a known gap: A negative number is valid, and evaluates to itself. Waits on sheets#3.

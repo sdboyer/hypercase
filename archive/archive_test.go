@@ -102,10 +102,10 @@ func TestRoundTrip(t *testing.T) {
 	if got := string(a.Format()); got != wellFormed {
 		t.Errorf("formatting a parsed archive changed it:\n%s", got)
 	}
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Errorf("a well-formed archive has problems: %v", ps)
 	}
-	if !Placed([]byte(wellFormed)) {
+	if !placed([]byte(wellFormed)) {
 		t.Error("a well-formed archive isn't placed")
 	}
 }
@@ -171,6 +171,27 @@ func TestHoldsName(t *testing.T) {
 		case tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)):
 			t.Errorf("HoldsName(%q) = %v, want %q", tt.name, err, tt.want)
 		}
+	}
+}
+
+// TestUnpackable: a section name with a newline, or that isn't UTF-8, is
+// one no packed file can have the member of, reported quoted, and a name
+// of other odd characters is one it can have. CheckVia reports it for a
+// product's file.
+func TestUnpackable(t *testing.T) {
+	const msg = "a packed file can't have a member of that name: "
+	got := Unpackable([]string{"out/x/go/a", "out/x/go/a\nb", "out/x/go/\xff", "out/x/go/ a:b?", "out/x/go/.hypercase-tmp-1"})
+	want := []Problem{
+		{Section: `"out/x/go/a\nb"`, Msg: msg + "it has a newline, which would end the member's header"},
+		{Section: `"out/x/go/\xff"`, Msg: msg + "it isn't UTF-8"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Unpackable = %v, want %v", got, want)
+	}
+	got = CheckVia(InputID{}, NewTestID("import", "go"), []string{"quote/a", "quote/a\nb"})
+	want = []Problem{{Section: `"via/import/go/quote/a\nb"`, Msg: msg + "it has a newline, which would end the member's header"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("CheckVia = %v, want %v", got, want)
 	}
 }
 
@@ -328,7 +349,7 @@ b
 	if got := string(a.Place().Format()); got != want {
 		t.Errorf("Place:\n%s", got)
 	}
-	if Placed(a.Format()) {
+	if placed(a.Format()) {
 		t.Error("an archive out of place reads as placed")
 	}
 }
@@ -397,10 +418,10 @@ accepted
 	if got := string(a.Place().Format()); got != want {
 		t.Errorf("Place:\n%s", got)
 	}
-	if Placed(a.Format()) {
+	if placed(a.Format()) {
 		t.Error("an archive out of place reads as placed")
 	}
-	if !Placed([]byte(want)) {
+	if !placed([]byte(want)) {
 		t.Error("the placed archive doesn't read as placed")
 	}
 }
@@ -553,4 +574,10 @@ func TestIsTempOf(t *testing.T) {
 			t.Errorf("IsTempOf(%q, %q) = %t, want %t", tt.name, tt.file, got, tt.want)
 		}
 	}
+}
+
+// placed reports whether the archive's bytes are its sections in their
+// places, as Place places them, in txtar's canonical form.
+func placed(data []byte) bool {
+	return bytes.Equal(Parse(data).Place().Format(), data)
 }

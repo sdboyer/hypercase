@@ -1,0 +1,14 @@
+== out/evaluate/inputs 53 ==
+values.txt
+  in/sheet/A1
+  in/sheet/B1
+  in/sheet/C1
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/values.txt 16 ==
+A1 4
+B1 6
+C1 10
+

@@ -4,29 +4,3 @@ A1 is a negative number.
 -- gaps --
 parse/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/go/error.txt --
-A1: unexpected "-"
-  sheet/A1:1: -3
--- out/calc/go/failure --
-calc failed: A1: unexpected "-"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/go/outcome --
-failed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-A1: unexpected "-"
-  sheet/A1:1: -3
--- out/parse/go/failure --
-can't parse the sheet: A1: unexpected "-"
--- out/parse/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/parse/go/outcome --
-failed
--- out/resolve/go/outcome --
-stopped parse

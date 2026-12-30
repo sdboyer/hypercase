@@ -144,8 +144,7 @@ type CrossCheck struct {
 	// order it declares them, and a built-in one's, in each language that
 	// runs them, in the order of their owners' registries.
 	Tests []string `json:"tests"`
-	// Files are the files it compares, by path under out/<test>/<lang>/,
-	// sorted.
+	// Files are the files it compares, by path under out/<test>/, sorted.
 	// It compares every file of a case where it lists none, as a built-in
 	// one does, a file converter's product among them.
 	Files []string `json:"files"`
@@ -187,14 +186,14 @@ type CrossCheckInput struct {
 	// variant a gap marks, which says that language's files are wrong, and
 	// gives the standing of the cases no gap marks.
 	Standing string `json:"standing"`
-	// Detail is the files that differ, by path under out/<test>/<lang>/,
-	// for an input that differs; the tests with no case, for one that is
+	// Detail is the files that differ, by path under out/<test>/, for an
+	// input that differs; the tests with no case, for one that is
 	// unpaired; and the tests whose case a gap marks, or whose case's
 	// variant, for one that is exempt. It is empty for one that agrees.
 	Detail []string `json:"detail"`
 	// Product is the files of a file converter's product that differ, by
-	// path under via/<test>/<lang>/, for an input of a built-in cross-check
-	// that differs, and empty otherwise.
+	// path under via/<test>/, for an input of a built-in cross-check that
+	// differs, and empty otherwise.
 	Product []string `json:"product"`
 	// Unwritten is the tests with no case, whose language's update hasn't
 	// written one, for an input of a built-in cross-check that differs
@@ -294,7 +293,7 @@ type Test struct {
 	From     string `json:"from,omitempty"`
 	To       string `json:"to,omitempty"`
 	// File records a file converter, whose product is committed under
-	// ProductDir, via/<converter>/<lang>/.
+	// ProductDir, via/<converter>/.
 	File       bool   `json:"file"`
 	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
@@ -311,7 +310,7 @@ type Test struct {
 	Probe *bool `json:"probe"`
 	// Outputs are the test's output declarations, and ProductFiles a
 	// file converter's product's, each by its path under
-	// via/<converter>/<lang>/.
+	// via/<converter>/.
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
@@ -554,10 +553,10 @@ type Case struct {
 	// it; or a gap marks it and it says passed, a gap that is
 	// closed, until the gap is removed.
 	Fails bool `json:"fails"`
-	// Files are its files under out/<test>/<lang>/, less outcome and, for
-	// a case that ran, inputs, which a case that didn't run has none of,
-	// and Product a file converter's product's under via/<test>/<lang>/,
-	// each by path.
+	// Files are its files under out/<test>/, less outcome and, for a case
+	// that ran, inputs, which a case that didn't run has none of, and
+	// Product a file converter's product's under via/<test>/, each by
+	// path.
 	// A known gap's failure file, its test's failure text, is among
 	// Files.
 	Files   []string `json:"files"`
@@ -582,8 +581,8 @@ type Case struct {
 
 // A Map is one file's reverse map: the input lines it comes from.
 type Map struct {
-	// Path is the file's path under out/<test>/<lang>/, or a product's
-	// file as via/<test>/<lang>/<path>.
+	// Path is the file's path under out/<test>/, or a product's file as
+	// via/<test>/<path>, as the inputs file names it.
 	Path string `json:"path"`
 	// All records that it depends on all of its case's inputs.
 	All    bool    `json:"all"`

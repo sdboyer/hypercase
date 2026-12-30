@@ -1,10 +1,12 @@
 // Package registry reads and writes a package's registry: everything the
 // package registers with hypercase, each with its description, and its
 // corpus root. It lives at the top of the package's repository, at
-// testdata/hypercase/<lang>/<package>.json, named by the package's path
-// from there, so a package's registry is one file whatever corpus root it
-// names, and the readers of every corpus root of the repository read one
-// directory. Tools read a registry instead of parsing Go.
+// registry.json in the package's harness directory,
+// testdata/hypercase/<lang>/<dir>/, named by the package's path from
+// there, each / written ~, or _top for the package at the top, so a
+// package's registry is one file whatever corpus root it names, and the
+// readers of every corpus root of the repository read one directory,
+// testdata/hypercase/. Tools read a registry instead of parsing Go.
 //
 // The package doesn't import testing, so a command reads registries the
 // same way a test does.
@@ -22,20 +24,38 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// Format is the version of what a registry holds and of what an update
-// writes in an archive. It changes on any change to either.
-const Format = 22
+// Format is the version of what a registry records and of what an update
+// writes, in its harness directory, and where. It changes on any change to
+// either.
+const Format = 23
+
+// DirOf returns the harness directory of the package in pkg, of the
+// language lang, where its update writes everything it writes, a slash
+// path from the repository's top: testdata/hypercase/<lang>/<harness>,
+// named as pkg.HarnessDir names it.
+func DirOf(lang string, pkg root.RepoDir) string {
+	return path.Join(root.Registries, lang, pkg.HarnessDir())
+}
 
 // PathOf returns the path of the registry of the package in pkg, of the
-// language lang, a slash path from the repository's top:
-// testdata/hypercase/<lang>/<file>, its file named as pkg.File names it.
+// language lang, a slash path from the repository's top: the
+// registry.json of its harness directory, as DirOf names it.
 func PathOf(lang string, pkg root.RepoDir) string {
-	return path.Join(root.Registries, lang, pkg.File())
+	return path.Join(DirOf(lang, pkg), root.RegistryFile)
+}
+
+// FindingsOf returns the directory of the findings of the corpus checks of
+// the package in pkg, of the language lang, a slash path from the
+// repository's top: the checks/ of its harness directory, as DirOf names
+// it.
+func FindingsOf(lang string, pkg root.RepoDir) string {
+	return path.Join(DirOf(lang, pkg), archive.ChecksDir)
 }
 
 // A Registry is what one package registers. Its path gives its language,
@@ -56,6 +76,12 @@ type Registry struct {
 	// one, is stale, as [ReadSet] reads it. Adding a test file changes no
 	// pattern.
 	TestFiles []string `json:"testFiles"`
+	// Target is the name of the test target whose run wrote the registry,
+	// for a Rust package: a crate has one test target that calls
+	// hypercase::main, and the run of another target fails on the
+	// package's harness directory. A Go package has one test binary, so
+	// Go writes none.
+	Target string `json:"target,omitempty"`
 	// Update is the update that writes the registry.
 	Update Update `json:"update"`
 	// RootPackage records that the package runs the root-package check
@@ -239,8 +265,8 @@ type Path struct {
 }
 
 // A Check is a corpus check, a hypothesis or a cross-check the package
-// registers. Their findings share testdata/checks/, so their names are one
-// name space.
+// registers. Their findings share checks/ in the package's harness
+// directory, so their names are one name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -1031,12 +1057,17 @@ type Head struct {
 // the update couldn't have written: a pattern that isn't a slash path
 // relative to the package's directory, fs.ValidPath's, other than ., one
 // of whose elements isn't a pattern in the syntax of path.Match, one listed
-// twice, and none.
+// twice, and none. A file that isn't JSON and has git's conflict markers,
+// as conflict.Find finds them, is a *conflict.Error, with no path, which
+// says how to end the conflict.
 func Peek(data []byte) (Head, error) {
 	var f struct {
 		Format int `json:"format"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
+		if off, ok := conflict.Find(data); ok {
+			return Head{}, &conflict.Error{Offset: off}
+		}
 		return Head{}, fmt.Errorf("it is not a registry: %w", err)
 	}
 	switch {
@@ -1087,10 +1118,50 @@ func (e *StaleError) Error() string {
 // A TempError is why a [Set] refuses a temp file a write left in a
 // language's directory of registries, as archive.IsTemp tells one, where
 // no write is running: the write was cut short, so the file is no
-// registry's.
+// registry's. One in the language's directory is the temp directory of a
+// package's first update, which makes the harness directory with its
+// registry in it.
 type TempError struct{}
 
 func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
+
+// A NoRegistryError is why a [Set] refuses a harness directory with no
+// registry.json. Temp says the directory has a temp file a write of one
+// left, as where an update wrote one there and was cut short.
+type NoRegistryError struct{ Temp bool }
+
+func (e *NoRegistryError) Error() string {
+	if e.Temp {
+		return "it has no " + root.RegistryFile + ", the package's registry, only a temp file a write of it left"
+	}
+	return "it has no " + root.RegistryFile + ", the package's registry"
+}
+
+// A FlatError is why a [Set] refuses a regular file in a language's
+// directory under testdata/hypercase/, where each package's registry is
+// the registry.json of its harness directory. Err is the [*FormatError] of
+// a registry of another format, or nil for a file that is no registry.
+type FlatError struct{ Err error }
+
+func (e *FlatError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("it is a registry, of another format: %v, and a language's directory has only a harness directory for each package, with the package's registry, %s, in it", e.Err, root.RegistryFile)
+	}
+	return fmt.Sprintf("it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, %s, in it", root.RegistryFile)
+}
+
+func (e *FlatError) Unwrap() error { return e.Err }
+
+// flat returns why a regular file in a language's directory, of the given
+// bytes, is no registry, as a [*FlatError]: of another format, as Peek
+// finds it, or no registry at all.
+func flat(data []byte) error {
+	var fe *FormatError
+	if _, err := Peek(data); errors.As(err, &fe) {
+		return &FlatError{Err: fe}
+	}
+	return &FlatError{}
+}
 
 // A LinkError is why a [Set] refuses a registry whose package's path from
 // the repository's top goes through a symbolic link, as [PackageLink]
@@ -1153,12 +1224,14 @@ func (e *RootError) Error() string {
 type SetError struct {
 	Path string // the file, by its slash path from the repository's top
 	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
-	// [*LinkError], an [*OutsideError], a [*RootError], why the file is no
+	// [*LinkError], an [*OutsideError], a [*RootError], a
+	// [*conflict.Error], with the file's path, why the file is no
 	// registry's, or why Peek or Parse refuses the registry.
 	Err error
 	// Unowned says no update writes the file: it is no registry's file, by
 	// its place or its name, or a temp file a write left, or Peek refuses
-	// it, so a reader can't tell what corpus root it names, or which update
+	// it, but for git's conflict markers in a registry, which its update
+	// writes, so a reader can't tell what corpus root it names, or which update
 	// writes it, or its package's path goes through a symbolic link, or
 	// into another repository nested in this one, or its corpus root is
 	// one a [*RootError] refuses.
@@ -1170,7 +1243,14 @@ type SetError struct {
 	Package root.RepoDir
 }
 
-func (e *SetError) Error() string { return e.Path + ": " + e.Err.Error() }
+// Error is the file's path and why, or, for a [*conflict.Error], which
+// names the file, why alone.
+func (e *SetError) Error() string {
+	if errors.As(e.Err, new(*conflict.Error)) {
+		return e.Err.Error()
+	}
+	return e.Path + ": " + e.Err.Error()
+}
 
 func (e *SetError) Unwrap() error { return e.Err }
 
@@ -1255,11 +1335,11 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			unowned(lp, fmt.Errorf("its name, %q, breaks the naming rule, %s, which a language's directory of registries follows", l.Name(), archive.NameRule))
 			continue
 		}
-		files, err := fs.ReadDir(fsys, lp)
+		entries, err := fs.ReadDir(fsys, lp)
 		if err != nil {
 			return nil, nil, readErr(lp, err)
 		}
-		for _, f := range files {
+		for _, f := range entries {
 			fp := path.Join(lp, f.Name())
 			switch {
 			case archive.IsTemp(f.Name()) && inFlight:
@@ -1267,23 +1347,60 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			case archive.IsTemp(f.Name()):
 				unowned(fp, &TempError{})
 				continue
-			}
-			pkg, ok := root.PackageOfFile(f.Name())
-			if !ok || !f.Type().IsRegular() {
-				unowned(fp, fmt.Errorf("it is no registry's file: a registry is a regular file, named by %s", root.FileRule))
+			case f.Type().IsRegular():
+				data, err := fs.ReadFile(fsys, fp)
+				if err != nil {
+					return nil, nil, readErr(fp, err)
+				}
+				unowned(fp, flat(data))
 				continue
 			}
-			data, err := fs.ReadFile(fsys, fp)
+			pkg, ok := root.PackageOfHarnessDir(f.Name())
+			if !ok || !f.IsDir() {
+				unowned(fp, fmt.Errorf("it is no harness directory: a package's harness directory is a directory, named by %s", root.HarnessDirRule))
+				continue
+			}
+			rp := path.Join(fp, root.RegistryFile)
+			switch fi, err := fs.Lstat(fsys, rp); {
+			case errors.Is(err, fs.ErrNotExist):
+				es, err := fs.ReadDir(fsys, fp)
+				if err != nil {
+					return nil, nil, readErr(fp, err)
+				}
+				unowned(fp, &NoRegistryError{Temp: slices.ContainsFunc(es, func(e fs.DirEntry) bool {
+					return archive.IsTempOf(e.Name(), root.RegistryFile)
+				})})
+				continue
+			case err != nil:
+				return nil, nil, readErr(rp, err)
+			case !fi.Mode().IsRegular():
+				unowned(rp, fmt.Errorf("it is no registry: a registry is a regular file"))
+				continue
+			}
+			temps, err := fs.ReadDir(fsys, fp)
 			if err != nil {
 				return nil, nil, readErr(fp, err)
 			}
+			for _, e := range temps {
+				if archive.IsTempOf(e.Name(), root.RegistryFile) && !inFlight {
+					unowned(path.Join(fp, e.Name()), &TempError{})
+				}
+			}
+			data, err := fs.ReadFile(fsys, rp)
+			if err != nil {
+				return nil, nil, readErr(rp, err)
+			}
 			h, err := Peek(data)
+			ce := (*conflict.Error)(nil)
 			switch {
+			case errors.As(err, &ce):
+				ce.Path = rp
+				fallthrough
 			case errors.As(err, new(*FormatError)):
-				errs = append(errs, &SetError{Path: fp, Err: err, Lang: l.Name(), Package: pkg})
+				errs = append(errs, &SetError{Path: rp, Err: err, Lang: l.Name(), Package: pkg})
 				continue
 			case err != nil:
-				unowned(fp, err)
+				unowned(rp, err)
 				continue
 			}
 			heads = append(heads, head{lang: l.Name(), pkg: pkg, h: h, data: data})
@@ -1321,8 +1438,8 @@ func rootsOf(heads []head) []root.RepoDir {
 // ReadSet reads the registries of the corpus root c, a directory of the
 // repository whose top is fsys's root, from the repository's
 // testdata/hypercase/: every language's, in a directory there named by the
-// language, each in a file named by its package, as root.PackageOfFile
-// reads the name. It walks no tree, and knows no language: what it needs
+// language, each the registry.json of a harness directory named by its
+// package, as root.PackageOfHarnessDir reads the name. It walks no tree, and knows no language: what it needs
 // of a registry, the registry and its path record. It reads and checks
 // every registry there, whatever corpus root it names, and takes those
 // that name c, so a file it can't take fails every reader of every corpus

@@ -31,91 +31,91 @@ A1: unexpected "-"
 -- gaps --
 echo/go A negative number is valid. Waits on sheets#3.
 variant/* echo/go A negative number is valid. Waits on sheets#3.
--- out/echo/go/error.txt --
-A1: unexpected "-"
--- out/echo/go/failure --
-an error, and the input states none of circular, dangling: A1: unexpected "-"
--- out/echo/go/inputs --
-error.txt
--- out/echo/go/outcome --
-failed
 -- variant/doubled/about --
 B1 doubles A1, and echo errs on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
 b1 is twice a1
--- variant/doubled/out/echo/go/b.txt --
-b1 is twice a1
--- variant/doubled/out/echo/go/error.txt --
-A1: unexpected "-"
--- variant/doubled/out/echo/go/failure --
-an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/doubled/out/echo/go/inputs --
-b.txt
-  variant/doubled/in/do/out/b.txt
-error.txt
--- variant/doubled/out/echo/go/outcome --
-failed
 -- variant/summed/about --
 C1 sums A1 and B1, and echo errs on A1 as on the base.
 -- variant/summed/in/do/out/c.txt --
 c1 is a1 plus b1
--- variant/summed/out/echo/go/c.txt --
-c1 is a1 plus b1
--- variant/summed/out/echo/go/error.txt --
-A1: unexpected "-"
--- variant/summed/out/echo/go/failure --
-an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/summed/out/echo/go/inputs --
-c.txt
-  variant/summed/in/do/out/c.txt
-error.txt
--- variant/summed/out/echo/go/outcome --
-failed
 -- variant/kept/about --
 B1 is a number too, and echo errs on A1 as on the base.
 -- variant/kept/gaps --
 echo/go A negative number beside another is valid. Waits on sheets#4.
 -- variant/kept/in/do/out/b.txt --
 b1 4
--- variant/kept/out/echo/go/b.txt --
-b1 4
--- variant/kept/out/echo/go/error.txt --
-A1: unexpected "-"
--- variant/kept/out/echo/go/failure --
-an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/kept/out/echo/go/inputs --
-b.txt
-  variant/kept/in/do/out/b.txt
-error.txt
--- variant/kept/out/echo/go/outcome --
-failed
 -- variant/moved/about --
 The number is in B1, so echo errs on B1.
 -- variant/moved/gaps --
 echo/go A negative number in B1 is valid. Waits on sheets#3.
 -- variant/moved/in/do/error --
 B1: unexpected "-"
--- variant/moved/out/echo/go/error.txt --
-B1: unexpected "-"
--- variant/moved/out/echo/go/failure --
-an error, and the input states none of circular, dangling: B1: unexpected "-"
--- variant/moved/out/echo/go/inputs --
-error.txt
--- variant/moved/out/echo/go/outcome --
-failed
 -- variant/fixed/about --
 A1 is positive, so echo errs on nothing.
 -- variant/fixed/delete --
 do/error
 -- variant/fixed/in/do/out/values.txt --
 a1 3
--- variant/fixed/out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/b.txt
+b1 is twice a1
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/inputs
+b.txt
+  variant/doubled/in/do/out/b.txt
+error.txt
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/fixed/out/echo/inputs
 values.txt
   variant/fixed/in/do/out/values.txt
--- variant/fixed/out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/fixed/out/echo/outcome
 passed
--- variant/fixed/out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/fixed/out/echo/values.txt
 a1 3
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/b.txt
+b1 4
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/inputs
+b.txt
+  variant/kept/in/do/out/b.txt
+error.txt
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/moved/out/echo/error.txt
+B1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/moved/out/echo/failure
+an error, and the input states none of circular, dangling: B1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/moved/out/echo/inputs
+error.txt
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/moved/out/echo/outcome
+failed
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/c.txt
+c1 is a1 plus b1
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/error.txt
+A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/failure
+an error, and the input states none of circular, dangling: A1: unexpected "-"
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/inputs
+c.txt
+  variant/summed/in/do/out/c.txt
+error.txt
+$ cat testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/outcome
+failed
 $ go test  # variants
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -140,13 +140,13 @@ $ go test  # variants
             --- PASS: TestCorpus/script/twice/variant/more
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 PASS
-$ edit testdata/script/negative.txtar  # edit what doubled's case of echo records
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/b.txt  # edit what doubled's case of echo records
 $ go test  # variants
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         gaps, line 2, marks the case: "variant/* echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/go/b.txt differs (-committed +got):
+        variant/doubled/out/echo/b.txt differs (-committed +got):
         - b1 is three times a1
         + b1 is twice a1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -180,7 +180,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
         echo: Does what the input's do/ tree says.
         gaps, line 2, marks the case: "variant/* echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/go/b.txt differs (-committed +got):
+        variant/doubled/out/echo/b.txt differs (-committed +got):
         - b1 is three times a1
         + b1 is twice a1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -208,14 +208,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # put it back
-$ edit testdata/script/negative.txtar  # edit what kept's case of echo records
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/b.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/b.txt  # edit what kept's case of echo records
 $ go test  # variants
     script/negative/variant/kept: B1 is a number too, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         variant/kept/gaps, line 1, marks the case: "echo/go A negative number beside another is valid. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/kept/out/echo/go/b.txt differs (-committed +got):
+        variant/kept/out/echo/b.txt differs (-committed +got):
         - b1 5
         + b1 4
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -243,7 +243,7 @@ $ go test  # variants
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/kept/out/echo/b.txt  # put it back
 $ edit testdata/script/negative.txtar  # summed errs otherwise
 $ go test  # variants
     script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.
@@ -253,7 +253,7 @@ $ go test  # variants
         gaps, line 2, marks the case where it fails with the base's failure, which is:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
         Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
-        variant/summed/out/echo/go/error.txt differs (-golden +got):
+        variant/summed/out/echo/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + A1: bad number
         Fix the problems above first. An update writes nothing for this case.
@@ -399,6 +399,16 @@ FAIL
 [exit 1]
 $ edit testdata/script/negative.txtar  # put it back
 $ edit testdata/script/negative.txtar  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/b.txt  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/error.txt  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/failure  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/inputs  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/c.txt  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/error.txt  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/failure  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/inputs  # drop the variants the line marks
+$ rm testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/outcome  # drop the variants the line marks
 $ go test  # variants
     script/negative: A1 is a negative number, on which echo errs.
         gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
@@ -477,6 +487,16 @@ $ go test  # variants
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 PASS
 $ edit testdata/script/negative.txtar  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/b.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/error.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/failure  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/inputs  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/c.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/error.txt  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/failure  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/inputs  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/summed/out/echo/outcome  # put it back
 $ go test -run=TestCorpus/script/negative/variant/doubled/echo  # variants
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -521,13 +541,14 @@ $ go test -run=TestCorpus/script/panics/  # variants
 FAIL
 [exit 1]
 $ rm testdata/script/panics.txtar  # remove it
+$ rm testdata/hypercase/go/_top/script/panics.hypercase  # remove it
 $ edit testdata/script/negative.txtar  # summed fails as the base does, then panics
 $ go test -run=TestCorpus/script/negative/  # variants
     script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo panicked: boom
         Fix the code. An update writes nothing for this case.
-        variant/summed/out/echo/go/error.txt differs (-golden +got):
+        variant/summed/out/echo/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + boom
         Fix the problems above first. An update writes nothing for this case.
@@ -553,13 +574,13 @@ $ edit testdata/script/boom.txtar  # a base that fails, then panics, as its vari
 $ go test -run=TestCorpus/script/boom/  # variants
     script/boom: A1 is a negative number, on which echo fails, then panics.
         echo: Does what the input's do/ tree says.
-        out/echo/go/error.txt has no golden.
+        out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/failure has no golden.
+        out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/boom/variant/doubled: B1 doubles A1, and echo fails, then panics, as on the base.
         echo: Does what the input's do/ tree says.
@@ -582,11 +603,11 @@ $ edit testdata/script/mute.txtar  # a base that fails with no text, and a varia
 $ go test -run=TestCorpus/script/mute/  # variants
     script/mute: A1 is a negative number, on which echo fails with no text.
         echo: Does what the input's do/ tree says.
-        out/echo/go/failure has no golden.
+        out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/mute/variant/doubled: B1 doubles A1, and echo panics without failing.
         echo: Does what the input's do/ tree says.
@@ -605,14 +626,18 @@ $ go test -run=TestCorpus/script/mute/  # variants
 FAIL
 [exit 1]
 $ rm testdata/script/mute.txtar  # remove it
-$ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
+$ edit testdata/script/negative.txtar  # files and lines of a test no registry has
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/out/shout/failure  # files and lines of a test no registry has
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/shout/failure  # files and lines of a test no registry has
 $ go test  # variants
     testdata/script/negative.txtar: gaps, line 3, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
     testdata/script/negative.txtar: gaps, line 4, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
-    testdata/script/negative.txtar: no registry claims out/shout/go/failure and variant/doubled/out/shout/go/failure: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases or variants of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+    testdata/hypercase/go/_top/script/negative.hypercase/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/negative
@@ -637,3 +662,28 @@ $ go test  # variants
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 FAIL
 [exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- PASS: TestCorpus/script/negative/variant/doubled
+                --- PASS: TestCorpus/script/negative/variant/doubled/echo
+            --- PASS: TestCorpus/script/negative/variant/summed
+                --- PASS: TestCorpus/script/negative/variant/summed/echo
+            --- PASS: TestCorpus/script/negative/variant/kept
+                --- PASS: TestCorpus/script/negative/variant/kept/echo
+            --- PASS: TestCorpus/script/negative/variant/moved
+                --- PASS: TestCorpus/script/negative/variant/moved/echo
+            --- PASS: TestCorpus/script/negative/variant/fixed
+                --- PASS: TestCorpus/script/negative/variant/fixed/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/cycle
+                --- PASS: TestCorpus/script/twice/variant/cycle/echo
+            --- PASS: TestCorpus/script/twice/variant/blank
+                --- PASS: TestCorpus/script/twice/variant/blank/echo
+            --- PASS: TestCorpus/script/twice/variant/more
+                --- PASS: TestCorpus/script/twice/variant/more/echo
+PASS

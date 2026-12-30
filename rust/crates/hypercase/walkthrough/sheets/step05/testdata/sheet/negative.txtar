@@ -4,23 +4,3 @@ A1 is a negative number.
 -- gaps --
 evaluate/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/rust/error.txt --
-A1: unexpected "-"
--- out/calc/rust/failure --
-calc failed: A1: unexpected "-"
--- out/calc/rust/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/rust/outcome --
-failed
--- out/evaluate/rust/error.txt --
-A1: unexpected "-"
--- out/evaluate/rust/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/rust/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/evaluate/rust/outcome --
-failed
--- out/format/rust/outcome --
-skipped no formulas

@@ -644,8 +644,9 @@ fn inputs_made(c: &NoteCheck<'_>, u: &Updated, tr: &str) -> Verdict {
         ));
     }
     // Go's Variants reads an archive Check need not pass; here the
-    // variants are a checked archive's.
-    let checked = match u.after.a.check() {
+    // variants are a checked archive's. The archive is merged with the
+    // files of its harness directories, so its check is CheckWithWritten's.
+    let checked = match u.after.a.check_with_written() {
         Ok(checked) => checked,
         Err(ps) => {
             return u.verdict(format!(

@@ -11,10 +11,13 @@ import (
 )
 
 // LockFile is the name of a corpus root's lock file, in the root's
-// testdata/ directory. Every update under the root takes it around each
-// read-modify-write of an archive, and [CreateFile] and [RemoveFile] take
-// it around a file's creation or removal. It is never renamed or removed,
-// and git ignores it.
+// testdata/ directory. Every update under the root takes it exclusively
+// around each archive's write in its harness directory and around its
+// stale step's deletions, and every run that reads another package's
+// harness directory takes it shared around each archive's read, making it
+// where it is missing. [Modify] takes it around each read-modify-write of
+// an archive, and [CreateFile] and [RemoveFile] around a file's creation
+// or removal. It is never renamed or removed, and git ignores it.
 const LockFile = ".hypercase.lock"
 
 // hook calls hooks.Modify, through which tests sequence the steps of

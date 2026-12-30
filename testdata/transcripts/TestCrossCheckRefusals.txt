@@ -39,11 +39,11 @@ panic: hypercase: two cross-checks are named same-files. Cross-check names are u
 [stack]
 [exit 2]
 $ go test  # cross-check-and-check
-panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
+panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
 [stack]
 [exit 2]
 $ go test  # check-and-cross-check
-panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
+panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
 [stack]
 [exit 2]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-no-description

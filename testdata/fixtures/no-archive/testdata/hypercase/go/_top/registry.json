@@ -1,0 +1,73 @@
+{
+  "format": 23,
+  "corpusRoot": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
+  "update": {
+    "dir": ".",
+    "command": "FIXTURE_UPDATE_GOLDEN=1 go test ./..."
+  },
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "type": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "perturbations": []
+    }
+  ],
+  "converters": [
+    {
+      "name": "parse",
+      "description": "Parses the script, as its parse/ tree says.",
+      "input": {
+        "spelling": "hypercase_test.Script",
+        "path": "github.com/sdboyer/hypercase_test.Script"
+      },
+      "product": {
+        "spelling": "*hypercase_test.Parsed",
+        "path": "*github.com/sdboyer/hypercase_test.Parsed"
+      },
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "converters": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the converter has no product for the input.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the converter writes to stderr.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [],
+  "checks": []
+}

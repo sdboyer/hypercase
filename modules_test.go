@@ -133,19 +133,20 @@ func moveUnder(base ModuleTree, dir string, extra map[string]string) (jenny.File
 }
 
 // registryFile reports whether rel, a slash path in a tree, is a
-// registry's file there, testdata/hypercase/<lang>/<file>, its file
-// named by its package, and gives its language and its package.
+// registry's file there, testdata/hypercase/<lang>/<harness>/registry.json,
+// in its package's harness directory, and gives its language and its
+// package.
 func registryFile(rel string) (l string, pkg introot.RepoDir, ok bool) {
 	in, ok := strings.CutPrefix(rel, introot.Registries+"/")
 	if !ok {
 		return "", introot.RepoDir{}, false
 	}
-	l, file, ok := strings.Cut(in, "/")
-	if !ok || strings.Contains(file, "/") {
+	parts := strings.Split(in, "/")
+	if len(parts) != 3 || parts[2] != introot.RegistryFile {
 		return "", introot.RepoDir{}, false
 	}
-	pkg, ok = introot.PackageOfFile(file)
-	return l, pkg, ok
+	pkg, ok = introot.PackageOfHarnessDir(parts[1])
+	return parts[0], pkg, ok
 }
 
 // moveRegistry returns the registry data, of the language l and the

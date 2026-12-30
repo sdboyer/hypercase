@@ -99,7 +99,7 @@ func TestFindWorkingTree(t *testing.T) {
 	if !strings.Contains(data, was) {
 		t.Fatalf("%s has no gap that says %q", p, was)
 	}
-	g.Write(map[string]string{p: strings.ReplaceAll(data, was, is)})
+	write(t, g, map[string]string{p: strings.ReplaceAll(data, was, is)})
 	got := ok(t, g, "step11", "find", "--issue", "sheets#4")
 	if !strings.Contains(got, "  sheet/negative#parse/go: failed; codes S101\n    A negative number is valid, and evaluates to itself. "+is+"\n    issue sheets#4: https://example.com/sheets/issues/4\n") {
 		t.Errorf("find --issue sheets#4 doesn't find the gap the working tree changed:\n%s", got)
@@ -294,7 +294,7 @@ problems
 func TestFindProblems(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	g.Write(module(map[string]string{"x": "An input.\n-- gaps --\nnope/go The input is valid. Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n"}))
+	write(t, g, module(map[string]string{"x": "An input.\n-- gaps --\nnope/go The input is valid. Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n"}))
 	want := `gaps
   sheet/x#nope/go: no outcome
     The input is valid. Waits on sheets#1.

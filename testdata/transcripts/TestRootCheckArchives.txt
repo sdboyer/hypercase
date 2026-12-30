@@ -3,8 +3,31 @@ $ edit testdata/script/loopy.txtar  # an input with a flaw and a gap nothing dec
 $ edit testdata/script/typo.txtar  # an archive with a problem of form
 $ edit testdata/renamed/x.txtar  # an archive in a directory no registry declares
 $ edit testdata/x.txtar  # an archive directly in testdata/
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/loopy
+            --- PASS: TestCorpus/script/loopy/echo
+        --- PASS: TestCorpus/script/nameless
+            --- PASS: TestCorpus/script/nameless/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/loopy
+            --- PASS: TestCorpus/script/loopy/shout
+        --- PASS: TestCorpus/script/nameless
+            --- PASS: TestCorpus/script/nameless/shout
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+PASS
 $ go test ./b  # pkg-b
-    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/loopy
@@ -25,10 +48,10 @@ $ go test  # pkg-a
         Register the test, or remove the line.
     testdata/script/nameless.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the input's description, in prose, as the archive's comment, the text before its first section.
-    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:
           ni/do/out/values.txt: ni is not one of the framework's top-level names (differences, flaws, gaps, in, out, perturbation, properties, variant, via)
         Fix the archive by hand.
-    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
+    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/loopy
@@ -39,14 +62,3 @@ $ go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
-    testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/loopy
-            --- PASS: TestCorpus/script/loopy/shout
-        --- PASS: TestCorpus/script/nameless
-            --- PASS: TestCorpus/script/nameless/shout
-        --- PASS: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/shout
-PASS

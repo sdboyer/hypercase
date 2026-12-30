@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Classifier, INPUTS_ALL, INPUTS_FUNC, Output, Property, Suite};
+use hypercase::internal::revmap;
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::sheets;
@@ -322,10 +323,11 @@ fn test_corpus_missing() {
 
 /// Go: TestProblems. What the report can't show as it is, it lists as a
 /// problem at its revision, and doesn't pick: a stated name no registry
-/// lists; a gap naming a test or a perturbation no registry has; a
-/// committed test no registry claims; a section it can't place, such as
-/// via/ before a later step teaches it; a case with files and no outcome;
-/// and a perturbation's variant no corpus type lists.
+/// lists; a gap naming a test or a perturbation no registry has; a file
+/// of a harness directory that no update writes, by the registries, such
+/// as a case's of a test no registry lists, a suite's under via/, or a
+/// variant's of a perturbation no corpus type lists; a section it can't
+/// place; and a case with files and no outcome.
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
@@ -340,7 +342,7 @@ fn test_problems() {
         concat!(
             "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n",
             "-- gaps --\nnope/go Waits on sheets#1.\nperturbation/gone/go calc/go Waits on sheets#2.\n",
-            "-- out/calc/go/outcome --\npassed\n-- out/old/go/outcome --\npassed\n-- out/format/go/stdout.txt --\n1\n",
+            "-- out/calc/go/outcome --\npassed\n-- out/calc/go/inputs --\n-- out/old/go/outcome --\npassed\n-- out/evaluate/go/stdout.txt --\n1\n",
             "-- via/calc/go/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
             "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n",
             "-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
@@ -352,28 +354,49 @@ fn test_problems() {
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     let ps = section(&page, r#"<section id="problems">"#, "</section>");
     const X: &str = "<code>testdata/sheet/x.txtar";
+    const H: &str = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/";
+    const UNWRITTEN: &str = "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>";
     let want = [
-        r#"<h2>Problems <span class="count">14</span></h2>"#.to_owned(),
+        r#"<h2>Problems <span class="count">17</span></h2>"#.to_owned(),
         format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
-        format!("{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"),
-        format!("{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"),
-        format!("{X}, gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>"),
-        format!("{X}, gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>"),
-        format!("{X}, via/calc/go/sheet/A1</code>: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
+        format!("{H}out/old/inputs{UNWRITTEN}"),
+        format!("{H}out/old/outcome{UNWRITTEN}"),
+        format!("{H}perturbation/t/in/sheet/A1{UNWRITTEN}"),
+        format!("{H}perturbation/t/out/calc/inputs{UNWRITTEN}"),
+        format!("{H}perturbation/t/out/calc/outcome{UNWRITTEN}"),
+        format!(
+            "{H}via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>"
+        ),
+        format!(
+            "{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"
+        ),
+        format!(
+            "{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"
+        ),
+        format!(
+            "{X}, gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>"
+        ),
+        format!(
+            "{X}, gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>"
+        ),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
         format!("{X}, variant//out/calc/outcome</code>: the report can&#39;t place the section"),
-        format!("{X}, variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>"),
-        format!("{X}, variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>"),
+        format!(
+            "{X}, variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>"
+        ),
+        format!(
+            "{X}, variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>"
+        ),
         format!("{X}, perturbation/t/go/about</code>: the report can&#39;t place the section"),
-        format!("{X}, out/format/go/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>"),
-        format!("{X}, perturbation/t/go/</code>: no corpus type of testdata/sheet/ in a go registry lists the perturbation t, so the report can&#39;t say what its variant states.</li>"),
-        "<code>testdata/sheet/</code>: the directory holds 1 case of the test old/go, and no go registry claims a test named old over it.</li>".to_owned(),
+        format!(
+            "{X}, out/evaluate/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>"
+        ),
     ];
     let want: Vec<&str> = want.iter().map(String::as_str).collect();
     holds("the problems", ps, &want);
     let n = ps.matches("<li>").count();
-    assert!(n == 14, "the page lists {n} problems, want 14:\n{ps}");
+    assert!(n == 17, "the page lists {n} problems, want 17:\n{ps}");
     let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
     let m = section(
         &page,
@@ -383,10 +406,9 @@ fn test_problems() {
     let tests = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
     assert_eq!(
         tests,
-        ["input", "calc/go", "evaluate/go", "nope/go", "old/go"],
+        ["input", "calc/go", "evaluate/go", "nope/go"],
         "the matrix's header"
     );
-    holds("x's old", cases[3], &[r#"class="case s-passed appeared""#]);
     holds("x's nope", cases[2], &[r#"<div class="gap">Waits on"#]);
     assert_eq!(
         row_names(&page, "sheet"),
@@ -394,7 +416,6 @@ fn test_problems() {
             "sheet/x",
             "sheet/x/variant/v",
             "sheet/x/perturbation/gone/go",
-            "sheet/x/perturbation/t/go"
         ],
         "the matrix's rows"
     );
@@ -413,7 +434,7 @@ fn test_problems() {
         "the problems at both",
         both,
         &[
-            r#"<h2>Problems <span class="count">15</span></h2>"#,
+            r#"<h2>Problems <span class="count">18</span></h2>"#,
             &at_b,
             &at_a,
             "the input states later",
@@ -565,8 +586,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "dbcfda4e5446e727c5346c560a03b4c5714c57f9";
-    const GO_B: &str = "6a16f6f5f7c4efe29551a424c731b8285ccffdf2";
+    const GO_A: &str = "2b65a7a710e84a5fc1f87cbbc6a155e91f8c2370";
+    const GO_B: &str = "b11985d8253efb58d0619bccf92abbbc7eda5231";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -803,13 +824,12 @@ fn test_page_descriptions() {
 /// Go: TestPageProducts. The page shows a change to a file converter's
 /// product in the converter's case, with its line diff, and describes the
 /// converter's product declarations with its outputs, each as
-/// via/<converter>/<lang>/<pattern>. A via/<converter>/<lang>/ section of a
-/// test the
-/// registries declare over its corpus as no file converter, a suite, is a
-/// problem, which the report leaves out. One of a test no registry declares
-/// over its corpus, a file converter's over another corpus, may be a file
-/// converter's product, as hypercase strip and the root-package check have
-/// it, so it is part of that test's case, which here has no outcome file.
+/// via/<converter>/<pattern>. A product's file of a test the registries
+/// declare over its corpus as no file converter, a suite, is a file no
+/// update writes, as is one of a file converter over another corpus: each
+/// is a problem, which the report leaves out, and compares no product of
+/// its case. A file converter's case with its product and no outcome file
+/// is a problem too.
 #[test]
 fn test_page_products() {
     const X: &str = concat!(
@@ -829,6 +849,10 @@ fn test_page_products() {
             "A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/go/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
         ),
     );
+    b.insert(
+        "testdata/csv/z.txtar".to_owned(),
+        "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\n4\n".to_owned(),
+    );
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -844,7 +868,7 @@ fn test_page_products() {
                 r#"<pre class="diff"><span class="del">- 4</span><span class="add">&#43; 5</span></pre></details>"#,
                 "\n"
             ),
-            InputId::BASE.via(&imp, "sheet/A1")
+            revmap::product(&InputId::BASE, "import", "sheet/A1")
         )],
     );
     lacks(
@@ -863,8 +887,8 @@ fn test_page_products() {
         ),
         &[&format!(
             r#"<dt>{imp}</dt><dd>Imports the CSV as a sheet.<ul class="outputs"><li><code>error.txt</code>: Why the importer rejects the CSV. <span class="statement">It depends on all inputs.</span></li><li><code>{notes}</code>{only}: A note, only at a. <span class="statement">Its ranges come from a function.</span></li><li><code>{sheet}</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>"#,
-            notes = InputId::BASE.via(&imp, "notes/*"),
-            sheet = InputId::BASE.via(&imp, "sheet/*"),
+            notes = revmap::product(&InputId::BASE, "import", "notes/*"),
+            sheet = revmap::product(&InputId::BASE, "import", "sheet/*"),
         )],
     );
 
@@ -872,8 +896,9 @@ fn test_page_products() {
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
-            "<code>testdata/csv/x.txtar, via/calc/go/sheet/A1</code>: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-            "<code>testdata/sheet/y.txtar, via/import/go/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
+            "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
         ],
     );
 }

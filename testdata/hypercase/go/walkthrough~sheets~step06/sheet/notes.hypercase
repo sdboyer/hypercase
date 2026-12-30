@@ -1,0 +1,18 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 37 ==
+notes: not a cell name
+  sheet/notes
+
+== out/parse/inputs 27 ==
+error.txt
+  in/sheet/notes
+
+== out/parse/outcome 23 ==
+passed
+reads malformed
+
+== out/resolve/outcome 14 ==
+stopped parse
+

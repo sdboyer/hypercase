@@ -6,11 +6,9 @@ use std::collections::BTreeMap;
 use jenny::fs::{Fs, Step, walk_dir};
 use jenny::quote::quote;
 
-use super::{DECLINED, InputId, check_declined, split_input};
+use super::{InputId, check_declined, split_input};
 use crate::archive::TestId;
-use crate::archive::{
-    Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
-};
+use crate::archive::{Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in};
 use crate::internal::testutil::test_fs;
 use crate::toolchain::LANG;
 
@@ -67,7 +65,7 @@ B2 3
 #[test]
 fn test_variants_well_formed() {
     let a = parse(TWICE_WITH_VARIANTS.as_bytes());
-    let checked = match a.check() {
+    let checked = match a.check_with_written() {
         Ok(checked) => checked,
         Err(ps) => panic!("a well-formed archive with variants has problems: {ps:?}"),
     };
@@ -590,7 +588,7 @@ fn test_variant_problems() {
     for (name, sections, want) in cases {
         let a = parse(format!("{BASE}{sections}").as_bytes());
         let got: Vec<String> = a
-            .check()
+            .check_with_written()
             .err()
             .unwrap_or_default()
             .iter()
@@ -891,7 +889,7 @@ fn test_variant_descriptions() {
 -- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n\
 -- perturbation/t/go/in/sheet/A1 --\n5\n",
     );
-    if let Err(ps) = a.check() {
+    if let Err(ps) = a.check_with_written() {
         panic!("{ps:?}");
     }
     let got: Vec<String> = a
@@ -946,34 +944,13 @@ fn test_place_variants() {
     );
 }
 
-/// Each reason check_declined accepts, whatever byte it holds, is written
-/// as one line that reads back as itself in a perturbation's declined
-/// section. It refuses an empty reason, one with a space at either end or
-/// a line break in it, and one that reads as a section marker. Go:
+/// check_declined refuses an empty reason, one with a space at either end
+/// or a line break in it, and accepts any other line, one shaped like a
+/// txtar section marker among them, since the declined file is in a
+/// harness directory, which keeps its bytes as written. Go:
 /// TestCheckDeclined.
 #[test]
 fn test_check_declined() {
-    for b in 0..=u8::MAX {
-        let reason = [b'a', b, b'z'];
-        if check_declined(reason).is_err() {
-            continue;
-        }
-        let name = format!("perturbation/looped/go/{DECLINED}");
-        let line = [&reason[..], b"\n"].concat();
-        let data = Archive {
-            comment: b"An input.\n".to_vec(),
-            sections: vec![Section {
-                name: name.clone(),
-                data: line.clone(),
-            }],
-        }
-        .format();
-        let got = parse(&data).section(&name).map(<[u8]>::to_vec);
-        assert!(
-            got.as_deref() == Some(line.as_slice()),
-            "check_declined accepts {reason:?}, which reads back as {got:?}"
-        );
-    }
     for (reason, want) in [
         (
             "",
@@ -995,23 +972,21 @@ fn test_check_declined() {
             "no\rcells",
             "a reason is one line, not empty, with no space at either end",
         ),
-        (
-            "-- no cells --",
-            "its line 1 is shaped like a section marker",
-        ),
     ] {
         match check_declined(reason) {
             Err(err)
                 if err.to_string().contains(want)
                     && err.to_string().starts_with(&format!(
-                        "{} can't be held in a declined section: ",
+                        "{} can't be a declined section's reason: ",
                         quote(reason)
                     )) => {}
-            got => panic!("check_declined({reason:?}) = {got:?}, want an error holding {want:?}"),
+            got => panic!("check_declined({reason:?}) = {got:?}, want an error saying {want:?}"),
         }
     }
-    if let Err(err) = check_declined("the first cell already refers to itself") {
-        panic!("check_declined of a reason a probe gives: {err}");
+    for reason in ["the first cell already refers to itself", "-- no cells --"] {
+        if let Err(err) = check_declined(reason) {
+            panic!("check_declined({reason:?}) = {err}, want none");
+        }
     }
 }
 
@@ -1030,7 +1005,7 @@ fn test_declined_utf8() {
     let a = parse(
         b"A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na \xff reason\n",
     );
-    match a.check() {
+    match a.check_with_written() {
         Err(ps)
             if ps.len() == 1
                 && ps[0].to_string()
@@ -1040,8 +1015,15 @@ fn test_declined_utf8() {
     }
     if let Err(ps) =
         parse(b"A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na reason\n")
-            .check()
+            .check_with_written()
     {
         panic!("a declined section that is UTF-8 has problems: {ps:?}");
     }
+}
+
+/// Whether the archive's bytes are its sections in their places, as
+/// [`place`](Archive::place) places them, in txtar's canonical form. Go:
+/// placed, of archive_test.go.
+fn placed(data: &[u8]) -> bool {
+    parse(data).place().format() == data
 }

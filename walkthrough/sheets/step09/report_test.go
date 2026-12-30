@@ -1,40 +1,40 @@
 package step09
 
 import (
-	"os"
-	"path/filepath"
-	"slices"
 	"testing"
 
-	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/internal/reporttest"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus"
 )
 
-// step is this corpus root, and the branch's change: three edits, each of
-// which moves cases of one rank or two. One update writes the corpus root,
-// since neither the toy as copied nor the change moves a code that the
-// corpus check codes counts, so its findings don't depend on which package
-// writes first.
+// step is this corpus root, and the branch's change: three changes, each of
+// which moves cases of one rank or two. Two updates write the corpus root:
+// stale writes a file in step09/cli's harness directory before the first,
+// which has no registry until step09/cli's update writes one, so the corpus
+// check codes can find the registries refused, and skip, in the first.
 var step = reporttest.Step{
 	Dir:       "step09",
 	UpdateVar: sheetcorpus.Project.UpdateVar,
 	Read: []string{
-		":(glob)testdata/hypercase/*/step09.json",
-		":(glob)testdata/hypercase/*/step09~*.json",
+		":(glob)testdata/hypercase/*/step09/**",
+		":(glob)testdata/hypercase/*/step09~*/**",
 		":(glob)step09/**/*_test.go",
 		":(glob)step09/testdata/*/*.txtar",
-		":(glob)step09/**/testdata/checks/*",
 	},
 	Packages: "./step09/...",
+	Updates:  2,
 	Prepare:  stale,
 	Change: []reporttest.Edit{
 		// calc gains a classifier, which refines the outcome of each case
 		// where calc warns: outcome changed.
 		{Path: "step09/cli/corpus_test.go", Old: calcRun, New: calcRun + warned},
-		// blank is renamed empty: the cases of blank disappear, and the
-		// cases of empty appear.
+		// blank is renamed empty, and its packed files in the harness
+		// directories go: the cases of blank disappear, and the cases of
+		// empty appear.
 		{Path: "step09/testdata/sheet/blank.txtar", To: "step09/testdata/sheet/empty.txtar"},
+		{Path: "testdata/hypercase/go/step09/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step09~cli/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step09~format/sheet/blank.hypercase", Delete: true},
 		// A file that is not a cell is worded otherwise, under the same
 		// outcome: bytes changed.
 		{Path: "sheet/sheet.go", Old: `"%s: not a cell name"`, New: `"%s: not the name of a cell"`},
@@ -43,37 +43,20 @@ var step = reporttest.Step{
 
 // TestReport runs hypercase report over the change, as reporttest.Step's
 // Report describes. The scratch commits also contain the corpus root's
-// archives, its packages' registries and their corpus checks' findings.
-// The test makes a case of the copy stale, as a copy taken in the module's
-// update can find it, to show that main's update rewrites it.
+// archives and its packages' harness directories: their registries, their
+// cases' files and their corpus checks' findings.
+// The test makes a case of the copy stale, to show that main's update
+// rewrites it.
 func TestReport(t *testing.T) { step.Report(t) }
 
-// stale makes a case of the copy differ from what the code writes for it, as
-// a copy taken in the module's update can find a case the update has yet to
-// rewrite: it puts a line before whatever prices' calc stdout.txt contains.
-// In the update after a strip, the copy can be taken before step09/cli, the
-// package that writes the section, has written it back, so where the copy
-// has no such section, stale adds it in its place, with that line alone.
-// The update before main's commit rewrites it, so the report shows no change
-// in it.
+// stale makes a case of the copy differ from what the code writes for it:
+// it writes prices' calc stdout.txt, in its packed file in the harness
+// directory of step09/cli, the package whose update writes it, as the line
+// stale alone, as a run before can leave a member. The update before
+// main's commit rewrites it, so the report shows no change in it.
 func stale(t *testing.T, repo string) {
 	t.Helper()
-	const section = "out/calc/go/stdout.txt"
-	p := filepath.Join(repo, "step09", "testdata", "sheet", "prices.txtar")
-	data, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
-	i := slices.IndexFunc(a.Sections, func(s archive.Section) bool { return s.Name == section })
-	if i < 0 {
-		a.Sections = append(a.Sections, archive.Section{Name: section})
-		i = len(a.Sections) - 1
-	}
-	a.Sections[i].Data = append([]byte("stale\n"), a.Sections[i].Data...)
-	if err := archive.Write(p, a.Place()); err != nil {
-		t.Fatal(err)
-	}
+	reporttest.WriteMember(t, repo, "testdata/hypercase/go/step09~cli/sheet/prices.hypercase/out/calc/stdout.txt", []byte("stale\n"))
 }
 
 const calcRun = `	Run: func(t *hypercase.T, in sheetcorpus.Sheet) {
@@ -102,10 +85,10 @@ const warned = `	Classifier: hypercase.Classifier[sheetcorpus.Sheet]{
 	},
 `
 
-// TestCommit: a commit contains go.mod, the registries, their packages'
-// _test.go files, the archives and the corpus check's findings, and none
-// of the rest of the toy: its other Go source and the report's own
-// goldens.
+// TestCommit: a commit contains go.mod, the packages' harness directories,
+// with their registries, their cases' files and the corpus checks'
+// findings, the packages' _test.go files and the archives, and none of the
+// rest of the toy: its other Go source and the report's own goldens.
 func TestCommit(t *testing.T) {
 	step.Commit(t, []string{
 		"go.mod",
@@ -113,10 +96,11 @@ func TestCommit(t *testing.T) {
 		"internal/reporttest/reporttest.go",
 		"step09/corpus_test.go",
 		"step09/cli/corpus_test.go",
-		"testdata/hypercase/go/step09.json",
-		"testdata/hypercase/go/step09~cli.json",
-		"step09/testdata/checks/codes.txt",
+		"testdata/hypercase/go/step09/registry.json",
+		"testdata/hypercase/go/step09~cli/registry.json",
+		"testdata/hypercase/go/step09/checks/codes.txt",
+		"testdata/hypercase/go/step09~cli/sheet/notes.hypercase",
 		"step09/testdata/report.txt",
 		"step09/testdata/sheet/notes.txtar",
-	}, "go.mod\nstep09/cli/corpus_test.go\nstep09/corpus_test.go\nstep09/testdata/checks/codes.txt\nstep09/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step09.json\ntestdata/hypercase/go/step09~cli.json\n")
+	}, "go.mod\nstep09/cli/corpus_test.go\nstep09/corpus_test.go\nstep09/testdata/sheet/notes.txtar\ntestdata/hypercase/go/step09/checks/codes.txt\ntestdata/hypercase/go/step09/registry.json\ntestdata/hypercase/go/step09~cli/registry.json\ntestdata/hypercase/go/step09~cli/sheet/notes.hypercase\n")
 }

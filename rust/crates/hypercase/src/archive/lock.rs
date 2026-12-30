@@ -10,10 +10,14 @@ use super::{Archive, parse, write, write_file};
 use crate::internal::{hooks, osfs};
 
 /// The name of a corpus root's lock file, in the root's testdata/
-/// directory. Every update under the root takes it around each
-/// read-modify-write of an archive, and [`create_file`] and
-/// [`remove_file`] take it around a file's creation or removal. It is never
-/// renamed or removed, and git ignores it.
+/// directory. Every update under the root takes it exclusively around each
+/// archive's write in its harness directory and around its stale step's
+/// deletions, and every run that reads another package's harness directory
+/// takes it shared around each archive's read, making it where it is
+/// missing. [`modify`] takes it around each read-modify-write of an
+/// archive, and [`create_file`] and [`remove_file`] around a file's
+/// creation or removal. It is never renamed or removed, and git ignores
+/// it.
 pub const LOCK_FILE: &str = ".hypercase.lock";
 
 /// Calls the modify hook of [`internal::hooks`](crate::internal::hooks),

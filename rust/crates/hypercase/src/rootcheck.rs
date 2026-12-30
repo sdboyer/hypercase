@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::archive::{
-    self, CaseId, DIFFERENCES, FLAWS, GAPS, Gap, InputId, InputKind, Member, NAME_RULE, OUT,
-    PERTURBATION, PROPERTIES, Statement, TestId, VARIANT, VIA, parse_member, valid_name,
+    self, CaseId, DIFFERENCES, FLAWS, GAPS, Gap, InputId, InputKind, PROPERTIES, Statement,
+    TestId,
 };
 use crate::harness::NodeRun;
 use crate::internal::crosscheck::langs;
@@ -13,7 +13,6 @@ use crate::internal::root as introot;
 use crate::internal::{cases, diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::run::{Runner, and_list, problem_lines, problem_list};
-use crate::toolchain::ROOT;
 
 impl Runner {
     /// The root-package check: from the corpus root's registries, merged as
@@ -157,21 +156,13 @@ impl Runner {
             let Some(inputs) = archives.get(&c.dir) else {
                 continue;
             };
-            // The tests packages own over the corpus, the file converters
-            // among them, what the registries say of the file converters
-            // over it, as strip reads them, to say which gaps keep it from
-            // removing a section, and the variants of its perturbations.
-            let mut tests = BTreeSet::new();
-            let mut products = BTreeSet::new();
-            for o in d.owned(&c.dir) {
-                tests.insert(o.id.clone());
-                if o.converter().is_some_and(|l| l.file) {
-                    products.insert(o.id.clone());
-                }
-            }
+            // The tests packages own over the corpus and the variants of its
+            // perturbations, which an archive's gaps may name.
+            let tests: BTreeSet<TestId> = d.owned(&c.dir).iter().map(|o| o.id.clone()).collect();
             let variants: BTreeSet<InputId> =
                 c.perturbations.iter().map(|tr| tr.id.clone()).collect();
-            let file_converters = d.file_converters(&c.dir);
+            let names: Vec<String> = inputs.iter().map(|input| input.name.clone()).collect();
+            self.harness_fs().prefetch(&c.dir, &names);
             for input in inputs {
                 self.check_archive(
                     t,
@@ -180,8 +171,6 @@ impl Runner {
                         corpus: c,
                         name: &input.name,
                         tests: &tests,
-                        products: &products,
-                        file_converters: &file_converters,
                         variants: &variants,
                         declared: d,
                     },
@@ -276,11 +265,6 @@ struct ArchiveContext<'a> {
     /// The tests packages own over the corpus, each in the language of the
     /// registry that records it.
     tests: &'a BTreeSet<TestId>,
-    /// The file converters among `tests`.
-    products: &'a BTreeSet<TestId>,
-    /// What the registries say of the tests over the corpus as strip reads
-    /// them (see [`registry::Declared::file_converters`]).
-    file_converters: &'a BTreeMap<TestId, bool>,
     /// The variants of the corpus type's perturbations, one per
     /// perturbation in the language of each registry that lists it.
     variants: &'a BTreeSet<InputId>,
@@ -288,53 +272,6 @@ struct ArchiveContext<'a> {
     /// archive may state, and which say what runs over the corpus, as
     /// [`Runner::compare_langs`] compares it.
     declared: &'a registry::Declared,
-}
-
-/// Sections no registry claims, as [`Runner::check_archive`] groups them:
-/// a test's outputs and a file converter's product, in any case, and a
-/// perturbation's variant, whole, when no corpus type lists the perturbation.
-/// Go: checkArchive's claim.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-struct Claim {
-    what: String,
-    /// Why no registry claims them.
-    why: String,
-    /// The flag that limits hypercase strip to them, or "" where strip
-    /// would refuse the flag.
-    strip: String,
-    /// What names them.
-    whose: String,
-}
-
-/// A claim of the sections of `test`, of which `fact` says why no registry
-/// claims them, and `register` what to do if one should. A test
-/// [`parse_test_id`](archive::parse_test_id) refuses no test or converter
-/// can be, and hypercase strip refuses it as --test, so such a claim has no
-/// register and no strip. Go: checkArchive's testClaim.
-fn test_claim(what: String, fact: String, register: &str, test: &TestId, whose: String) -> Claim {
-    if !test.valid() {
-        let mut why = format!("the name breaks the naming rule: {NAME_RULE}");
-        // The archive's check refuses a language that breaks the naming
-        // rule, so a name the rule accepts is a reserved one.
-        if valid_name(test.name()) {
-            why = format!(
-                "the name {} is reserved: an input's subtests name its variants {VARIANT}/<name> and {PERTURBATION}/<name>/<lang>",
-                test.name()
-            );
-        }
-        return Claim {
-            what,
-            why: format!("{fact}, and none can, since {why}"),
-            strip: String::new(),
-            whose,
-        };
-    }
-    Claim {
-        what,
-        why: format!("{fact}.\n{register}"),
-        strip: format!("--test {test}"),
-        whose,
-    }
 }
 
 impl Runner {
@@ -355,7 +292,7 @@ impl Runner {
             Ok(a) => a,
             Err(ps) => {
                 t.error(format_args!(
-                    "{rel} has problems of form, so none of its cases run, and no update writes it:\n{}\nFix the archive by hand.",
+                    "{rel} has problems of form, so none of its cases run, and no update writes its files:\n{}\nFix the archive by hand.",
                     problem_list(&ps)
                 ));
                 return;
@@ -373,12 +310,6 @@ impl Runner {
             t.error(format_args!(
                 "{rel}: {}\nWrite each variant's description, in prose, in its about section.",
                 problem_lines(&ps)
-            ));
-        }
-        if !archive::placed(&data) {
-            t.error(format_args!(
-                "{rel} has update-written sections out of their place.\nRun {} to put them in place.",
-                self.update_cmd()
             ));
         }
         let stated = |t: &mut NodeRun<'_>, section: &str, names: &[String]| {
@@ -451,116 +382,25 @@ impl Runner {
             differ(t, &v.id.section(DIFFERENCES).to_string(), &v.differences);
         }
 
-        let mut unclaimed: HashMap<Claim, Vec<String>> = HashMap::new();
-        // The gaps that keep strip from removing a claim's sections,
-        // as strip reads the archive's cases, knowing what the registries
-        // say of the tests over the corpus.
-        let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
-        let marks = cases::marks(&a);
-        self.compare_langs(t, &rel, &a, cx);
-        // Go: appending to unclaimed, then keep.
-        let mut add = |c: Claim, m: &Member| {
-            if let Some(l) = strip_keeps(&marks, m, cx.file_converters) {
-                let ls = kept.entry(c.clone()).or_default();
-                if !ls.contains(&l) {
-                    ls.push(l);
-                }
-            }
-            unclaimed.entry(c).or_default().push(m.to_string());
-        };
-        for s in &raw.sections {
-            // The archive's check passed, so every section's name parses.
-            let m = parse_member(&s.name).expect("a checked archive's section names parse");
-            let input = m.input();
-            if input.kind() == Some(InputKind::Perturbation) && !cx.variants.contains(input) {
-                // archive::check refuses a perturbation's name, or language,
-                // that breaks the naming rule, so strip takes this one as
-                // --perturbation.
-                let c = Claim {
-                    what: input.to_string(),
-                    why: format!(
-                        "no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations",
-                        input.lang(),
-                        input.name()
-                    ),
-                    strip: format!("--perturbation {}", input.name_and_lang()),
-                    whose: format!("the sections under {}", input.prefix()),
-                };
-                add(c, &m);
-                continue;
-            }
-            let test = m.test();
-            if m.top() == OUT && !cx.tests.contains(test) {
-                let c = test_claim(
-                    test.to_string(),
-                    format!(
-                        "no {} test named {} runs over the corpus {corpus}",
-                        test.lang(),
-                        test.name()
-                    ),
-                    "If a test should write them, register the test",
-                    test,
-                    format!("{test}'s sections"),
-                );
-                add(c, &m);
-            } else if m.top() == VIA && !cx.products.contains(test) {
-                // A claim of a converter's product sorts by
-                // via/<converter>/<lang>.
-                let what = InputId::BASE.via_dir(test);
-                let c = test_claim(
-                    what.trim_end_matches('/').to_owned(),
-                    format!(
-                        "no {} file converter named {} runs over the corpus {corpus}",
-                        test.lang(),
-                        test.name()
-                    ),
-                    "If a file converter should write them, register it",
-                    test,
-                    format!("{test}'s sections"),
-                );
-                add(c, &m);
-            }
-        }
-        // No two claims share their `what`, so the order by it is the one
-        // Go's sort, which isn't stable, gives too.
-        let mut claims: Vec<&Claim> = unclaimed.keys().collect();
-        claims.sort_by(|a, b| a.what.cmp(&b.what));
-        let none = Vec::new();
-        for c in claims {
-            let sections = and_list(&unclaimed[c]);
-            let ls = kept.get(c).unwrap_or(&none);
-            if c.strip.is_empty() {
+        let merged = match self.read_merged(cx.declared, corpus, cx.name, a.archive()) {
+            Ok(merged) => merged,
+            Err(err) => {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
-                    c.why,
-                    self.update_cmd(),
-                    self.strip_cmd(""),
-                    ROOT.rust,
-                    self.root_name(),
-                    self.root_updates(cx.declared)
+                    "reading the files of {rel} in the harness directories: {err}"
                 ));
-                continue;
+                return;
             }
-            let first = match ls.as_slice() {
-                [] => String::new(),
-                [l] => format!(
-                    "remove {l}, which marks a case or a variant of theirs, so that strip removes them; then "
-                ),
-                _ => format!(
-                    "remove {}, which mark cases or variants of theirs, so that strip removes them; then ",
-                    and_list(ls)
-                ),
-            };
-            t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases and variants a gap marks, and lists what it leaves. Then {} until nothing changes, and read what each run reports.",
-                c.why,
-                self.strip_cmd(&c.strip),
-                ROOT.rust,
-                c.whose,
-                self.root_name(),
-                self.root_updates(cx.declared)
-            ));
-        }
+        };
+        // The archive's check passed, and each file merged is a member a
+        // harness directory's layout has a place for, whose path a checkout
+        // can keep, as subtree::read reads none other, of a test or
+        // perturbation the archive's sections don't name, each read from the
+        // one package that owns it, so the merge has no problem of form
+        // either. Go compares the merge unchecked.
+        let merged = merged
+            .check_with_written()
+            .expect("an archive whose check passed, merged with harness directories");
+        self.compare_langs(t, &rel, &merged, cx);
     }
 
     /// Fails where two languages commit different files, in the archive `a`, at
@@ -695,39 +535,6 @@ impl Runner {
             }
         }
     }
-
-    /// Says to run the updates that write the registries of the corpus
-    /// root, `d`'s, after hypercase strip removes them: the package's own
-    /// update, whose registry a normal run may not have yet, then each other
-    /// update `d`'s registries record. Go: rootUpdates.
-    fn root_updates(&self, d: &registry::Declared) -> String {
-        let mut us = vec![self.own_update()];
-        for u in registry::updates(&d.regs) {
-            if !us.contains(&u) {
-                us.push(u);
-            }
-        }
-        registry::run_updates(&us)
-    }
-}
-
-/// The gap that keeps hypercase strip, run without --gaps, from
-/// removing an archive's section, as strip reads the archive's cases: the
-/// line that marks the case the section is part of, or `None` when none
-/// does. `marks` are the cases the archive's gaps mark, and
-/// `file_converters` says which tests over its corpus are file converters.
-/// Go: stripKeeps, returning `(string, bool)`.
-fn strip_keeps(
-    marks: &BTreeMap<cases::Case, cases::Mark>,
-    m: &Member,
-    file_converters: &BTreeMap<TestId, bool>,
-) -> Option<String> {
-    let c = cases::of(m)?;
-    if !cases::part(m, file_converters) {
-        return None;
-    }
-    let mark = marks.get(&c)?;
-    Some(format!("the gap on line {} of {}", mark.line, mark.gaps))
 }
 
 impl Runner {

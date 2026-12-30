@@ -12,7 +12,7 @@ fn step() -> Step {
         dir: "tutorial/step09",
         update_var: tutorial::project().update_var.as_str().to_owned(),
         read: &[
-            "testdata/hypercase/rust/tutorial~step09.json",
+            ":(glob)testdata/hypercase/rust/tutorial~step09/**",
             "tutorial/step09/Cargo.toml",
             ":(glob)tutorial/step09/tests/*.rs",
             ":(glob)tutorial/step09/testdata/*/*.txtar",
@@ -34,8 +34,8 @@ fn step() -> Step {
                 ..Edit::default()
             },
             Edit {
-                path: "tutorial/step09/testdata/sheet/negative.txtar",
-                old: "-- out/parse/rust/error.txt --\nparse: A1: unexpected \"-\"\n".to_owned(),
+                path: "testdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase/out/parse/error.txt",
+                delete: true,
                 ..Edit::default()
             },
         ],
@@ -66,11 +66,11 @@ fn test_report() {
     step().report();
 }
 
-/// Go: TestCommit. A commit contains Cargo.toml, the registry, its
-/// package's Cargo.toml and tests/*.rs files and the archives, and none of
-/// the rest of the toy: its other Rust source, the tutorial crate's
-/// included, the Cargo.lock beside Cargo.toml, and the report's own
-/// goldens.
+/// Go: TestCommit. A commit contains Cargo.toml, the package's harness
+/// directory, with its registry and its cases' files, its Cargo.toml and
+/// tests/*.rs files and the archives, and none of the rest of the toy: its
+/// other Rust source, the tutorial crate's included, the Cargo.lock beside
+/// Cargo.toml, and the report's own goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -83,10 +83,11 @@ fn test_commit() {
             "tutorial/project.rs",
             "tutorial/step09/Cargo.toml",
             "tutorial/step09/tests/evaluate_test.rs",
-            "testdata/hypercase/rust/tutorial~step09.json",
+            "testdata/hypercase/rust/tutorial~step09/registry.json",
+            "testdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase",
             "tutorial/step09/testdata/report.txt",
             "tutorial/step09/testdata/sheet/negative.txtar",
         ],
-        "Cargo.toml\ntestdata/hypercase/rust/tutorial~step09.json\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
+        "Cargo.toml\ntestdata/hypercase/rust/tutorial~step09/registry.json\ntestdata/hypercase/rust/tutorial~step09/sheet/negative.hypercase\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
     );
 }

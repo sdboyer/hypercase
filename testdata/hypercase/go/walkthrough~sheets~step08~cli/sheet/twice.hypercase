@@ -1,0 +1,62 @@
+== out/calc/inputs 24 ==
+stdout.txt
+  all inputs
+
+== out/calc/outcome 7 ==
+passed
+
+== out/calc/stdout.txt 4 ==
+6,3
+
+== perturbation/looped/out/calc/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/calc/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/renamed/out/calc/inputs 24 ==
+stdout.txt
+  all inputs
+
+== perturbation/renamed/out/calc/outcome 7 ==
+passed
+
+== perturbation/renamed/out/calc/stdout.txt 6 ==
+,
+6,3
+
+== variant/cycle/out/calc/error.txt 60 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+
+== variant/cycle/out/calc/inputs 60 ==
+error.txt
+  in/sheet/A1:1-1
+  variant/cycle/in/sheet/B1:1-1
+
+== variant/cycle/out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== variant/missing/out/calc/error.txt 41 ==
+A1: B1 doesn't exist
+  sheet/A1:1: =B1*2
+
+== variant/missing/out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== variant/missing/out/calc/outcome 33 ==
+passed
+codes S202
+reads dangling
+

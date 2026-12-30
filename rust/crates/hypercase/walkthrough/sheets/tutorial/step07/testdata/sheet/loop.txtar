@@ -6,22 +6,3 @@ A1 and B1 refer to each other.
 2 |         |         |
 -- flaws --
 circular
--- via/parse/rust/cells/A1 --
-=B1
--- via/parse/rust/cells/B1 --
-=A1
--- out/evaluate/rust/error.txt --
-A1 -> B1 -> A1: cycle
--- out/evaluate/rust/inputs --
-error.txt
-  all inputs
--- out/evaluate/rust/outcome --
-passed
-reads circular
--- out/parse/rust/inputs --
-via/parse/cells/A1
-  all inputs
-via/parse/cells/B1
-  all inputs
--- out/parse/rust/outcome --
-passed

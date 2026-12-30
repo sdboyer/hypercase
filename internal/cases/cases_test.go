@@ -168,7 +168,7 @@ passed
 -- perturbation/renamed/go/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
 `))
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Fatal(ps)
 	}
 	want := map[Case]Mark{

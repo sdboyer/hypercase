@@ -1,0 +1,57 @@
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+passed
+
+== out/echo/values.txt 7 ==
+a1 gap
+
+== out/shout/failure 17 ==
+shout fails here
+
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+failed
+
+== out/shout/values.txt 7 ==
+A1 GAP
+
+== perturbation/looped/in/do/error 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/in/resolve/error 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/out/echo/error.txt 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/out/echo/inputs 44 ==
+error.txt
+values.txt
+  in/do/out/values.txt
+
+== perturbation/looped/out/echo/outcome 22 ==
+passed
+reads circular
+
+== perturbation/looped/out/echo/values.txt 7 ==
+a1 gap
+
+== perturbation/upper/in/do/out/values.txt 7 ==
+A1 GAP
+
+== perturbation/upper/out/echo/inputs 53 ==
+values.txt
+  perturbation/upper/in/do/out/values.txt
+
+== perturbation/upper/out/echo/outcome 7 ==
+passed
+
+== perturbation/upper/out/echo/values.txt 7 ==
+A1 GAP
+

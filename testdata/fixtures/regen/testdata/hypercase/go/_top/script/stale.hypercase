@@ -1,0 +1,17 @@
+== out/echo/a.txt 8 ==
+stale a
+
+== out/echo/b.txt 8 ==
+stale b
+
+== out/echo/inputs 74 ==
+a.txt
+  in/do/out/a.txt
+b.txt
+  in/do/out/b.txt
+stdout.txt
+  in/do/stdout
+
+== out/echo/outcome 7 ==
+passed
+

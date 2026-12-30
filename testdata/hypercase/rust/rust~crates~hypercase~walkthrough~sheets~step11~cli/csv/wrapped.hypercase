@@ -1,0 +1,13 @@
+== out/calc/error.txt 39 ==
+B1: more than one line
+  sheet/B1:2: 2
+
+== out/calc/inputs 36 ==
+error.txt
+  via/import/sheet/B1:2-2
+
+== out/calc/outcome 34 ==
+passed
+codes S101
+reads malformed
+

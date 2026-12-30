@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/strip_test.go (14b8f25f).
+// Ported from github.com/sdboyer/hypercase/strip_test.go.
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Strip's tests run hypercase strip as a person does, from the hypercase
@@ -20,7 +20,7 @@ use hypercase::internal::registry;
 use hypercase::internal::root::top_dir;
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::closings::rust_test;
-use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
+use hypercase_selftest::sandbox::{insert, rust_harness, rust_registry, set};
 
 const PRICES: &str = "testdata/export/prices.txtar";
 
@@ -36,57 +36,81 @@ const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'stati
 /// it: both packages at once. Go: stripModule.
 const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "strip-b")];
 
-/// Leaves files that no update removes: a removed test's sections, a
-/// dropped perturbation's, a dropped file converter's, an output the run no
-/// longer produces, and a findings file no check writes. Go: stale.
-fn stale(s: &mut Sandbox) {
-    s.edit(PRICES, "a removed test's sections", |a| {
-        set("out/nutrition/rust/outcome", "passed\n")(a);
-        set("variant/doubled/out/nutrition/rust/outcome", "passed\n")(a);
-    });
-    s.edit(
-        PRICES,
-        "a dropped perturbation's sections",
-        set("perturbation/gone/rust/in/import/out/quote/A1", "3\n"),
-    );
-    s.edit(
-        PRICES,
-        "a dropped file converter's product",
-        set("via/gone/rust/quote/A1", "3\n"),
-    );
-    s.edit(
-        PRICES,
-        "an output list no longer produces",
-        set("out/list/rust/old.txt", "stale\n"),
-    );
-    s.write(
-        "b/testdata/checks/old.txt",
-        b"export/prices old\n",
-        "a findings file no check writes",
-    );
-}
+/// What a normal run says of a stale entry, after naming it: the update
+/// that deletes it.
+const DELETE_IT: &str = "\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.";
 
-/// The sections [`stale`] leaves. Go: staleSections.
-const STALE_SECTIONS: &[(&str, &str)] = &[
-    ("out/nutrition/rust/outcome", "passed\n"),
-    ("variant/doubled/out/nutrition/rust/outcome", "passed\n"),
-    ("perturbation/gone/rust/in/import/out/quote/A1", "3\n"),
-    ("via/gone/rust/quote/A1", "3\n"),
-    ("out/list/rust/old.txt", "stale\n"),
+/// Files [`stale`] leaves that an update deletes, since they are stale
+/// entries: a removed test's outcome, in the base and in a hand-written
+/// variant, a dropped perturbation's input, a dropped file converter's
+/// product and a corpus check's findings, in their paths' order. Go:
+/// staleFiles.
+const STALE_FILES: &[(&str, &str)] = &[
+    (
+        "testdata/hypercase/rust/_top/export/prices.hypercase/via/gone/quote/A1",
+        "3\n",
+    ),
+    ("testdata/hypercase/rust/b/checks/old.txt", "export/prices old\n"),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/out/nutrition/outcome",
+        "passed\n",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/perturbation/gone/in/import/out/quote/A1",
+        "3\n",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome",
+        "passed\n",
+    ),
 ];
 
-/// Runs the hypercase strip command with `args`, given as owned strings,
-/// as [`printed_strip`] gives them.
-fn strip_args(s: &mut Sandbox, args: &[String]) -> Run {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    s.strip(&args)
+/// Files [`stale`] leaves that no update deletes, in their paths' order,
+/// and what the normal run of the package whose harness directory has each
+/// says of it: an output list no longer produces, a member a packed file
+/// has no place for, and two files the layout of a harness directory has
+/// no place for, one of them a .DS_Store, which a file manager leaves in a
+/// directory it shows. A harness directory skips no name that starts with
+/// a dot. Go: leftFiles.
+const LEFT_FILES: &[(&str, &str, &str)] = &[
+    (
+        "testdata/hypercase/rust/_top/export/.DS_Store",
+        "Bud1\n",
+        "testdata/hypercase/rust/_top/export/.DS_Store is a file a harness directory has no place for",
+    ),
+    (
+        "testdata/hypercase/rust/_top/notes.txt",
+        "Notes.\n",
+        "testdata/hypercase/rust/_top/notes.txt is a file a harness directory has no place for",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/notes.txt",
+        "Notes on prices.\n",
+        "testdata/hypercase/rust/b/export/prices.hypercase/notes.txt is a member a packed file has no place for",
+    ),
+    (
+        "testdata/hypercase/rust/b/export/prices.hypercase/out/list/old.txt",
+        "stale\n",
+        "out/list/old.txt is an output the run no longer produces",
+    ),
+];
+
+/// Leaves the files of [`STALE_FILES`] and [`LEFT_FILES`]. Go: stale.
+fn stale(s: &mut Sandbox) {
+    for (p, data) in STALE_FILES {
+        s.write(p, data.as_bytes(), "a file a person left");
+    }
+    for (p, data, _) in LEFT_FILES {
+        s.write(p, data.as_bytes(), "a file a person left");
+    }
 }
 
 /// Strip, then the workspace's update until it changes nothing, reaches
-/// what the update reaches from the archives' hand-written sections alone,
-/// the fixture as committed: every archive, registry and findings file is
-/// byte for byte the same. The stale files a person left, which the update
-/// alone leaves in place, are gone.
+/// what the update reaches from the archives alone, the fixture as
+/// committed: every file is byte for byte the same. The update alone
+/// deletes the stale entries a person left, but leaves an output no test
+/// produces and the files a harness directory has no place for, on which
+/// the normal runs fail, until strip, or a person, removes them.
 #[test]
 fn test_strip_regenerates() {
     run("TestStripRegenerates", || {
@@ -100,13 +124,28 @@ fn test_strip_regenerates() {
         alone.settle(&STRIP_MODULE);
         stale(&mut alone);
         alone.settle(&STRIP_MODULE);
-        alone.has_sections(PRICES, STALE_SECTIONS, &[]);
-        if !alone.exists("b/testdata/checks/old.txt") {
-            alone.error("the update removed b/testdata/checks/old.txt");
+        for (p, _) in STALE_FILES {
+            if alone.exists(p) {
+                alone.error(format!("the update left {p}"));
+            }
+        }
+        let runs = [
+            (rust_harness("."), alone.normal("strip-a", &[])),
+            (rust_harness("b"), alone.run("b", "strip-b", false, &[])),
+        ];
+        for (p, _, says) in LEFT_FILES {
+            if !alone.exists(p) {
+                alone.error(format!("the update removed {p}"));
+            }
+            for (dir, r) in &runs {
+                if p.starts_with(dir.as_str()) {
+                    alone.fails(r, &[says]);
+                }
+            }
         }
 
         let mut s = sandbox("TestStripRegenerates", "strip");
-        s.note("two other copies of the fixture: one updated as it is committed, the fresh copy, and one left stale like this one and updated alone, which keeps the stale files");
+        s.note("two other copies of the fixture: one updated as it is committed, the fresh copy, and one left stale like this one and updated alone, which keeps the files no update deletes");
         s.settle(&STRIP_MODULE);
         stale(&mut s);
         let r = s.strip(&[]);
@@ -184,7 +223,7 @@ fn test_strip_gaps() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --root . --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
         );
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &[("out/list/rust/files.txt", "2 files\n")], &[]);
@@ -205,108 +244,59 @@ fn test_strip_gaps() {
     });
 }
 
-/// Once the perturbation louder is dropped, the root-package check's message
-/// for its sections names hypercase strip --perturbation louder, then the
-/// update. Running them leaves the check passing.
+/// Files under via/ no file converter makes in the root package's harness
+/// directory: via/nobody/…, of no test, and via/parse/…, of parse, a
+/// converter whose product is a stage, whose case a gap marks. Each is a
+/// stale entry, which a normal run fails on, naming the update, and which
+/// the update deletes. The gap keeps parse's case's files, its outcome
+/// among them, and not the via/, which is part of no case. Go:
+/// TestStaleViaKnownGap.
 #[test]
-fn test_strip_root_check() {
-    run("TestStripRootCheck", || {
-        let mut s = sandbox("TestStripRootCheck", "strip");
-        s.settle(&STRIP_MODULE);
-        let plain = [child("", "strip-a-plain"), child("b", "strip-b-plain")];
-        s.note("louder is dropped from the export type");
-        s.settle(&plain);
-        let r = s.normal("strip-a-plain", &[]);
-        s.fails(
-            &r,
-            &[
-                "testdata/export/prices.txtar: no registry claims perturbation/louder/rust/in/import/out/evaluate/out/values.txt, ",
-                ": no corpus type of testdata/export/ in a rust registry lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder/rust at the workspace root.",
-            ],
-        );
-        let args = s.printed_strip(
-            &r,
-            &[
-                "--perturbation",
-                &InputId::perturbation("louder", LANG.rust).name_and_lang(),
-            ],
-        );
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
-        s.settle(&plain);
-        s.has_sections(PRICES, &[], &["perturbation/louder/rust/"]);
-        let r = s.normal("strip-a-plain", &[]);
-        s.passes(&r);
-        let r = s.run("b", "strip-b-plain", false, &[]);
-        s.passes(&r);
-        s.done();
-    });
-}
-
-/// via/ sections no file converter claims, as in TestChainRootCheck:
-/// via/nobody/…, of no test, and via/parse/…, of parse, a converter whose
-/// product is a stage, whose case a gap marks. The root-package
-/// check's messages name hypercase strip --test nobody and --test parse,
-/// then the update. Running them leaves the check passing: via/parse/… is
-/// part of no case, so strip removes it, and leaves the out/parse/… of
-/// parse's known gap.
-#[test]
-fn test_strip_root_check_via() {
-    run("TestStripRootCheckVia", || {
-        let mut s = sandbox("TestStripRootCheckVia", "strip");
+fn test_stale_via_known_gap() {
+    run("TestStaleViaKnownGap", || {
+        let mut s = sandbox("TestStaleViaKnownGap", "strip");
         s.edit(
             PRICES,
             "a known gap in parse's case, whose test fails on prices and its louder variant",
             |a| mark_parse(a, false),
         );
         s.settle(&STRIP_MODULE);
-        s.edit(PRICES, "products no file converter makes", |a| {
-            insert("via/nobody/rust/quote/A1", "3\n", "out/")(a);
-            insert("via/parse/rust/quote/A1", "3\n", "out/")(a);
-            insert(
-                "variant/doubled/via/nobody/rust/quote/A1",
-                "3\n",
-                "variant/doubled/out/",
-            )(a);
-        });
-        let update = " at the workspace root. It removes ";
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
+        s.write(
+            &format!("{dir}via/nobody/quote/A1"),
+            b"3\n",
+            "a product of no test",
+        );
+        s.write(
+            &format!("{dir}via/parse/quote/A1"),
+            b"3\n",
+            "a product parse, which is no file converter, doesn't make",
+        );
+        s.write(
+            &format!("{dir}variant/doubled/via/nobody/quote/A1"),
+            b"3\n",
+            "a product of no test, in the variant doubled",
+        );
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
             &[
-                &format!("testdata/export/prices.txtar: no registry claims via/nobody/rust/quote/A1 and variant/doubled/via/nobody/rust/quote/A1: no rust file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/rust{update}nobody/rust's sections"),
-                &format!("testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse/rust{update}parse/rust's sections"),
+                &format!("{dir}via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.{DELETE_IT}"),
+                &format!("{dir}via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.{DELETE_IT}"),
+                &format!("{dir}variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.{DELETE_IT}"),
             ],
         );
-        let parse = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
-        let nobody = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
-        let r = strip_args(&mut s, &nobody);
-        s.passes(&r);
-        let r = strip_args(&mut s, &parse);
-        s.passes(&r);
-        s.contains(
-            &r,
-            &["testdata/export/prices.txtar: left the case parse/rust, which the gap on line 1 of gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n"],
-        );
-        for r in s.settle(&STRIP_MODULE) {
-            s.passes(&r);
-        }
+        s.settle(&STRIP_MODULE);
+        let gaps = via_gaps();
         s.has_sections(
             PRICES,
-            &[],
+            &[("gaps", gaps.as_str()), ("out/parse/rust/outcome", "failed\n")],
             &[
                 "via/nobody/rust/",
                 "via/parse/rust/",
                 "variant/doubled/via/nobody/rust/",
             ],
         );
-        if archive::parse(&s.read(PRICES))
-            .section("out/parse/rust/outcome")
-            .is_none()
-        {
-            let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
-            s.error(format!("strip removed parse's known gap:\n{text}"));
-        }
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         let r = s.run("b", "strip-b", false, &[]);
@@ -315,14 +305,12 @@ fn test_strip_root_check_via() {
     });
 }
 
-/// Sets up TestStripRootCheckViaFileDisagree and
-/// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
-/// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a copy
-/// of ./b's, the registry of the package its file's name gives, that
-/// records parse, which ./b uses, as a file converter, where the root
-/// package, its owner, records none. One registry that says parse is a file
-/// converter is enough for strip to read the via/ as part of the marked
-/// case, and leave it. Go: viaDisputed.
+/// Sets up TestStripDisagree and TestStripUntestedRegistry: a via/parse/…
+/// in the root package's harness directory, in parse's case, which a gap
+/// marks, as in TestStaleViaKnownGap, and a registry at `reg`, a copy of
+/// ./b's, the registry of the package its harness directory's name gives,
+/// that records parse, which ./b uses, as a file converter, where the root
+/// package, its owner, records none. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
@@ -331,13 +319,13 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         |a| mark_parse(a, variant),
     );
     s.settle(&STRIP_MODULE);
-    let b = "testdata/hypercase/rust/b.json";
-    let mut g = registry::parse(&s.read(b)).unwrap_or_else(|e| panic!("{e}"));
+    let b = rust_registry("b");
+    let mut g = registry::parse(&s.read(&b)).unwrap_or_else(|e| panic!("{e}"));
     let i = g.converters.iter().position(|l| l.name == "parse");
     let Some(i) = i.filter(|&i| !g.converters[i].owned && !g.converters[i].file) else {
         panic!(
             "{b} records no parse that b uses and that is no file converter:\n{}",
-            String::from_utf8_lossy(&s.read(b))
+            String::from_utf8_lossy(&s.read(&b))
         );
     };
     g.converters[i].file = true;
@@ -346,10 +334,10 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         &g.marshal(),
         "a copy of b's registry, recording parse as a file converter",
     );
-    s.edit(
-        PRICES,
+    s.write(
+        &format!("{}export/prices.hypercase/via/parse/quote/A1", rust_harness(".")),
+        b"3\n",
         "a product parse doesn't make, in parse's case, which a gap marks",
-        insert("via/parse/rust/quote/A1", "3\n", "out/"),
     );
     s
 }
@@ -389,29 +377,18 @@ fn via_gaps() -> String {
     )
 }
 
-/// Strip's line for parse's known gap, which it leaves, with its via/
-/// while a registry says parse is a file converter. Go: viaLeft.
-const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse/rust, which the gap on line 1 of gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n";
-
 /// ./b's registry records parse as a file converter ([`via_disputed`]), and
 /// the root package's records it as none. The registries disagree, which
-/// fails the normal run, and the run says to run the update; it says
-/// nothing of via/parse/…, since no check can tell yet whether the gap that
-/// marks parse's case keeps strip from it. Strip, run then, refuses the
-/// registries too, and removes nothing. The update ends the disagreement,
-/// and then the message for via/parse/… says to strip, and no gap keeps
-/// strip from the section, since parse is no file converter. Strip removes
-/// it and leaves parse's known gap, gap and all, and the update then leaves
-/// the check passing.
+/// fails the normal run, and the run says to run the update. Strip, run
+/// then, refuses the registries too, and removes nothing. The update ends
+/// the disagreement, and the root package's update deletes the
+/// via/parse/…, a stale entry, since the package owns no file converter
+/// parse, and leaves parse's known gap and its entry in gaps; the normal
+/// runs then pass. Go: TestStripDisagree.
 #[test]
-fn test_strip_root_check_via_file_disagree() {
-    run("TestStripRootCheckViaFileDisagree", || {
-        let mut s = via_disputed(
-            "TestStripRootCheckViaFileDisagree",
-            "testdata/hypercase/rust/b.json",
-            false,
-        );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
+fn test_strip_disagree() {
+    run("TestStripDisagree", || {
+        let mut s = via_disputed("TestStripDisagree", &rust_registry("b"), false);
         let disagree = "disagree: the registries that own or use the converter parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
         let r = s.normal("strip-a", &[]);
         s.fails(
@@ -420,7 +397,6 @@ fn test_strip_root_check_via_file_disagree() {
                 "the registries of the workspace-root corpus {disagree}"
             )],
         );
-        s.lacks(&r, &["no registry claims", "remove the gap"]);
         let before = s.snapshot();
         let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.fails(
@@ -433,25 +409,15 @@ fn test_strip_root_check_via_file_disagree() {
         s.unchanged(&before);
 
         s.note("run the update, as the disagreement says");
-        s.settle(&STRIP_MODULE);
-        let r = s.normal("strip-a", &[]);
-        s.fails(
-            &r,
-            &[&format!(
-                "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
-            )],
-        );
-        s.lacks(&r, &["differ in file", "remove the gap"]);
-        let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
-        s.contains(&r, &[VIA_LEFT]);
-        let gaps = via_gaps();
-        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/rust/"]);
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/rust/"]);
+        let gaps = via_gaps();
+        s.has_sections(
+            PRICES,
+            &[("gaps", gaps.as_str()), ("out/parse/rust/outcome", "failed\n")],
+            &["via/parse/rust/"],
+        );
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         let r = s.run("b", "strip-b", false, &[]);
@@ -460,88 +426,115 @@ fn test_strip_root_check_via_file_disagree() {
     });
 }
 
-/// c, a package with no tests, holds a registry that records parse as a
-/// file converter ([`via_disputed`]), and the hand-written variant doubled
-/// holds a via/parse/… too, in its parse case, which its own gap marks. The
-/// run refuses c's registry, saying to delete it, and the root-package
-/// check, which would report the via/ sections, doesn't run. Strip reads
-/// every registry, refuses c's too, and removes nothing. With c's registry
-/// deleted, the check's message says to strip, and no gap keeps strip from
-/// the sections. Strip removes them and leaves both known gaps and their
-/// entries in gaps, and the update then leaves the check passing.
+/// The root package's registry gives the flaw circular another description
+/// than ./b's, so the registries disagree, and ./b's run finds no package
+/// that owns import, the file converter the root package owns, and reads
+/// its own harness directory alone. Its update passes, and says the
+/// disagreement, which another package's update may yet end. It runs import
+/// itself, as every update does, and writes no file of import's in its own
+/// directory, nor any other: it changes nothing. It skips the corpus check.
+/// The normal run fails on the disagreement, and once the root package's
+/// update writes its registry, both normal runs pass. Go:
+/// TestUpdateDisagreeingRegistries.
 #[test]
-fn test_strip_root_check_via_untested() {
-    run("TestStripRootCheckViaUntested", || {
-        let mut s = via_disputed(
-            "TestStripRootCheckViaUntested",
-            "testdata/hypercase/rust/c.json",
-            true,
+fn test_update_disagreeing_registries() {
+    run("TestUpdateDisagreeingRegistries", || {
+        let mut s = sandbox("TestUpdateDisagreeingRegistries", "strip");
+        s.settle(&STRIP_MODULE);
+        let reg = rust_registry(".");
+        let settled = s.read(&reg);
+        let re = regex::bytes::Regex::new(r#""name": "circular",\s*"description": "([^"]*)""#)
+            .expect("the pattern");
+        let Some(m) = re.captures(&settled).and_then(|c| c.get(1)) else {
+            panic!("{reg} has no description of circular to change");
+        };
+        let was = String::from_utf8_lossy(m.as_bytes()).into_owned();
+        let changed = [
+            &settled[..m.start()],
+            b"A formula refers back to itself.",
+            &settled[m.end()..],
+        ]
+        .concat();
+        s.write(
+            &reg,
+            &changed,
+            "the root package's registry, with another description of circular",
         );
-        s.edit(
-            PRICES,
-            "a product parse doesn't make, in the variant's parse case, which its gap marks",
-            insert(
-                "variant/doubled/via/parse/rust/quote/A1",
-                "6\n",
-                "variant/doubled/out/",
-            ),
-        );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1 and variant/doubled/via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
-        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse/rust, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n";
-        let root_gaps = via_gaps();
-        let gaps = [
-            ("gaps", root_gaps.as_str()),
-            ("variant/doubled/gaps", VIA_GAP),
-        ];
-        let r = s.normal("strip-a", &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/c.json")]);
-        s.lacks(
+        let before = s.snapshot();
+        let r = s.run("b", "strip-b", true, &[]);
+        s.passes(&r);
+        s.contains(
             &r,
-            &["no registry claims", "differ in file", "remove the gap"],
+            &[
+                &format!("The update fails on none of the disagreements of the registries of the workspace-root corpus:\n      the flaw circular has two different entries:\n        . in rust: \"A formula refers back to itself.\"\n        ./b in rust: \"{was}\""),
+                "import ran",
+            ],
         );
+        s.result(&r, "checks/products", Status::Skip);
+        s.unchanged(&before);
+        let r = s.run("b", "strip-b", false, &[]);
+        s.fails(&r, &["the flaw circular has two different entries"]);
+        let r = s.update("strip-a", &[]);
+        s.passes(&r);
+        s.same(&reg, &settled);
+        let r = s.normal("strip-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "strip-b", false, &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+/// c, a package with no tests, has a harness directory whose registry
+/// records parse as a file converter ([`via_disputed`]), and the
+/// hand-written variant doubled has a via/parse/… too, in its parse case,
+/// which its own gap marks. Every run refuses c's registry, saying to
+/// delete it, and strip, which reads every registry, refuses it too, and
+/// removes nothing. With c's harness directory deleted, the via/parse/…
+/// files are stale entries, which the normal run fails on and the update
+/// deletes, and the update leaves both known gaps and their entries in
+/// gaps. Go: TestStripUntestedRegistry.
+#[test]
+fn test_strip_untested_registry() {
+    run("TestStripUntestedRegistry", || {
+        let c = rust_registry("c");
+        let mut s = via_disputed("TestStripUntestedRegistry", &c, true);
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
+        s.write(
+            &format!("{dir}variant/doubled/via/parse/quote/A1"),
+            b"6\n",
+            "a product parse doesn't make, in the variant's parse case, which its gap marks",
+        );
+        let r = s.normal("strip-a", &[]);
+        s.fails(&r, &[&untested_refusal(&c)]);
+        let before = s.snapshot();
         let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.fails(
             &r,
             &[&format!(
-                "testdata/hypercase/rust/c.json is a registry, and {UNTESTED_WHY}. Nothing was removed."
+                "{c} is a registry, and {UNTESTED_WHY}. Nothing was removed."
             )],
         );
-        s.has_sections(
-            PRICES,
-            &[
-                ("via/parse/rust/quote/A1", "3\n"),
-                ("variant/doubled/via/parse/rust/quote/A1", "6\n"),
-            ],
-            &[],
-        );
+        s.unchanged(&before);
 
-        s.remove(
-            "testdata/hypercase/rust/c.json",
-            "delete c's registry, as its failure says",
-        );
+        std::fs::remove_dir_all(s.path(&rust_harness("c")))
+            .unwrap_or_else(|e| panic!("removing c's harness directory: {e}"));
+        s.note("delete c's harness directory, with its registry, as its failure says");
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &[&format!(
-                "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
-            )],
-        );
-        s.lacks(&r, &["remove the gap"]);
-        let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
-        s.contains(&r, &[VIA_LEFT, variant_left]);
-        s.has_sections(
-            PRICES,
-            &gaps,
-            &["via/parse/rust/", "variant/doubled/via/parse/rust/"],
+            &[
+                &format!("{dir}via/parse/ is left by an update"),
+                &format!("{dir}variant/doubled/via/parse/ is left by an update"),
+            ],
         );
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
+        let gaps = via_gaps();
         s.has_sections(
             PRICES,
-            &gaps,
+            &[("gaps", gaps.as_str()), ("variant/doubled/gaps", VIA_GAP)],
             &["via/parse/rust/", "variant/doubled/via/parse/rust/"],
         );
         let r = s.normal("strip-a", &[]);
@@ -552,150 +545,78 @@ fn test_strip_root_check_via_untested() {
     });
 }
 
-/// Sections of tests whose names break the naming rule, out/Old/…,
-/// out/my test/… and a product, via/Old/…, and of tests with the reserved
-/// names, out/variant/… and a product, via/perturbation/…, which an
-/// archive may hold and no test can have. hypercase strip refuses them as
-/// --test, and the update leaves them. So the root-package check's messages
-/// for them say to delete them by hand, or to run strip with no flags,
-/// which removes every section an update writes. Either way, they leave the
-/// check passing. Go: TestStripRootCheckRefusedName, whose subtests are
-/// by-hand and strip.
-fn strip_root_check_refused_name(how: &str) {
-    let test = format!("TestStripRootCheckRefusedName/{how}");
-    let mut s = sandbox(&test, "strip");
-    s.settle(&STRIP_MODULE);
-    s.edit(
-        PRICES,
-        "outcomes and products of tests whose names break the naming rule, or are reserved",
-        |a| {
-            insert("via/Old/rust/quote/A1", "3\n", "via/")(a);
-            insert("via/perturbation/rust/quote/A1", "3\n", "via/")(a);
-            insert("out/Old/rust/outcome", "passed\n", "out/")(a);
-            insert("out/my test/rust/outcome", "passed\n", "out/parse/rust/")(a);
-            insert("out/variant/rust/outcome", "passed\n", "out/parse/rust/")(a);
-            *a = a.place();
-        },
-    );
-    let none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n";
-    let reserved = |name: &str| {
-        format!(
-            ", and none can, since the name {name} is reserved: an input's subtests name its variants {}/<name> and {}/<name>/<lang>.\n",
-            archive::VARIANT,
-            archive::PERTURBATION
-        )
-    };
-    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases and variants a gap marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top until nothing changes, and read what each run reports.";
-    let r = s.normal("strip-a", &[]);
-    s.fails(
-        &r,
-        &[
-            &format!("testdata/export/prices.txtar: no registry claims out/Old/rust/outcome: no rust test named Old runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims out/my test/rust/outcome: no rust test named my test runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims via/Old/rust/quote/A1: no rust file converter named Old runs over the corpus export{none}{advice}"),
-            &format!(
-                "testdata/export/prices.txtar: no registry claims out/variant/rust/outcome: no rust test named variant runs over the corpus export{}{advice}",
-                reserved(archive::VARIANT)
-            ),
-            &format!(
-                "testdata/export/prices.txtar: no registry claims via/perturbation/rust/quote/A1: no rust file converter named perturbation runs over the corpus export{}{advice}",
-                reserved(archive::PERTURBATION)
-            ),
-        ],
-    );
-    s.lacks(
-        &r,
-        &[
-            "--test Old",
-            "--test my test",
-            "--test variant",
-            "--test perturbation",
-            "register",
-        ],
-    );
-    for name in ["Old", "my test", archive::VARIANT, archive::PERTURBATION] {
-        let test = rust_test(name).to_string();
-        let got = s.strip(&["--root", ".", "--test", &test]);
-        if got.code != 2 {
-            s.error(format!(
-                "hypercase strip --test {test:?} exited {}, not 2, for a name no test can have:\n{}",
-                got.code, got.output
-            ));
+/// Files of tests whose names break the naming rule, out/Old/…, out/my
+/// test/… and a product, via/Old/…, and of tests with the reserved names,
+/// out/variant/… and a product, via/perturbation/…, in the root package's
+/// harness directory. No test can have such a name, so no update of the
+/// package writes them: each is a stale entry, which a normal run fails on
+/// and the update deletes. hypercase strip refuses each name as --test.
+/// Go: TestStaleRefusedNames.
+#[test]
+fn test_stale_refused_names() {
+    run("TestStaleRefusedNames", || {
+        let mut s = sandbox("TestStaleRefusedNames", "strip");
+        s.settle(&STRIP_MODULE);
+        let dir = format!("{}export/prices.hypercase/", rust_harness("."));
+        let files = [
+            "via/Old/quote/A1",
+            "via/perturbation/quote/A1",
+            "out/Old/outcome",
+            "out/my test/outcome",
+            "out/variant/outcome",
+        ];
+        for f in files {
+            s.write(
+                &format!("{dir}{f}"),
+                b"3\n",
+                "a file of a test whose name breaks the naming rule, or is reserved",
+            );
         }
-    }
-    s.settle(&STRIP_MODULE);
-    s.has_sections(
-        PRICES,
-        &[
-            ("out/Old/rust/outcome", "passed\n"),
-            ("out/my test/rust/outcome", "passed\n"),
-            ("via/Old/rust/quote/A1", "3\n"),
-            ("out/variant/rust/outcome", "passed\n"),
-            ("via/perturbation/rust/quote/A1", "3\n"),
-        ],
-        &[],
-    );
-
-    if how == "by-hand" {
-        s.edit(PRICES, "delete them by hand, as the messages say", |a| {
-            drop_sections("via/Old/rust/")(a);
-            drop_sections("via/perturbation/rust/")(a);
-            drop_sections("out/Old/rust/")(a);
-            drop_sections("out/my test/rust/")(a);
-            drop_sections("out/variant/rust/")(a);
-        });
-    } else {
+        let stale: Vec<String> = files
+            .iter()
+            .map(|f| {
+                let parts: Vec<&str> = f.splitn(3, '/').collect();
+                format!("{dir}{}/{}/ is left by an update", parts[0], parts[1])
+            })
+            .collect();
         let r = s.normal("strip-a", &[]);
-        let args = s.printed_strip(&r, &[]);
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
-        for r in s.settle(&STRIP_MODULE) {
-            s.passes(&r);
-        }
-        for sec in [
-            "via/Old/rust/quote/A1",
-            "via/perturbation/rust/quote/A1",
-            "out/Old/rust/outcome",
-            "out/my test/rust/outcome",
-            "out/variant/rust/outcome",
-        ] {
-            if archive::parse(&s.read(PRICES)).section(sec).is_some() {
+        let stale: Vec<&str> = stale.iter().map(String::as_str).collect();
+        s.fails(&r, &stale);
+        for name in ["Old", "my test", archive::VARIANT, archive::PERTURBATION] {
+            let test = rust_test(name).to_string();
+            let got = s.strip(&["--test", &test]);
+            if got.code != 2 {
                 s.error(format!(
-                    "the strip with no flags, then the update, left {sec} in {PRICES}"
+                    "hypercase strip --test {test:?} exited {}, not 2, for a name no test can have:\n{}",
+                    got.code, got.output
                 ));
             }
         }
-    }
-    let r = s.normal("strip-a", &[]);
-    s.passes(&r);
-    let r = s.run("b", "strip-b", false, &[]);
-    s.passes(&r);
-    s.done();
-}
-
-#[test]
-fn test_strip_root_check_refused_name_by_hand() {
-    run("TestStripRootCheckRefusedName/by-hand", || {
-        strip_root_check_refused_name("by-hand")
-    });
-}
-
-#[test]
-fn test_strip_root_check_refused_name_strip() {
-    run("TestStripRootCheckRefusedName/strip", || {
-        strip_root_check_refused_name("strip")
+        for r in s.settle(&STRIP_MODULE) {
+            s.passes(&r);
+        }
+        for f in files {
+            let p = format!("{dir}{f}");
+            if s.exists(&p) {
+                s.error(format!("the update left {p}"));
+            }
+        }
+        let r = s.normal("strip-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "strip-b", false, &[]);
+        s.passes(&r);
+        s.done();
     });
 }
 
 /// An archive whose name breaks the naming rule, Bad.txtar, fails the run
 /// before any case runs, and hypercase strip refuses it in the same words,
-/// and removes nothing. The run names no strip for a section no registry
-/// claims in it. Renamed, it is an archive, and the root-package check
-/// names the strip that removes the section.
+/// and removes nothing. Renamed, it is an archive, whose cases the update
+/// writes. Go: TestStripRefusedArchive.
 #[test]
-fn test_strip_root_check_refused_archive() {
-    run("TestStripRootCheckRefusedArchive", || {
-        let mut s = sandbox("TestStripRootCheckRefusedArchive", "strip");
+fn test_strip_refused_archive() {
+    run("TestStripRefusedArchive", || {
+        let mut s = sandbox("TestStripRefusedArchive", "strip");
         s.settle(&STRIP_MODULE);
         let (bad, renamed) = ("testdata/export/Bad.txtar", "testdata/export/copy.txtar");
         let data = s.read(PRICES);
@@ -704,42 +625,41 @@ fn test_strip_root_check_refused_archive() {
             &data,
             "a copy of prices, under a name that breaks the naming rule",
         );
-        s.edit(
-            bad,
-            "a removed test's outcome",
-            insert("out/nobody/rust/outcome", "passed\n", "out/parse/rust/"),
-        );
+        let refused = "testdata/export/Bad.txtar is no archive a run reads: the archive's name, \"Bad\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter";
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/Bad.txtar is no archive a run reads: the archive's name, \"Bad\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive."],
+            &[&format!(
+                "{refused}, so none of its cases run, and no update writes its files.\nRename the archive."
+            )],
         );
-        s.lacks(&r, &["no registry claims", "hypercase strip"]);
-        let before = s.read(bad);
-        let got = s.strip(&["--root", ".", "--test", &rust_test("nobody").to_string()]);
-        if got.code != 1 {
+        s.lacks(&r, &["hypercase strip"]);
+        let before = s.snapshot();
+        let r = s.strip(&[]);
+        if r.code != 1 {
             s.error(format!(
-                "hypercase strip --test nobody/rust exited {}, not 1, where a corpus has an archive it refuses:\n{}",
-                got.code, got.output
+                "hypercase strip exited {}, not 1, where a corpus has an archive it refuses:\n{}",
+                r.code, r.output
             ));
         }
-        s.same(bad, &before);
+        s.contains(
+            &r,
+            &[&format!("hypercase strip: {refused}, so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")],
+        );
+        s.unchanged(&before);
 
         let data = s.read(bad);
         s.write(renamed, &data, "the archive renamed, as the message says");
         s.remove(bad, "");
-        let r = s.normal("strip-a", &[]);
-        s.fails(
-            &r,
-            &["testdata/export/copy.txtar: no registry claims out/nobody/rust/outcome: no rust test named nobody runs over the corpus export."],
-        );
-        let args = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
-        let r = strip_args(&mut s, &args);
-        s.passes(&r);
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        s.has_sections(renamed, &[], &["out/nobody/rust/"]);
+        let outcome = format!("{}export/copy.hypercase/out/parse/outcome", rust_harness("."));
+        if !s.exists(&outcome) {
+            s.error(format!(
+                "the update wrote no outcome of parse's case of {renamed}"
+            ));
+        }
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         s.done();
@@ -747,10 +667,10 @@ fn test_strip_root_check_refused_archive() {
 }
 
 /// import's jenny now fails on prices, an error on an export that states no
-/// flaw import reads, so import's test fails the case, and the case
-/// still holds the files it wrote when its test passed. No update writes a
-/// case whose test fails, so the update leaves them. hypercase strip
-/// --test import/rust removes them, and the update then writes nothing for
+/// flaw import reads, so import's test fails the case, and the case still
+/// has the files it wrote when its test passed. No update writes a case
+/// whose test fails, so the update leaves them. hypercase strip --test
+/// import/rust removes them, and the update then writes nothing for
 /// import's case: its outcome and product are gone. The cases past it, whose
 /// committed outcomes the strip left, fail: parse's in the update, which
 /// writes nothing for them either, and evaluate's and list's in ./b; a
@@ -777,12 +697,12 @@ fn test_strip_failing_converter() {
         let r = s.strip(&["--test", &rust_test("import").to_string()]);
         s.passes(&r);
         let rs = s.settle(&STRIP_MODULE);
-        let a = archive::parse(&s.read(PRICES));
+        let a = s.merged(PRICES);
         for name in ["out/import/rust/outcome", "via/import/rust/quote/A1"] {
             if a.section(name).is_some() {
-                let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
                 s.error(format!(
-                    "the update wrote {name} for import's failing case:\n{text}"
+                    "the update wrote {name} for import's failing case:\n{}",
+                    String::from_utf8_lossy(&a.format())
                 ));
             }
         }
@@ -803,15 +723,15 @@ fn test_strip_failing_converter() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["out/parse/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
+            &["out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
         );
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(
             &r,
             &[
-                "out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/rust/outcome, which a normal run reads.",
+                "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+                "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.",
             ],
         );
         s.done();
@@ -827,13 +747,12 @@ fn is_link(s: &Sandbox, rel: &str) -> Result<bool, std::io::Error> {
 /// reads archives through one, where hypercase strip and the root-package
 /// check follow none, and the report reads none from git. So the check
 /// fails on the links, naming each, whatever it names and wherever it sits:
-/// a corpus's directory, an archive, testdata/checks/, nothing, itself, or
-/// testdata/ itself, naming a directory, nothing, itself or a file. It
-/// fails once for several links, naming them all. Strip refuses to run,
-/// with the same reason, and removes nothing; where testdata/ itself is the
-/// link, the repository's registries are under it, which no reader reads
-/// through a link, so strip fails reading them. With the links replaced,
-/// the check passes.
+/// a corpus's directory, an archive, nothing, itself, or testdata/ itself,
+/// naming a directory, nothing, itself or a file. It fails once for several
+/// links, naming them all. Strip refuses to run, with the same reason, and
+/// removes nothing; where testdata/ itself is the link, the repository's
+/// registries are under it, which no reader reads through a link, so strip
+/// fails reading them. With the links replaced, the check passes.
 #[test]
 fn test_root_check_links() {
     run("TestRootCheckLinks", || {
@@ -854,7 +773,6 @@ fn test_root_check_links() {
         for tt in [
             one(&[("testdata/export", "")]),
             one(&[(PRICES, "")]),
-            one(&[("testdata/checks", "")]),
             one(&[("testdata/script", "../shared/missing")]),
             one(&[("testdata/script", "script")]),
             one(&[("testdata", "")]),
@@ -921,50 +839,65 @@ fn test_root_check_links() {
 }
 
 /// A file of the sandbox as a test puts it, and why it differs from what
-/// the sandbox held. Go: TestUpdateLinks's file.
+/// the sandbox has. Go: TestUpdateLinks's file.
 #[derive(Clone)]
 struct File {
     data: Vec<u8>,
     why: &'static str,
 }
 
-/// Writes `f` at `rel`, noting why, unless the sandbox holds it already.
+/// Writes `f` at `rel`, noting why, unless the sandbox has it already.
 fn put(s: &mut Sandbox, rel: &str, f: &File) {
     if s.read(rel) != f.data {
         s.write(rel, &f.data, f.why);
     }
 }
 
+/// The root package's packed file of prices, in its harness directory.
+const OWN_FILE: &str = "testdata/hypercase/rust/_top/export/prices.hypercase";
+
+/// parse's outcome in the root package's harness directory, which its
+/// update writes.
+const OUTCOME: &str = "testdata/hypercase/rust/_top/export/prices.hypercase/out/parse/outcome";
+
 /// An update writes nothing when its walk finds a symbolic link under the
-/// corpus root's testdata/. Every write there would go through it, outside
-/// the corpus root or in the link's place, and the root-package check runs
-/// in normal runs alone. So the update refuses at its start, the root
-/// package's and another's alike, whatever the link names and whatever the
-/// update has to write: an archive, the root package's registry, or
-/// nothing. It fails with the check's reason, and leaves the corpus root
-/// and the link's target as they were, with no lock file in either. With
-/// the link replaced, each update writes what it has to.
+/// corpus root's testdata/, or in its package's harness directory, or in
+/// place of a directory on the way to it. The root-package check runs in
+/// normal runs alone, and a write in the harness directory would go
+/// through such a link, outside it or in the link's place. So the update
+/// refuses at its start, the root package's and another's alike, whatever
+/// the link names and whatever the update has to write: a case's file, the
+/// package's registry, or nothing. It fails with the check's reason, and
+/// leaves the tree and the link's target as they were. A link in another
+/// package's harness directory is in no place the update writes, but a run
+/// that reads that package's files refuses it there, as every reader does.
+/// With the link replaced, each update writes what it has to.
 #[test]
 fn test_update_links() {
     run("TestUpdateLinks", || {
         let mut s = sandbox("TestUpdateLinks", "strip");
         s.settle(&STRIP_MODULE);
-        let reg = "testdata/hypercase/rust/..json";
-        let (settled, settled_reg) = (s.read(PRICES), s.read(reg));
-        let (mut stale_a, mut stale_b) = (archive::parse(&settled), archive::parse(&settled));
-        r#move("out/parse/rust/outcome", "out/import/rust/")(&mut stale_a);
-        set("out/evaluate/rust/values.txt", "a1 0\nb1 0\n")(&mut stale_b);
-        let archive_a = File {
-            data: stale_a.format(),
-            why: "parse's outcome, out of its place, where the root package's update puts it back",
+        let reg = "testdata/hypercase/rust/_top/registry.json";
+        // ./b's packed file of prices.
+        let b_file = "testdata/hypercase/rust/b/export/prices.hypercase";
+        let values = &format!("{b_file}/out/evaluate/values.txt");
+        let (settled_reg, settled_outcome, settled_values) =
+            (s.read(reg), s.read(OUTCOME), s.read(values));
+        let outcome_stale = File {
+            data: b"failed\n".to_vec(),
+            why: "parse's outcome, wrong, which the root package's update writes again",
         };
-        let archive_b = File {
-            data: stale_b.format(),
+        let outcome_ok = File {
+            data: settled_outcome.clone(),
+            why: "parse's outcome as the root package's update leaves it",
+        };
+        let values_stale = File {
+            data: b"a1 0\nb1 0\n".to_vec(),
             why: "evaluate's values, wrong, which ./b's update writes again",
         };
-        let archive_ok = File {
-            data: settled.clone(),
-            why: "the archive as the updates leave it",
+        let values_ok = File {
+            data: settled_values.clone(),
+            why: "evaluate's values as ./b's update leaves them",
         };
         let reg_stale = File {
             data: [settled_reg.as_slice(), b"\n"].concat(),
@@ -975,33 +908,27 @@ fn test_update_links() {
             why: "the root package's registry as its update leaves it",
         };
         let (a, b) = (child("", "strip-a"), child("b", "strip-b"));
-        s.remove(
-            "testdata/.hypercase.lock",
-            "the lock, which the update takes to write an archive",
-        );
         let fix = ", so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again.";
-        let export = "testdata/ holds no symbolic links: testdata/export is one";
-        let prices = format!("testdata/ holds no symbolic links: {PRICES} is one");
-        let td = "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none";
-        // Each link: where it is, what it names, the update, prices as the
-        // update reads it, the root package's registry, and the reason.
-        for (rel, target, update, archive, registry, why) in [
-            ("testdata/export", "", a, &archive_a, &reg_ok, export),
-            (PRICES, "", a, &archive_a, &reg_ok, prices.as_str()),
-            ("testdata", "", a, &archive_a, &reg_ok, td),
-            ("testdata/export", "", a, &archive_ok, &reg_ok, export),
-            (
-                "testdata/export",
-                "../shared/missing",
-                a,
-                &archive_a,
-                &reg_ok,
-                export,
-            ),
-            ("testdata", "", a, &archive_ok, &reg_stale, td),
-            ("testdata/export", "", b, &archive_b, &reg_ok, export),
+        let one = |rel: &str| format!("testdata/ holds no symbolic links: {rel} is one");
+        let td = "testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none".to_owned();
+        // Each link: where it is, what it names, the update, parse's
+        // outcome, which the root package writes, evaluate's values, which
+        // ./b writes, the root package's registry, and the reason.
+        for (rel, target, update, outcome, vals, registry, why) in [
+            ("testdata/export", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/export")),
+            (PRICES, "", a, &outcome_stale, &values_ok, &reg_ok, one(PRICES)),
+            ("testdata", "", a, &outcome_stale, &values_ok, &reg_ok, td.clone()),
+            ("testdata/export", "", a, &outcome_ok, &values_ok, &reg_ok, one("testdata/export")),
+            ("testdata/export", "../shared/missing", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/export")),
+            ("testdata", "", a, &outcome_ok, &values_ok, &reg_stale, td.clone()),
+            ("testdata/hypercase", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/hypercase")),
+            ("testdata/hypercase/rust/_top", "", a, &outcome_stale, &values_ok, &reg_ok, one("testdata/hypercase/rust/_top")),
+            (OWN_FILE, "", a, &outcome_ok, &values_ok, &reg_stale, one(OWN_FILE)),
+            ("testdata/export", "", b, &outcome_ok, &values_stale, &reg_ok, one("testdata/export")),
+            (b_file, "", b, &outcome_ok, &values_stale, &reg_ok, one(b_file)),
         ] {
-            put(&mut s, PRICES, archive);
+            put(&mut s, OUTCOME, outcome);
+            put(&mut s, values, vals);
             put(&mut s, reg, registry);
             let before = s.snapshot();
             if !s.link(rel, target) {
@@ -1017,16 +944,34 @@ fn test_update_links() {
             s.unlink(rel);
             s.unchanged(&before);
         }
-        put(&mut s, PRICES, &archive_a);
+        // A link in ./b's harness directory is in no place the root
+        // package's update writes, so its walk passes over it, but the run
+        // reads ./b's files of prices, and refuses the link there as every
+        // reader does, since a revision's tree has no file under it.
+        put(&mut s, OUTCOME, &outcome_ok);
+        put(&mut s, values, &values_ok);
+        put(&mut s, reg, &reg_ok);
+        let before = s.snapshot();
+        if !s.link(b_file, "") {
+            return;
+        }
+        let r = s.update("strip-a", &[]);
+        s.fails(
+            &r,
+            &[&format!("reading the files of {PRICES}: {b_file} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")],
+        );
+        s.unlink(b_file);
+        s.unchanged(&before);
+        put(&mut s, OUTCOME, &outcome_stale);
         put(&mut s, reg, &reg_stale);
         let r = s.update("strip-a", &[]);
         s.passes(&r);
-        s.same(PRICES, &settled);
+        s.same(OUTCOME, &settled_outcome);
         s.same(reg, &settled_reg);
-        put(&mut s, PRICES, &archive_b);
+        put(&mut s, values, &values_stale);
         let r = s.run(b.pkg, b.registration, true, &[]);
         s.passes(&r);
-        s.same(PRICES, &settled);
+        s.same(values, &settled_values);
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         s.done();
@@ -1039,8 +984,8 @@ fn test_update_links() {
 /// package runs, but a run refuses a symbolic link in a corpus's directory
 /// it reads, so a normal run fails on one in place of an archive there.
 /// The update's walk passes over no other corpus root, so the update
-/// refuses the link too and writes nothing, where it would write the
-/// archive in the link's place.
+/// refuses the link too, as the normal run does, and writes nothing, where
+/// it has parse's outcome to write.
 #[test]
 fn test_update_link_other_root() {
     run("TestUpdateLinkOtherRoot", || {
@@ -1052,18 +997,14 @@ fn test_update_link_other_root() {
             ..registry::Registry::default()
         };
         s.write(
-            "testdata/export/testdata/hypercase/rust/..json",
+            "testdata/export/testdata/hypercase/rust/_top/registry.json",
             &other.marshal(),
             "a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy",
         );
-        s.edit(
-            PRICES,
-            "parse's outcome, out of its place, where the update puts it back",
-            r#move("out/parse/rust/outcome", "out/import/rust/"),
-        );
-        s.remove(
-            "testdata/.hypercase.lock",
-            "the lock, which the update takes to write an archive",
+        s.write(
+            OUTCOME,
+            b"failed\n",
+            "parse's outcome, wrong, which the root package's update writes again",
         );
         let before = s.snapshot();
         if !s.link(PRICES, "") {
@@ -1146,6 +1087,40 @@ fn test_update_link_inner_root() {
     });
 }
 
+/// ./b's normal run runs no root-package check, which reports any symbolic
+/// link under testdata/. So its reads of its harness directory refuse one:
+/// a link in place of prices's packed file there, of its corpus's directory,
+/// or of the harness directory itself fails the run, naming the link,
+/// though what it links to is a copy of what it replaces. With the link
+/// replaced, the run passes.
+#[test]
+fn test_read_linked_harness_dirs() {
+    run("TestReadLinkedHarnessDirs", || {
+        let mut s = sandbox("TestReadLinkedHarnessDirs", "strip");
+        s.settle(&STRIP_MODULE);
+        for rel in [
+            "testdata/hypercase/rust/b/export/prices.hypercase",
+            "testdata/hypercase/rust/b/export",
+            "testdata/hypercase/rust/b",
+        ] {
+            let before = s.snapshot();
+            if !s.link(rel, "") {
+                return;
+            }
+            let r = s.run("b", "strip-b", false, &[]);
+            s.fails(
+                &r,
+                &[&format!("reading the files of {PRICES}: {rel} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to")],
+            );
+            s.unlink(rel);
+            s.unchanged(&before);
+        }
+        let r = s.run("b", "strip-b", false, &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
 /// Restores a directory's permissions when dropped, so the sandbox can
 /// remove it: Go's t.Cleanup of os.Chmod.
 struct Restore(std::path::PathBuf);
@@ -1166,10 +1141,10 @@ fn test_update_unread_testdata() {
     run("TestUpdateUnreadTestdata", || {
         let mut s = sandbox("TestUpdateUnreadTestdata", "strip");
         s.settle(&STRIP_MODULE);
-        s.edit(
-            PRICES,
-            "parse's outcome, out of its place, where the update puts it back",
-            r#move("out/parse/rust/outcome", "out/import/rust/"),
+        s.write(
+            OUTCOME,
+            b"failed\n",
+            "parse's outcome, wrong, which the root package's update writes again",
         );
         let before = s.snapshot();
         let locked = s.path("testdata/export/old");

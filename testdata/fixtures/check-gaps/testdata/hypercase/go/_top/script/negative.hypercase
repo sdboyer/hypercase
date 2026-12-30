@@ -1,0 +1,29 @@
+== out/echo/error.txt 21 ==
+unexpected "-" in A1
+
+== out/echo/failure 132 ==
+an error, and the input states none of circular, dangling: unexpected "-" in A1
+the error starts with no cell: unexpected "-" in A1
+
+== out/echo/inputs 10 ==
+error.txt
+
+== out/echo/outcome 7 ==
+failed
+
+== perturbation/looped/declined 33 ==
+the base's do/ tree already errs
+
+== perturbation/upper/declined 34 ==
+the base's do/ tree has no output
+
+== variant/dangling/out/echo/error.txt 22 ==
+A1: B1 is not defined
+
+== variant/dangling/out/echo/inputs 10 ==
+error.txt
+
+== variant/dangling/out/echo/outcome 22 ==
+passed
+reads dangling
+

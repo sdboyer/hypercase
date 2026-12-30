@@ -11,21 +11,23 @@ import (
 // Step 6: corpus types and converters, over the ladder of
 // fixtures_converters_test.go.
 
-// hasSections checks an archive holds each section, with its bytes, and
+// hasSections checks an archive, merged with the files of its directory
+// in the harness directories, has each section, with its bytes, and
 // lacks each section whose name starts with one in lacking, but a case's
 // outcome, which every case has, and the sections it holds: lacking
 // out/evaluate/go/ says the case has nothing but its outcome and what want
 // names in it.
 func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...string) {
 	s.t.Helper()
-	data := s.read(rel)
+	a := s.merged(rel)
+	data := a.Format()
 	for name, body := range want {
 		if !bytes.Contains(data, []byte("-- "+name+" --\n"+body)) {
 			s.t.Errorf("%s lacks the section %s holding %q:\n%s", rel, name, body, data)
 		}
 	}
 	for _, name := range lacking {
-		for _, sec := range archive.Parse(data).Sections {
+		for _, sec := range a.Sections {
 			if _, wanted := want[sec.Name]; strings.HasPrefix(sec.Name, name) && !isOutcome(sec.Name) && !wanted {
 				s.t.Errorf("%s holds %s, and shouldn't:\n%s", rel, name, data)
 				break
@@ -46,7 +48,7 @@ func TestLadder(t *testing.T) {
 	s := newSandbox(t, "ladder")
 	s.passes(s.update("ladder"))
 	for _, a := range []string{"fine", "stray", "loop", "both", "noisy"} {
-		s.cat("testdata/script/" + a + ".txtar")
+		s.catInput("testdata/script/" + a + ".txtar")
 	}
 	// A converter's case records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{
@@ -79,10 +81,10 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/calc",
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
-		"script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.",
+		"script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
 		"script/stray: converting stopped at parse, on format's path, where the converter returned an error",
 		"script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
-		"script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.",
+		"script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
 		// Converting stopped before it, so resolve's case isn't checked for
@@ -136,7 +138,7 @@ func TestTwoOrders(t *testing.T) {
 	if equalSnapshots(reverse.snapshot(), forward.snapshot()) {
 		t.Error("a suite that appends to the shared *Parsed should make the two orders differ")
 	}
-	if got := string(reverse.read("testdata/script/fine.txtar")); !strings.Contains(got, "-- out/format/go/trail.txt --\nparse mutate\n") {
+	if got := string(reverse.read("testdata/hypercase/go/_top/script/fine.hypercase/out/format/trail.txt")); got != "parse mutate\n" {
 		t.Errorf("in reverse, format should see mutate's change:\n%s", got)
 	}
 }
@@ -160,13 +162,14 @@ func TestConverterErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "converter-errors")
 	gapped := s.read("testdata/script/gapped.txtar")
-	panicsGapped := s.read("testdata/script/panics-gapped.txtar")
-	orphan := s.read("testdata/script/stopped-orphan.txtar")
-	unstatedArchive, panicsArchive := s.read("testdata/script/unstated.txtar"), s.read("testdata/script/panics.txtar")
+	gappedFiles := s.filesOf("testdata/script/gapped.txtar")
+	panicsGapped := s.filesOf("testdata/script/panics-gapped.txtar")
+	orphan := s.filesOf("testdata/script/stopped-orphan.txtar")
+	unstatedFiles, panicsFiles := s.filesOf("testdata/script/unstated.txtar"), s.filesOf("testdata/script/panics.txtar")
 	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case."
 	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case."
 	stoppedGap := "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input."
-	stoppedOrphan := "out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	stoppedOrphan := "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this case."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
@@ -179,11 +182,11 @@ func TestConverterErrors(t *testing.T) {
 	// The update writes nothing of the cases that fail or panic, keeps the
 	// known gaps' files, and leaves the orphan of the case before which
 	// converting stopped in place.
-	s.same("testdata/script/unstated.txtar", unstatedArchive)
-	s.same("testdata/script/panics.txtar", panicsArchive)
-	s.same("testdata/script/gapped.txtar", gapped)
-	s.same("testdata/script/panics-gapped.txtar", panicsGapped)
-	s.same("testdata/script/stopped-orphan.txtar", orphan)
+	s.sameFiles("testdata/script/unstated.txtar", unstatedFiles)
+	s.sameFiles("testdata/script/panics.txtar", panicsFiles)
+	s.sameFiles("testdata/script/gapped.txtar", gappedFiles)
+	s.sameFiles("testdata/script/panics-gapped.txtar", panicsGapped)
+	s.sameFiles("testdata/script/stopped-orphan.txtar", orphan)
 
 	// The known gap fails once its error text changes.
 	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly an error\n"), []byte("-- in/parse/error --\nA1: wrongly an error, reworded\n"), 1), "parse's wrong error is reworded")
@@ -196,9 +199,9 @@ func TestConverterErrors(t *testing.T) {
 func TestRenderError(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "render")
-	before := map[string][]byte{}
+	before := map[string]map[string][]byte{}
 	for _, a := range []string{"render-panic", "render-nonl"} {
-		before[a] = s.read("testdata/script/" + a + ".txtar")
+		before[a] = s.filesOf("testdata/script/" + a + ".txtar")
 	}
 	for _, update := range []bool{true, false} {
 		r := s.run("", "ladder-render", update)
@@ -217,8 +220,8 @@ func TestRenderError(t *testing.T) {
 		"out/calc/go/error.txt":  "rendered: D1: not a number\n",
 		"out/parse/go/error.txt": "parse: boom\n",
 	})
-	for a, data := range before {
-		s.same("testdata/script/"+a+".txtar", data)
+	for a, files := range before {
+		s.sameFiles("testdata/script/"+a+".txtar", files)
 	}
 	s.done()
 }
@@ -260,7 +263,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
 	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.done()
 }
 
@@ -272,8 +275,8 @@ func TestTwoCorpusTypes(t *testing.T) {
 func TestConverterNoProduct(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-product")
-	none := s.read("testdata/script/none.txtar")
-	marked := s.read("testdata/script/marked.txtar")
+	none := s.filesOf("testdata/script/none.txtar")
+	marked := s.filesOf("testdata/script/marked.txtar")
 	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
@@ -292,19 +295,19 @@ func TestConverterNoProduct(t *testing.T) {
 	}
 	s.fails(s.normal("picked"), want...)
 	s.fails(s.update("picked"), want...)
-	s.same("testdata/script/none.txtar", none)
-	s.same("testdata/script/marked.txtar", marked)
+	s.sameFiles("testdata/script/none.txtar", none)
+	s.sameFiles("testdata/script/marked.txtar", marked)
 
 	// A committed file makes the marked case a known gap, and it fails the
 	// same.
 	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked case", insert("out/pick/go/outcome", "passed\n", "out/unpick/go/"))
-	marked = s.read("testdata/script/marked.txtar")
+	marked = s.filesOf("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
 		s.fails(r, "script/marked: pick returns no product, and a gap marks its case.\n"+noProduct)
-		s.lacks(r, "marks the case: \"", "out/pick/go/outcome is")
+		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
 	}
-	s.same("testdata/script/marked.txtar", marked)
+	s.sameFiles("testdata/script/marked.txtar", marked)
 	s.done()
 }
 
@@ -319,7 +322,7 @@ func TestConverterWriteFile(t *testing.T) {
 	const fine = "testdata/script/fine.txtar"
 	s.passes(s.update("ladder"))
 	s.edit(fine, "parse writes a rendering", insert("in/parse/write/render/trail", "parsed\n", "out/"))
-	s.fails(s.normal("ladder"), "out/parse/go/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
+	s.fails(s.normal("ladder"), "out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
 	s.passes(s.update("ladder-writes"))
 	s.hasSections(fine, map[string]string{
 		"out/parse/go/render/trail": "parsed\n",
@@ -329,7 +332,7 @@ func TestConverterWriteFile(t *testing.T) {
 	s.passes(s.normal("ladder-writes"))
 	s.edit(fine, "parse writes another rendering", set("in/parse/write/render/trail", "reparsed\n"))
 	r := s.normal("ladder-writes")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/go/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
 	s.contains(r, "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/fine/evaluate")
 	s.done()
 }
@@ -420,7 +423,7 @@ func TestConverterTMisuse(t *testing.T) {
 	s.fails(s.update("ladder"), want...)
 	for _, m := range misuses {
 		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/go/")
-		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/go/outcome"); ok {
+		if _, ok := s.merged("testdata/script/" + m.name + ".txtar").Section("out/parse/go/outcome"); ok {
 			t.Errorf("the update wrote parse's outcome for %s, whose converter misuses T", m.name)
 		}
 	}
@@ -471,7 +474,7 @@ func TestConverterRelations(t *testing.T) {
 	s := newSandbox(t, "no-archive")
 	s.passes(s.normal("converter-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("converter-only"))
 	s.fails(s.normal("converter-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")
@@ -500,7 +503,7 @@ func TestParamsReserved(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "params")
 	r := s.normal("calc-only")
-	s.fails(r, "testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes it:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
+	s.fails(r, "testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
 		"--- PASS: TestCorpus/script/fine/calc")
 	s.lacks(r, "TestCorpus/script/params/")
 	s.done()

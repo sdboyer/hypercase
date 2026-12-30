@@ -1,0 +1,4 @@
+poke adds a file whose name starts with .hypercase-tmp-, the prefix of hypercase's temp files, which a packed file keeps as a member name like any other.
+-- in/do/out/values.txt --
+x
+-- in/tr/temp --

@@ -1,0 +1,10 @@
+== out/format/formulas.txt 19 ==
+A1048576 =A1048576
+
+== out/format/inputs 33 ==
+formulas.txt
+  in/sheet/A1048576
+
+== out/format/outcome 7 ==
+passed
+

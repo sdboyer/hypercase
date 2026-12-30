@@ -6,7 +6,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
-$ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r/script/twice/out/shout/inputs  # a file of the other language's case
+$ edit testdata/hypercase/rust/r/script/twice/out/shout/outcome  # a file of the other language's case
+$ edit testdata/hypercase/rust/r/script/twice/out/shout/values.txt  # a file of the other language's case
 $ go test  # raw-pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -31,8 +34,8 @@ PASS
 $ rm r/tests/more/main.rs  # remove the second
 $ edit r/tests/.more.rs  # a file that no pattern of the harness's registry matches
 $ go test  # raw-pkg-a
-    testdata/hypercase/rust/r.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+    testdata/hypercase/rust/r/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete its harness directory, testdata/hypercase/rust/r/, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -42,7 +45,7 @@ FAIL
 $ edit b/corpus_test.go  # a package b of the root package's language
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # raw-pkg-b
     The update fails on none of the registries the run refuses:
-          testdata/hypercase/rust/r.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
+          testdata/hypercase/rust/r/registry.json: its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -51,10 +54,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # raw-pkg-b
 PASS
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # raw-pkg-a
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
-    testdata/hypercase/rust/r.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+    testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
+    testdata/hypercase/rust/r/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete its harness directory, testdata/hypercase/rust/r/, or restore its package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

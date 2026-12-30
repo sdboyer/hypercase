@@ -135,13 +135,14 @@ func TestClosings(t *testing.T) {
 			total += len(g.scenarios)
 			t.Run(g.name, func(t *testing.T) {
 				t.Parallel()
-				clean := g.clean(t)
+				s := g.clean(t)
 				if g.packed {
-					for name, got := range g.runPacked(t, clean, kinds) {
+					for name, got := range g.runPacked(t, s, kinds) {
 						record(g.name+"/"+name, got)
 					}
 					return
 				}
+				clean := s.snapshot()
 				for _, sc := range g.scenarios {
 					t.Run(sc.name, func(t *testing.T) {
 						t.Parallel()
@@ -356,8 +357,8 @@ type closingGrid struct {
 	packed        bool
 }
 
-// clean is the fixture, written by one update, by path.
-func (g closingGrid) clean(t *testing.T) map[string][]byte {
+// clean is the fixture, written by one update, in a sandbox of its own.
+func (g closingGrid) clean(t *testing.T) *sandbox {
 	s := newSandbox(t, g.fixture)
 	for _, p := range g.remove {
 		s.remove(p, "leave the grid's archive")
@@ -370,7 +371,7 @@ func (g closingGrid) clean(t *testing.T) map[string][]byte {
 			t.Fatalf("the first update of %s failed:\n%s", g.pkgs[i].pkg, s.shown(r))
 		}
 	}
-	return s.snapshot()
+	return s
 }
 
 // runAll runs each package at once, as go test ./... runs them, each
@@ -419,7 +420,7 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	for _, e := range sc.edits {
 		s.edit(g.archive, e.name, e.fn)
 	}
-	before := index(archive.Parse(s.read(g.archive)))
+	before := index(s.merged(g.archive))
 	dir := t.TempDir()
 	var logs childLogs
 	runs := func(name string, update bool) []hypercase.Observed {
@@ -434,7 +435,7 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	j := &judge{g: g, t: t, kinds: kinds, before: before}
 	j.normal = runs("normal", false)
 	j.update = runs("update", true)
-	j.u = &updated{after: index(archive.Parse(s.read(g.archive))), cases: cases(j.update), converters: converterRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalConverters: converterRuns(j.normal, true)}
+	j.u = &updated{after: index(s.merged(g.archive)), cases: cases(j.update), converters: converterRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalConverters: converterRuns(j.normal, true)}
 	if j.needsPost() {
 		j.u.post = cases(runs("post", false))
 	}
@@ -465,12 +466,12 @@ func (ls childLogs) log(t *testing.T, s *sandbox) {
 // runPacked runs a packed grid's scenarios, and the runs after them that
 // their closings' claims need, judges each scenario on the records of its
 // variant, as run judges its one, and returns what the notes of each that
-// ran reach, by its name.
-func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[int]string) map[string]reach {
-	s := newSandbox(t, "empty")
-	for _, p := range slices.Sorted(maps.Keys(clean)) {
-		s.write(p, clean[p], "the clean fixture")
-	}
+// ran reach, by its name. It runs them in s, the clean fixture's sandbox,
+// which no other scenario uses: a packed grid's archive has a file in its
+// harness directories for each case of every scenario, thousands in the
+// largest grids, so the grid runs where its first update wrote them,
+// rather than in a copy.
+func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) map[string]reach {
 	s.edit(g.archive, "the scenarios", func(a *archive.Archive) {
 		// Each scenario edits its variant's sections alone, so its edits
 		// read those, and not every section of the archive.
@@ -505,11 +506,11 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 			a.Sections = append(a.Sections, of[prefix]...)
 		}
 		*a = *a.Place()
-		if ps := a.Check(); len(ps) > 0 {
+		if ps := a.CheckWithWritten(); len(ps) > 0 {
 			t.Fatalf("the scenarios make an archive with problems of form: %v", ps)
 		}
 	})
-	before := index(archive.Parse(s.read(g.archive)))
+	before := index(s.merged(g.archive))
 	dir := t.TempDir()
 	var logs childLogs
 	runs := func(name string, update bool) map[string][]hypercase.Observed {
@@ -525,7 +526,7 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 		return byInput(obs)
 	}
 	normal, update := runs("normal", false), runs("update", true)
-	u := updated{after: index(archive.Parse(s.read(g.archive))), owners: g.owners(t, s)}
+	u := updated{after: index(s.merged(g.archive)), owners: g.owners(t, s)}
 	// The inputs judged: the base, and each scenario's variant. Every record
 	// is of one of them.
 	base := strings.TrimSuffix(strings.TrimPrefix(g.archive, "testdata/"), ".txtar")
@@ -766,7 +767,7 @@ func (j *judge) judge() {
 		}
 		key := caseKey{n.Pkg, n.Input, n.Prefix, n.Test}
 		u := *j.u
-		c := &noteCheck{g: j.g, n: n, cl: *n.Claims, kind: j.kinds[n.Kind], before: j.before}
+		c := &noteCheck{g: j.g, n: n, cl: inMergedNames(*n.Claims), kind: j.kinds[n.Kind], before: j.before}
 		var nr hypercase.Observed
 		bad := func(format string, args ...any) {
 			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's case: %+v\nthe update's: %+v", n.Input, n.Test, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.kase)
@@ -919,6 +920,27 @@ type noteCheck struct {
 // staged reports whether the closing says what the update does, or that
 // the package can't tell.
 func (c *noteCheck) staged() bool { return c.cl.Does != "" || c.cl.CantTell != "" }
+
+// inMergedNames returns cl, what a closing says, with each file it says
+// the update writes, adds, leaves or removes named as an archive merged
+// with the members of packed files names it, as the judge reads
+// archives: a closing names a file by its member's name in the archive's
+// packed file in the Go harness directory. MayWrite stays as the note names
+// its file.
+func inMergedNames(cl hypercase.Claims) hypercase.Claims {
+	merged := func(p string) string {
+		if m, err := archive.ParseHarnessPath(lang.Go, p); err == nil {
+			return m.String()
+		}
+		return p
+	}
+	cl.Writes, cl.Leaves, cl.Removes = merged(cl.Writes), merged(cl.Leaves), merged(cl.Removes)
+	cl.OnlyAdds = slices.Clone(cl.OnlyAdds)
+	for i, p := range cl.OnlyAdds {
+		cl.OnlyAdds[i] = merged(p)
+	}
+	return cl
+}
 
 // section returns a section of an archive, and whether it has it.
 func section(x *indexed, name string) (string, bool) {

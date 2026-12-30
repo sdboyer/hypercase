@@ -54,7 +54,7 @@ func (s *snapshot) noFindings(its string) string {
 }
 
 // readFindings reads the findings files of each package whose registry
-// the snapshot reads, in its testdata/checks/. A registry lists its
+// the snapshot reads, in checks/ in its harness directory. A registry lists its
 // package's checks, each with its description, and the report reads each
 // listed check's findings, and lists as a problem a listed check with no
 // findings file, one with something other than a regular file in its
@@ -64,7 +64,7 @@ func (s *snapshot) noFindings(its string) string {
 // this revision. A package's problems are listed by path.
 func (s *snapshot) readFindings(tree fs.FS, d *registry.Declared) error {
 	for _, g := range d.Regs {
-		pkg, dir, reg := s.loc.at(g.Package.Dir()), s.loc.at(g.Package.Findings()), g.Path()
+		pkg, dir, reg := s.loc.at(g.Package.Dir()), registry.FindingsOf(g.Lang, g.Dir), g.Path()
 		entries, err := fs.ReadDir(tree, dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("reading %s at %s: %w", dir, s.rev.Name, err)

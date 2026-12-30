@@ -71,9 +71,7 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 ///
 /// Lines that may not be the ones the case read carry a note: past a file
 /// converter whose case a gap marks while it has committed files, in
-/// the base, a variant or a perturbation's variant, and in the own inputs
-/// of a perturbation's variant no registry lists, which no package owns,
-/// and which is a problem at each revision. A gap that marks a converter's
+/// the base, a variant or a perturbation's variant. A gap that marks a converter's
 /// case the revision doesn't have gives no note. A range into a section the
 /// archive doesn't contain, or past its last line, is a problem at its
 /// revision, and the page shows no lines of it. The text list shows no
@@ -218,20 +216,6 @@ fn test_input_lines() {
                     "passed",
                     &out("V\n"),
                     &[std(vec![lines("perturbation/t/in/sheet/A1", 0, 0)])]
-                )
-            )),
-        ),
-        (
-            "unowned",
-            both(format!(
-                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/u/go/in/sheet/A1 --\n=A1\n{}",
-                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
-                case_of(
-                    "perturbation/u/go/",
-                    "calc",
-                    "passed",
-                    &out("V\n"),
-                    &[std(vec![lines("perturbation/u/in/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -493,19 +477,6 @@ fn test_input_lines() {
         )],
     );
     lacks("owned calc's change", owned, &[r#"<p class="note">"#]);
-    holds(
-        "unowned calc's change",
-        change(&page, "sheet/unowned/perturbation/u/go", "calc"),
-        &[&format!(
-            "{}{}\n{}",
-            excerpt("perturbation/u/go/in/sheet/A1", &[1]),
-            r#"<span class="ctx">   1  =A1</span></pre>"#,
-            format!(
-                r#"<p class="note">No {} registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>"#,
-                LANG.go
-            )
-        )],
-    );
 
     let gap_note = |converter: &str| {
         format!(
@@ -612,14 +583,10 @@ fn test_input_lines() {
     );
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     const X: &str =
-        "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to ";
-    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
-    let unlisted = format!(
-        "    testdata/sheet/unowned.txtar, perturbation/u/go/: no corpus type of testdata/sheet/ in a {} registry lists the perturbation u, so the report can't say what its variant states.\n",
-        LANG.go
-    );
+        "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to ";
+    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
     let want = format!(
-        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n{unlisted}  at {}\n{UNBORN_CASE}{unlisted}",
+        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_CASE}",
         c[1], c[0]
     );
     assert!(
@@ -742,8 +709,8 @@ fn test_inputs_named_two_ways() {
     let c = revisions(&g, &revs);
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let want = "ranges changed\n  \
-                csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/go/sheet/A1\n      + via/import/go/go/sheet/A1:1-1\n  \
-                csv/x import/go: passed\n    via/import/go/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n";
+                csv/x calc/go: passed\n    stdout.txt ranges changed\n      - via/import/go/sheet/A1\n      + via/import/go/sheet/A1:1-1\n  \
+                csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/data:1-1\n      + in/csv/data\n";
     assert_eq!(text, want, "the text list");
 }
 
@@ -800,7 +767,7 @@ fn test_inputs_named_two_ways_past_end() {
         .collect();
     let g = Repo::new();
     let c = revisions(&g, &revs);
-    const PROBLEM: &str = "    testdata/csv/x.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/go/sheet/A1:2-2, and via/import/go/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n";
+    const PROBLEM: &str = "    testdata/csv/x.txtar, out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1:2-2, and via/import/go/sheet/A1 has 1 line, so the report shows no lines of the range.\n";
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let want = format!("problems\n  at {}\n{PROBLEM}  at {}\n{PROBLEM}", c[1], c[0]);
     assert_eq!(text, want, "the text list");
@@ -864,10 +831,10 @@ fn test_inputs_named_with_language() {
     const FIX: &str = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the ";
     const X: &str = "    testdata/csv/x.txtar, ";
     let problems = format!(
-        "{X}out/import/go/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
-         {X}out/calc/go/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
-         {X}perturbation/t/go/out/import/go/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
-         {X}perturbation/t/go/out/calc/go/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"
+        "{X}out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
+         {X}out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
+         {X}perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
+         {X}perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"
     );
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let want = format!(

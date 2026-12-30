@@ -1,0 +1,13 @@
+== out/echo/failure 32 ==
+A1 is 0, and should be #DIV/0!.
+
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+failed
+
+== out/echo/values.txt 5 ==
+A1 0
+

@@ -44,13 +44,14 @@ func TestRangesRank(t *testing.T) {
 	}
 	// A known gap's files, whose failure file no inputs file maps.
 	const failed = "-- out/calc/go/failure --\nthe sum is wrong\n-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n"
-	const x = "testdata/sheet/x.txtar, out/calc/go/"
+	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {
 		return x + ": the case is " + state + ", and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
 	}
-	// A product of calc, which no registry declares a file converter.
+	// A product of calc, which no registry declares a file converter, in
+	// the harness directory, where no update writes it.
 	const product = "-- via/calc/go/sheet/A1 --\n4\n"
-	const leftOut = "testdata/sheet/x.txtar, via/calc/go/sheet/A1: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
+	const leftOut = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it."
 	productMap := func(stdout, via string) string {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}
@@ -201,7 +202,7 @@ func TestRangesNoProbeSkipped(t *testing.T) {
 		}
 		return head + inputs + "-- out/evaluate/go/outcome --\nskipped no formulas\n-- out/evaluate/go/stdout.txt --\n" + stdout + "\n"
 	}
-	const none = "testdata/sheet/x.txtar, out/evaluate/go/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
+	const none = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
 	for _, tt := range []struct {
 		name string
 		a, b string

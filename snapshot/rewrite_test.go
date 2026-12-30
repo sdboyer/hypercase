@@ -34,8 +34,7 @@ func replaced(t *testing.T, name, old, new string) []byte {
 
 // TestRewriteBase: RewriteInputs replaces a base section, and every other
 // byte of the archive is as it was: the comment, the flaws and gaps
-// sections, the other inputs, the variants, the perturbation's sections and
-// the outputs, each in its place.
+// sections, the other inputs and the variants, each in its place.
 func TestRewriteBase(t *testing.T) {
 	corp, path := corpus(t)
 	if err := RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n")); err != nil {
@@ -56,10 +55,11 @@ func TestRewriteVariant(t *testing.T) {
 }
 
 // TestRewriteRefuses: a name the archive lacks, one outside in/, one
-// passed twice, a variant the archive lacks, a perturbation's variant, one
-// whose decline the archive records,
-// content holding a line shaped like a section marker, a rewrite that
-// leaves the archive with a problem of form, no sections, an archive
+// passed twice, a variant the archive lacks, a perturbation's variant,
+// whose inputs are in the root package's harness directory, which
+// RewriteInputs doesn't read, content with a line shaped like a section
+// marker, a rewrite that leaves the archive with a problem of form, no
+// sections, an archive
 // outside the corpus root, the path and the variant swapped either way,
 // no corpus root, a path under the corpus root with no archive to read,
 // or a directory there, and an archive in testdata/checks/ or in a
@@ -67,6 +67,7 @@ func TestRewriteVariant(t *testing.T) {
 // the archive is byte-identical.
 func TestRewriteRefuses(t *testing.T) {
 	corp, path := corpus(t)
+	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "_top", "sheet", "twice.hypercase"), []byte("== perturbation/looped/in/sheet/A1 4 ==\n=A1\n\n"))
 	before := readFile(t, path)
 	other := newCorpus(t)
 	for _, c := range []struct {
@@ -81,7 +82,7 @@ func TestRewriteRefuses(t *testing.T) {
 		{corp, "cycle", section("variant/cycle/in/sheet/B1", "1\n"), "the section variant/cycle/in/sheet/B1 isn't under in/"},
 		{corp, "", append(section("in/sheet/B1", "4\n"), section("in/sheet/B1", "5\n")...), "the section in/sheet/B1 is passed twice"},
 		{corp, "gone", section("in/sheet/B1", "1\n"), path + " has no variant/gone/"},
-		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/, only perturbation/looped/go/"},
+		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/.\nName one of its hand-written variants: cycle, missing."},
 		{corp, "", section("in/sheet/B1", "3\n-- in/sheet/C1 --\n4\n"), "the section in/sheet/B1 can't be held in an archive: its line 2 is shaped like a section marker"},
 		{corp, "", section("in/sheet/B1", "3"), "the section in/sheet/B1 can't be held in an archive: it has no final newline"},
 		{corp, "", nil, "there are no sections to rewrite in " + path},
@@ -90,13 +91,6 @@ func TestRewriteRefuses(t *testing.T) {
 		fails(t, RewriteInputs(c.corp, project, path, c.variant, c.sections), c.want)
 		same(t, path, before)
 	}
-	// A perturbation's variant whose decline the archive records holds no
-	// inputs to rewrite, and the refusal says so.
-	declined := filepath.Join(filepath.Dir(path), "last-row.txtar")
-	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n"))
-	declinedBefore := readFile(t, declined)
-	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
-	same(t, declined, declinedBefore)
 	// The path and the variant swapped: no variant's name is an archive's
 	// path.
 	fails(t, RewriteInputs(corp, project, "cycle", path, section("in/sheet/B1", "1\n")), "cycle: it is not under the corpus root's testdata/")
@@ -133,14 +127,14 @@ func TestRewriteRefuses(t *testing.T) {
 	same(t, four, data)
 }
 
-// TestRewriteRefusesUnplaced: an archive that isn't in the form an update
-// writes, such as one with no final newline, is refused, since the rewrite
+// TestRewriteRefusesUnplaced: an archive that isn't in txtar's canonical
+// form, such as one with no final newline, is refused, since the rewrite
 // would change its other bytes too, and it is byte-identical.
 func TestRewriteRefusesUnplaced(t *testing.T) {
 	corp, path := corpus(t)
 	before := bytes.TrimSuffix(twice(t), []byte("\n"))
 	writeFile(t, path, before)
-	fails(t, RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n")), path+" isn't in the form an update writes", "Run the update, "+updateVar+"=1 go test ./..., then rewrite the inputs.")
+	fails(t, RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n")), path+" isn't in txtar's canonical form, so rewriting its inputs would change other bytes too.\nCorrect its form by hand, so that each section's name line reads -- <name> -- and the comment and each section end in a newline, then rewrite the inputs.")
 	same(t, path, before)
 
 	bad := filepath.Join(corp.Dir(), "testdata", "sheet", "typo.txtar")
@@ -150,8 +144,9 @@ func TestRewriteRefusesUnplaced(t *testing.T) {
 
 // TestRewriteLocks: observed through the archive's hooks, RewriteInputs
 // takes the corpus root's lock before it re-reads the archive, and
-// releases it after the rename: another update that asks for the lock at
-// the re-read gets it only once RewriteInputs has released it.
+// releases it after the rename: another writer of archives, as Create or
+// a second RewriteInputs, that asks for the lock at the re-read gets it
+// only once RewriteInputs has released it.
 // TestRewriteRereadsUnderTheLock shows the re-read is what it writes from.
 func TestRewriteLocks(t *testing.T) {
 	corp, path := corpus(t)
@@ -174,7 +169,7 @@ func TestRewriteLocks(t *testing.T) {
 				if err != nil {
 					t.Error(err)
 				}
-				record("update locked")
+				record("other locked")
 				held <- f
 			}()
 		}
@@ -190,53 +185,54 @@ func TestRewriteLocks(t *testing.T) {
 	mu.Lock()
 	got := slices.Clone(steps)
 	mu.Unlock()
-	if want := []string{"rewrite lock", "rewrite locked", "rewrite read", "rewrite renamed", "rewrite unlock", "update locked"}; !slices.Equal(got, want) {
+	if want := []string{"rewrite lock", "rewrite locked", "rewrite read", "rewrite renamed", "rewrite unlock", "other locked"}; !slices.Equal(got, want) {
 		t.Errorf("the steps ran in the order %q, not %q", got, want)
 	}
 }
 
-// TestRewriteRereads: a command reads the archive, an update writes it,
-// then the command's RewriteInputs runs: the update's sections survive,
-// since RewriteInputs replaces sections of the archive it re-reads.
+// TestRewriteRereads: a command reads the archive, another rewrite writes
+// it, then the command's RewriteInputs runs: the other rewrite's section
+// survives, since RewriteInputs replaces sections of the archive it
+// re-reads.
 func TestRewriteRereads(t *testing.T) {
 	corp, path := corpus(t)
 	if _, err := Load(sheetType, path); err != nil {
 		t.Fatal(err)
 	}
-	if err := missingZ9(corp.Dir(), path); err != nil {
+	if err := toY9(corp.Dir(), path); err != nil {
 		t.Fatal(err)
 	}
 	if err := RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n")); err != nil {
 		t.Fatal(err)
 	}
-	same(t, path, rewrittenAndUpdated(t))
+	same(t, path, rewrittenTwice(t))
 }
 
-// missingZ9 is an update of twice under the corpus root's lock: it
-// rewrites the resolve case's error.
-func missingZ9(dir, path string) error {
+// toY9 is another rewrite of twice under the corpus root's lock: it
+// rewrites in/sheet/D1 to refer to Y9.
+func toY9(dir, path string) error {
 	return archive.Modify(filepath.Join(dir, "testdata", archive.LockFile), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		for i, s := range a.Sections {
-			if s.Name == "out/resolve/go/error.txt" {
-				a.Sections[i].Data = []byte("D1: Z9 is missing\n")
+			if s.Name == "in/sheet/D1" {
+				a.Sections[i].Data = []byte("=Y9\n")
 			}
 		}
 		return a, nil
 	})
 }
 
-// rewrittenAndUpdated is twice with in/sheet/B1 rewritten to 4, and the
-// error missingZ9 writes.
-func rewrittenAndUpdated(t *testing.T) []byte {
+// rewrittenTwice is twice with in/sheet/B1 rewritten to 4, and the
+// in/sheet/D1 toY9 writes.
+func rewrittenTwice(t *testing.T) []byte {
 	t.Helper()
 	want := replaced(t, "in/sheet/B1", "3\n", "4\n")
-	return bytes.Replace(want, []byte("-- out/resolve/go/error.txt --\nD1: Z9 doesn't exist\n"), []byte("-- out/resolve/go/error.txt --\nD1: Z9 is missing\n"), 1)
+	return bytes.Replace(want, []byte("-- in/sheet/D1 --\n=Z9\n"), []byte("-- in/sheet/D1 --\n=Y9\n"), 1)
 }
 
-// TestRewriteRereadsUnderTheLock: an update that writes the archive once
-// RewriteInputs has been called, and just before it takes the lock, keeps
-// its sections, since RewriteInputs writes from what it reads under the
-// lock, never from a read before it.
+// TestRewriteRereadsUnderTheLock: another rewrite that writes the archive
+// once RewriteInputs has been called, and just before it takes the lock,
+// keeps its section, since RewriteInputs writes from what it reads under
+// the lock, never from a read before it.
 func TestRewriteRereadsUnderTheLock(t *testing.T) {
 	corp, path := corpus(t)
 	var updated bool
@@ -244,7 +240,7 @@ func TestRewriteRereadsUnderTheLock(t *testing.T) {
 	hooks.Modify = func(step string) {
 		if step == "lock" && !updated {
 			updated = true
-			uerr = missingZ9(corp.Dir(), path)
+			uerr = toY9(corp.Dir(), path)
 		}
 	}
 	err := RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n"))
@@ -253,15 +249,15 @@ func TestRewriteRereadsUnderTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !updated || uerr != nil {
-		t.Fatalf("the update didn't run before the lock: ran %v, %v", updated, uerr)
+		t.Fatalf("the other rewrite didn't run before the lock: ran %v, %v", updated, uerr)
 	}
-	same(t, path, rewrittenAndUpdated(t))
+	same(t, path, rewrittenTwice(t))
 }
 
 // TestRewriteJudgesWhatItRead: RewriteInputs judges the form of the bytes
-// it parsed the archive from. An archive not in the form an update writes
+// it parsed the archive from. An archive not in txtar's canonical form
 // when it is read under the lock is refused, though a writer that takes no
-// lock puts the update's form back before the judging.
+// lock puts the canonical form back before the judging.
 func TestRewriteJudgesWhatItRead(t *testing.T) {
 	corp, path := corpus(t)
 	writeFile(t, path, bytes.TrimSuffix(twice(t), []byte("\n")))
@@ -272,7 +268,7 @@ func TestRewriteJudgesWhatItRead(t *testing.T) {
 	}
 	err := RewriteInputs(corp, project, path, "", section("in/sheet/B1", "4\n"))
 	hooks.Modify = nil
-	fails(t, err, path+" isn't in the form an update writes")
+	fails(t, err, path+" isn't in txtar's canonical form")
 	same(t, path, twice(t))
 }
 

@@ -45,15 +45,15 @@ A1 6
 index out of range
 -- gaps --
 echo/go Panics on a panic tree. Waits on sheets#9.
--- out/echo/go/error.txt --
+$ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/error.txt
 index out of range
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/inputs
 error.txt
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/outcome
 panicked
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/values.txt
 A1 6
 $ go test  # echo
 --- PASS: TestCorpus

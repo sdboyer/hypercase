@@ -1,0 +1,15 @@
+== out/calc/error.txt 61 ==
+A1: a directory, not a cell
+  sheet/A1/note
+  sheet/A1/value
+
+== out/calc/inputs 49 ==
+error.txt
+  in/sheet/A1/note
+  in/sheet/A1/value
+
+== out/calc/outcome 34 ==
+passed
+codes S101
+reads malformed
+

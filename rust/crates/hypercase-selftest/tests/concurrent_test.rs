@@ -10,6 +10,7 @@ use common::*;
 use hypercase::internal::diff;
 use hypercase::records::{Record, Status};
 use hypercase_selftest::fixtures::FIXTURE_UPDATE;
+use hypercase_selftest::sandbox::{rust_checks, rust_harness};
 
 /// The messages the test at `path`, slash-separated from the run's root,
 /// gave, each on lines of its own. Go: messagesOf, which reads them from
@@ -36,7 +37,10 @@ fn messages_of(r: &Run, path: &str) -> String {
 fn test_concurrent_inputs_meet() {
     run("TestConcurrentInputsMeet", || {
         let mut s = sandbox("TestConcurrentInputsMeet", "concurrent-meet");
-        let a = s.read("testdata/script/a.txtar");
+        let (a, b) = (
+            s.read("testdata/script/a.txtar"),
+            s.read("testdata/script/b.txtar"),
+        );
         let own = |s: &mut Sandbox, r: &Run| {
             let got = messages_of(r, "script/a/echo");
             if !got.contains("a fails on purpose") {
@@ -54,15 +58,16 @@ fn test_concurrent_inputs_meet() {
         s.fails(&r, &["a fails on purpose"]);
         own(&mut s, &r);
         s.same("testdata/script/a.txtar", &a);
-        s.cat("testdata/script/b.txtar");
-        let b = String::from_utf8_lossy(&s.read("testdata/script/b.txtar")).into_owned();
-        if !b.contains("-- out/echo/rust/stderr.txt --\nwritten by b\n")
-            || b.contains("written by a")
-        {
-            s.error(format!(
-                "the update didn't write b's case alone to b's archive:\n{b}"
-            ));
+        s.same("testdata/script/b.txtar", &b);
+        s.cat_input("testdata/script/b.txtar");
+        let dir = rust_harness(".");
+        s.bytes_are(&format!("{dir}script/b.hypercase/out/echo/stderr.txt"), "written by b\n");
+        for p in s.files_under(&format!("{dir}script/b.hypercase")) {
+            if String::from_utf8_lossy(&s.read(&p)).contains("written by a") {
+                s.error(format!("the update wrote what a's case did to b's file {p}"));
+            }
         }
+        s.none_match("/script/a.hypercase/", "the update writes nothing of a's case, which fails");
         let r = s.normal("concurrent-meet", &["--test-threads=2"]);
         s.fails(&r, &["a fails on purpose"]);
         own(&mut s, &r);
@@ -108,12 +113,16 @@ fn test_concurrent_inputs_as_one_at_a_time() {
             }
         };
         let r = on.normal("concurrent", &[]);
+        let gone = format!(
+            "{}script/calm.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.",
+            rust_harness(".")
+        );
         on.fails(
             &r,
             &[
                 "echo fails on purpose",
-                "no registry claims out/gone/rust/values.txt",
-                "out/echo/rust/values.txt has no golden.",
+                &gone,
+                "out/echo/values.txt has no golden.",
             ],
         );
         same(&mut on, &r, &off.exec(".", "one-at-a-time", &[], &[]));
@@ -144,8 +153,8 @@ fn test_concurrent_inputs_as_one_at_a_time() {
                 ));
             }
         }
-        on.cat("testdata/script/new.txtar");
-        on.cat("testdata/checks/cases.txt");
+        on.cat_input("testdata/script/new.txtar");
+        on.cat(&rust_checks(".", "cases"));
         let r = on.normal("concurrent", &[]);
         on.fails(&r, &["echo fails on purpose"]);
         same(&mut on, &r, &off.exec(".", "one-at-a-time", &[], &[]));
@@ -331,21 +340,21 @@ fn test_view_panic_fails_its_archive() {
     }
     same_files(&mut on, &off);
     let on_files = on.snapshot();
-    for p in [
-        "testdata/script/a.txtar",
-        "testdata/script/c.txtar",
-        "testdata/script/d.txtar",
-    ] {
-        if on_files.get(p) != before.get(p) {
-            on.error(format!("the update wrote {p}, whose archive stopped"));
+    let dir = rust_harness(".");
+    for name in ["a", "c", "d"] {
+        let (p, files) = (
+            format!("testdata/script/{name}.txtar"),
+            format!("{dir}script/{name}.hypercase"),
+        );
+        let wrote = |f: &String| f == &p || f == &files;
+        if on_files.iter().filter(|(f, _)| wrote(f)).ne(before.iter().filter(|(f, _)| wrote(f))) {
+            on.error(format!("the update wrote {p}'s files, whose archive stopped"));
         }
     }
-    for p in ["testdata/script/b.txtar", "testdata/script/twice.txtar"] {
-        let text = String::from_utf8_lossy(&on.read(p)).into_owned();
-        if !text.contains("-- out/echo/rust/values.txt --\n") {
-            on.error(format!(
-                "the update didn't write echo's case to {p}:\n{text}"
-            ));
+    for name in ["b", "twice"] {
+        let p = format!("{dir}script/{name}.hypercase/out/echo/values.txt");
+        if !on.exists(&p) {
+            on.error(format!("the update didn't write echo's case of {name}: {p}"));
         }
     }
     let r = on.normal("view-panics-at-once", &threads);
@@ -410,23 +419,18 @@ fn test_product_view_panic_fails_its_case() {
         on.result(&r, path, status);
     }
     same_files(&mut on, &off);
-    for (p, want) in [
-        (
-            "testdata/export/a.txtar",
-            "-- out/plain/rust/values.txt --\nA1 a\n",
-        ),
-        (
-            "testdata/export/a.txtar",
-            "-- via/import/rust/view/panics --\n",
-        ),
-        (
-            "testdata/export/b.txtar",
-            "-- out/echo/rust/values.txt --\nB2 b\n",
-        ),
+    for (p, name, want) in [
+        ("testdata/export/a.txtar", "out/plain/rust/values.txt", Some("A1 a\n")),
+        ("testdata/export/a.txtar", "via/import/rust/view/panics", None),
+        ("testdata/export/b.txtar", "out/echo/rust/values.txt", Some("B2 b\n")),
     ] {
-        let text = String::from_utf8_lossy(&on.read(p)).into_owned();
-        if !text.contains(want) {
-            on.error(format!("the update didn't write {want:?} to {p}:\n{text}"));
+        let merged = on.merged(p);
+        match merged.section(name) {
+            Some(got) if want.is_none_or(|w| got == w.as_bytes()) => {}
+            got => on.error(format!(
+                "the update didn't write {name} of {p}, {want:?}: it has {:?}",
+                got.map(String::from_utf8_lossy)
+            )),
         }
     }
     let r = on.normal("product-panics-at-once", &threads);
@@ -487,7 +491,7 @@ fn test_stale_variant_view_panic_fails_its_case() {
     same_run(&mut on, &r, &off.normal("panicky", &[]));
     on.fails(
         &r,
-        &["panicky's variant of the base differs from its committed inputs:\nperturbation/panicky/rust/in/view/panics is new"],
+        &["panicky's variant of the base differs from its committed inputs:\nperturbation/panicky/in/view/panics is new"],
     );
     panicked_in(
         &mut on,
@@ -504,8 +508,10 @@ fn test_stale_variant_view_panic_fails_its_case() {
     );
     on.result(&r, "script/e/perturbation/panicky/rust/echo", Status::Skip);
     same_files(&mut on, &off);
-    if on.snapshot().get(e) != before.get(e) {
-        on.error(format!("the update wrote {e}, whose archive stopped"));
+    let files = format!("{}script/e.hypercase", rust_harness("."));
+    let wrote = |f: &String| f == e || f == &files;
+    if on.snapshot().iter().filter(|(f, _)| wrote(f)).ne(before.iter().filter(|(f, _)| wrote(f))) {
+        on.error(format!("the update wrote {e}'s files, whose archive stopped"));
     }
     off.finish();
     on.finish();

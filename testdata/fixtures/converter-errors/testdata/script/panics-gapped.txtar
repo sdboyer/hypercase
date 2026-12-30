@@ -3,18 +3,3 @@ parse panics on the script, a known gap.
 parse: boom
 -- gaps --
 parse/go panics on any script with a panic tree. Waits on sheets#5.
--- out/calc/go/inputs --
--- out/calc/go/outcome --
-passed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/parse/go/error.txt --
-parse: boom
--- out/parse/go/inputs --
-error.txt
--- out/parse/go/outcome --
-panicked
--- out/resolve/go/outcome --
-stopped parse

@@ -1,0 +1,20 @@
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/flip/declined  # a declined member whose bytes aren't UTF-8
+$ go test  # echo
+    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/flip/declined is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.
+        Delete it, or run hypercase strip, which removes it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/flip/declined is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.
+        Delete it, or run hypercase strip, which removes it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

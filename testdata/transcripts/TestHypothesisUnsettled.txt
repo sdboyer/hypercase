@@ -14,7 +14,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-rows
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/loops
 PASS
-$ rm testdata/hypercase/go/b.json  # ./b's update hasn't written its registry yet
+$ rm -r testdata/hypercase/go/b  # ./b's update hasn't written its harness directory yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
@@ -49,7 +49,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- SKIP: TestCorpus/checks/shown
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
-$ edit testdata/hypercase/go/b.json  # ./b's registry from before show ran through parse, and count over testdata/rows/
+$ edit testdata/hypercase/go/b/registry.json  # ./b's registry from before show ran through parse, and count over testdata/rows/
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
@@ -85,8 +85,8 @@ PASS
 $ go test  # hyp-unsettled
     testdata/rows/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis rowed fails: it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
         An update writes no findings.
     the hypothesis shown-parsed fails: it predicts "stopped parse" of show, and parse is on none of show's paths.
@@ -159,25 +159,25 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- PASS: TestCorpus/checks/shown
         --- PASS: TestCorpus/checks/shown-parsed
 PASS
-$ cat testdata/checks/shown.txt
+$ cat testdata/hypercase/go/_top/checks/shown.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 polarity rows/two: unclassified
-$ cat testdata/checks/shown-parsed.txt
+$ cat testdata/hypercase/go/_top/checks/shown-parsed.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 polarity rows/two: unclassified
 violation cells/twice/variant/cycle show: predicted "stopped parse" for P, stated; committed "passed"
-$ cat testdata/checks/rowed.txt
+$ cat testdata/hypercase/go/_top/checks/rowed.txt
 polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: unclassified
 polarity cells/twice: unclassified
 polarity rows/two: P, stated
 $ go test  # hyp-unsettled
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -300,8 +300,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
         --- PASS: TestCorpus/checks/shown-parsed
 PASS
 $ go test  # hyp-unsettled-none
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry.
         An update writes no findings.
 --- FAIL: TestCorpus

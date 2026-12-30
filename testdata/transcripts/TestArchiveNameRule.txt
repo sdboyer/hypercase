@@ -1,12 +1,12 @@
 $ edit testdata/script/Twice.txtar  # an archive whose name breaks the naming rule
 $ go test  # echo
-    testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+    testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.
         Rename the archive.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # no-root-check
-    testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+    testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.
         Rename the archive.
 --- FAIL: TestCorpus
 FAIL

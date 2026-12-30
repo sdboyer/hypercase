@@ -1,4 +1,6 @@
-$ edit testdata/script/twice.txtar  # echo's outputs, for the update to write
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs  # echo's outputs, for the update to write
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome  # echo's outputs, for the update to write
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/out/echo/values.txt  # echo's outputs, for the update to write
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-none-suite
     the suite echo declares the output values.txt with no Inputs.
         State where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.

@@ -5,24 +5,3 @@ A1 -> A1: cycle
 circular
 -- gaps --
 evaluate/go prints A1 wrongly. Waits on sheets#4.
--- out/calc/go/inputs --
--- out/calc/go/outcome --
-passed
--- out/evaluate/go/outcome --
-stopped resolve
--- out/format/go/inputs --
-trail.txt
--- out/format/go/outcome --
-passed
--- out/format/go/trail.txt --
-parse
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/error.txt --
-A1 -> A1: cycle
--- out/resolve/go/inputs --
-error.txt
--- out/resolve/go/outcome --
-passed
-reads circular

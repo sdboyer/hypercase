@@ -2,14 +2,9 @@ package hypercase_test
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/lang"
-	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
 // Step 6: converters across packages, over the fixture shared-ladder. The
@@ -21,7 +16,7 @@ func TestUse(t *testing.T) {
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b", true))
-	s.cat("testdata/script/x.txtar")
+	s.catInput("testdata/script/x.txtar")
 	s.passes(s.normal("ladder-a"))
 	s.passes(s.run("b", "ladder-b", false))
 
@@ -76,10 +71,9 @@ func TestRootCheckConverters(t *testing.T) {
 // parse, where ./b's evaluate case is built through parse2. The failure
 // states the two ways the conflict ends, and applying either makes every
 // run pass: ./b reaches resolve by .'s path, using parse in place of
-// parse2, or . by ./b's, using parse2 in place of parse, and the cases of
-// the copy given up, which no package writes then, are deleted. Until they
-// are, the root-package check fails on them, as sections no registry
-// claims.
+// parse2, or . by ./b's, using parse2 in place of parse. The update of the
+// package that gives its copy up deletes the copy's cases, which are files
+// of its own harness directory only.
 func TestRootCheckUsedPath(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
@@ -93,11 +87,11 @@ func TestRootCheckUsedPath(t *testing.T) {
 			s := newSandbox(t, "shared-ladder")
 			s.passes(s.run("b", "ladder-b-producer", true))
 			s.passes(s.update("ladder-a-paths"))
-			s.cat("testdata/checks/paths.txt")
+			s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 			// A check that reads the cases sees the break, whatever the
 			// root-package check says.
 			const built = "script evaluate/go: resolve/go's case of script/x is built through parse/go, and the case through parse2/go past it\n"
-			if !strings.Contains(string(s.read("testdata/checks/paths.txt")), built) {
+			if !strings.Contains(string(s.read("testdata/hypercase/go/_top/checks/paths.txt")), built) {
 				t.Errorf("the paths check finds no case built otherwise than the case past it")
 			}
 			r := s.normal("ladder-a-paths")
@@ -109,11 +103,8 @@ func TestRootCheckUsedPath(t *testing.T) {
 
 			s.passes(s.run("b", tt.b, true))
 			s.passes(s.update(tt.a))
-			id := goTest(tt.test)
-			s.fails(s.normal(tt.a), fmt.Sprintf("testdata/script/x.txtar: no registry claims %s and %s: no %s test named %s runs over the corpus script.", archive.InputID{}.Out(id, revmap.Name), archive.InputID{}.Out(id, archive.OutcomeFile), lang.Go, tt.test))
-			s.edit("testdata/script/x.txtar", "delete the cases no package writes now", drop(archive.InputID{}.OutDir(id)))
-			s.passes(s.update(tt.a))
-			s.cat("testdata/checks/paths.txt")
+			s.noneMatch("/script/x.hypercase/out/"+tt.test+"/", "no package registers "+tt.test+" now")
+			s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 			s.passes(s.normal(tt.a))
 			s.passes(s.run("b", tt.b, false))
 			s.done()
@@ -135,13 +126,13 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.fails(s.normal("ladder-a"), "the registries of the module-root corpus disagree: the test parse/go is owned by . and ./b, each as a converter.")
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
-	refusedB := untestedRefusal("testdata/hypercase/go/b.json")
+	refusedB := untestedRefusal("testdata/hypercase/go/b/registry.json")
 	r := s.normal("ladder-a")
 	s.fails(r, refusedB)
 	s.lacks(r, "the test parse/go is owned by", "no registry claims")
 
 	// The root package uses parse, which only b's registry owns.
-	loggedB := updateRefusal("testdata/hypercase/go/b.json: " + untestedWhy)
+	loggedB := updateRefusal("testdata/hypercase/go/b/registry.json: " + untestedWhy)
 	r = s.update("ladder-a-useonly")
 	s.passes(r)
 	s.contains(r, loggedB)
@@ -156,7 +147,7 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.contains(r, loggedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("ladder-a-useonly")
-	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c.json"))
+	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c/registry.json"))
 	s.lacks(r, "the converter parse/go is used by")
 	s.done()
 }
@@ -176,7 +167,7 @@ func TestRootCheckConverterUsedUntested(t *testing.T) {
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("root-only")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, "the converter parse", "no registry claims")
 	s.done()
 }
@@ -210,9 +201,10 @@ func TestRootCheckConverterSuiteName(t *testing.T) {
 	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.", "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it."))
 	s.lacks(r, "all but one", "the converter parse/go is used by")
 
-	// The root package owns parse, and its update fails on what b's suite
-	// wrote under the same name.
-	s.fails(s.update("ladder-a"), "out/parse/go/values.txt is an output the run no longer produces.")
+	// The root package owns parse. Its update writes parse's case in its
+	// own harness directory, and reads nothing of what b's suite of the
+	// same name wrote in b's, so it passes, and logs the disagreement.
+	s.passes(s.update("ladder-a"))
 	r = s.normal("ladder-a")
 	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename the suite or the converter, or remove one."))
 	s.lacks(r, "hypercase.Use", "the converter parse/go is used by")
@@ -230,10 +222,10 @@ func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.passes(s.run("c", "ladder-b-owns", true))
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
-	refusedC := untestedRefusal("testdata/hypercase/go/c.json")
+	refusedC := untestedRefusal("testdata/hypercase/go/c/registry.json")
 	r := s.run("b", "ladder-b-suite", true)
 	s.passes(r)
-	s.contains(r, updateRefusal("testdata/hypercase/go/c.json: "+untestedWhy))
+	s.contains(r, updateRefusal("testdata/hypercase/go/c/registry.json: "+untestedWhy))
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedC)
 	s.lacks(r, "Converters share the suites' test names", "the converter parse/go is used by")
@@ -254,9 +246,11 @@ func TestRootCheckConverterSuiteNameMany(t *testing.T) {
 	s.passes(s.update("ladder-a"))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 
-	// ./b owns a suite named parse, and . and ./c own the converter.
+	// ./b owns a suite named parse, and . and ./c own the converter. Each
+	// package's update writes only its own harness directory, so none
+	// reads another's files of the name, and each passes.
 	s.passes(s.run("b", "ladder-b-suite", true))
-	s.fails(s.run("c", "ladder-b-owns", true), "out/parse/go/values.txt is an output the run no longer produces.")
+	s.passes(s.run("c", "ladder-b-owns", true))
 	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b as a suite, and by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
 
 	// ./b and ./c own suites named parse, and . owns the converter.
@@ -275,8 +269,8 @@ func TestRootCheckConverterSuiteNameMany(t *testing.T) {
 
 	// ./b and ./c own suites named parse, and . and ./d own the converter.
 	s.write("d/corpus_test.go", []byte(packageTestFile), "a package d over the corpus")
-	s.fails(s.run("d", "ladder-b-owns", true), "out/parse/go/values.txt is an output the run no longer produces.")
-	s.fails(s.update("ladder-a"), "out/parse/go/values.txt is an output the run no longer produces.")
+	s.passes(s.run("d", "ladder-b-owns", true))
+	s.passes(s.update("ladder-a"))
 	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b and ./c, each as a suite, and by . and ./d, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./d, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
 	s.done()
 }
@@ -297,7 +291,7 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	s.fails(s.normal("ladder-a"), twoTypes)
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("ladder-a")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, "two different corpus types")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
 	if err := os.Mkdir(s.path("other"), 0o755); err != nil {
@@ -305,7 +299,8 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	}
 	s.note("other is a directory, the corpus root b's registration names")
 	s.run("b", "ladder-b-grid-other", true)
-	s.namesRoot("testdata/hypercase/go/b.json", "other")
+	s.namesRoot("testdata/hypercase/go/b/registry.json", "other")
+	s.noneMatch("/go/b/script/x.hypercase/", "b runs over no archive x now")
 	s.lacks(s.normal("ladder-a"), "two different corpus types")
 	s.done()
 }

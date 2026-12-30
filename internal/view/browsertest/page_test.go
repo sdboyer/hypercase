@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -24,6 +25,8 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
+	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
 )
@@ -407,15 +410,12 @@ func TestNeighboursChanged(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	changed := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
 	type compass struct {
@@ -773,15 +773,12 @@ func TestDiffSinceBefore(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\nsum\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\nsum\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	r := rowOf(t, m, "csv/prices")
 	c := caseOf(t, r, "calc")
@@ -1098,17 +1095,13 @@ func TestTodoApproveHandles(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := txtar.Parse(data)
+	a := txtar.Parse(merged(t, g, archive))
 	i := slices.IndexFunc(a.Files, func(f txtar.File) bool { return f.Name == importA1 })
 	if i < 0 {
 		t.Fatalf("%s has no %s, which the test changes", archive, importA1)
 	}
 	a.Files[i].Data = append(a.Files[i].Data, "2\n"...)
-	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	write(t, g, map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "HEAD")
 	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
@@ -1851,10 +1844,7 @@ func TestLegendWords(t *testing.T) {
 	g := toy(t)
 	g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
@@ -1877,7 +1867,7 @@ func TestLegendWords(t *testing.T) {
 	}
 	untitledDots(t, ctx, "one revision")
 
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	if m.Changes == nil {
 		t.Fatal("the view of the change has no changes")
@@ -2638,19 +2628,16 @@ func TestStageKinds(t *testing.T) {
 	t.Parallel()
 	const prices = "step11/testdata/csv/prices.txtar"
 	g := toy(t)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	d1 := strings.Replace(strings.Replace(wrote, "-- out/calc/go/inputs --\n", "-- via/import/go/sheet/D1 --\n7\n-- out/calc/go/inputs --\n", 1),
 		"-- out/import/go/outcome --\n", "via/import/go/sheet/D1\n  in/csv/prices.csv:1-1\n-- out/import/go/outcome --\n", 1)
 	if wrote == string(data) || d1 == wrote {
 		t.Fatalf("%s has no inputs of import's case, or no section after its product, to change", prices)
 	}
-	g.Write(map[string]string{prices: d1})
+	write(t, g, map[string]string{prices: d1})
 	g.Commit("import's product has D1")
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	page, m := serve(t, g, "HEAD")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2681,17 +2668,14 @@ func TestStageKindsLost(t *testing.T) {
 	t.Parallel()
 	const prices = "step11/testdata/csv/prices.txtar"
 	g := toy(t)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	if wrote == string(data) {
 		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
 	}
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	g.Commit("import wrote error.txt")
-	g.Write(map[string]string{prices: string(data)})
+	write(t, g, map[string]string{prices: string(data)})
 	page, m := serve(t, g, "HEAD")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2748,15 +2732,12 @@ func TestStageWords(t *testing.T) {
 	// declares.
 	g := toy(t)
 	const prices = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(prices)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := merged(t, g, prices)
 	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\nerror.txt\n  in/csv/prices.csv:1-1\n", 1)
 	if wrote == string(data) {
 		t.Fatalf("%s has no inputs of import's case to put error.txt in", prices)
 	}
-	g.Write(map[string]string{prices: wrote})
+	write(t, g, map[string]string{prices: wrote})
 	page, m = serve(t, g, "")
 	if len(m.Problems) > 0 {
 		t.Fatalf("the corpus has problems %+v", m.Problems)
@@ -2770,7 +2751,7 @@ func TestStageWords(t *testing.T) {
 	// panel shows it.
 	g = toy(t)
 	const wrapped = "step11/testdata/csv/wrapped.txtar"
-	data, err = os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
+	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(wrapped)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2829,17 +2810,14 @@ const (
 	langsTwice    = langsAt + "/testdata/sheet/twice.txtar"
 )
 
-// rewrite sets sections of the archive at p, a slash path in g, each to
-// its data. It fails where the archive has no such section, so a toy that
-// changes fails the test that edits it, and doesn't pass by editing
-// nothing.
+// rewrite sets sections of the archive at p, a slash path in g, merged
+// with its files in every harness directory, each to its data, and writes
+// the archive back as write does. It fails where the archive has no such
+// section, so a toy that changes fails the test that edits it, and doesn't
+// pass by editing nothing.
 func rewrite(t *testing.T, g *gittest.Repo, p string, sections map[string]string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
+	a := archive.Parse(merged(t, g, p))
 	for name, d := range sections {
 		i := slices.IndexFunc(a.Sections, func(s archive.Section) bool { return s.Name == name })
 		if i < 0 {
@@ -2847,7 +2825,7 @@ func rewrite(t *testing.T, g *gittest.Repo, p string, sections map[string]string
 		}
 		a.Sections[i].Data = []byte(d)
 	}
-	g.Write(map[string]string{p: string(a.Format())})
+	write(t, g, map[string]string{p: string(a.Format())})
 }
 
 // withMatrix is a page's URL with a hash that gives the matrix's state,
@@ -3512,11 +3490,7 @@ func withZigSections(t *testing.T, g *gittest.Repo, p string) {
 // withUnwrittenAs gives g.
 func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
+	a := archive.Parse(merged(t, g, p))
 	for _, sec := range slices.Clone(a.Sections) {
 		m, err := archive.ParseMember(sec.Name)
 		if err != nil {
@@ -3538,7 +3512,7 @@ func withSectionsAs(t *testing.T, g *gittest.Repo, p, l string) {
 			a.Sections = append(a.Sections, archive.Section{Name: in.Section(m.Top()).String(), Data: sec.Data})
 		}
 	}
-	g.Write(map[string]string{p: string(a.Place().Format())})
+	write(t, g, map[string]string{p: string(a.Place().Format())})
 }
 
 // TestBuiltInCrossCheckMarked: where three languages, Go, Rust and zig,
@@ -4256,12 +4230,8 @@ func TestTestLanguagesSince(t *testing.T) {
 	zigFiles := withUnwritten(t, g)
 	g.Commit("go, rust and zig")
 	g.Remove(zigFiles...)
-	data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(langsPrices)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	costs := langsAt + "/testdata/sheet/costs.txtar"
-	g.Write(map[string]string{costs: string(data)})
+	write(t, g, map[string]string{costs: string(merged(t, g, langsPrices))})
 	page, _ = serveAt(t, g, langsAt, "HEAD")
 	x.load(page)
 	if got, want := chips(), []string{"go", "rust", "zig removed: only HEAD"}; !slices.Equal(got, want) {
@@ -4454,50 +4424,107 @@ func TestTestLanguagesLink(t *testing.T) {
 // while Go's, stopped there too, with no file, doesn't. Rust's
 // evaluate-iterative has the file too, so each language's evaluators-agree
 // agrees. The built-in cross-check of evaluate finds the two cases differ, so
-// it splits the entry. In a second repository Go's registry doesn't list
-// evaluate, whose Go sections stay, so no built-in cross-check compares the two
-// cases, and the entry is split all the same, Rust's line opening Rust's case.
+// it splits the entry. In a second repository Go's registry lists neither
+// evaluate nor evaluators-agree, which compared it, so no update writes Go's
+// files of evaluate: the view lists a problem for each, and leaves them out,
+// and evaluate's entry of negative's base is Rust's alone, stopped at parse,
+// and opens Rust's case.
 func TestTestLanguagesOpensApart(t *testing.T) {
 	t.Parallel()
 	ctx := tab(t)
 	x := grid{t, ctx}
-	for _, tt := range []struct {
-		what   string
-		listed bool
-		title  string
-	}{
-		{"with evaluate listed in each language", true, "negative · base × evaluate in go and rust (via parse) · built-in cross-check evaluate: evaluate/go and evaluate/rust differ for sheet/negative: stdout.txt"},
-		{"with evaluate unlisted in Go", false, "negative · base × evaluate in go and rust · go and rust differ here"},
-	} {
-		g := langsToy(t)
-		rewriteToy(t, g, func(l string, r *registry.Registry) {
-			if l == lang.Go && !tt.listed {
-				r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+	leftByRun := func(p string, a *archive.Archive) {
+		if p == langsNegative {
+			for _, test := range []string{"evaluate", "evaluate-iterative"} {
+				a.Sections = append(a.Sections, archive.Section{Name: "out/" + rustTest(test) + "/stdout.txt", Data: []byte("left by an earlier run\n")})
 			}
-		}, func(p string, a *archive.Archive) {
-			if p == langsNegative {
-				for _, test := range []string{"evaluate", "evaluate-iterative"} {
-					a.Sections = append(a.Sections, archive.Section{Name: "out/" + rustTest(test) + "/stdout.txt", Data: []byte("left by an earlier run\n")})
-				}
-			}
-		}, func(string) bool { return true })
-		page, _ := serveAt(t, g, langsAt, "")
-		x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
-		entry := x.entryJS(langsNegative, 1, "evaluate")
-		if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != tt.title {
-			t.Errorf("%s, evaluate's entry of negative's base is titled\n%q\nwant\n%q", tt.what, got, tt.title)
 		}
-		// Each line's language, with the case it opens, if it opens
-		// one, and its words, less its signs.
-		lines := eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
-		if want := []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(lines, want) {
-			t.Errorf("%s, evaluate's entry of negative's base has the lines %q, want %q", tt.what, lines, want)
-			continue
-		}
+	}
+	// lines gives each line of evaluate's entry of negative's base: its
+	// language, with the case it opens, if it opens one, and its words,
+	// less its signs.
+	lines := func(entry string) []string {
+		return eval[[]string](t, ctx, `[...(`+entry+`).querySelectorAll('.side')].map(s => s.firstElementChild.tagName + (s.firstElementChild.dataset.open ? ' ' + JSON.parse(s.firstElementChild.dataset.open)[2] : '') + ': ' + [...s.childNodes].filter(n => !(n.classList && n.classList.contains('lks'))).map(n => n.textContent).join('').trim().replace(/\s+/g, ' '))`)
+	}
+
+	g := langsToy(t)
+	rewriteToy(t, g, func(string, *registry.Registry) {}, leftByRun, func(string) bool { return true })
+	page, _ := serveAt(t, g, langsAt, "")
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	entry := x.entryJS(langsNegative, 1, "evaluate")
+	const title = "negative · base × evaluate in go and rust (via parse) · built-in cross-check evaluate: evaluate/go and evaluate/rust differ for sheet/negative: stdout.txt"
+	if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != title {
+		t.Errorf("with evaluate listed in each language, evaluate's entry of negative's base is titled\n%q\nwant\n%q", got, title)
+	}
+	if got, want := lines(entry), []string{"SPAN: go stopped at parse", "BUTTON " + rustTest("evaluate") + ": rust stopped at parse"}; !slices.Equal(got, want) {
+		t.Errorf("with evaluate listed in each language, evaluate's entry of negative's base has the lines %q, want %q", got, want)
+	} else {
 		eval[bool](t, ctx, `((`+entry+`).querySelectorAll('.side')[1].querySelector('button.fwact').click(), true)`)
 		if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
-			t.Errorf("%s, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", tt.what, got, want)
+			t.Errorf("with evaluate listed in each language, after a click on rust in evaluate's entry of negative's base, the modal shows %s, want %s", got, want)
 		}
+	}
+
+	g = langsToy(t)
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if l == lang.Go {
+			r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate" })
+			r.Checks = slices.DeleteFunc(r.Checks, func(c registry.Check) bool { return c.Name == "evaluators-agree" })
+		}
+	}, leftByRun, func(string) bool { return true })
+	pkg, err := introot.ParsePackage(langsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goDir := registry.DirOf(lang.Go, pkg)
+	if err := os.Remove(filepath.Join(g.Dir, filepath.FromSlash(goDir), "checks", "evaluators-agree.txt")); err != nil {
+		t.Fatal(err)
+	}
+	var unwritten []string
+	for p, data := range treeOf(t, g) {
+		if _, ok := subtree.ArchiveOf(path.Base(p)); !ok || !strings.HasPrefix(p, goDir+"/") {
+			continue
+		}
+		ms, err := subtree.Unpack([]byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			if strings.Contains("/"+m.Name, "/out/evaluate/") {
+				unwritten = append(unwritten, p+"/"+m.Name)
+			}
+		}
+	}
+	if len(unwritten) == 0 {
+		t.Fatalf("%s has no member of Go's evaluate", goDir)
+	}
+	page, m := serveAt(t, g, langsAt, "")
+	const says = "no update writes the member, by what the registries say, so the view leaves it out"
+	var reported []string
+	for _, p := range m.Problems {
+		if strings.Contains(p.Msg, says) {
+			reported = append(reported, p.Where)
+		} else {
+			t.Errorf("with evaluate unlisted in Go, the view has the problem %+v, want only problems of Go's files of evaluate", p)
+		}
+	}
+	slices.Sort(unwritten)
+	slices.Sort(reported)
+	if !slices.Equal(reported, unwritten) {
+		t.Errorf("with evaluate unlisted in Go, the view lists a problem, %q, at\n%s\nwant one at each of Go's files of evaluate:\n%s", says, strings.Join(reported, "\n"), strings.Join(unwritten, "\n"))
+	}
+	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
+	entry = x.entryJS(langsNegative, 1, "evaluate")
+	const rustTitle = "negative · base × evaluate in rust (via parse)"
+	if got := eval[string](t, ctx, `(`+entry+`).title.split('\n')[0]`); got != rustTitle {
+		t.Errorf("with evaluate unlisted in Go, evaluate's entry of negative's base is titled\n%q\nwant Rust's alone,\n%q", got, rustTitle)
+	}
+	if got, want := eval[string](t, ctx, `(`+entry+`).querySelector('.lkb').textContent.trim().replace(/\s+/g, ' ')`), "stopped at parse"; got != want {
+		t.Errorf("with evaluate unlisted in Go, evaluate's entry of negative's base says %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `((`+entry+`).click(), true)`)
+	if got, want := shown(t, ctx).Address, "sheet/negative#"+rustTest("evaluate"); got != want {
+		t.Errorf("with evaluate unlisted in Go, after a click on evaluate's entry of negative's base, the modal shows %s, want %s", got, want)
 	}
 }
 
@@ -4789,15 +4816,12 @@ func TestProblemsWords(t *testing.T) {
 	unmapped := func(archive string) {
 		t.Helper()
 		p := "step11/testdata/csv/" + archive + ".txtar"
-		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
-		if err != nil {
-			t.Fatal(err)
-		}
+		data := merged(t, g, p)
 		wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
 		if wrote == string(data) {
 			t.Fatalf("%s has no inputs of import's case to put error.txt before", p)
 		}
-		g.Write(map[string]string{p: wrote})
+		write(t, g, map[string]string{p: wrote})
 	}
 	unmapped("prices")
 	commit := g.Commit("one problem")

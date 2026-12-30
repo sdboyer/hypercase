@@ -1,0 +1,33 @@
+== out/calc/inputs 24 ==
+stdout.txt
+  all inputs
+
+== out/calc/outcome 7 ==
+passed
+
+== out/calc/stdout.txt 7 ==
+4,6,10
+
+== perturbation/looped/out/calc/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/calc/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/calc/outcome 22 ==
+passed
+reads circular
+
+== perturbation/renamed/out/calc/inputs 24 ==
+stdout.txt
+  all inputs
+
+== perturbation/renamed/out/calc/outcome 7 ==
+passed
+
+== perturbation/renamed/out/calc/stdout.txt 10 ==
+,,
+4,6,10
+

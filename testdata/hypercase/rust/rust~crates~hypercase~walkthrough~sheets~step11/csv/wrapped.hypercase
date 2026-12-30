@@ -1,0 +1,35 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/import/inputs 90 ==
+via/import/sheet/A1
+  in/csv/wrapped.csv:1-1
+via/import/sheet/B1
+  in/csv/wrapped.csv:1-2
+
+== out/import/outcome 7 ==
+passed
+
+== out/parse/error.txt 39 ==
+B1: more than one line
+  sheet/B1:2: 2
+
+== out/parse/inputs 36 ==
+error.txt
+  via/import/sheet/B1:2-2
+
+== out/parse/outcome 34 ==
+passed
+codes S101
+reads malformed
+
+== out/resolve/outcome 14 ==
+stopped parse
+
+== via/import/sheet/A1 2 ==
+4
+
+== via/import/sheet/B1 7 ==
+=A1*
+2
+

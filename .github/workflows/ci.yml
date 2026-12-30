@@ -29,10 +29,17 @@ jobs:
           go-version: ${{ matrix.go-version }}
           cache: true
 
-      - name: Archives are not text
+      - name: Archives and harness directories are not text
         run: |
-          # No checkout may rewrite an archive's line endings.
+          # No checkout may rewrite the line endings of an archive, or of a
+          # file an update writes, a merge keeps one side of a file an
+          # update writes, with no conflict markers, and a pull request's
+          # diff folds the files an update writes as generated.
           git check-attr text -- testdata/x.txtar | grep -q 'text: unset'
+          git check-attr text -- testdata/hypercase/go/x/registry.json | grep -q 'text: unset'
+          git check-attr merge -- testdata/hypercase/go/x/sheet/twice.hypercase | grep -q 'merge: unset'
+          git check-attr linguist-generated -- testdata/hypercase/go/x/registry.json | grep -q 'linguist-generated: set'
+          git check-attr text -- testdata/fixtures/x/testdata/hypercase/go/x/registry.json | grep -q 'text: unset'
 
       - name: The update lock is ignored
         run: git check-ignore -q testdata/.hypercase.lock
@@ -184,11 +191,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/reports"
           # One report per corpus root, run at the corpus root, of each
           # registry of a package under walkthrough/ that records a
-          # root-package check. Each registry is in testdata/hypercase/,
-          # named by its package's path, each / written ~, and records its
-          # corpus root. A walkthrough with no root would pass with no
-          # report, so finding none fails.
-          if ! regs=$(git grep -l '"rootPackage": true' -- 'testdata/hypercase/*/walkthrough~*.json'); then
+          # root-package check. Each registry is the registry.json of its
+          # package's harness directory under testdata/hypercase/, named by
+          # the package's path, each / written ~, and records its corpus
+          # root. A walkthrough with no root would pass with no report, so
+          # finding none fails.
+          if ! regs=$(git grep -l '"rootPackage": true' -- 'testdata/hypercase/*/walkthrough~*/registry.json'); then
             echo "::error::no registry of a package under walkthrough/ records a root-package check"
             exit 1
           fi

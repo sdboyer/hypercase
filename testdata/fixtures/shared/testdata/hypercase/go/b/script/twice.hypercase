@@ -1,0 +1,10 @@
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+passed
+
+== out/shout/values.txt 7 ==
+A1 SIX
+

@@ -78,9 +78,9 @@ pub(super) fn sheet_type() -> Type<Sheet> {
 }
 
 /// The archive the tests work on, testdata/sheet/twice.txtar: a base with
-/// its comment, flaws, gaps and outputs; the hand-written variants
-/// cycle, which replaces B1, adds C1 and deletes D1, and missing; and the
-/// perturbation looped's variant. It is read from the Go tree.
+/// its comment, flaws and gaps, and the hand-written variants cycle, which
+/// replaces B1, adds C1 and deletes D1, and missing. It is read from the Go
+/// tree.
 pub(super) fn twice() -> Vec<u8> {
     read_file(concat!(
         env!("CARGO_MANIFEST_DIR"),

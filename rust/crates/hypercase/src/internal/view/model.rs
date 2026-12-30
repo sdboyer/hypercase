@@ -189,7 +189,7 @@ pub struct CrossCheck {
     /// declares them, and a built-in one's, in each language that runs
     /// them, in the order of their owners' registries.
     pub tests: Vec<String>,
-    /// The files it compares, by path under `out/<test>/<lang>/`, sorted.
+    /// The files it compares, by path under `out/<test>/`, sorted.
     /// It compares every file of a case where it lists none, as a built-in
     /// one does, a file converter's product among them.
     pub files: Vec<String>,
@@ -236,13 +236,13 @@ pub struct CrossCheckInput {
     /// marks, which says that language's files are wrong, and gives the
     /// standing of the cases no gap marks.
     pub standing: String,
-    /// The files that differ, by path under `out/<test>/<lang>/`, for an
+    /// The files that differ, by path under `out/<test>/`, for an
     /// input that differs; the tests with no case, for one that is
     /// unpaired; and the tests whose case a gap marks, or whose case's
     /// variant, for one that is exempt. It is empty for one that agrees.
     pub detail: Vec<String>,
     /// The files of a file converter's product that differ, by path under
-    /// `via/<test>/<lang>/`, for an input of a built-in cross-check that
+    /// `via/<test>/`, for an input of a built-in cross-check that
     /// differs, and empty otherwise.
     pub product: Vec<String>,
     /// The tests with no case, whose language's update hasn't written one,
@@ -356,7 +356,7 @@ pub struct Test {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to: String,
     /// A file converter, whose product is committed under `product_dir`,
-    /// `via/<converter>/<lang>/`.
+    /// `via/<converter>/`.
     pub file: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product_dir: String,
@@ -374,7 +374,7 @@ pub struct Test {
     /// The test's output declarations.
     pub outputs: Vec<Output>,
     /// A file converter's product's output declarations, each by its path
-    /// under `via/<converter>/<lang>/`.
+    /// under `via/<converter>/`.
     pub product_files: Vec<Output>,
     pub classifier: Option<Classifier>,
     /// Every outcome the test's cases could reach, and every one they do
@@ -649,12 +649,11 @@ pub struct Case {
     /// whether or not a gap marks it; or a gap marks it and it says passed, a
     /// gap that is closed, until the gap is removed.
     pub fails: bool,
-    /// Its files under `out/<test>/<lang>/`, by path, less outcome and, for
+    /// Its files under `out/<test>/`, by path, less outcome and, for
     /// a case that ran, inputs, which a case that didn't run has none of. A
     /// known gap's failure file, its test's failure text, is among them.
     pub files: Vec<String>,
-    /// A file converter's product's files under `via/<test>/<lang>/`, by
-    /// path.
+    /// A file converter's product's files under `via/<test>/`, by path.
     pub product: Vec<String>,
     /// Its inputs file, where it has one that parses: the reverse map of
     /// each of its files, by path.
@@ -678,8 +677,8 @@ pub struct Case {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Map {
-    /// The file's path under `out/<test>/<lang>/`, or a product's file as
-    /// `via/<test>/<lang>/<path>`.
+    /// The file's path under `out/<test>/`, or a product's file as
+    /// `via/<test>/<path>`, as the inputs file names it.
     pub path: String,
     /// It depends on all of its case's inputs.
     pub all: bool,

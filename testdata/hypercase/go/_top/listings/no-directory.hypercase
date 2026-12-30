@@ -1,0 +1,13 @@
+== out/listing/inputs 25 ==
+listing.txt
+  all inputs
+
+== out/listing/listing.txt 59 ==
+outside an update:
+  no input
+during an update:
+  no input
+
+== out/listing/outcome 7 ==
+passed
+

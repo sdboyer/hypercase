@@ -35,9 +35,9 @@ $ go test  # two-types
             --- PASS: TestCorpus/script/a/format
             --- PASS: TestCorpus/script/a/parse
 PASS
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"

@@ -60,13 +60,13 @@ B2 3
 
 func TestVariantsWellFormed(t *testing.T) {
 	a := Parse([]byte(twiceWithVariants))
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Fatalf("a well-formed archive with variants has problems: %v", ps)
 	}
 	if ps := a.VariantDescriptions(); len(ps) > 0 {
 		t.Errorf("its variants' descriptions have problems: %v", ps)
 	}
-	if !Placed([]byte(twiceWithVariants)) {
+	if !placed([]byte(twiceWithVariants)) {
 		t.Errorf("it isn't placed; in place it is:\n%s", a.Place().Format())
 	}
 	var inputs []string
@@ -298,7 +298,7 @@ func TestVariantProblems(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			a := Parse([]byte(base + tt.sections))
 			var got []string
-			for _, p := range a.Check() {
+			for _, p := range a.CheckWithWritten() {
 				got = append(got, p.String())
 			}
 			if len(got) != len(tt.want) {
@@ -455,7 +455,7 @@ func TestVariantDescriptions(t *testing.T) {
 		"-- variant/b/about --\n\n-- variant/b/in/sheet/A1 --\n3\n" +
 		"-- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n" +
 		"-- perturbation/t/go/in/sheet/A1 --\n5\n"))
-	if ps := a.Check(); len(ps) > 0 {
+	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Fatal(ps)
 	}
 	var got []string
@@ -488,7 +488,7 @@ func TestPlaceVariants(t *testing.T) {
 	}
 	slices.Reverse(written)
 	scrambled := &Archive{Comment: a.Comment, Sections: append(hand, written...)}
-	if Placed(scrambled.Format()) {
+	if placed(scrambled.Format()) {
 		t.Fatal("the scrambled archive is placed")
 	}
 	if got := string(scrambled.Place().Format()); got != twiceWithVariants {
@@ -503,37 +503,26 @@ func TestPlaceVariants(t *testing.T) {
 	}
 }
 
-// TestCheckDeclined: each reason CheckDeclined accepts, whatever byte it
-// holds, is written as one line that reads back as itself in a
-// perturbation's declined section. It refuses an empty reason, one with a
-// space at either end or a line break in it, and one that reads as a
-// section marker.
+// TestCheckDeclined: CheckDeclined refuses an empty reason, one with a
+// space at either end or a line break in it, and accepts any other line,
+// one shaped like a txtar section marker among them, since the declined
+// file is in a harness directory, which keeps its bytes as written.
 func TestCheckDeclined(t *testing.T) {
-	for b := range 256 {
-		reason := "a" + string([]byte{byte(b)}) + "z"
-		if CheckDeclined(reason) != nil {
-			continue
-		}
-		name := "perturbation/looped/go/" + Declined
-		data := (&Archive{Comment: []byte("An input.\n"), Sections: []Section{{Name: name, Data: []byte(reason + "\n")}}}).Format()
-		if got, ok := Parse(data).Section(name); !ok || string(got) != reason+"\n" {
-			t.Errorf("CheckDeclined accepts %q, which reads back as %q", reason, got)
-		}
-	}
 	for _, tt := range []struct{ reason, want string }{
 		{"", "a reason is one line, not empty, with no space at either end"},
 		{" no cells", "a reason is one line, not empty, with no space at either end"},
 		{"no cells ", "a reason is one line, not empty, with no space at either end"},
 		{"no\ncells", "a reason is one line, not empty, with no space at either end"},
 		{"no\rcells", "a reason is one line, not empty, with no space at either end"},
-		{"-- no cells --", "its line 1 is shaped like a section marker"},
 	} {
-		if err := CheckDeclined(tt.reason); err == nil || !strings.Contains(err.Error(), tt.want) || !strings.HasPrefix(err.Error(), fmt.Sprintf("%q can't be held in a declined section: ", tt.reason)) {
-			t.Errorf("CheckDeclined(%q) = %v, want an error holding %q", tt.reason, err, tt.want)
+		if err := CheckDeclined(tt.reason); err == nil || !strings.Contains(err.Error(), tt.want) || !strings.HasPrefix(err.Error(), fmt.Sprintf("%q can't be a declined section's reason: ", tt.reason)) {
+			t.Errorf("CheckDeclined(%q) = %v, want an error saying %q", tt.reason, err, tt.want)
 		}
 	}
-	if err := CheckDeclined("the first cell already refers to itself"); err != nil {
-		t.Errorf("CheckDeclined of a reason a probe gives: %v", err)
+	for _, reason := range []string{"the first cell already refers to itself", "-- no cells --"} {
+		if err := CheckDeclined(reason); err != nil {
+			t.Errorf("CheckDeclined(%q) = %v, want nil", reason, err)
+		}
 	}
 }
 
@@ -546,10 +535,10 @@ func TestDeclinedUTF8(t *testing.T) {
 		t.Errorf("CheckDeclined of a reason that isn't UTF-8 = %v", err)
 	}
 	a := Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na \xff reason\n"))
-	if ps := a.Check(); len(ps) != 1 || ps[0].String() != "perturbation/looped/go/declined: the section isn't UTF-8: a declined section is a reason, which is text" {
+	if ps := a.CheckWithWritten(); len(ps) != 1 || ps[0].String() != "perturbation/looped/go/declined: the section isn't UTF-8: a declined section is a reason, which is text" {
 		t.Errorf("the problems of a declined section that isn't UTF-8 are %v", ps)
 	}
-	if ps := Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na reason\n")).Check(); len(ps) > 0 {
+	if ps := Parse([]byte("A sheet.\n-- in/sheet/A1 --\n1\n-- perturbation/looped/go/declined --\na reason\n")).CheckWithWritten(); len(ps) > 0 {
 		t.Errorf("a declined section that is UTF-8 has problems: %v", ps)
 	}
 }

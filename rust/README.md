@@ -6,8 +6,8 @@ repository: no test waits on code not yet ported. Every line of
 `pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
 case that Rust's types make impossible to write, or that they write
 differently (see "Tests that can't pass"). Rust's registries are format
-21, as Go's are. Where the two read the same corpus, they are meant to
-write the same bytes: the same registries, records, archives, transcripts
+23, as Go's are. Where the two read the same corpus, they are meant to
+write the same bytes: the same registries, records, outputs, transcripts
 and reports.
 
 ## Layout
@@ -39,7 +39,9 @@ they read from the Go tree, the repository's root:
 - `snapshot/testdata/`: an archive of the snapshot package's tests.
 - `cmd/hypercase/testdata/`: the command's reports, view page and help.
 - `internal/registry/testdata/`: the key paths of today's registry format.
-- `walkthrough/sheets/`: the goldens of each step of the sheets toy.
+- `walkthrough/sheets/` and the toy's harness directories,
+  `testdata/hypercase/go/walkthrough~sheets~*/`: the goldens of each
+  step of the sheets toy.
 
 No Rust test writes them. Where Rust's output differs from Go's on purpose,
 as in the names of types and paths, and in the language each hypercase
@@ -66,9 +68,8 @@ each of their cases commits the same files in both. The root-package check
 of each language's normal run fails where they differ, but for a case a
 gap marks in either language, and for two cases that a line of the input's
 `differences` section says differ by design, citing the document that says
-why. Rust's update writes Rust's files, its cases' `out/names/rust/` and
-`out/listing/rust/` sections and its registry,
-`testdata/hypercase/rust/rust~crates~hypercase-selftest.json`:
+why. Rust's update writes Rust's files, its cases' outputs and its registry,
+in its harness directory, `testdata/hypercase/rust/rust~crates~hypercase-selftest/`:
 
 ```
 HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace

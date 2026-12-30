@@ -8,9 +8,12 @@ use hypercase::internal::report::{self, Options, WORKING_TREE};
 use hypercase::internal::view::{self, Model, Rev, Unchanged, Unreached};
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{WORKSPACE_MANIFEST, cases, fails, module, revisions};
+use crate::main_test::{
+    WORKSPACE_MANIFEST, cases, fails, harness_file, module, read_member, remove_archive,
+    revisions, write,
+};
 use crate::ranges_test::ranges_module;
-use crate::ranks_test::rank_cases;
+use crate::ranks_test::{rank_cases, rank_module};
 use crate::revisions_test::files;
 use crate::strip_test::go_test;
 use crate::view_test::{model, toy};
@@ -32,7 +35,7 @@ fn test_view_ranks() {
             let a: Vec<(&str, &str)> = tt.a.iter().map(|(n, d)| (*n, d.as_str())).collect();
             let b: Vec<(&str, &str)> = tt.b.iter().map(|(n, d)| (*n, d.as_str())).collect();
             let g = Repo::new();
-            let c = revisions(&g, &[module(&a), module(&b)]);
+            let c = revisions(&g, &[rank_module(&a), rank_module(&b)]);
             let r = report::build(&Options {
                 dir: g.dir.clone(),
                 env: Some(gittest::env()),
@@ -305,10 +308,13 @@ fn test_view_unreached() {
         .tests
         .len();
 
-    g.write(&files(&[(
-        "step11/testdata/sheet/fresh.txtar",
-        "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
-    )]));
+    write(
+        &g,
+        &files(&[(
+            "step11/testdata/sheet/fresh.txtar",
+            "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
+        )]),
+    );
     let ch = model(&g, "step11", &["--base", "HEAD"])
         .changes
         .expect("with --base, the model has changes");
@@ -330,20 +336,24 @@ fn test_view_unreached() {
         "fresh added: unreached {:?}, want {want:?}, import",
         ch.unreached
     );
-    g.remove(&["step11/testdata/sheet/fresh.txtar"]);
+    remove_archive(&g, "step11/testdata/sheet/fresh.txtar");
 
     const PRICES: &str = "step11/testdata/csv/prices.txtar";
-    let p = format!("{}/{PRICES}", g.dir);
-    let data = std::fs::read_to_string(&p).unwrap_or_else(|err| panic!("{p}: {err}"));
+    let mapping = harness_file(&g, PRICES, "out/import/go/inputs");
+    let data = read_member(&g, &mapping).unwrap_or_else(|err| panic!("{mapping}: {err}"));
+    let data = String::from_utf8(data).unwrap_or_else(|err| panic!("{mapping}: {err}"));
     const A1: &str = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n";
     assert!(
         data.contains(A1),
         "{PRICES} maps no A1 of import's to its first line"
     );
-    g.write(&files(&[(
-        PRICES,
-        &data.replacen(A1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1),
-    )]));
+    write(
+        &g,
+        &files(&[(
+            &mapping,
+            &data.replacen(A1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1),
+        )]),
+    );
     let ch = model(&g, "step11", &["--base", "HEAD"])
         .changes
         .expect("with --base, the model has changes");

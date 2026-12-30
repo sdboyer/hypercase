@@ -85,9 +85,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/testdata/hypercase/go/..json  # a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy
-$ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the update puts it back
-$ rm testdata/.hypercase.lock  # the lock, which the update takes to write an archive
+$ edit testdata/export/testdata/hypercase/go/_top/registry.json  # a registry of the package at testdata/export, which has no tests, in testdata/export's own testdata/hypercase/, so testdata/export is the top of a repository's copy
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
 # testdata/export/prices.txtar moves to shared/, and a symbolic link to ../../shared/prices.txtar.d takes its place
 $ go test  # strip-a
     testdata/ holds no symbolic links: testdata/export/prices.txtar is one.

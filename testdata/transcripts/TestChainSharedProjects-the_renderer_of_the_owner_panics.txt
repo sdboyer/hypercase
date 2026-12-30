@@ -50,11 +50,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
         Fix RenderError. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
@@ -62,11 +62,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
         Fix RenderError. An update writes nothing for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on parse's path, nor for this case.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
     what ran, in order:
         import ran
@@ -87,28 +87,28 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
-        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
-        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
-        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
-        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/go/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
-        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/go/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
-        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
-        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/go/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
-        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
         import ran
@@ -126,28 +126,28 @@ FAIL
 $ go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/go/outcome differs (-golden +got):
+        out/evaluate/outcome differs (-golden +got):
         - stopped import
         + passed
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/go/outcome differs (-golden +got):
+        out/list/outcome differs (-golden +got):
         - stopped import
         + passed
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/go/out/evaluate/go/outcome differs (-golden +got):
+        perturbation/louder/out/evaluate/outcome differs (-golden +got):
         - stopped import
         + passed
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/go/out/list/go/outcome differs (-golden +got):
+        perturbation/louder/out/list/outcome differs (-golden +got):
         - stopped import
         + passed
-        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
     what ran, in order:
         parse ran on prices
         resolve ran on prices
@@ -169,6 +169,18 @@ $ go test ./b  # chain-b
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/prices: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
@@ -209,10 +221,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a-render
-    export/prices: converting stopped at import, on parse's path, where testdata/export/prices.txtar, out/import/go/error.txt, records the converter's error.
-    export/prices: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, out/import/go/error.txt, records the converter's error.
-    export/prices/perturbation/louder/go: converting stopped at import, on parse's path, where testdata/export/prices.txtar, perturbation/louder/go/out/import/go/error.txt, records the converter's error.
-    export/prices/perturbation/louder/go: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, perturbation/louder/go/out/import/go/error.txt, records the converter's error.
+    export/prices: converting stopped at import, on parse's path, where testdata/export/prices.txtar, out/import/error.txt, records the converter's error.
+    export/prices: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, out/import/error.txt, records the converter's error.
+    export/prices/perturbation/louder/go: converting stopped at import, on parse's path, where testdata/export/prices.txtar, perturbation/louder/out/import/error.txt, records the converter's error.
+    export/prices/perturbation/louder/go: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, perturbation/louder/out/import/error.txt, records the converter's error.
     what ran, in order:
         import ran
         import ran
@@ -229,10 +241,10 @@ $ go test  # chain-a-render
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b
-    export/prices: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, out/import/go/error.txt, records the converter's error.
-    export/prices: converting stopped at import, on list's path, where testdata/export/prices.txtar, out/import/go/error.txt, records the converter's error.
-    export/prices/perturbation/louder/go: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, perturbation/louder/go/out/import/go/error.txt, records the converter's error.
-    export/prices/perturbation/louder/go: converting stopped at import, on list's path, where testdata/export/prices.txtar, perturbation/louder/go/out/import/go/error.txt, records the converter's error.
+    export/prices: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, out/import/error.txt, records the converter's error.
+    export/prices: converting stopped at import, on list's path, where testdata/export/prices.txtar, out/import/error.txt, records the converter's error.
+    export/prices/perturbation/louder/go: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, perturbation/louder/out/import/error.txt, records the converter's error.
+    export/prices/perturbation/louder/go: converting stopped at import, on list's path, where testdata/export/prices.txtar, perturbation/louder/out/import/error.txt, records the converter's error.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/export
         --- PASS: TestCorpus/export/prices

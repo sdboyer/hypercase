@@ -294,7 +294,7 @@ type inputState struct {
 // A converterRun is what one call of a converter's function left. A file
 // converter's also holds its product's files, and the faults of its Run, if
 // any: files with no call of its pipeline recorded, files jenny refuses, or
-// a product an archive can't hold. Only a product with no fault has a view
+// a product no update can write. Only a product with no fault has a view
 // and a value.
 type converterRun struct {
 	value    any
@@ -565,7 +565,7 @@ func (s *inputState) read(l *converter) *converterRead {
 	rd := &converterRead{}
 	s.reads[l] = rd
 	section := s.c.out(l.name, archive.OutcomeFile)
-	data, ok := s.c.a.Section(section)
+	data, ok := s.c.a.Section(s.c.outName(l.name, archive.OutcomeFile))
 	if !ok {
 		rd.stop = &stoppage{converter: l, failed: l.name, outcome: section, missing: true}
 		return rd
@@ -575,8 +575,8 @@ func (s *inputState) read(l *converter) *converterRead {
 	case err != nil:
 		rd.stop = b
 	case o.State == archive.Passed || o.State == archive.Failed:
-		if e := s.c.out(l.name, errorFile); hasSection(s.c.a, e) {
-			b.erred = e
+		if hasSection(s.c.a, s.c.outName(l.name, errorFile)) {
+			b.erred = s.c.out(l.name, errorFile)
 			rd.stop = b
 			break
 		}
@@ -596,7 +596,7 @@ func (s *inputState) read(l *converter) *converterRead {
 // which is the converter's own failure. A file converter's Run returns its
 // product's files, made by the jenny pipeline it calls with t.Calls, which
 // records each call: one that returns files with no call recorded fails the
-// case, and so do files jenny refuses, and a product an archive can't hold.
+// case, and so do files jenny refuses, and a product no update can write.
 func (s *inputState) runConverter(l *converter, in any) *converterRun {
 	if s.normal != nil {
 		if last, _ := s.plan.fileConvertersOnPath(l.in); last == nil {
@@ -655,11 +655,9 @@ func (s *inputState) newT(tb testing.TB, test string, isConverter bool) *T {
 }
 
 // productOf reads a file converter's product from what its Run made, for
-// the input in, and says why an archive can't
-// hold it, if it can't: a file whose name doesn't read back as written; a
-// file outside any tree, or in the tree params; a file that is also a
-// directory; a file no declaration matches, or two do; and a file an
-// archive would read back differently.
+// the input in, and says why no update writes it, if none does: a file
+// outside any tree, or in the tree params; a file that is also a
+// directory; and a file no declaration matches, or two do.
 func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]byte, notes) {
 	files := map[string][]byte{}
 	var problems notes
@@ -675,20 +673,15 @@ func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]b
 		}
 		files[f.Path()] = data
 	}
-	at := func(p string) string { return in.Via(testID(l.name), p).String() }
-	// A name that doesn't read back is quoted, since it may hold a
-	// newline, and isn't checked further.
-	var paths []string
-	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := archive.HoldsName(at(p)); err != nil {
-			problems.add(aboutFault,
-				fmt.Sprintf("%q can't be held in an archive: %v.", at(p), err),
-				closing{fmt.Sprintf("Fix %s's jenny so the file's name can be held.", l.name), claims{Nothing: true}})
-			continue
-		}
-		paths = append(paths, p)
-	}
+	at := func(p string) string { return in.HarnessPrefix() + archive.Via + "/" + l.name + "/" + p }
+	paths := slices.Sorted(maps.Keys(files))
+	// CheckVia names the product's files by their sections' names, with
+	// the language, which a message leaves out, as the harness directory
+	// does.
+	section := in.ViaDir(testID(l.name))
 	for _, p := range archive.CheckVia(in, testID(l.name), paths) {
+		p.Section = strings.Replace(p.Section, section, at(""), 1)
+		p.Msg = strings.ReplaceAll(p.Msg, section, at(""))
 		problems.add(aboutFault, p.String()+".",
 			closing{fmt.Sprintf("Fix %s's jenny: what it makes is its product's input view, with the trees as its top-level directories.", l.name), claims{Nothing: true}})
 	}
@@ -701,10 +694,6 @@ func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]b
 		default:
 			problems.add(aboutFault, fmt.Sprintf("%s matches two of %s's product declarations, %s and %s.", at(p), l.name, hit[0], hit[1]),
 				closing{"Change the patterns so that one declaration matches each file.", claims{Nothing: true}})
-		}
-		if err := archive.Holds(files[p]); err != nil {
-			problems.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", at(p), err),
-				closing{fmt.Sprintf("Fix %s's jenny so the file can be held.", l.name), claims{Nothing: true}})
 		}
 	}
 	return files, problems

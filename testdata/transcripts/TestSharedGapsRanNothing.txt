@@ -14,14 +14,14 @@ $ go test -run=TestCorpus/script/negative/  # probe
         echo: Does what the input's do/ tree says.
         gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet
         Remove the line, or fix the probe.
-        variant/doubled/out/echo/go/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative
@@ -36,14 +36,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
         echo: Does what the input's do/ tree says.
         gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet
         Remove the line, or fix the probe.
-        variant/doubled/out/echo/go/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative
@@ -52,22 +52,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # doubled's committed outcome says panicked
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # doubled's committed outcome says panicked
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        variant/doubled/out/echo/go/outcome differs (-golden +got):
+        variant/doubled/out/echo/outcome differs (-golden +got):
         - panicked
         + skipped B1 doubles nothing yet
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        variant/doubled/out/echo/go/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/echo/go/failure records a failure, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure records a failure, and echo's probe says the input isn't for it: B1 doubles nothing yet
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-        variant/doubled/out/echo/go/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
-        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/negative: A1 is a negative number, on which echo errs.
         gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
         If no variant shares the base's gap, remove the line.
@@ -85,12 +85,12 @@ $ go test -run=TestCorpus/script/negative/  # probe
         echo: Does what the input's do/ tree says.
         echo's probe panicked: probe boom
         Fix the probe. An update writes nothing for this case.
-        variant/doubled/out/echo/go/error.txt differs (-golden +got):
+        variant/doubled/out/echo/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + probe boom
         Fix the problems above first. An update writes nothing for this case.
-        variant/doubled/out/echo/go/b.txt is an output the run no longer produces.
-        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/b.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     stack of the panic: [stack]
     script/negative: A1 is a negative number, on which echo errs.
         gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
@@ -104,6 +104,7 @@ $ go test -run=TestCorpus/script/negative/  # probe
 FAIL
 [exit 1]
 $ edit testdata/script/negative.txtar  # put it back
+$ edit testdata/hypercase/go/_top/script/negative.hypercase/variant/doubled/out/echo/outcome  # put it back
 $ edit testdata/script/negative.txtar  # doubled's probe now says no with no reason
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
@@ -138,18 +139,18 @@ $ go test -run=TestCorpus/script/negative/  # probe
         echo: Does what the input's do/ tree says.
         gaps, line 2, marks the case: "variant/* echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/go/error.txt differs (-committed +got):
+        variant/doubled/out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"
         + probe boom
-        variant/doubled/out/echo/go/inputs differs (-committed +got):
+        variant/doubled/out/echo/inputs differs (-committed +got):
         - b.txt
         -   variant/doubled/in/do/out/b.txt
           error.txt
-        variant/doubled/out/echo/go/outcome differs (-committed +got):
+        variant/doubled/out/echo/outcome differs (-committed +got):
         - failed
         + panicked
-        variant/doubled/out/echo/go/b.txt is no longer produced
-        variant/doubled/out/echo/go/failure is no longer produced
+        variant/doubled/out/echo/b.txt is no longer produced
+        variant/doubled/out/echo/failure is no longer produced
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -165,18 +166,18 @@ $ go test -run=TestCorpus/script/negative/  # probe
         echo: Does what the input's do/ tree says.
         variant/doubled/gaps, line 1, marks the case: "echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/go/error.txt differs (-committed +got):
+        variant/doubled/out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"
         + probe boom
-        variant/doubled/out/echo/go/inputs differs (-committed +got):
+        variant/doubled/out/echo/inputs differs (-committed +got):
         - b.txt
         -   variant/doubled/in/do/out/b.txt
           error.txt
-        variant/doubled/out/echo/go/outcome differs (-committed +got):
+        variant/doubled/out/echo/outcome differs (-committed +got):
         - failed
         + panicked
-        variant/doubled/out/echo/go/b.txt is no longer produced
-        variant/doubled/out/echo/go/failure is no longer produced
+        variant/doubled/out/echo/b.txt is no longer produced
+        variant/doubled/out/echo/failure is no longer produced
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
     script/negative: A1 is a negative number, on which echo errs.
         gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
@@ -193,11 +194,11 @@ $ edit testdata/script/probed.txtar  # a base whose probe panics, as its variant
 $ go test -run=TestCorpus/script/probed/  # probe
     script/probed: A1 is a negative number, on which echo's probe panics.
         echo: Does what the input's do/ tree says.
-        out/echo/go/error.txt has no golden.
+        out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/probed/variant/doubled: B1 doubles A1, and echo's probe panics as on the base.
         echo: Does what the input's do/ tree says.

@@ -259,10 +259,12 @@ func TestParts(t *testing.T) {
 }
 
 // TestFilePanes: each step's page has a pane for each file git tracks in
-// its package's directory, but for an HTML page, which shows the file as it
-// is on disk, a Go file without its region delimiters, as a source marker
-// shows it, and lines numbered from 1; and a pane of the commands where the
-// step has a code block with no marker, which shows its lines.
+// its package's directory, but for an HTML page, and in its package's
+// harness directories, which shows the file as it is on disk, a Go file
+// without its region delimiters, as a source marker shows it, and lines
+// numbered from 1; and a pane of the commands where the step has a code
+// block with no marker, which shows its lines. A harness directory's file
+// is in the group of their own, and each of its lines is the update's.
 func TestFilePanes(t *testing.T) {
 	_, out := site(t)
 	lines, blocks := tutorial(t)
@@ -293,6 +295,10 @@ func TestFilePanes(t *testing.T) {
 				data = b
 			}
 			want[rel] = string(data)
+		}
+		harness := harnessFiles(t, k)
+		for rel, p := range harness {
+			want[rel] = string(readFile(t, filepath.Join(root, filepath.FromSlash(p))))
 		}
 		var commands []string
 		for _, b := range blocks {
@@ -332,12 +338,98 @@ func TestFilePanes(t *testing.T) {
 					t.Errorf("step %d's pane of %s shows a region delimiter, %q", k+1, rel, strings.TrimSpace(l))
 				}
 			}
+			if _, ok := harness[rel]; !ok {
+				continue
+			}
+			if g := pane.ancestorClass("group"); g == nil || g.attr["data-group"] != "harness" {
+				t.Errorf("step %d's pane of %s, in %s, is not in the harness directory's group", k+1, rel, harness[rel])
+			}
+			for i, tx := range pane.find(func(n *node) bool { return n.hasClass("tx") }) {
+				if spans := tx.elements(); len(spans) != 1 || !spans[0].hasClass("upd") {
+					t.Errorf("step %d's pane of %s shows its line %d as other than the update's text", k+1, rel, i+1)
+				}
+			}
 		}
 		for rel := range panes {
 			if _, ok := want[rel]; !ok {
-				t.Errorf("step %d has a pane of %s, which is no file of %s", k+1, rel, dir)
+				t.Errorf("step %d has a pane of %s, which is no file of %s or of its harness directories", k+1, rel, dir)
 			}
 		}
+	}
+}
+
+// harnessFiles returns the files git tracks in the harness directories of
+// the k'th step's package, counted from 0, one in each language's
+// directory, each by its name in the step's page, the language, a colon and
+// its path from the harness directory, to its slash path from the
+// repository's root.
+func harnessFiles(t *testing.T, k int) map[string]string {
+	t.Helper()
+	pkg, err := introot.ParsePackage(stepDir(k))
+	if err != nil {
+		t.Fatal(err)
+	}
+	langs, err := os.ReadDir(filepath.Join(root, introot.Registries))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, l := range langs {
+		dir := registry.DirOf(l.Name(), pkg)
+		if !l.IsDir() || !exists(t, filepath.Join(root, filepath.FromSlash(dir))) {
+			continue
+		}
+		for _, rel := range gitFiles(t, dir) {
+			files[l.Name()+":"+rel] = dir + "/" + rel
+		}
+	}
+	return files
+}
+
+// TestTrees: a tree block of the doc lists the files under its directory,
+// each a reference to the file's pane, by its path from the directory, as
+// the doc's block lists them, and the doc has a tree.
+func TestTrees(t *testing.T) {
+	_, out := site(t)
+	lines, blocks := tutorial(t)
+	trees := 0
+	for k, s := range tutorialSteps(t) {
+		var want [][]string
+		var dirs []string
+		for _, b := range blocks {
+			if b.Marker != nil && b.Marker.Kind == docmark.Tree && b.Line > s.start && b.Line < s.end {
+				want = append(want, lines[b.Open+1:b.Close])
+				dirs = append(dirs, b.Marker.Path)
+			}
+		}
+		p := parseHTML(t, readFile(t, filepath.Join(out, fmt.Sprintf("step%02d.html", k+1))))
+		got := p.find(func(n *node) bool { return n.name == "pre" && n.hasClass("tree") })
+		if len(got) != len(want) {
+			t.Errorf("step %d's page has %d trees, and its text %d", k+1, len(got), len(want))
+			continue
+		}
+		for j, pre := range got {
+			trees++
+			refs := pre.find(func(n *node) bool { return n.hasClass("ref") })
+			var listed []string
+			for _, r := range refs {
+				listed = append(listed, r.text())
+				pane := p.panel(r.attr["data-file"])
+				if pane == nil {
+					t.Errorf("step %d's tree of %s refers to %s, which has no pane", k+1, dirs[j], r.attr["data-file"])
+					continue
+				}
+				if got, want := pane.first("p").text(), dirs[j]+"/"+r.text(); got != want {
+					t.Errorf("step %d's tree of %s refers to the pane of %s for %s", k+1, dirs[j], got, want)
+				}
+			}
+			if !slices.Equal(listed, want[j]) {
+				t.Errorf("step %d's tree of %s lists:\n%s\nwant:\n%s", k+1, dirs[j], strings.Join(listed, "\n"), strings.Join(want[j], "\n"))
+			}
+		}
+	}
+	if trees == 0 {
+		t.Error("TUTORIAL.md has no tree, so nothing was checked")
 	}
 }
 
@@ -418,6 +510,9 @@ func TestHighlighting(t *testing.T) {
 			default:
 				want[rel] = unlit(len(splitLines(string(data))))
 			}
+		}
+		for rel, p := range harnessFiles(t, k) {
+			want[rel] = unlit(len(splitLines(string(readFile(t, filepath.Join(root, filepath.FromSlash(p)))))))
 		}
 		for _, b := range blocks {
 			if b.Marker == nil && b.Line > s.start && b.Line < s.end {
@@ -522,8 +617,9 @@ func tokens(n *node) []token {
 }
 
 // TestFocus: a reference to the part of a file a marked block shows, a
-// region of a Go file or some of an archive's sections, picks out the
-// lines of the file's pane that show what the block does.
+// region of a Go file or of a packed file, or some of an archive's
+// sections, picks out the lines of the file's pane that show what the
+// block does.
 func TestFocus(t *testing.T) {
 	_, out := site(t)
 	_, blocks := tutorial(t)
@@ -578,6 +674,12 @@ func TestFocus(t *testing.T) {
 				}
 			}
 			rel := strings.TrimPrefix(m.Path, stepDir(k)+"/")
+			if h, ok := strings.CutPrefix(m.Path, "testdata/hypercase/"); ok {
+				// A harness directory's file: its language, a colon, and its
+				// path from the harness directory.
+				parts := strings.SplitN(h, "/", 3)
+				rel = parts[0] + ":" + parts[2]
+			}
 			if !slices.Contains(focused[rel], want) {
 				t.Errorf("TUTORIAL.md:%d: no reference of step %d picks out what the block shows of %s:\n%s\nthe references pick out:\n%s", b.Line+1, k+1, rel, want, strings.Join(focused[rel], "--\n"))
 			}

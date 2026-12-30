@@ -3,23 +3,3 @@ A quoted field that never closes.
 4,"six,=A1+B1
 -- flaws --
 unterminated
--- out/calc/rust/outcome --
-stopped import
--- out/evaluate/rust/outcome --
-stopped import
--- out/format/rust/outcome --
-stopped import
--- out/import/rust/error.txt --
-import: line 1: quote never closes
-  csv/open-quote.csv:1: 4,"six,=A1+B1
--- out/import/rust/inputs --
-error.txt
-  in/csv/open-quote.csv:1-1
--- out/import/rust/outcome --
-passed
-codes C101
-reads unterminated
--- out/parse/rust/outcome --
-stopped import
--- out/resolve/rust/outcome --
-stopped import

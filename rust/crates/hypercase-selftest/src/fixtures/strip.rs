@@ -68,7 +68,7 @@ fn owned_a() -> RegisterOption {
 
 /// Registers ./b of the fixture strip, with the export type `export` and
 /// the tests it owns. Go: stripB.
-fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
+pub(super) fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
     let mut r = Registration::new();
     r.register(
         [

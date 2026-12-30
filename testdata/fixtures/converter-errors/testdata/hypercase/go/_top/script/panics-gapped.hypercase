@@ -1,0 +1,23 @@
+== out/calc/inputs 0 ==
+
+== out/calc/outcome 7 ==
+passed
+
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/format/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 12 ==
+parse: boom
+
+== out/parse/inputs 10 ==
+error.txt
+
+== out/parse/outcome 9 ==
+panicked
+
+== out/resolve/outcome 14 ==
+stopped parse
+

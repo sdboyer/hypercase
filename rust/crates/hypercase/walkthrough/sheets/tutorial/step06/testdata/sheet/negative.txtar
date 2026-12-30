@@ -6,14 +6,3 @@ A1 is a negative number.
 2 |         |         |
 -- gaps --
 parse/rust A negative number is valid, and parses as a number. Waits on sheets#3.
--- out/evaluate/rust/outcome --
-stopped parse
--- out/parse/rust/error.txt --
-parse: A1: unexpected "-"
--- out/parse/rust/failure --
-can't parse the sheet: parse: A1: unexpected "-"
--- out/parse/rust/inputs --
-error.txt
-  all inputs
--- out/parse/rust/outcome --
-failed

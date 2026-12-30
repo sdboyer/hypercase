@@ -1,0 +1,12 @@
+== out/evaluate/error.txt 22 ==
+A1 -> B1 -> A1: cycle
+
+== out/evaluate/inputs 46 ==
+error.txt
+  in/sheet/A1:1-1
+  in/sheet/B1:1-1
+
+== out/evaluate/outcome 22 ==
+passed
+reads circular
+

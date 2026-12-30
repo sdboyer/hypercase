@@ -130,6 +130,102 @@ func TestRef(t *testing.T) {
 	}
 }
 
+// TestHarnessRefs: a marker may name a file of the harness directory of the
+// step's package, or a member of a packed file there, whose lines the
+// reference focuses, and a tree marker a directory of the step's files,
+// whose block lists the step's files under it, in their order, each by its
+// path from the directory. The site shows a tree as its list, each line a
+// reference to the file's pane. A block that lists other files than the
+// step's under its directory, a tree of a directory with none of them, and
+// a marker naming another step's harness directory's file are refused,
+// with the line of the doc.
+func TestHarnessRefs(t *testing.T) {
+	const harness = "testdata/hypercase/go/walkthrough~sheets~tutorial~step01"
+	files := []*file{
+		stepFile("evaluate_test.go"),
+		{rel: "go:registry.json", path: harness + "/registry.json", group: "harness", kind: "text", written: true},
+		{rel: "go:sheet/x.hypercase", path: harness + "/sheet/x.hypercase", group: "harness", kind: "text", written: true,
+			data: []byte("== out/evaluate/inputs 4 ==\nx.a\n\n== out/evaluate/outcome 7 ==\npassed\n\n")},
+	}
+	for _, c := range []struct {
+		name, body string
+		want       string // the error, or "" for none
+		file       string // the file the block shows
+		tree       []string
+		html       string // what the page shows of the block
+	}{
+		{
+			name: "a harness directory's file",
+			body: "The outcome.\n\n<!-- source: " + harness + "/sheet/x.hypercase -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n```\n",
+			file: "go:sheet/x.hypercase",
+			html: `data-file="go:sheet/x.hypercase"`,
+		},
+		{
+			name: "a member of a packed file",
+			body: "The outcome.\n\n<!-- source: " + harness + "/sheet/x.hypercase#out/evaluate/outcome -->\n```\n== out/evaluate/outcome 7 ==\npassed\n\n```\n",
+			file: "go:sheet/x.hypercase",
+			html: `data-file="go:sheet/x.hypercase" data-focus="4-6"`,
+		},
+		{
+			name: "a tree of the harness directory",
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/x.hypercase\n```\n",
+			tree: []string{"go:registry.json", "go:sheet/x.hypercase"},
+			html: `<pre class="tree" aria-label="the files under ` + harness + `"><code>` +
+				`<span class="ref" role="button" tabindex="0" data-file="go:registry.json">registry.json</span>` + "\n" +
+				`<span class="ref" role="button" tabindex="0" data-file="go:sheet/x.hypercase">sheet/x.hypercase</span>` + "\n" +
+				"</code></pre>\n",
+		},
+		{
+			name: "a tree of a directory under the harness directory",
+			body: "The files.\n\n<!-- tree: " + harness + "/sheet -->\n```\nx.hypercase\n```\n",
+			tree: []string{"go:sheet/x.hypercase"},
+			html: `<span class="ref" role="button" tabindex="0" data-file="go:sheet/x.hypercase">x.hypercase</span>`,
+		},
+		{
+			name: "a tree that lists a file the step lacks",
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nregistry.json\nsheet/y.hypercase\n```\n",
+			want: "TUTORIAL.md:11: the block lists:\nregistry.json\nsheet/y.hypercase\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x.hypercase",
+		},
+		{
+			name: "a tree out of order",
+			body: "The files.\n\n<!-- tree: " + harness + " -->\n```\nsheet/x.hypercase\nregistry.json\n```\n",
+			want: "TUTORIAL.md:11: the block lists:\nsheet/x.hypercase\nregistry.json\nand step 1's files under " + harness + " are:\nregistry.json\nsheet/x.hypercase",
+		},
+		{
+			name: "a tree of a directory with none of the step's files",
+			body: "The files.\n\n<!-- tree: " + stepsDir + "/step01/testdata -->\n```\nsheet/x.txtar\n```\n",
+			want: "TUTORIAL.md:11: the block lists " + stepsDir + "/step01/testdata, which has none of step 1's files",
+		},
+		{
+			name: "another step's harness directory's file",
+			body: "The registry.\n\n<!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step02/registry.json -->\n```\n{}\n```\n",
+			want: "TUTORIAL.md:11: the block shows testdata/hypercase/go/walkthrough~sheets~tutorial~step02/registry.json, which is not one of step 1's files",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, s, err := parseDoc(t, tutorialDoc("Text.\n", c.body), files)
+			switch {
+			case c.want != "":
+				if err == nil || err.Error() != c.want {
+					t.Fatalf("got %v, want %q", err, c.want)
+				}
+				return
+			case err != nil:
+				t.Fatalf("got %v, want no error", err)
+			}
+			bl := s.blocks[len(s.blocks)-1]
+			if bl.file != c.file || !slices.Equal(bl.tree, c.tree) {
+				t.Errorf("the block shows %q and lists %q, want %q and %q", bl.file, bl.tree, c.file, c.tree)
+			}
+			var b strings.Builder
+			writeBlocks(&b, s.blocks, files, nil)
+			if !strings.Contains(b.String(), c.html) {
+				t.Errorf("the page shows:\n%s\nwant it to have:\n%s", b.String(), c.html)
+			}
+		})
+	}
+}
+
 // TestIntroFirst: generate reads the intro's blocks before it reads any
 // step, so a block refused in the intro is refused first.
 func TestIntroFirst(t *testing.T) {

@@ -17,7 +17,7 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b.json  # b's registry records another the corpus type script's description, which b's code doesn't
+$ edit testdata/hypercase/go/b/registry.json  # b's registry records another the corpus type script's description, which b's code doesn't
 $ go test  # pkg-a-circular
     the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
           . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
@@ -49,7 +49,7 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b.json  # b's registry records another the flaw circular's description, which b's code doesn't
+$ edit testdata/hypercase/go/b/registry.json  # b's registry records another the flaw circular's description, which b's code doesn't
 $ go test  # pkg-a-circular
     the registries of the module-root corpus disagree: the flaw circular has two different entries:
           . in go: "Some cell's formula refers back to itself, directly or through other cells."
@@ -80,7 +80,7 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b.json  # b's registry records another update, and flaw circular's description, which b's code doesn't
+$ edit testdata/hypercase/go/b/registry.json  # b's registry records another update, and flaw circular's description, which b's code doesn't
 $ go test  # pkg-a-circular
     the registries of the module-root corpus disagree: the flaw circular has two different entries:
           . in go: "Some cell's formula refers back to itself, directly or through other cells."
@@ -111,9 +111,9 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b.json  # b's registry records another update command, run where the root package's is, which b's code doesn't
+$ edit testdata/hypercase/go/b/registry.json  # b's registry records another update command, run where the root package's is, which b's code doesn't
 $ go test  # pkg-a-circular
-    the registries of the module-root corpus disagree: the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/..json.
+    the registries of the module-root corpus disagree: the go registries whose updates run at the repository's top record different commands: B_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/b/registry.json; FIXTURE_UPDATE_GOLDEN=1 go test ./..., in testdata/hypercase/go/_top/registry.json.
         Packages whose updates run in one directory have one update, which rewrites each of their registries: give them one decl.Project, and run its update.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

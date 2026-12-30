@@ -12,14 +12,14 @@ import (
 
 // findingsModule returns a module as module does, with a registry listing
 // the checks given, and the findings files given, by check name, in the
-// module root's testdata/checks/.
+// checks/ of the harness directory of the package at the module root.
 func findingsModule(checks []registry.Check, findings map[string]string) map[string]string {
 	reg := moduleRegistry()
 	reg.Checks = checks
 	files := module(nil)
 	files[regPath(".")] = regIn(".", reg)
 	for name, data := range findings {
-		files["testdata/checks/"+name+".txt"] = data
+		files["testdata/hypercase/go/_top/checks/"+name+".txt"] = data
 	}
 	return files
 }
@@ -103,7 +103,7 @@ func TestFindingsGenerated(t *testing.T) {
 // lists with no findings file, one whose findings file's name names a
 // directory, and a findings file not as an update writes it, out of order,
 // with a line twice or empty, or with no final newline. Each other file in
-// testdata/checks/, the findings of no check the registry lists, is a
+// the package's checks/, the findings of no check the registry lists, is a
 // problem too, left out. A revision's
 // problems are listed by path. Two packages' checks of one name stay
 // apart, and a check that only A's registry lists shows A's description. A
@@ -134,12 +134,12 @@ func TestFindingsProblems(t *testing.T) {
 	b := findingsModule(append([]registry.Check{check("missing"), check("dir"), check("cr"), check("shared")}, badChecks...),
 		map[string]string{"cr": "a\rb\n", "shared": "root\nroot 2\n", "orphan": "o\n"})
 	// A directory where dir's findings file would be.
-	a["testdata/checks/dir.txt/x"], b["testdata/checks/dir.txt/x"] = "x\n", "y\n"
+	a["testdata/hypercase/go/_top/checks/dir.txt/x"], b["testdata/hypercase/go/_top/checks/dir.txt/x"] = "x\n", "y\n"
 	for name, data := range bad {
-		a["testdata/checks/"+name+".txt"] = data
-		b["testdata/checks/"+name+".txt"] = "z\n" // a change the report can't show
+		a["testdata/hypercase/go/_top/checks/"+name+".txt"] = data
+		b["testdata/hypercase/go/_top/checks/"+name+".txt"] = "z\n" // a change the report can't show
 	}
-	b["testdata/checks/README"] = "Not findings.\n"
+	b["testdata/hypercase/go/_top/checks/README"] = "Not findings.\n"
 	// Another package, with a check of one name, and its findings changed.
 	pkg := moduleRegistry()
 	pkg.RootPackage = false
@@ -148,21 +148,21 @@ func TestFindingsProblems(t *testing.T) {
 	for i, files := range []map[string]string{a, b} {
 		files["p/x_test.go"] = "package p\n"
 		files[regPath("p")] = regIn(".", pkg)
-		files["p/testdata/checks/shared.txt"] = []string{"p\n", "p\np 2\n"}[i]
+		files["testdata/hypercase/go/p/checks/shared.txt"] = []string{"p\n", "p\np 2\n"}[i]
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 
-	const missing = "testdata/hypercase/go/..json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
-	const orphan = "the file is the findings of no corpus check testdata/hypercase/go/..json lists, so the report leaves it out."
-	const dir = "testdata/hypercase/go/..json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
+	const missing = "testdata/hypercase/go/_top/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
+	const orphan = "the file is the findings of no corpus check testdata/hypercase/go/_top/registry.json lists, so the report leaves it out."
+	const dir = "testdata/hypercase/go/_top/registry.json lists the corpus check dir, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here."
 	problems := [2][][2]string{
-		{{"testdata/checks/missing.txt", missing}, {"testdata/checks/dir.txt", dir}},
-		{{"testdata/checks/missing.txt", missing}, {"testdata/checks/dir.txt", dir}, {"testdata/checks/orphan.txt", orphan}, {"testdata/checks/README", orphan}},
+		{{"testdata/hypercase/go/_top/checks/missing.txt", missing}, {"testdata/hypercase/go/_top/checks/dir.txt", dir}},
+		{{"testdata/hypercase/go/_top/checks/missing.txt", missing}, {"testdata/hypercase/go/_top/checks/dir.txt", dir}, {"testdata/hypercase/go/_top/checks/orphan.txt", orphan}, {"testdata/hypercase/go/_top/checks/README", orphan}},
 	}
 	for name := range bad {
-		problems[0] = append(problems[0], [2]string{"testdata/checks/" + name + ".txt", "the findings file isn't as an update writes it: " + whys[name] + ". So the report shows no change in the check's findings here."})
+		problems[0] = append(problems[0], [2]string{"testdata/hypercase/go/_top/checks/" + name + ".txt", "the findings file isn't as an update writes it: " + whys[name] + ". So the report shows no change in the check's findings here."})
 	}
 	var want strings.Builder
 	want.WriteString("problems\n")

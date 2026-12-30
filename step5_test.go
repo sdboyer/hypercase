@@ -15,7 +15,7 @@ func TestTwoTests(t *testing.T) {
 	// A change to what one test writes fails only its case.
 	twice := string(s.read("testdata/script/twice.txtar"))
 	s.write("testdata/script/twice.txtar", []byte(strings.Replace(twice, "-- in/shout/out/values.txt --\nA1 SIX\n", "-- in/shout/out/values.txt --\nA1 SEVEN\n", 1)), "shout now prints SEVEN")
-	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/go/values.txt differs")
+	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/values.txt differs")
 	s.done()
 }
 
@@ -28,18 +28,16 @@ func TestGapMarksOneCase(t *testing.T) {
 	s.write("testdata/script/gap.txtar", []byte(marked), "both tests now print something else")
 	want := []string{
 		"--- FAIL: TestCorpus/script/gap/echo",
-		"out/echo/go/values.txt differs (-golden +got):",
+		"out/echo/values.txt differs (-golden +got):",
 		"--- FAIL: TestCorpus/script/gap/shout",
 		`gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
 	// The update writes echo's case, and leaves shout's as committed.
 	s.fails(s.update("echo-shout"), `gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`)
-	s.cat("testdata/script/gap.txtar")
-	got := s.read("testdata/script/gap.txtar")
-	if !bytes.Contains(got, []byte("-- out/echo/go/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/go/values.txt --\nA1 SIX!\n")) {
-		t.Error("the update should write echo's case and leave shout's, a known gap, as committed")
-	}
+	s.catInput("testdata/script/gap.txtar")
+	s.bytesAre(harnessDir(".")+"script/gap.hypercase/out/echo/values.txt", "A1 7\n")
+	s.bytesAre(harnessDir(".")+"script/gap.hypercase/out/shout/values.txt", "A1 SIX!\n")
 	r := s.normal("echo-shout")
 	s.fails(r, "--- PASS: TestCorpus/script/gap/echo", "--- FAIL: TestCorpus/script/gap/shout")
 	s.done()
@@ -68,7 +66,7 @@ func TestProbes(t *testing.T) {
 		"echo's probe says the input isn't for it: already serves 4",
 		"--- FAIL: TestCorpus/script/noreason/echo",
 		"echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
-		"out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
+		"out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
 		"gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
 		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
 	}
@@ -82,10 +80,8 @@ func TestProbes(t *testing.T) {
 	// run, as error.txt.
 	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho/go The probe reads every cell. Waits on sheets#13.\n"...), "mark the case as a known gap")
 	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
-	s.cat("testdata/script/panics.txtar")
-	if !bytes.Contains(s.read("testdata/script/panics.txtar"), []byte("-- out/echo/go/error.txt --\nprobe overflow\n")) {
-		t.Error("the update didn't write the probe's panic as error.txt")
-	}
+	s.catInput("testdata/script/panics.txtar")
+	s.bytesAre(harnessDir(".")+"script/panics.hypercase/out/echo/error.txt", "probe overflow\n")
 	s.contains(s.normal("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.done()
 }
@@ -95,12 +91,12 @@ func TestProbes(t *testing.T) {
 func TestProbeRegistry(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "probes")
-	if !bytes.Contains(s.read("testdata/hypercase/go/..json"), []byte("\n      \"probe\": true,\n")) {
+	if !bytes.Contains(s.read("testdata/hypercase/go/_top/registry.json"), []byte("\n      \"probe\": true,\n")) {
 		t.Error("the registry of a suite with a probe should record probe true")
 	}
-	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `-       "probe": true,`, `+       "probe": false,`)
+	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"), "testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):", `-       "probe": true,`, `+       "probe": false,`)
 	s.passes(s.update("probe-none", "-test.run=TestCorpus/script/yes$/"))
-	if !bytes.Contains(s.read("testdata/hypercase/go/..json"), []byte("\n      \"probe\": false,\n")) {
+	if !bytes.Contains(s.read("testdata/hypercase/go/_top/registry.json"), []byte("\n      \"probe\": false,\n")) {
 		t.Error("the update should record probe false for a suite without a probe")
 	}
 	s.passes(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"))
@@ -142,11 +138,11 @@ func TestDeclaredOutputs(t *testing.T) {
 	}
 	want := []string{
 		"--- PASS: TestCorpus/script/declared/echo",
-		"out/echo/go/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
-		"out/echo/go/stdout.txt, which holds what the run wrote to stdout, is not declared.",
-		"out/echo/go/stderr.txt, which holds what the run wrote to stderr, is not declared.",
-		"out/echo/go/error.txt, which holds the error the test wrote, is not declared.",
-		"out/echo/go/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
+		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
+		"out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
+		"out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
+		"out/echo/error.txt, which holds the error the test wrote, is not declared.",
+		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
 	}
 	r := s.normal("narrow")
 	s.fails(r, want...)
@@ -164,8 +160,8 @@ func TestOutputWithoutDescription(t *testing.T) {
 	s := newSandbox(t, "missing-golden")
 	want := "the suite echo declares the output values.txt with no description.\nAdd one: it says what the files hold, in prose."
 	s.fails(s.update("output-nodesc"), want)
-	s.cat("testdata/script/twice.txtar")
-	if !bytes.Contains(s.read("testdata/script/twice.txtar"), []byte("-- out/echo/go/values.txt --")) {
+	s.catInput("testdata/script/twice.txtar")
+	if !s.exists(harnessDir(".") + "script/twice.hypercase/out/echo/values.txt") {
 		t.Error("the update didn't write outputs")
 	}
 	s.fails(s.normal("output-nodesc"), want)
@@ -197,39 +193,43 @@ func TestRegistry(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.passes(s.normal("echo"))
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	// A new suite changes what the package registers.
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):", `+       "name": "shout",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):", `+       "name": "shout",`, "Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.")
 	s.passes(s.update("echo-shout"))
 	s.passes(s.normal("echo-shout"))
-	full := s.read("testdata/hypercase/go/..json")
+	full := s.read("testdata/hypercase/go/_top/registry.json")
 
-	s.remove("testdata/hypercase/go/..json", "the registry is lost")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/..json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	s.remove("testdata/hypercase/go/_top/registry.json", "the registry is lost")
+	lost := s.normal("echo-shout")
+	s.fails(lost, "testdata/hypercase/go/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	s.lacks(lost, "testdata/hypercase/go/_top can't be read")
 	// The registry holds what was registered, whichever cases -run selects.
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
-	s.same("testdata/hypercase/go/..json", full)
+	s.same("testdata/hypercase/go/_top/registry.json", full)
 
-	// A temp file beside the registry, of a harness that is gone, fails a
-	// normal run, where no write runs. An update passes over it, since it
-	// may be another harness's write still running.
-	s.write("testdata/hypercase/go/.hypercase-tmp-b.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
-	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.\nDelete it.")
+	// A harness directory with no registry, such as one whose first
+	// registry write was cut short, fails a normal run, where no write
+	// runs. An update passes over it, since it may be another package's
+	// write still running.
+	s.write("testdata/hypercase/go/b/.hypercase-tmp-registry.json-99", []byte("{\n"), "a write of b's registry, killed after b was removed")
+	s.fails(s.normal("echo-shout"), "testdata/hypercase/go/b can't be read: it has no registry.json, the package's registry, only a temp file a write of it left, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json.")
 	s.passes(s.update("echo-shout"))
-	s.write("testdata/hypercase/go/.hypercase-tmp-..json-99", []byte("{\n"), "a write of the registry was killed")
-	want := "testdata/hypercase/go/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.\nDelete it."
+	s.removeAll("testdata/hypercase/go/b", "b's directory is deleted")
+	// A temp file beside the package's own registry fails every run.
+	s.write("testdata/hypercase/go/_top/.hypercase-tmp-registry.json-99", []byte("{\n"), "a write of the registry was killed")
+	want := "testdata/hypercase/go/_top/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.\nDelete it."
 	s.fails(s.normal("echo-shout"), want)
 	s.fails(s.update("echo-shout"), want)
-	s.remove("testdata/hypercase/go/.hypercase-tmp-..json-99", "the temp file is deleted")
-	s.remove("testdata/hypercase/go/.hypercase-tmp-b.json-99", "and b's")
+	s.remove("testdata/hypercase/go/_top/.hypercase-tmp-registry.json-99", "the temp file is deleted")
 
 	// A corpus check changes what the package registers too: the registry
 	// lists each by name, with its description, sorted by name.
-	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase/go/..json differs from what the package registers (-committed +registered):",
+	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):",
 		"+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
 	s.passes(s.update("echo-shout-checks"))
 	s.passes(s.normal("echo-shout-checks"))
-	s.cat("testdata/hypercase/go/..json")
+	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.done()
 }
 

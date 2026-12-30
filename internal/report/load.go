@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -74,9 +77,10 @@ type snapshot struct {
 	// out, each with a problem that says why, by name.
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
-	// leftOut holds the cases whose product the report leaves out: those
-	// with a via/<converter>/<lang>/ section whose converter no registry
-	// declares as a file converter over the corpus.
+	// leftOut records the cases whose product the report leaves out: those
+	// with a member under via/<converter>/ in a packed file that no
+	// update writes, as a revision whose registries declare no file
+	// converter of that name over the corpus has.
 	leftOut map[caseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
@@ -116,14 +120,6 @@ func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
 		return nil, false
 	}
 	return c, true
-}
-
-// listed reports whether the registries list, over the corpus, the
-// perturbation that makes the variant in. A package of the variant's
-// language owns each they list.
-func (s *snapshot) listed(corpus string, in archive.InputID) bool {
-	_, ok := s.perturbations[corpus][in]
-	return ok
 }
 
 // An inputKey names an input: its corpus, its archive, and the input
@@ -324,6 +320,16 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 	return &f
 }
 
+// writtenOf returns the reverse map of the case's file as mapOf does, but
+// as the inputs file writes it, with no language in its names.
+func (c *caseAt) writtenOf(path string) *revmap.File {
+	if c.mapOf(path) == nil {
+		return nil
+	}
+	f := c.inputs.written[path]
+	return &f
+}
+
 // readRegistries reads the corpus root's registries at a revision, merged
 // as a registry.Declared, which a snapshot is loaded from. Registries the
 // set refuses, or that disagree, or of a language none of whose registries
@@ -487,7 +493,6 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		perturbations:  map[string]map[archive.InputID]registry.Perturbation{},
 		fileConverters: map[string]map[archive.TestID]bool{},
 		usedConverters: map[archive.TestID]bool{},
-		leftOut:        map[caseKey]bool{},
 		inputs:         map[inputKey]*inputAt{},
 		cases:          map[caseKey]*caseAt{},
 		gaps:           map[caseKey]string{},
@@ -496,6 +501,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		sections:       map[archiveKey]map[string][]byte{},
 		archives:       map[archiveKey]*archive.Archive{},
 		dropped:        map[archiveKey]map[string]bool{},
+		leftOut:        map[caseKey]bool{},
 		checks:         map[checkKey]string{},
 		findings:       map[checkKey][]string{},
 		unread:         map[checkKey]bool{},
@@ -543,16 +549,17 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 			c.noProbe = su.Probe != nil && !*su.Probe
 		} else {
 			// A file converter's product declarations are described with
-			// its outputs, each named via/<converter>/<lang>/<pattern>, as
-			// its product's files are shown, and its map names them.
+			// its outputs, each named via/<converter>/<pattern>, as its
+			// product's files are shown, and its map names them.
 			l := t.Converter
 			c.description, c.outputs = l.Description, slices.Clone(l.Outputs)
 			for _, o := range l.ProductFiles {
-				c.outputs = append(c.outputs, registry.Output{Pattern: archive.InputID{}.Via(t.ID, o.Pattern).String(), Description: o.Description, Inputs: o.Inputs})
+				c.outputs = append(c.outputs, registry.Output{Pattern: revmap.Product(archive.InputID{}, t.ID.Name(), o.Pattern), Description: o.Description, Inputs: o.Inputs})
 			}
 		}
 		s.tests[t.ID] = c
 	}
+	read := map[string]map[string]bool{} // by corpus: the archives read
 	for _, c := range d.Corpora {
 		corpus := c.Dir
 		dir := loc.at(introot.Corpus(corpus))
@@ -564,44 +571,183 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		case err != nil:
 			return nil, fmt.Errorf("reading %s at %s: %w", dir, rev.Name, err)
 		}
+		read[corpus] = map[string]bool{}
 		for _, in := range inputs {
+			read[corpus][in.Name] = true
 			data, err := fs.ReadFile(tree, in.Path)
 			if err != nil {
 				return nil, fmt.Errorf("reading %s at %s: %w", in.Path, rev.Name, err)
 			}
-			if err := s.addArchive(corpus, in.Name, in.Path, data); err != nil {
+			if err := s.addArchive(tree, corpus, in.Name, in.Path, data); err != nil {
 				return nil, fmt.Errorf("%s at %s: %w", in.Path, rev.Name, err)
 			}
 		}
 	}
-	s.unclaimedTests()
+	if err := s.readHarnessDirs(tree, d, read); err != nil {
+		return nil, err
+	}
 	if err := s.readFindings(tree, d); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// addArchive reads the inputs and cases of the archive at p. It places each
+// readHarnessDirs lists as a problem each file and directory of the
+// harness directory of each registry d has that belongs to no archive read,
+// whose members no reader reads, by its path from the top of the
+// repository: a corpus's directory no registry declares, a packed file
+// whose archive isn't among those read, and anything the layout has no
+// place for. A harness directory's registry.json is its registry, and its
+// checks/ readFindings reads.
+func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[string]map[string]bool) error {
+	for _, g := range d.Regs {
+		hd := registry.DirOf(g.Lang, g.Dir)
+		entries, err := fs.ReadDir(tree, hd)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("reading %s at %s: %w", hd, s.rev.Name, err)
+		}
+		for _, e := range entries {
+			name, p := e.Name(), hd+"/"+e.Name()
+			switch {
+			case name == introot.RegistryFile || name == subtree.ChecksDir && e.IsDir():
+			case !e.IsDir() || !archive.ValidCorpusDir(name):
+				s.problem(p, "a harness directory has no place for it, so the "+s.cmd+" leaves it out. "+harnessFix)
+			case read[name] == nil:
+				s.problem(p+"/", fmt.Sprintf("no registry declares a corpus of testdata/%s/, so the "+s.cmd+" reads no archive's files here. %s", name, harnessFix))
+			default:
+				archives, err := fs.ReadDir(tree, p)
+				if err != nil {
+					return fmt.Errorf("reading %s at %s: %w", p, s.rev.Name, err)
+				}
+				for _, a := range archives {
+					switch an, ok := subtree.ArchiveOf(a.Name()); {
+					case !ok || !a.Type().IsRegular():
+						s.problem(p+"/"+a.Name(), "a harness directory has no place for it, so the "+s.cmd+" leaves it out. "+harnessFix)
+					case !read[name][an]:
+						s.problem(p+"/"+a.Name(), fmt.Sprintf("testdata/%s/%s is no archive the %s reads, so it reads no member here. %s", name, introot.ArchiveFile(an), s.cmd, harnessFix))
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// harnessFix ends a problem with a file, a directory or a member of a
+// harness directory that no reader reads.
+const harnessFix = "Delete it, or run hypercase strip, which removes it."
+
+// productOf returns the case whose product the member f of a harness
+// directory, by its packed file's path from the top of the repository, a
+// slash and its name, would be a file of, if it is one: a member under
+// via/<converter>/ of the given archive's packed file.
+func (s *snapshot) productOf(corpus, name, f string) (caseKey, bool) {
+	for _, g := range s.declared.Regs {
+		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.PackedFile(corpus, name))+"/")
+		if !ok {
+			continue
+		}
+		if m, err := archive.ParseHarnessPath(g.Lang, rel); err == nil && m.Top() == archive.Via {
+			return caseKey{c: inputKey{corpus: corpus, archive: name, in: m.Input()}, test: m.Test()}, true
+		}
+	}
+	return caseKey{}, false
+}
+
+// also returns what, where the command compares the revision with
+// another, or "".
+func (s *snapshot) also(what string) string {
+	if !s.compares {
+		return ""
+	}
+	return what
+}
+
+// addArchive reads the inputs and cases of the archive at p, whose bytes
+// are data, merged with the members of its packed files in harness
+// directories in tree, as subtree.ReadDeclared reads them: those the
+// registries say each package's update writes. A section of the archive an
+// update writes is a problem, since an archive has only what people write,
+// and so is each member of a packed file it leaves out. It places each
 // section by its name: an input's in/ sections and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the input, its
 // out/<test>/<lang>/ sections to its cases, and its via/<converter>/<lang>/
-// sections, a file converter's product, to the converter's case. A perturbation's
-// declined section says why the perturbation declines the base, and it
-// places it in no input: the report doesn't show it, and the section is a
-// problem only where no corpus type lists the perturbation and the archive
-// holds no other section of its variant. A section it can't place is a
-// problem, and so is a case with no outcome file, which doesn't exist. It
-// reads what an input states and what a case's outcome is with the archive
-// package's parsers, and fails on a section of those it can't read.
-func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
-	a := archive.Parse(data)
+// sections, a file converter's product, to the converter's case. A
+// perturbation's declined section says why the perturbation declines the
+// base, and it places it in no input: the report doesn't show it. A
+// section it can't place is a problem, and so is a case with no outcome
+// file, which doesn't exist. It reads what an input states and what a
+// case's outcome is with the archive package's parsers, and fails on a
+// section of those it can't read. A problem names a case's file by its
+// member's name in the archive's packed file in a harness directory.
+func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) error {
+	parsed := archive.Parse(data)
+	hand := &archive.Archive{Comment: parsed.Comment}
+	var written []string // the archive's sections an update writes
+	for _, sec := range parsed.Sections {
+		if m, err := archive.ParseMember(sec.Name); err == nil && !m.HandWritten() {
+			written = append(written, sec.Name)
+			continue
+		}
+		hand.Sections = append(hand.Sections, sec)
+	}
+	// An update writes an archive's packed file in a harness directory
+	// under the corpus root's lock, so a read of the working tree takes it
+	// shared, as rootlock says.
+	release := func() {}
+	if s.loc.lock != "" {
+		r, err := rootlock.Shared(s.loc.lock)
+		if err != nil {
+			return fmt.Errorf("taking the lock %s to read the files of %s: %w", s.loc.lock, p, err)
+		}
+		release = r
+	}
+	// A file that isn't a directory where a corpus's directory would be,
+	// in a harness directory, has no members of the archive, and
+	// readHarnessDirs lists it as a file the layout has no place for. Of
+	// the members Read has no place for, a perturbation's declined member
+	// is one whose bytes aren't UTF-8.
+	notText := map[string]bool{}
+	a, unread, err := subtree.ReadDeclaredWith(func(dir, lng string) (*subtree.Files, error) {
+		f, err := subtree.Read(tree, dir, lng, corpus, name)
+		if ne := (*subtree.NotDirError)(nil); errors.As(err, &ne) && ne.Corpus {
+			return &subtree.Files{}, nil
+		}
+		if err == nil {
+			for _, u := range f.Unknown {
+				if m, err := archive.ParseHarnessPath(lng, u); err == nil && m.Top() == archive.Declined {
+					notText[path.Join(dir, subtree.PackedFile(corpus, name))+"/"+u] = true
+				}
+			}
+		}
+		return f, err
+	}, s.declared, corpus, name, hand)
+	release()
+	if err != nil {
+		return err
+	}
+	for _, f := range unread {
+		also := ""
+		// A file converter's product, where a registry declares one of the
+		// name over the corpus, is the members of the packed file in the
+		// harness directory of the package that owns it, which ReadDeclared
+		// read: a member it leaves out, in another, takes nothing from the
+		// case.
+		if k, ok := s.productOf(corpus, name, f); ok && !s.fileConverters[corpus][k.test] {
+			s.leftOut[k] = true
+			also = s.also(", and doesn't compare its case's product")
+		}
+		why := "no update writes the member, by what the registries say"
+		if notText[f] {
+			why = "its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base"
+		}
+		s.problem(f, why+", so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
+	}
 	baseKey := inputKey{corpus: corpus, archive: name}
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}
-	var perturbations []inputKey        // the archive's perturbations' variants
-	var declined []inputKey             // the variants whose declined section the archive holds
-	withSections := map[inputKey]bool{} // the inputs a section is placed in
-	var inArchive []caseKey             // the archive's cases, in the order found
-	var marking []inputKey              // the variants a gap marks
+	var perturbations []inputKey // the archive's perturbations' variants
+	var inArchive []caseKey      // the archive's cases, in the order found
+	var marking []inputKey       // the variants a gap marks
 	inputOf := func(k inputKey) *inputAt {
 		if s.inputs[k] == nil {
 			s.inputs[k] = &inputAt{path: p}
@@ -611,18 +757,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		}
 		return s.inputs[k]
 	}
-	place := func(k inputKey) *inputAt {
-		withSections[k] = true
-		return inputOf(k)
-	}
 	dropped := map[string]bool{}
 	s.dropped[archiveKey{corpus: corpus, archive: name}] = dropped
-	drop := func(section, msg string) {
-		dropped[section] = true
-		s.problem(p+", "+section, msg)
+	for _, sec := range written {
+		s.problem(p+", "+sec, "an update writes this file, in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write, so the "+s.cmd+" leaves it out.")
 	}
 	cantPlace := func(section string) {
-		drop(section, "the "+s.cmd+" can't place the section in an input or a case, and leaves it out.")
+		dropped[section] = true
+		s.problem(p+", "+section, "the "+s.cmd+" can't place the section in an input or a case, and leaves it out.")
 	}
 	caseOf := func(ck caseKey) *caseAt {
 		c := s.cases[ck]
@@ -649,14 +791,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		k := inputKey{corpus: corpus, archive: name, in: m.Input()}
 		switch m.Top() {
 		case archive.Out:
-			place(k)
+			inputOf(k)
 			c := caseOf(caseKey{c: k, test: m.Test()})
 			switch file := m.Path(); file {
 			case revmap.Name:
 				c.inputs = &inputsFile{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
-					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the case's files.", err))
+					s.problem(p+", "+m.HarnessPath(), fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the case's files.", err))
 					continue
 				}
 				c.inputs.maps, c.inputs.written = map[string]revmap.File{}, map[string]revmap.File{}
@@ -678,29 +820,21 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case archive.Via:
 			// A file of a file converter's product, which belongs to the
-			// converter's case. A via/ of a test the registries don't
-			// name over the corpus may be one, as cases.Part has it.
-			converter := m.Test()
-			if !cases.Part(m, s.fileConverters[corpus]) {
-				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no %s registry declares a file converter named %s over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", converter, converter.Lang(), converter.Name(), corpus))
-				s.leftOut[caseKey{c: k, test: converter}] = true
-				continue
-			}
-			place(k)
-			caseOf(caseKey{c: k, test: converter}).product[m.Path()] = sec.Data
+			// converter's case.
+			inputOf(k)
+			caseOf(caseKey{c: k, test: m.Test()}).product[m.Path()] = sec.Data
 		case archive.In, archive.Delete:
 			// An input, or a variant's deleted inputs.
-			place(k)
+			inputOf(k)
 		case archive.Declined:
-			declined = append(declined, k)
 		case archive.About:
-			place(k).description = strings.TrimSpace(string(sec.Data))
+			inputOf(k).description = strings.TrimSpace(string(sec.Data))
 		case archive.Flaws:
 			names, ps := archive.ParseFlawsIn(sec.Name, sec.Data)
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
-			c := place(k)
+			c := inputOf(k)
 			for i, n := range names {
 				if _, ok := s.flaws[n]; !ok {
 					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a flaw of that name.", n))
@@ -712,7 +846,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
-			place(k)
+			inputOf(k)
 			for i, st := range stmts {
 				if !s.properties[st.Property] {
 					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a property of that name.", st))
@@ -723,7 +857,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
-			place(k)
+			inputOf(k)
 			for _, g := range gaps {
 				if g.Variants {
 					// The line marks hand-written variants' cases by their
@@ -773,10 +907,10 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		var dirs []string
 		has := "files"
 		if len(c.files) > 0 || c.inputs != nil {
-			dirs = append(dirs, ck.c.in.OutDir(ck.test))
+			dirs = append(dirs, outDir(ck))
 		}
 		if len(c.product) > 0 {
-			dirs = append(dirs, ck.c.in.ViaDir(ck.test))
+			dirs = append(dirs, viaDir(ck))
 			has = "files and its product,"
 			if len(c.files) == 0 && c.inputs == nil {
 				has = "its product"
@@ -804,17 +938,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	for _, st := range s.inputs[baseKey].flaws {
 		baseStates = append(baseStates, st.name)
 	}
-	for _, k := range declined {
-		if _, listed := s.perturbations[corpus][k.in]; !listed && !withSections[k] {
-			s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ in a %s registry lists the perturbation %s, and the archive records that it declines the base.", corpus, k.in.Lang(), k.in.Name()))
-		}
-	}
 	for _, k := range perturbations {
 		tr, ok := s.perturbations[corpus][k.in]
 		if !ok {
-			if withSections[k] {
-				s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ in a %s registry lists the perturbation %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.in.Lang(), k.in.Name()))
-			}
 			continue
 		}
 		names, _ := registry.VariantFlaws(tr.Gives, tr.Keeps, baseStates)
@@ -900,15 +1026,15 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 // each of the case's files it doesn't map but its failure file, which no
 // inputs file maps, and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
-// revmap.Product names them, except where the report leaves the product
-// out, whose files it doesn't compare. Each problem names a file and a
-// section as the archive does, as each resolves in the case's language,
-// but one an inputs file names as it did before registry format 22, with
-// a language in the name, which resolves to no file or section: its
-// problem says how to name it, as a case a gap marks keeps such a file,
-// which no update rewrites. p is the archive's path.
+// revmap.Product names them. Each problem names a file and a section as
+// the inputs file names them, with no language in the name, and a file of
+// the case it doesn't map as revmap.Product names a product's; one an
+// inputs file names as it did before registry format 22, with a language
+// in the name, which resolves to no file or section, has a problem that
+// says how to name it, as a case a gap marks keeps such a file, which no
+// update rewrites. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
-	dir := p + ", " + ck.c.in.OutDir(ck.test)
+	dir := p + ", " + outDir(ck)
 	switch {
 	case c.inputs == nil && s.runs(ck, c):
 		if !c.ran() {
@@ -928,17 +1054,17 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 		return // it doesn't parse, which is a problem already
 	}
 	// An inputs file maps a product's files by the base's via/ names,
-	// which resolve to the base's sections. A product the report leaves
-	// out is no file converter's, so its names stay as written.
+	// which resolve to the base's sections. files names each file of the
+	// case by the section it resolves to, as the inputs file names it.
 	via := archive.InputID{}.ViaDir(ck.test)
-	files := map[string]bool{}
+	files := map[string]string{}
 	for f := range c.files {
 		if f != archive.FailureFile {
-			files[f] = true
+			files[f] = f
 		}
 	}
 	for f := range c.product {
-		files[archive.InputID{}.Via(ck.test, f).String()] = true
+		files[archive.InputID{}.Via(ck.test, f).String()] = revmap.Product(archive.InputID{}, ck.test.Name(), f)
 	}
 	sections := s.sections[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}]
 	// old holds the files the inputs file maps by their names before
@@ -947,15 +1073,16 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	for _, f := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 		w := c.inputs.written[f]
 		switch p, ok := strings.CutPrefix(w.Path, via); {
-		case files[f], s.leftOut[ck] && strings.HasPrefix(f, revmap.Product(archive.InputID{}, ck.test.Name(), "")):
-		case ok && w.Path != f && files[w.Path]:
+		case files[f] != "":
+		case ok && w.Path != f && files[w.Path] != "":
 			old[w.Path] = true
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the case's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
+		case s.leftOut[ck] && strings.HasPrefix(w.Path, productPrefix(ck.test)):
 		default:
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", f))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", w.Path))
 		}
 		for i, r := range c.inputs.maps[f].Ranges {
-			why := badRange(r, sections)
+			why := badRange(r, w.Ranges[i].Section, sections)
 			if why == "" {
 				continue
 			}
@@ -968,12 +1095,12 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 					}
 				}
 			}
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", w.Path, w.Ranges[i], why))
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := c.inputs.maps[f]; !ok && !old[f] {
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the case, so the "+s.cmd+" shows no ranges for it.", f))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the case, so the "+s.cmd+" shows no ranges for it.", files[f]))
 		}
 	}
 }
@@ -982,38 +1109,15 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 // as it did before registry format 22.
 const keptInputs = "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file"
 
-// unclaimedTests records a problem for each test that has committed
-// cases over a corpus, and that no registry claims over it.
-func (s *snapshot) unclaimedTests() {
-	type key struct {
-		corpus string
-		test   archive.TestID
-	}
-	count := map[key]int{} // → cases
-	for k := range s.cases {
-		if _, ok := s.test(k.c.corpus, k.test); !ok {
-			count[key{k.c.corpus, k.test}]++
-		}
-	}
-	keys := slices.SortedFunc(maps.Keys(count), func(a, b key) int {
-		return cmp.Or(cmp.Compare(a.corpus, b.corpus), a.test.Compare(b.test))
-	})
-	for _, k := range keys {
-		cases := "1 case"
-		if n := count[k]; n > 1 {
-			cases = fmt.Sprintf("%d cases", n)
-		}
-		s.problem(s.loc.at(introot.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
-	}
+// outDir and viaDir are the directories of a case's files and of its
+// product, in its archive's packed file in a harness directory, as a
+// problem names them: <prefix>out/<test>/ and <prefix>via/<test>/.
+func outDir(ck caseKey) string {
+	return ck.c.in.HarnessPrefix() + archive.Out + "/" + ck.test.Name() + "/"
 }
 
-// also returns what follows, for a command that compares two revisions,
-// and "" for one that compares none.
-func (s *snapshot) also(what string) string {
-	if !s.compares {
-		return ""
-	}
-	return what
+func viaDir(ck caseKey) string {
+	return ck.c.in.HarnessPrefix() + archive.Via + "/" + ck.test.Name() + "/"
 }
 
 func (s *snapshot) problem(where, msg string) {

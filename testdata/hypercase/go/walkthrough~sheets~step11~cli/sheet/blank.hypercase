@@ -1,0 +1,13 @@
+== out/calc/error.txt 45 ==
+A1: not a number or a formula: ""
+  sheet/A1
+
+== out/calc/inputs 24 ==
+error.txt
+  in/sheet/A1
+
+== out/calc/outcome 34 ==
+passed
+codes S101
+reads malformed
+
