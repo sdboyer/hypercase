@@ -1,10 +1,3 @@
 A sheet with no problem of form.
 -- in/do/out/values.txt --
 A1 6
--- out/echo/go/inputs --
-values.txt
-  in/do/out/values.txt
--- out/echo/go/outcome --
-passed
--- out/echo/go/values.txt --
-A1 6

@@ -453,6 +453,34 @@ pub fn create_temp(dir: &str, pattern: &str) -> Result<(std::fs::File, String), 
     Err(PathError::new("createtemp", &format!("{prefix}*{suffix}"), err).into())
 }
 
+/// Creates a new directory in the directory dir, of mode 0700 before the
+/// umask, and returns its name. The name is pattern with a random number
+/// in place of its last `*`, or after it where it has none. A pattern with
+/// a slash in it is an error. Go: `os.MkdirTemp`, with a dir that is not
+/// empty.
+pub fn mkdir_temp(dir: &str, pattern: &str) -> Result<String, Error> {
+    if pattern.contains('/') {
+        let err = Error::new("pattern contains path separator");
+        return Err(PathError::new("mkdirtemp", pattern, err).into());
+    }
+    let (prefix, suffix) = pattern.rsplit_once('*').unwrap_or((pattern, ""));
+    let prefix = if dir.ends_with('/') {
+        format!("{dir}{prefix}")
+    } else {
+        format!("{dir}/{prefix}")
+    };
+    for _ in 0..10000 {
+        let name = format!("{prefix}{}{suffix}", random_name());
+        match std::fs::DirBuilder::new().mode(0o700).create(&name) {
+            Ok(()) => return Ok(name),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(path_error("mkdir", &name, e)),
+        }
+    }
+    let err = jenny::fs::Exist;
+    Err(PathError::new("mkdirtemp", &format!("{prefix}*{suffix}"), err).into())
+}
+
 /// An absolute path for path: path itself where it is absolute, and
 /// otherwise path joined to the current directory, cleaned. Go:
 /// `filepath.Abs`.

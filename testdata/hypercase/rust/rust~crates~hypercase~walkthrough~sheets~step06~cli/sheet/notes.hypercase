@@ -1,0 +1,12 @@
+== out/calc/error.txt 37 ==
+notes: not a cell name
+  sheet/notes
+
+== out/calc/inputs 27 ==
+error.txt
+  in/sheet/notes
+
+== out/calc/outcome 23 ==
+passed
+reads malformed
+

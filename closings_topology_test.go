@@ -1257,8 +1257,8 @@ func TestTopologyPaths(t *testing.T) {
 // testdata/top0/ through l1, where . doesn't run l2. The root-package
 // check fails once, and applying the second way the failure states ends
 // it: ./c no longer reaches l2 from testdata/top0/, starting from Top1B,
-// and its cases of top0's base, which no package writes then, are
-// deleted. Every run passes then. TestChainRootCheckUsedPath applies the
+// and its update deletes its cases of top0's base, which it writes no
+// longer. Every run passes then. TestChainRootCheckUsedPath applies the
 // first way, and TestRootCheckUsedPath both ways a failure over a path
 // other than the owner's states.
 func TestTopologyUsedPathLeft(t *testing.T) {
@@ -1277,8 +1277,8 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 
 	left := tp
 	left.third = 2
-	s.edit("testdata/top0/base.txtar", "delete ./c's cases of top0's base, which no package writes now", drop("out/listc/go/"))
 	s.passes(s.run("c", left.registration('c'), true))
+	s.noneMatch("/top0/base.hypercase/out/listc/", "./c writes no case of top0's base now")
 	s.passes(s.normal(left.registration('a')))
 	s.passes(s.run("b", left.registration('b'), false))
 	s.passes(s.run("c", left.registration('c'), false))
@@ -1317,8 +1317,8 @@ var cycleRegistrations = func() map[string]func() {
 // root-package check fails once, saying so, and that making a way true
 // may need other registrations to change. Taking the first way alone, .
 // using l2b to run l3 over testdata/top1/ as ./b does, closes the cycle
-// l3, l1, l2b, which the update refuses. Giving up l1 too, and deleting
-// its cases, which no package writes then, makes every run pass.
+// l3, l1, l2b, which the update refuses. Giving up l1 too makes every run
+// pass, and the update deletes l1's cases.
 func TestUsedPathWayClosesCycle(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "empty")
@@ -1333,8 +1333,9 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 		t.Errorf("the root-package check fails %d times on used converters, and should fail once", n)
 	}
 	s.fails(s.update("cycle-a-l2b"), "which the converter l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path")
-	s.edit("testdata/top0/base.txtar", "delete l1's cases, which no package writes now", seq(drop("out/l1/go/"), drop("via/l1/go/")))
 	s.passes(s.update("cycle-a-l2b-no-l1"))
+	s.noneMatch("/top0/base.hypercase/out/l1/", "no package registers l1 now")
+	s.noneMatch("/top0/base.hypercase/via/l1/", "no package registers l1 now")
 	s.passes(s.normal("cycle-a-l2b-no-l1"))
 	s.passes(s.run("b", "cycle-b", false))
 	s.done()

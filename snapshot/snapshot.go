@@ -154,7 +154,7 @@ func noCorpus(fn string) error {
 //
 // The archive is written with [archive.CreateFile], under the corpus root's
 // lock, testdata/.hypercase.lock under the corpus root, which RewriteInputs
-// and every update take too. Under the lock, an archive that exists is
+// takes too. Under the lock, an archive that exists is
 // refused, and otherwise the archive is written to a temp file beside it and
 // renamed to its name. So Create never replaces an archive that is there
 // when it takes the lock, one another Create made while it waited included,
@@ -229,8 +229,8 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	return file, nil
 }
 
-// lockPath is the path of the lock of the corpus root c, which Create,
-// RewriteInputs and every update take.
+// lockPath is the path of the lock of the corpus root c, which Create and
+// RewriteInputs take.
 func lockPath(c root.Corpus) string { return under(c, corpusRoot(c).Lock()) }
 
 // corpusRoot is c's corpus root, relative to its module root. root.Find
@@ -435,7 +435,7 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 // checkPath refuses a path the runner reads no input from, by the rule of
 // an archive of a corpus root, [walk.ArchivePath]: a file
 // testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
-// testdata/checks/ and each name follows the naming rule. It isn't given
+// checks and each name follows the naming rule. It isn't given
 // the corpus root, so it judges the path's last three elements when the
 // first of them is testdata, as an input's are, corpus testdata/'s among
 // them, and otherwise the path from its nearest directory named testdata,
@@ -486,7 +486,7 @@ func problemList(ps []archive.Problem) string {
 // names the hand-written variant variant/<variant>/, whose overlay and
 // deletions Extract lays over the base, as the runner does. A perturbation's
 // variant isn't extracted: its inputs are what the perturbation makes, which
-// an update writes.
+// an update writes in a harness directory, and the archive hasn't.
 //
 // dir must not exist, and its parent must. Each of these fails before dir
 // is created, naming the path or the variant: what Load refuses, a variant
@@ -544,40 +544,17 @@ func inVariant(section, variant string) bool {
 }
 
 // handWritten returns the archive's hand-written variant of the given
-// name, or why it has none.
+// name, or why it has none. An archive has no perturbation's variant,
+// whose inputs are what the perturbation makes, in a harness directory.
 func handWritten(path string, a *archive.Archive, variant string) (archive.VariantInput, error) {
 	var names []string
-	// The variants of a perturbation of that name, one a language, in the
-	// order of their languages: those made, and those whose declined
-	// section, beside no inputs, records that the perturbation declines
-	// the base.
-	var made, declined []string
 	for _, v := range a.Variants() {
-		switch {
-		case v.ID == archive.VariantID(variant):
+		if v.ID == archive.VariantID(variant) {
 			return v, nil
-		case v.ID.Kind() == archive.Variant:
-			names = append(names, v.ID.Name())
-		case v.ID.Name() == variant:
-			at := v.ID.Section(archive.Declined).String()
-			if _, ok := a.Section(at); ok && !v.Inputs {
-				declined = append(declined, at)
-			} else {
-				made = append(made, v.ID.Prefix())
-			}
 		}
+		names = append(names, v.ID.Name())
 	}
 	hand := archive.VariantID(variant)
-	if len(made) > 0 {
-		return archive.VariantInput{}, fmt.Errorf("%s has no %s, only %s, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, hand.Prefix(), andList(made))
-	}
-	if len(declined) > 0 {
-		records := "records"
-		if len(declined) > 1 {
-			records = "record"
-		}
-		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and %s %s that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, hand.Prefix(), andList(declined), records)
-	}
 	if len(names) == 0 {
 		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and no hand-written variant at all.\nExtract the base, with no variant named.", path, hand.Prefix())
 	}
@@ -644,8 +621,8 @@ func writeView(view fs.FS, dir string) error {
 // nothing. It reads no registry, so it works before a project's first
 // update.
 //
-// It writes as an update does: it takes the corpus root's lock,
-// testdata/.hypercase.lock under the corpus root, re-reads the archive,
+// It takes the corpus root's lock, testdata/.hypercase.lock under the
+// corpus root, which Create takes too, re-reads the archive,
 // replaces the sections, writes the result to a temp file beside the
 // archive, renames it over the archive, and releases the lock. Each
 // refusal writes nothing: a project with no UpdateVar; no corpus root; a
@@ -653,9 +630,9 @@ func writeView(view fs.FS, dir string) error {
 // archive outside testdata/<dir>/ under the corpus root, a path there
 // with no archive to read, or an archive with a problem of form, before
 // or after the rewrite; one that isn't
-// in the form an update writes, since rewriting it would change other
-// bytes; a variant it lacks, and a perturbation's variant, whose inputs are
-// update-written; and a section it lacks. A write that fails leaves the
+// in txtar's canonical form, since rewriting it would change other
+// bytes; a variant it lacks, a perturbation's among them, whose inputs
+// are update-written; and a section it lacks. A write that fails leaves the
 // archive as it was.
 func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, sections []archive.Section) error {
 	if err := notDuringUpdate("RewriteInputs", project, "changes an archive's inputs", "Rewrite the inputs"); err != nil {
@@ -704,8 +681,8 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 			return refuse(formError(path, ps))
 		}
 		// The form judged is that of the bytes current was parsed from.
-		if !archive.Placed(read) {
-			return refuse(fmt.Errorf("%s isn't in the form an update writes, so rewriting its inputs would change other bytes too.\nRun the update, %s=1 go test ./..., then rewrite the inputs.", path, project.UpdateVar))
+		if !bytes.Equal(current.Format(), read) {
+			return refuse(fmt.Errorf("%s isn't in txtar's canonical form, so rewriting its inputs would change other bytes too.\nCorrect its form by hand, so that each section's name line reads -- <name> -- and the comment and each section end in a newline, then rewrite the inputs.", path))
 		}
 		if variant != "" {
 			if _, err := handWritten(path, current, variant); err != nil {
@@ -760,14 +737,4 @@ func sameFile(a, b string) bool {
 	}
 	fb, err := os.Stat(b)
 	return err == nil && os.SameFile(fa, fb)
-}
-
-func andList(items []string) string {
-	switch len(items) {
-	case 0:
-		return ""
-	case 1:
-		return items[0]
-	}
-	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }

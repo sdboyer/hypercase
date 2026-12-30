@@ -15,18 +15,18 @@ a
 b
 -- in/do/stdout --
 printed
--- out/echo/go/a.txt --
+$ cat testdata/hypercase/go/_top/script/stale.hypercase/out/echo/a.txt
 a
--- out/echo/go/b.txt --
+$ cat testdata/hypercase/go/_top/script/stale.hypercase/out/echo/b.txt
 b
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/stale.hypercase/out/echo/inputs
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
 stdout.txt
   in/do/stdout
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/stale.hypercase/out/echo/outcome
 passed
--- out/echo/go/stdout.txt --
+$ cat testdata/hypercase/go/_top/script/stale.hypercase/out/echo/stdout.txt
 printed

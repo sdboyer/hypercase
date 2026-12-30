@@ -4,4 +4,4 @@ outcome changed
   sheet/negative parse/rust: failed -> passed
     error.txt removed
     failure removed
-    via/parse/rust/cells/A1 added
+    via/parse/cells/A1 added

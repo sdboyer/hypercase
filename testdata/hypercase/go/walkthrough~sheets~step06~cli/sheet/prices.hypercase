@@ -1,0 +1,10 @@
+== out/calc/inputs 24 ==
+stdout.txt
+  all inputs
+
+== out/calc/outcome 7 ==
+passed
+
+== out/calc/stdout.txt 7 ==
+4,6,10
+

@@ -6,12 +6,3 @@ A1 is a negative number.
 2 |         |         |
 -- gaps --
 evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/go/error.txt --
-A1: unexpected "-"
--- out/evaluate/go/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/go/inputs --
-error.txt
-  all inputs
--- out/evaluate/go/outcome --
-failed

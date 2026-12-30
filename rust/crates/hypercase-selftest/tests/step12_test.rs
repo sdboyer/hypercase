@@ -21,8 +21,8 @@ use hypercase_selftest::fixtures::hypotheses::{
 };
 use hypercase_selftest::sandbox::{drop_sections, insert, rust_registry, set};
 
-const CIRCULAR_FINDINGS: &str = "testdata/checks/circular.txt";
-const STATED_FINDINGS: &str = "testdata/checks/circular-stated.txt";
+const CIRCULAR_FINDINGS: &str = "testdata/hypercase/rust/_top/checks/circular.txt";
+const STATED_FINDINGS: &str = "testdata/hypercase/rust/_top/checks/circular-stated.txt";
 const TWICE_SHEET: &str = "testdata/cells/twice.txtar";
 const INTEREST: &str = "testdata/cells/interest.txtar";
 
@@ -134,7 +134,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
                 "circular-stated's findings are:\n{got}\nwant:\n{want}"
             ));
         }
-        let reg = text(s.read("testdata/hypercase/rust/..json"));
+        let reg = text(s.read("testdata/hypercase/rust/_top/registry.json"));
         for want in [
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
             format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
@@ -181,7 +181,7 @@ fn test_hypothesis_violation() {
         let r = s.update("hyp-resolve-accepts", &[]);
         s.fails(
             &r,
-            &["out/resolve/rust/error.txt records an error, but the run has none."],
+            &["out/resolve/error.txt records an error, but the run has none."],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
@@ -257,7 +257,7 @@ fn test_hypothesis_pair() {
         let r = s.update("hyp-format-skips", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/rust/out/format/rust/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+            &["perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
@@ -306,7 +306,7 @@ fn test_hypothesis_variant_gap() {
         let r = s.update("hyp-format-skips", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/rust/out/format/rust/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+            &["perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
@@ -349,7 +349,7 @@ fn test_hypothesis_provenance() {
         let r = s.update("hyp-parse-drops", &[]);
         s.fails(
             &r,
-            &["out/resolve/rust/error.txt records an error, but the run has none."],
+            &["out/resolve/error.txt records an error, but the run has none."],
         );
         s.edit(
             INTEREST,
@@ -479,7 +479,7 @@ fn test_hypothesis_refusals() {
             ),
             (
                 "hyp-check-and-hypothesis",
-                "hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
+                "hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.",
             ),
             (
                 "hyp-two-predicates",
@@ -538,8 +538,10 @@ fn test_hypothesis_relations() {
 /// input whose test ran and ended before the predicate. A prediction of a
 /// test no case under the corpus root is of, and no package registers,
 /// fails a normal run, and an update skips it, unless the hypothesis fails
-/// otherwise too. A predicate over a type nothing reaches fails the run
-/// before any case runs. A predicate over the corpus type follows no
+/// otherwise too. The findings of a hypothesis the package no longer
+/// registers are a stale entry, which a normal run fails on, and an update
+/// deletes. A predicate over a type nothing reaches fails the run before
+/// any case runs. A predicate over the corpus type follows no
 /// converter, and its polarities say so.
 ///
 /// Go's hyp-predicate-no-polarity gives a polarity that is none of the
@@ -574,10 +576,6 @@ fn test_hypothesis_failures() {
                 "hyp-predicate-panics",
                 "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse panicked: predicate boom\n",
             ),
-            (
-                "hyp-classifies-none",
-                "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings.",
-            ),
             // The package registers resolve and wrote its registry, so no
             // other package's update can settle this. P and anti-P predict
             // alike, and the message says it once.
@@ -604,6 +602,25 @@ fn test_hypothesis_failures() {
             }
             s.same(CIRCULAR_FINDINGS, &findings);
         }
+        // A registration without circular leaves its findings a stale
+        // entry, which the normal run fails on, and the update deletes.
+        let none = "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings.";
+        let r = s.normal("hyp-classifies-none", &[]);
+        s.fails(
+            &r,
+            &[
+                none,
+                "testdata/hypercase/rust/_top/checks/circular.txt is left by an update, and no update of the package writes it any longer: the package registers no corpus check, hypothesis or cross-check circular.",
+            ],
+        );
+        let r = s.update("hyp-classifies-none", &[]);
+        s.fails(&r, &[none]);
+        if s.exists(CIRCULAR_FINDINGS) {
+            s.error(format!("the update left {CIRCULAR_FINDINGS}"));
+        }
+        let r = s.update("hyp", &[]);
+        s.passes(&r);
+        s.same(CIRCULAR_FINDINGS, &findings);
         // A predicted test no case is of, and no package registers, fails a
         // normal run. An update skips the hypothesis, since another package
         // may write the test's registry later in the update, but not when
@@ -752,7 +769,7 @@ fn test_hypothesis_root_check() {
 /// Checks the update wrote no findings for each hypothesis it skipped.
 fn not_written(s: &mut Sandbox, names: &[&str]) {
     for name in names {
-        if s.exists(&format!("testdata/checks/{name}.txt")) {
+        if s.exists(&format!("testdata/hypercase/rust/_top/checks/{name}.txt")) {
             s.error(format!(
                 "the update wrote {name}'s findings, though it skipped {name}"
             ));
@@ -786,10 +803,10 @@ fn test_hypothesis_unsettled() {
         );
         let r = s.run("b", "hyp-b-rows", true, &[]);
         s.passes(&r);
-        let reg = s.read("testdata/hypercase/rust/b.json");
-        s.remove(
-            "testdata/hypercase/rust/b.json",
-            "./b's update hasn't written its registry yet",
+        let reg = s.read("testdata/hypercase/rust/b/registry.json");
+        s.remove_all(
+            "testdata/hypercase/rust/b",
+            "./b's update hasn't written its harness directory yet",
         );
         let later = later();
         let no_rows = "it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no rust test runs over, since no rust registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry";
@@ -840,7 +857,7 @@ fn test_hypothesis_unsettled() {
             stale = stale.replace(&old, &new);
         }
         s.write(
-            "testdata/hypercase/rust/b.json",
+            "testdata/hypercase/rust/b/registry.json",
             stale.as_bytes(),
             "./b's registry from before show ran through parse, and count over testdata/rows/",
         );
@@ -868,7 +885,7 @@ fn test_hypothesis_unsettled() {
         let r = s.update("hyp-unsettled", &[]);
         s.passes(&r);
         for name in ["shown", "shown-parsed", "rowed"] {
-            s.cat(&format!("testdata/checks/{name}.txt"));
+            s.cat(&format!("testdata/hypercase/rust/_top/checks/{name}.txt"));
         }
         let r = s.normal("hyp-unsettled", &[]);
         s.passes(&r);
@@ -1103,11 +1120,11 @@ fn test_hypothesis_shared() {
             &r,
             &["the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
         );
-        let loops = s.read("b/testdata/checks/loops.txt");
+        let loops = s.read("testdata/hypercase/rust/b/checks/loops.txt");
         let r = s.run("b", "hyp-b-looped-fails", true, &[]);
         s.passes(&r);
         s.result(&r, "checks/loops", Status::Skip);
-        s.same("b/testdata/checks/loops.txt", &loops);
+        s.same("testdata/hypercase/rust/b/checks/loops.txt", &loops);
         let r = s.normal("hyp", &[]);
         s.fails(
             &r,
@@ -1300,15 +1317,6 @@ fn test_hypothesis_other_language_corpus() {
         let mut s = sandbox("TestHypothesisOtherLanguageCorpus", "hypotheses");
         const ONE: &str = "testdata/grid/one.txtar";
         let tally = TestId::new("tally", LANG.go);
-        s.write(
-            ONE,
-            format!(
-                "An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- {} --\npassed\n",
-                InputId::BASE.out(&tally, OUTCOME_FILE)
-            )
-            .as_bytes(),
-            "a corpus only the other language's tally runs over",
-        );
         // The other language's registry gives a raw input the path of its
         // own raw input type.
         let suite = registry::Suite {
@@ -1332,6 +1340,15 @@ fn test_hypothesis_other_language_corpus() {
             Vec::new(),
             suite,
             "the registry the other language's update writes for its harness: tally, over testdata/grid/",
+        );
+        s.write_merged(
+            ONE,
+            format!(
+                "An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- {} --\npassed\n",
+                InputId::BASE.out(&tally, OUTCOME_FILE)
+            )
+            .as_bytes(),
+            "a corpus only the other language's tally runs over",
         );
         let none =
             "it classifies no input as P or anti-P for first-row-empty, so it predicts nothing";

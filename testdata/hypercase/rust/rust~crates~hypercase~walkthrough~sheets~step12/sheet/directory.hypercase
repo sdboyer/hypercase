@@ -1,0 +1,27 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 61 ==
+A1: a directory, not a cell
+  sheet/A1/note
+  sheet/A1/value
+
+== out/parse/inputs 49 ==
+error.txt
+  in/sheet/A1/note
+  in/sheet/A1/value
+
+== out/parse/outcome 34 ==
+passed
+codes S101
+reads malformed
+
+== out/resolve/outcome 14 ==
+stopped parse
+
+== perturbation/looped/declined 64 ==
+the base states malformed, which looped neither gives nor keeps
+
+== perturbation/renamed/declined 65 ==
+the base states malformed, which renamed neither gives nor keeps
+

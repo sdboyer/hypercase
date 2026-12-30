@@ -1,0 +1,15 @@
+== out/evaluate/.hypercase-tmp-x 2 ==
+4
+
+== out/evaluate/a b.txt 2 ==
+1
+
+== out/evaluate/a:b 2 ==
+2
+
+== out/evaluate/x == 3 == 2 ==
+3
+
+== out/évaluer/résultat 6 ==
+été
+

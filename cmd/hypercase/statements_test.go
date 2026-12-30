@@ -68,7 +68,7 @@ func TestPageStatements(t *testing.T) {
 			}
 			product := fmt.Sprintf("sheet/%s-*", s)
 			converter.ProductFiles = append(converter.ProductFiles, registry.Output{Pattern: product, Description: "A product file.", Inputs: s})
-			wants = append(wants, want{"csv", converter.Name, archive.InputID{}.Via(archive.NewTestID(converter.Name, lang.Go), product).String(), statementSentence(s, supplied)})
+			wants = append(wants, want{"csv", converter.Name, revmap.Product(archive.InputID{}, converter.Name, product), statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
 			Update: mUpdate, RootPackage: supplied, Positions: supplied,
@@ -178,7 +178,7 @@ func TestInputLinesKept(t *testing.T) {
 	holds(t, "all-kept evaluate's change", change(t, page, "sheet/all-kept", "evaluate"),
 		`<p class="map">At <span class="rev">`+c[1]+`</span>: all inputs.</p>`+"\n"+at+`error.txt takes its ranges from Positions`)
 	holds(t, "product import's change", change(t, page, "csv/product", "import"),
-		`<p class="map">At <span class="rev">`+c[1]+`</span>: no ranges.</p>`+"\n"+at+`via/import/go/sheet/A1&#39;s declaration states no source of ranges`+tail)
+		`<p class="map">At <span class="rev">`+c[1]+`</span>: no ranges.</p>`+"\n"+at+`via/import/sheet/A1&#39;s declaration states no source of ranges`+tail)
 	holds(t, "kept-bad calc's change", change(t, page, "sheet/kept-bad", "calc"),
 		`<details class="inputs"><summary>input lines</summary>`+"\n"+at+`kept.txt&#39;s declaration states no source of ranges`+tail+"\n</details>")
 	for _, kase := range [][2]string{{"sheet/supplied", "calc"}, {"sheet/plain", "evaluate"}, {"sheet/dup", "calc"}} {

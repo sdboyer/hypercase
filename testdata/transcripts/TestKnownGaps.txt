@@ -1,17 +1,15 @@
 $ go test  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
         echo: Does what the input's do/ tree says.
-        out/echo/go/failure has no golden.
+        out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/values.txt has no golden.
+        out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -46,29 +44,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
         --- PASS: TestCorpus/script/unwritten
             --- PASS: TestCorpus/script/unwritten/echo
 PASS
-$ cat testdata/script/out-of-place.txtar
-A known gap whose committed sections sit out of their place.
--- in/do/out/b.txt --
-b
--- in/do/errorf --
-b.txt says b, and should say a.
--- in/do/out/a.txt --
-a
--- gaps --
-echo/go b.txt should say a. Waits on sheets#7.
--- out/echo/go/a.txt --
-a
--- out/echo/go/b.txt --
-b
--- out/echo/go/failure --
-b.txt says b, and should say a.
--- out/echo/go/inputs --
-a.txt
-  in/do/out/a.txt
-b.txt
-  in/do/out/b.txt
--- out/echo/go/outcome --
-failed
 $ cat testdata/script/unwritten.txtar
 A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
 -- in/do/errorf --
@@ -77,12 +52,12 @@ A1 is 0.3333, and should round to 0.33.
 A1 0.3333
 -- gaps --
 echo/go A1 rounds to 0.33. Waits on sheets#6.
--- out/echo/go/failure --
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/failure
 A1 is 0.3333, and should round to 0.33.
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/outcome
 failed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/unwritten.hypercase/out/echo/values.txt
 A1 0.3333

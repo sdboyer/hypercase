@@ -96,20 +96,24 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/prices.txtar  # products no file converter makes
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/quote/A1  # products no file converter makes
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/quote/A1  # products no file converter makes
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1  # products no file converter makes
 $ go test  # chain
-    testdata/export/prices.txtar: no registry claims via/nobody/go/quote/A1 and variant/doubled/via/nobody/go/quote/A1: no go file converter named nobody runs over the corpus export.
-        If a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/go at the module root. It removes nobody/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
-    testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.
-        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
+    testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty

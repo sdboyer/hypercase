@@ -1,0 +1,39 @@
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+passed
+
+== out/shout/values.txt 9 ==
+A1 FAILS
+
+== perturbation/looped/in/do/error 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/in/resolve/error 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== perturbation/looped/out/shout/outcome 7 ==
+passed
+
+== perturbation/looped/out/shout/values.txt 9 ==
+A1 FAILS
+
+== perturbation/upper/in/do/out/values.txt 9 ==
+A1 FAILS
+
+== perturbation/upper/out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== perturbation/upper/out/shout/outcome 7 ==
+passed
+
+== perturbation/upper/out/shout/values.txt 9 ==
+A1 FAILS
+

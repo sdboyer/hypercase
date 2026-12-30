@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -71,10 +72,11 @@ var (
 //	<tree>/has-none        calls t.Has with no flaw
 //	<tree>/tempdir         written as dir.txt: the path of a t.TempDir
 //	<tree>/archive         written as archive.txt: the archive's name
-//	<tree>/edit            names a section of the archive, or "comment", then
-//	                       optionally a line: the run adds the line, or
-//	                       "edited", to it on disk, as a person's edit
-//	                       during the run would
+//	<tree>/edit            names a section of the archive, or "comment", or
+//	                       a file under testdata/hypercase/ by its path
+//	                       from the corpus root, then optionally a line:
+//	                       the run adds the line, or "edited", to it on
+//	                       disk, as a person's edit during the run would
 //	<tree>/meet            names a meeting, then how many cases meet there:
 //	                       the run waits until that many have come
 //	<tree>/probe           read by withProbe's probe, and ignored by the run
@@ -476,8 +478,11 @@ func judgeErr(t *hypercase.T, err error, ps ...decl.Flaw) {
 }
 
 // editArchive adds a line to a section of the archive, or to its comment,
-// unless it already ends with that line. The instruction is the section's
-// name, then optionally the line, which is "edited" when it is left out.
+// or to a member of a packed file under testdata/hypercase/, named by its
+// location from the corpus root, as subtree.SplitMember splits it, unless
+// it already ends with that line. The instruction is the section's name,
+// or the member's location, then optionally the line, which is "edited"
+// when it is left out.
 func editArchive(t testing.TB, archiveName, instruction string) {
 	section, line, _ := strings.Cut(instruction, "\n")
 	if line == "" {
@@ -488,18 +493,37 @@ func editArchive(t testing.TB, archiveName, instruction string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(corpus.Dir(), "testdata", "script", archiveName+".txtar")
-	data, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := archive.Parse(data)
 	edit := func(b []byte) []byte {
 		if bytes.HasSuffix(b, []byte(line)) {
 			return b
 		}
 		return append(b, line...)
 	}
+	if strings.HasPrefix(section, "testdata/hypercase/") {
+		file, name, ok := subtree.SplitMember(section)
+		if !ok {
+			t.Fatalf("%s is no member of a packed file", section)
+		}
+		found := false
+		err := subtree.Rewrite(filepath.Join(corpus.Dir(), filepath.FromSlash(file)), func(m map[string][]byte) {
+			if data, ok := m[name]; ok {
+				found, m[name] = true, edit(data)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			t.Fatalf("%s has no member %s", file, name)
+		}
+		return
+	}
+	p := filepath.Join(corpus.Dir(), "testdata", "script", archiveName+".txtar")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archive.Parse(data)
 	if section == "comment" {
 		a.Comment = edit(a.Comment)
 	}
@@ -689,7 +713,6 @@ var registrations = map[string]func(){
 	"corp-a":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(echo)) },
 	"corp-b":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(shout)) },
 	"corp-root-only":   func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg) },
-	"spaced-a":         func() { hypercase.Register(project, hypercase.Root("my corp"), rootPkg, scriptType, own(echo)) },
 
 	// Issue links, given out of order.
 	"echo-links": func() {
@@ -741,7 +764,6 @@ var fixturePackages = map[string][]fixturePkg{
 	"missing-error":   {{".", "judged"}},
 	"missing-golden":  {{".", "echo"}},
 	"newline":         {{".", "echo"}},
-	"order":           {{".", "echo"}},
 	"orphans":         {{".", "echo"}},
 	"panic":           {{".", "echo"}},
 	"panic-states":    {{".", "judged"}},

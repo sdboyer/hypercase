@@ -1,0 +1,73 @@
+== out/calc/error.txt 36 ==
+A1: unexpected "-"
+  sheet/A1:1: -3
+
+== out/calc/failure 32 ==
+calc failed: A1: unexpected "-"
+
+== out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/calc/outcome 18 ==
+failed
+codes S101
+
+== perturbation/looped/out/calc/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/calc/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/calc/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== perturbation/renamed/out/calc/error.txt 36 ==
+A2: unexpected "-"
+  sheet/A2:1: -3
+
+== perturbation/renamed/out/calc/failure 32 ==
+calc failed: A2: unexpected "-"
+
+== perturbation/renamed/out/calc/inputs 49 ==
+error.txt
+  perturbation/renamed/in/sheet/A2:1-1
+
+== perturbation/renamed/out/calc/outcome 18 ==
+failed
+codes S101
+
+== variant/doubled/out/calc/error.txt 36 ==
+A1: unexpected "-"
+  sheet/A1:1: -3
+
+== variant/doubled/out/calc/failure 32 ==
+calc failed: A1: unexpected "-"
+
+== variant/doubled/out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== variant/doubled/out/calc/outcome 18 ==
+failed
+codes S101
+
+== variant/summed/out/calc/error.txt 36 ==
+A1: unexpected "-"
+  sheet/A1:1: -3
+
+== variant/summed/out/calc/failure 32 ==
+calc failed: A1: unexpected "-"
+
+== variant/summed/out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== variant/summed/out/calc/outcome 18 ==
+failed
+codes S101
+

@@ -1,0 +1,20 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/error.txt 41 ==
+A1: B1 doesn't exist
+  sheet/A1:1: =B1+1
+
+== out/resolve/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/resolve/outcome 22 ==
+passed
+reads dangling
+

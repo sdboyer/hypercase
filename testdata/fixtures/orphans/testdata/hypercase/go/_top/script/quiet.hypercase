@@ -1,0 +1,19 @@
+== out/echo/error.txt 19 ==
+A1: unexpected "-"
+
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+passed
+
+== out/echo/stderr.txt 8 ==
+warning
+
+== out/echo/stdout.txt 2 ==
+6
+
+== out/echo/values.txt 5 ==
+A1 6
+

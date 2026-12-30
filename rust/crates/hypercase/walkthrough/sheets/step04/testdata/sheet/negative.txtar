@@ -3,12 +3,3 @@ A1 is a negative number.
 -3
 -- gaps --
 evaluate/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/rust/error.txt --
-A1: unexpected "-"
--- out/evaluate/rust/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/rust/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/evaluate/rust/outcome --
-failed

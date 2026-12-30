@@ -1,0 +1,26 @@
+== out/echo/error.txt 16 ==
+A1 -> A1: cycle
+
+== out/echo/inputs 10 ==
+error.txt
+
+== out/echo/outcome 22 ==
+passed
+reads circular
+
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+passed
+
+== out/shout/values.txt 9 ==
+B1 CYCLE
+
+== perturbation/looped/declined 33 ==
+the base's do/ tree already errs
+
+== perturbation/upper/declined 34 ==
+the base's do/ tree has no output
+

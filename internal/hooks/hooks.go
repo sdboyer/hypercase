@@ -12,10 +12,13 @@ package hooks
 // "unlock".
 var Modify func(step string)
 
-// AfterTemp, when set, runs in archive.WriteFile once the temp file is
-// written and synced, and before it is renamed over the file, and so in
-// archive.CreateFile, which writes through WriteFile. An error it returns
-// fails the write at that point.
+// AfterTemp, when set, runs in each write of tempwrite once the temp file
+// is written, and synced where the write syncs, and before it is renamed
+// over the file, and so in archive.WriteFile and archive.CreateFile, which
+// write through it. In a write of tempwrite.UnsyncedWithDir that makes the
+// file's directory, it runs once the file is written in the temp
+// directory, with the temp directory's path, before the temp directory is
+// renamed. An error it returns fails the write before the rename.
 var AfterTemp func(tmp string) error
 
 // AfterMkdir, when set, runs in snapshot.Create once it has made or found

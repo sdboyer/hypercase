@@ -232,71 +232,67 @@
 //!
 //! # strip
 //!
-//! strip removes update-written sections from the archives of a corpus root,
-//! telling them from hand-written ones by name alone, and leaves every
-//! hand-written section's bytes as they were. A person runs it, never an
-//! update; the update that follows writes the sections again from the inputs
-//! and the code. The archives are the inputs of each corpus the corpus root's
-//! registries declare, as a run lists the corpus's directory, and every other
-//! `*.txtar` file under the corpus root's `testdata/`, as the root-package
-//! check finds them: directly in `testdata/`, or in a directory of no declared
-//! corpus, at any depth, but not in `testdata/hypercase/`, or in another corpus
-//! root, a directory below `testdata/` that a registry of the repository names
-//! as its corpus root, or in a directory below `testdata/` with a
-//! `testdata/hypercase/` of its own, the top of another repository. In a
-//! corpus's directory, an entry whose name the Go toolchain ignores, one
-//! starting with `.` or `_`, is passed over, but a temp file a write left, and
-//! every other entry must be an archive, a regular file `<name>.txtar` whose
-//! name follows the naming rule, so strip lists a corpus's directory whole, and
-//! a nested workspace's `Cargo.toml` there fails it. Nothing under `testdata/`
-//! that strip reaches, `testdata/` itself included, is a symbolic link: strip
-//! refuses one, as the root-package check does, and as a run and the report do
-//! in each corpus they read. With no flags it strips every archive, and removes
-//! the corpus root's registries and the findings files in their harnesses'
-//! `testdata/checks/`. It keeps a harness's registry while a findings file of
-//! the harness is left, so that strip run again finds it, and every registry
-//! while it leaves a `*.txtar` file as it was, for a problem of form, a failed
-//! write or a place that is no archive's, so that strip run again reads the
-//! registries as this run did. It keeps each registry that records a language's
-//! root-package check while it keeps another registry of the language, so that
-//! strip run again finds the check.
+//! strip removes the files updates wrote for a corpus root: those of the
+//! harness directory of each package whose registry names the corpus root, in
+//! every language. It never changes an archive, which has only what people
+//! write. A person runs it, never an update; the updates that follow write the
+//! files again from the inputs and the code. With no flags it removes every
+//! file of each such harness directory, a stale or unknown entry, a temp file
+//! and the findings under `checks/` among them, but the files of a case a gap
+//! marks, and the in/, delete and declined files of a perturbation's variant a
+//! gap marks; `--gaps` removes those too. It reads the gap marks from each
+//! archive merged with the members of its packed files, as the report reads
+//! them, so a file no update writes, by the registries, is part of no case,
+//! and strip removes it. It leaves the files of an archive it can't read, or
+//! one with problems of form, as they are, as no update writes them. Each
+//! registry, `registry.json`, goes last: strip keeps every registry while it
+//! leaves any other file in a harness directory of the corpus root, so that
+//! strip run again reads the registries as this run did, and keeps a registry
+//! that records a language's root-package check while it keeps another
+//! registry of the language, so that strip run again finds the check. It
+//! removes each directory it empties.
 //!
-//! `--test` limits it to a test's sections, at every level, and
-//! `--perturbation` to those under a perturbation's variant,
-//! `perturbation/<name>/<lang>/`; given together, they limit it to the test's
-//! sections under that variant. Either leaves the registries and findings files
-//! as they are. It leaves the sections of a case a gap marks in place, and
-//! lists the case, and so the in/, delete and declined sections of a
-//! perturbation's variant a gap marks, and lists the variant; `--gaps` strips
-//! them too. It prints a line for each archive it changed, each such case and
-//! variant it left and each file it left with a problem, then the update to
-//! run. The line it prints for each such case gives the command that strips it:
-//! `--test` with its test, `--perturbation` for a case of a perturbation's
-//! variant, and `--gaps`; and for each such variant, `--perturbation` with the
-//! variant, and `--gaps`. No flag limits strip to one archive or to a
-//! hand-written variant, so that command strips the test's other marked cases
-//! too, and the variant's strips every other section under the variant. A line
-//! that says to run strip again gives the command, with `--root` unless strip,
-//! run again from the same directory without it, finds the same corpus root, as
-//! it doesn't after a strip with no flags, which removes the registries that
-//! name the corpus root. A command quotes the root's path where a shell would
-//! read it as other than itself.
+//! `--test` limits it to a test's out/ and via/ files, at every input level,
+//! in the harness directory of the package that owns the test, and
+//! `--perturbation` to the files under a perturbation's variant,
+//! `perturbation/<name>/`, in every harness directory of its language; given
+//! together, they limit it to the test's files under that variant. Either
+//! leaves the registries and the findings as they are. It prints a line for
+//! each harness directory it removed files from, with how many, each case and
+//! variant a gap marks that it left, and each file it left with a problem,
+//! then the update to run. The line it prints for each such case gives the
+//! command that strips it: `--test` with its test, `--perturbation` for a case
+//! of a perturbation's variant, and `--gaps`; and for each such variant,
+//! `--perturbation` with the variant, and `--gaps`. No flag limits strip to one
+//! archive or to a hand-written variant, so that command strips the test's
+//! other marked cases too, and the variant's strips every other file under the
+//! variant. A line that says to run strip again gives the command, with
+//! `--root` unless strip, run again from the same directory without it, finds
+//! the same corpus root, as it does unless `--root` named another: a line says
+//! to run strip again only where strip left files in place, and so kept the
+//! registries that name the corpus root. A command quotes the root's path
+//! where a shell would read it as other than itself. strip takes the corpus
+//! root's lock, `testdata/.hypercase.lock`, as an update does around what it
+//! writes in its harness directory: shared while it reads each archive's
+//! packed files, and exclusively while it removes files and registries, so it
+//! waits for an update that writes them, and a run that reads them waits for
+//! it.
 //!
 //! strip exits 1 having removed nothing when it can't find the corpus root, or
 //! the corpus root has no `testdata/`; when reading the repository's registries
 //! fails, or a registry of the repository can't be read, as report refuses one
 //! at `<b>`, or the corpus root's registries disagree, or none of a language's
 //! registries records the root-package check, as report says they do; when
-//! reading the corpus root's `testdata/` fails, or `testdata/`, or anything
-//! strip reaches under it, is a symbolic link; when a corpus's directory has an
-//! entry that is no archive, or a temp file a write left; and when no archive
-//! that strip strips has a section `--test` or `--perturbation` selects,
-//! counting the sections of a case or a variant a gap marks, which it leaves.
-//! It exits 1 too when it left an archive or a file in place for a problem, a
-//! failed write or removal included. It exits 2 for a usage error: a flag given
-//! twice, an unknown flag, a flag without its value, a value its type refuses,
-//! an argument, an empty `--root`, or an empty or ill-formed `--test` or
-//! `--perturbation`.
+//! listing a corpus's directory fails, or it has an entry that is no archive;
+//! when reading a harness directory fails, or anything in it, or the corpus
+//! root's `testdata/`, is a symbolic link; when no package over the corpus
+//! root owns the test `--test` names; and when no harness directory has a file
+//! `--test` or `--perturbation` selects, counting the files of a case or a
+//! variant a gap marks, which it leaves. It exits 1 too when it left a file in
+//! place for a problem, a failed removal included. It exits 2 for a usage
+//! error: a flag given twice, an unknown flag, a flag without its value, a
+//! value its type refuses, an argument, an empty `--root`, or an empty or
+//! ill-formed `--test` or `--perturbation`.
 //!
 //! strip's `--root` names the corpus root, relative to the current directory,
 //! or by an absolute path. Without `--root`, the corpus root is the nearest
@@ -308,9 +304,7 @@
 //! in, whose top is the nearest directory, from it upward, with a `.git`, a
 //! directory or a file, as git finds the top of a working tree. strip reads the
 //! repository's registries through no symbolic link: a `testdata/` or
-//! `testdata/hypercase/` at the top that is one fails it. Strip reads a
-//! harness's `testdata/` through a link in its place, and removes the harness's
-//! findings files through the link.
+//! `testdata/hypercase/` at the top that is one fails it.
 //!
 //! # view
 //!
@@ -643,7 +637,7 @@ pub(crate) enum Failure {
 /// The root command.
 const ROOT: Root = Root {
     use_line: "hypercase <command>",
-    short: "Report and view what changed in a corpus root, find its gaps and inputs, and strip its update-written sections",
+    short: "Report and view what changed in a corpus root, find its gaps and inputs, and remove what its updates wrote",
 };
 
 /// The report's formats, which `--format` names.

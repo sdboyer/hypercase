@@ -1,0 +1,61 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 25 ==
+parsed.txt
+  in/sheet/A1
+
+== out/parse/outcome 7 ==
+passed
+
+== out/parse/parsed.txt 11 ==
+A1 =B1 + 1
+
+== out/resolve/error.txt 41 ==
+A1: B1 doesn't exist
+  sheet/A1:1: =B1+1
+
+== out/resolve/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/resolve/outcome 33 ==
+passed
+codes S202
+reads dangling
+
+== perturbation/looped/declined 63 ==
+the base states dangling, which looped neither gives nor keeps
+
+== perturbation/renamed/delete 9 ==
+sheet/A1
+
+== perturbation/renamed/in/sheet/A2 6 ==
+=B2+1
+
+== perturbation/renamed/out/evaluate/outcome 16 ==
+stopped resolve
+
+== perturbation/renamed/out/parse/inputs 46 ==
+parsed.txt
+  perturbation/renamed/in/sheet/A2
+
+== perturbation/renamed/out/parse/outcome 7 ==
+passed
+
+== perturbation/renamed/out/parse/parsed.txt 11 ==
+A2 =B2 + 1
+
+== perturbation/renamed/out/resolve/error.txt 41 ==
+A2: B2 doesn't exist
+  sheet/A2:1: =B2+1
+
+== perturbation/renamed/out/resolve/inputs 49 ==
+error.txt
+  perturbation/renamed/in/sheet/A2:1-1
+
+== perturbation/renamed/out/resolve/outcome 33 ==
+passed
+codes S202
+reads dangling
+

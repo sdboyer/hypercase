@@ -3,12 +3,3 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/rust/inputs --
-values.txt
-  in/sheet/A1
-  in/sheet/B1
--- out/evaluate/rust/outcome --
-passed
--- out/evaluate/rust/values.txt --
-A1 6
-B1 3

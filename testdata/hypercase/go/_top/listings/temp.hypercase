@@ -1,0 +1,14 @@
+== out/listing/inputs 25 ==
+listing.txt
+  all inputs
+
+== out/listing/listing.txt 164 ==
+outside an update:
+  refused: dir/.hypercase-tmp-a.txtar-1234 is a temp file left by a write that was cut short.
+  Delete it.
+during an update:
+  a, at dir/a.txtar
+
+== out/listing/outcome 7 ==
+passed
+

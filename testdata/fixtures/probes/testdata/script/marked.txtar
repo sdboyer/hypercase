@@ -3,5 +3,3 @@ The probe says no to a case a gap marks.
 no formulas
 -- gaps --
 echo/go A1 should be 6. Waits on sheets#12.
--- out/echo/go/outcome --
-skipped no formulas

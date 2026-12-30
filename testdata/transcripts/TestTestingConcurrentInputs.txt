@@ -5,45 +5,45 @@ $ cat testdata/script/a.txtar
 f waits at a meeting until the f of b has come.
 -- in/real/meet --
 ab 2
--- out/after/go/inputs --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/after/inputs
 values.txt
   all inputs
--- out/after/go/outcome --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/after/outcome
 passed
--- out/after/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/after/values.txt
 reached
--- out/real/go/inputs --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/real/inputs
 values.txt
   all inputs
--- out/real/go/outcome --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/real/outcome
 passed
--- out/real/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/real/values.txt
 passed: true
 subtests ended: 0
--- out/tested/go/inputs --
--- out/tested/go/outcome --
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/tested/inputs
+$ cat testdata/hypercase/go/_top/script/a.hypercase/out/tested/outcome
 passed
 $ cat testdata/script/b.txtar
 f waits at a meeting until the f of a has come.
 -- in/real/meet --
 ab 2
--- out/after/go/inputs --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/after/inputs
 values.txt
   all inputs
--- out/after/go/outcome --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/after/outcome
 passed
--- out/after/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/after/values.txt
 reached
--- out/real/go/inputs --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/real/inputs
 values.txt
   all inputs
--- out/real/go/outcome --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/real/outcome
 passed
--- out/real/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/real/values.txt
 passed: true
 subtests ended: 0
--- out/tested/go/inputs --
--- out/tested/go/outcome --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/tested/inputs
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/tested/outcome
 passed
 # Under -parallel=1, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.
 # Under -parallel=4, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.

@@ -1,7 +1,7 @@
 package hypercase_test
 
 import (
-	"bytes"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -13,15 +13,16 @@ func TestExpectedError(t *testing.T) {
 	s := newSandbox(t, "expected")
 	loop := s.read("testdata/script/loop.txtar")
 	r := s.normal("judged")
-	s.fails(r, "--- PASS: TestCorpus/script/loop/echo", "--- FAIL: TestCorpus/script/reworded/echo", "out/echo/go/error.txt differs (-golden +got):\n", "- A1 -> A1: cycle\n", "+ cycle: A1 -> A1\n")
+	s.fails(r, "--- PASS: TestCorpus/script/loop/echo", "--- FAIL: TestCorpus/script/reworded/echo", "out/echo/error.txt differs (-golden +got):\n", "- A1 -> A1: cycle\n", "+ cycle: A1 -> A1\n")
 	s.passes(s.update("judged"))
 	// The update leaves the flaws section as it was, and so the case.
 	s.same("testdata/script/loop.txtar", loop)
 	s.passes(s.normal("judged"))
-	// With its outputs stripped, an update writes the same archive again.
-	s.write("testdata/script/loop.txtar", loop[:bytes.Index(loop, []byte("-- out/"))], "strip the outputs")
+	// With its files removed, an update writes the same files again.
+	written := s.snapshot()
+	s.remove(harnessDir(".")+"script/loop.hypercase", "remove the files of loop's cases")
 	s.passes(s.update("judged"))
-	s.same("testdata/script/loop.txtar", loop)
+	s.unchanged(written)
 	s.done()
 }
 
@@ -33,7 +34,7 @@ func TestUnexpectedError(t *testing.T) {
 	want := "echo failed:\n  an error, and the input states none of circular, dangling: A1: unexpected \"-\"\nFix the code or the test."
 	negative := s.read("testdata/script/negative.txtar")
 	r := s.normal("judged")
-	s.fails(r, want, "negative: A1 is a negative number", "out/echo/go/values.txt differs")
+	s.fails(r, want, "negative: A1 is a negative number", "out/echo/values.txt differs")
 	s.lacks(r, "gaps")
 	r = s.update("judged")
 	s.fails(r, want+" An update writes nothing for this case.")
@@ -78,10 +79,10 @@ func TestUnknownFlaw(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "unknown-flaw")
 	want := "testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.\nDeclare the flaw, or correct the line."
-	s.fails(s.normal("judged"), want, "out/echo/go/values.txt has no golden.")
+	s.fails(s.normal("judged"), want, "out/echo/values.txt has no golden.")
 	s.passes(s.update("judged"))
-	s.cat("testdata/script/loopy.txtar")
-	if !bytes.Contains(s.read("testdata/script/loopy.txtar"), []byte("-- out/echo/go/values.txt --")) {
+	s.catInput("testdata/script/loopy.txtar")
+	if !s.exists(harnessDir(".") + "script/loopy.hypercase/out/echo/values.txt") {
 		t.Error("the update didn't write the case's outputs")
 	}
 	s.done()
@@ -103,7 +104,7 @@ func TestFlawsForm(t *testing.T) {
 		"gaps/x: gaps is one section, with nothing below it",
 	}
 	s.fails(s.normal("judged"), want...)
-	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
+	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
 	s.same("testdata/script/lines.txtar", lines)
 	s.same("testdata/script/sections.txtar", sections)
 	s.done()
@@ -125,7 +126,7 @@ func TestGapsForm(t *testing.T) {
 		"gaps: the section is empty",
 	}
 	s.fails(s.normal("judged"), want...)
-	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
+	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
 	s.same("testdata/script/lines.txtar", lines)
 	s.done()
 }
@@ -140,27 +141,22 @@ func TestKnownGaps(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/script/negative/echo", "--- PASS: TestCorpus/script/missed-loop/echo", "--- PASS: TestCorpus/script/div-zero/echo")
 	s.fails(r,
 		"testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.\nRegister the test, or remove the line.",
-		"testdata/script/out-of-place.txtar has update-written sections out of their place.",
-		"out/echo/go/values.txt has no golden.") // unwritten: a marked case with no files is written like any other
+		"out/echo/values.txt has no golden.") // unwritten: a marked case with no files is written like any other
 	negative, divZero := s.read("testdata/script/negative.txtar"), s.read("testdata/script/div-zero.txtar")
-	outOfPlace := s.read("testdata/script/out-of-place.txtar")
+	known := filesOf(s, harnessDir(".")+"script/out-of-place.hypercase")
 
 	s.passes(s.update("judged"))
 	s.same("testdata/script/negative.txtar", negative)
 	s.same("testdata/script/div-zero.txtar", divZero)
-	// The update moves a known gap's sections into place, and never
-	// changes their bytes.
-	s.cat("testdata/script/out-of-place.txtar")
-	if got := s.read("testdata/script/out-of-place.txtar"); bytes.Equal(got, outOfPlace) || !bytes.HasSuffix(got, []byte("-- out/echo/go/a.txt --\na\n-- out/echo/go/b.txt --\nb\n-- out/echo/go/failure --\nb.txt says b, and should say a.\n-- out/echo/go/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/go/outcome --\nfailed\n")) {
-		t.Errorf("the update didn't put the known gap's sections in place, as they were")
+	// The update never changes a known gap's files.
+	if got := filesOf(s, harnessDir(".")+"script/out-of-place.hypercase"); !maps.Equal(got, known) {
+		t.Errorf("the update changed the known gap's files:\n%q\nnot:\n%q", got, known)
 	}
 	// A marked case with no committed files is written by an update, its
 	// test's failure with it.
-	s.cat("testdata/script/unwritten.txtar")
-	if got := s.read("testdata/script/unwritten.txtar"); !bytes.Contains(got, []byte("-- out/echo/go/values.txt --\nA1 0.3333\n")) ||
-		!bytes.Contains(got, []byte("-- out/echo/go/failure --\nA1 is 0.3333, and should round to 0.33.\n")) {
-		t.Error("the update didn't write the marked case that had no files")
-	}
+	s.catInput("testdata/script/unwritten.txtar")
+	s.bytesAre(harnessDir(".")+"script/unwritten.hypercase/out/echo/values.txt", "A1 0.3333\n")
+	s.bytesAre(harnessDir(".")+"script/unwritten.hypercase/out/echo/failure", "A1 is 0.3333, and should round to 0.33.\n")
 	s.done()
 }
 
@@ -186,9 +182,9 @@ func TestKnownGapChanges(t *testing.T) {
 		"--- FAIL: TestCorpus/script/div-zero/echo",
 		"--- FAIL: TestCorpus/script/missed-loop/echo",
 		`gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
-		"out/echo/go/error.txt differs (-committed +got):",
-		"out/echo/go/values.txt differs (-committed +got):",
-		"out/echo/go/c.txt is new",
+		"out/echo/error.txt differs (-committed +got):",
+		"out/echo/values.txt differs (-committed +got):",
+		"out/echo/c.txt is new",
 		"If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
 	}
 	s.fails(s.normal("judged", "-test.run=TestCorpus/script/(negative|div-zero|missed-loop)/"), want...)
@@ -210,19 +206,18 @@ func TestKnownGapChanges(t *testing.T) {
 	// the case.
 	noGap := strings.Replace(string(stopped), "-- gaps --\necho/go A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", "", 1)
 	s.write("testdata/script/negative.txtar", []byte(noGap), "remove the gap")
-	s.fails(s.normal("judged", "-test.run=TestCorpus/script/negative/"), "out/echo/go/error.txt records an error, but the run has none.", "out/echo/go/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
+	s.fails(s.normal("judged", "-test.run=TestCorpus/script/negative/"), "out/echo/error.txt records an error, but the run has none.", "out/echo/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
 	r := s.update("judged", "-test.run=TestCorpus/script/negative/")
-	s.fails(r, "out/echo/go/error.txt records an error, but the run has none.")
-	s.lacks(r, "out/echo/go/failure")
+	s.fails(r, "out/echo/error.txt records an error, but the run has none.")
+	s.lacks(r, "out/echo/failure")
 	s.hasSections("testdata/script/negative.txtar", map[string]string{"out/echo/go/outcome": "passed\n"}, "out/echo/go/failure")
 	s.note("the orphaned error.txt is a person's to remove")
 
 	// The wrong behavior changed shape: with the files deleted and the line
 	// kept, the next update writes them, and the case is a known gap again.
-	divZero := strings.Replace(string(edited["div-zero"]), "-- out/echo/go/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/go/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/go/outcome --\nfailed\n-- out/echo/go/values.txt --\nA1 0\n", "", 1)
-	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the known gap's files")
+	s.remove(harnessDir(".")+"script/div-zero.hypercase", "delete the known gap's files")
 	s.passes(s.update("judged", "-test.run=TestCorpus/script/div-zero/"))
-	s.cat("testdata/script/div-zero.txtar")
+	s.catInput("testdata/script/div-zero.txtar")
 	// The root-package check fails on the fixture's other archives, whatever -run selects.
 	s.contains(s.normal("judged", "-test.run=TestCorpus/script/div-zero/"), "--- PASS: TestCorpus/script/div-zero/echo")
 	s.done()
@@ -248,32 +243,31 @@ func TestUndecidedCase(t *testing.T) {
 	s.write(ghost, []byte(comment+in), "a case that passes, whose right behavior is undecided")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{"out/echo/go/outcome": "passed\n"}, "out/echo/go/failure")
-	passed := string(s.read(ghost))
-	if !strings.HasPrefix(passed, comment+in) {
-		t.Fatalf("the update rewrote ghost's comment or input:\n%s", passed)
-	}
-	files := strings.TrimPrefix(passed, comment+in)
+	s.bytesAre(ghost, comment+in)
+	ghostFile := harnessDir(".") + "script/ghost.hypercase"
 
 	closed := "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line."
-	s.write(ghost, []byte(comment+in+line+files), "mark the case with a line alone")
+	s.write(ghost, []byte(comment+in+line), "mark the case with a line alone")
 	s.fails(s.normal("judged", only), closed)
-	s.write(ghost, []byte(comment+in+"-- flaws --\nmalformed\n"+line+files), "state a flaw echo's test doesn't read")
+	s.write(ghost, []byte(comment+in+"-- flaws --\nmalformed\n"+line), "state a flaw echo's test doesn't read")
 	s.fails(s.normal("judged", only), closed)
 
 	// A flaw the test reads fails the case, and the line marks it as a
 	// known gap on the files from when it passed, which differ from its
 	// run.
 	stated := comment + in + "-- flaws --\ndangling\n" + line
-	s.write(ghost, []byte(stated+files), "state the flaw the decision would most likely need")
+	s.write(ghost, []byte(stated), "state the flaw the decision would most likely need")
 	known := `gaps, line 1, marks the case: "echo/go A reference to a missing cell is likely an error. Waits on sheets#5."`
 	s.fails(s.normal("judged", only), known)
-	before := s.read(ghost)
+	before := filesOf(s, ghostFile)
 	s.fails(s.update("judged", only), known)
-	s.same(ghost, before)
+	if got := filesOf(s, ghostFile); !maps.Equal(got, before) {
+		t.Errorf("the update changed the files of a known gap that differs:\n%q\nnot:\n%q", got, before)
+	}
 
 	// With the case's files deleted, the update writes them, and the line
 	// marks the case.
-	s.write(ghost, []byte(stated), "delete the case's files")
+	s.remove(ghostFile, "delete the case's files")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{
 		"out/echo/go/failure": "no error, and the input states one of circular, dangling\n",
@@ -283,13 +277,10 @@ func TestUndecidedCase(t *testing.T) {
 
 	// The decision goes the other way: withdrawing the flaw closes the gap,
 	// and with the line removed, the update writes the case as passed.
-	written := string(s.read(ghost))
-	if !strings.HasPrefix(written, stated) {
-		t.Fatalf("the update rewrote ghost's hand-written sections:\n%s", written)
-	}
-	s.write(ghost, []byte(comment+in+line+strings.TrimPrefix(written, stated)), "withdraw the flaw")
+	s.bytesAre(ghost, stated)
+	s.write(ghost, []byte(comment+in+line), "withdraw the flaw")
 	s.fails(s.normal("judged", only), closed)
-	s.write(ghost, []byte(comment+in+strings.TrimPrefix(written, stated)), "remove the line")
+	s.write(ghost, []byte(comment+in), "remove the line")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{"out/echo/go/outcome": "passed\n"}, "out/echo/go/failure")
 	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
@@ -311,10 +302,8 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	marked := string(loop) + "-- gaps --\necho/go A cycle is an error, not a crash. Waits on sheets#9.\n"
 	s.write("testdata/script/loop.txtar", []byte(marked), "mark the case as a known gap")
 	s.passes(s.update("judged"))
-	s.cat("testdata/script/loop.txtar")
-	if !bytes.Contains(s.read("testdata/script/loop.txtar"), []byte("-- out/echo/go/error.txt --\nstack overflow\n")) {
-		t.Error("the update didn't write the panic's value as error.txt")
-	}
+	s.catInput("testdata/script/loop.txtar")
+	s.bytesAre(harnessDir(".")+"script/loop.hypercase/out/echo/error.txt", "stack overflow\n")
 	s.passes(s.normal("judged"))
 	s.done()
 }
@@ -360,7 +349,7 @@ func TestFlawWithoutDescription(t *testing.T) {
 	s := newSandbox(t, "unknown-flaw")
 	want := "the flaw circular has no description."
 	s.fails(s.update("flaw-nodesc"), want)
-	if !bytes.Contains(s.read("testdata/script/loopy.txtar"), []byte("-- out/echo/go/values.txt --")) {
+	if !s.exists(harnessDir(".") + "script/loopy.hypercase/out/echo/values.txt") {
 		t.Error("the update didn't write outputs")
 	}
 	s.fails(s.normal("flaw-nodesc"), want)

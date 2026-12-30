@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks-a
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/same-values
 PASS
-$ cat testdata/checks/same-values.txt
+$ cat testdata/hypercase/go/_top/checks/same-values.txt
 script/agrees#echo/go
 $ go test  # cross-checks-a
 --- PASS: TestCorpus

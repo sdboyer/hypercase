@@ -24,12 +24,12 @@ $ cat testdata/script/passed.txtar
 echo prints a value.
 -- in/do/out/values.txt --
 A1 6
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/passed.hypercase/out/echo/values.txt
 A1 6
 $ cat testdata/script/codes.txtar
 echo errs with two codes, one of them twice.
@@ -37,11 +37,11 @@ echo errs with two codes, one of them twice.
 codes S2,S1,S2
 -- flaws --
 circular
--- out/echo/go/error.txt --
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/error.txt
 codes S2,S1,S2
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/inputs
 error.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/codes.hypercase/out/echo/outcome
 passed
 codes S1 S2
 reads circular
@@ -49,7 +49,7 @@ $ cat testdata/script/skipped.txtar
 echo's probe says the input isn't for it.
 -- in/do/probe --
 the case is for no one
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/skipped.hypercase/out/echo/outcome
 skipped the case is for no one
 $ cat testdata/script/error-detail.txtar
 The classifier reads the error of a case with a code.
@@ -58,17 +58,17 @@ The classifier reads the error of a case with a code.
 codes S1
 -- flaws --
 circular
--- out/echo/go/error.txt --
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/error.txt
 codes S1
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/inputs
 error.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/error-detail.hypercase/out/echo/outcome
 passed saw-error
 codes S1
 reads circular
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -184,11 +184,11 @@ $ go test  # outcomes
         --- PASS: TestCorpus/script/skipped
             --- SKIP: TestCorpus/script/skipped/echo
 PASS
-$ edit testdata/script/codes.txtar  # record another code
+$ edit testdata/hypercase/go/_top/script/codes.hypercase/out/echo/outcome  # record another code
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.
-        out/echo/go/outcome differs (-golden +got):
+        out/echo/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
@@ -215,11 +215,11 @@ $ go test  # outcomes
             --- SKIP: TestCorpus/script/skipped/echo
 FAIL
 [exit 1]
-$ edit testdata/script/skipped.txtar  # record another reason
+$ edit testdata/hypercase/go/_top/script/skipped.hypercase/out/echo/outcome  # record another reason
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.
-        out/echo/go/outcome differs (-golden +got):
+        out/echo/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
@@ -227,7 +227,7 @@ $ go test  # outcomes
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/skipped: echo's probe says the input isn't for it.
         echo: Does what the input's do/ tree says.
-        out/echo/go/outcome differs (-golden +got):
+        out/echo/outcome differs (-golden +got):
         - skipped no reason
         + skipped the case is for no one
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::FileChange;
 use super::html::lines;
 use super::load::{ArchiveKey, CaseAt, CaseKey, InputKey, Snapshot, case_map_of};
-use crate::archive::{self, IN, InputId, InputKind, VIA};
+use super::report::{map_key, product_prefix};
+use crate::archive::{self, VIA};
 use crate::internal::{diff, registry, revmap};
 
 #[cfg(test)]
@@ -128,7 +129,7 @@ pub(super) fn inputs_of(
     let mut ranges: [BTreeMap<&[u8], Vec<&revmap::Range>>; 2] = Default::default(); // by section
     for i in 0..2 {
         let m = if shown[i] {
-            case_map_of(cases[i], &fc.path)
+            case_map_of(cases[i], &map_key(fc, &k.test))
         } else {
             None
         };
@@ -396,14 +397,12 @@ pub(super) fn excerpt_lines(
 }
 
 impl Snapshot {
-    /// Why lines of a section that a case's ranges point at may not be the
-    /// ones the case read, where the report can tell from the revision's
-    /// files, or empty: past a file converter whose case a gap marks
-    /// while it has committed files, whose product stays as committed while
-    /// the cases past it run on what the converter makes now; and in the
-    /// own inputs of a perturbation's variant that no registry lists, so
-    /// that no package owns it, and no update writes them. `c` is the
-    /// case's input. The section is named by its bytes, which are read as
+    /// Why lines of a section that a case's ranges name may not be the ones
+    /// the case read, where the report can tell from the revision's files,
+    /// or empty: past a file converter whose case a gap marks while it has
+    /// committed files, whose product stays as committed while the cases
+    /// past it run on what the converter makes now. `c` is the case's
+    /// input. The section is named by its bytes, which are read as
     /// UTF-8: a section that isn't, or whose name breaks the grammar, is no
     /// archive's, and its note is shown nowhere. Go: snapshot.note.
     pub(super) fn note(&self, c: &InputKey, section: &[u8]) -> String {
@@ -429,15 +428,6 @@ impl Snapshot {
                     "The case of {converter} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
                 );
             }
-        } else if m.top() == IN
-            && input.kind() == Some(InputKind::Perturbation)
-            && !self.listed(&c.corpus, input)
-        {
-            return format!(
-                "No {} registry owns the perturbation {}, so no update writes its variant's own inputs, and these may not be the lines the case read.",
-                input.lang(),
-                input.name()
-            );
         }
         String::new()
     }
@@ -456,7 +446,7 @@ impl Snapshot {
         };
         let mut files: Vec<String> = c.files.keys().cloned().collect();
         for f in c.product.keys() {
-            files.push(InputId::BASE.via(&k.test, f).to_string());
+            files.push(format!("{}{f}", product_prefix(&k.test)));
         }
         let patterns: Vec<&str> = test.outputs.iter().map(|o| o.pattern.as_str()).collect();
         for f in &files {
@@ -479,18 +469,18 @@ impl Snapshot {
 
 /// What keeps a range from naming lines of an archive's sections, or
 /// empty: a section the archive doesn't hold, or lines past the section's
-/// last. Go: badRange.
-pub(super) fn bad_range(r: &revmap::Range, sections: &BTreeMap<Vec<u8>, Vec<u8>>) -> String {
+/// last. The range's section is named `name`, as the inputs file writes
+/// it. Go: badRange.
+pub(super) fn bad_range(
+    r: &revmap::Range,
+    name: &str,
+    sections: &BTreeMap<Vec<u8>, Vec<u8>>,
+) -> String {
     match sections.get(&r.section) {
-        None => format!(
-            "the archive holds no section {}",
-            String::from_utf8_lossy(&r.section)
-        ),
-        Some(data) if r.end > line_count(data) => format!(
-            "{} has {}",
-            String::from_utf8_lossy(&r.section),
-            lines(line_count(data))
-        ),
+        None => format!("the archive holds no section {name}"),
+        Some(data) if r.end > line_count(data) => {
+            format!("{name} has {}", lines(line_count(data)))
+        }
         Some(_) => String::new(),
     }
 }

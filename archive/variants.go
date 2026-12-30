@@ -188,17 +188,13 @@ func (b Base) VariantSections(id InputID, view map[string][]byte) []Section {
 
 // CheckDeclined reports what makes a reason unfit for a perturbation's
 // declined section, whose one line it is: a reason is UTF-8 text, one line,
-// not empty, with no space at either end, and is kept as written, so no
-// line shaped like a section marker.
+// not empty, with no space at either end.
 func CheckDeclined(reason string) error {
 	if !utf8.ValidString(reason) {
 		return fmt.Errorf("%q can't be a declined section's reason: it isn't UTF-8", reason)
 	}
 	if !oneLine(reason) {
-		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)
-	}
-	if err := Holds([]byte(reason + "\n")); err != nil {
-		return fmt.Errorf("%q can't be held in a declined section: %v", reason, err)
+		return fmt.Errorf("%q can't be a declined section's reason: a reason is one line, not empty, with no space at either end", reason)
 	}
 	return nil
 }
@@ -230,7 +226,7 @@ func (a *Archive) checkVariants() []Problem {
 	}
 
 	// Each input's hand-written sections sit together, the base's first, so
-	// an update never moves one.
+	// each input reads as one.
 	seen := map[InputID]bool{}
 	last := InputID{}
 	for _, s := range a.Sections {

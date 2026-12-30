@@ -1,0 +1,15 @@
+== out/echo/failure 57 ==
+no error, and the input states one of circular, dangling
+
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 22 ==
+failed
+reads circular
+
+== out/echo/values.txt 10 ==
+A1 0
+B1 0
+

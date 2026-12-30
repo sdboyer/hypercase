@@ -334,7 +334,7 @@ impl ClosingGrid {
         for e in &sc.edits {
             s.edit(&self.archive, &e.name, |a| (e.f)(a));
         }
-        let before = Rc::new(index(archive::parse(&s.read(&self.archive))));
+        let before = Rc::new(index(s.merged(&self.archive)));
         let dir = s.temp_dir();
         let mut logs = ChildLogs::default();
         let mut runs = |name: &str, update: bool| -> Vec<Observed> {
@@ -349,7 +349,7 @@ impl ClosingGrid {
         };
         let normal = runs("normal", false);
         let update = runs("update", true);
-        let after = Rc::new(index(archive::parse(&s.read(&self.archive))));
+        let after = Rc::new(index(s.merged(&self.archive)));
         let u = Updated::new(
             after,
             self.owners(&s),
@@ -425,11 +425,11 @@ impl ClosingGrid {
                 .flat_map(|p| of.get(p).cloned().unwrap_or_default())
                 .collect();
             *a = a.place();
-            if let Err(ps) = a.check() {
+            if let Err(ps) = a.check_with_written() {
                 panic!("the scenarios make an archive with problems of form: {ps:?}");
             }
         });
-        let before = Rc::new(index(archive::parse(&s.read(&self.archive))));
+        let before = Rc::new(index(s.merged(&self.archive)));
         let dir = s.temp_dir();
         let mut logs = ChildLogs::default();
         let mut runs = |name: &str, update: bool| -> BTreeMap<String, Vec<Observed>> {
@@ -455,7 +455,7 @@ impl ClosingGrid {
         };
         let normal = runs("normal", false);
         let update = runs("update", true);
-        let after = Rc::new(index(archive::parse(&s.read(&self.archive))));
+        let after = Rc::new(index(s.merged(&self.archive)));
         let owners = self.owners(&s);
         let mut errors = Vec::new();
         // The inputs judged: the base, and each scenario's variant. Every
@@ -992,7 +992,7 @@ impl<'a> Judge<'a> {
             let mut c = NoteCheck {
                 g: self.g,
                 n: n.clone(),
-                cl: cl.clone(),
+                cl: in_merged_names(&cl),
                 kind: Judge::kind(&n).unwrap_or("").to_owned(),
                 case: false,
                 this: Observed::default(),
@@ -1324,6 +1324,24 @@ pub struct Indexed {
 pub struct CaseAt {
     pub prefix: String,
     pub test: String,
+}
+
+/// `cl`, what a closing says, with each file it says the update writes,
+/// adds, leaves or removes named as an archive merged with the members of
+/// packed files names it, as the judge reads archives: a closing names a
+/// file by its member's name in the archive's packed file in the Rust
+/// harness directory. may_write stays as the note names its file. Go:
+/// inMergedNames.
+fn in_merged_names(cl: &Claims) -> Claims {
+    let merged = |p: &str| {
+        archive::parse_harness_path(LANG.rust, p).map_or_else(|_| p.to_owned(), |m| m.to_string())
+    };
+    let mut cl = cl.clone();
+    cl.writes = merged(&cl.writes);
+    cl.leaves = merged(&cl.leaves);
+    cl.removes = merged(&cl.removes);
+    cl.only_adds = cl.only_adds.iter().map(|p| merged(p)).collect();
+    cl
 }
 
 /// Indexes an archive's sections. Go: index.

@@ -1,0 +1,34 @@
+== out/format/inputs 48 ==
+trail.txt
+values.txt
+  in/format/out/values.txt
+
+== out/format/outcome 7 ==
+passed
+
+== out/format/trail.txt 7 ==
+unpick
+
+== out/format/values.txt 5 ==
+A1 6
+
+== out/pick/inputs 0 ==
+
+== out/pick/outcome 7 ==
+passed
+
+== out/unpick/inputs 0 ==
+
+== out/unpick/outcome 7 ==
+passed
+
+== out/walk/inputs 36 ==
+values.txt
+  in/walk/out/values.txt
+
+== out/walk/outcome 7 ==
+passed
+
+== out/walk/values.txt 5 ==
+A1 6
+

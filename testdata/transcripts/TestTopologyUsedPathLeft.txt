@@ -14,7 +14,6 @@ $ go test  # topology-BN-baa-s21-c1-a
             --- PASS: TestCorpus/top1/base/list
 FAIL
 [exit 1]
-$ edit testdata/top0/base.txtar  # delete ./c's cases of top0's base, which no package writes now
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # topology-BN-baa-s21-c2-c
     what ran, in order:
         l2 ran on base

@@ -165,11 +165,13 @@ func TestTestdataLinks(t *testing.T) {
 }
 
 // TestLinks: Links returns each symbolic link under a directory, in
-// lexical order, and passes over no directory: it returns the links in the
-// repository's registries, testdata/hypercase/, and in another corpus
-// root below it, which Testdata passes over, besides the one Testdata
-// returns too. It returns a link in place of the directory alone, and the
-// walk's error, as for a directory that doesn't exist.
+// lexical order, a directory's links before those of a name that follows
+// the directory's but sorts before its links' paths, and passes over no
+// directory: it returns the links in the repository's registries,
+// testdata/hypercase/, and in another corpus root below it, which
+// Testdata passes over, besides those Testdata returns too. It returns a
+// link in place of the directory alone, and the walk's error, as for a
+// directory that doesn't exist.
 func TestLinks(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"td/a/x.txtar", "td/hypercase/go/..json", "td/nested/testdata/hypercase/go/..json", "td/nested/m.txtar"} {
@@ -184,6 +186,7 @@ func TestLinks(t *testing.T) {
 	td := filepath.Join(dir, "td")
 	for _, l := range []struct{ link, target string }{
 		{"td/a/y.txtar", "x.txtar"},
+		{"td/a-z.txtar", "a/x.txtar"},
 		{"td/hypercase/go/b.json", "..json"},
 		{"td/nested/n.txtar", "m.txtar"},
 		{"linked", "td"},
@@ -201,11 +204,11 @@ func TestLinks(t *testing.T) {
 		return rels
 	}
 	links, err := Links(td)
-	if want := []string{"a/y.txtar", "hypercase/go/b.json", "nested/n.txtar"}; err != nil || !slices.Equal(rels(links), want) {
+	if want := []string{"a/y.txtar", "a-z.txtar", "hypercase/go/b.json", "nested/n.txtar"}; err != nil || !slices.Equal(rels(links), want) {
 		t.Errorf("Links gave %q and the error %v; want %q", rels(links), err, want)
 	}
 	links, err = Testdata(td, nil, func(string, fs.DirEntry) {})
-	if want := []string{"a/y.txtar"}; err != nil || !slices.Equal(rels(links), want) {
+	if want := []string{"a/y.txtar", "a-z.txtar"}; err != nil || !slices.Equal(rels(links), want) {
 		t.Errorf("Testdata gave the links %q and the error %v; want %q", rels(links), err, want)
 	}
 
@@ -215,6 +218,36 @@ func TestLinks(t *testing.T) {
 	}
 	if _, err := Links(filepath.Join(dir, "missing")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Links of a missing directory gave the error %v, want one that it doesn't exist", err)
+	}
+}
+
+// TestLinksFirstError: of two directories Links can't read, it returns the
+// error of the one a walk in lexical order reaches first, though it lies
+// deeper than the other, and no links.
+func TestLinksFirstError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory of mode 0")
+	}
+	td := t.TempDir()
+	deep, shallow := filepath.Join(td, "a", "b", "x"), filepath.Join(td, "c")
+	for _, d := range []string{deep, shallow} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("x", filepath.Join(td, "a", "b", "y")); err != nil {
+		t.Skipf("making a symbolic link failed: %v", err)
+	}
+	for _, d := range []string{deep, shallow} {
+		if err := os.Chmod(d, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(d, 0o755) })
+	}
+	links, err := Links(td)
+	var pe *fs.PathError
+	if links != nil || !errors.As(err, &pe) || pe.Path != deep || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("Links gave %q and the error %v; want none, and the error that it can't read %s", links, err, deep)
 	}
 }
 

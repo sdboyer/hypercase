@@ -103,18 +103,20 @@ fn the_toys_goldens_are_gos() {
     compare("");
 }
 
-/// The path, from the top of the repository, of the registry of the
-/// language `lang` of the package at `rest` below the toy at `toy`, both
-/// slash paths, the toy's from the top: the language's directory of
-/// registries at the top, and the package's path from there, each /
-/// written ~.
+/// The path, from the top of the repository, of a file of the language
+/// `lang`'s harness directory of a package below the toy at `toy`, `rest`
+/// being the rest of the directory's name after the toy's path, then the
+/// file's path in it, both slash paths, the toy's from the top: the
+/// language's directory at the top, and the package's path from there,
+/// each / written ~.
 fn toy_registry(lang: &str, toy: &str, rest: &str) -> String {
     format!("{REGISTRIES}/{lang}/{}~{}", toy.replace('/', "~"), rest)
 }
 
-/// The registries of the language `lang` of the packages below the toy at
-/// `toy`, a slash path from the top of the repository, by the rest of
-/// their names after the toy's path, with their bytes.
+/// The files of the language `lang`'s harness directories of the packages
+/// below the toy at `toy`, a slash path from the top of the repository,
+/// their registries among them, each by the rest of its directory's name
+/// after the toy's path, then its path in the directory, with their bytes.
 fn toy_registries(lang: &str, toy: &str) -> BTreeMap<String, Vec<u8>> {
     let dir = go_tree().join(REGISTRIES).join(lang);
     let prefix = format!("{}~", toy.replace('/', "~"));
@@ -123,21 +125,51 @@ fn toy_registries(lang: &str, toy: &str) -> BTreeMap<String, Vec<u8>> {
         let e = e.unwrap();
         let name = e.file_name().into_string().expect("UTF-8 name");
         if let Some(rest) = name.strip_prefix(&prefix) {
-            let data = fs::read(e.path()).unwrap_or_else(|e| panic!("{name}: {e}"));
-            out.insert(rest.to_owned(), data);
+            for (p, data) in files_under(&e.path()) {
+                out.insert(format!("{rest}/{p}"), data);
+            }
         }
     }
     out
 }
 
-/// Each registry of a package of the toy is Go's toy's registry of the
-/// package at the same path below it, as the rewrite table rewrites it,
-/// and the toy has no other.
+/// The files under `dir`, by their slash paths from it, with their bytes.
+fn files_under(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    let mut dirs = vec![String::new()];
+    while let Some(d) = dirs.pop() {
+        let full = dir.join(&d);
+        for e in fs::read_dir(&full).unwrap_or_else(|e| panic!("{}: {e}", full.display())) {
+            let e = e.unwrap();
+            let name = e.file_name().into_string().expect("UTF-8 name");
+            let p = if d.is_empty() {
+                name
+            } else {
+                format!("{d}/{name}")
+            };
+            if e.file_type()
+                .unwrap_or_else(|e| panic!("{p}: {e}"))
+                .is_dir()
+            {
+                dirs.push(p);
+                continue;
+            }
+            let data = fs::read(e.path()).unwrap_or_else(|e| panic!("{p}: {e}"));
+            out.insert(p, data);
+        }
+    }
+    out
+}
+
+/// Each file of the harness directory of a package of the toy is Go's
+/// toy's at the same path in the harness directory of the package at the
+/// same path below it, as the rewrite table rewrites it, and the toy has
+/// no other.
 #[test]
-fn the_toys_registries_are_gos() {
+fn the_toys_harness_directories_are_gos() {
     let got = toy_registries(LANG.rust, RUST_TOY);
     let want = toy_registries(LANG.go, TOY);
-    assert!(!want.is_empty(), "Go's toy has no registry");
+    assert!(!want.is_empty(), "Go's toy has no harness directory");
     let mut fired = vec![0; RULES.len()];
     let mut problems = Vec::new();
     for (rest, data) in &want {
@@ -157,14 +189,14 @@ fn the_toys_registries_are_gos() {
     for rest in got.keys() {
         if !want.contains_key(rest) {
             problems.push(format!(
-                "the toy's {} is no registry of Go's toy",
+                "the toy's {} is no file of Go's toy's harness directories",
                 toy_registry(LANG.rust, RUST_TOY, rest)
             ));
         }
     }
     assert!(
         problems.is_empty(),
-        "the toy's registries are not Go's:\n{}",
+        "the toy's harness directories are not Go's:\n{}",
         problems.join("\n")
     );
 }

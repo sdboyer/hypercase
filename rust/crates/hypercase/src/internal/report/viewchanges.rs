@@ -8,7 +8,7 @@ use super::findings::findings_changes;
 use super::html::{cut_note, diff_line, excerpt_class, excerpt_text, range_class};
 use super::links::Linker;
 use super::load::Snapshot;
-use super::report::changes;
+use super::report::{changes, product_prefix};
 use super::view::view_text;
 use crate::archive::{InputId, TestId};
 use crate::internal::{diff, view};
@@ -73,11 +73,11 @@ pub(super) fn view_changes(
 /// A changed file of a case of the input `input` as the model has it,
 /// with the archive section that contains it: the input's
 /// `out/<test>/<lang>/` member of it, or, for its product's, its
-/// `via/<test>/<lang>/` member. A product's file's path is the base's
-/// `via/` member's name, as the report's maps have it. Go: viewFile.
+/// `via/<test>/<lang>/` member. A product's file's path is under
+/// `via/<test>/`, as an inputs file maps it. Go: viewFile.
 fn view_file(f: &FileChange, input: &InputId, test: &TestId) -> view::FileChange {
     let section = if f.product {
-        let via = InputId::BASE.via_dir(test);
+        let via = product_prefix(test);
         // Go: strings.TrimPrefix.
         let p = f.path.strip_prefix(&via).unwrap_or(&f.path);
         input.via(test, p).to_string()

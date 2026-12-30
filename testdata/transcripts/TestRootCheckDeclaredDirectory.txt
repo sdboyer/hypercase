@@ -5,8 +5,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-later
     --- PASS: TestCorpus/later
 FAIL
 [exit 1]
-$ rm testdata/script/twice.txtar  # 
-$ edit testdata/script/twice.txtar  # 
 $ go test  # pkg-a
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

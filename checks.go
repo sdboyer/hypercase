@@ -18,6 +18,8 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -27,9 +29,10 @@ import (
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
 // package's cases have run.
 //
-// Its findings are a golden, testdata/checks/<Name>.txt in the package's
-// directory: one finding per line, sorted byte by byte, each once. A
-// normal run compares them, and an update writes them.
+// Its findings are a golden, checks/<Name>.txt in the package's harness
+// directory, under testdata/hypercase/ at the repository's top: one
+// finding per line, sorted byte by byte, each once. A normal run compares
+// them, and an update writes them.
 type Check struct {
 	// Name names the check, and its findings' file, under the naming rule.
 	// Names are unique per package.
@@ -169,7 +172,8 @@ func (r *registrations) addCheck(c Check) {
 }
 
 // checkCheckName refuses a second corpus check, hypothesis or cross-check of
-// one name in the package, whose findings share testdata/checks/: kind
+// one name in the package, whose findings share checks/ in the package's
+// harness directory: kind
 // says which the new one is, as Check.kind does.
 func (r *registrations) checkCheckName(name, kind string) {
 	for _, o := range r.checks {
@@ -185,28 +189,27 @@ func (r *registrations) checkCheckName(name, kind string) {
 		case was == kind:
 			refuse(fmt.Sprintf("two cross-checks are named %s. Cross-check names are unique per package; rename one.", name))
 		case was != "cross-check" && kind != "cross-check":
-			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", name))
+			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", name))
 		default:
 			other := was
 			if was == "cross-check" {
 				other = kind
 			}
-			refuse(fmt.Sprintf("a %s and a cross-check are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", other, name))
+			refuse(fmt.Sprintf("a %s and a cross-check are named %s. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", other, name))
 		}
 	}
 }
 
-// findingsDir is the directory of the package's findings.
+// findingsDir is the directory of the package's findings, checks/ in its
+// harness directory.
 func (r *runner) findingsDir() string {
-	return r.abs(r.pkg.Findings())
+	return filepath.Join(r.top, filepath.FromSlash(r.harness), subtree.ChecksDir)
 }
 
 // runChecks runs the package's corpus checks, each the subtest
-// checks/<name>, over the cases as the files on disk commit them, and
-// fails each findings file no check of the package owns.
+// checks/<name>, over the cases as the files on disk commit them.
 func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 	t.Helper()
-	r.orphanFindings(t)
 	if len(r.checks) == 0 {
 		return
 	}
@@ -342,7 +345,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 			return
 		}
-		if err := archive.WriteFile(golden, data); err != nil {
+		if err := tempwrite.Unsynced(golden, data); err != nil {
 			t.Errorf("writing %s: %v", r.rel(golden), err)
 		}
 		return
@@ -352,30 +355,6 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 		t.Errorf("%s, %s's findings, has no golden.\nRun %s to write it, and read it before committing.", r.rel(golden), c.what(), r.updateCmd())
 	case !bytes.Equal(got, data):
 		t.Errorf("%s, %s's findings, differs (-golden +got):\n%s\nIf the change is intended, run %s and read the diff before committing.", r.rel(golden), c.what(), strings.TrimSuffix(diff.Lines(got, data), "\n"), r.updateCmd())
-	}
-}
-
-// orphanFindings fails each file under the package's testdata/checks/
-// that is no check's findings, in a normal run. An update leaves it.
-func (r *runner) orphanFindings(t *testing.T) {
-	t.Helper()
-	entries, err := os.ReadDir(r.findingsDir())
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("reading %s: %v", r.rel(r.findingsDir()), err)
-		}
-		return
-	}
-	for _, e := range entries {
-		p := filepath.Join(r.findingsDir(), e.Name())
-		name, ok := strings.CutSuffix(e.Name(), ".txt")
-		switch {
-		case archive.IsTemp(e.Name()):
-			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(p))
-		case r.update:
-		case !ok || e.IsDir() || !slices.ContainsFunc(r.checks, func(c Check) bool { return c.Name == name }):
-			t.Errorf("%s is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", r.rel(p), r.updateCmd())
-		}
 	}
 }
 
@@ -506,6 +485,9 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			if ps := a.Check(); len(ps) > 0 {
 				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
+			if a, err = r.readMerged(d, corpus, name, a); err != nil {
+				return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", r.rel(p), err)
+			}
 			type checkedInput struct {
 				id         archive.InputID
 				flaws      []string
@@ -517,16 +499,15 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			for _, v := range a.Variants() {
 				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
 				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
-					tr, ok := perturbations[corpus][v.ID]
-					if !ok {
-						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s", r.rel(p), v.ID, corpus, v.ID.Lang(), name)
-					}
+					// ReadDeclared reads the variants of the perturbations
+					// the corpus type lists alone.
+					tr := perturbations[corpus][v.ID]
 					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
 						continue
 					}
-					// A gap that marks the variant the archive records
-					// keeps its committed inputs, whatever the perturbation
+					// A gap that marks the variant whose files are
+					// committed keeps its committed inputs, whatever the perturbation
 					// makes now, and the run of the package that owns it
 					// reports a decline.
 					mark, marked := marks[casemarks.Case{Input: v.ID}]
@@ -535,11 +516,11 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 					}
 					var neither []string
 					if c.flaws, neither = registry.VariantFlaws(tr.Gives, tr.Keeps, stated); len(neither) > 0 && !marked {
-						unrecorded := "The archive doesn't record the decline"
+						unrecorded := "Its committed files don't record the decline"
 						if declined {
-							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
+							unrecorded = "Its declined file sits beside the variant's inputs, so it records no decline"
 						}
-						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.ID, name, andList(neither), name, unrecorded, name)
+						return nil, fmt.Errorf("%s: %s has committed files, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.ID, name, andList(neither), name, unrecorded, name)
 					}
 				}
 				inputs = append(inputs, c)

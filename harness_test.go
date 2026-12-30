@@ -15,7 +15,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"golang.org/x/mod/module"
 )
 
@@ -88,6 +92,12 @@ func init() {
 	}
 	if !ok {
 		register, ok = concurrentRegistrations[name]
+	}
+	if !ok {
+		register, ok = subtreeRegistrations[name]
+	}
+	if !ok {
+		register, ok = benchRegistrations[name]
 	}
 	if !ok {
 		register, ok = testingRegistrations[name]
@@ -491,9 +501,13 @@ func (s *sandbox) normalize(out []byte) string {
 
 func (s *sandbox) path(rel string) string { return filepath.Join(s.dir, filepath.FromSlash(rel)) }
 
-// read returns a file in the sandbox.
+// read returns a file in the sandbox, or a member of a packed file, by
+// its location, as subtree.SplitMember splits it.
 func (s *sandbox) read(rel string) []byte {
 	s.t.Helper()
+	if data, ok := s.member(rel); ok {
+		return data
+	}
 	data, err := os.ReadFile(s.path(rel))
 	if err != nil {
 		s.t.Fatal(err)
@@ -501,14 +515,83 @@ func (s *sandbox) read(rel string) []byte {
 	return data
 }
 
-// write writes a file in the sandbox, as a person's edit, and notes it.
-func (s *sandbox) write(rel string, data []byte, why string) {
+// member returns the bytes of the member of a packed file at rel, by its
+// location, as subtree.SplitMember splits it, and reports whether rel is
+// a member's location. It fails the test where the packed file has no
+// such member.
+func (s *sandbox) member(rel string) ([]byte, bool) {
 	s.t.Helper()
-	if err := os.MkdirAll(filepath.Dir(s.path(rel)), 0o755); err != nil {
+	file, name, ok := subtree.SplitMember(rel)
+	if !ok {
+		return nil, false
+	}
+	data, found := s.packed(file)[name]
+	if !found {
+		s.t.Fatalf("%s has no member %s", file, name)
+	}
+	return data, true
+}
+
+// packed returns the members of the packed file at rel, by name, or none
+// where it isn't there.
+func (s *sandbox) packed(rel string) map[string][]byte {
+	s.t.Helper()
+	data, err := os.ReadFile(s.path(rel))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
 		s.t.Fatal(err)
 	}
-	if err := os.WriteFile(s.path(rel), data, 0o644); err != nil {
+	ms, err := subtree.Unpack(data)
+	if err != nil {
+		s.t.Fatalf("%s: %v", rel, err)
+	}
+	members := map[string][]byte{}
+	for _, m := range ms {
+		members[m.Name] = m.Data
+	}
+	return members
+}
+
+// setMember sets the member at loc, a location as subtree.SplitMember
+// splits it, to data in its packed file in a snapshot.
+func (s *sandbox) setMember(files map[string][]byte, loc string, data []byte) {
+	s.t.Helper()
+	file, name, ok := subtree.SplitMember(loc)
+	if !ok {
+		s.t.Fatalf("%s is no member of a packed file", loc)
+	}
+	ms, err := subtree.Unpack(files[file])
+	if err != nil {
+		s.t.Fatalf("%s: %v", file, err)
+	}
+	members := map[string][]byte{name: data}
+	for _, m := range ms {
+		if m.Name != name {
+			members[m.Name] = m.Data
+		}
+	}
+	if files[file], err = subtree.Pack(members); err != nil {
 		s.t.Fatal(err)
+	}
+}
+
+// write writes a file in the sandbox, or a member of a packed file, by its
+// location, as subtree.SplitMember splits it, as a person's edit, and
+// notes it.
+func (s *sandbox) write(rel string, data []byte, why string) {
+	s.t.Helper()
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { m[name] = data }); err != nil {
+			s.t.Fatal(err)
+		}
+	} else {
+		if err := os.MkdirAll(filepath.Dir(s.path(rel)), 0o755); err != nil {
+			s.t.Fatal(err)
+		}
+		if err := os.WriteFile(s.path(rel), data, 0o644); err != nil {
+			s.t.Fatal(err)
+		}
 	}
 	fmt.Fprintf(&s.transcript, "$ edit %s  # %s\n", rel, why)
 }
@@ -519,19 +602,141 @@ func (s *sandbox) cat(rel string) {
 	fmt.Fprintf(&s.transcript, "$ cat %s\n%s", rel, s.read(rel))
 }
 
-// remove removes a file in the sandbox, as a person's edit, and notes it.
+// remove removes a file in the sandbox, or a member of a packed file, by
+// its location, as subtree.SplitMember splits it, as a person's edit, and
+// notes it.
 func (s *sandbox) remove(rel, why string) {
 	s.t.Helper()
-	if err := os.Remove(s.path(rel)); err != nil {
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		if _, found := s.packed(file)[name]; !found {
+			s.t.Fatalf("%s has no member %s", file, name)
+		}
+		if err := subtree.Rewrite(s.path(file), func(m map[string][]byte) { delete(m, name) }); err != nil {
+			s.t.Fatal(err)
+		}
+	} else if err := os.Remove(s.path(rel)); err != nil {
 		s.t.Fatal(err)
 	}
 	fmt.Fprintf(&s.transcript, "$ rm %s  # %s\n", rel, why)
 }
 
-// exists reports whether a file is in the sandbox.
+// exists reports whether a file is in the sandbox, or a member of a packed
+// file, by its location, as subtree.SplitMember splits it.
 func (s *sandbox) exists(rel string) bool {
+	s.t.Helper()
+	if file, name, ok := subtree.SplitMember(rel); ok {
+		_, found := s.packed(file)[name]
+		return found
+	}
 	_, err := os.Stat(s.path(rel))
 	return err == nil
+}
+
+// A sandboxHarness is a harness directory of the sandbox: its slash path
+// from the sandbox's top, and its language.
+type sandboxHarness struct{ dir, lang string }
+
+// harnessDirs returns the harness directories of the sandbox, in order.
+func (s *sandbox) harnessDirs() []sandboxHarness {
+	s.t.Helper()
+	var hs []sandboxHarness
+	langs, err := os.ReadDir(s.path(introot.Registries))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, l := range langs {
+		entries, err := os.ReadDir(s.path(path.Join(introot.Registries, l.Name())))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				hs = append(hs, sandboxHarness{path.Join(introot.Registries, l.Name(), e.Name()), l.Name()})
+			}
+		}
+	}
+	return hs
+}
+
+// mergedFrom returns the archive at rel merged with the members of its
+// packed file in every harness directory of the sandbox, under the names an
+// archive's grammar gives them, as a run reads its input, and the harness
+// directory each update-written section's file is in.
+func (s *sandbox) mergedFrom(rel string) (*archive.Archive, map[string]sandboxHarness) {
+	s.t.Helper()
+	a := archive.Parse(s.read(rel))
+	corpus, name := path.Base(path.Dir(rel)), strings.TrimSuffix(path.Base(rel), ".txtar")
+	from := map[string]sandboxHarness{}
+	var files [][]archive.Section
+	for _, h := range s.harnessDirs() {
+		f, err := subtree.Read(os.DirFS(s.dir), h.dir, h.lang, corpus, name)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, sec := range f.Sections {
+			from[sec.Name] = h
+		}
+		files = append(files, f.Sections)
+	}
+	m, err := subtree.Merge(a, files...)
+	if err != nil {
+		s.t.Fatalf("merging %s: %v", rel, err)
+	}
+	return m, from
+}
+
+// merged returns the archive at rel merged with the members of its packed
+// file in every harness directory of the sandbox, as mergedFrom does.
+func (s *sandbox) merged(rel string) *archive.Archive {
+	s.t.Helper()
+	a, _ := s.mergedFrom(rel)
+	return a
+}
+
+// ownerOf returns the harness directory of the sandbox whose registry
+// says its package's update writes the file of m, an update-written
+// section of an archive of the corpus, or the root package's of m's
+// language where none does.
+func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
+	s.t.Helper()
+	l := m.Input().Lang()
+	if m.Top() == archive.Out || m.Top() == archive.Via {
+		l = m.Test().Lang()
+	}
+	for _, h := range s.harnessDirs() {
+		data, err := os.ReadFile(s.path(path.Join(h.dir, introot.RegistryFile)))
+		if err != nil || h.lang != l {
+			continue
+		}
+		g, err := registry.Parse(data)
+		if err != nil {
+			continue
+		}
+		switch m.Top() {
+		case archive.Out, archive.Via:
+			for _, su := range g.Suites {
+				if su.Name == m.Test().Name() {
+					return h
+				}
+			}
+			for _, c := range g.Converters {
+				if c.Owned && c.Name == m.Test().Name() {
+					return h
+				}
+			}
+		default:
+			for _, ty := range g.Types {
+				for _, tr := range ty.Perturbations {
+					if ty.Dir == corpus && tr.Owned && tr.Name == m.Input().Name() {
+						return h
+					}
+				}
+			}
+		}
+	}
+	return sandboxHarness{registry.DirOf(l, introot.TopDir()), l}
 }
 
 // snapshot returns every file in the sandbox, by slash path.
@@ -661,5 +866,17 @@ func (s *sandbox) done() {
 	}
 	if !bytes.Equal(got, want) {
 		s.t.Errorf("%s differs (-golden +got):\n%s\nIf the change is intended, run %s=1 go test ./... and read the diff.", golden, diff.Lines(want, got), transcriptsVar)
+	}
+}
+
+// catInput records in the transcript the archive at rel, then each file
+// of its directory in each harness directory of the sandbox, in path
+// order: the archive's hand-written sections, and what the updates wrote
+// for its cases.
+func (s *sandbox) catInput(rel string) {
+	s.t.Helper()
+	s.cat(rel)
+	for _, p := range s.harnessFilesOf(rel) {
+		s.cat(p)
 	}
 }

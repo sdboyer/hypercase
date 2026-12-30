@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +23,7 @@ func TestViewRanks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			c := revisions(t, g, module(tt.a), module(tt.b))
+			c := revisions(t, g, rankModule(tt.a), rankModule(tt.b))
 			r, err := report.Build(report.Options{Dir: g.Dir, Env: gittest.Env(), A: c[0], B: c[1]})
 			if err != nil {
 				t.Fatal(err)
@@ -196,7 +194,7 @@ func TestViewUnreached(t *testing.T) {
 	}
 	tests := len(model(t, g, "step11").Matrix.Tests)
 
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
+	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	ch := model(t, g, "step11", "--base", "HEAD").Changes
 	if want := (view.Unchanged{Inputs: inputs["csv"] + inputs["sheet"]}); ch.Unchanged != want {
 		t.Errorf("fresh added: unchanged %+v, want %+v", ch.Unchanged, want)
@@ -204,10 +202,11 @@ func TestViewUnreached(t *testing.T) {
 	if want := (view.Unreached{Tests: 1}); ch.Unreached != want {
 		t.Errorf("fresh added: unreached %+v, want %+v, import", ch.Unreached, want)
 	}
-	g.Remove("step11/testdata/sheet/fresh.txtar")
+	removeArchive(t, g, "step11/testdata/sheet/fresh.txtar")
 
 	const prices = "step11/testdata/csv/prices.txtar"
-	data, err := os.ReadFile(filepath.Join(g.Dir, prices))
+	mapping := harnessFile(t, g, prices, "out/import/go/inputs")
+	data, err := readMember(t, g, mapping)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +214,7 @@ func TestViewUnreached(t *testing.T) {
 	if !strings.Contains(string(data), a1) {
 		t.Fatalf("%s maps no A1 of import's to its first line", prices)
 	}
-	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	write(t, g, map[string]string{mapping: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
 	ch = model(t, g, "step11", "--base", "HEAD").Changes
 	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != goTest("import") {
 		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)

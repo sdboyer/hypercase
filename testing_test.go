@@ -126,6 +126,7 @@ func TestTesting(t *testing.T) {
 	s.passes(s.update("testing", "-test.run=^TestCorpus$/script/env"))
 	s.hasSections("testdata/script/env.txtar", map[string]string{"out/real/go/env.txt": verdictEnv + " set: false\n"})
 	s.remove("testdata/script/env.txtar", "drop the input that writes whether the variable is set")
+	s.remove(harnessDir(".")+"script/env.hypercase", "drop the files of its cases")
 
 	// The child runs under the test binary's -short, its -cpu, as
 	// GOMAXPROCS, its -timeout, its -parallel and its -fullpath. The run
@@ -138,6 +139,7 @@ func TestTesting(t *testing.T) {
 	s.passes(s.exec(".", "testing", []string{fixtureUpdate + "=1"}, append(flags, "-test.fullpath")...))
 	s.hasSections("testdata/script/flags.txtar", map[string]string{"out/real/go/flags.txt": "short: true\nprocs: 3\ndeadline: true\nparallel: 2\nfullpath: true\n"})
 	s.remove("testdata/script/flags.txtar", "drop the input that writes its flags")
+	s.remove(harnessDir(".")+"script/flags.hypercase", "drop the files of its cases")
 
 	// A failure in the child after its cases fails the parent, where no
 	// test T.Testing gave failed.
@@ -213,8 +215,8 @@ func TestTestingConcurrentInputs(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/testing/script/a/real/f", "--- PASS: TestCorpus/testing/script/b/real/f")
 	s.note("FIXTURE_UPDATE_GOLDEN=1 go test -parallel=2, with testing-concurrent, passes: the f's of a and b met. Its output isn't recorded: the child's lines come in the order its tests ran.")
-	s.cat("testdata/script/a.txtar")
-	s.cat("testdata/script/b.txtar")
+	s.catInput("testdata/script/a.txtar")
+	s.catInput("testdata/script/b.txtar")
 
 	// The run at once, under -parallel 1 and above it, and the run one at
 	// a time, of the fixture's inputs, one whose f fails, which a gap

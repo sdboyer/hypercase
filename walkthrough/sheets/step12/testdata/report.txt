@@ -20,19 +20,19 @@ disappeared
 bytes changed
   csv/wrapped calc/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/go/sheet/B1:2-2
-      + via/import/go/sheet/A1:2-2
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
   csv/wrapped import/go: passed
-    via/import/go/sheet/A1 changed
+    via/import/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
       + in/csv/wrapped.csv:1-2
-    via/import/go/sheet/B1 ranges changed
+    via/import/sheet/B1 ranges changed
       - in/csv/wrapped.csv:1-2
       + in/csv/wrapped.csv:2-3
   csv/wrapped parse/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/go/sheet/B1:2-2
-      + via/import/go/sheet/A1:2-2
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
   sheet/notes calc/go: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes parse/go: passed; codes S101; reads malformed

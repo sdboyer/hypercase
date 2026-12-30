@@ -1,0 +1,43 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 26 ==
+parse: A1: unexpected "-"
+
+== out/parse/failure 49 ==
+can't parse the sheet: parse: A1: unexpected "-"
+
+== out/parse/inputs 23 ==
+error.txt
+  all inputs
+
+== out/parse/outcome 7 ==
+failed
+
+== perturbation/looped/in/sheet/table.txt 96 ==
+  |    A    |    B    |
+--+---------+---------+
+1 | =A1     |         |
+2 |         |         |
+
+== perturbation/looped/out/evaluate/error.txt 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/out/evaluate/inputs 23 ==
+error.txt
+  all inputs
+
+== perturbation/looped/out/evaluate/outcome 22 ==
+passed
+reads circular
+
+== perturbation/looped/out/parse/inputs 32 ==
+via/parse/cells/A1
+  all inputs
+
+== perturbation/looped/out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/via/parse/cells/A1 4 ==
+=A1
+

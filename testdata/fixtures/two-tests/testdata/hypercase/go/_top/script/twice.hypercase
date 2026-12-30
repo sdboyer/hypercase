@@ -1,0 +1,20 @@
+== out/echo/inputs 34 ==
+values.txt
+  in/do/out/values.txt
+
+== out/echo/outcome 7 ==
+passed
+
+== out/echo/values.txt 5 ==
+A1 6
+
+== out/shout/inputs 37 ==
+values.txt
+  in/shout/out/values.txt
+
+== out/shout/outcome 7 ==
+passed
+
+== out/shout/values.txt 7 ==
+A1 SIX
+

@@ -8,13 +8,13 @@ $ go test -parallel=2  # concurrent-meet
 === NAME  TestCorpus/script/b/echo
     script/b: b meets a, then writes its values and its stderr.
         echo: Does what the input's do/ tree says.
-        out/echo/go/inputs has no golden.
+        out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/outcome has no golden.
+        out/echo/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/stderr.txt has no golden.
+        out/echo/stderr.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/go/values.txt has no golden.
+        out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -49,16 +49,16 @@ a-b 2
 B1 b
 -- in/do/stderr --
 written by b
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/inputs
 stderr.txt
   in/do/stderr
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/outcome
 passed
--- out/echo/go/stderr.txt --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/stderr.txt
 written by b
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/b.hypercase/out/echo/values.txt
 B1 b
 $ go test -parallel=2  # concurrent-meet
 === NAME  TestCorpus/script/a/echo

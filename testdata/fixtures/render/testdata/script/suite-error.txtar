@@ -7,9 +7,3 @@ parse: boom
 malformed
 -- gaps --
 parse/go Panics on a script with a panic tree. Waits on sheets#5.
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/resolve/go/outcome --
-stopped parse

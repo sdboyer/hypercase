@@ -97,7 +97,6 @@ $ go test  # tr-unowned-noroot
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/script/twice.txtar  # edit upper's input by hand
 $ go test ./b  # tr-b
     the registries of the module-root corpus disagree: the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
         Give it to hypercase.Own in one package that registers its corpus type.
@@ -106,72 +105,7 @@ $ go test ./b  # tr-b
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
-    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        copy: Does what the input's do/ tree says.
-        perturbation/upper/go/out/copy/go/values.txt differs (-golden +got):
-        - A1 SIX
-        + A1 SEVEN
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
-        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
-        - A1 SEVEN
-        + A1 SIX
-        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
 --- FAIL: TestCorpus
-    --- FAIL: TestCorpus/script
-        --- PASS: TestCorpus/script/errs
-            --- PASS: TestCorpus/script/errs/copy
-            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
-            --- PASS: TestCorpus/script/errs/perturbation/upper/go
-                --- PASS: TestCorpus/script/errs/perturbation/upper/go/copy
-        --- PASS: TestCorpus/script/garbled
-            --- PASS: TestCorpus/script/garbled/copy
-            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
-            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
-        --- FAIL: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/copy
-            --- PASS: TestCorpus/script/twice/perturbation/looped/go
-                --- PASS: TestCorpus/script/twice/perturbation/looped/go/copy
-            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
-                --- FAIL: TestCorpus/script/twice/perturbation/upper/go/copy
-FAIL
-[exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
-    The update fails on none of the disagreements of the registries of the module-root corpus:
-          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
-    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
-    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
-    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/errs
-            --- PASS: TestCorpus/script/errs/echo
-            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
-            --- PASS: TestCorpus/script/errs/perturbation/upper/go
-                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
-        --- PASS: TestCorpus/script/garbled
-            --- PASS: TestCorpus/script/garbled/echo
-            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
-            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
-        --- PASS: TestCorpus/script/twice
-            --- PASS: TestCorpus/script/twice/echo
-            --- PASS: TestCorpus/script/twice/perturbation/looped/go
-                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
-            --- PASS: TestCorpus/script/twice/perturbation/upper/go
-                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
-PASS
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
-    The update fails on none of the disagreements of the registries of the module-root corpus:
-          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
-    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
-    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
-    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
---- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/errs
             --- PASS: TestCorpus/script/errs/copy
@@ -188,7 +122,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
                 --- PASS: TestCorpus/script/twice/perturbation/looped/go/copy
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
-PASS
+FAIL
+[exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned
     The update fails on none of the disagreements of the registries of the module-root corpus:
           the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
@@ -224,20 +159,8 @@ $ go test  # tr-unowned
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
-    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        echo: Does what the input's do/ tree says.
-        perturbation/upper/go/out/echo/go/values.txt differs (-golden +got):
-        - A1 SIX
-        + A1 SEVEN
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
-        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
-        - A1 SEVEN
-        + A1 SIX
-        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
 --- FAIL: TestCorpus
-    --- FAIL: TestCorpus/script
+    --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/errs
             --- PASS: TestCorpus/script/errs/echo
             --- SKIP: TestCorpus/script/errs/perturbation/looped/go
@@ -247,11 +170,11 @@ $ go test  # tr-unowned
             --- PASS: TestCorpus/script/garbled/echo
             --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
             --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
-        --- FAIL: TestCorpus/script/twice
+        --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/perturbation/looped/go
                 --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
-            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
-                --- FAIL: TestCorpus/script/twice/perturbation/upper/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]

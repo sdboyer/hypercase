@@ -1,0 +1,38 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/import/inputs 76 ==
+via/import/sheet/A1
+  in/csv/loop.csv
+via/import/sheet/B1
+  in/csv/loop.csv
+
+== out/import/outcome 7 ==
+passed
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/error.txt 58 ==
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+
+== out/resolve/inputs 62 ==
+error.txt
+  via/import/sheet/A1:1-1
+  via/import/sheet/B1:1-1
+
+== out/resolve/outcome 33 ==
+passed
+codes S201
+reads circular
+
+== via/import/sheet/A1 4 ==
+=B1
+
+== via/import/sheet/B1 4 ==
+=A1
+

@@ -73,6 +73,7 @@ impl Populated for Registry {
             format: 1,
             corpus_root: parse_repo_dir("x").expect("x is a directory of a repository"),
             test_files: vec!["x".to_owned()],
+            target: "x".to_owned(),
             update: Update::populated(),
             root_package: true,
             codes: true,

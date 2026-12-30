@@ -7,9 +7,3 @@ yes
 D1: not a number
 -- flaws --
 malformed
--- out/evaluate/go/outcome --
-stopped parse
--- out/format/go/outcome --
-stopped parse
--- out/resolve/go/outcome --
-stopped parse

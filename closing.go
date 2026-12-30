@@ -104,8 +104,9 @@ type closing struct {
 
 // claims are what a closing says the update does with a case, and writes
 // or leaves. TestClosings checks each field against what the update did,
-// and fails on a field it has no check for. A section is named whole, as
-// the archive holds it.
+// and fails on a field it has no check for. A file is named as a message
+// names it, by its member's name in the archive's packed file in the Go
+// harness directory.
 type claims struct {
 	// Does is what the update does with the case, as fateWords words its
 	// fate there, where it does otherwise than this run. It is "" in the
@@ -118,12 +119,12 @@ type claims struct {
 	// Variant names the perturbation on whose output the update stages the
 	// input, a variant of it, where this run reads its committed inputs.
 	Variant string `json:"variant,omitempty"`
-	// Reruns names the file converter the update reruns, whose outcome and
-	// product this run reads from the archive: the last on the case's path
-	// that the update reaches.
+	// Reruns names the file converter the update reruns, whose committed
+	// outcome and product this run reads: the last on the case's path that
+	// the update reaches.
 	Reruns string `json:"reruns,omitempty"`
-	// Reads names the last file converter on the case's path, whose outcome
-	// and product this run reads from the archive, where, in the update,
+	// Reads names the last file converter on the case's path, whose
+	// committed outcome and product this run reads, where, in the update,
 	// converting stops at a converter before every file converter there, so
 	// it reaches none of them, and stages no variant.
 	Reads string `json:"reads,omitempty"`
@@ -133,8 +134,8 @@ type claims struct {
 	Unwritten string `json:"unwritten,omitempty"`
 	// CantTell names the file converter on the case's path that the package
 	// doesn't own, so it can't tell what the update does with the case: a
-	// normal run of the package reads the converter's outcome and product
-	// from the archive, and only the package that owns it runs it. A
+	// normal run of the package reads the converter's committed outcome and
+	// product, and only the package that owns it runs it. A
 	// converter before it may fail in the update, which then reaches it in
 	// no package, so CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
@@ -362,9 +363,9 @@ func (st *staging) tail(n note) closing {
 		case f.fault != "":
 			return closing{advice: "Fix the probe."}
 		case f.skip != "":
-			return closing{"If the suite should run on the input, fix the probe. If not, delete the section by hand;", claims{Leaves: n.file}}
+			return closing{"If the suite should run on the input, fix the probe. If not, delete the file by hand;", claims{Leaves: n.file}}
 		}
-		return closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the section by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
+		return closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the file by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
 	case aboutProductOrphan:
 		switch {
 		case f.runs() && st.ran:
@@ -427,7 +428,7 @@ func (st *staging) text(n note, c closing) string {
 	sep := " "
 	switch {
 	case cl.CantTell != "":
-		how := fmt.Sprintf("a normal run reads %s's outcome and product from the archive", cl.CantTell)
+		how := fmt.Sprintf("a normal run reads %s's committed outcome and product", cl.CantTell)
 		if s := staged(cl); s != "" {
 			how = s + ", and " + how
 		}
@@ -569,10 +570,10 @@ func (s said) then(more string) said { return said{s.own + more, s.joined + more
 func staged(cl claims) string {
 	var how []string
 	if cl.Variant != "" {
-		how = append(how, fmt.Sprintf("it runs the variant on what %s makes now, where a normal run reads the inputs the archive holds", cl.Variant))
+		how = append(how, fmt.Sprintf("it runs the variant on what %s makes now, where a normal run reads the variant's committed inputs", cl.Variant))
 	}
 	if cl.Reruns != "" {
-		how = append(how, fmt.Sprintf("it reruns %s, whose outcome and product a normal run reads from the archive", cl.Reruns))
+		how = append(how, fmt.Sprintf("it reruns %s, whose committed outcome and product a normal run reads", cl.Reruns))
 	}
 	return strings.Join(how, ", and ")
 }
@@ -609,9 +610,9 @@ func (st *staging) does(cl claims) string {
 		// input. One before every file converter on the path, with no
 		// variant, leaves the update nothing it stages otherwise than this
 		// run: what differs is the outcome and product of the last one,
-		// which this run reads from the archive, as Reads names it.
+		// whose committed files this run reads, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: converting stopped at %s, on %s's path, where the converter has no product for the input, before %s, whose outcome and product a normal run reads from the archive.", u, test, detail, test, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: converting stopped at %s, on %s's path, where the converter has no product for the input, before %s, whose committed outcome and product a normal run reads.", u, test, detail, test, cl.Reads)
 		}
 		return fmt.Sprintf("%s doesn't run %s: %s, and converting stopped at %s, on %s's path, where the converter has no product for the input.", u, test, how, detail, test)
 	}

@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // A Step is a corpus root of the toy, and the change its report test
@@ -62,9 +63,14 @@ type Step struct {
 var keep = flag.String("reporttest.keep", "", "make the report's scratch repository in `dir`, which must not exist, and leave it there")
 
 // An Edit is one change to a file of the scratch module, by slash path from
-// its root: the file renamed to To, or else Old replaced by New, once.
+// its root: the file, or a directory and everything below it, deleted
+// where Delete says so, the file renamed to To, or else Old replaced by
+// New, once. A path may be a member of a packed file in a harness
+// directory, by its location, as subtree.SplitMember splits it, which is
+// deleted, or has Old replaced, as a file is.
 type Edit struct {
 	Path     string
+	Delete   bool
 	To       string
 	Old, New string
 }
@@ -197,6 +203,20 @@ func notes(out []byte) []byte {
 
 // scratchRepo returns the directory Report makes its scratch repository in:
 // keep, made new, where it is set, or else a new directory temp returns.
+// WriteMember writes data as the member of a packed file at p, a member's
+// location from the scratch module's root, as subtree.SplitMember splits
+// it, as a run before can leave a member.
+func WriteMember(t *testing.T, repo, p string, data []byte) {
+	t.Helper()
+	file, name, ok := subtree.SplitMember(p)
+	if !ok {
+		t.Fatalf("%s is no member's location", p)
+	}
+	if err := subtree.Rewrite(filepath.Join(repo, filepath.FromSlash(file)), func(m map[string][]byte) { m[name] = data }); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func scratchRepo(keep string, temp func() string) (string, error) {
 	if keep == "" {
 		return temp(), nil
@@ -230,7 +250,35 @@ func (s Step) Commit(t *testing.T, files []string, want string) {
 
 func (e Edit) apply(t *testing.T, repo string) {
 	t.Helper()
+	if file, name, ok := subtree.SplitMember(e.Path); ok && e.To == "" {
+		err := subtree.Rewrite(filepath.Join(repo, filepath.FromSlash(file)), func(m map[string][]byte) {
+			data, found := m[name]
+			switch {
+			case !found:
+				t.Fatalf("%s has no member %s", file, name)
+			case e.Delete:
+				delete(m, name)
+			case bytes.Count(data, []byte(e.Old)) != 1:
+				t.Fatalf("%s contains %q %d times, and the change replaces it once", e.Path, e.Old, bytes.Count(data, []byte(e.Old)))
+			default:
+				m[name] = bytes.Replace(data, []byte(e.Old), []byte(e.New), 1)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	p := filepath.Join(repo, filepath.FromSlash(e.Path))
+	if e.Delete {
+		if _, err := os.Lstat(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	if e.To != "" {
 		if err := os.Rename(p, filepath.Join(repo, filepath.FromSlash(e.To))); err != nil {
 			t.Fatal(err)

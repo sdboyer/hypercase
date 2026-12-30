@@ -207,7 +207,7 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 	}
 	writeFile(t, reg, []byte("{"))
 	_, err = Create(corpusIn(t, mod, "."), project, sheetType, "once", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/pkg.json can't be read: it is not a registry: unexpected end of JSON input, so Create can't tell what corpus root it names.\nCreate writes nothing until each is fixed. Each path is from the module root, "+mod+".\nFix or delete each file whose corpus root can't be told.")
+	is(t, err, "testdata/hypercase/go/pkg/registry.json can't be read: it is not a registry: unexpected end of JSON input, so Create can't tell what corpus root it names.\nCreate writes nothing until each is fixed. Each path is from the module root, "+mod+".\nFix or delete each file whose corpus root can't be told.")
 }
 
 // TestCreateNoRepository: a corpus root in no git repository, no directory
@@ -247,16 +247,16 @@ func TestCreateStaleRegistry(t *testing.T) {
 	refused := "Create writes nothing until each is fixed. Each path is from the module root, " + mod + ".\n" +
 		"Delete each registry whose test file patterns match no file, or restore its package's tests."
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/..json"+staleWhy+".\n"+refused)
+	is(t, err, "testdata/hypercase/go/_top/registry.json"+staleWhy+".\n"+refused)
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 	old := writeRegistryOf(t, filepath.Join(mod, "old"), "corp", registry.Registry{}, false)
 	writeRegistry(t, filepath.Join(mod, "pkg"), "corp")
 	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/..json"+staleWhy+".\ntestdata/hypercase/go/old.json"+staleWhy+".\n"+refused)
+	is(t, err, "testdata/hypercase/go/_top/registry.json"+staleWhy+".\ntestdata/hypercase/go/old/registry.json"+staleWhy+".\n"+refused)
 	writeFile(t, filepath.Join(mod, testFile), []byte("package corpus\n"))
-	if err := os.Remove(old); err != nil {
+	if err := os.RemoveAll(filepath.Dir(old)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees)); err != nil {
@@ -278,7 +278,7 @@ func TestCreateLinkedRegistry(t *testing.T) {
 	writeRegistryOf(t, filepath.Join(mod, "pkg"), "corp", registry.Registry{Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, false)
 	before := dirs(t, mod)
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/pkg.json is a registry, and its package's path, pkg, goes through the symbolic link pkg, and a revision's tree has no files under a link, so only a reader of the files on disk would find the package's test files.\n"+
+	is(t, err, "testdata/hypercase/go/pkg/registry.json is a registry, and its package's path, pkg, goes through the symbolic link pkg, and a revision's tree has no files under a link, so only a reader of the files on disk would find the package's test files.\n"+
 		"Create writes nothing until each is fixed. Each path is from the module root, "+mod+".\n"+
 		"Delete each registry whose package's path goes through a symbolic link, and run the package's tests by its real path.")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
@@ -367,13 +367,15 @@ func TestCreateRootUnchecked(t *testing.T) {
 // file is refused as stale, whatever the rest of its body and whatever
 // corpus root it names. Create can't tell what corpus root a file names
 // where it can't read its head, or the corpus root it records is no path
-// from the repository's top, or its name is no registry's, so it names no
+// from the repository's top, or it is a file beside the harness
+// directories, a registry of an older format among them, so it names no
 // update for one of those.
 func TestCreateUnreadableRegistry(t *testing.T) {
 	old := fmt.Sprintf(`{"format": %d, "lang": "go", "harness": "pkg", "corpusRoot": "corp"}`, registry.Format-1)
 	oldWhy := fmt.Sprintf(" can't be read: it holds format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
 	refused := ".\nCreate writes nothing until each is fixed. Each path is from the module root, $MODULE.\n"
-	// owned says which package's update writes pkg.json, as its path names it.
+	// owned says which package's update writes pkg/registry.json, as its
+	// path names it.
 	owned := ". The update of the go package in pkg writes it"
 	update := "Run the update of each package whose registry can't be read, as its line names it, to write the registry again."
 	unowned := ", so Create can't tell what corpus root it names" + refused + "Fix or delete each file whose corpus root can't be told."
@@ -383,18 +385,19 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 		tested     bool
 		want       string // after the file's path, with $MODULE the module root
 	}{
-		{"pkg.json", old, true, oldWhy + owned + refused + update},
-		{"pkg.json", old, false, oldWhy + owned + refused + update},
-		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "types": 7}`, registry.Format), false, staleWhy + refused + untested},
-		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "testFiles": ["[^._]*_test.go"]}`, registry.Format), false, staleWhy + refused + untested},
-		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "harness": "pkg"}`, registry.Format), true, ` can't be read: it is not a registry: json: unknown field "harness"` + owned + refused + update},
-		{"pkg.json", "{", false, " can't be read: it is not a registry: unexpected end of JSON input" + unowned},
-		{"pkg.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "../corp", "testFiles": ["[^._]*_test.go"]}`, registry.Format), true, ` can't be read: it is not a registry: the corpus root "../corp" is no clean slash path from the repository's top, such as walkthrough/sheets or .` + unowned},
-		{"pkg.txt", "{}", true, " can't be read: it is no registry's file: a registry is a regular file, named by its package's path from the repository's top, each / written ~, then .json" + unowned},
+		{"pkg/registry.json", old, true, oldWhy + owned + refused + update},
+		{"pkg/registry.json", old, false, oldWhy + owned + refused + update},
+		{"pkg/registry.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "types": 7}`, registry.Format), false, staleWhy + refused + untested},
+		{"pkg/registry.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "testFiles": ["[^._]*_test.go"]}`, registry.Format), false, staleWhy + refused + untested},
+		{"pkg/registry.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "corp", "testFiles": ["[^._]*_test.go"], "harness": "pkg"}`, registry.Format), true, ` can't be read: it is not a registry: json: unknown field "harness"` + owned + refused + update},
+		{"pkg/registry.json", "{", false, " can't be read: it is not a registry: unexpected end of JSON input" + unowned},
+		{"pkg/registry.json", fmt.Sprintf(`{"format": %d, "corpusRoot": "../corp", "testFiles": ["[^._]*_test.go"]}`, registry.Format), true, ` can't be read: it is not a registry: the corpus root "../corp" is no clean slash path from the repository's top, such as walkthrough/sheets or .` + unowned},
+		{"pkg.json", old, true, " can't be read: it is a registry, of another format: " + strings.TrimPrefix(oldWhy, " can't be read: ") + ", and a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it" + unowned},
+		{"pkg.txt", "{}", true, " can't be read: it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it" + unowned},
 	} {
 		corp := newCorpus(t)
 		pkg := filepath.Join(corp.Module(), "pkg")
-		writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", c.name), []byte(c.data))
+		writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", filepath.FromSlash(c.name)), []byte(c.data))
 		if c.tested {
 			writeFile(t, filepath.Join(pkg, testFile), []byte("package corpus\n"))
 		}
@@ -415,10 +418,10 @@ func TestCreateNestedCorpusRoot(t *testing.T) {
 	corp := newCorpus(t)
 	writeFile(t, filepath.Join(corp.Module(), "sub", ".git"), []byte("gitdir: ../.git/modules/sub\n"))
 	writeFile(t, filepath.Join(corp.Module(), "pkg", testFile), []byte("package corpus\n"))
-	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "pkg.json"), fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`, registry.Format))
+	writeFile(t, filepath.Join(corp.Module(), "testdata", "hypercase", "go", "pkg", "registry.json"), fmt.Appendf(nil, `{"format": %d, "corpusRoot": "sub", "testFiles": ["[^._]*_test.go"]}`, registry.Format))
 	before := dirs(t, corp.Module())
 	_, err := Create(corp, project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "testdata/hypercase/go/pkg.json is a registry, and its corpus root, sub, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nCreate writes nothing until each is fixed. Each path is from the module root, "+corp.Module()+".\nDelete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
+	is(t, err, "testdata/hypercase/go/pkg/registry.json is a registry, and its corpus root, sub, is outside the tree it is read from, in the git repository sub nested in it, and no revision of the tree has that repository's files.\nCreate writes nothing until each is fixed. Each path is from the module root, "+corp.Module()+".\nDelete each registry whose corpus root's path goes through a symbolic link, or into a repository nested in this one, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.")
 	if got := dirs(t, corp.Module()); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
@@ -432,14 +435,14 @@ func TestCreateRegistryReadFails(t *testing.T) {
 		t.Skip("root reads a file of mode 0")
 	}
 	corp := newCorpus(t)
-	reg := filepath.Join(corp.Module(), "testdata", "hypercase", "go", "..json")
+	reg := filepath.Join(corp.Module(), "testdata", "hypercase", "go", "_top", "registry.json")
 	if err := os.Chmod(reg, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(reg, 0o644) })
 	before := dirs(t, corp.Module())
 	_, err := Create(corp, project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, `reading the registries of the corpus root "corp": reading testdata/hypercase/go/..json: permission denied.`+"\nFix what stopped it, and create the input again.")
+	is(t, err, `reading the registries of the corpus root "corp": reading testdata/hypercase/go/_top/registry.json: permission denied.`+"\nFix what stopped it, and create the input again.")
 	if got := dirs(t, corp.Module()); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
@@ -574,7 +577,7 @@ var withLock = []string{"testdata", "testdata/" + archive.LockFile, "testdata/sh
 // TestCreateFailsPartWay: a Create whose write fails once the temp file is
 // written leaves neither the input nor the temp file, and keeps
 // testdata/sheet/, whether it made the directory or found it. The corpus
-// root's lock file stays, as an update leaves it. The next Create
+// root's lock file stays, as RewriteInputs leaves it. The next Create
 // completes.
 func TestCreateFailsPartWay(t *testing.T) {
 	want := withLock

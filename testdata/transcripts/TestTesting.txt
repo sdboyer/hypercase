@@ -126,7 +126,7 @@ $ go test -run=^TestCorpus$/script/passes  # testing
 --- PASS: TestCorpus
 PASS
 $ go test  # testing-in-process
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "perturbations": []
               }
             ],
@@ -191,18 +191,26 @@ $ go test  # testing-in-process
                 "name": "real",
                 "description": "Runs the input's real/ tree's instructions in a *testing.T of its own.",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/hypercase/go/_top/script/parallel.hypercase/out/after/ is left by an update, and no update of the package writes it any longer: the package owns no test after over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/script/parallel.hypercase/out/tested/ is left by an update, and no update of the package writes it any longer: the package owns no test tested over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/script/passes.hypercase/out/after/ is left by an update, and no update of the package writes it any longer: the package owns no test after over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
+    testdata/hypercase/go/_top/script/passes.hypercase/out/tested/ is left by an update, and no update of the package writes it any longer: the package owns no test tested over testdata/script/.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     script/parallel: f calls Parallel, then starts a parallel subtest.
         real: Runs the input's real/ tree's instructions in a *testing.T of its own.
         The test called T.Testing, and the package runs its cases in the test binary's own process, where a failure of a *testing.T fails the run whatever the case's gaps say.
         Register hypercase.ChildProcess(), so the package's cases run in a child process, where T.Testing gives a *testing.T of its own. An update writes nothing for this case.
-        out/real/go/values.txt is an output the run no longer produces.
-        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/real/values.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/passes: f passes.
         real: Runs the input's real/ tree's instructions in a *testing.T of its own.
         The test called T.Testing, and the package runs its cases in the test binary's own process, where a failure of a *testing.T fails the run whatever the case's gaps say.
         Register hypercase.ChildProcess(), so the package's cases run in a child process, where T.Testing gives a *testing.T of its own. An update writes nothing for this case.
-        out/real/go/values.txt is an output the run no longer produces.
-        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/real/values.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/parallel
@@ -223,11 +231,11 @@ $ go test  # testing
     === NAME  TestCorpus/hypercase/script/fails/after
         script/fails: f's test fails.
             after: Says that the script reached it, past tested.
-            out/after/go/inputs has no golden.
+            out/after/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/outcome has no golden.
+            out/after/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/values.txt has no golden.
+            out/after/values.txt has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/fails/real
     === RUN   TestCorpus/testing/script/fails/real
@@ -242,9 +250,9 @@ $ go test  # testing
     === RUN   TestCorpus/hypercase/script/fails/tested
         script/fails: f's test fails.
             tested: Passes the script on once a *testing.T of its own has passed on it.
-            out/tested/go/inputs has no golden.
+            out/tested/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/tested/go/outcome has no golden.
+            out/tested/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/parallel
     === RUN   TestCorpus/hypercase/script/parallel/after
@@ -455,11 +463,11 @@ $ go test  # testing
     === NAME  TestCorpus/hypercase/script/panics/after
         script/panics: f panics.
             after: Says that the script reached it, past tested.
-            out/after/go/inputs has no golden.
+            out/after/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/outcome has no golden.
+            out/after/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/values.txt has no golden.
+            out/after/values.txt has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/panics/real
     === RUN   TestCorpus/testing/script/panics/real
@@ -475,9 +483,9 @@ $ go test  # testing
     === RUN   TestCorpus/hypercase/script/panics/tested
         script/panics: f panics.
             tested: Passes the script on once a *testing.T of its own has passed on it.
-            out/tested/go/inputs has no golden.
+            out/tested/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/tested/go/outcome has no golden.
+            out/tested/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/parallel
     === RUN   TestCorpus/hypercase/script/parallel/after
@@ -584,11 +592,11 @@ $ go test  # testing
     === NAME  TestCorpus/hypercase/script/skips/after
         script/skips: f's test skips.
             after: Says that the script reached it, past tested.
-            out/after/go/inputs has no golden.
+            out/after/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/outcome has no golden.
+            out/after/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/values.txt has no golden.
+            out/after/values.txt has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/skips/real
     === RUN   TestCorpus/testing/script/skips/real
@@ -602,9 +610,9 @@ $ go test  # testing
     === RUN   TestCorpus/hypercase/script/skips/tested
         script/skips: f's test skips.
             tested: Passes the script on once a *testing.T of its own has passed on it.
-            out/tested/go/inputs has no golden.
+            out/tested/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/tested/go/outcome has no golden.
+            out/tested/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     --- FAIL: TestCorpus
         --- PASS: TestCorpus/testing/script/fails/tested
@@ -660,11 +668,11 @@ $ go test  # testing
     === NAME  TestCorpus/hypercase/script/exits/after
         script/exits: f exits.
             after: Says that the script reached it, past tested.
-            out/after/go/inputs has no golden.
+            out/after/inputs has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/outcome has no golden.
+            out/after/outcome has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-            out/after/go/values.txt has no golden.
+            out/after/values.txt has no golden.
             Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     === RUN   TestCorpus/hypercase/script/exits/real
     === RUN   TestCorpus/testing/script/exits/real
@@ -881,6 +889,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/script/env  # testing
 --- PASS: TestCorpus
 PASS
 $ rm testdata/script/env.txtar  # drop the input that writes whether the variable is set
+$ rm testdata/hypercase/go/_top/script/env.hypercase  # drop the files of its cases
 $ edit testdata/script/flags.txtar  # an input whose f writes its flags
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/script/flags -short -cpu=3 -timeout=1h -parallel=2  # testing
     === RUN   TestCorpus
@@ -910,6 +919,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/script/flags -short -cpu=3 -
 --- PASS: TestCorpus
 PASS
 $ rm testdata/script/flags.txtar  # drop the input that writes its flags
+$ rm testdata/hypercase/go/_top/script/flags.hypercase  # drop the files of its cases
 $ go test -run=^TestCorpus$/script/passes  # testing-after
     === RUN   TestCorpus
     === RUN   TestCorpus/hypercase

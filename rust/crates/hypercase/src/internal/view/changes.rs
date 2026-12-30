@@ -480,7 +480,7 @@ pub struct CaseChange {
 
 /// One file of a case that changed, as the report gives it: by its path
 /// under its test's directory, or, for a file of a file converter's
-/// product, as `via/<converter>/<lang>/<path>`; with `section`, the
+/// product, as `via/<converter>/<path>`; with `section`, the
 /// archive section that contains it at the head, or at the base for a file
 /// only it has. `how` is added, changed or removed, or [`FILE_RANGES_ONLY`]
 /// where the file's bytes are the same at both and its reverse map isn't.

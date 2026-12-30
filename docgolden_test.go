@@ -15,6 +15,9 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 )
 
 // The doc golden checks that each marked block of a doc shows what its
@@ -131,6 +134,8 @@ func docRegenerate(src fs.FS, name string, doc []byte) (out []byte, blocks int, 
 		switch m.Kind {
 		case docmark.Source:
 			want, err = docSource(src, m.Path, m.Region)
+		case docmark.Tree:
+			want, err = docTree(src, m.Path)
 		case docmark.Sections:
 			want, err = docSections(src, m.Path, m.Names)
 		default:
@@ -213,14 +218,105 @@ func docSource(src fs.FS, source, region string) ([]byte, error) {
 	return out, nil
 }
 
-// docSections returns the sections of the archive at p that names match, in
-// the archive's order, as txtar writes them.
-func docSections(src fs.FS, p string, names []string) ([]byte, error) {
+// docTree returns the files under the directory dir in src, one to a line,
+// each by its slash path from dir, in the order of the paths, as a tree
+// marker shows them. dir is a directory with a file under it, and each
+// entry under it is a directory or a regular file.
+func docTree(src fs.FS, dir string) ([]byte, error) {
+	var paths []string
+	err := fs.WalkDir(src, dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p == dir:
+			return fmt.Errorf("%s doesn't exist", dir)
+		case err != nil:
+			return fmt.Errorf("can't read %s: %v", p, err)
+		case p == dir && !d.IsDir():
+			return fmt.Errorf("%s is not a directory", dir)
+		case d.IsDir():
+			return nil
+		case !d.Type().IsRegular():
+			return fmt.Errorf("%s is not a regular file", p)
+		}
+		paths = append(paths, strings.TrimPrefix(p, dir+"/"))
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("%s has no file", dir)
+	}
+	slices.Sort(paths)
+	return []byte(strings.Join(paths, "\n") + "\n"), nil
+}
+
+// docCorpusRoot returns the registries of the corpus root at dir in src,
+// the repository's top, as a run of the root reads them.
+func docCorpusRoot(src fs.FS, dir string) (*registry.Declared, error) {
+	c, err := root.ParseRepoDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	d, err := registry.ReadDeclared(src, c, false)
+	if err != nil {
+		return nil, fmt.Errorf("reading the registries of %s: %v", dir, err)
+	}
+	return d, nil
+}
+
+// docMerged returns the archive at p in src, of the corpus root d's
+// registries, merged with the files of its cases in their harness
+// directories, as a run reads it. p is <corpus root>/testdata/<corpus>/
+// <name>.txtar, and the archive has only what people write, as
+// archive.Check finds it.
+func docMerged(src fs.FS, d *registry.Declared, p string) (*archive.Archive, error) {
 	data, err := docRead(src, p)
 	if err != nil {
 		return nil, err
 	}
-	sections := archive.Parse(data).Sections
+	a := archive.Parse(data)
+	if ps := a.Check(); len(ps) > 0 {
+		msgs := make([]string, len(ps))
+		for i, pr := range ps {
+			msgs[i] = pr.String()
+		}
+		return nil, fmt.Errorf("%s has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
+	}
+	corpus, name := path.Base(path.Dir(p)), strings.TrimSuffix(path.Base(p), ".txtar")
+	merged, _, err := subtree.ReadDeclared(src, d, corpus, name, a)
+	if err != nil {
+		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", p, err)
+	}
+	return merged, nil
+}
+
+// docArchiveRoot returns the corpus root of the archive at p, which is
+// <corpus root>/testdata/<corpus>/<name>.txtar.
+func docArchiveRoot(p string) (string, error) {
+	testdata := path.Dir(path.Dir(p))
+	if !strings.HasSuffix(p, ".txtar") || path.Base(testdata) != "testdata" {
+		return "", fmt.Errorf("%s is no archive of a corpus, at <corpus root>/testdata/<corpus>/<name>.txtar", p)
+	}
+	return path.Dir(testdata), nil
+}
+
+// docSections returns the sections of the archive at p that names match, in
+// the archive's order, as txtar writes them: of the archive merged with
+// the files of its cases in the harness directories, as a run reads it.
+func docSections(src fs.FS, p string, names []string) ([]byte, error) {
+	dir, err := docArchiveRoot(p)
+	if err != nil {
+		return nil, err
+	}
+	d, err := docCorpusRoot(src, dir)
+	if err != nil {
+		return nil, err
+	}
+	a, err := docMerged(src, d, p)
+	if err != nil {
+		return nil, err
+	}
+	sections := a.Sections
 	hits, err := docmark.MatchSections(p, sections, names)
 	if err != nil {
 		return nil, err
@@ -235,13 +331,16 @@ func docSections(src fs.FS, p string, names []string) ([]byte, error) {
 
 // docMatrix returns the outcome of each case of the corpus root at dir, for
 // the tests named: one row per input, each base followed by its variants in
-// the archive's order, and one entry per test. A case with no outcome is
-// "-", and one a gap marks says so. A perturbation's variant that the
-// perturbation declines, one with a declined section and no inputs beside
-// it, is "declined" for each test; the reason is in the archive. One with
-// neither is one the update has yet to write. Each archive is one
-// archive.Check accepts, each perturbation's variant has inputs or a
-// declined section, and each test named has an outcome in some row.
+// the archive's order, and one entry per test. Each archive is read merged
+// with the files of its cases in the harness directories, as a run reads
+// it. A case with no outcome is "-", and one a gap marks says so. A
+// perturbation's variant that the perturbation declines, one with a
+// declined file and no inputs beside it, is "declined" for each test; the
+// reason is in the declined file. One with neither is one the update has
+// yet to write. Each archive is one archive.Check accepts, its merged form
+// is one archive.CheckWithWritten accepts, each perturbation's variant has
+// inputs or a declined file, and each test named has an outcome in some
+// row.
 func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 	archives, err := fs.Glob(src, path.Join(dir, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -251,20 +350,23 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 		return nil, fmt.Errorf("%s has no archive", dir)
 	}
 	slices.Sort(archives)
+	d, err := docCorpusRoot(src, dir)
+	if err != nil {
+		return nil, err
+	}
 	rows := [][]string{append([]string{"input"}, tests...)}
 	ran := make([]bool, len(tests))
 	for _, p := range archives {
-		data, err := docRead(src, p)
+		a, err := docMerged(src, d, p)
 		if err != nil {
 			return nil, err
 		}
-		a := archive.Parse(data)
-		if ps := a.Check(); len(ps) > 0 {
+		if ps := a.CheckWithWritten(); len(ps) > 0 {
 			msgs := make([]string, len(ps))
 			for i, pr := range ps {
 				msgs[i] = pr.String()
 			}
-			return nil, fmt.Errorf("%s has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
+			return nil, fmt.Errorf("%s, merged with the files of its cases, has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
 		}
 		name := path.Base(path.Dir(p)) + "/" + strings.TrimSuffix(path.Base(p), ".txtar")
 		inputs := []archive.VariantInput{{}} // the base, whose prefix is ""
@@ -277,7 +379,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 			row := []string{label}
 			_, declined := a.Section(prefix + archive.Declined)
 			if v.ID.Kind() == archive.Perturbation && !v.Inputs && !declined {
-				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.ID)
+				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined file, so the update has yet to write it", p, v.ID)
 			}
 			if v.ID.Kind() == archive.Perturbation && !v.Inputs {
 				for range tests {

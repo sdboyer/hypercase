@@ -76,9 +76,18 @@
 // within the block. Only a step
 // has code blocks, since the intro has no files pane, and each starts at
 // the margin, not in a list item, nested or not. A step's files are the files
-// git tracks in its package's directory, but for an HTML page: a Go file as
-// a source marker naming it shows it, without its region delimiters, and
-// any other file whole. The pane highlights the code written by hand as
+// git tracks in its package's directory, but for an HTML page, and in its
+// package's harness directory, under testdata/hypercase/<lang>/, where the
+// update writes: a Go file as a source marker naming it shows it, without
+// its region delimiters, and any other file whole. A marker's region of a
+// Go file, or of a packed file, which names members, is the lines the
+// pane focuses. A marker names a file of
+// either by its path from the repository's root. A tree block lists the
+// files under a directory of either, each a reference to the file, and
+// lists the step's files under it, those the files pane shows, in their
+// order. The files pane shows the harness directory's files as a group of
+// their own, after the testdata group, each by its path from the harness
+// directory. The pane highlights the code written by hand as
 // hypercase view highlights a case's files, in its colors, by chroma's
 // lexer for a file's name: a Go file, each hand-written section of an
 // archive, by the section's name, and the commands, as shell. Where chroma
@@ -693,8 +702,9 @@ type block struct {
 	node   ast.Node        // the paragraph, the list, or the alert's block quote
 	d      *doc            // the doc, which node is of
 	marker *docmark.Marker // the ref's marker, or nil for the commands
-	file   string          // the ref's file, relative to the step's directory, or shellFile
+	file   string          // the ref's file, as its rel, or shellFile
 	code   []line          // the commands, for a block with no marker
+	tree   []string        // the files a tree lists, as their rels
 }
 
 // shellFile is the files pane's name for the step's commands, its code
@@ -990,9 +1000,10 @@ func (s *step) unplaced(no int, indented bool) error {
 
 // ref returns the pointer to what the code block n shows. Only a step has
 // code blocks, since the intro has no files pane, and each starts at the
-// margin, not in a list item. A marker names a file of the step's
-// directory, and what it shows of the file is some of its lines; or, for
-// the matrix, the step's corpus root, which has a view. A block with no
+// margin, not in a list item. A marker names one of the step's files, and
+// what it shows of the file is some of its lines; for a tree, a directory
+// of the step's files, whose block lists the step's files under it; or,
+// for the matrix, the step's corpus root, which has a view. A block with no
 // marker is commands, one to each of its lines: its info string is sh or
 // none, and it has at least one line and no blank one.
 func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
@@ -1033,17 +1044,36 @@ func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
 		return block{kind: "ref", file: shellFile, code: commands.lines}, nil
 	}
 	prefix := stepsDir + "/" + s.dir + "/"
-	if m.Kind == docmark.Matrix {
+	switch m.Kind {
+	case docmark.Matrix:
 		if m.Path+"/" != prefix || !s.view.pane {
 			return block{}, fmt.Errorf("%sstep %d's matrix is of %s, which is not its corpus root", at, s.num, m.Path)
 		}
 		return block{kind: "ref", marker: m}, nil
+	case docmark.Tree:
+		var under []string
+		for _, f := range s.files {
+			if strings.HasPrefix(f.path, m.Path+"/") {
+				under = append(under, f.rel)
+			}
+		}
+		if len(under) == 0 {
+			return block{}, fmt.Errorf("%sthe block lists %s, which has none of step %d's files", at, m.Path, s.num)
+		}
+		var listed []string
+		for _, rel := range under {
+			listed = append(listed, strings.TrimPrefix(fileNamed(s.files, rel).path, m.Path+"/"))
+		}
+		if !slices.Equal(listed, code) {
+			return block{}, fmt.Errorf("%sthe block lists:\n%s\nand step %d's files under %s are:\n%s", at, strings.Join(code, "\n"), s.num, m.Path, strings.Join(listed, "\n"))
+		}
+		return block{kind: "ref", marker: m, tree: under}, nil
 	}
-	rel, ok := strings.CutPrefix(m.Path, prefix)
-	f := fileNamed(s.files, rel)
-	if !ok || f == nil {
-		return block{}, fmt.Errorf("%sthe block shows %s, which is not a file of step %d's directory", at, m.Path, s.num)
+	f := filePathed(s.files, m.Path)
+	if f == nil {
+		return block{}, fmt.Errorf("%sthe block shows %s, which is not one of step %d's files", at, m.Path, s.num)
 	}
+	rel := f.rel
 	focus, err := f.focus(m)
 	switch {
 	case err != nil:
@@ -1148,20 +1178,37 @@ func fileNamed(files []*file, rel string) *file {
 	return nil
 }
 
+// filePathed returns the file at the slash path p from the repository's
+// root, or nil.
+func filePathed(files []*file, p string) *file {
+	for _, f := range files {
+		if !f.pseudo() && f.path == p {
+			return f
+		}
+	}
+	return nil
+}
+
 // The step's files.
 
 type file struct {
-	rel     string // by slash path from the step's directory
+	// rel names the file in the step's page, and in the previous and next
+	// steps' pages, where they have it: a file of the step's directory by
+	// its slash path from the directory, and one of the harness directory
+	// in the language's directory under testdata/hypercase/ by the
+	// language, a colon and its slash path from the harness directory.
+	rel     string
 	path    string // by slash path from the repository's root
 	data    []byte // the file's bytes
-	group   string // "code" or "data"
+	group   string // "code", "data" or "harness"
 	kind    string // "go", "txtar", "text", "shell"
 	lines   []line // the lines the files pane shows
 	status  string // "", "new", "changed", "rewritten"
 	delEnd  bool   // lines were removed after the last line
 	written bool   // written by the update as a whole
 	// pane is, for a Go file, the line of the pane at which each line of
-	// the file shows, or -1 for a region delimiter.
+	// the file shows, or -1 for a region delimiter; nil for any other
+	// file, each of whose lines shows at its own line of the pane.
 	pane []int
 	// sections are, for an archive, the lines of the pane each section
 	// spans, its header's included.
@@ -1190,7 +1237,9 @@ func (f *file) pseudo() bool { return f.kind == "shell" }
 
 // stepFiles returns the files of the step's directory that git tracks, but
 // for an HTML page, which shows in the view pane where it shows: Go files
-// first, then archives, then the rest.
+// first, then archives, then the rest; and then the files git tracks in
+// the harness directory of the step's package in each language's
+// directory, which the update writes, in the order of their paths.
 func (g *gen) stepFiles(dir string) ([]*file, error) {
 	abs := filepath.Join(g.root, filepath.FromSlash(stepsDir), dir)
 	if _, err := os.Stat(abs); err != nil {
@@ -1227,6 +1276,42 @@ func (g *gen) stepFiles(dir string) ([]*file, error) {
 		return nil, fmt.Errorf("%s/%s has no file git tracks", stepsDir, dir)
 	}
 	slices.SortStableFunc(files, func(a, b *file) int { return fileRank(a) - fileRank(b) })
+
+	pkg, err := introot.ParsePackage(path.Join(stepsDir, dir))
+	if err != nil {
+		return nil, err
+	}
+	langs, err := os.ReadDir(filepath.Join(g.root, introot.Registries))
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range langs {
+		if !l.IsDir() {
+			continue
+		}
+		harness := registry.DirOf(l.Name(), pkg)
+		list, err := run(g.root, nil, "git", "ls-files", "-z", "--", harness)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range strings.Split(strings.TrimSuffix(string(list), "\x00"), "\x00") {
+			if p == "" {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(g.root, filepath.FromSlash(p)))
+			if err != nil {
+				return nil, err
+			}
+			f := &file{rel: l.Name() + ":" + strings.TrimPrefix(p, harness+"/"), path: p, data: data, group: "harness", kind: "text", written: true}
+			if fileNamed(files, f.rel) != nil {
+				return nil, fmt.Errorf("%s/%s/%s and %s would both be %s in the step's page", stepsDir, dir, f.rel, p, f.rel)
+			}
+			if err := f.split(); err != nil {
+				return nil, err
+			}
+			files = append(files, f)
+		}
+	}
 	return files, nil
 }
 
@@ -1471,8 +1556,8 @@ func lineMarks(a, b []string) ([]string, []bool) {
 }
 
 // focus returns the lines of the file's pane that a marker naming it
-// shows, where it shows some of the file: a region of a Go file, or some of
-// an archive's sections. The lines are ranges of line numbers, counted from
+// shows, where it shows some of the file: a region of a Go file or of a
+// packed file, or some of an archive's sections. The lines are ranges of line numbers, counted from
 // 1, each "from-to", apart by spaces; or "" where the marker shows the
 // whole file.
 func (f *file) focus(m *docmark.Marker) (string, error) {
@@ -1484,7 +1569,11 @@ func (f *file) focus(m *docmark.Marker) (string, error) {
 			return "", err
 		}
 		for _, j := range shown {
-			lines = append(lines, f.pane[j])
+			if f.pane == nil {
+				lines = append(lines, j)
+			} else {
+				lines = append(lines, f.pane[j])
+			}
 		}
 	case m.Kind == docmark.Sections:
 		if f.kind != "txtar" {
@@ -1820,6 +1909,17 @@ func writeBlock(b *strings.Builder, bl block, files []*file, names map[string]bo
 			b.WriteString(`<p class="goto"><button class="chip" data-pane="view"><span class="arrow">→</span> the matrix, in hypercase view</button></p>` + "\n")
 			return
 		}
+		if bl.marker != nil && bl.marker.Kind == docmark.Tree {
+			// Each line is a reference to its file, as a code span naming
+			// the file is in the prose.
+			fmt.Fprintf(b, `<pre class="tree" aria-label="%s"><code>`, html.EscapeString("the files under "+bl.marker.Path))
+			for _, rel := range bl.tree {
+				f := fileNamed(files, rel)
+				fmt.Fprintf(b, `<span class="ref" role="button" tabindex="0" data-file="%s">%s</span>`+"\n", html.EscapeString(rel), html.EscapeString(strings.TrimPrefix(f.path, bl.marker.Path+"/")))
+			}
+			b.WriteString("</code></pre>\n")
+			return
+		}
 		f := fileNamed(files, bl.file)
 		label := tabLabel(f)
 		switch {
@@ -1881,6 +1981,9 @@ func tabLabel(f *file) string {
 		return "commands"
 	case f.group == "code":
 		return f.rel
+	case f.group == "harness":
+		_, rel, _ := strings.Cut(f.rel, ":")
+		return rel
 	}
 	return strings.TrimPrefix(f.rel, "testdata/")
 }
@@ -1961,7 +2064,7 @@ func stepPage(steps []step, i int) string {
 
 	// Pane 2: files.
 	b.WriteString("<section class=\"pane files\">\n")
-	for _, g := range []struct{ id, title string }{{"code", "Go"}, {"data", "testdata"}} {
+	for _, g := range []struct{ id, title string }{{"code", "Go"}, {"data", "testdata"}, {"harness", "testdata/hypercase"}} {
 		var gf []*file
 		for _, f := range files {
 			if f.group == g.id {

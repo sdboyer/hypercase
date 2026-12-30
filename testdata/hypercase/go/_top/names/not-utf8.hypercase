@@ -1,0 +1,29 @@
+== out/names/addresses.txt 231 ==
+"names/base/variant/\xff"
+  refused: "names/base/variant/\xff" is no case's address: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+
+== out/names/inputs 100 ==
+addresses.txt
+  all inputs
+inputs.txt
+  all inputs
+sections.txt
+  all inputs
+tests.txt
+  all inputs
+
+== out/names/inputs.txt 172 ==
+"variant/\xff"
+  refused: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+
+== out/names/outcome 7 ==
+passed
+
+== out/names/sections.txt 61 ==
+"in/tree/\xff"
+  refused: the name is not a valid slash path
+
+== out/names/tests.txt 183 ==
+"evaluate/\xff"
+  refused: "evaluate/\xff" names no test: the language after its name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+

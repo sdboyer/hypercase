@@ -85,8 +85,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ rm testdata/.hypercase.lock  # the lock, which the update takes to write an archive
-$ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the root package's update puts it back
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -111,7 +110,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
 FAIL
 [exit 1]
 # testdata moves back, in place of the link
-$ edit testdata/export/prices.txtar  # the archive as the updates leave it
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome as the root package's update leaves it
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -120,7 +119,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
 FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
-$ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the root package's update puts it back
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
 # testdata/export moves to shared/, and a symbolic link to ../shared/missing takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -129,8 +128,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
 FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
-$ edit testdata/export/prices.txtar  # the archive as the updates leave it
-$ edit testdata/hypercase/go/..json  # the root package's registry, with a blank line its update removes
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome as the root package's update leaves it
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry, with a blank line its update removes
 # testdata moves to shared/, and a symbolic link to shared/testdata.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none, so the update wrote nothing.
@@ -139,8 +138,36 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
 FAIL
 [exit 1]
 # testdata moves back, in place of the link
-$ edit testdata/export/prices.txtar  # evaluate's values, wrong, which ./b's update writes again
-$ edit testdata/hypercase/go/..json  # the root package's registry as its update leaves it
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry as its update leaves it
+# testdata/hypercase moves to shared/, and a symbolic link to ../shared/hypercase.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    testdata/ holds no symbolic links: testdata/hypercase is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+# testdata/hypercase moves back, in place of the link
+# testdata/hypercase/go/_top moves to shared/, and a symbolic link to ../../../shared/_top.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    testdata/ holds no symbolic links: testdata/hypercase/go/_top is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+# testdata/hypercase/go/_top moves back, in place of the link
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome as the root package's update leaves it
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry, with a blank line its update removes
+# testdata/hypercase/go/_top/export/prices.hypercase moves to shared/, and a symbolic link to ../../../../../shared/prices.hypercase.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    testdata/ holds no symbolic links: testdata/hypercase/go/_top/export/prices.hypercase is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+# testdata/hypercase/go/_top/export/prices.hypercase moves back, in place of the link
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # evaluate's values, wrong, which ./b's update writes again
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry as its update leaves it
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -149,8 +176,42 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
-$ edit testdata/export/prices.txtar  # parse's outcome, out of its place, where the root package's update puts it back
-$ edit testdata/hypercase/go/..json  # the root package's registry, with a blank line its update removes
+# testdata/hypercase/go/b/export/prices.hypercase moves to shared/, and a symbolic link to ../../../../../shared/prices.hypercase.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
+    testdata/ holds no symbolic links: testdata/hypercase/go/b/export/prices.hypercase is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+# testdata/hypercase/go/b/export/prices.hypercase moves back, in place of the link
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # evaluate's values as ./b's update leaves them
+# testdata/hypercase/go/b/export/prices.hypercase moves to shared/, and a symbolic link to ../../../../../shared/prices.hypercase.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+    the corpus check cases can't read its cases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+        Fix what the message names. No check runs, and an update writes no findings.
+    what ran, in order:
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/export
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/cases
+FAIL
+[exit 1]
+# testdata/hypercase/go/b/export/prices.hypercase moves back, in place of the link
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome  # parse's outcome, wrong, which the root package's update writes again
+$ edit testdata/hypercase/go/_top/registry.json  # the root package's registry, with a blank line its update removes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
@@ -191,7 +252,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/cases
 PASS
-$ edit testdata/export/prices.txtar  # evaluate's values, wrong, which ./b's update writes again
+$ edit testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # evaluate's values, wrong, which ./b's update writes again
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
         import ran

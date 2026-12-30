@@ -38,11 +38,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-nooutputs
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     export/quoted: import errs on the export.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on evaluate's path, nor for this case.
     export/quoted: import errs on the export.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
@@ -78,8 +78,8 @@ $ go test  # chain-a
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: none
         Every package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
-    export/quoted: converting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
-    export/quoted: converting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/go/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
+    export/quoted: converting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/error.txt, records the converter's error.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran

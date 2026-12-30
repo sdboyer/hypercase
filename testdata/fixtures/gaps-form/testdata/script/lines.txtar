@@ -10,5 +10,3 @@ echo/go Waits on sheets#4.
 perturbation/Looped/go echo/go Waits on sheets#5.
 perturbation/looped/go echo/go
 echo Waits on sheets#6.
--- out/echo/go/values.txt --
-stale

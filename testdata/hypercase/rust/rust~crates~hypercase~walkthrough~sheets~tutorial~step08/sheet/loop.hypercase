@@ -1,0 +1,58 @@
+== out/evaluate/error.txt 22 ==
+A1 -> B1 -> A1: cycle
+
+== out/evaluate/inputs 23 ==
+error.txt
+  all inputs
+
+== out/evaluate/outcome 22 ==
+passed
+reads circular
+
+== out/parse/inputs 64 ==
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
+
+== out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/in/sheet/table.txt 96 ==
+  |    A    |    B    |
+--+---------+---------+
+1 | =A1     | =A1     |
+2 |         |         |
+
+== perturbation/looped/out/evaluate/error.txt 16 ==
+A1 -> A1: cycle
+
+== perturbation/looped/out/evaluate/inputs 23 ==
+error.txt
+  all inputs
+
+== perturbation/looped/out/evaluate/outcome 22 ==
+passed
+reads circular
+
+== perturbation/looped/out/parse/inputs 64 ==
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
+
+== perturbation/looped/out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/via/parse/cells/A1 4 ==
+=A1
+
+== perturbation/looped/via/parse/cells/B1 4 ==
+=A1
+
+== via/parse/cells/A1 4 ==
+=B1
+
+== via/parse/cells/B1 4 ==
+=A1
+

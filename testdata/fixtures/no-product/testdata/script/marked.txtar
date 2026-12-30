@@ -4,9 +4,3 @@ pick returns no product, and a gap marks its case.
 A1 6
 -- gaps --
 pick/go The converter picks the script. Waits on sheets#14.
--- out/format/go/outcome --
-stopped pick
--- out/unpick/go/outcome --
-stopped pick
--- out/walk/go/outcome --
-stopped pick

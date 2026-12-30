@@ -4,23 +4,3 @@ A1 is a negative number.
 -- gaps --
 evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/go/error.txt --
-A1: unexpected "-"
--- out/calc/go/failure --
-calc failed: A1: unexpected "-"
--- out/calc/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/calc/go/outcome --
-failed
--- out/evaluate/go/error.txt --
-A1: unexpected "-"
--- out/evaluate/go/failure --
-can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/go/inputs --
-error.txt
-  in/sheet/A1:1-1
--- out/evaluate/go/outcome --
-failed
--- out/format/go/outcome --
-skipped no formulas

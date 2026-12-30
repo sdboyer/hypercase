@@ -105,161 +105,161 @@ b1 6
 3
 -- in/import/out/quote/B1 --
 =A1*2
--- via/import/go/evaluate/out/values.txt --
-a1 3
-b1 6
--- via/import/go/quote/A1 --
-3
--- via/import/go/quote/B1 --
-=A1*2
--- out/evaluate/go/inputs --
-values.txt
-  via/import/evaluate/out/values.txt
--- out/evaluate/go/outcome --
-passed
--- out/evaluate/go/values.txt --
-a1 3
-b1 6
--- out/import/go/inputs --
-via/import/evaluate/out/values.txt
-  in/import/out/evaluate/out/values.txt
-via/import/quote/A1
-  in/import/out/quote/A1
-via/import/quote/B1
-  in/import/out/quote/B1
--- out/import/go/outcome --
-passed
--- out/list/go/files.txt --
-3 files
-evaluate/out/values.txt "a1 3\nb1 6\n"
-quote/A1 "3\n"
-quote/B1 "=A1*2\n"
--- out/list/go/inputs --
-files.txt
-  via/import/evaluate/out/values.txt
-  via/import/quote/A1
-  via/import/quote/B1
--- out/list/go/outcome --
-passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
-passed
 -- variant/unclosed/about --
 An unclosed quote, on which the importer errs.
 -- variant/unclosed/flaws --
 unterminated
 -- variant/unclosed/in/import/error --
 line 1: unclosed quote
--- variant/unclosed/out/evaluate/go/outcome --
-stopped import
--- variant/unclosed/out/import/go/error.txt --
-import: line 1: unclosed quote
--- variant/unclosed/out/import/go/inputs --
-error.txt
--- variant/unclosed/out/import/go/outcome --
-passed
-reads unterminated
--- variant/unclosed/out/list/go/outcome --
-stopped import
--- variant/unclosed/out/parse/go/outcome --
-stopped import
--- variant/unclosed/out/resolve/go/outcome --
-stopped import
 -- variant/doubled/about --
 The prices doubled. The rest of the export is the base's.
 -- variant/doubled/in/import/out/evaluate/out/values.txt --
 a1 6
 b1 12
--- variant/doubled/via/import/go/evaluate/out/values.txt --
-a1 6
-b1 12
--- variant/doubled/via/import/go/quote/A1 --
-3
--- variant/doubled/via/import/go/quote/B1 --
-=A1*2
--- variant/doubled/out/evaluate/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/inputs
 values.txt
-  variant/doubled/via/import/evaluate/out/values.txt
--- variant/doubled/out/evaluate/go/outcome --
+  via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/outcome
 passed
--- variant/doubled/out/evaluate/go/values.txt --
-a1 6
-b1 12
--- variant/doubled/out/import/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/values.txt
+a1 3
+b1 6
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/import/inputs
 via/import/evaluate/out/values.txt
-  variant/doubled/in/import/out/evaluate/out/values.txt
+  in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
--- variant/doubled/out/import/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome
 passed
--- variant/doubled/out/list/go/files.txt --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/list/files.txt
 3 files
-evaluate/out/values.txt "a1 6\nb1 12\n"
+evaluate/out/values.txt "a1 3\nb1 6\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- variant/doubled/out/list/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/list/inputs
 files.txt
-  variant/doubled/via/import/evaluate/out/values.txt
-  variant/doubled/via/import/quote/A1
-  variant/doubled/via/import/quote/B1
--- variant/doubled/out/list/go/outcome --
+  via/import/evaluate/out/values.txt
+  via/import/quote/A1
+  via/import/quote/B1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/list/outcome
 passed
--- variant/doubled/out/parse/go/inputs --
--- variant/doubled/out/parse/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/parse/outcome
 passed
--- variant/doubled/out/resolve/go/inputs --
--- variant/doubled/out/resolve/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/outcome
 passed
--- perturbation/louder/go/in/import/out/evaluate/out/values.txt --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/in/import/out/evaluate/out/values.txt
 A1 3
 B1 6
--- perturbation/louder/go/via/import/go/evaluate/out/values.txt --
-A1 3
-B1 6
--- perturbation/louder/go/via/import/go/quote/A1 --
-3
--- perturbation/louder/go/via/import/go/quote/B1 --
-=A1*2
--- perturbation/louder/go/out/evaluate/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/evaluate/inputs
 values.txt
   perturbation/louder/via/import/evaluate/out/values.txt
--- perturbation/louder/go/out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/evaluate/outcome
 passed
--- perturbation/louder/go/out/evaluate/go/values.txt --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt
 A1 3
 B1 6
--- perturbation/louder/go/out/import/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/inputs
 via/import/evaluate/out/values.txt
   perturbation/louder/in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
--- perturbation/louder/go/out/import/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/import/outcome
 passed
--- perturbation/louder/go/out/list/go/files.txt --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/list/files.txt
 3 files
 evaluate/out/values.txt "A1 3\nB1 6\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- perturbation/louder/go/out/list/go/inputs --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/list/inputs
 files.txt
   perturbation/louder/via/import/evaluate/out/values.txt
   perturbation/louder/via/import/quote/A1
   perturbation/louder/via/import/quote/B1
--- perturbation/louder/go/out/list/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/list/outcome
 passed
--- perturbation/louder/go/out/parse/go/inputs --
--- perturbation/louder/go/out/parse/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/outcome
 passed
--- perturbation/louder/go/out/resolve/go/inputs --
--- perturbation/louder/go/out/resolve/go/outcome --
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/outcome
 passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/evaluate/out/values.txt
+A1 3
+B1 6
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/A1
+3
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/via/import/quote/B1
+=A1*2
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/evaluate/inputs
+values.txt
+  variant/doubled/via/import/evaluate/out/values.txt
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/evaluate/outcome
+passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/evaluate/values.txt
+a1 6
+b1 12
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/import/inputs
+via/import/evaluate/out/values.txt
+  variant/doubled/in/import/out/evaluate/out/values.txt
+via/import/quote/A1
+  in/import/out/quote/A1
+via/import/quote/B1
+  in/import/out/quote/B1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/import/outcome
+passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/list/files.txt
+3 files
+evaluate/out/values.txt "a1 6\nb1 12\n"
+quote/A1 "3\n"
+quote/B1 "=A1*2\n"
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/list/inputs
+files.txt
+  variant/doubled/via/import/evaluate/out/values.txt
+  variant/doubled/via/import/quote/A1
+  variant/doubled/via/import/quote/B1
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/list/outcome
+passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/parse/outcome
+passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/resolve/outcome
+passed
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/import/evaluate/out/values.txt
+a1 6
+b1 12
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/import/quote/A1
+3
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/import/quote/B1
+=A1*2
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/evaluate/outcome
+stopped import
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/import/error.txt
+import: line 1: unclosed quote
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/import/inputs
+error.txt
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/import/outcome
+passed
+reads unterminated
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/list/outcome
+stopped import
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/parse/outcome
+stopped import
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/variant/unclosed/out/resolve/outcome
+stopped import
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/out/values.txt
+a1 3
+b1 6
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/A1
+3
+$ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/B1
+=A1*2
 $ cat testdata/export/names.txtar
 import makes files named as a case's own files are, which list reads.
 -- in/import/out/inputs/x --
@@ -268,71 +268,71 @@ a tree named inputs
 not an error
 -- in/import/out/names/outcome --
 not an outcome
--- via/import/go/inputs/x --
-a tree named inputs
--- via/import/go/names/error.txt --
-not an error
--- via/import/go/names/outcome --
-not an outcome
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/evaluate/inputs
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/evaluate/outcome
 passed
--- out/import/go/inputs --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/import/inputs
 via/import/inputs/x
   in/import/out/inputs/x
 via/import/names/error.txt
   in/import/out/names/error.txt
 via/import/names/outcome
   in/import/out/names/outcome
--- out/import/go/outcome --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/import/outcome
 passed
--- out/list/go/files.txt --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/list/files.txt
 3 files
 inputs/x "a tree named inputs\n"
 names/error.txt "not an error\n"
 names/outcome "not an outcome\n"
--- out/list/go/inputs --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/list/inputs
 files.txt
   via/import/inputs/x
   via/import/names/error.txt
   via/import/names/outcome
--- out/list/go/outcome --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/list/outcome
 passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/parse/outcome
 passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/names.hypercase/out/resolve/outcome
 passed
--- perturbation/louder/go/declined --
+$ cat testdata/hypercase/go/_top/export/names.hypercase/perturbation/louder/declined
 the export makes no output of evaluate
+$ cat testdata/hypercase/go/_top/export/names.hypercase/via/import/inputs/x
+a tree named inputs
+$ cat testdata/hypercase/go/_top/export/names.hypercase/via/import/names/error.txt
+not an error
+$ cat testdata/hypercase/go/_top/export/names.hypercase/via/import/names/outcome
+not an outcome
 $ cat testdata/export/empty.txtar
 import makes no file of this export, so its product is empty, and list reads an empty view.
 -- in/import/note --
 Nothing for import to make.
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/evaluate/inputs
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/evaluate/outcome
 passed
--- out/import/go/inputs --
--- out/import/go/outcome --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/import/inputs
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/import/outcome
 passed
--- out/list/go/files.txt --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/list/files.txt
 0 files
--- out/list/go/inputs --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/list/inputs
 files.txt
--- out/list/go/outcome --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/list/outcome
 passed
--- out/parse/go/inputs --
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/parse/outcome
 passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/out/resolve/outcome
 passed
--- perturbation/louder/go/declined --
+$ cat testdata/hypercase/go/_top/export/empty.hypercase/perturbation/louder/declined
 the export makes no output of evaluate
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -665,13 +665,13 @@ $ cat testdata/hypercase/go/..json
 }
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty

@@ -31,7 +31,7 @@ use crate::toolchain::LANG;
 /// predicate. Where both classify an input and disagree, the hypothesis
 /// fails. An input neither classifies is unclassified.
 ///
-/// Its findings are a golden, `testdata/checks/<name>.txt` in the package's
+/// Its findings are a golden, `checks/<name>.txt` in the package's harness
 /// directory, as a corpus check's are: one line for each input, its
 /// polarity and where it came from, and one for each case that breaks a
 /// prediction, each a violation.
@@ -44,7 +44,8 @@ use crate::toolchain::LANG;
 pub struct Hypothesis {
     /// The hypothesis's name, and that of its findings' file, under the
     /// naming rule. It is unique among the package's corpus checks and
-    /// hypotheses, whose findings share `testdata/checks/`.
+    /// hypotheses, whose findings share `checks/` in the package's harness
+    /// directory.
     pub name: Name,
     /// What the hypothesis claims. It is required.
     pub description: String,
