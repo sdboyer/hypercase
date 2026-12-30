@@ -21,6 +21,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/tempwrite"
@@ -986,6 +987,65 @@ func TestReadSetConflict(t *testing.T) {
 	var errs SetErrors
 	if !errors.As(err, &errs) || err.Error() != want || errs[0].Unowned || errs[0].Lang != "go" || errs[0].Package != dirAt("c") {
 		t.Errorf("ReadSet of a registry with conflict markers gives %#v; want it refused as go's registry of c:\n%s", err, want)
+	}
+}
+
+// TestFirstRegistryWrite: a package's first update makes its harness
+// directory with its registry already in it, by
+// tempwrite.UnsyncedWithDir, so ReadSet, reading the registries while
+// writes may be in flight, as another package's update reads them, finds
+// the harness directory with its registry or no harness directory, and
+// refuses nothing, at the moment before the rename too. With no write in
+// flight, as in a normal run, ReadSet refuses the temp directory, as a
+// first update cut short at that moment leaves it.
+func TestFirstRegistryWrite(t *testing.T) {
+	top := t.TempDir()
+	write := func(p string, data []byte) {
+		t.Helper()
+		p = filepath.Join(top, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The packages a, whose registry is there, and b, whose first update
+	// writes its registry, over the corpus root c.
+	write("a/x_test.go", []byte("package x\n"))
+	write("b/x_test.go", []byte("package x\n"))
+	write("c/sheet/one.txtar", []byte("One sheet.\n"))
+	write(PathOf("go", dirAt("a")), at("c", goTests).Data)
+	var during, normal []error
+	hooks.AfterTemp = func(tmp string) error {
+		_, err := ReadSet(os.DirFS(top), dirAt("c"), true)
+		during = append(during, err)
+		_, err = ReadSet(os.DirFS(top), dirAt("c"), false)
+		rel, _ := filepath.Rel(top, tmp)
+		var errs SetErrors
+		if !errors.As(err, &errs) || len(errs) != 1 || errs[0].Path != filepath.ToSlash(rel) || !errs[0].Unowned || !errors.As(errs[0], new(*TempError)) {
+			normal = append(normal, fmt.Errorf("%s: %v", filepath.ToSlash(rel), err))
+		}
+		return nil
+	}
+	err := tempwrite.UnsyncedWithDir(filepath.Join(top, filepath.FromSlash(PathOf("go", dirAt("b")))), at("c", goTests).Data)
+	hooks.AfterTemp = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(during) == 0 {
+		t.Fatal("the write made no temp file or directory")
+	}
+	for _, err := range during {
+		if err != nil {
+			t.Errorf("ReadSet, in flight, before the registry's rename, refuses the registries:\n%v", err)
+		}
+	}
+	for _, err := range normal {
+		t.Errorf("ReadSet, with no write in flight, before the registry's rename, gives %v; want the temp directory refused alone, as a temp file a write left", err)
+	}
+	if s, err := ReadSet(os.DirFS(top), dirAt("c"), false); err != nil || len(s.Regs) != 2 {
+		t.Errorf("ReadSet after the write gives %v; want a's registry and b's", err)
 	}
 }
 

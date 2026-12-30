@@ -1118,14 +1118,16 @@ func (e *StaleError) Error() string {
 // A TempError is why a [Set] refuses a temp file a write left in a
 // language's directory of registries, as archive.IsTemp tells one, where
 // no write is running: the write was cut short, so the file is no
-// registry's.
+// registry's. One in the language's directory is the temp directory of a
+// package's first update, which makes the harness directory with its
+// registry in it.
 type TempError struct{}
 
 func (*TempError) Error() string { return "it is a temp file left by a write that was cut short" }
 
 // A NoRegistryError is why a [Set] refuses a harness directory with no
 // registry.json. Temp says the directory has a temp file a write of one
-// left, as where a package's first update was cut short.
+// left, as where an update wrote one there and was cut short.
 type NoRegistryError struct{ Temp bool }
 
 func (e *NoRegistryError) Error() string {

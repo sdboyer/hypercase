@@ -1489,7 +1489,9 @@ impl StdError for StaleError {}
 
 /// Why a [`Set`] refuses a temp file a write left in a language's
 /// directory of registries, as [`is_temp`] tells one, where no write is
-/// running: the write was cut short, so the file is no registry's. Go:
+/// running: the write was cut short, so the file is no registry's. One in
+/// the language's directory is the temp directory of a package's first
+/// update, which makes the harness directory with its registry in it. Go:
 /// TempError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TempError;
@@ -1511,7 +1513,7 @@ impl From<TempError> for jenny::Error {
 
 /// Why a [`Set`] refuses a harness directory with no `registry.json`.
 /// `temp` says the directory has a temp file a write of one left, as where
-/// a package's first update was cut short. Go: NoRegistryError.
+/// an update wrote one there and was cut short. Go: NoRegistryError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoRegistryError {
     pub temp: bool,

@@ -2,9 +2,10 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::type_name;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use jenny::fs::{DirEntry, FileInfo, Fs, PathError};
 use jenny::quote::quote;
@@ -23,7 +24,7 @@ use crate::internal::registry::{rewrite, run_updates, updates};
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::{RepoDir, TestFilesError, harness_of, parse_repo_dir, top_dir};
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{conflict, diff, gitfs, gittest, json, osfs};
+use crate::internal::{conflict, diff, gitfs, gittest, hooks, json, osfs, tempwrite};
 use crate::toolchain::TEST_FILES;
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
@@ -1899,6 +1900,72 @@ fn test_read_set_conflict() {
         got => panic!(
             "read_set of a registry with conflict markers gives {got:?}; want it refused as go's registry of c:\n{want}"
         ),
+    }
+}
+
+/// A package's first update makes its harness directory with its registry
+/// already in it, by [`tempwrite::unsynced_with_dir`], so [`read_set`],
+/// reading the registries while writes may be in flight, as another
+/// package's update reads them, finds the harness directory with its
+/// registry or no harness directory, and refuses nothing, at the moment
+/// before the rename too. With no write in flight, as in a normal run,
+/// read_set refuses the temp directory, as a first update cut short at
+/// that moment leaves it. Go: TestFirstRegistryWrite.
+#[test]
+fn test_first_registry_write() {
+    // The packages a, whose registry is there, and b, whose first update
+    // writes its registry, over the corpus root c.
+    let a_reg = super::path_of("go", &dir_at("a"));
+    let reg = at("c", GO_TESTS);
+    let dir = disk(
+        &[
+            ("a/x_test.go", b"package x\n".as_slice()),
+            ("b/x_test.go", b"package x\n".as_slice()),
+            ("c/sheet/one.txtar", b"One sheet.\n".as_slice()),
+            (a_reg.as_str(), reg.as_slice()),
+        ],
+        &[],
+    );
+    let top = dir.path().to_owned();
+    let during: Rc<RefCell<Vec<String>>> = Rc::default();
+    let normal: Rc<RefCell<Vec<String>>> = Rc::default();
+    let (seen, refused) = (during.clone(), normal.clone());
+    hooks::AFTER_TEMP.set(Some(Rc::new(move |tmp: &str| {
+        if let Err(err) = read_set(&osfs::dir_fs(&top), &dir_at("c"), true) {
+            seen.borrow_mut().push(format!("{err:?}"));
+        } else {
+            seen.borrow_mut().push(String::new());
+        }
+        let rel = tmp.strip_prefix(&format!("{top}/")).unwrap_or(tmp).to_owned();
+        match read_set(&osfs::dir_fs(&top), &dir_at("c"), false) {
+            Err(SetFailure::Refused(errs))
+                if errs.len() == 1
+                    && errs[0].path == rel
+                    && matches!(&errs[0].why, Refusal::Unowned(err) if err.find::<TempError>().is_some()) => {}
+            got => refused.borrow_mut().push(format!("{rel}: {got:?}")),
+        }
+        Ok(())
+    })));
+    let written =
+        tempwrite::unsynced_with_dir(&dir.join(&super::path_of("go", &dir_at("b"))), &reg);
+    hooks::AFTER_TEMP.set(None);
+    written.expect("the write");
+    let during = during.borrow();
+    assert!(
+        !during.is_empty(),
+        "the write made no temp file or directory"
+    );
+    for err in during.iter().filter(|e| !e.is_empty()) {
+        panic!("read_set, in flight, before the registry's rename, refuses the registries:\n{err}");
+    }
+    for err in normal.borrow().iter() {
+        panic!(
+            "read_set, with no write in flight, before the registry's rename, gives {err}; want the temp directory refused alone, as a temp file a write left"
+        );
+    }
+    match read_set(&osfs::dir_fs(dir.path()), &dir_at("c"), false) {
+        Ok(s) if s.regs.len() == 2 => {}
+        got => panic!("read_set after the write gives {got:?}; want a's registry and b's"),
     }
 }
 

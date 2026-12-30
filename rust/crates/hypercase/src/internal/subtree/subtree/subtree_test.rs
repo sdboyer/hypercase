@@ -9,7 +9,7 @@ use jenny::fs::MapFs;
 use std::rc::Rc;
 
 use super::super::{EXT, FormatError, pack};
-use super::{DuplicateError, LinkError, merge, read, read_declared, rewrite};
+use super::{DuplicateError, LinkError, NotDirError, merge, read, read_declared, rewrite};
 use crate::archive::{Section, parse, parse_member};
 use crate::internal::conflict;
 use crate::internal::osfs;
@@ -93,8 +93,10 @@ fn test_read() {
 /// A packed file unpack refuses fails the read with a [`FormatError`] that
 /// names it and the byte offset, one with git's conflict markers with a
 /// [`conflict::Error`] that names it, the byte and how to end the conflict,
-/// and a packed file that is a directory fails it, naming it. Go:
-/// TestReadRefused.
+/// and a packed file that is a directory fails it, naming it. A plain file
+/// on disk where the corpus's directory or the harness directory would be
+/// fails it with a [`NotDirError`] that names it, though the system's lstat
+/// of the packed file below it fails as no directory. Go: TestReadRefused.
 #[test]
 fn test_read_refused() {
     const DIR: &str = "testdata/hypercase/go/_top";
@@ -132,6 +134,25 @@ fn test_read_refused() {
     match read(&fsys, DIR, "go", "sheet", "twice") {
         Err(err) if err.to_string().contains(&format!("{file} is no file")) => {}
         got => panic!("read of a directory gives {got:?}, want an error naming it"),
+    }
+    for (at, want) in [
+        (
+            format!("{DIR}/sheet"),
+            format!(
+                "{DIR}/sheet is no directory, and a harness directory has a directory for each corpus, of its archives' packed files"
+            ),
+        ),
+        (
+            DIR.to_owned(),
+            format!("{DIR} is no directory, and a package's harness directory is one"),
+        ),
+    ] {
+        let top = TempDir::new();
+        write_file(&top.join(&at), b"passed\n");
+        match read(&osfs::dir_fs(top.path()), DIR, "go", "sheet", "twice") {
+            Err(err) if err.find::<NotDirError>().is_some() && err.to_string() == want => {}
+            got => panic!("with a file at {at}, read gives {got:?}, want a NotDirError:\n{want}"),
+        }
     }
 }
 

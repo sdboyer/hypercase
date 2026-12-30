@@ -96,6 +96,9 @@ func TestRead(t *testing.T) {
 // *FormatError that names it and the byte offset, one with git's conflict
 // markers with a *conflict.Error that names it, the byte and how to end
 // the conflict, and a packed file that is a directory fails it, naming it.
+// A plain file on disk where the corpus's directory or the harness
+// directory would be fails it with a *NotDirError that names it, though
+// the system's lstat of the packed file below it fails as no directory.
 func TestReadRefused(t *testing.T) {
 	const dir = "testdata/hypercase/go/_top"
 	fsys := fstest.MapFS{dir + "/sheet/twice.hypercase": {Data: []byte("== out/evaluate/outcome 9 ==\npassed\n")}}
@@ -112,6 +115,26 @@ func TestReadRefused(t *testing.T) {
 	fsys = fstest.MapFS{dir + "/sheet/twice.hypercase/out/evaluate/outcome": {Data: []byte("passed\n")}}
 	if _, err := Read(fsys, dir, "go", "sheet", "twice"); err == nil || !strings.Contains(err.Error(), dir+"/sheet/twice.hypercase is no file") {
 		t.Errorf("Read of a directory gives %v, want an error naming it", err)
+	}
+	for _, tt := range []struct {
+		file string
+		want string
+	}{
+		{dir + "/sheet", dir + "/sheet is no directory, and a harness directory has a directory for each corpus, of its archives' packed files"},
+		{dir, dir + " is no directory, and a package's harness directory is one"},
+	} {
+		top := t.TempDir()
+		p := filepath.Join(top, filepath.FromSlash(tt.file))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("passed\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Read(os.DirFS(top), dir, "go", "sheet", "twice")
+		if ne := (*NotDirError)(nil); !errors.As(err, &ne) || err.Error() != tt.want {
+			t.Errorf("with a file at %s, Read gives %v, want a *NotDirError:\n%s", tt.file, err, tt.want)
+		}
 	}
 }
 

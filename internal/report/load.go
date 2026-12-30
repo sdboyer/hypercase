@@ -702,7 +702,16 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		}
 		release = r
 	}
-	a, unread, err := subtree.ReadDeclared(tree, s.declared, corpus, name, hand)
+	// A file that isn't a directory where a corpus's directory would be,
+	// in a harness directory, has no members of the archive, and
+	// readHarnessDirs lists it as a file the layout has no place for.
+	a, unread, err := subtree.ReadDeclaredWith(func(dir, lng string) (*subtree.Files, error) {
+		f, err := subtree.Read(tree, dir, lng, corpus, name)
+		if ne := (*subtree.NotDirError)(nil); errors.As(err, &ne) && ne.Corpus {
+			return &subtree.Files{}, nil
+		}
+		return f, err
+	}, s.declared, corpus, name, hand)
 	release()
 	if err != nil {
 		return err

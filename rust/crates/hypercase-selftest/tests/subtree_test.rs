@@ -623,6 +623,98 @@ fn test_unreadable_packed_file() {
     });
 }
 
+/// A packed file the run can't read fails the package's runs, normal and
+/// update, and stops neither from finding what else in its harness
+/// directory no update writes any longer, here the packed file of an
+/// archive that is gone, which sorts after it: the normal run names it, and
+/// the update deletes it. Go: TestStaleBesideUnreadablePackedFile.
+#[test]
+fn test_stale_beside_unreadable_packed_file() {
+    run("TestStaleBesideUnreadablePackedFile", || {
+        let mut s = sandbox("TestStaleBesideUnreadablePackedFile", "basic");
+        let file = format!("{}script/twice.hypercase", rust_harness("."));
+        let data = String::from_utf8(s.read(&file)).unwrap();
+        let edited = data.replacen("A1 6\n", "A1 66\n", 1);
+        if edited == data {
+            panic!("{file} has no line A1 6:\n{data}");
+        }
+        s.write(
+            &file,
+            edited.as_bytes(),
+            "a value edited by hand, its member's length not",
+        );
+        let gone = format!("{}script/zzz.hypercase", rust_harness("."));
+        s.write(
+            &format!("{gone}/out/echo/outcome"),
+            b"passed\n",
+            "the packed file of an archive that is gone",
+        );
+        let unreadable = format!(
+            "{file}, at byte 133: the line is no header: a header is == <name> <length in bytes> =="
+        );
+        let stale = format!(
+            "{gone} is left by an update, and no update of the package writes it any longer: testdata/script/zzz.txtar is gone."
+        );
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[&unreadable, &stale]);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[&unreadable]);
+        assert!(
+            !s.exists(&gone),
+            "the update left {gone}, whose archive is gone"
+        );
+        s.done();
+    });
+}
+
+/// A perturbation's declined member whose bytes aren't UTF-8 fails the
+/// package's runs, normal and update, saying so, since a declined member
+/// says in text why its perturbation declines the base, and the update
+/// leaves it for a person to delete. Go: TestDeclinedNotUTF8.
+#[test]
+fn test_declined_not_utf8() {
+    run("TestDeclinedNotUTF8", || {
+        let mut s = sandbox("TestDeclinedNotUTF8", "basic");
+        let member = format!(
+            "{}script/twice.hypercase/perturbation/flip/declined",
+            rust_harness(".")
+        );
+        s.write(
+            &member,
+            b"\xff\n",
+            "a declined member whose bytes aren't UTF-8",
+        );
+        let want = format!(
+            "{member} is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base."
+        );
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[&want]);
+        let before = s.snapshot();
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[&want]);
+        s.unchanged(&before);
+        s.done();
+    });
+}
+
+/// A corpus whose type the package registers, but which none of its tests,
+/// hypotheses and perturbations reads, is stale in its harness directory,
+/// and the normal run says why in those words, not as a corpus the package
+/// registers no type of. Go: TestStaleCorpusNoReader.
+#[test]
+fn test_stale_corpus_no_reader() {
+    run("TestStaleCorpusNoReader", || {
+        let mut s = sandbox("TestStaleCorpusNoReader", "basic");
+        let want = format!(
+            "{}script/ is left by an update, and no update of the package writes it any longer: none of the package's tests and hypotheses, and none of the perturbations it owns, reads testdata/script/.",
+            rust_harness(".")
+        );
+        let r = s.normal("type-only", &[]);
+        s.fails(&r, &[&want]);
+        s.done();
+    });
+}
+
 /// Removing a package that registers with hypercase, or adding one,
 /// changes only its test file and its harness directory. In the fixture
 /// shared, ./b runs shout over the root package's corpus.

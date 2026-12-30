@@ -90,15 +90,33 @@ func (e *LinkError) Error() string {
 	return fmt.Sprintf("%s is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", e.Path)
 }
 
+// A NotDirError is a file other than a directory where a harness
+// directory, or a corpus's directory in one, would be. The report lists
+// one in a harness directory as a file the layout has no place for, and
+// every other reader refuses it.
+type NotDirError struct {
+	Path   string // its slash path in the tree read
+	Corpus bool   // whether it is where a corpus's directory would be
+}
+
+func (e *NotDirError) Error() string {
+	if e.Corpus {
+		return fmt.Sprintf("%s is no directory, and a harness directory has a directory for each corpus, of its archives' packed files", e.Path)
+	}
+	return fmt.Sprintf("%s is no directory, and a package's harness directory is one", e.Path)
+}
+
 // Read returns the members the harness directory dir, a slash path in
 // fsys, of the language lang, has for the archive of the given name in the
 // corpus: those of its packed file, <corpus>/<archive>.hypercase. An
 // archive with no packed file there has no members. A symbolic link in
 // place of the packed file, of the corpus's directory or of the harness
-// directory is a *LinkError, and a packed file Unpack can't read is the
-// *FormatError or *conflict.Error it gives, with its path. A member the layout has no place for, by
-// archive.ParseHarnessPath, is unknown, and so is a declined member that
-// isn't UTF-8, which a reason is not.
+// directory is a *LinkError, another file that isn't a directory in place
+// of either directory is a *NotDirError, and a packed file Unpack can't
+// read is the *FormatError or *conflict.Error it gives, with its path. A
+// member the layout has no place for, by archive.ParseHarnessPath, is
+// unknown, and so is a declined member that isn't UTF-8, which a reason
+// is not.
 func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 	file := path.Join(dir, PackedFile(corpus, name))
 	f := &Files{}
@@ -110,6 +128,8 @@ func Read(fsys fs.FS, dir, lang, corpus, name string) (*Files, error) {
 			return nil, err
 		case fi.Mode()&fs.ModeSymlink != 0:
 			return nil, &LinkError{Path: p}
+		case p != file && !fi.IsDir():
+			return nil, &NotDirError{Path: p, Corpus: p != dir}
 		case p == file && !fi.Mode().IsRegular():
 			return nil, fmt.Errorf("%s is no file, and a harness directory has an archive's members in a file, %s", p, PackedFile(corpus, "<archive>"))
 		}

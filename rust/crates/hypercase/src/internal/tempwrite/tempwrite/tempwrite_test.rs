@@ -4,7 +4,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::rc::Rc;
 
-use super::{synced, unsynced};
+use super::{synced, unsynced, unsynced_with_dir};
 use crate::internal::hooks;
 use crate::internal::testutil::TempDir;
 
@@ -62,4 +62,73 @@ fn test_write() {
             0o600,
         );
     }
+}
+
+/// [`unsynced_with_dir`] makes a missing directory, its parents among
+/// them, with the file in it, 0755 and 0644, and leaves no temp directory
+/// beside it; where the write fails before its rename, it leaves no
+/// directory and no temp directory; and where the directory is there, it
+/// writes as [`unsynced`] does. Go: TestWriteWithDir.
+#[test]
+fn test_write_with_dir() {
+    let top = TempDir::new();
+    let parent = top.join("go");
+    let dir = format!("{parent}/b");
+    let name = format!("{dir}/registry.json");
+    let entries = |d: &str| -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(d)
+            .unwrap_or_else(|err| panic!("{d}: {err}"))
+            .map(|e| {
+                e.expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        names
+    };
+    let mode = |p: &str| {
+        std::fs::metadata(p)
+            .unwrap_or_else(|err| panic!("{p}: {err}"))
+            .permissions()
+            .mode()
+            & 0o777
+    };
+
+    hooks::AFTER_TEMP.set(Some(Rc::new(|_: &str| {
+        Err(jenny::Error::new("the disk is full"))
+    })));
+    let failed = unsynced_with_dir(&name, b"{}\n");
+    hooks::AFTER_TEMP.set(None);
+    assert!(
+        failed.is_err(),
+        "a write whose temp directory failed returned no error"
+    );
+    assert_eq!(
+        entries(&parent),
+        Vec::<String>::new(),
+        "after a write that failed before its rename, {parent} has entries"
+    );
+
+    unsynced_with_dir(&name, b"{}\n").expect("the write");
+    assert_eq!(
+        entries(&parent),
+        vec!["b".to_owned()],
+        "after a write that made the directory"
+    );
+    assert_eq!(mode(&dir), 0o755, "the directory's mode");
+    assert_eq!(mode(&name), 0o644, "the file's mode");
+
+    unsynced_with_dir(&name, b"{\"x\": 1}\n").expect("the rewrite");
+    assert_eq!(
+        std::fs::read(&name).expect("the file"),
+        b"{\"x\": 1}\n",
+        "after a rewrite, the file's bytes"
+    );
+    assert_eq!(
+        entries(&dir).len(),
+        1,
+        "after a rewrite, {dir} has the file alone"
+    );
 }

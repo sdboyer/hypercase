@@ -27,8 +27,11 @@ thread_local! {
     /// When set, runs in each write of `tempwrite` once the temp file is
     /// written, and synced where the write syncs, and before it is renamed
     /// over the file, and so in `archive::write_file` and
-    /// `archive::create_file`, which write through it. An error it returns
-    /// fails the write before the rename. Go: AfterTemp.
+    /// `archive::create_file`, which write through it. In a write of
+    /// `tempwrite::unsynced_with_dir` that makes the file's directory, it
+    /// runs once the file is written in the temp directory, with the temp
+    /// directory's path, before the temp directory is renamed. An error it
+    /// returns fails the write before the rename. Go: AfterTemp.
     pub static AFTER_TEMP: RefCell<Option<FailHook>> = const { RefCell::new(None) };
 
     /// When set, runs in `snapshot::create` once it has made or found the

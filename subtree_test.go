@@ -50,6 +50,10 @@ var subtreeRegistrations = map[string]func(){
 	"merge-alt":   func() { hypercase.Register(project, rootPkg, scriptType, own(steered[Script]("echo", "alt"))) },
 	"merge-other": func() { hypercase.Register(project, rootPkg, scriptType, own(steered[Script]("echo", "other"))) },
 
+	// type-only registers the corpus type of testdata/script/, as echo
+	// does, and no test over it.
+	"type-only": func() { hypercase.Register(project, rootPkg, scriptType) },
+
 	// The fixture strip's packages, with a test, a check or an owner
 	// changed.
 	"strip-b-nolist":  func() { stripB(exportType, own(evaluate, louder, exportCheck)) },
@@ -521,6 +525,60 @@ func TestUnreadablePackedFile(t *testing.T) {
 	before := s.snapshot()
 	s.fails(s.update("echo"), want)
 	s.unchanged(before)
+	s.done()
+}
+
+// TestStaleBesideUnreadablePackedFile: a packed file the run can't read
+// fails the package's runs, normal and update, and stops neither from
+// finding what else in its harness directory no update writes any longer,
+// here the packed file of an archive that is gone, which sorts after it:
+// the normal run names it, and the update deletes it.
+func TestStaleBesideUnreadablePackedFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	file := harnessDir(".") + "script/twice.hypercase"
+	data := s.read(file)
+	edited := bytes.Replace(data, []byte("A1 6\n"), []byte("A1 66\n"), 1)
+	if bytes.Equal(edited, data) {
+		t.Fatalf("%s has no line A1 6:\n%s", file, data)
+	}
+	s.write(file, edited, "a value edited by hand, its member's length not")
+	gone := harnessDir(".") + "script/zzz.hypercase"
+	s.write(gone+"/out/echo/outcome", []byte("passed\n"), "the packed file of an archive that is gone")
+	unreadable := file + ", at byte 133: the line is no header: a header is == <name> <length in bytes> =="
+	s.fails(s.normal("echo"), unreadable, gone+" is left by an update, and no update of the package writes it any longer: testdata/script/zzz.txtar is gone.")
+	s.fails(s.update("echo"), unreadable)
+	if s.exists(gone) {
+		t.Errorf("the update left %s, whose archive is gone", gone)
+	}
+	s.done()
+}
+
+// TestDeclinedNotUTF8: a perturbation's declined member whose bytes aren't
+// UTF-8 fails the package's runs, normal and update, saying so, since a
+// declined member says in text why its perturbation declines the base,
+// and the update leaves it for a person to delete.
+func TestDeclinedNotUTF8(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	member := harnessDir(".") + "script/twice.hypercase/perturbation/flip/declined"
+	s.write(member, []byte("\xff\n"), "a declined member whose bytes aren't UTF-8")
+	want := member + " is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base."
+	s.fails(s.normal("echo"), want)
+	before := s.snapshot()
+	s.fails(s.update("echo"), want)
+	s.unchanged(before)
+	s.done()
+}
+
+// TestStaleCorpusNoReader: a corpus whose type the package registers, but
+// which none of its tests, hypotheses and perturbations reads, is stale in
+// its harness directory, and the normal run says why in those words, not
+// as a corpus the package registers no type of.
+func TestStaleCorpusNoReader(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.fails(s.normal("type-only"), harnessDir(".")+"script/ is left by an update, and no update of the package writes it any longer: none of the package's tests and hypotheses, and none of the perturbations it owns, reads testdata/script/.")
 	s.done()
 }
 

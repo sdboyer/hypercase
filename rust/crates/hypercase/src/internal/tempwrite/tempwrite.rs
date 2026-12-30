@@ -33,6 +33,49 @@ pub fn unsynced(name: &str, data: &[u8]) -> Result<(), jenny::Error> {
     write(name, data, false)
 }
 
+/// Writes as [`unsynced`] does where the file's directory is there. Where
+/// it is missing, it makes the directory with the file already in it: it
+/// makes the directory's parents, writes the file in a temp directory
+/// beside the directory, and renames the temp directory to the directory's
+/// name. So a reader finds no directory there, or the directory with the
+/// file in it, never the directory without the file, as a reader of a
+/// harness directory needs its registry. The directory is 0755, and the
+/// file 0644. A failed write removes the temp directory, and a directory
+/// made there by another writer in the meantime, with a file in it, fails
+/// the rename. Go: UnsyncedWithDir.
+pub fn unsynced_with_dir(name: &str, data: &[u8]) -> Result<(), jenny::Error> {
+    let dir = jenny::fs::dir(name);
+    match osfs::lstat(&dir) {
+        Ok(_) => return write(name, data, false),
+        Err(err) if !err.is_not_exist() => return Err(err),
+        Err(_) => {}
+    }
+    let parent = jenny::fs::dir(&dir);
+    osfs::mkdir_all(&parent, FileMode(0o755))?;
+    let tmp = osfs::mkdir_temp(&parent, &format!("{PREFIX}{}-*", jenny::fs::base(&dir)))?;
+    let written = write_temp_dir(&tmp, &jenny::fs::base(name), data, &dir);
+    if written.is_err() {
+        // Go drops the error.
+        let _ = osfs::remove_all(&tmp);
+    }
+    written
+}
+
+/// Writes `data` to the file of the given name in the temp directory
+/// `tmp`, and renames `tmp` to `dir`: [`unsynced_with_dir`] past the temp
+/// directory's creation, which removes the temp directory when this fails.
+fn write_temp_dir(tmp: &str, name: &str, data: &[u8], dir: &str) -> Result<(), jenny::Error> {
+    osfs::chmod(tmp, FileMode(0o755))?;
+    let file = jenny::fs::join(&[tmp, name]);
+    osfs::write_file(&file, data, FileMode(0o644))?;
+    osfs::chmod(&file, FileMode(0o644))?;
+    let after_temp = hooks::AFTER_TEMP.with(|h| h.borrow().clone());
+    if let Some(after_temp) = after_temp {
+        after_temp(tmp)?;
+    }
+    osfs::rename(tmp, dir)
+}
+
 /// Go: write.
 fn write(name: &str, data: &[u8], sync: bool) -> Result<(), jenny::Error> {
     let mut mode = FileMode(0o644);

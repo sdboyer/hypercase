@@ -150,6 +150,7 @@ $ go test ./b  # strip-b
     testdata/hypercase/go/b can't be read: it is no harness directory: a package's harness directory is a directory, named by its package's path from the repository's top, each / written ~, or _top for the package at the top, so the run can't tell what corpus root it names, or the update that writes it.
         Fix the file, or delete it.
     reading testdata/hypercase/go/b/export: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+    reading testdata/hypercase/go/b/script: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
     reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
     reading the files of testdata/script/plain.txtar: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
     the suite evaluate applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose cases run.

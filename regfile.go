@@ -241,7 +241,11 @@ func goSignature(t reflect.Type) string {
 // In an update, a temp file of its own registry beside it, left by a write
 // that was cut short, fails the run, and another package's temp file there is
 // passed over, since it may be a write still running. A normal run's
-// reading of the registries refuses every temp file there.
+// reading of the registries refuses every temp file there. A package's
+// first update makes its harness directory with the registry in it, as
+// tempwrite.UnsyncedWithDir writes it, so another package's update, which
+// reads the registries as it runs, never finds the harness directory
+// without its registry, which every reader refuses.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
 	p := filepath.Join(r.top, filepath.FromSlash(registry.PathOf(lang.Go, r.pkgAt)))
@@ -267,11 +271,7 @@ func (r *runner) checkRegistry(t *testing.T) {
 		if err == nil && bytes.Equal(got, want) {
 			return
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Errorf("writing %s: %v", r.rel(p), err)
-			return
-		}
-		if err := tempwrite.Unsynced(p, want); err != nil {
+		if err := tempwrite.UnsyncedWithDir(p, want); err != nil {
 			t.Errorf("writing %s: %v", r.rel(p), err)
 		}
 		return

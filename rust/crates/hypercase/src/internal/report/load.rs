@@ -1111,7 +1111,26 @@ impl Snapshot {
                 )
             })?)
         };
-        let read = subtree::read_declared(tree.fs(), d, corpus, name, &hand);
+        // A file that isn't a directory where a corpus's directory would
+        // be, in a harness directory, has no members of the archive, and
+        // read_harness_dirs lists it as a file the layout has no place for.
+        let fsys = tree.fs();
+        let read = subtree::read_declared_with(
+            &mut |dir, lang| match subtree::read(fsys, dir, lang, corpus, name) {
+                Err(err)
+                    if err
+                        .find::<subtree::NotDirError>()
+                        .is_some_and(|ne| ne.corpus) =>
+                {
+                    Ok(subtree::Files::default())
+                }
+                got => got,
+            },
+            d,
+            corpus,
+            name,
+            &hand,
+        );
         drop(lock);
         let (a, unread) = read?;
         for f in unread {

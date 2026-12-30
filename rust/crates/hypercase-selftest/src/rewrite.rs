@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2028,
+        2033,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        753,
+        755,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -774,7 +774,7 @@ pub const RULES: &[Rule] = &[
         "hypercase_test.Script",
         fixtures::SCRIPT_SPELLING,
         SPELLING,
-        178
+        179
     ),
     spelled!(
         "testdata/",
@@ -934,7 +934,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 33,
+        fires: 34,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1721,7 +1721,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 4997,
+        fires: 5014,
     },
     Rule {
         scope: "testdata/transcripts/",

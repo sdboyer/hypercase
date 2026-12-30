@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -1517,5 +1518,42 @@ func TestViewUnreadableDir(t *testing.T) {
 	}
 	if _, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env()}); err != nil {
 		t.Errorf("the view of the working tree: %v", err)
+	}
+}
+
+// TestLoadCorpusFile: a file that isn't a directory where a corpus's
+// directory would be, in a harness directory of the working tree the view
+// reads, gives the archive no members, and the view lists it as a file a
+// harness directory has no place for, though subtree.Read refuses it.
+func TestLoadCorpusFile(t *testing.T) {
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+	}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
+	file := registry.DirOf(lang.Go, introot.TopDir()) + "/sheet"
+	top := t.TempDir()
+	for p, data := range map[string]string{
+		"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n",
+		file:                     "passed\n",
+	} {
+		p = filepath.Join(top, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, gitfs.WorkTree(top), atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	for _, p := range s.problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	if want := []string{file + ": a harness directory has no place for it, so the view leaves it out. Delete it, or run hypercase strip, which removes it."}; !slices.Equal(problems, want) {
+		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -44,6 +44,11 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             crate::own![steered::<Script>("echo", "other")],
         ]
     }),
+    // type-only registers the corpus type of testdata/script/, as echo
+    // does, and no test over it.
+    ("type-only", || {
+        crate::register![project(), root_package(), script_type()]
+    }),
     // The fixture strip's packages, with a test, a check or an owner
     // changed.
     ("strip-b-nolist", || {

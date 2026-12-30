@@ -89,17 +89,56 @@ impl From<LinkError> for jenny::Error {
     }
 }
 
+/// A file other than a directory where a harness directory, or a corpus's
+/// directory in one, would be. The report lists one in a harness directory
+/// as a file the layout has no place for, and every other reader refuses
+/// it. Go: NotDirError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotDirError {
+    /// Its slash path in the tree read.
+    pub path: String,
+    /// Whether it is where a corpus's directory would be.
+    pub corpus: bool,
+}
+
+/// Go: `*NotDirError`'s Error method.
+impl fmt::Display for NotDirError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.corpus {
+            return write!(
+                f,
+                "{} is no directory, and a harness directory has a directory for each corpus, of its archives' packed files",
+                self.path
+            );
+        }
+        write!(
+            f,
+            "{} is no directory, and a package's harness directory is one",
+            self.path
+        )
+    }
+}
+
+impl StdError for NotDirError {}
+
+impl From<NotDirError> for jenny::Error {
+    fn from(e: NotDirError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
 /// The members the harness directory `dir`, a slash path in `fsys`, of the
 /// language `lang`, has for the archive of the given name in the corpus:
 /// those of its packed file, `<corpus>/<archive>.hypercase`. An archive
 /// with no packed file there has no members. A symbolic link in place of
 /// the packed file, of the corpus's directory or of the harness directory
-/// is a [`LinkError`], and a packed file [`unpack`] can't read is the
-/// [`FormatError`](super::FormatError) or
+/// is a [`LinkError`], another file that isn't a directory in place of
+/// either directory is a [`NotDirError`], and a packed file [`unpack`]
+/// can't read is the [`FormatError`](super::FormatError) or
 /// [`conflict::Error`](crate::internal::conflict::Error) it gives, with its
-/// path. A member the layout
-/// has no place for, by [`parse_harness_path`], is unknown, and so is a
-/// declined member that isn't UTF-8, which a reason is not. Go: Read.
+/// path. A member the layout has no place for, by [`parse_harness_path`],
+/// is unknown, and so is a declined member that isn't UTF-8, which a
+/// reason is not. Go: Read.
 pub fn read(
     fsys: &dyn Fs,
     dir: &str,
@@ -119,6 +158,10 @@ pub fn read(
             Err(err) => return Err(err),
             Ok(fi) if fi.mode().0 & FileMode::SYMLINK.0 != 0 => {
                 return Err(LinkError { path: p }.into());
+            }
+            Ok(fi) if p != file && !fi.is_dir() => {
+                let corpus = p != dir;
+                return Err(NotDirError { path: p, corpus }.into());
             }
             Ok(fi) if p == file && !fi.mode().is_regular() => {
                 return Err(jenny::Error::new(format!(

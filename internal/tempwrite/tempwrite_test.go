@@ -61,3 +61,60 @@ func TestWrite(t *testing.T) {
 		})
 	}
 }
+
+// TestWriteWithDir: UnsyncedWithDir makes a missing directory, its
+// parents among them, with the file in it, 0755 and 0644, and leaves no
+// temp directory beside it; where the write fails before its rename, it
+// leaves no directory and no temp directory; and where the directory is
+// there, it writes as Unsynced does.
+func TestWriteWithDir(t *testing.T) {
+	top := t.TempDir()
+	parent := filepath.Join(top, "go")
+	dir := filepath.Join(parent, "b")
+	name := filepath.Join(dir, "registry.json")
+	entries := func(d string) []string {
+		t.Helper()
+		es, err := os.ReadDir(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, e := range es {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+
+	hooks.AfterTemp = func(string) error { return errors.New("the disk is full") }
+	err := UnsyncedWithDir(name, []byte("{}\n"))
+	hooks.AfterTemp = nil
+	if err == nil {
+		t.Fatal("a write whose temp directory failed returned no error")
+	}
+	if got := entries(parent); len(got) != 0 {
+		t.Errorf("after a write that failed before its rename, %s has %q; want nothing", parent, got)
+	}
+
+	if err := UnsyncedWithDir(name, []byte("{}\n")); err != nil {
+		t.Fatal(err)
+	}
+	if got := entries(parent); len(got) != 1 || got[0] != "b" {
+		t.Errorf("after a write that made the directory, %s has %q; want b alone", parent, got)
+	}
+	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("the directory's mode is %v, %v; want 0755", fi.Mode().Perm(), err)
+	}
+	if fi, err := os.Stat(name); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("the file's mode is %v, %v; want 0644", fi.Mode().Perm(), err)
+	}
+
+	if err := UnsyncedWithDir(name, []byte("{\"x\": 1}\n")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(name); err != nil || string(data) != "{\"x\": 1}\n" {
+		t.Errorf("after a rewrite, the file has %q, %v", data, err)
+	}
+	if got := entries(dir); len(got) != 1 {
+		t.Errorf("after a rewrite, %s has %q; want the file alone", dir, got)
+	}
+}

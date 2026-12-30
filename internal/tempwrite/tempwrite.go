@@ -35,6 +35,62 @@ func Synced(name string, data []byte) error { return write(name, data, true) }
 // systems, and an update of every case writes thousands.
 func Unsynced(name string, data []byte) error { return write(name, data, false) }
 
+// UnsyncedWithDir writes as Unsynced does where the file's directory is
+// there. Where it is missing, it makes the directory with the file
+// already in it: it makes the directory's parents, writes the file in a
+// temp directory beside the directory, and renames the temp directory to
+// the directory's name. So a reader finds no directory there, or the
+// directory with the file in it, never the directory without the file, as
+// a reader of a harness directory needs its registry. The directory is
+// 0755, and the file 0644. A failed write removes the temp directory, and
+// a directory made there by another writer in the meantime, with a file
+// in it, fails the rename.
+func UnsyncedWithDir(name string, data []byte) (err error) {
+	dir := filepath.Dir(name)
+	switch _, err := os.Lstat(dir); {
+	case err == nil:
+		return write(name, data, false)
+	case !errors.Is(err, fs.ErrNotExist):
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), Prefix+filepath.Base(dir)+"-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			os.RemoveAll(tmp)
+		}
+	}()
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return err
+	}
+	f, err := os.Create(filepath.Join(tmp, filepath.Base(name)))
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if hooks.AfterTemp != nil {
+		if err := hooks.AfterTemp(tmp); err != nil {
+			return err
+		}
+	}
+	return os.Rename(tmp, dir)
+}
+
 func write(name string, data []byte, sync bool) (err error) {
 	mode := fs.FileMode(0o644)
 	if fi, err := os.Stat(name); err == nil {

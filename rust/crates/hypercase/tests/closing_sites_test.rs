@@ -2523,11 +2523,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "writing {}: {}",
-                "the registry, which an update can't write",
-            ),
-            (
-                "error",
                 "{} is missing. It records what the package registers, for tools and for the root-package check. Run {} to write it.",
                 "a missing registry",
             ),
@@ -3051,6 +3046,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{} is a file a harness directory has no place for: {NO_PLACE}. Delete it, or run hypercase strip, which removes it.",
                 "an entry of the package's harness directory that the layout has no place for, before any case runs",
+            ),
+            (
+                "error",
+                "{} is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base. Delete it, or run hypercase strip, which removes it.",
+                "a perturbation's declined member, in a packed file of the package's harness directory, whose bytes aren't UTF-8, before any case runs",
             ),
             (
                 "error",

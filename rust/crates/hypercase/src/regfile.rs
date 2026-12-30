@@ -1,8 +1,6 @@
 // Ported from github.com/sdboyer/hypercase/regfile.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use jenny::fs::FileMode;
-
 use crate::archive;
 use crate::decl::{Flaw, Output};
 use crate::harness::NodeRun;
@@ -254,7 +252,11 @@ impl Runner {
     /// that was cut short, fails the run, and another package's temp file
     /// there is passed over, since it may be a write still running. A
     /// normal run's reading of the registries refuses every temp file
-    /// there. Go: checkRegistry.
+    /// there. A package's first update makes its harness directory with the
+    /// registry in it, as [`tempwrite::unsynced_with_dir`] writes it, so
+    /// another package's update, which reads the registries as it runs,
+    /// never finds the harness directory without its registry, which every
+    /// reader refuses. Go: checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
         let p = jenny::fs::join(&[
             self.top.as_str(),
@@ -293,11 +295,7 @@ impl Runner {
             if got.as_ref() == Some(&want) {
                 return;
             }
-            if let Err(err) = osfs::mkdir_all(&dir, FileMode(0o755)) {
-                t.error(format_args!("writing {}: {}", self.rel(&p), err));
-                return;
-            }
-            if let Err(err) = tempwrite::unsynced(&p, &want) {
+            if let Err(err) = tempwrite::unsynced_with_dir(&p, &want) {
                 t.error(format_args!("writing {}: {}", self.rel(&p), err));
             }
             return;

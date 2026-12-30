@@ -372,14 +372,18 @@ type staleEntry struct{ path, why, file string }
 // staleFiles finds what the package's harness directory has that no
 // update of the package writes any longer, from what the package
 // registers and the archives read lists, which no -run or -skip changes: a
-// corpus the package registers no type of, a packed file whose archive is
-// gone, or that has no members, the members of a hand-written variant the
-// archive no longer lists, and of a test, file converter or perturbation
-// the package no longer registers or owns, and a corpus check it no
-// longer registers. An update deletes each such stale entry, and a normal
-// run fails on each, naming the update. Both fail on a file or a member
-// the layout has no place for, which only a person deletes, as hypercase
-// strip does, and on a temp file a write left.
+// corpus the package reads no longer, as it registers no type of it or
+// none of its tests, hypotheses and perturbations reads it, a packed file
+// whose archive is gone, or that has no members, the members of a
+// hand-written variant the archive no longer lists, and of a test, file
+// converter or perturbation the package no longer registers or owns, and
+// a corpus check it no longer registers. An update deletes each such
+// stale entry, and a normal run fails on each, naming the update. Both
+// fail on a file or a member the layout has no place for, and on a
+// perturbation's declined member that isn't UTF-8, which only a person
+// deletes, as hypercase strip does, and on a temp file a write left. A
+// directory or packed file it can't read fails the run too, and it goes
+// on with the rest, so an update still deletes what else is stale.
 //
 // It runs before any case does, so no write of the update is in flight in
 // the harness directory while it deletes.
@@ -411,18 +415,19 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 			s, u, tp, err := r.staleFindings(dir)
 			if err != nil {
 				t.Errorf("reading %s: %v", r.inTop(path.Join(r.harness, name)), err)
-				return
+				continue
 			}
 			stale, unknown, temps = append(stale, s...), append(unknown, u...), append(temps, tp...)
 		case !e.IsDir() || !archive.ValidCorpusDir(name):
 			unknown = append(unknown, name)
+		case corpora[name] == nil && slices.ContainsFunc(r.plans, func(p *plan) bool { return p.root.dir == name }):
+			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("none of the package's tests and hypotheses, and none of the perturbations it owns, reads %s/", r.root.Corpus(name)), ""})
 		case corpora[name] == nil:
 			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name)), ""})
 		default:
-			s, u, m, tp, err := r.staleArchives(dir, corpora[name], read[corpora[name]])
-			if err != nil {
+			s, u, m, tp, errs := r.staleArchives(dir, corpora[name], read[corpora[name]])
+			for _, err := range errs {
 				t.Errorf("reading %s: %v", r.inTop(path.Join(r.harness, name)), err)
-				return
 			}
 			stale, unknown, members, temps = append(stale, s...), append(unknown, u...), append(members, m...), append(temps, tp...)
 		}
@@ -441,6 +446,12 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		t.Errorf("%s is a file a harness directory has no place for: %s.\nDelete it, or run hypercase strip, which removes it.", shown(p), noPlace)
 	}
 	for _, p := range members {
+		// subtree.Read places every declined member but one that isn't
+		// UTF-8.
+		if _, name, _ := subtree.SplitMember(p); declined(name) {
+			t.Errorf("%s is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.", shown(p))
+			continue
+		}
 		t.Errorf("%s is a member a packed file has no place for: %s.\nDelete it, or run hypercase strip, which removes it.", shown(p), archive.NoPlace)
 	}
 	if !r.update {
@@ -497,6 +508,14 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	}
 }
 
+// declined reports whether name, a member's name in a packed file in the
+// package's harness directory, is a perturbation's declined member, by
+// archive.ParseHarnessPath.
+func declined(name string) bool {
+	m, err := archive.ParseHarnessPath(lang.Go, name)
+	return err == nil && m.Top() == archive.Declined
+}
+
 // noPlace says what a harness directory has, in a message about a file it
 // has no place for.
 const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase"
@@ -505,11 +524,13 @@ const noPlace = "a harness directory has registry.json, checks/<check>.txt for e
 // for, the members it has no place for and the temp files under the
 // directory of one corpus, that of the plan p, in the harness directory
 // dir, on disk, as staleFiles says, where read are the corpus's archives.
-func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, members, temps []string, err error) {
+// errs are why it couldn't read the directory, or each packed file it
+// couldn't read, whose entries it passes over.
+func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale []staleEntry, unknown, members, temps []string, errs []error) {
 	corpus := p.root.dir
 	entries, err := os.ReadDir(filepath.Join(dir, corpus))
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, []error{err}
 	}
 	listed := map[string]readArchive{}
 	for _, ra := range read {
@@ -542,7 +563,8 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 		}
 		f, err := r.harnessFS.read(r.harness, lang.Go, corpus, name)
 		if err != nil {
-			return nil, nil, nil, nil, err
+			errs = append(errs, err)
+			continue
 		}
 		if len(f.Sections)+len(f.Unknown) == 0 {
 			stale = append(stale, staleEntry{rel, "it has no members", ""})
@@ -563,7 +585,7 @@ func (r *runner) staleArchives(dir string, p *plan, read []readArchive) (stale [
 			stale = append(stale, staleEntry{rel + "/" + entry, why, rel})
 		}
 	}
-	return stale, unknown, members, temps, nil
+	return stale, unknown, members, temps, errs
 }
 
 // staleFindings finds the stale entries, the files the layout has no

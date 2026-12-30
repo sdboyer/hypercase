@@ -264,6 +264,13 @@ impl Found {
     }
 }
 
+/// Whether `name`, a member's name in a packed file in the package's
+/// harness directory, is a perturbation's declined member, by
+/// [`archive::parse_harness_path`]. Go: declined.
+fn declined(name: &str) -> bool {
+    archive::parse_harness_path(LANG.rust, name).is_ok_and(|m| m.top() == DECLINED)
+}
+
 /// Says what a harness directory has, in a message about a file it has no
 /// place for. Go: noPlace.
 const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase";
@@ -474,15 +481,18 @@ impl Runner {
     /// Finds what the package's harness directory has that no update of
     /// the package writes any longer, from what the package registers and
     /// the archives `read` lists, which no filter of the harness changes: a
-    /// corpus the package registers no type of, a packed file whose archive
-    /// is gone, or that has no members, the members of a hand-written
-    /// variant the archive no longer lists, and of a test, file converter
-    /// or perturbation the package no longer registers or owns, and a
-    /// corpus check it no longer registers. An update deletes each such
-    /// stale entry, and a normal run fails on each, naming the update. Both
-    /// fail on a file or a member the layout has no place for, which only a
-    /// person deletes, as hypercase strip does, and on a temp file a write
-    /// left.
+    /// corpus the package reads no longer, as it registers no type of it or
+    /// none of its tests, hypotheses and perturbations reads it, a packed
+    /// file whose archive is gone, or that has no members, the members of a
+    /// hand-written variant the archive no longer lists, and of a test, file
+    /// converter or perturbation the package no longer registers or owns,
+    /// and a corpus check it no longer registers. An update deletes each
+    /// such stale entry, and a normal run fails on each, naming the update.
+    /// Both fail on a file or a member the layout has no place for, and on a
+    /// perturbation's declined member that isn't UTF-8, which only a person
+    /// deletes, as hypercase strip does, and on a temp file a write left. A
+    /// directory or packed file it can't read fails the run too, and it goes
+    /// on with the rest, so an update still deletes what else is stale.
     ///
     /// It runs before any case does, so no write of the update is in flight
     /// in the harness directory while it deletes. Go: staleFiles.
@@ -510,14 +520,11 @@ impl Runner {
             } else if name == subtree::CHECKS_DIR && e.is_dir() {
                 match self.stale_findings(&dir) {
                     Ok(f) => found.extend(f),
-                    Err(err) => {
-                        t.error(format_args!(
-                            "reading {}: {}",
-                            self.in_top(&jenny::fs::join(&[self.harness.as_str(), name])),
-                            err
-                        ));
-                        return;
-                    }
+                    Err(err) => t.error(format_args!(
+                        "reading {}: {}",
+                        self.in_top(&jenny::fs::join(&[self.harness.as_str(), name])),
+                        err
+                    )),
                 }
             } else if !e.is_dir() || !valid_corpus_dir(name) {
                 found.unknown.push(name.to_owned());
@@ -527,17 +534,24 @@ impl Runner {
                     .iter()
                     .find(|p| p.root.dir == name)
                     .expect("the plan of a corpus read");
-                match self.stale_archives(&dir, p, archives) {
-                    Ok(f) => found.extend(f),
-                    Err(err) => {
-                        t.error(format_args!(
-                            "reading {}: {}",
-                            self.in_top(&jenny::fs::join(&[self.harness.as_str(), name])),
-                            err
-                        ));
-                        return;
-                    }
+                let (f, errs) = self.stale_archives(&dir, p, archives);
+                for err in errs {
+                    t.error(format_args!(
+                        "reading {}: {}",
+                        self.in_top(&jenny::fs::join(&[self.harness.as_str(), name])),
+                        err
+                    ));
                 }
+                found.extend(f);
+            } else if self.plans.iter().any(|p| p.root.dir == name) {
+                found.stale.push(StaleEntry {
+                    path: format!("{name}/"),
+                    why: format!(
+                        "none of the package's tests and hypotheses, and none of the perturbations it owns, reads {}/",
+                        self.root.corpus(name)
+                    ),
+                    file: String::new(),
+                });
             } else {
                 found.stale.push(StaleEntry {
                     path: format!("{name}/"),
@@ -569,6 +583,15 @@ impl Runner {
             ));
         }
         for p in &found.members {
+            // subtree::read places every declined member but one that isn't
+            // UTF-8.
+            if subtree::split_member(p).is_some_and(|(_, name)| declined(name)) {
+                t.error(format_args!(
+                    "{} is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.",
+                    shown(p)
+                ));
+                continue;
+            }
             t.error(format_args!(
                 "{} is a member a packed file has no place for: {}.\nDelete it, or run hypercase strip, which removes it.",
                 shown(p),
@@ -663,15 +686,21 @@ impl Runner {
     /// members it has no place for and the temp files under the directory
     /// of one corpus, that of the plan `p`, in the harness directory `dir`,
     /// on disk, as [`Runner::stale_files`] says, where `read` are the
-    /// corpus's archives. Go: staleArchives.
+    /// corpus's archives, and the errors of reading the directory, or of
+    /// each packed file it couldn't read, whose entries it passes over. Go:
+    /// staleArchives.
     fn stale_archives(
         &self,
         dir: &str,
         p: &CorpusPlan,
         read: &[ReadArchive],
-    ) -> Result<Found, jenny::Error> {
+    ) -> (Found, Vec<jenny::Error>) {
         let corpus = &p.root.dir;
-        let entries = osfs::read_dir(&jenny::fs::join(&[dir, corpus]))?;
+        let entries = match osfs::read_dir(&jenny::fs::join(&[dir, corpus])) {
+            Ok(entries) => entries,
+            Err(err) => return (Found::default(), vec![err]),
+        };
+        let mut errs = Vec::new();
         let listed: HashMap<&str, &ReadArchive> =
             read.iter().map(|ra| (ra.name.as_str(), ra)).collect();
         let names: Vec<String> = entries
@@ -706,7 +735,13 @@ impl Runner {
             let Some(a) = &ra.a else {
                 continue;
             };
-            let f = self.harness_fs().read(&self.harness, LANG.rust, corpus, name)?;
+            let f = match self.harness_fs().read(&self.harness, LANG.rust, corpus, name) {
+                Ok(f) => f,
+                Err(err) => {
+                    errs.push(err);
+                    continue;
+                }
+            };
             if f.sections.is_empty() && f.unknown.is_empty() {
                 found.stale.push(StaleEntry {
                     path: rel,
@@ -735,7 +770,7 @@ impl Runner {
                 });
             }
         }
-        Ok(found)
+        (found, errs)
     }
 
     /// Finds the stale entries, the files the layout has no place for and

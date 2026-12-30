@@ -3056,3 +3056,52 @@ fn test_misplaced_gaps_line_order() {
         .collect();
     assert_eq!(got, want, "the problems are out of today's order");
 }
+
+/// A file that isn't a directory where a corpus's directory would be, in a
+/// harness directory of the working tree the view reads, gives the archive
+/// no members, and the view lists it as a file a harness directory has no
+/// place for, though [`subtree::read`] refuses it. Go: TestLoadCorpusFile.
+#[test]
+fn test_load_corpus_file() {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![reg_at(LANG.go, ".", reg)]);
+    let file = format!("{}/sheet", registry::dir_of(LANG.go, &top_dir()));
+    let top = crate::internal::testutil::TempDir::new();
+    crate::internal::testutil::write(
+        &top.join("testdata/sheet/x.txtar"),
+        b"A sheet.\n-- in/sheet/A1 --\n1\n",
+    );
+    crate::internal::testutil::write(&top.join(&file), b"passed\n");
+    let rev = Rev {
+        name: "a".to_owned(),
+        ..Rev::default()
+    };
+    let s = super::super::load::load(
+        VIEW_COMMAND,
+        false,
+        &rev,
+        &crate::internal::gitfs::work_tree(top.path()),
+        &Located::at_workspace_root(),
+        d,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    let problems: Vec<String> = s
+        .problems
+        .iter()
+        .map(|p| format!("{}: {}", p.r#where, p.msg))
+        .collect();
+    assert_eq!(
+        problems,
+        [format!(
+            "{file}: a harness directory has no place for it, so the view leaves it out. Delete it, or run hypercase strip, which removes it."
+        )],
+        "the problems"
+    );
+}
