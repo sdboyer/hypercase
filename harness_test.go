@@ -736,13 +736,23 @@ func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
 	return sandboxHarness{registry.DirOf(l, introot.TopDir()), l}
 }
 
-// snapshot returns every file in the sandbox, by slash path.
+// snapshot returns every file of the sandbox's work tree, by slash path:
+// every file in the sandbox but those in its .git directory. What git
+// writes there, as its background maintenance does after a commit, can
+// change while a test runs, and is no file of the work tree.
 func (s *sandbox) snapshot() map[string][]byte {
 	s.t.Helper()
 	files := map[string][]byte{}
+	git := filepath.Join(s.dir, introot.GitEntry)
 	err := filepath.WalkDir(s.dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil {
 			return err
+		}
+		if d.IsDir() {
+			if p == git {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
@@ -758,8 +768,8 @@ func (s *sandbox) snapshot() map[string][]byte {
 	return files
 }
 
-// unchanged checks the sandbox holds the files of a snapshot, and no
-// others.
+// unchanged checks the sandbox's work tree has the files of a snapshot,
+// and no others.
 func (s *sandbox) unchanged(before map[string][]byte) {
 	s.t.Helper()
 	after := s.snapshot()
@@ -776,6 +786,21 @@ func (s *sandbox) unchanged(before map[string][]byte) {
 			s.t.Errorf("%s was created", p)
 		}
 	}
+}
+
+// TestSnapshotLeavesOutGit: a snapshot is of the sandbox's work tree, so
+// what git writes in the sandbox's .git, as the lock its background
+// maintenance makes after a commit, changes none.
+func TestSnapshotLeavesOutGit(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "")
+	s.write("a.txt", []byte("a\n"), "a file of the work tree")
+	before := s.snapshot()
+	if got := before["a.txt"]; !bytes.Equal(got, []byte("a\n")) {
+		t.Errorf("the snapshot has a.txt as %q, want %q", got, "a\n")
+	}
+	s.write(".git/objects/maintenance.lock", nil, "the lock git's maintenance makes, as after a commit")
+	s.unchanged(before)
 }
 
 // note records a line in the transcript.

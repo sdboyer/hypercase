@@ -70,7 +70,7 @@ var subtreeRegistrations = map[string]func(){
 }
 
 // changedSince returns the sandbox's files that differ from a snapshot:
-// added, removed or changed, sorted, outside .git/.
+// added, removed or changed, sorted.
 func (s *sandbox) changedSince(before map[string][]byte) []string {
 	s.t.Helper()
 	after := s.snapshot()
@@ -85,7 +85,6 @@ func (s *sandbox) changedSince(before map[string][]byte) []string {
 			changed = append(changed, p)
 		}
 	}
-	changed = slices.DeleteFunc(changed, func(p string) bool { return strings.HasPrefix(p, ".git/") })
 	slices.Sort(changed)
 	return changed
 }

@@ -428,7 +428,7 @@ impl Sandbox {
         let rel = format!("testdata/fixtures/{fixture}");
         let src = crate::go_tree().join(&rel);
         let mut files = Vec::new();
-        walk(&src, "", &mut files);
+        walk(&src, "", None, &mut files);
         assert!(!files.is_empty(), "the fixture {fixture} holds no file");
         let apart = APART.iter().find(|(f, _, _)| *f == fixture);
         let mut fired = vec![0; RULES.len()];
@@ -818,10 +818,13 @@ impl Sandbox {
         std::fs::metadata(self.path(rel)).is_ok()
     }
 
-    /// Every file in the sandbox, by slash path. Go: snapshot.
+    /// Every file of the sandbox's work tree, by slash path: every file in
+    /// the sandbox but those in its .git directory. What git writes there,
+    /// as its background maintenance does after a commit, can change while
+    /// a test runs, and is no file of the work tree. Go: snapshot.
     pub fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
         let mut files = Vec::new();
-        walk(&self.dir, "", &mut files);
+        walk(&self.dir, "", Some(GIT_ENTRY), &mut files);
         files
             .into_iter()
             .map(|f| {
@@ -831,8 +834,8 @@ impl Sandbox {
             .collect()
     }
 
-    /// Checks the sandbox holds the files of a snapshot, and no others. Go:
-    /// unchanged.
+    /// Checks the sandbox's work tree has the files of a snapshot, and no
+    /// others. Go: unchanged.
     pub fn unchanged(&mut self, before: &BTreeMap<String, Vec<u8>>) {
         let after = self.snapshot();
         for (p, data) in before {
@@ -1359,7 +1362,7 @@ impl Sandbox {
         let p = self.path(dir);
         let mut files = Vec::new();
         if p.is_dir() {
-            walk(&p, dir, &mut files);
+            walk(&p, dir, None, &mut files);
         } else if p.is_file() {
             files.push(dir.to_owned());
         }
@@ -2035,8 +2038,10 @@ fn utf8(p: &Path) -> &str {
     p.to_str().expect("a UTF-8 path")
 }
 
-/// The slash paths of the files under `dir`, below `prefix`, sorted.
-fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+/// The slash paths of the files under `dir`, below `prefix`, sorted. The
+/// directory whose path, so given, is `skip` is left out, with every file
+/// in it.
+fn walk(dir: &Path, prefix: &str, skip: Option<&str>, out: &mut Vec<String>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
         .map(|e| e.expect("a directory entry"))
@@ -2051,7 +2056,9 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         };
         let ty = e.file_type().expect("a file type");
         if ty.is_dir() {
-            walk(&e.path(), &rel, out);
+            if skip != Some(rel.as_str()) {
+                walk(&e.path(), &rel, skip, out);
+            }
         } else {
             out.push(rel);
         }
@@ -2071,5 +2078,29 @@ mod tests {
         let (status, out) = combined_output(cmd).unwrap();
         assert!(status.success(), "{status}");
         assert_eq!(String::from_utf8_lossy(&out), "one\ntwo\nthree\n");
+    }
+
+    /// A snapshot is of the sandbox's work tree, so what git writes in the
+    /// sandbox's .git, as the lock its background maintenance makes after
+    /// a commit, changes none. Go: TestSnapshotLeavesOutGit.
+    #[test]
+    fn snapshot_leaves_out_git() {
+        let mut s = Sandbox::new("", "TestSnapshotLeavesOutGit", "");
+        s.write("a.txt", b"a\n", "a file of the work tree");
+        let before = s.snapshot();
+        let got = before.get("a.txt").map(|d| String::from_utf8_lossy(d));
+        if got.as_deref() != Some("a\n") {
+            s.error(format!(
+                "the snapshot has a.txt as {got:?}, want {:?}",
+                "a\n"
+            ));
+        }
+        s.write(
+            ".git/objects/maintenance.lock",
+            b"",
+            "the lock git's maintenance makes, as after a commit",
+        );
+        s.unchanged(&before);
+        s.finish();
     }
 }

@@ -49,7 +49,7 @@ const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'stati
 const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "strip-b")];
 
 /// The sandbox's files that differ from a snapshot: added, removed or
-/// changed, sorted, outside .git/. Go: changedSince.
+/// changed, sorted. Go: changedSince.
 fn changed_since(s: &Sandbox, before: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
     let after = s.snapshot();
     let mut changed: Vec<String> = before
@@ -57,7 +57,6 @@ fn changed_since(s: &Sandbox, before: &BTreeMap<String, Vec<u8>>) -> Vec<String>
         .filter(|(p, data)| after.get(*p) != Some(*data))
         .map(|(p, _)| p.clone())
         .chain(after.keys().filter(|p| !before.contains_key(*p)).cloned())
-        .filter(|p| !p.starts_with(".git/"))
         .collect();
     changed.sort();
     changed
