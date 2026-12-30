@@ -535,17 +535,16 @@ fn passed_over(name: &str) -> bool {
 /// It passes over each entry whose name starts with `.` or `_`, such as an
 /// editor's lock file, but a temp file a write left ([`is_temp`]), which it
 /// refuses as a write cut short. `in_flight` says that other writes may be
-/// in flight in `dir`, as during an update, where other packages write, or
-/// before the corpus root's lock is taken, while snapshot may be writing an
-/// archive under it: it passes over a temp file then, since it may be one
-/// of theirs. Every other entry must be a regular file named
-/// `<name>.txtar`, whose name follows the naming rule, and is an input. It
-/// refuses any other entry, with an [`EntryError`], as soon as it finds it:
-/// a symbolic link, a directory, any other file that isn't a regular one, a
-/// file whose name doesn't end in `.txtar`, and one whose archive's name
-/// breaks the naming rule. A `dir` that doesn't exist lists no input, and
-/// one that is itself a symbolic link, as [`Listing::lstat`] tells, is
-/// refused, and nothing is read through it. Go: Inputs.
+/// in flight in `dir`, as during an update, where other packages write: it
+/// passes over a temp file then, since it may be one of theirs. Every
+/// other entry must be a regular file named `<name>.txtar`, whose name
+/// follows the naming rule, and is an input. It refuses any other entry,
+/// with an [`EntryError`], as soon as it finds it: a symbolic link, a
+/// directory, any other file that isn't a regular one, a file whose name
+/// doesn't end in `.txtar`, and one whose archive's name breaks the naming
+/// rule. A `dir` that doesn't exist lists no input, and one that is itself
+/// a symbolic link, as [`Listing::lstat`] tells, is refused, and nothing is
+/// read through it. Go: Inputs.
 pub fn inputs(fsys: &dyn Listing, dir: &str, in_flight: bool) -> Result<Vec<Input>, jenny::Error> {
     match fsys.lstat(dir) {
         Err(err) if err.is_not_exist() => return Ok(Vec::new()),

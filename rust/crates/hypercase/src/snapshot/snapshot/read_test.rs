@@ -529,16 +529,16 @@ fn test_read_merged_lock() {
     );
 }
 
-/// Before it takes the corpus root's lock, read_merged passes over a temp
-/// file in the archive's corpus directory, as snapshot's write of an
-/// archive leaves while it has the lock exclusively, and waits for the
-/// lock, rather than refuse the file as one a write cut short left: while
-/// the test has the lock exclusively, with a temp file in the directory,
-/// read_merged is still running a second later, and returns the merged
-/// archive once the test removes the file and releases the lock. Go:
-/// TestReadMergedWriteInFlight.
+/// read_merged lists the archive's corpus directory under the corpus
+/// root's lock alone, so it sees the directory as a writer that had the
+/// lock left it, and lists it once: while the test has the lock
+/// exclusively, with a temp file in the directory, as snapshot's write of
+/// an archive leaves while it has the lock, and a directory the run
+/// refuses, extra.txtar, read_merged is still running a second later, and
+/// returns the merged archive once the test removes them and releases the
+/// lock. Go: TestReadMergedListsUnderLock.
 #[test]
-fn test_read_merged_write_in_flight() {
+fn test_read_merged_lists_under_lock() {
     let t = Temps::default();
     let (c, path) = merged_corpus(&t);
     let taken =
@@ -548,6 +548,8 @@ fn test_read_merged_write_in_flight() {
         &format!("{}loop.txtar-1", tempwrite::PREFIX),
     );
     write_file(&tmp, loop_archive().as_bytes());
+    let extra = join(&jenny::fs::dir(&path), "extra.txtar");
+    std::fs::create_dir(&extra).unwrap_or_else(|err| panic!("{err}"));
     let read = std::thread::scope(|s| {
         let (done, finished) = mpsc::channel();
         let (c, path) = (&c, &path);
@@ -557,17 +559,18 @@ fn test_read_merged_write_in_flight() {
         if let Ok(r) = finished.recv_timeout(Duration::from_secs(1)) {
             drop(taken);
             panic!(
-                "read_merged returned while the test had the lock exclusively, with a write's temp file in the corpus's directory: {:?}",
+                "read_merged returned while the test had the lock exclusively, with a write's temp file and extra.txtar in the corpus's directory: {:?}",
                 r.map(|_| "an archive")
             );
         }
         std::fs::remove_file(&tmp).unwrap_or_else(|err| panic!("{err}"));
+        std::fs::remove_dir(&extra).unwrap_or_else(|err| panic!("{err}"));
         drop(taken);
         finished.recv().expect("read_merged's result")
     });
     let a = read.unwrap_or_else(|err| {
         panic!(
-            "read_merged failed once the test removed the temp file and released the lock: {err}"
+            "read_merged failed once the test removed the temp file and extra.txtar and released the lock: {err}"
         )
     });
     let (got, want) = (
@@ -583,8 +586,10 @@ fn test_read_merged_write_in_flight() {
 /// A corpus root whose `testdata/` is a symbolic link fails read_merged
 /// with the run's message before it takes the corpus root's lock, whose
 /// file is in `testdata/`: no lock file is left where the link links to,
-/// outside the repository; and where the link links to nothing, it fails
-/// with the same message, not on the lock. Go: TestReadMergedLinkedTestdata.
+/// outside the repository. The archive's path through the link's target,
+/// as canonicalize gives it, fails with the same message; and where the
+/// link links to nothing, it fails with the same message, not on the lock.
+/// Go: TestReadMergedLinkedTestdata.
 #[test]
 fn test_read_merged_linked_testdata() {
     const WANT: &str = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.";
@@ -595,6 +600,8 @@ fn test_read_merged_linked_testdata() {
     std::fs::rename(&td, &target).unwrap_or_else(|err| panic!("{err}"));
     std::os::unix::fs::symlink(&target, &td).unwrap_or_else(|err| panic!("{err}"));
     is(&read_merged(&c, &path), WANT);
+    let resolved = std::fs::canonicalize(&path).unwrap_or_else(|err| panic!("{err}"));
+    is(&read_merged(&c, &resolved.to_string_lossy()), WANT);
     let lock = join(&target, jenny::fs::base(&introot::lock_in(&c.dir())));
     assert!(
         osfs::lstat(&lock).is_err_and(|err| err.is_not_exist()),
@@ -602,6 +609,30 @@ fn test_read_merged_linked_testdata() {
     );
     std::fs::remove_dir_all(&target).unwrap_or_else(|err| panic!("{err}"));
     is(&read_merged(&c, &path), WANT);
+}
+
+/// An archive's path through a symbolic link to the corpus root's
+/// `testdata/`, from outside the corpus root, names an archive in a
+/// corpus's directory under it, so read_merged reads it as it reads the
+/// archive's own path. Go: TestReadMergedThroughLink.
+#[test]
+fn test_read_merged_through_link() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let alias = join(&t.dir(), "testdata");
+    std::os::unix::fs::symlink(join(&c.dir(), "testdata"), &alias)
+        .unwrap_or_else(|err| panic!("{err}"));
+    let a =
+        read_merged(&c, &join(&alias, "sheet/loop.txtar")).unwrap_or_else(|err| panic!("{err}"));
+    let own = read_merged(&c, &path).unwrap_or_else(|err| panic!("{err}"));
+    let (got, want) = (
+        section_lines(&a.archive().sections),
+        section_lines(&own.archive().sections),
+    );
+    assert!(
+        got == want && a.archive().comment == own.archive().comment,
+        "through the link, read_merged reads:\n{got}\nwant what it reads by the archive's own path:\n{want}"
+    );
 }
 
 /// read_merged reads the registries under the corpus root's lock too,

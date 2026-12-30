@@ -356,16 +356,15 @@ type Input struct {
 // _, such as an editor's lock file, but a temp file a write left
 // ([archive.IsTemp]), which it refuses as a write cut short. inFlight
 // says that other writes may be in flight in dir, as during an update,
-// where other packages write, or before the corpus root's lock is taken,
-// while snapshot may be writing an archive under it: it passes over a
-// temp file then, since it may be one of theirs. Every other entry must
-// be a regular file named <name>.txtar, whose name follows the naming
-// rule, and is an input. It refuses any other entry, with an
-// [*EntryError], as soon as it finds it: a symbolic link, a directory,
-// any other file that isn't a regular one, a file whose name doesn't end
-// in .txtar, and one whose archive's name breaks the naming rule. A dir
-// that doesn't exist lists no input, and one that is itself a symbolic
-// link, as [fs.Lstat] tells, is refused, and nothing is read through it.
+// where other packages write: it passes over a temp file then, since it
+// may be one of theirs. Every other entry must be a regular file named
+// <name>.txtar, whose name follows the naming rule, and is an input. It
+// refuses any other entry, with an [*EntryError], as soon as it finds
+// it: a symbolic link, a directory, any other file that isn't a regular
+// one, a file whose name doesn't end in .txtar, and one whose archive's
+// name breaks the naming rule. A dir that doesn't exist lists no input,
+// and one that is itself a symbolic link, as [fs.Lstat] tells, is refused,
+// and nothing is read through it.
 func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
 	fi, err := fs.Lstat(fsys, dir)
 	switch {

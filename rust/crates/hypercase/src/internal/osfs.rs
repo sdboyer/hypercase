@@ -167,17 +167,6 @@ pub fn stat_id(name: &str) -> Result<(FileInfo, FileId), Error> {
     Ok((file_info(name, &md), id))
 }
 
-/// The description of the named file, as [`lstat`] gives it, a symbolic
-/// link's own and not what it links to, and its [`FileId`].
-pub fn lstat_id(name: &str) -> Result<(FileInfo, FileId), Error> {
-    let md = std::fs::symlink_metadata(name).map_err(|e| path_error("lstat", name, e))?;
-    let id = FileId {
-        dev: md.dev(),
-        ino: md.ino(),
-    };
-    Ok((file_info(name, &md), id))
-}
-
 /// Whether a and b identify the same file. Go: `os.SameFile`.
 pub fn same_file(a: &FileId, b: &FileId) -> bool {
     a == b

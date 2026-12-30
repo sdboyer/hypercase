@@ -324,15 +324,15 @@ func TestReadMergedLock(t *testing.T) {
 	}
 }
 
-// TestReadMergedWriteInFlight: before it takes the corpus root's lock,
-// ReadMerged passes over a temp file in the archive's corpus directory, as
-// snapshot's write of an archive leaves while it has the lock
-// exclusively, and waits for the lock, rather than refuse the file as one
-// a write cut short left: while the test has the lock exclusively, with a
-// temp file in the directory, ReadMerged is still running a second later,
-// and returns the merged archive once the test removes the file and
-// releases the lock.
-func TestReadMergedWriteInFlight(t *testing.T) {
+// TestReadMergedListsUnderLock: ReadMerged lists the archive's corpus
+// directory under the corpus root's lock alone, so it sees the directory as
+// a writer that had the lock left it, and lists it once: while the test has
+// the lock exclusively, with a temp file in the directory, as snapshot's
+// write of an archive leaves while it has the lock, and a directory the run
+// refuses, extra.txtar, ReadMerged is still running a second later, and
+// returns the merged archive once the test removes them and releases the
+// lock.
+func TestReadMergedListsUnderLock(t *testing.T) {
 	c, path := mergedCorpus(t)
 	release, err := rootlock.Exclusive(introot.LockIn(c.Dir()))
 	if err != nil {
@@ -340,6 +340,11 @@ func TestReadMergedWriteInFlight(t *testing.T) {
 	}
 	tmp := filepath.Join(filepath.Dir(path), tempwrite.Prefix+"loop.txtar-1")
 	writeFile(t, tmp, []byte(loopArchive))
+	extra := filepath.Join(filepath.Dir(path), "extra.txtar")
+	if err := os.Mkdir(extra, 0o755); err != nil {
+		release()
+		t.Fatal(err)
+	}
 	type read struct {
 		a   *archive.Archive
 		err error
@@ -352,17 +357,19 @@ func TestReadMergedWriteInFlight(t *testing.T) {
 	select {
 	case r := <-done:
 		release()
-		t.Fatalf("ReadMerged returned while the test had the lock exclusively, with a write's temp file in the corpus's directory: %v", r.err)
+		t.Fatalf("ReadMerged returned while the test had the lock exclusively, with a write's temp file and extra.txtar in the corpus's directory: %v", r.err)
 	case <-time.After(time.Second):
 	}
-	if err := os.Remove(tmp); err != nil {
-		release()
-		t.Fatal(err)
+	for _, p := range []string{tmp, extra} {
+		if err := os.Remove(p); err != nil {
+			release()
+			t.Fatal(err)
+		}
 	}
 	release()
 	r := <-done
 	if r.err != nil {
-		t.Fatalf("ReadMerged failed once the test removed the temp file and released the lock: %v", r.err)
+		t.Fatalf("ReadMerged failed once the test removed the temp file and extra.txtar and released the lock: %v", r.err)
 	}
 	if got, want := sectionLines(r.a.Sections), sectionLines(loopMerged); got != want {
 		t.Errorf("once the test released the lock, the merged sections are:\n%s\nwant:\n%s", got, want)
@@ -372,8 +379,10 @@ func TestReadMergedWriteInFlight(t *testing.T) {
 // TestReadMergedLinkedTestdata: a corpus root whose testdata/ is a
 // symbolic link fails ReadMerged with the run's message before it takes
 // the corpus root's lock, whose file is in testdata/: no lock file is left
-// where the link links to, outside the repository; and where the link
-// links to nothing, it fails with the same message, not on the lock.
+// where the link links to, outside the repository. The archive's path
+// through the link's target, as filepath.EvalSymlinks gives it, fails with
+// the same message; and where the link links to nothing, it fails with the
+// same message, not on the lock.
 func TestReadMergedLinkedTestdata(t *testing.T) {
 	c, path := mergedCorpus(t)
 	td := filepath.Join(c.Dir(), "testdata")
@@ -387,6 +396,12 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 	const want = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything."
 	_, err := ReadMerged(c, path)
 	is(t, err, want)
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReadMerged(c, resolved)
+	is(t, err, want)
 	lock := filepath.Join(target, filepath.Base(introot.LockIn(c.Dir())))
 	if _, err := os.Lstat(lock); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ReadMerged leaves a lock file where the corpus root's testdata/ links to, %s: %v", lock, err)
@@ -396,6 +411,29 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 	}
 	_, err = ReadMerged(c, path)
 	is(t, err, want)
+}
+
+// TestReadMergedThroughLink: an archive's path through a symbolic link to
+// the corpus root's testdata/, from outside the corpus root, names an
+// archive in a corpus's directory under it, so ReadMerged reads it as it
+// reads the archive's own path.
+func TestReadMergedThroughLink(t *testing.T) {
+	c, path := mergedCorpus(t)
+	alias := filepath.Join(t.TempDir(), "testdata")
+	if err := os.Symlink(filepath.Join(c.Dir(), "testdata"), alias); err != nil {
+		t.Fatal(err)
+	}
+	a, err := ReadMerged(c, filepath.Join(alias, "sheet", "loop.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := ReadMerged(c, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sectionLines(a.Sections), sectionLines(own.Sections); got != want || !bytes.Equal(a.Comment, own.Comment) {
+		t.Errorf("through the link, ReadMerged reads:\n%s\nwant what it reads by the archive's own path:\n%s", got, want)
+	}
 }
 
 // TestReadMergedRegistriesLock: ReadMerged reads the registries under the

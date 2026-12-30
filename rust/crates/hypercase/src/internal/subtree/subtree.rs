@@ -453,21 +453,19 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
 /// the run's root-package check, its corpus checks and the report read,
 /// with every section an update writes in its place, in every language. It
 /// reads the registries from the top of the repository on disk, as a reader
-/// of the repository's tree reads them, and lists the archive's corpus
-/// directory, once before it takes the corpus root's lock, whose file, in
+/// of the repository's tree reads them, and checks the corpus root's
+/// `testdata/`, once before it takes the corpus root's lock, whose file, in
 /// `testdata/`, a directory the registries refuse, or don't name as a
 /// corpus root, never gets, nor a `testdata/` that is a symbolic link; then
-/// again, with the archive and its packed files, all under the lock,
-/// shared, as [`rootlock`](crate::internal::rootlock) says, so that it
-/// reads the packed files as one update left them. Before the lock, it
-/// passes over a temp file in the corpus's directory: snapshot writes an
-/// archive there under the lock, by a temp file it then renames, so that
-/// write may be in flight. It never returns an archive without a member of
-/// its packed files: a member no update writes, by the registries it reads,
-/// fails it. An update writes its package's registry outside the lock, by a
-/// temp file it then renames, before it takes the lock to rewrite the
-/// packed files, so a read while an update runs can fail on that temp file,
-/// or on members that update is about to remove.
+/// the registries again, the archive's corpus directory, the archive and
+/// its packed files, all under the lock, shared, as
+/// [`rootlock`](crate::internal::rootlock) says, so that it reads the
+/// packed files as one update left them. It never returns an archive
+/// without a member of its packed files: a member no update writes, by the
+/// registries it reads, fails it. An update writes its package's registry
+/// outside the lock, by a temp file it then renames, before it takes the
+/// lock to rewrite the packed files, so a read while an update runs can
+/// fail on that temp file, or on members that update is about to remove.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the set refuses, as [`refused`] says it; on
@@ -567,35 +565,44 @@ pub fn read_archive(
         }
         Ok(d)
     };
+    let td = introot::testdata_in(&jenny::fs::join(&[top.as_str(), at.dir()]));
+    let cdir = jenny::fs::join(&[td.as_str(), corpus]);
+    // The run's refusal of the symbolic links links, in td.
+    let link_error = |links: &[String]| -> jenny::Error {
+        let (reason, it) = walk::link_reason(&td, links, &|p| introot::rel(base, p));
+        jenny::Error::new(format!(
+            "{reason}.\n{}.",
+            walk::LINK_FIX.replacen("%s", it, 1)
+        ))
+    };
+    // Refuses a testdata/ that is a symbolic link, dangling or not, as the
+    // run does.
+    let testdata_link = || -> Result<(), jenny::Error> {
+        if osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
+            return Err(link_error(std::slice::from_ref(&td)));
+        }
+        Ok(())
+    };
     // Lists the archive's corpus directory as the run lists it: a symbolic
     // link in place of testdata/ or of the directory, or anywhere in it,
     // fails it, and then an entry walk::inputs refuses, each in the run's
-    // words. in_flight is walk::inputs'.
-    let td = introot::testdata_in(&jenny::fs::join(&[top.as_str(), at.dir()]));
-    let cdir = jenny::fs::join(&[td.as_str(), corpus]);
-    let listed = |in_flight: bool| -> Result<(), jenny::Error> {
-        let mut links: Vec<String> = Vec::new();
-        if osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
-            links.push(td.clone());
-        } else if !osfs::lstat(&cdir).is_err_and(|err| err.is_not_exist()) {
-            let (found, err) = walk::links(&cdir);
+    // words.
+    let listed = || -> Result<(), jenny::Error> {
+        testdata_link()?;
+        if !osfs::lstat(&cdir).is_err_and(|err| err.is_not_exist()) {
+            let (links, err) = walk::links(&cdir);
             if let Some(err) = err {
                 return Err(jenny::Error::new(format!(
                     "reading {}: {err}",
                     introot::rel(base, &cdir)
                 )));
             }
-            links = found;
-        }
-        if !links.is_empty() {
-            let (reason, it) = walk::link_reason(&td, &links, &|p| introot::rel(base, p));
-            return Err(jenny::Error::new(format!(
-                "{reason}.\n{}.",
-                walk::LINK_FIX.replacen("%s", it, 1)
-            )));
+            if !links.is_empty() {
+                return Err(link_error(&links));
+            }
         }
         let listed = jenny::fs::join(&[at.dir(), &introot::corpus(corpus)]);
-        match walk::inputs(&walk::OsDir(&top), &listed, in_flight) {
+        match walk::inputs(&walk::OsDir(&top), &listed, false) {
             Ok(_) => Ok(()),
             Err(err) => Err(match err.find::<walk::EntryError>() {
                 Some(e) => jenny::Error::new(e.message(&shown(&e.path))),
@@ -607,15 +614,14 @@ pub fn read_archive(
     // registries refuse, or don't name as a corpus root, never gets, and
     // nor does a testdata/ the run refuses: one that is a symbolic link
     // would have the file made where it links to, or fail the lock, where
-    // it links to nothing. Before the lock, a write of an archive in the
-    // corpus's directory, which snapshot makes under the lock, may be in
-    // flight, so its temp file is passed over then.
+    // it links to nothing. The corpus's directory is listed under the lock
+    // alone, so a read lists it once.
     declared()?;
-    listed(true)?;
+    testdata_link()?;
     let _lock = rootlock::shared(&introot::lock_in(dir))
         .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
     let d = declared()?;
-    listed(false)?;
+    listed()?;
     let data = osfs::read_file(&abs).map_err(|err| {
         jenny::Error::new(format!(
             "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."

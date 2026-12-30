@@ -885,7 +885,7 @@ pub fn rewrite_inputs(
 /// the archive and its packed files, all under the corpus root's lock,
 /// `testdata/.hypercase.lock` under `c`, shared, as a run takes it to read
 /// them, so that it reads the packed files as one update left them; it
-/// reads the registries, and checks the corpus directory, once before it
+/// reads the registries, and checks `c`'s `testdata/`, once before it
 /// takes the lock too, so that a corpus root the registries refuse, or
 /// don't name, or whose `testdata/` is a symbolic link, gets no lock file.
 /// An update writes its package's registry outside the lock, by a temp file
@@ -920,11 +920,16 @@ pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Erro
     if *c == Corpus::default() {
         return Err(no_corpus("ReadMerged"));
     }
-    // By lstat, which follows no link in place of c's testdata/: that link,
-    // dangling or not, and whatever is at path, a link, an entry that isn't
-    // a regular file or nothing, are read_archive's to refuse, in the run's
-    // words where a run refuses them.
-    let abs = check_in(c, path, osfs::lstat_id)?;
+    let abs = check_path(path)?;
+    // Where c's testdata/ is a symbolic link, dangling or not, read_archive
+    // refuses it in the run's words, so in_corpus, whose stat follows the
+    // link or fails on it, doesn't judge the path. Whatever is at path, a
+    // link, an entry that isn't a regular file or nothing, is
+    // read_archive's to refuse too: in_corpus doesn't look at it.
+    let td = under(c, &c.corpus_root().testdata());
+    if !osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
+        in_corpus(c, path, &abs)?;
+    }
     let corpus_dir = jenny::fs::dir(&abs);
     let file = jenny::fs::base(&abs);
     let name = introot::archive_name(file).unwrap_or(file);
@@ -960,7 +965,8 @@ pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
 /// `c`, `testdata/<corpus>/` under it, since `c`'s lock covers no other,
 /// and a path where no archive can be read.
 fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
-    let abs = check_in(c, path, osfs::stat_id)?;
+    let abs = check_path(path)?;
+    in_corpus(c, path, &abs)?;
     match osfs::stat(&abs) {
         Err(err) => Err(jenny::Error::new(format!(
             "reading {path}: {err}.\nName an archive that exists, and that can be read."
@@ -972,35 +978,30 @@ fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
     }
 }
 
-/// A description of a file and its identity, as [`osfs::stat_id`] and
-/// [`osfs::lstat_id`] give them.
-type StatId = fn(&str) -> Result<(jenny::fs::FileInfo, osfs::FileId), jenny::Error>;
-
-/// `path`, absolute, refusing it where [`check_path`] does, and where it
-/// isn't in a corpus directory of the corpus root `c`, `testdata/<corpus>/`
-/// under it, since `c`'s lock covers no other: where `c`'s `testdata/` and
-/// the directory two up from `path` aren't one file, by `stat`. Go: checkIn.
-fn check_in(c: &Corpus, path: &str, stat: StatId) -> Result<String, jenny::Error> {
-    let abs = check_path(path)?;
+/// Refuses `path`, `abs` on disk, where it isn't in a corpus directory of
+/// the corpus root `c`, `testdata/<corpus>/` under it, since `c`'s lock
+/// covers no other: where `c`'s `testdata/` and the directory two up from
+/// `abs` aren't one directory, by stat, which follows links, so that a path
+/// through a link to `c`'s `testdata/` is in it. Go: inCorpus.
+fn in_corpus(c: &Corpus, path: &str, abs: &str) -> Result<(), jenny::Error> {
     if !same_file(
-        stat,
         &under(c, &c.corpus_root().testdata()),
-        &jenny::fs::dir(&jenny::fs::dir(&abs)),
+        &jenny::fs::dir(&jenny::fs::dir(abs)),
     ) {
         return Err(jenny::Error::new(format!(
             "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
             c.dir()
         )));
     }
-    Ok(abs)
+    Ok(())
 }
 
-/// Whether `a` and `b` name one file, which `stat` can describe each of.
-fn same_file(stat: StatId, a: &str, b: &str) -> bool {
-    let Ok((_, fa)) = stat(a) else {
+/// Whether `a` and `b` name one file, which each can be stated.
+fn same_file(a: &str, b: &str) -> bool {
+    let Ok((_, fa)) = osfs::stat_id(a) else {
         return false;
     };
-    stat(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
+    osfs::stat_id(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
 }
 
 #[cfg(test)]

@@ -209,12 +209,26 @@ func TestSectionsRustAlone(t *testing.T) {
 // update writes, a corpus no registry declares, read from the corpus root
 // and from below it, a corpus root in no git repository, which it names by
 // its path on disk, and one no registry names, where it leaves no lock
-// file; and an archive or a corpus's directory that is a symbolic link,
-// and a directory in the archive's place, in the run's words.
+// file; an archive or a corpus's directory that is a symbolic link, and a
+// directory in the archive's place, in the run's words; and a corpus root
+// that isn't the module's whose testdata/ is a symbolic link, dangling or
+// not, in the run's words, where it leaves no lock file where the link
+// links to.
 func TestSectionsRefuses(t *testing.T) {
 	t.Parallel()
 	const usage = "usage: hypercase sections [--json] <archive>\n"
 	cobraUsage := usageOf(t, []string{"sections"})
+	// other is a corpus root that isn't the module's, with its registry,
+	// and its archive in other.real/, where its testdata/ links to.
+	other := map[string]string{
+		regPath("other"): regIn("other", registry.Registry{Update: mUpdate, RootPackage: true, Types: []registry.Type{{
+			Dir: "sheet", Description: "A spreadsheet.",
+			Type: registry.TypeName{Spelling: "other.Sheet", Path: "example.com/m/other.Sheet"},
+		}}}),
+		"other/other_test.go":         "package other\n",
+		"other.real/sheet/loop.txtar": sectionsArchive,
+	}
+	const linkedTestdata = "hypercase sections: other/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
 	for _, tt := range []struct {
 		name  string
 		files map[string]string // added to the fixture's
@@ -316,6 +330,24 @@ func TestSectionsRefuses(t *testing.T) {
 			args: []string{"sections", "testdata/sheet/loop.txtar"},
 			code: 1,
 			want: "hypercase sections: testdata/sheet/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.\n",
+		},
+		{
+			name:   "a corpus root whose testdata/ is a symbolic link",
+			files:  other,
+			setup:  func(t *testing.T, dir string) { symlink(t, "../other.real", filepath.Join(dir, "other/testdata")) },
+			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
+			code:   1,
+			noLock: "other.real/.hypercase.lock",
+			want:   linkedTestdata,
+		},
+		{
+			name:   "a corpus root whose testdata/ is a dangling symbolic link",
+			files:  other,
+			setup:  func(t *testing.T, dir string) { symlink(t, "../other.gone", filepath.Join(dir, "other/testdata")) },
+			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
+			code:   1,
+			noLock: "other.gone/.hypercase.lock",
+			want:   linkedTestdata,
 		},
 		{
 			name:  "a corpus root in no git repository",

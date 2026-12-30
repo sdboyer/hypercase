@@ -339,8 +339,11 @@ fn test_sections_go_alone() {
 /// member no update writes, a corpus no registry declares, read from the
 /// corpus root and from below it, a corpus root in no git repository, which
 /// it names by its path on disk, and one no registry names, where it leaves
-/// no lock file; and an archive or a corpus's directory that is a symbolic
-/// link, and a directory in the archive's place, in the run's words.
+/// no lock file; an archive or a corpus's directory that is a symbolic
+/// link, and a directory in the archive's place, in the run's words; and a
+/// corpus root that isn't the workspace's whose `testdata/` is a symbolic
+/// link, dangling or not, in the run's words, where it leaves no lock file
+/// where the link links to.
 #[test]
 fn test_sections_refuses() {
     const USAGE: &str = "usage: hypercase sections [--json] <archive>\n";
@@ -349,6 +352,31 @@ fn test_sections_refuses() {
         "{}/sheet/loop.hypercase",
         registry::dir_of(LANG.rust, &dir_at("r"))
     );
+    // A corpus root that isn't the workspace's, with its registry, and its
+    // archive in other.real/, where its testdata/ links to.
+    let other = || {
+        let reg = Registry {
+            update: m_update(),
+            root_package: true,
+            types: vec![Type {
+                dir: "sheet".to_owned(),
+                description: "A spreadsheet.".to_owned(),
+                r#type: type_name("other::Sheet", "other::Sheet"),
+                ..Type::default()
+            }],
+            ..Registry::default()
+        };
+        let mut files = BTreeMap::from([
+            (reg_path("other"), reg_in("other", &reg)),
+            (
+                "other.real/sheet/loop.txtar".to_owned(),
+                SECTIONS_ARCHIVE.to_owned(),
+            ),
+        ]);
+        with_tests(&mut files, "other");
+        files.into_iter().collect::<Vec<_>>()
+    };
+    const LINKED_TESTDATA: &str = "hypercase sections: other/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.\n";
     struct Case {
         name: &'static str,
         /// Added to the fixture's files.
@@ -461,6 +489,22 @@ fn test_sections_refuses() {
             code: 1,
             want: "hypercase sections: testdata/sheet/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.\n".to_owned(),
             ..usage("a directory in the archive's place", &["sections", "testdata/sheet/loop.txtar"], "")
+        },
+        Case {
+            files: other(),
+            setup: Some(|dir| std::os::unix::fs::symlink("../other.real", fs::join(&[dir, "other/testdata"])).unwrap_or_else(|err| panic!("{err}"))),
+            code: 1,
+            no_lock: "other.real/.hypercase.lock",
+            want: LINKED_TESTDATA.to_owned(),
+            ..usage("a corpus root whose testdata/ is a symbolic link", &["sections", "other/testdata/sheet/loop.txtar"], "")
+        },
+        Case {
+            files: other(),
+            setup: Some(|dir| std::os::unix::fs::symlink("../other.gone", fs::join(&[dir, "other/testdata"])).unwrap_or_else(|err| panic!("{err}"))),
+            code: 1,
+            no_lock: "other.gone/.hypercase.lock",
+            want: LINKED_TESTDATA.to_owned(),
+            ..usage("a corpus root whose testdata/ is a dangling symbolic link", &["sections", "other/testdata/sheet/loop.txtar"], "")
         },
         Case {
             no_git: true,

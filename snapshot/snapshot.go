@@ -545,15 +545,15 @@ func Extract(path, variant, dir string) error {
 // directory, the archive and its packed files, all under the corpus root's
 // lock, testdata/.hypercase.lock under c, shared, as a run takes it to read
 // them, so that it reads the packed files as one update left them; it reads
-// the registries, and checks the corpus directory, once before it takes the
-// lock too, so that a corpus root the registries refuse, or don't name, or
-// whose testdata/ is a symbolic link, gets no lock file. An update writes
-// its package's registry outside the lock, by a temp file it then renames,
+// the registries, and checks c's testdata/, once before it takes the lock
+// too, so that a corpus root the registries refuse, or don't name, or whose
+// testdata/ is a symbolic link, gets no lock file. An update writes its
+// package's registry outside the lock, by a temp file it then renames,
 // before it takes the lock to rewrite the packed files, so a read while an
-// update runs can fail on that temp file, or on members that update is about
-// to remove. A caller that has the corpus root's lock, as the function
-// archive.Modify calls with that lock has it, waits forever in ReadMerged,
-// which waits for the lock to be released.
+// update runs can fail on that temp file, or on members that update is
+// about to remove. A caller that has the corpus root's lock, as the
+// function archive.Modify calls with that lock has it, waits forever in
+// ReadMerged, which waits for the lock to be released.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the run refuses; on registries that disagree; on a
@@ -577,13 +577,19 @@ func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	if c == (root.Corpus{}) {
 		return nil, noCorpus("ReadMerged")
 	}
-	// By Lstat, which follows no link in place of c's testdata/: that link,
-	// dangling or not, and whatever is at path, a link, an entry that isn't
-	// a regular file or nothing, are ReadArchive's to refuse, in the run's
-	// words where a run refuses them.
-	abs, err := checkIn(c, path, os.Lstat)
+	abs, err := checkPath(path)
 	if err != nil {
 		return nil, err
+	}
+	// Where c's testdata/ is a symbolic link, dangling or not, ReadArchive
+	// refuses it in the run's words, so inCorpus, whose stat follows the
+	// link or fails on it, doesn't judge the path. Whatever is at path, a
+	// link, an entry that isn't a regular file or nothing, is ReadArchive's
+	// to refuse too: inCorpus doesn't look at it.
+	if fi, err := os.Lstat(under(c, corpusRoot(c).Testdata())); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		if err := inCorpus(c, path, abs); err != nil {
+			return nil, err
+		}
 	}
 	corpus := filepath.Base(filepath.Dir(abs))
 	name, _ := introot.ArchiveName(filepath.Base(abs))
@@ -814,8 +820,11 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 // corpus root c, testdata/<corpus>/ under it, since c's lock covers no
 // other, and a path where no archive can be read.
 func checkUnder(c root.Corpus, path string) error {
-	abs, err := checkIn(c, path, os.Stat)
+	abs, err := checkPath(path)
 	if err != nil {
+		return err
+	}
+	if err := inCorpus(c, path, abs); err != nil {
 		return err
 	}
 	if fi, err := os.Stat(abs); err != nil {
@@ -826,28 +835,25 @@ func checkUnder(c root.Corpus, path string) error {
 	return nil
 }
 
-// checkIn returns path, absolute, refusing it where checkPath does, and
-// where it isn't in a corpus directory of the corpus root c,
-// testdata/<corpus>/ under it, since c's lock covers no other: where c's
-// testdata/ and the directory two up from path aren't one file, by stat.
-func checkIn(c root.Corpus, path string, stat func(string) (fs.FileInfo, error)) (string, error) {
-	abs, err := checkPath(path)
-	if err != nil {
-		return "", err
+// inCorpus refuses path, abs on disk, where it isn't in a corpus directory
+// of the corpus root c, testdata/<corpus>/ under it, since c's lock covers
+// no other: where c's testdata/ and the directory two up from abs aren't
+// one directory, by os.Stat, which follows links, so that a path through a
+// link to c's testdata/ is in it.
+func inCorpus(c root.Corpus, path, abs string) error {
+	if !sameFile(under(c, corpusRoot(c).Testdata()), filepath.Dir(filepath.Dir(abs))) {
+		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, c.Dir())
 	}
-	if !sameFile(stat, under(c, corpusRoot(c).Testdata()), filepath.Dir(filepath.Dir(abs))) {
-		return "", fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, c.Dir())
-	}
-	return abs, nil
+	return nil
 }
 
-// sameFile reports whether a and b name one file, which stat can describe
-// each of.
-func sameFile(stat func(string) (fs.FileInfo, error), a, b string) bool {
-	fa, err := stat(a)
+// sameFile reports whether a and b name one file, which each can be
+// stat'ed.
+func sameFile(a, b string) bool {
+	fa, err := os.Stat(a)
 	if err != nil {
 		return false
 	}
-	fb, err := stat(b)
+	fb, err := os.Stat(b)
 	return err == nil && os.SameFile(fa, fb)
 }
