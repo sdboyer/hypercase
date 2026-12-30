@@ -1,2 +1,4 @@
 TestConcurrentInputsSetenv form hypercase's T has no setenv or chdir, as its compile_fail doctests show, so no test can set the environment or the working directory through it
+TestTesting form hypercase's T has no Testing: a Rust test fails its case by panicking, which hypercase catches, and no Rust harness hands its code a test object of its own
+TestTestingConcurrentInputs form hypercase's T has no Testing, as TestTesting's line says, so no test can run the tests it gives at once
 TestTRunOffGoroutine form hypercase's T has no run, as its compile_fail doctest shows, so no test can call it from a thread of its own

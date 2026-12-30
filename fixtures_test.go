@@ -738,7 +738,10 @@ var registrations = map[string]func(){
 // duringTest are what some fixtures do in the child's test, before
 // hypercase.Test runs.
 var duringTest = map[string]func(t *testing.T){
-	"late": func(t *testing.T) { hypercase.Register(own(withName(echo, "late"))) },
+	"late":          func(t *testing.T) { hypercase.Register(own(withName(echo, "late"))) },
+	"testing-after": failAfterCases,
+	"testing-torn":  tearVerdict,
+	"testing-crash": crashAfterCases,
 }
 
 func runTest(t *testing.T) { hypercase.Test(t) }
@@ -814,6 +817,8 @@ var fixturePackages = map[string][]fixturePkg{
 
 	"cross-checks":        {{".", "cross-checks"}},
 	"cross-checks-shared": {{".", "cross-checks-a"}, {"b", "cross-checks-b"}},
+
+	"testing": {{".", "testing"}},
 
 	"langs":       {{".", "raw-pkg-a"}},
 	"langs-apart": {{"go", "apart-go"}},

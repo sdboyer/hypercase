@@ -39,7 +39,9 @@ import (
 // meaning. A package runs its inputs at once with [ConcurrentInputs].
 // Called on a goroutine the run starts, the panic, as any there, ends the
 // test binary. Code that goes around T to the testing.TB it embeds gets
-// undefined behavior.
+// undefined behavior. Code that needs a *testing.T of its own, subtests
+// and all, gets one from [T.Testing], in a package that registers
+// [ChildProcess].
 //
 // Setenv and Chdir are the embedded testing.TB's. Under
 // [ConcurrentInputs], each archive's subtest runs in parallel, and Go's
@@ -368,6 +370,88 @@ func (t *T) Parallel() {
 	t.misuse("Parallel", "The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.")
 }
 
+// Testing runs f with a *testing.T of its own, for code that needs one,
+// such as an existing harness's functions that take a *testing.T and call
+// its Run, Fatal or Skip, and reports whether that test passed. It returns
+// once f has returned and every subtest f started has ended, those that
+// call t.Parallel included. The test runs in the child process
+// [ChildProcess] runs, as testing/<case>/f below the Go test that called
+// [Test], not below the case's own subtest, as that option says: in a
+// package that doesn't register it, Testing panics and fails the case
+// whether or not a gap marks it, as T.Run does. No test above f's runs in
+// parallel, so Go's testing lets f's call Setenv and Chdir, and under
+// [ConcurrentInputs] the change reaches the cases of the other inputs
+// running at once (sdboyer/hypercase#302).
+//
+// Where f's test fails, the case fails, as through t.Error, with a
+// failure that names the test and nothing else: f's messages, which name
+// the lines of code that gave them, are in the child's output, not in the
+// case's failure, which a gap's case commits. A panic of f's own is a
+// failure of its test, which gives the panic's value and stack. Where f's
+// test skips, and doesn't fail, the case fails as T.Skip fails it, and
+// Testing ends the run. So, as with T.Skip, a test calls Testing only from
+// the goroutine that runs it.
+//
+// A panic in a goroutine or a subtest f starts ends the child, as it ends
+// any test binary, and so does os.Exit: the run fails, and says so.
+func (t *T) Testing(f func(t *testing.T)) bool {
+	t.lock("a call of Testing")
+	root := childRoot()
+	if root == nil {
+		t.fault("The test called T.Testing, and the package runs its cases in the test binary's own process, where a failure of a *testing.T fails the run whatever the case's gaps say.",
+			"Register hypercase.ChildProcess(), so the package's cases run in a child process, where T.Testing gives a *testing.T of its own.")
+		t.mu.Unlock()
+		panic(misuse("hypercase: The test called T.Testing, and the package doesn't register hypercase.ChildProcess()."))
+	}
+	t.mu.Unlock()
+	name := strings.TrimPrefix(t.TB.Name(), root.Name()+"/"+childRunName+"/")
+	if t.isMorphism {
+		// A morphism's T embeds its input's Go test.
+		name += "/" + t.test
+	}
+	var ft *testing.T
+	root.Run(childTestingName+"/"+name, func(st *testing.T) {
+		// f runs one level down, so that a t.Parallel of f's ends
+		// before this subtest, and so before Testing, returns.
+		st.Run("f", func(tt *testing.T) {
+			ft = tt
+			defer func() {
+				if v := recover(); v != nil {
+					tt.Errorf("f panicked: %v", v)
+					tt.Logf("stack of the panic:\n%s", debug.Stack())
+				}
+			}()
+			f(tt)
+		})
+	})
+	switch {
+	case ft == nil:
+		// testing.T.Run returns without running f where the child's
+		// flags say not to, as -failfast would after a failure. The
+		// flags Test gives the child never do.
+		t.fail("T.Testing's test, " + root.Name() + "/" + childTestingName + "/" + name + "/f, didn't run.")
+		return false
+	case ft.Failed():
+		testingFailed()
+		t.fail("The *testing.T that T.Testing gave, " + ft.Name() + ", failed. Its messages are in the child process's output.")
+		return false
+	case ft.Skipped():
+		t.lock("a skip")
+		t.fault("The *testing.T that T.Testing gave, "+ft.Name()+", skipped.", skipWhy(t.isMorphism))
+		t.end(endedSkip)
+	}
+	return true
+}
+
+// skipWhy says why a test's run can't skip its case, a morphism's or a
+// suite's.
+func skipWhy(isMorphism bool) string {
+	if isMorphism {
+		return "A morphism can't skip a case: a morphism runs on every input of the type it consumes."
+	}
+	return "A test can't skip a case: a probe decides which inputs are for a suite."
+}
+
 // misuse records the fault of a call T has no meaning for, and panics.
 func (t *T) misuse(method, body string) {
 	t.lock("a call of " + method)
@@ -405,10 +489,7 @@ func (t *T) fail(msg string) {
 }
 
 func (t *T) skip(msg string) {
-	why := "A test can't skip a case: a probe decides which inputs are for a suite."
-	if t.isMorphism {
-		why = "A morphism can't skip a case: a morphism runs on every input of the type it consumes."
-	}
+	why := skipWhy(t.isMorphism)
 	if msg = strings.TrimSuffix(msg, "\n"); msg != "" {
 		msg = ": " + msg
 	}

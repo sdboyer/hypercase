@@ -100,6 +100,9 @@ func init() {
 		register, ok = benchRegistrations[name]
 	}
 	if !ok {
+		register, ok = testingRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {
@@ -298,12 +301,22 @@ func childEnv() []string {
 // output as the child wrote it, for a caller that shows it only on a
 // failure.
 func (s *sandbox) execRaw(pkg, registration string, extra []string, args ...string) rawResult {
+	return runRaw(s.childCmd(pkg, registration, extra, args...))
+}
+
+// childCmd is the command that runs the child, as execRaw runs it.
+func (s *sandbox) childCmd(pkg, registration string, extra []string, args ...string) *exec.Cmd {
 	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestCorpus$", "-test.v", "-test.count=1"}, args...)...)
 	cmd.Dir = filepath.Join(s.dir, pkg)
 	env := childEnv()
 	env = append(env, fixtureEnv+"="+registration)
 	env = append(env, extra...)
 	cmd.Env = env
+	return cmd
+}
+
+// runRaw runs a child's command, and returns what it left.
+func runRaw(cmd *exec.Cmd) rawResult {
 	out, err := cmd.CombinedOutput()
 	r := rawResult{out: out}
 	var exit *exec.ExitError
