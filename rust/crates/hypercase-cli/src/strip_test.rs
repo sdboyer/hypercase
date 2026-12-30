@@ -1602,7 +1602,7 @@ fn test_strip_problems() {
     const LEFT: &str = ": left its files in the harness directories as they are: the archive has problems of form, so no update writes its files: ";
     const FIX: &str = " Fix the archive by hand, then run hypercase strip again.\n";
     let want = format!(
-        "{root_removed}{root}{REGS_KEPT}{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}testdata/sheet/notes.txtar{LEFT}variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out.{FIX}testdata/sheet/twin.txtar{LEFT}in/sheet/A1: the section appears twice.{FIX}testdata/sheet/written.txtar{LEFT}out/evaluate/go/outcome: it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write.{FIX}{NEXT_LINE}",
+        "{root_removed}{root}{REGS_KEPT}{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}testdata/sheet/notes.txtar{LEFT}variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out.{FIX}testdata/sheet/twin.txtar{LEFT}in/sheet/A1: the section appears twice.{FIX}testdata/sheet/written.txtar{LEFT}out/evaluate/go/outcome: it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write.{FIX}{NEXT_LINE}",
         abc = reg_path("a/b/c"),
         fmt_removed = removed(FORMAT_HD, 7),
         fmt = reg_path("format"),

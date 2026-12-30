@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 3950 ==
+== out/names/sections.txt 4112 ==
 "perturbation/looped/go/in/sheet/A1"
   input: the perturbation looped, made by the go hypercase
   top: in
@@ -59,6 +59,8 @@ passed
   refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/gaps"
   refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/go/differences"
+  refused: differences is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
 "perturbation/looped/go/declined/x"
   refused: declined is one section, with nothing below it
 "perturbation/looped/go/in/A1"

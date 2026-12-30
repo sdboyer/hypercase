@@ -228,7 +228,7 @@ func TestVariantProblems(t *testing.T) {
 		{"no name", "-- variant/about --\nx\n", []string{"variant/about: a variant's section belongs under its name, as variant/<name>/<section>"}},
 		{"bad name", "-- variant/Cycle/about --\nx\n", []string{`variant/Cycle/about: the variant's name, "Cycle", breaks the naming rule`}},
 		{"perturbation bad name", "-- perturbation/x_y/in/sheet/A1 --\n=A1\n", []string{`perturbation/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
-		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out"}},
+		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out"}},
 		{"unknown perturbation section", "-- perturbation/looped/go/about --\nx\n", []string{"perturbation/looped/go/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written"}},
 		// A perturbation's declined section says why it declines the base,
 		// which the runs compare with what the perturbation says, and the

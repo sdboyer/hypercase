@@ -480,6 +480,70 @@ func TestParseProperties(t *testing.T) {
 	}
 }
 
+// TestParseDifferences: a differences section says, a line each, that two
+// languages' cases of one test differ by design: the two tests, the
+// document that says why, then why, each space one space, and each pair of
+// cases once, in either order.
+func TestParseDifferences(t *testing.T) {
+	goEcho, rustEcho := NewTestID("echo", "go"), NewTestID("echo", "rust")
+	line := func(n int, raw, doc, text string, x, y TestID) Difference {
+		return Difference{Tests: [2]TestID{x, y}, Doc: doc, Text: text, Line: n, Raw: raw}
+	}
+	const byDesign = "echo/go echo/rust docs/echo.md Rust's echo spells its values out."
+	for _, tt := range []struct {
+		data string
+		want []Difference
+		errs []string
+	}{
+		{byDesign + "\n", []Difference{line(1, byDesign, "docs/echo.md", "Rust's echo spells its values out.", goEcho, rustEcho)}, nil},
+		{"echo/rust echo/go https://example.com/echo#spelling Rust's echo spells its values out.\n", []Difference{line(1, "echo/rust echo/go https://example.com/echo#spelling Rust's echo spells its values out.", "https://example.com/echo#spelling", "Rust's echo spells its values out.", rustEcho, goEcho)}, nil},
+		{"", nil, []string{"differences: the section is empty; an input whose languages' cases differ by design in no test has no differences section"}},
+		{byDesign + "\n\n", []Difference{line(1, byDesign, "docs/echo.md", "Rust's echo spells its values out.", goEcho, rustEcho)}, []string{"differences, line 2: the line is blank"}},
+		{"echo/go\n", nil, []string{"differences, line 1: the line names one case, and a line names two cases: <name>/<lang> <name>/<lang>, one test's name in two languages, then the document that says why their cases differ, then why"}},
+		{"echo/go \n", nil, []string{"differences, line 1: the line names one case"}},
+		{" echo/go echo/rust docs/echo.md Why.\n", nil, []string{"differences, line 1: the line starts with a space, or has two in a row before its text: one space separates each two of its words"}},
+		{"echo/go  echo/rust docs/echo.md Why.\n", nil, []string{"differences, line 1: the line starts with a space, or has two in a row before its text"}},
+		{"echo echo/rust docs/echo.md Why.\n", nil, []string{`differences, line 1: the line's word 1 is "echo", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go`}},
+		{"echo/go shout/rust docs/echo.md Why.\n", nil, []string{"differences, line 1: the line names echo/go and shout/rust, cases of two tests: a line says that one test's cases differ in two languages, so both are of one name"}},
+		{"echo/go echo/go docs/echo.md Why.\n", nil, []string{"differences, line 1: the line names echo/go twice: a line says that one test's cases differ in two languages"}},
+		{"echo/go echo/rust\n", nil, []string{"differences, line 1: the line names echo/go and echo/rust and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why"}},
+		{"echo/go echo/rust  Why.\n", nil, []string{"differences, line 1: the line starts with a space, or has two in a row before its text"}},
+		{"echo/go echo/rust \n", nil, []string{"differences, line 1: the line names echo/go and echo/rust and cites no document"}},
+		{"echo/go echo/rust ../echo.md Why.\n", nil, []string{`differences, line 1: the line cites "../echo.md", which is neither a URL nor a slash path from the top of the repository`}},
+		{"echo/go echo/rust docs/echo.md\n", nil, []string{"differences, line 1: the line cites docs/echo.md and says nothing of why echo/go and echo/rust differ: say why after the document"}},
+		{"echo/go echo/rust docs/echo.md  Why.\n", nil, []string{"differences, line 1: the line starts with a space, or has two in a row before its text"}},
+		{"echo/go echo/rust docs/echo.md Why.  Twice spaced.\n", []Difference{line(1, "echo/go echo/rust docs/echo.md Why.  Twice spaced.", "docs/echo.md", "Why.  Twice spaced.", goEcho, rustEcho)}, nil},
+		// Nothing checks that a document exists, nor that the word after
+		// the two cases is meant as one: a line that cites none, whose
+		// text's first word is a slash path, parses with that word as its
+		// document; and any word holding :// is a URL. Today's behavior,
+		// which sdboyer/hypercase#306 tracks.
+		{"echo/go echo/rust Rust's echo spells its values out.\n", []Difference{line(1, "echo/go echo/rust Rust's echo spells its values out.", "Rust's", "echo spells its values out.", goEcho, rustEcho)}, nil},
+		{"echo/go echo/rust ../a://b Why.\n", []Difference{line(1, "echo/go echo/rust ../a://b Why.", "../a://b", "Why.", goEcho, rustEcho)}, nil},
+		{byDesign + "\necho/rust echo/go docs/echo.md Why again.\n", []Difference{line(1, byDesign, "docs/echo.md", "Rust's echo spells its values out.", goEcho, rustEcho)}, []string{"differences, line 2: lines 1 and 2 both say echo/rust and echo/go differ"}},
+	} {
+		got, ps := ParseDifferences([]byte(tt.data))
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("ParseDifferences(%q) = %v, want %v", tt.data, got, tt.want)
+		}
+		if len(ps) != len(tt.errs) {
+			t.Errorf("ParseDifferences(%q) has problems %v, want %d", tt.data, ps, len(tt.errs))
+			continue
+		}
+		for i, w := range tt.errs {
+			if !strings.HasPrefix(ps[i].String(), w) {
+				t.Errorf("ParseDifferences(%q) problem %d is %q, want it to start %q", tt.data, i, ps[i], w)
+			}
+		}
+	}
+	if got, _ := ParseDifferencesIn("variant/doubled/differences", []byte("echo/go\n")); got != nil {
+		t.Errorf("a refused line parsed as %v", got)
+	}
+	if _, ps := ParseDifferencesIn("variant/doubled/differences", []byte("echo/go\n")); len(ps) != 1 || !strings.HasPrefix(ps[0].String(), "variant/doubled/differences, line 1: ") {
+		t.Errorf("a hand-written variant's problem is %v, want one that names its section", ps)
+	}
+}
+
 // TestIsTempOf: the temp file WriteFile makes for a file is that file's,
 // and no other file's in the directory: not that of a file whose name
 // starts with the first's, nor one whose name is the first's and more.

@@ -6,7 +6,9 @@ use std::fmt;
 
 use jenny::quote::{quote, quote_bytes};
 
-use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_properties_in};
+use super::sections::{
+    line_string, lines, parse_differences_in, parse_flaws_in, parse_gaps_in, parse_properties_in,
+};
 use super::variants::variant_order;
 use super::{
     DECLINED, DELETE, InputId, InputKind, NameError, TestId, View, parse_member, split_input,
@@ -32,9 +34,9 @@ pub struct Section {
 /// An archive whose form [`Archive::check`] found no problem in. The
 /// runner and strip take only a CheckedArchive, so the readers that are
 /// meant for an archive of a sound form, [`CheckedArchive::flaws`],
-/// [`CheckedArchive::properties`], [`CheckedArchive::gaps`] and
-/// [`CheckedArchive::variants`], read no other. Its field is private, and
-/// `check` is the only way to make one.
+/// [`CheckedArchive::properties`], [`CheckedArchive::gaps`],
+/// [`CheckedArchive::differences`] and [`CheckedArchive::variants`], read
+/// no other. Its field is private, and `check` is the only way to make one.
 #[derive(Clone, Debug)]
 pub struct CheckedArchive {
     archive: Archive,
@@ -165,6 +167,7 @@ impl Archive {
                 FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
                 PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
                 GAPS => ps.extend(parse_gaps_in(&s.name, &s.data).1),
+                DIFFERENCES => ps.extend(parse_differences_in(&s.name, &s.data).1),
                 DECLINED if std::str::from_utf8(&s.data).is_err() => ps.push(problem(
                     &s.name,
                     "the section isn't UTF-8: a declined section is a reason, which is text"
@@ -190,6 +193,7 @@ pub const VIA: &str = "via";
 pub const FLAWS: &str = "flaws";
 pub const PROPERTIES: &str = "properties";
 pub const GAPS: &str = "gaps";
+pub const DIFFERENCES: &str = "differences";
 pub const VARIANT: &str = "variant";
 pub const PERTURBATION: &str = "perturbation";
 
@@ -227,8 +231,17 @@ pub fn reserved_for(dir: &str) -> &'static str {
 }
 
 /// The closed set. Go: topLevel.
-pub(super) const TOP_LEVEL: [&str; 8] =
-    [IN, OUT, VIA, FLAWS, PROPERTIES, GAPS, VARIANT, PERTURBATION];
+pub(super) const TOP_LEVEL: [&str; 9] = [
+    IN,
+    OUT,
+    VIA,
+    FLAWS,
+    PROPERTIES,
+    GAPS,
+    DIFFERENCES,
+    VARIANT,
+    PERTURBATION,
+];
 
 /// Go: strings.Cut, of which the found flag is dropped.
 pub(super) fn cut<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {

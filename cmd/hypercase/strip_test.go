@@ -965,7 +965,7 @@ func TestStripProblems(t *testing.T) {
 	left := ": left its files in the harness directories as they are: the archive has problems of form, so no update writes its files: "
 	const fix = " Fix the archive by hand, then run hypercase strip again.\n"
 	want := removed(rootHD, 24) + regPath(".") + regsKept + regPath("a/b/c") + regsKept + removed(formatHD, 7) + regPath("format") + regsKept +
-		"testdata/sheet/notes.txtar" + left + "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out." + fix +
+		"testdata/sheet/notes.txtar" + left + "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out." + fix +
 		"testdata/sheet/twin.txtar" + left + "in/sheet/A1: the section appears twice." + fix +
 		"testdata/sheet/written.txtar" + left + "out/evaluate/go/outcome: it goes in a packed file in a harness directory under testdata/hypercase/, and an archive has only what people write." + fix +
 		nextLine

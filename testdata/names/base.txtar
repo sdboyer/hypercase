@@ -1,5 +1,5 @@
 The names of a base's sections: each kind the grammar takes, in/, out/ and
-via/ files, a Go test's and a Rust test's, and the three single sections,
+via/ files, a Go test's and a Rust test's, and the four single sections,
 and names it refuses, each for one of its rules.
 -- in/names/sections --
 "in/sheet/A1"
@@ -13,6 +13,7 @@ and names it refuses, each for one of its rules.
 "flaws"
 "properties"
 "gaps"
+"differences"
 ""
 "."
 "in//sheet/A1"
@@ -40,3 +41,4 @@ and names it refuses, each for one of its rules.
 "via/parse/go/params/x"
 "flaws/x"
 "gaps/x"
+"differences/x"

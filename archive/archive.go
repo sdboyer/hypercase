@@ -84,6 +84,7 @@ const (
 	Flaws        = "flaws"
 	Properties   = "properties"
 	Gaps         = "gaps"
+	Differences  = "differences"
 	Variant      = "variant"
 	Perturbation = "perturbation"
 )
@@ -129,6 +130,7 @@ var topLevel = map[string]bool{
 	Flaws:        true,
 	Properties:   true,
 	Gaps:         true,
+	Differences:  true,
 	Variant:      true,
 	Perturbation: true,
 }
@@ -206,6 +208,9 @@ func (a *Archive) check(written bool) []Problem {
 			ps = append(ps, lps...)
 		case Gaps:
 			_, lps := ParseGapsIn(s.Name, s.Data)
+			ps = append(ps, lps...)
+		case Differences:
+			_, lps := ParseDifferencesIn(s.Name, s.Data)
 			ps = append(ps, lps...)
 		case Declined:
 			if !utf8.Valid(s.Data) {

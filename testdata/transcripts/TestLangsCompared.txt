@@ -122,12 +122,12 @@ $ go test  # perturbations
         out/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):
         - a1 six
         + a1 seven
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
     testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.
         variant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):
         - a1 twelve
         + a1 thirteen
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of variant/doubled/differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -292,7 +292,7 @@ $ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/e
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.
         out/echo/go/values.txt is committed, and out/echo/rust/values.txt isn't.
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps

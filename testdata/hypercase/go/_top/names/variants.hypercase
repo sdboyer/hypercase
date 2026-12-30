@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 3368 ==
+== out/names/sections.txt 3496 ==
 "variant/cycle/about"
   input: the variant cycle
   top: about
@@ -45,6 +45,10 @@ passed
   input: the variant cycle
   top: gaps
   hand-written
+"variant/cycle/differences"
+  input: the variant cycle
+  top: differences
+  hand-written
 "variant"
   refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/"
@@ -56,11 +60,11 @@ passed
 "variant/two words/about"
   refused: the variant's name, "two words", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/cycle/go/about"
-  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: go is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/declined"
-  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/variant/x/about"
-  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out
 "variant/cycle/about/x"
   refused: about is one section, with nothing below it
 "variant/cycle/delete/x"

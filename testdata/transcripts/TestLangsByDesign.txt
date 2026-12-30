@@ -1,0 +1,445 @@
+$ edit testdata/script/twice.txtar  # a hand-written variant, doubled
+$ edit testdata/script/twice.txtar  # doubled's value
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/upper/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/do/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/resolve/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's echo spells the values of the base and of doubled out
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/variant/doubled/out/echo/values.txt  # the other language's echo spells the values of the base and of doubled out
+$ go test  # perturbations
+    testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.
+        out/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):
+        - a1 six
+        + a1 six (6)
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
+    testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.
+        variant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):
+        - a1 twelve
+        + a1 twelve (12)
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of variant/doubled/differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # a line says the base's cases differ by design
+$ go test  # perturbations
+    testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.
+        variant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):
+        - a1 twelve
+        + a1 twelve (12)
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top. If the cases differ by design, say so in a line of variant/doubled/differences instead: echo/go echo/rust <doc> <why>, with the document that says why.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # doubled's own line says its cases differ by design
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's echo spells the base's value out otherwise
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's echo spells upper's value out
+$ go test  # perturbations
+    testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.
+        perturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):
+        - A1 SIX
+        + A1 SIX (6)
+        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's echo prints upper's value as this one's does
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's echo prints the base's value as this one's does
+$ go test  # perturbations
+    testdata/script/twice.txtar: differences, line 1, says script/twice#echo/go and script/twice#echo/rust differ by design, and they commit the same files: the difference is gone.
+        Remove the line.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ git init -q -b main --object-format=sha1
+# hypercase view's built-in cross-check echo:
+script/errs script/errs agrees
+script/errs/perturbation/upper/go script/errs/perturbation/upper/rust agrees
+script/garbled script/garbled agrees
+script/twice script/twice agrees
+script/twice/variant/doubled script/twice/variant/doubled differs values.txt
+script/twice/perturbation/looped/go script/twice/perturbation/looped/rust agrees
+script/twice/perturbation/upper/go script/twice/perturbation/upper/rust agrees
+$ edit testdata/script/twice.txtar  # a gap marks the other language's case of the base
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # the gap is gone, and the other language's echo spells the base's value out again
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the gap is gone, and the other language's echo spells the base's value out again
+$ go test  # perturbations
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/twice.txtar  # the base's line names zig's echo too
+$ go test  # perturbations
+    testdata/script/twice.txtar: differences, line 2, names echo/zig, and no zig registry has a test named echo over the corpus script.
+        Register the test, or remove the line.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/doubled
+                --- PASS: TestCorpus/script/twice/variant/doubled/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # the base's line cites no document
+$ go test  # perturbations
+    testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:
+          differences, line 1: the line names echo/go and echo/rust and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why
+        Fix the archive by hand.
+    testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
+FAIL
+[exit 1]

@@ -10,6 +10,7 @@ of its rules, a language after the variant's name among them.
 "variant/cycle/flaws"
 "variant/cycle/properties"
 "variant/cycle/gaps"
+"variant/cycle/differences"
 "variant"
 "variant/"
 "variant/cycle"

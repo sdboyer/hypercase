@@ -2377,6 +2377,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}. Register the test, or remove the line.",
+                "a differences line naming no test, in the root-package check",
+            ),
+            (
+                "error",
                 "reading the files of {rel} in the harness directories: {err}",
                 "the files of an archive's cases in the harness directories of the corpus root's registries, which can't be read, in the root-package check",
             ),
@@ -2628,8 +2633,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
+                "{rel}: {}, line {}, says {} and {} differ by design, and they commit the same files: the difference is gone. Remove the line.",
+                "a differences line whose two cases commit the same files, a stale line, in the root-package check",
+            ),
+            (
+                "error",
                 "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
-                "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check",
+                "the cases of a test that two languages run, on one perturbation's variants of an input, whose committed files differ between them, in the root-package check",
+            ),
+            (
+                "error",
+                "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}. If the cases differ by design, say so in a line of {} instead: {} {} <doc> <why>, with the document that says why.",
+                "the cases of a test that two languages run, on the base or a hand-written variant, whose committed files differ between them and that no differences line accepts, in the root-package check",
             ),
             (
                 "error",

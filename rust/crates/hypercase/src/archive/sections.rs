@@ -5,11 +5,12 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use jenny::fs::valid_path;
 use jenny::quote::quote_bytes;
 
 use super::{
-    CheckedArchive, FLAWS, GAPS, InputId, InputKind, PERTURBATION, PROPERTIES, Problem, TestId,
-    VARIANT, parse_input, parse_test_id, split_input,
+    CheckedArchive, DIFFERENCES, FLAWS, GAPS, InputId, InputKind, PERTURBATION, PROPERTIES,
+    Problem, TestId, VARIANT, parse_input, parse_test_id, split_input,
 };
 use crate::toolchain::LANG;
 
@@ -623,6 +624,206 @@ fn gap_lead(prefixed: bool, head: &[u8]) -> String {
     "starts with".to_owned()
 }
 
+/// One line of a differences section: it says that two languages' cases of
+/// one test, on the section's input, differ by design, and cites the
+/// document that says why. A test of one name is one test, so its cases
+/// commit the same files in every language, and hypercase compares them;
+/// the line accepts a difference between the two cases it names, and fails
+/// the comparison once they commit the same files again. A gap says one
+/// language's case is wrong and names the issue its fix waits on; a
+/// difference says neither case is wrong.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Difference {
+    /// The two cases' tests, in the order written: one test's name, in two
+    /// languages.
+    pub tests: [TestId; 2],
+    /// The document that says why the cases differ: a URL, or a slash path
+    /// from the top of the repository. Its bytes need not be UTF-8, as a Go
+    /// string's needn't.
+    pub doc: Vec<u8>,
+    /// Why the cases differ: the line's bytes after the document and its
+    /// space.
+    pub text: Vec<u8>,
+    /// The line's number in the section.
+    pub line: usize,
+    /// The line as written, its bytes as they are.
+    pub raw: Vec<u8>,
+}
+
+impl Difference {
+    /// The line's two cases in a message: their tests, in the order written,
+    /// with "and" between them. Go: Difference.Pair.
+    pub fn pair(&self) -> String {
+        format!("{} and {}", self.tests[0], self.tests[1])
+    }
+}
+
+/// Parses the base's differences section. Each line is
+/// `<test> <test> <doc> <text>`, one space after each of the first three:
+/// two tests of one name in two languages, each written `<name>/<lang>`, as
+/// [`parse_test_id`] takes it; the document that says why their cases
+/// differ, a URL, which has `://` in it, or a slash path from the top of the
+/// repository; and the text, which says why, to the end of the line. A
+/// blank line, a line that starts with a space or has more than one between
+/// two words before its text, a word that is not a test, two tests of
+/// different names or of one language, a line with no document or no text,
+/// two lines for one pair of cases, and an empty section are each a problem
+/// of form. Nothing checks that the document exists. Go: ParseDifferences.
+pub fn parse_differences(data: &[u8]) -> (Vec<Difference>, Vec<Problem>) {
+    parse_differences_in(DIFFERENCES, data)
+}
+
+/// Parses the differences section of the given name: the base's,
+/// differences, or a hand-written variant's, `variant/<name>/differences`,
+/// each of which marks its own input's cases. Its problems name the
+/// section. Go: ParseDifferencesIn.
+pub fn parse_differences_in(section: &str, data: &[u8]) -> (Vec<Difference>, Vec<Problem>) {
+    let mut out: Vec<Difference> = Vec::new();
+    let mut ps = Vec::new();
+    let mut seen: HashMap<[TestId; 2], usize> = HashMap::new();
+    let ls = lines(data);
+    if ls.is_empty() {
+        return (
+            Vec::new(),
+            vec![problem(
+                section,
+                0,
+                "the section is empty; an input whose languages' cases differ by design in no test has no differences section".to_owned(),
+            )],
+        );
+    }
+    'lines: for (i, l) in ls.into_iter().enumerate() {
+        let n = i + 1;
+        if l.is_empty() {
+            ps.push(problem(section, n, "the line is blank".to_owned()));
+            continue;
+        }
+        // Go: strings.SplitN(l, " ", 4).
+        let words: Vec<&[u8]> = l.splitn(4, |&c| c == b' ').collect();
+        if words[..words.len() - 1].iter().any(|w| w.is_empty())
+            || words.get(3).is_some_and(|w| w.first() == Some(&b' '))
+        {
+            ps.push(problem(
+                section,
+                n,
+                "the line starts with a space, or has two in a row before its text: one space separates each two of its words".to_owned(),
+            ));
+            continue;
+        }
+        if words.get(1).is_none_or(|w| w.is_empty()) {
+            ps.push(problem(
+                section,
+                n,
+                "the line names one case, and a line names two cases: <name>/<lang> <name>/<lang>, one test's name in two languages, then the document that says why their cases differ, then why".to_owned(),
+            ));
+            continue;
+        }
+        let mut tests: [TestId; 2] = Default::default();
+        for (k, test) in tests.iter_mut().enumerate() {
+            let word = words[k];
+            match std::str::from_utf8(word)
+                .ok()
+                .and_then(|w| parse_test_id(w).ok())
+            {
+                Some(id) => *test = id,
+                None => {
+                    ps.push(problem(
+                        section,
+                        n,
+                        format!(
+                            "the line's word {} is {}, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/{}",
+                            k + 1,
+                            quote_bytes(word),
+                            LANG.rust
+                        ),
+                    ));
+                    continue 'lines;
+                }
+            }
+        }
+        let [x, y] = &tests;
+        if x.name() != y.name() {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line names {x} and {y}, cases of two tests: a line says that one test's cases differ in two languages, so both are of one name"
+                ),
+            ));
+            continue;
+        }
+        if x.lang() == y.lang() {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line names {x} twice: a line says that one test's cases differ in two languages"
+                ),
+            ));
+            continue;
+        }
+        let mut d = Difference {
+            tests: tests.clone(),
+            line: n,
+            raw: l.to_vec(),
+            ..Default::default()
+        };
+        let Some(&doc) = words.get(2).filter(|w| !w.is_empty()) else {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line names {} and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why",
+                    d.pair()
+                ),
+            ));
+            continue;
+        };
+        let url = doc.windows(3).any(|w| w == b"://");
+        let path = std::str::from_utf8(doc).is_ok_and(valid_path);
+        if !url && !path || doc == b"." {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line cites {}, which is neither a URL nor a slash path from the top of the repository",
+                    quote_bytes(doc)
+                ),
+            ));
+            continue;
+        }
+        d.doc = doc.to_vec();
+        let Some(&text) = words.get(3).filter(|w| !w.is_empty()) else {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line cites {} and says nothing of why {} differ: say why after the document",
+                    line_string(doc),
+                    d.pair()
+                ),
+            ));
+            continue;
+        };
+        d.text = text.to_vec();
+        let mut key = tests;
+        if key[1].lang() < key[0].lang() {
+            key.swap(0, 1);
+        }
+        if let Some(&first) = seen.get(&key) {
+            ps.push(problem(
+                section,
+                n,
+                format!("lines {first} and {n} both say {} differ", d.pair()),
+            ));
+            continue;
+        }
+        seen.insert(key, n);
+        out.push(d);
+    }
+    (out, ps)
+}
+
 impl CheckedArchive {
     /// The flaws the base states, in the order written. Go: Archive.Flaws,
     /// meant for an archive Check passes.
@@ -647,6 +848,15 @@ impl CheckedArchive {
     pub fn gaps(&self) -> Vec<Gap> {
         match self.archive().section(GAPS) {
             Some(data) => parse_gaps(data).0,
+            None => Vec::new(),
+        }
+    }
+
+    /// The lines of the base's differences section, in the order written.
+    /// Go: Archive.Differences, meant for an archive Check passes.
+    pub fn differences(&self) -> Vec<Difference> {
+        match self.archive().section(DIFFERENCES) {
+            Some(data) => parse_differences(data).0,
             None => Vec::new(),
         }
     }

@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 3857 ==
+== out/names/sections.txt 4039 ==
 "in/sheet/A1"
   input: the base
   top: in
@@ -70,6 +70,10 @@ passed
   input: the base
   top: gaps
   hand-written
+"differences"
+  input: the base
+  top: differences
+  hand-written
 ""
   refused: the name is not a valid slash path
 "."
@@ -83,11 +87,11 @@ passed
 "/in/sheet/A1"
   refused: the name is not a valid slash path
 "about"
-  refused: about is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+  refused: about is not one of the framework's top-level names (differences, flaws, gaps, in, out, perturbation, properties, variant, via)
 "delete"
-  refused: delete is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+  refused: delete is not one of the framework's top-level names (differences, flaws, gaps, in, out, perturbation, properties, variant, via)
 "sheet/A1"
-  refused: sheet is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+  refused: sheet is not one of the framework's top-level names (differences, flaws, gaps, in, out, perturbation, properties, variant, via)
 "in"
   refused: an input belongs in a tree, as in/<tree>/<file>
 "in/A1"
@@ -124,4 +128,6 @@ passed
   refused: flaws is one section, with nothing below it
 "gaps/x"
   refused: gaps is one section, with nothing below it
+"differences/x"
+  refused: differences is one section, with nothing below it
 

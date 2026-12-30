@@ -3,9 +3,10 @@
 // cases commits the same files in every language, and a perturbation of one
 // name, which makes the same variant of each input in every language. It is
 // the cross-check hypercase has built in, which no registry lists. The
-// root-package check fails a normal run on each difference it finds, and
-// hypercase view shows each comparison's standing, both through this
-// package, so the two agree on what it compares.
+// root-package check fails a normal run on each difference it finds that no
+// line of the input's differences section says is by design, and hypercase
+// view shows each comparison's standing, both through this package, so the
+// two agree on what it compares.
 package langs
 
 import (
@@ -90,6 +91,38 @@ func (x Side) Section(f File) archive.Member {
 // are each language's, in the order of their owners' registries.
 type Comparison struct {
 	Sides []Side
+	// ByDesign are the lines of the input's differences section that name
+	// two of a test's comparison's sides, each of which says that their
+	// cases differ by design. A comparison of a perturbation's variants, or
+	// of the cases on them, has none: only the base's differences section,
+	// and each hand-written variant's, mark comparisons, of their own
+	// input's cases.
+	ByDesign []archive.Difference
+}
+
+// side returns the place in Sides of the side of the test id, or -1.
+func (c Comparison) side(id archive.TestID) int {
+	return slices.IndexFunc(c.Sides, func(x Side) bool { return x.Test == id })
+}
+
+// byDesign returns the line of ByDesign that says the cases of the sides at
+// a and b differ by design, if one does: a line whose two sides the
+// comparison compares, one of which commits the same files as a, and the
+// other the same files as b. With three languages or more, a line so
+// accepts the difference between any two sides that commit its own two
+// sides' files, whichever side the comparison compares first.
+func (c Comparison) byDesign(a, b int) (archive.Difference, bool) {
+	same := func(i, j int) bool { return len(differing(c.Sides[i], c.Sides[j])) == 0 }
+	for _, d := range c.ByDesign {
+		i, j := c.side(d.Tests[0]), c.side(d.Tests[1])
+		if i < 0 || j < 0 || !c.Sides[i].compared() || !c.Sides[j].compared() {
+			continue
+		}
+		if same(i, a) && same(j, b) || same(i, b) && same(j, a) {
+			return d, true
+		}
+	}
+	return archive.Difference{}, false
 }
 
 // Exempt reports whether gaps leave the comparison none to compare: a gap
@@ -115,6 +148,10 @@ type Difference struct {
 	// Files are those one of them commits and the other doesn't, and those
 	// both commit whose bytes differ, by top, then path.
 	Files []File
+	// ByDesign is the line of the input's differences section that says the
+	// two sides' cases differ by design, where one does, so the difference
+	// fails no run; nil where none does.
+	ByDesign *archive.Difference
 }
 
 // Differences returns how each side the comparison compares after the
@@ -122,7 +159,8 @@ type Difference struct {
 // that no gap marks. A side not written isn't compared, as one whose
 // language's update hasn't written it yet, which that language's normal run
 // reports; nor is a side a gap marks, which says its files are wrong. An
-// exempt comparison has none.
+// exempt comparison has none. A difference that a line of ByDesign accepts,
+// as byDesign judges it, has that line, which says it is by design.
 func (c Comparison) Differences() []Difference {
 	first := slices.IndexFunc(c.Sides, Side.compared)
 	if first < 0 {
@@ -135,26 +173,66 @@ func (c Comparison) Differences() []Difference {
 		if !y.compared() {
 			continue
 		}
-		keys := slices.Collect(maps.Keys(x.Files))
-		for k := range y.Files {
-			if _, ok := x.Files[k]; !ok {
-				keys = append(keys, k)
+		if files := differing(x, y); len(files) > 0 {
+			df := Difference{Against: first, Of: i, Files: files}
+			if d, ok := c.byDesign(first, i); ok {
+				df.ByDesign = &d
 			}
-		}
-		slices.SortFunc(keys, File.Compare)
-		var files []File
-		for _, k := range keys {
-			xd, xok := x.Files[k]
-			yd, yok := y.Files[k]
-			if xok != yok || !bytes.Equal(xd, yd) {
-				files = append(files, k)
-			}
-		}
-		if len(files) > 0 {
-			out = append(out, Difference{Against: first, Of: i, Files: files})
+			out = append(out, df)
 		}
 	}
 	return out
+}
+
+// differing returns the files one of the sides x and y commits and the
+// other doesn't, and those both commit whose bytes differ, by top, then
+// path.
+func differing(x, y Side) []File {
+	keys := slices.Collect(maps.Keys(x.Files))
+	for k := range y.Files {
+		if _, ok := x.Files[k]; !ok {
+			keys = append(keys, k)
+		}
+	}
+	slices.SortFunc(keys, File.Compare)
+	var files []File
+	for _, k := range keys {
+		xd, xok := x.Files[k]
+		yd, yok := y.Files[k]
+		if xok != yok || !bytes.Equal(xd, yd) {
+			files = append(files, k)
+		}
+	}
+	return files
+}
+
+// Stale returns the lines of ByDesign whose two sides the comparison
+// compares, each written and marked by no gap, and commit the same files:
+// the difference the line says is by design is gone, so the line fails the
+// comparison. A line one of whose sides isn't compared is neither stale
+// nor in force: that side's language's normal run reports a side not
+// written, and a gap says a marked side's files are wrong.
+func (c Comparison) Stale() []StaleLine {
+	var out []StaleLine
+	for _, d := range c.ByDesign {
+		i, j := c.side(d.Tests[0]), c.side(d.Tests[1])
+		if i < 0 || j < 0 || !c.Sides[i].compared() || !c.Sides[j].compared() {
+			continue
+		}
+		if len(differing(c.Sides[i], c.Sides[j])) == 0 {
+			out = append(out, StaleLine{Line: d, Sides: [2]int{i, j}})
+		}
+	}
+	return out
+}
+
+// A StaleLine is a line of a comparison's ByDesign whose two sides commit
+// the same files.
+type StaleLine struct {
+	Line archive.Difference
+	// Sides are the places in the comparison's Sides of the line's two
+	// cases, in the order the line names them.
+	Sides [2]int
 }
 
 // Closed returns the places in Sides of the variants a gap marks whose gap
@@ -237,6 +315,10 @@ func Tests(d *registry.Declared, c *registry.Corpus) map[string][]*registry.Test
 // and with it what each of its cases commits; and a variant's where a gap
 // marks the variant. A gap marks a variant only where the archive records
 // it, as VariantFiles reads it, as a normal run and the loader judge it.
+//
+// A comparison of a test's cases on the base, or on a hand-written variant,
+// has the lines of that input's differences section that name two of its
+// sides, as ByDesign.
 func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Comparison {
 	tests := Tests(d, c)
 	marks := cases.Marks(a)
@@ -257,7 +339,7 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 	// casesOf adds the comparisons of the cases of each test that two
 	// languages run, each language's on the input inputOf gives for it, if
 	// any.
-	casesOf := func(inputOf func(lang string) (archive.InputID, bool)) {
+	casesOf := func(inputOf func(lang string) (archive.InputID, bool), differences []archive.Difference) {
 		for _, name := range slices.Sorted(maps.Keys(tests)) {
 			var sides []Side
 			for _, t := range tests[name] {
@@ -278,18 +360,25 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 				x.Written = len(x.Files) > 0
 				sides = append(sides, x)
 			}
-			if len(sides) > 1 {
-				out = append(out, Comparison{Sides: sides})
+			if len(sides) < 2 {
+				continue
 			}
+			cn := Comparison{Sides: sides}
+			for _, l := range differences {
+				if cn.side(l.Tests[0]) >= 0 && cn.side(l.Tests[1]) >= 0 {
+					cn.ByDesign = append(cn.ByDesign, l)
+				}
+			}
+			out = append(out, cn)
 		}
 	}
 	every := func(in archive.InputID) func(string) (archive.InputID, bool) {
 		return func(string) (archive.InputID, bool) { return in, true }
 	}
-	casesOf(every(archive.InputID{}))
+	casesOf(every(archive.InputID{}), a.Differences())
 	for _, v := range a.Variants() {
 		if v.ID.Kind() == archive.Variant {
-			casesOf(every(v.ID))
+			casesOf(every(v.ID), v.Differences)
 		}
 	}
 	perturbations := d.PerturbationLangs(c)
@@ -312,7 +401,7 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 				return archive.InputID{}, false
 			}
 			return ps[i].ID, true
-		})
+		}, nil)
 	}
 	return out
 }

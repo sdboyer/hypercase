@@ -3,7 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::archive::{self, CaseId, FLAWS, GAPS, Gap, InputId, PROPERTIES, Statement, TestId};
+use crate::archive::{
+    self, CaseId, DIFFERENCES, FLAWS, GAPS, Gap, InputId, InputKind, PROPERTIES, Statement,
+    TestId,
+};
 use crate::harness::NodeRun;
 use crate::internal::crosscheck::langs;
 use crate::internal::root as introot;
@@ -350,13 +353,33 @@ impl Runner {
                 }
             }
         };
+        // differ refuses a line of a differences section that names a test
+        // no registry has over the corpus, in its language, as marked
+        // refuses a gap's: the line names no cases to compare.
+        let differ = |t: &mut NodeRun<'_>, section: &str, ds: &[archive::Difference]| {
+            for l in ds {
+                for id in &l.tests {
+                    if !cx.tests.contains(id) {
+                        t.error(format_args!(
+                            "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}.\nRegister the test, or remove the line.",
+                            l.line,
+                            id,
+                            id.lang(),
+                            id.name()
+                        ));
+                    }
+                }
+            }
+        };
         stated(t, FLAWS, &a.flaws());
         stated_properties(t, PROPERTIES, &a.properties());
         marked(t, GAPS, &a.gaps());
+        differ(t, DIFFERENCES, &a.differences());
         for v in a.variants() {
             stated(t, &v.id.section(FLAWS).to_string(), &v.flaws);
             stated_properties(t, &v.id.section(PROPERTIES).to_string(), &v.properties);
             marked(t, &v.id.section(GAPS).to_string(), &v.gaps);
+            differ(t, &v.id.section(DIFFERENCES).to_string(), &v.differences);
         }
 
         let merged = match self.read_merged(cx.declared, corpus, cx.name, a.archive()) {
@@ -394,9 +417,13 @@ impl Runner {
     /// comparison that leaves fewer than two, which the gap exempts, reports
     /// none; but where a gap that marks a perturbation's variant is closed, as
     /// [`langs::Comparison::closed`] judges it, it fails, since the variant the
-    /// gap says is wrong is the same as the others. It runs in normal runs
-    /// only, as the root-package check does, so an update, which writes only
-    /// its own language's files, never fails on it. Go: compareLangs.
+    /// gap says is wrong is the same as the others. A difference between two
+    /// cases that a line of the input's differences section names fails
+    /// nothing, since the line says it is by design; but the line fails where
+    /// the two cases commit the same files, as [`langs::Comparison::stale`]
+    /// judges it, since the difference is gone. It runs in normal runs only,
+    /// as the root-package check does, so an update, which writes only its own
+    /// language's files, never fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
@@ -406,7 +433,20 @@ impl Runner {
     ) {
         let addr = |x: &langs::Side<'_>| CaseId::new(&cx.corpus.dir, cx.name, &x.input, &x.test);
         for cn in langs::compare(cx.declared, cx.corpus, a.archive()) {
+            for l in cn.stale() {
+                let (x, y) = (&cn.sides[l.sides[0]], &cn.sides[l.sides[1]]);
+                t.error(format_args!(
+                    "{rel}: {}, line {}, says {} and {} differ by design, and they commit the same files: the difference is gone.\nRemove the line.",
+                    x.input.section(DIFFERENCES),
+                    l.line.line,
+                    addr(x),
+                    addr(y)
+                ));
+            }
             for df in cn.differences() {
+                if df.by_design.is_some() {
+                    continue;
+                }
                 let (x, y) = (&cn.sides[df.against], &cn.sides[df.of]);
                 // A line for each file one of them commits and the other
                 // doesn't, and a diff for each both commit whose bytes
@@ -438,15 +478,33 @@ impl Runner {
                     ));
                     continue;
                 }
+                // No differences section marks the cases on a
+                // perturbation's variants, so the message offers none.
+                if x.input.kind() == Some(InputKind::Perturbation) {
+                    t.error(format_args!(
+                        "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                        addr(x),
+                        addr(y),
+                        lines.join("\n"),
+                        x.lang(),
+                        x.reg.registry.update,
+                        y.lang(),
+                        y.reg.registry.update
+                    ));
+                    continue;
+                }
                 t.error(format_args!(
-                    "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                    "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}. If the cases differ by design, say so in a line of {} instead: {} {} <doc> <why>, with the document that says why.",
                     addr(x),
                     addr(y),
                     lines.join("\n"),
                     x.lang(),
                     x.reg.registry.update,
                     y.lang(),
-                    y.reg.registry.update
+                    y.reg.registry.update,
+                    x.input.section(DIFFERENCES),
+                    x.test,
+                    y.test
                 ));
             }
             let closed = cn.closed();

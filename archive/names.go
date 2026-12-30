@@ -174,8 +174,9 @@ func (id InputID) Via(morphism TestID, p string) Member {
 }
 
 // Section is the one member of the input named top, with nothing below
-// it: [Flaws], [Properties] or [Gaps]; or a variant's [Delete], a
-// hand-written variant's [About], or a perturbation's [Declined].
+// it: [Flaws], [Properties], [Gaps] or [Differences]; or a variant's
+// [Delete], a hand-written variant's [About], or a perturbation's
+// [Declined].
 func (id InputID) Section(top string) Member { return Member{input: id, top: top} }
 
 // A Member is a section's name, taken apart by the grammar of an archive's
@@ -185,16 +186,16 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 // and [InputID]'s methods make one.
 //
 // The grammar is in/<tree>/<file>, out/<test>/<lang>/<file>,
-// via/<morphism>/<lang>/<tree>/<file>, flaws, properties and gaps, each
-// optionally after variant/<name>/ or perturbation/<name>/<lang>/. A
-// hand-written variant has about and delete too, and a perturbation's
-// variant has delete and declined, but none of flaws, properties and gaps.
-// The hypercase that makes a perturbation's variant runs its cases, so the
-// out/ and via/ sections under perturbation/<name>/<lang>/ are of tests in
-// that language.
+// via/<morphism>/<lang>/<tree>/<file>, flaws, properties, gaps and
+// differences, each optionally after variant/<name>/ or
+// perturbation/<name>/<lang>/. A hand-written variant has about and delete
+// too, and a perturbation's variant has delete and declined, but none of
+// flaws, properties, gaps and differences. The hypercase that makes a
+// perturbation's variant runs its cases, so the out/ and via/ sections
+// under perturbation/<name>/<lang>/ are of tests in that language.
 type Member struct {
 	input InputID
-	top   string // In, Out, Via, Flaws, Properties, Gaps, About, Delete or Declined
+	top   string // In, Out, Via, Flaws, Properties, Gaps, Differences, About, Delete or Declined
 	test  TestID // the test of an out/, or the morphism of a via/
 	path  string // the path below in/, out/<test>/<lang>/ or via/<morphism>/<lang>/
 }
@@ -240,12 +241,12 @@ func ParseMember(name string) (Member, error) {
 		}
 		return m, nil
 	}
-	// The rest are one section each: the base's flaws, properties and gaps,
-	// which its first element's check left, and a variant's own.
-	one := map[string]bool{Flaws: true, Properties: true, Gaps: true}
+	// The rest are one section each: the base's flaws, properties, gaps and
+	// differences, which its first element's check left, and a variant's own.
+	one := map[string]bool{Flaws: true, Properties: true, Gaps: true, Differences: true}
 	switch id.kind {
 	case Variant:
-		one = map[string]bool{About: true, Delete: true, Flaws: true, Properties: true, Gaps: true}
+		one = map[string]bool{About: true, Delete: true, Flaws: true, Properties: true, Gaps: true, Differences: true}
 	case Perturbation:
 		one = map[string]bool{Delete: true, Declined: true}
 	}
@@ -255,7 +256,7 @@ func ParseMember(name string) (Member, error) {
 	case one[top]:
 		return Member{}, fmt.Errorf("%s is one section, with nothing below it", top)
 	case id.kind == Variant:
-		return Member{}, fmt.Errorf("%s is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out", top)
+		return Member{}, fmt.Errorf("%s is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, differences, via and out", top)
 	}
 	return Member{}, fmt.Errorf("%s is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written", top)
 }
@@ -331,8 +332,9 @@ func (m *Member) parseVia(name, rest string) error {
 func (m Member) Input() InputID { return m.input }
 
 // Top is the member's top-level name among its input's sections: [In],
-// [Out], [Via], [Flaws], [Properties] or [Gaps]; or a variant's [Delete], a
-// hand-written variant's [About], or a perturbation's [Declined].
+// [Out], [Via], [Flaws], [Properties], [Gaps] or [Differences]; or a
+// variant's [Delete], a hand-written variant's [About], or a perturbation's
+// [Declined].
 func (m Member) Top() string { return m.top }
 
 // Test is the test whose case an out/<test>/<lang>/… member is part of,

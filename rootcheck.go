@@ -258,13 +258,27 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 			}
 		}
 	}
+	// differ refuses a line of a differences section that names a test
+	// no registry has over the corpus, in its language, as marked refuses
+	// a gap's: the line names no cases to compare.
+	differ := func(section string, ds []archive.Difference) {
+		for _, l := range ds {
+			for _, id := range l.Tests {
+				if !tests[id] {
+					t.Errorf("%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s.\nRegister the test, or remove the line.", rel, section, l.Line, id, id.Lang(), id.Name(), corpus)
+				}
+			}
+		}
+	}
 	stated(archive.Flaws, a.Flaws())
 	statedProperties(archive.Properties, a.Properties())
 	marked(archive.Gaps, a.Gaps())
+	differ(archive.Differences, a.Differences())
 	for _, v := range a.Variants() {
 		stated(v.ID.Section(archive.Flaws).String(), v.Flaws)
 		statedProperties(v.ID.Section(archive.Properties).String(), v.Properties)
 		marked(v.ID.Section(archive.Gaps).String(), v.Gaps)
+		differ(v.ID.Section(archive.Differences).String(), v.Differences)
 	}
 
 	merged, err := r.readMerged(d, corpus, name, a)
@@ -288,14 +302,24 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 // out, and a comparison that leaves fewer than two, which the gap exempts,
 // reports none; but where a gap that marks a perturbation's variant is closed,
 // as Comparison.Closed judges it, it fails, since the variant the gap says is
-// wrong is the same as the others. It runs in normal runs only, as the
-// root-package check does, so an update, which writes only its own language's
-// files, never fails on it.
+// wrong is the same as the others. A difference between two cases that a line
+// of the input's differences section names fails nothing, since the line says
+// it is by design; but the line fails where the two cases commit the same
+// files, as Comparison.Stale judges it, since the difference is gone. It runs
+// in normal runs only, as the root-package check does, so an update, which
+// writes only its own language's files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *registry.Corpus, name string, d *registry.Declared) {
 	t.Helper()
 	addr := func(x langs.Side) archive.CaseID { return archive.NewCaseID(c.Dir, name, x.Input, x.Test) }
 	for _, cn := range langs.Compare(d, c, a) {
+		for _, l := range cn.Stale() {
+			x, y := cn.Sides[l.Sides[0]], cn.Sides[l.Sides[1]]
+			t.Errorf("%s: %s, line %d, says %s and %s differ by design, and they commit the same files: the difference is gone.\nRemove the line.", rel, x.Input.Section(archive.Differences), l.Line.Line, addr(x), addr(y))
+		}
 		for _, df := range cn.Differences() {
+			if df.ByDesign != nil {
+				continue
+			}
 			x, y := cn.Sides[df.Against], cn.Sides[df.Of]
 			// A line for each file one of them commits and the other
 			// doesn't, and a diff for each both commit whose bytes differ.
@@ -318,8 +342,15 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 					rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
 				continue
 			}
-			t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
-				rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
+			// No differences section marks the cases on a perturbation's
+			// variants, so the message offers none.
+			if x.Input.Kind() == archive.Perturbation {
+				t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
+					rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
+				continue
+			}
+			t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s. If the cases differ by design, say so in a line of %s instead: %s %s <doc> <why>, with the document that says why.",
+				rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update, x.Input.Section(archive.Differences), x.Test, y.Test)
 		}
 		closed := cn.Closed()
 		if len(closed) == 0 {

@@ -406,11 +406,13 @@ func (s *sandbox) mirrorAs(l, who, dir, corpus string) {
 // gap marks, in either language, isn't compared. A perturbation of one name in
 // two languages is one perturbation: a file of the other language's case on the
 // variant its upper makes that differs from this one's on the variant this
-// language's upper makes fails the normal run, until a gap marks it. A file
-// that one language's case commits and the other's doesn't fails the normal
-// run. So does a variant of the other language's upper whose in/ tree differs
-// from this one's, and a variant this language's looped makes that the other
-// language's looped declines, until a gap marks the other language's variant. A
+// language's upper makes fails the normal run, which offers no line of a
+// differences section, since none marks the cases on a perturbation's
+// variants, until a gap marks it. A file that one language's case commits and
+// the other's doesn't fails the normal run. So does a variant of the other
+// language's upper whose in/ tree differs from this one's, and a variant this
+// language's looped makes that the other language's looped declines, until a
+// gap marks the other language's variant. A
 // variant a gap marks isn't compared, nor are the cases on it, but where it is
 // the same as the variants no gap marks, the gap is closed, and the normal run
 // fails; another marked variant closes no gap, so two languages may mark the
@@ -461,8 +463,13 @@ func TestLangsCompared(t *testing.T) {
 	s.passes(s.update("perturbations"))
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's upper's variant prints another value", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n"))
-	s.fails(s.normal("perturbations"),
+	r := s.normal("perturbations")
+	s.fails(r,
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	// The message offers no line: none accepts a difference between the
+	// cases on perturbations' variants. Today's behavior, which
+	// sdboyer/hypercase#305 tracks.
+	s.lacks(r, "differ by design")
 	s.edit(twice, "a gap marks the other language's case of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt", func(a *archive.Archive) {
@@ -491,7 +498,7 @@ func TestLangsCompared(t *testing.T) {
 	})
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's upper makes this one's do/out/values.txt again, and the gap stays", set("perturbation/upper/rust/in/do/out/values.txt", "A1 SIX\n"))
-	r := s.normal("perturbations")
+	r = s.normal("perturbations")
 	s.fails(r, "testdata/script/twice.txtar: gaps, line 1, marks script/twice/perturbation/upper/rust, which is the same variant as script/twice/perturbation/upper/go: the gap is closed.\nRemove the line.")
 	s.lacks(r, "commit different files")
 	s.edit(twice, "a gap marks this language's upper variant too, which is the same as the other's", set("gaps", "perturbation/upper/go * This language's upper makes A1 SIX, as the other's does. Waits on sheets#12.\nperturbation/upper/rust * The other language's upper makes A1 SEVEN. Waits on sheets#12.\n"))
@@ -555,6 +562,93 @@ func TestLangsComparedProducts(t *testing.T) {
 	s.done()
 }
 
+// TestLangsByDesign: a line of an input's differences section says that two
+// languages' cases of one test differ by design, and cites the document that
+// says why, so the root-package check accepts the files they commit although
+// they differ. With the other language's harness registering what the root
+// package does, and each archive committing the other language's sections as
+// a copy of this one's, a normal run passes. Where the other language's
+// cases of the base and of the hand-written variant doubled print other
+// values, the normal run fails on each, and says how to mark a difference by
+// design. The base's line accepts the base's difference, and only the base's;
+// doubled's own line accepts doubled's. An update passes with the lines in
+// place. A line accepts any difference between its two cases, so where the
+// other language's case of the base prints yet another value, the normal run
+// passes still. The base's line doesn't reach the cases on upper's
+// variants: where the other language's prints another value, the normal run
+// fails, and offers no line. Where the other language's case of the base
+// prints this one's value again, the base's line is stale, and the normal
+// run fails on it, while the view shows the cases agree; but where a gap
+// marks one of the two cases the line names, the comparison leaves that case
+// out, and the line fails nothing. A line that
+// names a test no registry has over the corpus fails the normal run, as a
+// gap's does, and a line with no document is a problem of the archive's
+// form.
+func TestLangsByDesign(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	const twice = "testdata/script/twice.txtar"
+	s.edit(twice, "a hand-written variant, doubled", insert("variant/doubled/about", "A1 is twice B1, which is doubled.\n", "variant/doubled/in/"))
+	s.edit(twice, "doubled's value", set("variant/doubled/in/do/out/values.txt", "a1 twelve\n"))
+	s.passes(s.update("perturbations"))
+	s.mirror("r", "testdata/script")
+	s.passes(s.normal("perturbations"))
+
+	s.edit(twice, "the other language's echo spells the values of the base and of doubled out", func(a *archive.Archive) {
+		set("out/echo/rust/values.txt", "a1 six (6)\n")(a)
+		set("variant/doubled/out/echo/rust/values.txt", "a1 twelve (12)\n")(a)
+	})
+	updates := "go's is " + fixtureUpdate + "=1 go test ./... at the repository's top, and rust's is " + otherUpdate + " at the repository's top."
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):\n- a1 six\n+ a1 six (6)\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates+" If the cases differ by design, say so in a line of differences instead: echo/go echo/rust <doc> <why>, with the document that says why.",
+		"testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\n",
+		"If the cases differ by design, say so in a line of variant/doubled/differences instead: echo/go echo/rust <doc> <why>, with the document that says why.")
+
+	s.edit(twice, "a line says the base's cases differ by design", insert("differences", "echo/go echo/rust docs/echo.md The other language's echo spells each value out after its words.\n", "out/"))
+	r := s.normal("perturbations")
+	s.fails(r, "testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\n")
+	s.lacks(r, "script/twice#echo/go and script/twice#echo/rust commit different files")
+	s.edit(twice, "doubled's own line says its cases differ by design", insert("variant/doubled/differences", "echo/rust echo/go docs/echo.md The other language's echo spells each value out after its words.\n", "variant/doubled/in/"))
+	s.passes(s.normal("perturbations"))
+	s.passes(s.update("perturbations"))
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the other language's echo spells the base's value out otherwise", set("out/echo/rust/values.txt", "a1 SIX (6)\n"))
+	s.passes(s.normal("perturbations"))
+	// The base's line doesn't reach the cases on its perturbations'
+	// variants, and the message offers no line: today's behavior, which
+	// sdboyer/hypercase#305 tracks.
+	s.edit(twice, "the other language's echo spells upper's value out", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX (6)\n"))
+	r = s.normal("perturbations")
+	s.fails(r, "testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\n")
+	s.lacks(r, "differ by design")
+	s.edit(twice, "the other language's echo prints upper's value as this one's does", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n"))
+	s.passes(s.normal("perturbations"))
+
+	s.edit(twice, "the other language's echo prints the base's value as this one's does", set("out/echo/rust/values.txt", "a1 six\n"))
+	s.fails(s.normal("perturbations"), "testdata/script/twice.txtar: differences, line 1, says script/twice#echo/go and script/twice#echo/rust differ by design, and they commit the same files: the difference is gone.\nRemove the line.")
+	// The view shows the cases agree, though the run fails on the line:
+	// today's behavior, which sdboyer/hypercase#304 tracks.
+	if got := s.viewed("echo"); !slices.Contains(got, "script/twice script/twice agrees") {
+		t.Errorf("hypercase view's built-in cross-check echo has the inputs\n%s\nwant script/twice script/twice agrees among them", strings.Join(got, "\n"))
+	}
+	// A gap on one of the line's cases suspends the line, and nothing
+	// says the archive holds both: today's behavior, which
+	// sdboyer/hypercase#307 tracks.
+	s.edit(twice, "a gap marks the other language's case of the base", insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "differences"))
+	s.passes(s.normal("perturbations"))
+	s.edit(twice, "the gap is gone, and the other language's echo spells the base's value out again", func(a *archive.Archive) {
+		drop("gaps")(a)
+		set("out/echo/rust/values.txt", "a1 six (6)\n")(a)
+	})
+	s.passes(s.normal("perturbations"))
+
+	s.edit(twice, "the base's line names zig's echo too", set("differences", "echo/go echo/rust docs/echo.md The other language's echo spells each value out after its words.\necho/go echo/zig docs/echo.md Zig's echo spells each value out too.\n"))
+	s.fails(s.normal("perturbations"), "testdata/script/twice.txtar: differences, line 2, names echo/zig, and no zig registry has a test named echo over the corpus script.\nRegister the test, or remove the line.")
+	s.edit(twice, "the base's line cites no document", set("differences", "echo/go echo/rust\n"))
+	s.fails(s.normal("perturbations"), "testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n          differences, line 1: the line names echo/go and echo/rust and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why\n")
+	s.done()
+}
+
 // TestLangsMarkedOfThree: where three languages run a test of one name, and
 // list a perturbation of one name, a gap that marks one language's case, or
 // its variant, leaves that side out, and the root-package check compares
@@ -567,7 +661,13 @@ func TestLangsComparedProducts(t *testing.T) {
 // gap marks the other language's variant of upper instead, and zig's upper
 // makes another do/out/values.txt, the normal run fails on this language's
 // variant and zig's, and the view shows the cases on the variants agree, the
-// other language's left out by its variant's gap.
+// other language's left out by its variant's gap. Where no gap marks a case,
+// and zig's echo spells the base's value out, the normal run fails on this
+// language's case and zig's, until a line of the differences section says
+// the other language's case and zig's differ by design: the other
+// language's commits the same files as this one's, so the line accepts the
+// difference between this one's and zig's. The view shows the base's cases
+// differ still: today's behavior, which sdboyer/hypercase#304 tracks.
 func TestLangsMarkedOfThree(t *testing.T) {
 	t.Parallel()
 	const zig = "zig"
@@ -609,6 +709,17 @@ func TestLangsMarkedOfThree(t *testing.T) {
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/zig are different variants.\nperturbation/upper/go/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-go +zig):\n- A1 SIX\n+ A1 SEVEN\nA perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: "+updates)
 	want(base+" agrees", looped+" agrees", upper+" agrees marked echo/rust by its variant echo/rust")
+
+	s.edit(twice, "zig's upper makes A1 SIX again, the gap is gone, and zig's echo spells the base's value out", func(a *archive.Archive) {
+		set("perturbation/upper/zig/in/do/out/values.txt", "A1 SIX\n")(a)
+		drop("gaps")(a)
+		set("out/echo/zig/values.txt", "a1 six (6)\n")(a)
+	})
+	s.fails(s.normal("perturbations"),
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/zig commit different files.\nout/echo/go/values.txt and out/echo/zig/values.txt differ (-go +zig):\n- a1 six\n+ a1 six (6)\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates+" If the cases differ by design, say so in a line of differences instead: echo/go echo/zig <doc> <why>, with the document that says why.")
+	s.edit(twice, "a line says the other language's case of the base and zig's differ by design", insert("differences", "echo/rust echo/zig docs/echo.md Zig's echo spells each value out after its words.\n", "out/"))
+	s.passes(s.normal("perturbations"))
+	want(base+" differs values.txt", looped+" agrees", upper+" agrees")
 	s.done()
 }
 

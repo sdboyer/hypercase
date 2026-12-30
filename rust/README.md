@@ -66,9 +66,10 @@ A test of one name is one test in both languages, so `names` and `listing`
 describe themselves, their outputs and their corpus types as Go's do, and
 each of their cases commits the same files in both. The root-package check
 of each language's normal run fails where they differ, but for a case a
-gap marks in either language. Rust's update writes Rust's files, its
-cases' outputs and its registry, in its harness directory,
-`testdata/hypercase/rust/rust~crates~hypercase-selftest/`:
+gap marks in either language, and for two cases that a line of the input's
+`differences` section says differ by design, citing the document that says
+why. Rust's update writes Rust's files, its cases' outputs and its registry,
+in its harness directory, `testdata/hypercase/rust/rust~crates~hypercase-selftest/`:
 
 ```
 HYPERCASE_UPDATE_GOLDEN=1 cargo test --workspace
