@@ -185,11 +185,12 @@ func TestCorpusMissing(t *testing.T) {
 
 // TestProblems: what the report can't show as it is, it lists as a problem
 // at its revision, and doesn't pick: a stated name no registry lists; a
-// gap naming a test or a perturbation no registry has; a file of a harness
-// directory that no update writes, by the registries, such as a case's of
-// a test no registry lists, a suite's under via/, or a variant's of a
-// perturbation no corpus type lists; a section it can't place; and a case
-// with files and no outcome.
+// gap naming a test or a perturbation no registry has; a differences line
+// naming a test no registry has; a file of a harness directory that no
+// update writes, by the registries, such as a case's of a test no registry
+// lists, a suite's under via/, or a variant's of a perturbation no corpus
+// type lists; a section it can't place; and a case with files and no
+// outcome.
 func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
@@ -199,6 +200,7 @@ func TestProblems(t *testing.T) {
 	files := module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
 			"-- gaps --\nnope/go Waits on sheets#1.\nperturbation/gone/go calc/go Waits on sheets#2.\n" +
+			"-- differences --\ncalc/go calc/rust docs/calc.md The other language sums otherwise.\n" +
 			"-- out/calc/go/outcome --\npassed\n-- out/calc/go/inputs --\n-- out/old/go/outcome --\npassed\n-- out/evaluate/go/stdout.txt --\n1\n" +
 			"-- via/calc/go/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
 			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
@@ -212,7 +214,7 @@ func TestProblems(t *testing.T) {
 	const x = "<code>testdata/sheet/x.txtar"
 	const h, unwritten = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/", "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>"
 	want := []string{
-		`<h2>Problems <span class="count">17</span></h2>`,
+		`<h2>Problems <span class="count">18</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
 		h + "out/old/inputs" + unwritten,
 		h + "out/old/outcome" + unwritten,
@@ -224,6 +226,7 @@ func TestProblems(t *testing.T) {
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>",
+		x + ", differences, line 1</code>: the line names the test calc/rust, and no rust registry claims a test named calc over testdata/sheet/.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
@@ -233,8 +236,8 @@ func TestProblems(t *testing.T) {
 		x + ", out/evaluate/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
 	}
 	holds(t, "the problems", ps, want...)
-	if n := strings.Count(ps, "<li>"); n != 17 {
-		t.Errorf("the page lists %d problems, want 17:\n%s", n, ps)
+	if n := strings.Count(ps, "<li>"); n != 18 {
+		t.Errorf("the page lists %d problems, want 18:\n%s", n, ps)
 	}
 	_, cases := matrixRow(t, page, "sheet", "sheet/x")
 	var tests []string
@@ -255,7 +258,7 @@ func TestProblems(t *testing.T) {
 	c = append(c, revisions(t, g, later)...)
 	both := section(t, ok(t, g, "", "report", c[1], c[2]), `<section id="problems">`, "</section>")
 	atB, atA := `<h3>At <span class="rev">`+c[2]+`</span></h3>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`
-	holds(t, "the problems at both", both, `<h2>Problems <span class="count">18</span></h2>`, atB, atA, "the input states later")
+	holds(t, "the problems at both", both, `<h2>Problems <span class="count">19</span></h2>`, atB, atA, "the input states later")
 	if strings.Index(both, atB) > strings.Index(both, atA) {
 		t.Errorf("the problems at a come before b's:\n%s", both)
 	}

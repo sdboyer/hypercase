@@ -10,8 +10,8 @@ use super::findings::CheckKey;
 use super::report::Located;
 use super::{Problem, Rev};
 use crate::archive::{
-    self, ABOUT, Archive, CaseId, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputId,
-    InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
+    self, ABOUT, Archive, CaseId, DECLINED, DELETE, DIFFERENCES, FAILURE_FILE, FLAWS, GAPS, IN,
+    InputId, InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::crosscheck::langs;
@@ -1391,6 +1391,24 @@ impl Snapshot {
                     }
                     self.gaps.insert(ck.clone(), g.text);
                     self.gap_at.insert(ck, r#where);
+                }
+            } else if top == DIFFERENCES {
+                let (ds, ps) = archive::parse_differences_in(&sec.name, &sec.data);
+                if let Some(first) = ps.first() {
+                    return Err(jenny::Error::new(first.to_string()));
+                }
+                self.input_of(&mut st, &k);
+                for d in ds {
+                    for id in &d.tests {
+                        if self.test(corpus, id).is_none() {
+                            let msg = format!(
+                                "the line names the test {id}, and no {} registry claims a test named {} over testdata/{corpus}/.",
+                                id.lang(),
+                                id.name()
+                            );
+                            self.problem(&format!("{p}, {}, line {}", sec.name, d.line), msg);
+                        }
+                    }
                 }
             }
         }

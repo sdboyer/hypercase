@@ -895,6 +895,19 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 				s.gaps[ck] = g.Text
 				s.gapAt[ck] = where
 			}
+		case archive.Differences:
+			ds, ps := archive.ParseDifferencesIn(sec.Name, sec.Data)
+			if len(ps) > 0 {
+				return errors.New(ps[0].String())
+			}
+			inputOf(k)
+			for _, d := range ds {
+				for _, id := range d.Tests {
+					if _, ok := s.test(corpus, id); !ok {
+						s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, d.Line), fmt.Sprintf("the line names the test %s, and no %s registry claims a test named %s over testdata/%s/.", id, id.Lang(), id.Name(), corpus))
+					}
+				}
+			}
 		}
 	}
 	for _, ck := range inArchive {

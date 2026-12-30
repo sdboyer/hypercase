@@ -323,11 +323,12 @@ fn test_corpus_missing() {
 
 /// Go: TestProblems. What the report can't show as it is, it lists as a
 /// problem at its revision, and doesn't pick: a stated name no registry
-/// lists; a gap naming a test or a perturbation no registry has; a file
-/// of a harness directory that no update writes, by the registries, such
-/// as a case's of a test no registry lists, a suite's under via/, or a
-/// variant's of a perturbation no corpus type lists; a section it can't
-/// place; and a case with files and no outcome.
+/// lists; a gap naming a test or a perturbation no registry has; a
+/// differences line naming a test no registry has; a file of a harness
+/// directory that no update writes, by the registries, such as a case's of
+/// a test no registry lists, a suite's under via/, or a variant's of a
+/// perturbation no corpus type lists; a section it can't place; and a case
+/// with files and no outcome.
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
@@ -342,6 +343,7 @@ fn test_problems() {
         concat!(
             "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n",
             "-- gaps --\nnope/go Waits on sheets#1.\nperturbation/gone/go calc/go Waits on sheets#2.\n",
+            "-- differences --\ncalc/go calc/rust docs/calc.md The other language sums otherwise.\n",
             "-- out/calc/go/outcome --\npassed\n-- out/calc/go/inputs --\n-- out/old/go/outcome --\npassed\n-- out/evaluate/go/stdout.txt --\n1\n",
             "-- via/calc/go/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
             "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n",
@@ -357,7 +359,7 @@ fn test_problems() {
     const H: &str = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/";
     const UNWRITTEN: &str = "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>";
     let want = [
-        r#"<h2>Problems <span class="count">17</span></h2>"#.to_owned(),
+        r#"<h2>Problems <span class="count">18</span></h2>"#.to_owned(),
         format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
         format!("{H}out/old/inputs{UNWRITTEN}"),
         format!("{H}out/old/outcome{UNWRITTEN}"),
@@ -379,6 +381,9 @@ fn test_problems() {
         format!(
             "{X}, gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>"
         ),
+        format!(
+            "{X}, differences, line 1</code>: the line names the test calc/rust, and no rust registry claims a test named calc over testdata/sheet/.</li>"
+        ),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
         format!("{X}, variant//out/calc/outcome</code>: the report can&#39;t place the section"),
@@ -396,7 +401,7 @@ fn test_problems() {
     let want: Vec<&str> = want.iter().map(String::as_str).collect();
     holds("the problems", ps, &want);
     let n = ps.matches("<li>").count();
-    assert!(n == 17, "the page lists {n} problems, want 17:\n{ps}");
+    assert!(n == 18, "the page lists {n} problems, want 18:\n{ps}");
     let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
     let m = section(
         &page,
@@ -434,7 +439,7 @@ fn test_problems() {
         "the problems at both",
         both,
         &[
-            r#"<h2>Problems <span class="count">18</span></h2>"#,
+            r#"<h2>Problems <span class="count">19</span></h2>"#,
             &at_b,
             &at_a,
             "the input states later",
