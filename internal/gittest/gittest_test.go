@@ -1,7 +1,9 @@
 package gittest
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +43,41 @@ func TestNewObjectFormat(t *testing.T) {
 	r := New(t)
 	if got := strings.TrimSpace(r.Git("rev-parse", "--show-object-format")); got != "sha1" {
 		t.Errorf("New made a %s repository, want sha1", got)
+	}
+}
+
+// TestCommitStartsNoMaintenance: a commit under Env starts none of git's
+// automatic maintenance, which git otherwise starts after a commit, in a
+// process detached from the commit's, so that a sandbox's commit leaves
+// nothing at work in its .git, and no lock there. Git's trace of the
+// commit records each process the commit starts, and none of them is
+// maintenance or gc.
+func TestCommitStartsNoMaintenance(t *testing.T) {
+	t.Parallel()
+	r := New(t)
+	r.Write(map[string]string{"a.txt": "a\n"})
+	r.Git("add", "-A")
+	trace := filepath.Join(t.TempDir(), "trace.json")
+	cmd := exec.Command("git", "commit", "-q", "-m", "a")
+	cmd.Dir = r.Dir
+	cmd.Env = append(Env(), "GIT_TRACE2_EVENT="+trace)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git commit: %v\n%s", err, out)
+	}
+	data, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"event":"start"`) {
+		t.Fatalf("git's trace of the commit records no start, so it shows nothing:\n%s", data)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, `"event":"child_start"`) && (strings.Contains(line, `"maintenance"`) || strings.Contains(line, `"gc"`)) {
+			t.Errorf("the commit started a process of git's maintenance:\n%s", line)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(r.Dir, ".git", "objects", "maintenance.lock")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the commit left .git/objects/maintenance.lock: %v", err)
 	}
 }
 
