@@ -356,7 +356,7 @@ func TestReadMergedRegistriesLock(t *testing.T) {
 // file. Where the update drops a suite, as the Rust package's registry here
 // drops evaluate, ReadMerged fails on the suite's members, which the
 // update is about to remove, as members no update writes. The test records
-// today's message: hypercase#TODO tracks the update's write of its
+// today's message: hypercase#310 tracks the update's write of its
 // registry outside the corpus root's lock.
 func TestReadMergedMidUpdate(t *testing.T) {
 	c, path := mergedCorpus(t)
